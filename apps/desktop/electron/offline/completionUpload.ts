@@ -20,7 +20,7 @@ import { effectiveCategory } from './effectiveCategory'
 type LocalOperation = OutboxEntry['operation']
 
 /** What an upload does on the dashboard; the same kinds the former eager enqueue computed. */
-export type UploadKind = LocalOperation['kind']
+type UploadKind = LocalOperation['kind']
 
 /**
  * Groups the outbox by completion so a scan over many completions stays linear.
@@ -106,7 +106,7 @@ export function buildOperation(
 }
 
 /** A completion ready to be frozen into an in-flight operation. */
-export interface UploadCandidate {
+interface UploadCandidate {
   completion: OfflineCompletion
   kind: UploadKind
   /** True when the record lives in the archive and must move into the workspace. */

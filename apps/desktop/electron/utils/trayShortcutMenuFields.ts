@@ -19,7 +19,7 @@ import {
 const LABEL_GLYPH_SEPARATOR = '  '
 
 /** The tray-menu fields a hotkey row spreads onto its `MenuItemConstructorOptions`. */
-export interface TrayShortcutMenuFields {
+interface TrayShortcutMenuFields {
   /** The visible row text — with the lone-modifier glyph appended when applicable. */
   label: string
   /** The Electron accelerator to right-align; absent for native or unset bindings. */

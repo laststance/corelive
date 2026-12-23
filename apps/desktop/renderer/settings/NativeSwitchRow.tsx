@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { log } from './lib/log'
 
 /** Props of {@link NativeSwitchRow}. */
-export interface NativeSwitchRowProps {
+interface NativeSwitchRowProps {
   /** DOM id of the switch; the description gets `${id}-description`. */
   id: string
   label: string

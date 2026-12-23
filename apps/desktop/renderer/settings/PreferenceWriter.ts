@@ -17,7 +17,7 @@ export type PendingChange = {
 export const EMPTY_CHANGE: PendingChange = { settings: {} }
 
 /** Render-state sinks that {@link PreferenceWriter} reports into. */
-export interface PreferenceWriterSinks {
+interface PreferenceWriterSinks {
   onSnapshot: (snapshot: SettingsSnapshot) => void
   /** Queued plus in-flight edits, shown on top of the stored value. */
   onOverlay: (change: PendingChange) => void

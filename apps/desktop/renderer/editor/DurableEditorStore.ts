@@ -48,7 +48,7 @@ type PendingCommand = {
   /** Set when saveThrough resends this retained command after its reply was lost. */
   isRetryAfterLostReply?: boolean
 }
-export type CompletionNotice = { id: string; title: string; undoUntil: number }
+type CompletionNotice = { id: string; title: string; undoUntil: number }
 export interface DurableEditorSnapshot {
   main: OfflineEditorSnapshot
   text: string

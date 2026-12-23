@@ -18,7 +18,7 @@ import type { TodoId, TodoText } from '../lib/domain-types'
  *   <TaskPoolCard id={42} text="Fix login bug" />
  * </DragDropProvider>
  */
-export interface TaskPoolCardProps {
+interface TaskPoolCardProps {
   id: TodoId
   text: TodoText
 }

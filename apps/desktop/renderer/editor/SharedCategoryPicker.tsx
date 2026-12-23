@@ -38,7 +38,7 @@ export interface PickerCategory {
   removed?: boolean
 }
 
-export interface SharedCategoryPickerProps {
+interface SharedCategoryPickerProps {
   categories: PickerCategory[]
   activeCategoryId: string | null
   onCategoryValueChange: (value: string) => void

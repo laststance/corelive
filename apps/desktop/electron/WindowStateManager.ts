@@ -41,7 +41,7 @@ interface WindowBounds {
 }
 
 /** Window state for a single window */
-export interface WindowState {
+interface WindowState {
   width: number
   height: number
   x: number
@@ -64,7 +64,7 @@ interface WindowStates {
 }
 
 /** Window type */
-export type WindowType = 'main' | 'liveEditor'
+type WindowType = 'main' | 'liveEditor'
 
 /** Window options for BrowserWindow creation */
 export interface WindowOptions {

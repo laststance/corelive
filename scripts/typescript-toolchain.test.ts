@@ -17,7 +17,7 @@ test('workspace type checks use the native TypeScript 7 compiler', () => {
     encoding: 'utf8',
   })
   // Assert
-  expect(version.trim()).toBe('Version 7.0.2')
+  expect(version.trim()).toBe('Version 7.1.2')
 })
 
 test.each(['@typescript-eslint/parser', 'ts-api-utils'])(

@@ -10,8 +10,6 @@ import { useTheme } from 'next-themes'
 import { useMounted } from '@/hooks/use-mounted'
 import { useDashboardThemeWriter } from '@/providers/DashboardAppearanceProvider'
 
-export type { ThemeAxis, ThemePersistence }
-
 /**
  * Adapts next-themes to the shared {@link ThemePersistence} contract.
  *

@@ -1,6 +1,6 @@
 import './layout.css'
 
-import * as React from 'react'
+import type * as React from 'react'
 
 import { AppSidebar } from '@/components/AppSidebar'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'

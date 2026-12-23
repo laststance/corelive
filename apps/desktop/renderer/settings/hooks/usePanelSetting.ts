@@ -12,7 +12,7 @@ const LOAD_FAILED_MESSAGE = 'Failed to load setting'
  * The preload bridge these settings drive (reused from the electron-api source of truth).
  * `floatingPanels` is the legacy wire name — frozen preloads expose it; do not rename.
  */
-export type PanelsBridge = NonNullable<
+type PanelsBridge = NonNullable<
   NonNullable<Window['settingsAPI']>['floatingPanels']
 >
 
@@ -35,7 +35,7 @@ export interface PanelSettingConfig {
 }
 
 /** What a consumer renders from: the current value plus load/save/skew status. */
-export interface PanelSetting {
+interface PanelSetting {
   /** Current (optimistic) value. */
   value: boolean
   /** True once the mount-time load has resolved (or failed). */

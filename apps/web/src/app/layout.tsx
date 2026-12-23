@@ -1,6 +1,6 @@
 import { ClerkProvider } from '@clerk/nextjs'
 import type { Metadata } from 'next'
-import * as React from 'react'
+import type * as React from 'react'
 
 import '@/globals.css'
 

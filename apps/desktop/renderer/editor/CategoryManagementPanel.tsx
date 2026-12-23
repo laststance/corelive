@@ -12,7 +12,7 @@ import {
 } from './categoryCopy'
 
 /** The slice of a category the form needs. */
-export interface ManagedCategory {
+interface ManagedCategory {
   id: string
   name: string
   color: string
@@ -24,7 +24,7 @@ export interface ManagedCategory {
 export type CategoryPanelMode =
   { kind: 'create'; initialName: string } | { kind: 'edit'; categoryId: string }
 
-export interface CategoryManagementPanelProps {
+interface CategoryManagementPanelProps {
   mode: CategoryPanelMode
   categories: ManagedCategory[]
   /** Sends one command through main; resolves with the outcome, never throws for a refusal. */

@@ -40,7 +40,7 @@ export const COMPLETED_TITLE_MAX_LENGTH = 255
  * @example
  * const lineIndex: LiveEditorLineIndex = 3 // 4th line of the textarea
  */
-export type LiveEditorLineIndex = number
+type LiveEditorLineIndex = number
 
 /**
  * Title of a Completed row created from a LiveEditor checkbox line. Aliased to
@@ -50,10 +50,10 @@ export type LiveEditorLineIndex = number
  * @example
  * const title: LiveEditorCompletedTitle = "buy milk"
  */
-export type LiveEditorCompletedTitle = CompletionSyncOperation['title']
+type LiveEditorCompletedTitle = CompletionSyncOperation['title']
 
 /** A single parsed checkbox line. */
-export type ParsedCheckbox = Readonly<{
+type ParsedCheckbox = Readonly<{
   /** Zero-based line index in the original text. */
   lineIndex: LiveEditorLineIndex
   /** Original spaces/tabs before `-`, preserved when toggling nested tasks. */
@@ -101,7 +101,7 @@ export function parseCheckboxLine(
 }
 
 /** A checked checkbox row split so a strike can cover only its visible title. */
-export type FinishedLineParts = Readonly<{
+type FinishedLineParts = Readonly<{
   /** Indentation plus the `- [x] ` marker and any spaces before the title — never struck. */
   prefix: string
   /** The title from its first to its last visible character — the only struck part. */
@@ -313,7 +313,7 @@ const EMPTY_CHECKBOX_SKELETON_REGEX = /^[ \t]*- \[[ xX]?\]\s*$/
  * command. `text` is the full note with the caret line rewritten; `title` is
  * the content to persist.
  */
-export type PlainLineCompletion = Readonly<{
+type PlainLineCompletion = Readonly<{
   /** Full note text with the caret line rewritten as `- [x] <title>`. */
   text: string
   /** Trimmed line content to persist (uncapped; promote caps it for the DB). */

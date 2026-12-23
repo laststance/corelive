@@ -22,7 +22,7 @@ import {
 import { mcpFailure, type McpResult } from './result'
 import { coreLiveTools } from './tools'
 
-export interface McpOwnerActions {
+interface McpOwnerActions {
   call(sessionId: string, name: string, args: unknown): Promise<McpResult>
   closeSession(sessionId: string): void
 }

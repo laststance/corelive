@@ -36,7 +36,7 @@ const SIGN_OUT_NOTES: ReadonlySet<Ui['kind']> = new Set([
 ])
 
 /** Props of {@link AccountSection}. */
-export interface AccountSectionProps {
+interface AccountSectionProps {
   /** Opens the Sync details page inside this window. */
   onOpenSyncDetails: () => void
   /** The Account `<h2>`; the page also focuses it when coming back from Sync details. */

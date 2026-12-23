@@ -13,7 +13,7 @@ import { Button } from '@corelive/live-editor/ui/button'
 import { Label } from '@corelive/live-editor/ui/label'
 import { Slider } from '@corelive/live-editor/ui/slider'
 import { Switch } from '@corelive/live-editor/ui/switch'
-import * as React from 'react'
+import type * as React from 'react'
 import { useId } from 'react'
 
 import { FinishedLineStrikes } from './FinishedLineStrikes'
@@ -21,7 +21,7 @@ import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { isApplePlatform } from './isApplePlatform'
 import { COMPLETED_TITLE_MAX_LENGTH } from './liveEditorUtils'
 
-export interface EditorWindowSettings {
+interface EditorWindowSettings {
   opacity: number
   spacesTrackingEnabled: boolean
   isUpdatingSpacesTracking: boolean
@@ -44,7 +44,7 @@ const NO_DRAG_REGION_STYLE = {
 /** Accessible name of the note field; the placeholder changes with platform and pointer, this does not. */
 const NOTE_FIELD_LABEL = 'Write one thing'
 
-export interface SharedEditorSurfaceProps {
+interface SharedEditorSurfaceProps {
   windowSettings: EditorWindowSettings
   textareaProps: Pick<
     React.ComponentProps<'textarea'>,
