@@ -42,7 +42,11 @@ import type {
   CompletionSyncOperation,
   CountCheckpoint,
 } from '@corelive/desktop-contract/offline-workspace'
-import { createORPCClient, type Client } from '@orpc/client'
+import {
+  createORPCClient,
+  MalformedResponseError,
+  type Client,
+} from '@orpc/client'
 import { RPCLink } from '@orpc/client/fetch'
 import type { z } from 'zod'
 
@@ -128,14 +132,9 @@ export function isSyncAuthenticationError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false
   if ('code' in error && error.code === 'UNAUTHORIZED') return true
   if ('status' in error && error.status === 401) return true
+  // A proxy or gateway that answers 401 itself does not send oRPC's error format.
   return (
-    'code' in error &&
-    error.code === 'MALFORMED_ORPC_RESPONSE' &&
-    'data' in error &&
-    typeof error.data === 'object' &&
-    error.data !== null &&
-    'status' in error.data &&
-    error.data.status === 401
+    error instanceof MalformedResponseError && error.response.status === 401
   )
 }
 

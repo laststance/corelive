@@ -9,7 +9,7 @@
   "main": "dist-electron/main/index.cjs",
   "dependencies": {
     "@corelive/live-editor": "workspace:*",
-    "@orpc/client": "2.0.0-beta.41",
+    "@orpc/client": "2.0.0-beta.55",
     "electron-updater": "^6.8.11",
     "lucide-react": "^1.94.0",
     "ms": "^2.1.3",

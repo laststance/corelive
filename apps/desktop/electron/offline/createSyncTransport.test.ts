@@ -194,6 +194,8 @@ describe('MCP account history network deadlines', () => {
     const signal = fetcher.mock.calls[0]?.[1]?.signal
     if (!signal?.aborted) {
       await writer.write(historyEvent(end))
+      // The server marks a complete stream; without the mark it counts as cut off
+      await writer.write(new TextEncoder().encode('event: close\n\n'))
       await writer.close()
     }
 

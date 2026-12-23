@@ -12,7 +12,7 @@ export function createQueryClient(): QueryClient {
     defaultOptions: {
       queries: {
         queryKeyHashFn(queryKey) {
-          const { json, meta } = serializer.serialize(queryKey)
+          const { json, meta } = serializer.serializeJson(queryKey)
           // Canonicalize object keys and metadata so SSR/client insertion order cannot split the cache.
           return hashKey([
             json,
@@ -24,12 +24,12 @@ export function createQueryClient(): QueryClient {
       },
       dehydrate: {
         serializeData(data) {
-          return serializer.serialize(data)
+          return serializer.serializeJson(data)
         },
       },
       hydrate: {
         deserializeData(data) {
-          return serializer.deserialize(data)
+          return serializer.deserializeJson(data)
         },
       },
     },
