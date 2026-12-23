@@ -59,7 +59,7 @@ interface WindowConfig {
  * `Record<categoryId-as-string, text>` because JSON object keys must be
  * strings — the renderer stringifies the numeric categoryId before reading.
  */
-export interface LiveEditorConfig {
+interface LiveEditorConfig {
   width: number
   height: number
   /** Keep the LiveEditor panel visible while macOS Spaces change. */
@@ -154,13 +154,13 @@ interface AdvancedConfig {
 }
 
 /** Persisted size of the Settings popover window (user-resizable). */
-export interface SettingsPopoverConfig {
+interface SettingsPopoverConfig {
   width: number
   height: number
 }
 
 /** Complete application configuration */
-export interface AppConfig {
+interface AppConfig {
   version: string
   window: WindowConfig
   shortcuts: ShortcutsConfig
@@ -174,13 +174,13 @@ export interface AppConfig {
 }
 
 /** Validation result */
-export interface ConfigValidationResult {
+interface ConfigValidationResult {
   isValid: boolean
   errors: string[]
 }
 
 /** Configuration file paths */
-export interface ConfigPaths {
+interface ConfigPaths {
   config: string
   windowState: string
   directory: string

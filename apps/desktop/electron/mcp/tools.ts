@@ -680,7 +680,7 @@ export const coreLiveTools = {
   ),
 } as const
 
-export type McpToolName = keyof typeof coreLiveTools
+type McpToolName = keyof typeof coreLiveTools
 export type McpCall = {
   [K in McpToolName]: {
     name: K

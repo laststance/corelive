@@ -62,10 +62,10 @@ export const EDITOR_FIXTURE_NAMES = EDITOR_FIXTURES.map(
 )
 
 /** What a stubbed `signOut` does in a Settings fixture state. */
-export type StubbedSignOut = SignOutResult | 'pending'
+type StubbedSignOut = SignOutResult | 'pending'
 
 /** One Settings fixture state (DX2): data only, so the page can receive it as JSON. */
-export interface SettingsStateSpec {
+interface SettingsStateSpec {
   name: string
   description: string
   /** Text that must be visible before a screenshot counts as ready (DX3). */

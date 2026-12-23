@@ -30,7 +30,7 @@ const TOP_CATEGORIES_COUNT = 3
  * Mirrors the `HeatmapCategory` shape but is re-stated here so the util
  * can be tested without pulling in the heatmap hook's transitive types.
  */
-export type TopCategory = RootCategoryTotal
+type TopCategory = RootCategoryTotal
 
 /**
  * Discriminated trend state surfaced to the WeeklySummaryCard. Renderer
@@ -48,7 +48,7 @@ export type TopCategory = RootCategoryTotal
  * @example
  * { kind: 'percent', value: -50 } // current 50% below prior
  */
-export type WeeklyTrend =
+type WeeklyTrend =
   | { kind: 'firstWeek' }
   | { kind: 'flat' }
   | { kind: 'new' }
@@ -70,7 +70,7 @@ export type WeeklyTrend =
  *   trend: { kind: 'percent', value: 50 },
  * }
  */
-export type WeeklyStats = {
+type WeeklyStats = {
   totalCompleted: number
   priorTotal: number
   topCategories: TopCategory[]

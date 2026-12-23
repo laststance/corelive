@@ -1,7 +1,7 @@
 import type { CategoryRefusal } from '@corelive/desktop-contract/category-validator'
 
 /** Reasons the storage worker reports for a refused workspace command. */
-export type WorkspaceCommandReason =
+type WorkspaceCommandReason =
   | 'revision-conflict'
   | 'command-conflict'
   | 'category-unavailable'

@@ -4,7 +4,7 @@ import { useAuth } from '@clerk/nextjs'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import { QueryClientProvider as TanstackQueryClientProvider } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
-import * as React from 'react'
+import type * as React from 'react'
 import { useRef, useState } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'

@@ -13,7 +13,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** Stable error codes (DX1-DX3); each maps to one exit status. */
-export type FixtureErrorCode =
+type FixtureErrorCode =
   | 'ARGUMENT_UNKNOWN'
   | 'FIXTURE_UNKNOWN'
   | 'FIXTURE_BUILD_MISSING'
@@ -53,7 +53,7 @@ export class FixtureCliError extends Error {
 }
 
 /** Parsed command line shared by both fixtures. */
-export interface FixtureArgs {
+interface FixtureArgs {
   help: boolean
   /** `--fixture <name>` (editor only); undefined when absent. */
   fixture: string | undefined
@@ -151,7 +151,7 @@ const SCREENSHOT_SIZES = [
 const READY_TIMEOUT_MS = 10_000
 
 /** Result of one `pnpm qa:browser` call. */
-export interface BrowserResult {
+interface BrowserResult {
   status: number | null
   stdout: string
   stderr: string
@@ -190,7 +190,7 @@ const runQaBrowser: BrowserRunner = async (args) =>
   })
 
 /** One screenshot recorded in `manifest.json`. */
-export interface ManifestEntry {
+interface ManifestEntry {
   state: string
   width: number
   height: number
@@ -200,7 +200,7 @@ export interface ManifestEntry {
 }
 
 /** A state that never showed its ready text. */
-export interface ScreenshotFailure {
+interface ScreenshotFailure {
   state: string
   readyText: string
 }

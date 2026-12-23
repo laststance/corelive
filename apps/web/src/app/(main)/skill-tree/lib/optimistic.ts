@@ -5,7 +5,7 @@ import type { SkillNodeId, TodoId } from './domain-types'
 /**
  * A minimal assignment row in the optimistic reducer state.
  */
-export interface OptimisticAssignment {
+interface OptimisticAssignment {
   todoId: TodoId
 }
 
@@ -24,7 +24,7 @@ export interface OptimisticState {
   unassignedTodoIds: TodoId[]
 }
 
-export type OptimisticAction =
+type OptimisticAction =
   | { type: 'assign'; nodeId: SkillNodeId; todoId: TodoId }
   | { type: 'unassign'; nodeId: SkillNodeId; todoId: TodoId }
 

@@ -23,7 +23,7 @@ import { NEXT_LOCAL_DAY_OFFSET_DAYS } from '@/lib/constants/date'
 export type CompletedPeriod =
   'all' | 'week' | 'month' | 'year' | 'last-30-days' | 'custom'
 
-export type CompletedJournalDateRange = Readonly<{
+type CompletedJournalDateRange = Readonly<{
   completedFrom?: Date
   completedBefore?: Date
 }>

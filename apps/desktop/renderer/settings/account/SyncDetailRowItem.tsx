@@ -14,7 +14,7 @@ import { fieldLabel } from './accountCopy'
 import { MiddleTruncate } from './MiddleTruncate'
 
 /** Props of {@link SyncDetailRowItem}. */
-export interface SyncDetailRowItemProps {
+interface SyncDetailRowItemProps {
   row: SyncDetailRow
   /** Sends one DA7 action; resolves with main's verdict (a refusal keeps the row). */
   onAction: (

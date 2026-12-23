@@ -3,7 +3,7 @@
 import { useSignIn, useUser } from '@clerk/nextjs'
 import { isElectronEnvironment } from '@corelive/desktop-contract/client'
 import { useRouter } from 'next/navigation'
-import * as React from 'react'
+import type * as React from 'react'
 import { useRef, useSyncExternalStore } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'

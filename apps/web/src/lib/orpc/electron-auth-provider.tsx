@@ -2,7 +2,7 @@
 
 import { useClerk, useSignIn, useUser } from '@clerk/nextjs'
 import { isElectronEnvironment } from '@corelive/desktop-contract/client'
-import * as React from 'react'
+import type * as React from 'react'
 import { useRef } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'

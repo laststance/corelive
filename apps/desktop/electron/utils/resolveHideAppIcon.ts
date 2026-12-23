@@ -6,7 +6,7 @@
 export const HIDE_APP_ICON_CONFIG_PATH = 'behavior.hideAppIcon'
 
 /** Minimal slice of ConfigManager the boot dock-policy decision reads from. */
-export interface HideAppIconConfigReader {
+interface HideAppIconConfigReader {
   get(path: string): unknown
 }
 

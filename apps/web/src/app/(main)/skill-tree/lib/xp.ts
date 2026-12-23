@@ -5,7 +5,7 @@
  * - `next`: size of the current level's XP bar (XP required to reach the next level).
  *           `null` when Mastered.
  */
-export interface LevelInfo {
+interface LevelInfo {
   level: 0 | 1 | 2 | 3 | 4 | 5
   progress: number
   next: number | null

@@ -21,7 +21,7 @@ import type {
 import { XpBadge } from './XpBadge'
 
 /** A single todo that has been assigned to a skill node. */
-export interface AssignedTodo {
+interface AssignedTodo {
   /** The unique identifier of the todo. */
   id: TodoId
   /** The display text of the todo. */
@@ -29,7 +29,7 @@ export interface AssignedTodo {
 }
 
 /** Props for the NodePopover component. */
-export interface NodePopoverProps {
+interface NodePopoverProps {
   /** Whether the popover is currently visible. */
   open: boolean
   /**

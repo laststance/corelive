@@ -57,7 +57,7 @@ export const DEEP_LINK_SCHEME = DEEP_LINK_PROTOCOL
 
 /** One PlistBuddy mutation; `tolerateError` is true when re-running may have
  *  already removed/added the entry (Delete on first run has nothing to delete). */
-export interface PlistBuddyStep {
+interface PlistBuddyStep {
   command: string
   tolerateError: boolean
 }
@@ -102,7 +102,7 @@ export function plistBuddyCommandPlan(options: {
 
 /** Injectable shell runner so the orchestrator can be unit-tested without
  *  touching PlistBuddy/codesign/lsregister. Returns trimmed stdout. */
-export type CommandRunner = (file: string, args: string[]) => string
+type CommandRunner = (file: string, args: string[]) => string
 
 /** Default runner backed by `execFileSync` (real shell-outs in dev). */
 const defaultRunCommand: CommandRunner = (file, args) =>
@@ -124,7 +124,7 @@ function resolveLsregister(): string | null {
   )
 }
 
-export interface EnsureDevProtocolResult {
+interface EnsureDevProtocolResult {
   skipped: boolean
   reason: string
 }
@@ -265,10 +265,7 @@ export interface LaunchServicesClient {
 }
 
 /** Non-blocking counterpart of {@link CommandRunner}; resolves to trimmed stdout. */
-export type AsyncCommandRunner = (
-  file: string,
-  args: string[],
-) => Promise<string>
+type AsyncCommandRunner = (file: string, args: string[]) => Promise<string>
 
 const execFileAsync = promisify(execFile)
 
@@ -368,7 +365,7 @@ export function createOsascriptLaunchServicesClient(
   }
 }
 
-export interface RestoreInstalledProtocolHandlerResult {
+interface RestoreInstalledProtocolHandlerResult {
   restored: boolean
   reason: string
 }

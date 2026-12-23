@@ -3,7 +3,7 @@
 import { useSignUp, useUser } from '@clerk/nextjs'
 import { Loader2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import * as React from 'react'
+import type * as React from 'react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'

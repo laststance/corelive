@@ -17,7 +17,7 @@ import { typedHandle } from './typedHandle'
  * Main-process seams the auth handlers need; accessors, so main.ts keeps
  * owning `activeUser` and the lazily built {@link WindowManager}.
  */
-export interface AuthHandlerDeps {
+interface AuthHandlerDeps {
   getActiveUser: () => AuthUserPayload | null
   setActiveUser: (
     user: AuthUserPayload,

@@ -35,7 +35,7 @@ export const LONE_MODIFIER_IDS = [
 export type LoneModifierId = (typeof LONE_MODIFIER_IDS)[number]
 
 /** Structured form of a native lone-modifier binding (the parse result). */
-export interface LoneModifierBinding {
+interface LoneModifierBinding {
   kind: 'lone-modifier'
   modifier: LoneModifierId
 }

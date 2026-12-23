@@ -3,7 +3,7 @@
 import HeatMap, { type HeatMapValue } from '@uiw/react-heat-map'
 import { differenceInCalendarDays } from 'date-fns'
 import { useSearchParams } from 'next/navigation'
-import * as React from 'react'
+import type * as React from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 

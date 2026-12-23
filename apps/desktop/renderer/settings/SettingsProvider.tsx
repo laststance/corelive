@@ -30,7 +30,7 @@ import {
 const DEFAULT_SETTINGS = UserSettingsStateSchema.parse({})
 
 /** What every Settings control reads and writes; the single bridge to main-owned preferences. */
-export interface SettingsContextValue {
+interface SettingsContextValue {
   api: SettingsWindowAPI
   snapshot: SettingsSnapshot
   /** The stored settings with unacknowledged edits applied, so controls respond instantly. */

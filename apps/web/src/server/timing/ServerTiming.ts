@@ -3,7 +3,7 @@ import {
   SERVER_TIMING_METRICS,
 } from './constants'
 
-export type ServerTimingMetric = (typeof SERVER_TIMING_METRICS)[number]
+type ServerTimingMetric = (typeof SERVER_TIMING_METRICS)[number]
 
 /** Collects one request's Home/API phases so the route handler can expose production latency without user data. @example `const timing = new ServerTiming()` */
 export class ServerTiming {

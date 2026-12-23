@@ -18,12 +18,12 @@ import { TaskPoolCard } from './TaskPoolCard'
 /**
  * Minimal Todo shape used by the drawer.
  */
-export interface PoolTodo {
+interface PoolTodo {
   id: TodoId
   text: TodoText
 }
 
-export interface TaskPoolDrawerProps {
+interface TaskPoolDrawerProps {
   todos: PoolTodo[]
   open: boolean
   onOpenChange: (open: boolean) => void

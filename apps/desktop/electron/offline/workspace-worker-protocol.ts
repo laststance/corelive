@@ -31,7 +31,7 @@ import { workspaceToday } from './workspaceCounts'
 export type { OfflineWorkspaceView as WorkspaceView } from '@corelive/desktop-contract/offline-workspace-v2'
 
 /** The binding facts the controller needs for status and attach decisions. */
-export type BindingInfo = Pick<
+type BindingInfo = Pick<
   AccountBinding,
   'accountId' | 'displayEmail' | 'lastSyncedAt'
 >

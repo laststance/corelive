@@ -37,7 +37,7 @@ import { REGISTRY_OWNER_ID, registrySchema } from './OfflineAccountRegistry'
 export type MigrationStage =
   'before-v2-write' | 'after-v2-write' | 'before-registry-write'
 
-export interface MigrateWorkspaceV1Options {
+interface MigrateWorkspaceV1Options {
   /** `userData/offline`. */
   directory: string
   now?: () => number
@@ -51,7 +51,7 @@ export interface MigrateWorkspaceV1Options {
 
 type MigrationSummary = NonNullable<MigrationReceipt['summary']>
 
-export type MigrateWorkspaceV1Result =
+type MigrateWorkspaceV1Result =
   | {
       ok: true
       status: 'migrated' | 'created-fresh' | 'already-migrated'

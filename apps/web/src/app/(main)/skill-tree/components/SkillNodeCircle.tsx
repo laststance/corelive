@@ -1,7 +1,6 @@
 'use client'
 
 import { useDroppable } from '@dnd-kit/react'
-import React from 'react'
 import { match } from 'ts-pattern'
 
 import type {
@@ -27,7 +26,7 @@ import { LEVEL_LABEL, xpToLevel } from '../lib/xp'
  * @example
  * <SkillNodeCircle id={1} name="APIs" cx={50} cy={50} xp={30} onClick={(id) => console.log(id)} />
  */
-export interface SkillNodeCircleProps {
+interface SkillNodeCircleProps {
   id: SkillNodeId
   name: SkillNodeName
   cx: ViewboxCoordinate

@@ -19,7 +19,7 @@ export interface LoginWindowObserver {
 }
 
 /** The slice of WindowManager the coordinator drives. */
-export type SignInWindows = Pick<
+type SignInWindows = Pick<
   WindowManager,
   | 'hasLoginWindow'
   | 'showLoginWindow'
@@ -28,7 +28,7 @@ export type SignInWindows = Pick<
 >
 
 /** Constructor dependencies of {@link SignInCoordinator}. */
-export interface SignInCoordinatorOptions {
+interface SignInCoordinatorOptions {
   windows: SignInWindows
   /** `net.isOnline()`; reports a network interface, not reachability (DX7). */
   isOnline: () => boolean

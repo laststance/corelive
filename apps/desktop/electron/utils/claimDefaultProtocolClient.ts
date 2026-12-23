@@ -3,7 +3,7 @@ import type { App } from 'electron'
 import { log } from '../logger'
 
 /** The two-method slice of Electron's `app` a handler claim needs — narrow so tests pass a plain fake. */
-export type ProtocolClientApp = Pick<
+type ProtocolClientApp = Pick<
   App,
   'isDefaultProtocolClient' | 'setAsDefaultProtocolClient'
 >
