@@ -13,7 +13,8 @@
       "fast-uri@>=3 <3.1.8": "3.1.8",
       "http-cache-semantics@<=4.2.0": "4.3.0",
       "shell-quote@>=1.8.4 <1.11.0": "1.12.0",
-      "sharp@<0.35.5": "0.35.5"
+      "sharp@<0.35.5": "0.35.5",
+      "semver@>=7 <7.8.6": "7.8.6"
     },
     "onlyBuiltDependencies": [
       "@clerk/shared",

@@ -131,9 +131,9 @@ test('the native day selector adds the chosen date to the URL and preserves its 
 
 test('clicking a rest-day marker opens its date even when the day picker points elsewhere', async () => {
   // Arrange
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, 480, 160),
-  )
+  // recharts reads the chart size from clientWidth and clientHeight
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(480)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(160)
   const data = new Map<string, HeatmapDay>([
     ['2026-09-30', { date: '2026-09-30', count: 2, categories: [] }],
   ])
@@ -153,9 +153,8 @@ test('clicking a rest-day marker opens its date even when the day picker points 
 
 test('adjacent rest days have separate tap targets in a narrow 30-day chart', async () => {
   // Arrange — a 320px viewport leaves 238px inside the mobile card.
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-    new DOMRect(0, 0, 238, 160),
-  )
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(238)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(160)
   render(
     <RecentActivityCard
       throughDate="2026-10-01"
