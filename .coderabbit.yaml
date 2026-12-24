@@ -4,6 +4,8 @@
 # Next.js 16 App Router + Electron (macOS) + oRPC + Clerk + Drizzle
 
 language: ja-JP
+# Values this file leaves out come from the CodeRabbit organization settings.
+inheritance: true
 early_access: true
 
 chat:
