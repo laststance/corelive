@@ -569,6 +569,63 @@ describe('Undo has no time limit', () => {
     expect(noteText(await file.read())).not.toContain(old.rawText)
   })
 
+  test('an Undo that was saved before is answered again although the archive cannot be read any more', async () => {
+    // Arrange — undone, archived once more, then the archive breaks.
+    const { service, directory, file } = await createFixture((workspace) => {
+      workspace.retiredCompletions[id] = retired()
+    })
+    const command = undo(id)
+    await service.execute(command)
+    await service.archiveSettled()
+    for (const name of await readdir(directory))
+      if (name.startsWith(DEVICE_ARCHIVE_FILE_NAME))
+        await writeFile(join(directory, name), 'not a workspace')
+    const before = await file.read()
+
+    // Act
+    const answer = await new WorkspaceService(
+      file,
+      () => now,
+      randomUUID,
+      new AtomicWorkspaceFile({
+        directory,
+        ownerId: DEVICE_OWNER_ID,
+        fileName: DEVICE_ARCHIVE_FILE_NAME,
+        parse: WorkspaceArchiveSchema.parse,
+      }),
+    ).execute(command)
+
+    // Assert
+    expect(answer.revision).toBe(before.revision)
+    expect(await file.read()).toEqual(before)
+  })
+
+  test('an Undo that could not be saved keeps the archived completion among the waiting updates', async () => {
+    // Arrange
+    let isBroken = false
+    const { service } = await createFixture(
+      (workspace) => {
+        workspace.completions[id] = completion({ id })
+      },
+      (stage) => {
+        if (isBroken && stage === 'before-write') throw new Error('Disk full')
+      },
+    )
+    await service.archiveSettled()
+    expect(await service.pendingTotal()).toBe(1)
+    isBroken = true
+
+    // Act
+    const failed = service.execute(undo(id))
+
+    // Assert
+    await expect(failed).rejects.toThrow('Disk full')
+    expect(await service.pendingTotal()).toBe(1)
+    isBroken = false
+    await service.execute(undo(id))
+    expect(await service.pendingTotal()).toBe(0)
+  })
+
   test('a completion that is not on this Mac is refused', async () => {
     // Arrange
     const { service } = await createFixture(() => undefined)

@@ -275,10 +275,8 @@ export class WorkspaceService {
     const command = WorkspaceCommandSchema.parse(input)
     const commandDigest = digest(JSON.stringify(command))
     const archived =
-      command.type === 'undo'
-        ? await this.findArchived(command.completionId)
-        : null
-    return this.file.update(
+      command.type === 'undo' ? await this.findArchived(command) : null
+    const saved = await this.file.update(
       (current) => {
         if (current.taskAdditionReceipts[command.commandId])
           throw new WorkspaceCommandError('command-conflict')
@@ -323,6 +321,14 @@ export class WorkspaceService {
       },
       { shared: true },
     )
+    // Only a durable Undo takes the record out of the archive's waiting uploads.
+    if (
+      archived &&
+      'completionId' in command &&
+      saved.completions[command.completionId]
+    )
+      this.archivedUnsent?.delete(command.completionId)
+    return saved
   }
 
   /** Refuses a retired category at commit time so simultaneous deletion cannot redirect an agent's edit.
@@ -592,17 +598,25 @@ export class WorkspaceService {
 
   /**
    * Finds a completion that only the archive still has, for an Undo.
-   * @param completionId - The completion to undo.
+   * @param command - The completion to undo; a command that was applied before needs no search.
    * @returns The archived record, or null when the workspace has it or nothing does.
    * @throws {@link WorkspaceFileError} when the archive is needed and cannot be read.
-   * @example const archived = await this.findArchived(command.completionId)
+   * @example const archived = await this.findArchived(command)
    */
-  private async findArchived(
-    completionId: string,
-  ): Promise<OfflineCompletion | RetiredCompletion | null> {
+  private async findArchived({
+    commandId,
+    completionId,
+  }: {
+    commandId: string
+    completionId: string
+  }): Promise<OfflineCompletion | RetiredCompletion | null> {
     await this.archiving
     const hot = await this.file.update((current) => current, { shared: true })
-    if (hot.completions[completionId] || hot.retiredCompletions[completionId])
+    if (
+      hot.commandReceipts[commandId] ||
+      hot.completions[completionId] ||
+      hot.retiredCompletions[completionId]
+    )
       return null
     const stored = await this.readArchive()
     return (
@@ -643,7 +657,6 @@ export class WorkspaceService {
       )
     } else return
     delete state.retiredCompletions[completionId]
-    this.archivedUnsent?.delete(completionId)
   }
 
   /**
