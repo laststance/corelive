@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import type { SettingsSnapshot } from '@corelive/desktop-contract/offline-editor-api'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
 
 import {
@@ -60,10 +61,32 @@ Example:
  */
 function bridgeSource(): string {
   const settings = UserSettingsStateSchema.parse({})
+  // Typed, so the fixture cannot miss a field that the real snapshot gained.
+  const workspace: Omit<
+    Extract<SettingsSnapshot, { phase: 'ready' }>,
+    'preferences' | 'account'
+  > = {
+    phase: 'ready',
+    generation: 1,
+    dailyLines: { categoryId: null, lines: [] },
+    categories: [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        name: 'General',
+        color: 'blue',
+        isDefault: true,
+        parentId: null,
+        removed: false,
+        historical: false,
+        notesOnly: false,
+        fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
+      },
+    ],
+  }
   return `
 const STATES = ${JSON.stringify(SETTINGS_FIXTURE_STATES)};
 const SETTINGS = ${JSON.stringify(settings)};
-const GENERAL = {id:'00000000-0000-4000-8000-000000000001',name:'General',color:'blue',isDefault:true,parentId:null,removed:false,historical:false,fieldRevisions:{name:0,color:0,parentLocalId:0}};
+const WORKSPACE = ${JSON.stringify(workspace)};
 const requested = new URLSearchParams(location.search).get('state');
 const name = requested ?? STATES[0].name;
 const spec = STATES.find((state) => state.name === name);
@@ -92,7 +115,7 @@ if (!spec) {
   window.settingsAPI = {
     version: 1,
     platform: 'darwin',
-    snapshot: async () => ({ phase:'ready', generation:1, preferences: structuredClone(stored), categories:[GENERAL], account }),
+    snapshot: async () => ({ ...WORKSPACE, preferences: structuredClone(stored), account }),
     onChanged: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
     onHidden: (listener) => { window.addEventListener('settings-window-hidden', listener); return () => window.removeEventListener('settings-window-hidden', listener); },
     preferences: { patch: async (_generation, command) => {

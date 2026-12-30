@@ -111,7 +111,7 @@
     "fallow:dead-code": "fallow dead-code --fail-on-issues --no-cache",
     "fallow:dupes": "fallow dupes --fail-on-issues --no-cache",
     "fallow:health": "fallow health --complexity --fail-on-issues --no-cache",
-    "validate": "pnpm build:assets && concurrently --kill-others-on-fail \"pnpm test\" \"pnpm test:tools\" \"pnpm test:packages\" \"pnpm test:electron\" \"pnpm lint\" \"pnpm build\" \"pnpm electron:build:ts\" \"pnpm typecheck\" \"pnpm theme:check\" \"pnpm check:workspace\" \"pnpm fallow:dead-code\" \"pnpm fallow:dupes\" \"pnpm fallow:health\"",
+    "validate": "pnpm build:assets && pnpm electron:build:ts && concurrently --kill-others-on-fail \"pnpm test\" \"pnpm test:tools\" \"pnpm test:packages\" \"pnpm test:electron\" \"pnpm lint\" \"pnpm build\" \"pnpm typecheck\" \"pnpm theme:check\" \"pnpm check:workspace\" \"pnpm fallow:dead-code\" \"pnpm fallow:dupes\" \"pnpm fallow:health\"",
     "clean": "rimraf apps/web/.next apps/desktop/dist-electron apps/desktop/dist"
   }
 }
