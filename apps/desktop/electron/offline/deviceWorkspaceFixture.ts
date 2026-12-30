@@ -90,7 +90,7 @@ export function buildDeviceWorkspace(
     categories,
     preferences: {
       revision: 0,
-      theme: 'cathedral-dark',
+      theme: 'system',
       settings: { ...UserSettingsStateSchema.parse({}), ...input.settings },
     },
     drafts: Object.fromEntries(

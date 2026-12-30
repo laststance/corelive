@@ -723,7 +723,7 @@ describe('AutoUpdater download HUD theme (#214)', () => {
   test('opens the HUD on Download Now in the theme saved for the desktop', async () => {
     // Arrange
     const readThemePreference = vi.fn(() => 'harbor-dark')
-    const updater = new AutoUpdater(async () => true, readThemePreference)
+    const updater = new AutoUpdater(async () => true, true, readThemePreference)
 
     // Act
     electronMocks.mockAutoUpdater.emit('update-available', { version: '9.9.9' })
@@ -742,7 +742,7 @@ describe('AutoUpdater download HUD theme (#214)', () => {
   test('keeps the HUD palette for the whole download even if the saved theme changes', async () => {
     // Arrange
     const readThemePreference = vi.fn(() => 'harbor-dark')
-    const updater = new AutoUpdater(async () => true, readThemePreference)
+    const updater = new AutoUpdater(async () => true, true, readThemePreference)
     electronMocks.mockAutoUpdater.emit('update-available', { version: '9.9.9' })
     await vi.waitFor(() => {
       expect(electronMocks.createdWindows).toHaveLength(1)
@@ -774,7 +774,7 @@ describe('AutoUpdater download HUD theme (#214)', () => {
   test('reads the current theme again for the next HUD after an error closes the first', async () => {
     // Arrange
     const readThemePreference = vi.fn(() => 'harbor-dark')
-    const updater = new AutoUpdater(async () => true, readThemePreference)
+    const updater = new AutoUpdater(async () => true, true, readThemePreference)
     electronMocks.mockAutoUpdater.emit('update-available', { version: '9.9.9' })
     await vi.waitFor(() => {
       expect(electronMocks.createdWindows).toHaveLength(1)
@@ -803,6 +803,7 @@ describe('AutoUpdater download HUD theme (#214)', () => {
     // Arrange
     const updater = new AutoUpdater(
       async () => true,
+      true,
       () => {
         throw new Error('snapshot unavailable')
       },

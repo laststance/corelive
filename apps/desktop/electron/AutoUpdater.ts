@@ -133,6 +133,7 @@ export class AutoUpdater {
    * Creates the updater and schedules its checks. Constructed once by `main.ts`
    * in packaged builds only.
    * @param beforeInstall - Runs before quit-and-install; resolve `false` to cancel the install.
+   * @param scheduleAutomaticChecks - False keeps the updater quiet until someone asks for a check.
    * @param readThemePreference - Returns the raw stored desktop theme for the
    *   download HUD (#214). Contract: synchronous; called exactly once when a HUD
    *   is created (on Download Now), and again for the next HUD after one closes;
@@ -140,7 +141,7 @@ export class AutoUpdater {
    *   paints the Default theme following the OS (a throw also logs
    *   `UPDATE_HUD_THEME_READ_FAILED`). Defaults to "no theme known".
    * @example
-   * new AutoUpdater(prepareForQuit, () =>
+   * new AutoUpdater(prepareForQuit, true, () =>
    *   readUpdateHudThemePreference(offlineEditor?.controller.getSnapshot()),
    * )
    */

@@ -1,50 +1,29 @@
-import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace'
-import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
+import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { describe, expect, test } from 'vitest'
+
+import { buildDeviceWorkspace } from '../offline/deviceWorkspaceFixture'
+import { workspaceView } from '../offline/workspace-worker-protocol'
 
 import { readUpdateHudThemePreference } from './readUpdateHudThemePreference'
 
 /**
- * Builds a ready snapshot for a prepared account whose saved desktop theme is `theme`.
+ * Builds a ready snapshot of a workspace whose saved desktop theme is `theme`.
  * @param theme - The stored `preferences.theme` value.
- * @returns a complete `ready` snapshot.
+ * @example readySnapshotWithTheme('harbor-dark')
  */
 function readySnapshotWithTheme(theme: string): OfflineEditorSnapshot {
+  const workspace = buildDeviceWorkspace()
+  workspace.preferences.theme = theme
   return {
     phase: 'ready',
     generation: 2,
-    sync: 'offline',
-    workspace: {
-      ownerId: 'account-a',
-      revision: 4,
-      selectedCategoryId: 1,
-      categories: [],
-      preferences: {
-        revision: 3,
-        theme,
-        settings: UserSettingsStateSchema.parse({}),
-      },
-      draft: { revision: 0, rows: [] },
-      pendingCount: 0,
-      blockedCount: 0,
-      recentUndo: [],
-      eligibleUndoCount: 0,
-      checkpoint: null,
-      nextClearAt: null,
-      nextUndoAt: null,
-      categoryDeletions: {},
-      recoveryCopyCount: 0,
-      today: {
-        day: '2026-11-03',
-        timezone: 'UTC',
-        total: 0,
-        deviceTotal: 0,
-        scope: 'device',
-        stale: true,
-        confirmedAt: null,
-        lastAccountTotal: null,
-      },
+    sync: {
+      state: 'local-only',
+      waitingCount: 0,
+      lastSyncedAt: null,
+      boundEmail: null,
     },
+    workspace: workspaceView(workspace),
   }
 }
 
@@ -71,14 +50,8 @@ describe('update-download window theme source (#214)', () => {
     expect(theme).toBe('system')
   })
 
-  test.each([
-    'opening',
-    'preparing',
-    'needs-preparation',
-    'locked',
-    'recovery',
-  ] as const)(
-    'falls back to the Default theme while the account is %s (no theme known yet)',
+  test.each(['opening', 'recovery'] as const)(
+    'falls back to the Default theme while the workspace is in %s (no theme known yet)',
     (phase) => {
       // Arrange
       const snapshot: OfflineEditorSnapshot = { phase, generation: 2 }
