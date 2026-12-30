@@ -100,6 +100,40 @@ export function parseCheckboxLine(
   }
 }
 
+/**
+ * What makes two rows the same task: the text without outer spaces and an open checkbox.
+ *
+ * The Daily lines form drops repeated lines with it, and the workspace leaves out a daily line
+ * that is still open in the note.
+ * @param text - One row, as written.
+ * @returns The text to compare.
+ * @example getTaskKey('- [ ] Run ') // => 'Run'
+ */
+export function getTaskKey(text: string): string {
+  // Trimmed first: a pasted line can start with a space that a checkbox line does not allow.
+  const line = text.trim()
+  return parseCheckboxLine(line, 0)?.title ?? line
+}
+
+/**
+ * Drops lines that are the same task as an earlier one.
+ *
+ * The Daily lines form uses it before it checks the size of the list, and the workspace before it
+ * saves one from anywhere else.
+ * @param lines - One task per entry.
+ * @returns The list without repeats, each task as it was written first.
+ * @example uniqueTaskLines(['Run', '- [ ] Run', 'Read']) // => ['Run', 'Read']
+ */
+export function uniqueTaskLines(lines: string[]): string[] {
+  const seen = new Set<string>()
+  return lines.filter((line) => {
+    const key = getTaskKey(line)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
 /** A checked checkbox row split so a strike can cover only its visible title. */
 type FinishedLineParts = Readonly<{
   /** Indentation plus the `- [x] ` marker and any spaces before the title — never struck. */

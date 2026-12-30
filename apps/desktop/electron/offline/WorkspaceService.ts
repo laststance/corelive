@@ -23,13 +23,16 @@ import {
   type WorkspaceArchive,
   type WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { toLocalDayKey } from '@corelive/live-editor/day'
 
 import { diffDraftRows } from '../../renderer/editor/draftEdits'
 import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
 import {
+  getTaskKey,
   markPlainLineCompleted,
   normalizeCompletedTitle,
   parseCheckboxLine,
+  uniqueTaskLines,
   setCheckboxStateAtLine,
 } from '../../renderer/editor/liveEditorUtils'
 
@@ -53,6 +56,7 @@ import {
   uploadKind,
   waitingCompletionCount,
 } from './completionUpload'
+import { dailyLinesCategory, missingDailyLines } from './dailyLines'
 import { effectiveCategory } from './effectiveCategory'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
@@ -1199,6 +1203,101 @@ export class WorkspaceService {
     })
   }
 
+  /**
+   * Adds the daily lines to their note, once per local day.
+   *
+   * The worker calls it with the other due work: when the workspace opens, at midnight and at
+   * least once a minute. The day is stored with the lines, so a crash or a restart cannot add
+   * them twice. A clock that went back does not add them again either.
+   * @returns The workspace, unchanged when there was nothing to do.
+   * @example await service.addDailyLines()
+   */
+  async addDailyLines(): Promise<OfflineWorkspace> {
+    return this.file.update(
+      (current) => {
+        // Read here, because midnight can pass while an earlier write finishes.
+        const today = this.today()
+        const { lines, lastAddedDay } = current.dailyLines
+        if (!lines.length || (lastAddedDay !== null && lastAddedDay >= today))
+          return current
+        const state = forkWorkspace(current)
+        this.appendDailyLines(state, lines)
+        state.dailyLines.lastAddedDay = today
+        state.revision++
+        return state
+      },
+      { shared: true },
+    )
+  }
+
+  /** The current day on this Mac's clock, or a day some days later.
+   * @example this.today() // => '2026-12-31'
+   */
+  private today(daysLater = 0): string {
+    return toLocalDayKey(
+      new Date(this.now() + daysLater * 24 * 60 * 60 * 1000),
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    )
+  }
+
+  /** Puts the missing daily lines at the end of their note, or leaves a note without room alone.
+   * @example this.appendDailyLines(state, state.dailyLines.lines)
+   */
+  private appendDailyLines(state: OfflineWorkspace, lines: string[]): void {
+    const categoryId = dailyLinesCategory(state)
+    if (categoryId === null) return
+    const draft = this.draft(state, categoryId)
+    const added = missingDailyLines(draft.rows, lines).map((text) => ({
+      id: this.nextId(),
+      text,
+    }))
+    if (!added.length) return
+    // An empty note is one empty row; the first line takes its place.
+    const isEmpty = draft.rows.length === 1 && draft.rows[0]?.text === ''
+    const rows = isEmpty ? added : [...draft.rows, ...added]
+    const length = rows.reduce(
+      (sum, row) => sum + row.text.length,
+      rows.length - 1,
+    )
+    if (length > getDraftInputLimit(draft)) return
+    draft.rows = rows
+    draft.revision++
+    draft.inputLimit = getDraftInputLimit(draft)
+  }
+
+  /** Saves the daily list and brings today's note up to date with it.
+   * @example this.setDailyLines(state, command)
+   */
+  private setDailyLines(
+    state: OfflineWorkspace,
+    command: Extract<WorkspaceCommand, { type: 'dailyLinesSet' }>,
+  ): void {
+    this.requireActiveCategory(state, command.categoryId)
+    const today = this.today()
+    const before = state.dailyLines
+    const { lastAddedDay } = before
+    const lines = uniqueTaskLines(command.lines)
+    const isAddedToday =
+      lastAddedDay !== null &&
+      lastAddedDay >= today &&
+      dailyLinesCategory(state) === command.categoryId
+    const known = new Set(before.lines.map(getTaskKey))
+    state.dailyLines = {
+      categoryId: command.categoryId,
+      lines,
+      // Tomorrow's date stays after a trip west; a later one came from a wrong clock.
+      lastAddedDay:
+        isAddedToday && lastAddedDay <= this.today(1) ? lastAddedDay : today,
+    }
+    // Today's lines are in the note already; one that was finished since must not come back.
+    this.appendDailyLines(
+      state,
+      isAddedToday
+        ? lines.filter((line) => !known.has(getTaskKey(line)))
+        : lines,
+    )
+  }
+
   /** Applies a validated discriminated command inside the serialized disk transaction.
    * @example this.apply(state, command)
    */
@@ -1241,6 +1340,8 @@ export class WorkspaceService {
         return this.categorySetNotesOnly(state, command)
       case 'categoryDelete':
         return this.categoryDelete(state, command)
+      case 'dailyLinesSet':
+        return this.setDailyLines(state, command)
       case 'syncDetailAction':
         return applySyncDetailAction(state, command, this.categoryContext())
       case 'preferences':

@@ -476,6 +476,7 @@ export class OfflineEditorIPC {
       phase: 'ready',
       generation: snapshot.generation,
       preferences: snapshot.workspace.preferences,
+      dailyLines: snapshot.workspace.dailyLines,
       categories: snapshot.workspace.categories,
       account,
     }

@@ -12,6 +12,7 @@ import {
   DeviceRegistrySchema,
   OfflineWorkspaceSchema,
   validateWorkspaceChange,
+  WorkspaceCommandSchema,
 } from './offline-workspace-v2'
 import { UserSettingsStateSchema } from './settings'
 
@@ -62,6 +63,41 @@ function minimalWorkspace() {
 }
 
 describe('v2 device workspace contract', () => {
+  // Value: protects=a workspace saved before daily lines existed opens with none; fails_when=the new key is required;
+  // no_claim=none beyond protects.
+  test('a workspace saved before daily lines existed opens without any', () => {
+    // Arrange
+    const saved = minimalWorkspace()
+
+    // Act
+    const workspace = OfflineWorkspaceSchema.parse(saved)
+
+    // Assert
+    expect(workspace.dailyLines).toEqual({
+      categoryId: null,
+      lines: [],
+      lastAddedDay: null,
+    })
+  })
+
+  // Value: protects=a note cannot be flooded by a list the form never allows; fails_when=a list beyond the limits is
+  // accepted; no_claim=none beyond protects.
+  test.each([
+    ['31 lines', Array.from({ length: 31 }, (_, index) => `Line ${index}`)],
+    ['a line of 256 characters', ['x'.repeat(256)]],
+  ])('a daily list with %s is refused', (_label, lines) => {
+    // Act
+    const result = WorkspaceCommandSchema.safeParse({
+      type: 'dailyLinesSet',
+      commandId: operationId,
+      categoryId: localA,
+      lines,
+    })
+
+    // Assert
+    expect(result.success).toBe(false)
+  })
+
   // Value: protects=a workspace saved before notes categories existed still opens, with its categories as they were;
   // fails_when=the new key is required or defaults to true; no_claim=none beyond protects.
   test('a category saved before notes categories existed opens as an ordinary one', () => {

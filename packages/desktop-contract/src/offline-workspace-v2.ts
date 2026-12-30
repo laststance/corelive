@@ -65,6 +65,27 @@ export const LocalCategorySchema = z.object({
 })
 export type LocalCategory = z.infer<typeof LocalCategorySchema>
 
+/** The most daily lines one list may hold. */
+export const DAILY_LINES_MAX = 30
+/** The longest single daily line, the same as a completion title. */
+export const DAILY_LINE_MAX_LENGTH = 255
+
+const dailyLineList = z
+  .array(z.string().trim().min(1).max(DAILY_LINE_MAX_LENGTH))
+  .max(DAILY_LINES_MAX)
+
+/** Lines that CoreLive adds to one category's note once a day. They stay on this Mac. */
+export const DailyLinesSchema = z.object({
+  categoryId: identity.nullable(),
+  lines: dailyLineList,
+  /** Local day of the last addition, so a restart or a second run adds nothing. */
+  lastAddedDay: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
+})
+export type DailyLines = z.infer<typeof DailyLinesSchema>
+
 /** Server projection of a completion with the category as a local id. */
 export const LocalCompletionProjectionSchema = z.object({
   completionId: identity,
@@ -310,6 +331,11 @@ export const OfflineWorkspaceSchema = z.object({
   selectedCategoryId: identity,
   categories: z.array(LocalCategorySchema),
   preferences: OfflinePreferencesSchema,
+  dailyLines: DailyLinesSchema.default({
+    categoryId: null,
+    lines: [],
+    lastAddedDay: null,
+  }),
   drafts: z.record(identity, DraftSchema),
   completions: z.record(identity, OfflineCompletionSchema),
   retiredCompletions: z.record(identity, RetiredCompletionSchema).default({}),
@@ -525,6 +551,11 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     parentId: identity.nullable(),
   }),
   commandIdentity.extend({
+    type: z.literal('dailyLinesSet'),
+    categoryId: identity,
+    lines: dailyLineList,
+  }),
+  commandIdentity.extend({
     type: z.literal('categoryDelete'),
     categoryId: identity,
     destinationId: identity,
@@ -553,6 +584,8 @@ export interface OfflineWorkspaceView {
   selectedCategoryId: string
   categories: LocalCategory[]
   preferences: OfflinePreferences
+  /** The daily list with the category its lines go to now. */
+  dailyLines: Pick<DailyLines, 'categoryId' | 'lines'>
   draft: OfflineDraft
   pendingCount: number
   blockedCount: number
