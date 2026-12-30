@@ -178,6 +178,64 @@ function isSettledRetired(retired: RetiredCompletion, now: number): boolean {
 }
 
 /**
+ * Rebuilds a completion from a retired record, so Undo can treat it like any other.
+ *
+ * Retiring drops the place in the note. The finished row is found again by its completion id;
+ * without one, Undo puts the text at the end of the note.
+ * @param id - The completion's id.
+ * @param retired - A record that kept its text; see {@link isUndoable}.
+ * @param lineId - The row that still shows the completion, or a fresh id.
+ * @returns A completion the dashboard already knows.
+ * @example const completion = fromRetired(id, retired, row?.id ?? this.nextId())
+ */
+function fromRetired(
+  id: string,
+  retired: RetiredCompletion,
+  lineId: string,
+): OfflineCompletion {
+  const title = retired.title ?? ''
+  return {
+    id,
+    categoryId: retired.originalCategoryId,
+    originalCategoryId: retired.originalCategoryId,
+    title,
+    rawText: retired.rawText ?? title,
+    lineId,
+    lineIndex: 0,
+    completedAt: retired.completedAt,
+    originalCompletedAt: retired.originalCompletedAt,
+    timezone: retired.timezone,
+    revision: Math.max(retired.revision, retired.remoteRevision),
+    undoUntil: retired.completedAt,
+    cancelled: retired.cancelled,
+    restored: false,
+    clearAfter: null,
+    cleared: true,
+    remote: {
+      completionId: id,
+      revision: retired.remoteRevision,
+      cancelled: retired.cancelled,
+      categoryId: retired.originalCategoryId,
+      title,
+      completedAt: retired.completedAt,
+    },
+  }
+}
+
+/**
+ * Whether Undo can still put this record's text back. Time plays no part.
+ * @param record - A live, retired or archived completion.
+ * @returns
+ * - Counted completion with its text on this Mac: true
+ * - Undone, canceled, or retired before CoreLive kept the text: false
+ * @example records.filter(isUndoable)
+ */
+function isUndoable(record: OfflineCompletion | RetiredCompletion): boolean {
+  if (record.cancelled) return false
+  return 'lineId' in record ? !record.restored : record.title !== undefined
+}
+
+/**
  * Commits editor commands, captured Undo and outgoing completion identities together.
  * The storage worker owns one instance for the device workspace. Renderer commands
  * never receive success until {@link AtomicWorkspaceFile} has flushed the transaction.
@@ -205,6 +263,9 @@ export class WorkspaceService {
   /** Records moved back from the archive since the last roll; bounds the drain's hot growth. */
   private unarchivedSinceRoll = 0
 
+  /** The archive roll in progress. Undo waits for it, so a record is never between the two files. */
+  private archiving: Promise<unknown> = Promise.resolve()
+
   /**
    * Validates/idempotently applies one user intent. Same command ID with different bytes
    * is rejected; stale full-draft writes are returned as conflicts for live-text rebase.
@@ -213,7 +274,9 @@ export class WorkspaceService {
   async execute(input: unknown): Promise<OfflineWorkspace> {
     const command = WorkspaceCommandSchema.parse(input)
     const commandDigest = digest(JSON.stringify(command))
-    return this.file.update(
+    const archived =
+      command.type === 'undo' ? await this.findArchived(command) : null
+    const saved = await this.file.update(
       (current) => {
         if (current.taskAdditionReceipts[command.commandId])
           throw new WorkspaceCommandError('command-conflict')
@@ -236,6 +299,8 @@ export class WorkspaceService {
           command.type === 'recordCompletedTask'
         )
           this.requireActiveCategory(state, command.categoryId)
+        if (command.type === 'undo')
+          this.reviveSettled(state, command.completionId, archived)
         this.apply(state, command)
         // Trusted reducers can preserve larger documents; normal saves cannot grant themselves capacity.
         for (const [id, draft] of Object.entries(state.drafts)) {
@@ -256,6 +321,14 @@ export class WorkspaceService {
       },
       { shared: true },
     )
+    // Only a durable Undo takes the record out of the archive's waiting uploads.
+    if (
+      archived &&
+      'completionId' in command &&
+      saved.completions[command.completionId]
+    )
+      this.archivedUnsent?.delete(command.completionId)
+    return saved
   }
 
   /** Refuses a retired category at commit time so simultaneous deletion cannot redirect an agent's edit.
@@ -376,6 +449,15 @@ export class WorkspaceService {
    * @example const moved = await service.archiveSettled()
    */
   async archiveSettled(): Promise<number> {
+    const roll = this.moveSettled()
+    this.archiving = roll.catch(() => undefined)
+    return roll
+  }
+
+  /** Does the two durable steps of {@link archiveSettled}.
+   * @example const moved = await this.moveSettled()
+   */
+  private async moveSettled(): Promise<number> {
     const archive = this.archive
     if (!archive) return 0
     const now = this.now()
@@ -416,14 +498,15 @@ export class WorkspaceService {
         const completions = { ...current.completions, ...chosen.completions }
         // A retired record supersedes any stale never-uploaded copy left by an earlier upload.
         for (const id of Object.keys(chosen.retired)) delete completions[id]
+        const retiredCompletions = { ...current.retiredCompletions }
+        // A late Undo brought this record back; its older retired copy would offer Undo again.
+        for (const id of Object.keys(chosen.completions))
+          delete retiredCompletions[id]
         return {
           ...current,
           // The newest copy wins if a record was archived before and has changed since.
           completions,
-          retiredCompletions: {
-            ...current.retiredCompletions,
-            ...chosen.retired,
-          },
+          retiredCompletions: { ...retiredCompletions, ...chosen.retired },
         }
       },
     )
@@ -496,6 +579,132 @@ export class WorkspaceService {
   }
 
   /**
+   * Reads the archive file. Callers must not change what they get.
+   * @returns The stored archive, or null before anything was archived.
+   * @throws {@link WorkspaceFileError} when the archive exists but cannot be read.
+   * @example const stored = await this.readArchive()
+   */
+  private async readArchive(): Promise<WorkspaceArchive | null> {
+    if (!this.archive) return null
+    try {
+      // A shared no-op read avoids cloning a multi-year archive.
+      return await this.archive.update((current) => current, { shared: true })
+    } catch (error) {
+      if (error instanceof WorkspaceFileError && error.reason === 'missing')
+        return null
+      throw error
+    }
+  }
+
+  /**
+   * Finds a completion that only the archive still has, for an Undo.
+   * @param command - The completion to undo; a command that was applied before needs no search.
+   * @returns The archived record, or null when the workspace has it or nothing does.
+   * @throws {@link WorkspaceFileError} when the archive is needed and cannot be read.
+   * @example const archived = await this.findArchived(command)
+   */
+  private async findArchived({
+    commandId,
+    completionId,
+  }: {
+    commandId: string
+    completionId: string
+  }): Promise<OfflineCompletion | RetiredCompletion | null> {
+    await this.archiving
+    const hot = await this.file.update((current) => current, { shared: true })
+    if (
+      hot.commandReceipts[commandId] ||
+      hot.completions[completionId] ||
+      hot.retiredCompletions[completionId]
+    )
+      return null
+    const stored = await this.readArchive()
+    return (
+      stored?.retiredCompletions[completionId] ??
+      stored?.completions[completionId] ??
+      null
+    )
+  }
+
+  /**
+   * Brings a completion back among the live ones, so the undo command can change it.
+   *
+   * It does nothing for a live completion, or when no record can be undone; the command then
+   * refuses or, for an archived one that is already undone, changes nothing.
+   * @param state - The workspace being changed.
+   * @param completionId - The completion to undo.
+   * @param archived - What {@link findArchived} found.
+   * @example this.reviveSettled(state, command.completionId, archived)
+   */
+  private reviveSettled(
+    state: OfflineWorkspace,
+    completionId: string,
+    archived: OfflineCompletion | RetiredCompletion | null,
+  ): void {
+    if (state.completions[completionId]) return
+    const record = state.retiredCompletions[completionId] ?? archived
+    if (!record) return
+    if ('lineId' in record) {
+      state.completions[completionId] = structuredClone(record)
+    } else if (isUndoable(record)) {
+      const row = Object.values(state.drafts)
+        .flatMap((draft) => draft.rows)
+        .find((candidate) => candidate.completionId === completionId)
+      state.completions[completionId] = fromRetired(
+        completionId,
+        record,
+        row?.id ?? this.nextId(),
+      )
+    } else return
+    delete state.retiredCompletions[completionId]
+  }
+
+  /**
+   * Lists every completion on this Mac that Undo can put back, newest first.
+   *
+   * The worker answers Details and the agent tool with it. An archive that cannot be read is left
+   * out, so Details stays usable.
+   * @param page - How many to skip and how many to return.
+   * @returns The page, and how many there are in all.
+   * @example const { total, completions } = await service.undoable({ offset: 0, limit: 20 })
+   */
+  async undoable(page: { offset: number; limit: number }): Promise<{
+    total: number
+    completions: OfflineCompletion[]
+  }> {
+    await this.archiving
+    const stored = await this.readArchive().catch((error: unknown) => {
+      if (error instanceof WorkspaceFileError) return null
+      throw error
+    })
+    const hot = await this.file.update((current) => current, { shared: true })
+    // Later sources win: the workspace over the archive, a retired record over a completion.
+    const records = new Map<string, OfflineCompletion | RetiredCompletion>()
+    for (const source of [
+      stored?.completions,
+      stored?.retiredCompletions,
+      hot.completions,
+      hot.retiredCompletions,
+    ])
+      for (const [id, record] of Object.entries(source ?? {}))
+        records.set(id, record)
+    const undoable = [...records]
+      .filter(([, record]) => isUndoable(record))
+      .sort(
+        ([leftId, left], [rightId, right]) =>
+          right.completedAt - left.completedAt || (leftId < rightId ? -1 : 1),
+      )
+    return {
+      total: undoable.length,
+      completions: undoable
+        .slice(page.offset, page.offset + page.limit)
+        .map(([id, record]) =>
+          'lineId' in record ? record : fromRetired(id, record, this.nextId()),
+        ),
+    }
+  }
+
+  /**
    * Reads the never-uploaded archived records once (see {@link archivedUnsent}).
    *
    * Ids that also live in the workspace or in either retired map are skipped: a stale archive
@@ -508,33 +717,19 @@ export class WorkspaceService {
   private async loadArchivedUnsent(): Promise<Map<string, OfflineCompletion>> {
     if (this.archivedUnsent) return this.archivedUnsent
     const unsent = new Map<string, OfflineCompletion>()
-    if (this.archive) {
-      let stored: WorkspaceArchive | null = null
-      try {
-        // A shared no-op read avoids cloning a multi-year archive.
-        stored = await this.archive.update((current) => current, {
-          shared: true,
-        })
-      } catch (error) {
+    const stored = await this.readArchive()
+    if (stored) {
+      const hot = await this.file.update((current) => current, {
+        shared: true,
+      })
+      for (const [id, completion] of Object.entries(stored.completions))
         if (
-          !(error instanceof WorkspaceFileError) ||
-          error.reason !== 'missing'
+          !hot.completions[id] &&
+          !hot.retiredCompletions[id] &&
+          !stored.retiredCompletions[id] &&
+          uploadKind(completion, [])
         )
-          throw error
-      }
-      if (stored) {
-        const hot = await this.file.update((current) => current, {
-          shared: true,
-        })
-        for (const [id, completion] of Object.entries(stored.completions))
-          if (
-            !hot.completions[id] &&
-            !hot.retiredCompletions[id] &&
-            !stored.retiredCompletions[id] &&
-            uploadKind(completion, [])
-          )
-            unsent.set(id, completion)
-      }
+          unsent.set(id, completion)
     }
     // An archive roll that finished while reading may already have filled the map.
     this.archivedUnsent ??= unsent
@@ -1347,9 +1542,6 @@ export class WorkspaceService {
     const completion = this.completion(state, command.completionId)
 
     if (completion.restored) return
-
-    if (this.now() > completion.undoUntil)
-      throw new WorkspaceCommandError('undo-expired')
 
     const destination = effectiveCategory(state, completion.categoryId)
 

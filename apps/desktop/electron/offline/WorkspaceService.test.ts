@@ -1282,24 +1282,27 @@ describe('offline writing and completion transactions', () => {
     })
   })
 
-  test('restart never extends the original Undo deadline', async () => {
+  test('a completion can be undone long after its message and a restart', async () => {
     // Arrange
     const { file, service, options } = await createWorkspace()
     await service.execute(completionCommand(await file.read()))
     const restarted = new WorkspaceService(
       new AtomicWorkspaceFile(options),
-      () => instant + 5001,
+      () => instant + 400 * 24 * 60 * 60 * 1000,
     )
 
-    // Act / Assert
-    await expect(
-      restarted.execute({
-        type: 'undo',
-        commandId: randomUUID(),
-        completionId: completionA,
-      }),
-    ).rejects.toMatchObject({ reason: 'undo-expired' })
-    expect((await file.read()).completions[completionA]!.cancelled).toBe(false)
+    // Act
+    await restarted.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect((await file.read()).completions[completionA]).toMatchObject({
+      cancelled: true,
+      restored: true,
+    })
   })
 
   test('removed categories remain accessible and chained moves preserve both destination writing and Undo', async () => {

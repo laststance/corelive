@@ -125,7 +125,7 @@ function useDetailPages(
   }
 }
 
-/** Presents blocked completion identities first, plus original-deadline Undo and preserved writing copies.
+/** Presents blocked completion identities first, plus Undo for every completion and preserved writing copies.
  * Repairs open a focus-trapped dialog above this panel; Escape closes only the topmost surface.
  * @example <NativeDetails store={store} main={main} busy={busy} onClose={close} onUndo={undo} onSelect={select} onFeedback={announce} />
  */
@@ -333,7 +333,7 @@ export function NativeDetails({
           <section aria-label="Recent completions" className="space-y-2">
             <h3 className="font-medium">Recent completions</h3>
             <p className="text-xs text-muted-foreground">
-              Undo keeps its original deadline, including after a restart.
+              Undo puts a line back in your note. There is no time limit.
             </p>
             {data.pages.undo.total === 0 && (
               <p>No completions available to undo.</p>
@@ -347,8 +347,8 @@ export function NativeDetails({
                   {completion.title}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {categoryName(completion.categoryId)} · Undo until{' '}
-                  {completionTime(completion.undoUntil)}
+                  {categoryName(completion.categoryId)} · Completed{' '}
+                  {completionTime(completion.completedAt)}
                 </p>
                 <Button
                   className="offline-action"

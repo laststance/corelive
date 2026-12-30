@@ -312,7 +312,7 @@ function ActionMessage({
   )
 }
 
-/** Shows only an acknowledged local completion; the store and original-deadline timer own its lifetime.
+/** Shows only an acknowledged local completion; the store and its feedback timer own its lifetime.
  * @example <CompletionFeedback {...props} />
  */
 function CompletionFeedback({ state, main, store, onUndo }: FooterProps) {

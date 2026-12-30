@@ -249,10 +249,10 @@ export function workspaceView(
   }
 }
 
-/** Retains access to every eligible Undo while the initial projection includes only recent rows.
- * @example const page = eligibleUndo(state).slice(offset, offset + limit)
+/** Lists the completions whose Undo button is still beside the writing; {@link WorkspaceService.undoable} has them all.
+ * @example const eligible = eligibleUndo(state)
  */
-export function eligibleUndo(state: OfflineWorkspace): OfflineCompletion[] {
+function eligibleUndo(state: OfflineWorkspace): OfflineCompletion[] {
   return Object.values(state.completions)
     .filter(
       (completion) =>

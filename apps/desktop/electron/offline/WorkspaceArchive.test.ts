@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -11,6 +11,7 @@ import {
   WorkspaceArchiveSchema,
   type OfflineCompletion,
   type OfflineWorkspace,
+  type RetiredCompletion,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { afterEach, describe, expect, test } from 'vitest'
 
@@ -19,6 +20,7 @@ import {
   type WorkspaceWriteStage,
 } from './AtomicWorkspaceFile'
 import { buildDeviceWorkspace, categoryUuid } from './deviceWorkspaceFixture'
+import { workspaceToday } from './workspaceCounts'
 import {
   ARCHIVE_MIN_AGE_MS,
   COMMAND_RECEIPT_WINDOW,
@@ -278,5 +280,359 @@ describe('command receipts stay bounded', () => {
     expect(receipts.length).toBeLessThanOrEqual(COMMAND_RECEIPT_WINDOW)
     expect(replay.revision).toBe(revisionAfter)
     expect(ARCHIVE_MIN_AGE_MS).toBe(2 * DAY)
+  })
+})
+
+/** Builds a retired record that kept its text, as the checkpoint leaves it.
+ * @example retired({ title: 'Send the invoice' })
+ */
+function retired(
+  overrides: Partial<RetiredCompletion> = {},
+): RetiredCompletion {
+  const completedAt = overrides.completedAt ?? now - 10 * DAY
+  return {
+    completedAt,
+    originalCompletedAt: completedAt,
+    originalCategoryId: categoryUuid(1),
+    timezone: 'Asia/Tokyo',
+    cancelled: false,
+    revision: 1,
+    remoteRevision: 1,
+    title: 'Send the invoice',
+    rawText: '- [ ] Send the invoice',
+    ...overrides,
+  }
+}
+
+/** The text of every row in the first category's note. */
+function noteText(workspace: OfflineWorkspace): string[] {
+  return workspace.drafts[categoryUuid(1)]!.rows.map(({ text }) => text)
+}
+
+// Value: protects=a finished line can be put back whenever the writer wants it, exactly once and with its own text;
+// fails_when=age, retiring or archiving ends Undo, or an undone line is offered again; no_claim=the real dashboard.
+describe('Undo has no time limit', () => {
+  const id = '00000000-0000-4000-8000-00000000c001'
+  const undo = (completionId: string) => ({
+    type: 'undo',
+    commandId: randomUUID(),
+    completionId,
+  })
+
+  test.each([
+    [
+      'still in the workspace',
+      (workspace: OfflineWorkspace): void => {
+        workspace.completions[id] = completion({
+          id,
+          title: 'Send the invoice',
+          rawText: '- [ ] Send the invoice',
+        })
+      },
+      false,
+    ],
+    [
+      'retired after a sync',
+      (workspace: OfflineWorkspace): void => {
+        workspace.retiredCompletions[id] = retired()
+      },
+      false,
+    ],
+    [
+      'moved to the archive',
+      (workspace: OfflineWorkspace): void => {
+        workspace.completions[id] = completion({
+          id,
+          title: 'Send the invoice',
+          rawText: '- [ ] Send the invoice',
+        })
+      },
+      true,
+    ],
+    [
+      'retired and moved to the archive',
+      (workspace: OfflineWorkspace): void => {
+        workspace.retiredCompletions[id] = retired()
+      },
+      true,
+    ],
+  ])(
+    'a completion %s goes back into the note with its own text, once',
+    async (_place, seed, isArchived) => {
+      // Arrange
+      const { file, service } = await createFixture(seed)
+      if (isArchived) expect(await service.archiveSettled()).toBe(1)
+
+      // Act
+      await service.execute(undo(id))
+      await service.execute(undo(id))
+
+      // Assert
+      const workspace = await file.read()
+      expect(
+        noteText(workspace).filter((text) => text === '- [ ] Send the invoice'),
+      ).toHaveLength(1)
+      expect(workspace.completions[id]).toMatchObject({
+        cancelled: true,
+        restored: true,
+      })
+      expect(workspace.retiredCompletions[id]).toBeUndefined()
+      expect(await service.undoable({ offset: 0, limit: 20 })).toEqual({
+        total: 0,
+        completions: [],
+      })
+    },
+  )
+
+  test('a retired completion whose finished row is still in the note is unchecked in place', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      workspace.retiredCompletions[id] = retired()
+      workspace.drafts[categoryUuid(1)] = {
+        revision: 1,
+        rows: [
+          { id: randomUUID(), text: 'Before' },
+          {
+            id: randomUUID(),
+            text: '- [x] Send the invoice',
+            completionId: id,
+          },
+          { id: randomUUID(), text: 'After' },
+        ],
+      }
+    })
+
+    // Act
+    await service.execute(undo(id))
+
+    // Assert
+    expect(noteText(await file.read())).toEqual([
+      'Before',
+      '- [ ] Send the invoice',
+      'After',
+    ])
+  })
+
+  test('an undone completion is not offered again after it moves to the archive a second time', async () => {
+    // Arrange
+    const { archive, service } = await createFixture((workspace) => {
+      workspace.retiredCompletions[id] = retired()
+    })
+    await service.archiveSettled()
+    await service.execute(undo(id))
+
+    // Act
+    await service.archiveSettled()
+
+    // Assert
+    const stored = await archive.read()
+    expect(stored.completions[id]).toMatchObject({ restored: true })
+    expect(stored.retiredCompletions[id]).toBeUndefined()
+    expect((await service.undoable({ offset: 0, limit: 20 })).total).toBe(0)
+  })
+
+  test('a completion the dashboard knows is sent there once as a cancellation', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      workspace.binding = {
+        accountId: 'account-a',
+        displayEmail: null,
+        serverCategoryIds: { [categoryUuid(1)]: 1, [categoryUuid(2)]: 2 },
+        base: {},
+        declined: {},
+        deletionReceipts: {},
+        lastSyncedAt: null,
+      }
+      workspace.retiredCompletions[id] = retired({
+        revision: 2,
+        remoteRevision: 3,
+      })
+    })
+    await service.archiveSettled()
+
+    // Act
+    await service.execute(undo(id))
+
+    // Assert
+    const sent = await service.markSentBatch('account-a', 16)
+    expect(sent.map(({ operation }) => operation)).toMatchObject([
+      { completionId: id, kind: 'cancel', revision: 4 },
+    ])
+    expect(Object.keys((await file.read()).outbox)).toHaveLength(1)
+  })
+
+  test("undoing a retired completion from today lowers today's number", async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      workspace.retiredCompletions[id] = retired({ completedAt: now })
+      const other = completion({ completedAt: now })
+      workspace.completions[other.id] = other
+    })
+    expect(
+      workspaceToday(await file.read(), now, 'Asia/Tokyo').deviceTotal,
+    ).toBe(2)
+
+    // Act
+    await service.execute(undo(id))
+
+    // Assert
+    expect(
+      workspaceToday(await file.read(), now, 'Asia/Tokyo').deviceTotal,
+    ).toBe(1)
+  })
+
+  test('the list is newest first across both files and leaves out what cannot be undone', async () => {
+    // Arrange
+    const names: Record<string, string> = {}
+    const add = (title: string): string => {
+      const newId = randomUUID()
+      names[newId] = title
+      return newId
+    }
+    const { service } = await createFixture((workspace) => {
+      const live = add('Live, today')
+      workspace.completions[live] = completion({ id: live, completedAt: now })
+      const old = add('Archived, 9 days old')
+      workspace.completions[old] = completion({
+        id: old,
+        completedAt: now - 9 * DAY,
+      })
+      workspace.retiredCompletions[add('Retired, 1 day old')] = retired({
+        completedAt: now - DAY,
+      })
+      workspace.retiredCompletions[add('Archived and retired, 30 days old')] =
+        retired({ completedAt: now - 30 * DAY })
+      const undone = add('Undone')
+      workspace.completions[undone] = completion({
+        id: undone,
+        cancelled: true,
+        restored: true,
+      })
+      workspace.retiredCompletions[add('Canceled on the dashboard')] = retired({
+        cancelled: true,
+      })
+      workspace.retiredCompletions[add('Without its text')] = retired({
+        title: undefined,
+        rawText: undefined,
+      })
+    })
+    await service.archiveSettled()
+
+    // Act
+    const first = await service.undoable({ offset: 0, limit: 3 })
+    const second = await service.undoable({ offset: 3, limit: 3 })
+
+    // Assert
+    expect(first.total).toBe(4)
+    expect(
+      [...first.completions, ...second.completions].map(
+        (entry) => names[entry.id],
+      ),
+    ).toEqual([
+      'Live, today',
+      'Retired, 1 day old',
+      'Archived, 9 days old',
+      'Archived and retired, 30 days old',
+    ])
+  })
+
+  test('an archive that cannot be read leaves the completions of the workspace in the list', async () => {
+    // Arrange
+    const live = completion({ completedAt: now })
+    const old = completion()
+    const { service, directory, file } = await createFixture((workspace) => {
+      workspace.completions[live.id] = live
+      workspace.completions[old.id] = old
+    })
+    await service.archiveSettled()
+    for (const name of await readdir(directory))
+      if (name.startsWith(DEVICE_ARCHIVE_FILE_NAME))
+        await writeFile(join(directory, name), 'not a workspace')
+    const reopened = new WorkspaceService(
+      file,
+      () => now,
+      randomUUID,
+      new AtomicWorkspaceFile({
+        directory,
+        ownerId: DEVICE_OWNER_ID,
+        fileName: DEVICE_ARCHIVE_FILE_NAME,
+        parse: WorkspaceArchiveSchema.parse,
+      }),
+    )
+
+    // Act
+    const list = await reopened.undoable({ offset: 0, limit: 20 })
+
+    // Assert
+    expect(list.completions.map((entry) => entry.id)).toEqual([live.id])
+    await expect(reopened.execute(undo(old.id))).rejects.toThrow()
+    expect(noteText(await file.read())).not.toContain(old.rawText)
+  })
+
+  test('an Undo that was saved before is answered again although the archive cannot be read any more', async () => {
+    // Arrange — undone, archived once more, then the archive breaks.
+    const { service, directory, file } = await createFixture((workspace) => {
+      workspace.retiredCompletions[id] = retired()
+    })
+    const command = undo(id)
+    await service.execute(command)
+    await service.archiveSettled()
+    for (const name of await readdir(directory))
+      if (name.startsWith(DEVICE_ARCHIVE_FILE_NAME))
+        await writeFile(join(directory, name), 'not a workspace')
+    const before = await file.read()
+
+    // Act
+    const answer = await new WorkspaceService(
+      file,
+      () => now,
+      randomUUID,
+      new AtomicWorkspaceFile({
+        directory,
+        ownerId: DEVICE_OWNER_ID,
+        fileName: DEVICE_ARCHIVE_FILE_NAME,
+        parse: WorkspaceArchiveSchema.parse,
+      }),
+    ).execute(command)
+
+    // Assert
+    expect(answer.revision).toBe(before.revision)
+    expect(await file.read()).toEqual(before)
+  })
+
+  test('an Undo that could not be saved keeps the archived completion among the waiting updates', async () => {
+    // Arrange
+    let isBroken = false
+    const { service } = await createFixture(
+      (workspace) => {
+        workspace.completions[id] = completion({ id })
+      },
+      (stage) => {
+        if (isBroken && stage === 'before-write') throw new Error('Disk full')
+      },
+    )
+    await service.archiveSettled()
+    expect(await service.pendingTotal()).toBe(1)
+    isBroken = true
+
+    // Act
+    const failed = service.execute(undo(id))
+
+    // Assert
+    await expect(failed).rejects.toThrow('Disk full')
+    expect(await service.pendingTotal()).toBe(1)
+    isBroken = false
+    await service.execute(undo(id))
+    expect(await service.pendingTotal()).toBe(0)
+  })
+
+  test('a completion that is not on this Mac is refused', async () => {
+    // Arrange
+    const { service } = await createFixture(() => undefined)
+
+    // Act / Assert
+    await expect(service.execute(undo(id))).rejects.toMatchObject({
+      reason: 'record-unavailable',
+    })
   })
 })

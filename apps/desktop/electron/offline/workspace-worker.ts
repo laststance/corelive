@@ -24,7 +24,6 @@ import {
 } from './completionUpload'
 import { draftTextPage } from './draftTextPage'
 import {
-  eligibleUndo,
   workspaceView,
   type WorkspaceView,
   type WorkspaceWorkerRequest,
@@ -335,12 +334,7 @@ async function dispatchHistory(
       }
     }
     case 'undoHistory': {
-      const { offset, limit } = pageSchema.parse(request.input)
-      const completions = eligibleUndo(await file.read())
-      return {
-        total: completions.length,
-        completions: completions.slice(offset, offset + limit),
-      }
+      return service.undoable(pageSchema.parse(request.input))
     }
     case 'export':
       return exportWriting()
