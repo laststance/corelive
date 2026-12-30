@@ -494,7 +494,7 @@ test('a definite rejected save exposes exact Copy writing and blocks exit until 
   )
 })
 
-test('an exhausted save conflict offers writing recovery while an expired Undo leaves saved writing saved', async () => {
+test('an exhausted save conflict offers writing recovery while an Undo with no record leaves saved writing saved', async () => {
   // Arrange
   const fixture = await createFixture()
   fixture.command.mockResolvedValue({ ok: false, reason: 'revision-conflict' })
@@ -508,7 +508,7 @@ test('an exhausted save conflict offers writing recovery while an expired Undo l
   })
   fixture.command.mockImplementation(fixture.apply)
   await expect(fixture.store.retry()).resolves.toBe(true)
-  fixture.command.mockResolvedValue({ ok: false, reason: 'undo-expired' })
+  fixture.command.mockResolvedValue({ ok: false, reason: 'record-unavailable' })
   await expect(
     fixture.store.command({
       type: 'undo',
@@ -518,7 +518,8 @@ test('an exhausted save conflict offers writing recovery while an expired Undo l
   ).resolves.toBe(false)
   expect(fixture.store.getSnapshot()).toMatchObject({
     save: 'saved',
-    error: 'Undo has expired. Your writing is still saved.',
+    error:
+      'This completion is not on this Mac any more. Your writing is still saved.',
   })
 })
 

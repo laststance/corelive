@@ -498,7 +498,7 @@ export class DurableEditorStore {
     return this.host.copyWriting(current.generation, text).catch(() => false)
   }
 
-  /** Dismisses only presentation; durable restart Undo remains available until its original deadline.
+  /** Dismisses only presentation; Details can still undo the completion at any time.
    * @example store.dismissNotice()
    */
   dismissNotice(): void {
@@ -698,8 +698,8 @@ export class DurableEditorStore {
       buffer,
       reason === 'revision-conflict' && command.type !== 'save'
         ? 'This record changed. Close the dialog and review its latest details.'
-        : reason === 'undo-expired'
-          ? 'Undo has expired. Your writing is still saved.'
+        : reason === 'record-unavailable' && command.type === 'undo'
+          ? 'This completion is not on this Mac any more. Your writing is still saved.'
           : reason === 'account-changed'
             ? 'The active account changed.'
             : 'Could not save writing on this Mac. Retry or copy your writing.',

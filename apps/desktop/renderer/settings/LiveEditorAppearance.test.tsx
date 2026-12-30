@@ -299,6 +299,6 @@ test('writing sliders expose their names and related helper text to assistive te
       name: 'LiveEditor completion feedback duration',
     }),
   ).toHaveAccessibleDescription(
-    'How long completion feedback stays available in Details. Undo keeps its original deadline.',
+    'How long the Undo button stays beside your writing. In Details you can undo at any time.',
   )
 })

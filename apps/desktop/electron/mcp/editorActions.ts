@@ -35,7 +35,6 @@ const nextSteps: Record<string, string> = {
     'Read the current revision and preserve intervening edits before saving.',
   'command-conflict':
     'Inspect the original operation. A separate request requires a fresh operation ID.',
-  'undo-expired': 'The Undo window has closed. Read the current completion.',
   'account-changed':
     'Read the current account and category before starting a new request.',
   'connection-not-pending': ACCOUNT_PROMPT_NEXT_ACTION,

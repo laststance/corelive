@@ -5,7 +5,6 @@ type WorkspaceCommandReason =
   | 'revision-conflict'
   | 'command-conflict'
   | 'category-unavailable'
-  | 'undo-expired'
   | 'invalid-row'
   | 'finished-line'
   | 'record-unavailable'

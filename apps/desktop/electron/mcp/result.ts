@@ -48,7 +48,6 @@ const messages: Readonly<Record<string, string>> = {
     'The draft changed after the supplied revision was read.',
   'command-conflict':
     'This operation ID already belongs to a different request.',
-  'undo-expired': 'The time to undo this completion has elapsed.',
   'result-unknown': 'CoreLive could not confirm the original task addition.',
   'request-timeout':
     'The CoreLive request did not complete before its deadline.',

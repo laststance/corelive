@@ -177,12 +177,12 @@ export const coreLiveTools = {
     }),
   ),
   undo_completion: tool(
-    'Restore an eligible completed line during its Undo window.',
+    'Put a completed line back into its note. There is no time limit.',
     false,
     z.strictObject({ completionId: id }),
   ),
   list_undoable_completions: tool(
-    'Read completions that are still eligible for Undo.',
+    'Read completions made on this Mac that can be undone, newest first.',
     true,
     z.strictObject(pagination),
   ),
