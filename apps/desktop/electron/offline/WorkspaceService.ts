@@ -323,8 +323,12 @@ export class WorkspaceService {
   async execute(input: unknown): Promise<OfflineWorkspace> {
     const command = WorkspaceCommandSchema.parse(input)
     const commandDigest = digest(JSON.stringify(command))
-    const archived =
-      command.type === 'undo' ? await this.findArchived(command) : null
+    // These two also change a completion that left the live ones.
+    const late =
+      command.type === 'undo' || command.type === 'moveCompletion'
+        ? command
+        : null
+    const archived = late && (await this.findArchived(late))
     const saved = await this.file.update(
       (current) => {
         if (current.taskAdditionReceipts[command.commandId])
@@ -348,8 +352,7 @@ export class WorkspaceService {
           command.type === 'recordCompletedTask'
         )
           this.requireActiveCategory(state, command.categoryId)
-        if (command.type === 'undo')
-          this.reviveSettled(state, command.completionId, archived)
+        if (late) this.reviveSettled(state, late.completionId, archived)
         this.apply(state, command)
         // Trusted reducers can preserve larger documents; normal saves cannot grant themselves capacity.
         for (const [id, draft] of Object.entries(state.drafts)) {
@@ -370,13 +373,9 @@ export class WorkspaceService {
       },
       { shared: true },
     )
-    // Only a durable Undo takes the record out of the archive's waiting uploads.
-    if (
-      archived &&
-      'completionId' in command &&
-      saved.completions[command.completionId]
-    )
-      this.archivedUnsent?.delete(command.completionId)
+    // Only a durable change takes the record out of the archive's waiting uploads.
+    if (late && archived && saved.completions[late.completionId])
+      this.archivedUnsent?.delete(late.completionId)
     return saved
   }
 
@@ -646,8 +645,8 @@ export class WorkspaceService {
   }
 
   /**
-   * Finds a completion that only the archive still has, for an Undo.
-   * @param command - The completion to undo; a command that was applied before needs no search.
+   * Finds a completion that only the archive still has, for an Undo or a move.
+   * @param command - The completion to change; a command that was applied before needs no search.
    * @returns The archived record, or null when the workspace has it or nothing does.
    * @throws {@link WorkspaceFileError} when the archive is needed and cannot be read.
    * @example const archived = await this.findArchived(command)
@@ -1440,6 +1439,8 @@ export class WorkspaceService {
         return this.selectCategory(state, command)
       case 'moveCategory':
         return this.moveCategory(state, command)
+      case 'moveCompletion':
+        return this.moveCompletion(state, command)
       case 'correctTime':
         return this.correctCompletionTime(state, command)
       case 'resolveConflict':
@@ -1791,13 +1792,11 @@ export class WorkspaceService {
 
     if (completion.restored) return
 
-    const destination = effectiveCategory(state, completion.categoryId)
-
-    const draft = this.draft(state, destination)
+    const draft = this.noteOf(state, completion)
 
     this.restoreCapturedRow(draft, completion)
 
-    completion.categoryId = destination
+    completion.categoryId = effectiveCategory(state, completion.categoryId)
 
     completion.cancelled = true
 
@@ -1825,10 +1824,7 @@ export class WorkspaceService {
     // An explicit clear always removes the line; {@link clearDue} is the only caller that paces by clearAfter.
     if (completion.cleared || completion.cancelled) return
 
-    const draft = this.draft(
-      state,
-      effectiveCategory(state, completion.categoryId),
-    )
+    const draft = this.noteOf(state, completion)
 
     const index = draft.rows.findIndex(
       (row) =>
@@ -2050,6 +2046,42 @@ export class WorkspaceService {
       if (child.parentId === command.categoryId) child.parentId = null
     if (state.binding) delete state.binding.declined[command.categoryId]
     this.retireCategory(state, command.categoryId, destination)
+  }
+
+  /**
+   * Finds the note a completion belongs to: the one that still shows its finished line, or else
+   * the one of its category. They differ after {@link moveCompletion}, which moves only the record.
+   * @example const draft = this.noteOf(state, completion)
+   */
+  private noteOf(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+  ): OfflineDraft {
+    return (
+      Object.values(state.drafts).find((draft) =>
+        draft.rows.some((row) => row.completionId === completion.id),
+      ) ?? this.draft(state, effectiveCategory(state, completion.categoryId))
+    )
+  }
+
+  /** Gives one completion another category. A finished line that is still visible stays where it is.
+   * @example this.moveCompletion(state, command)
+   */
+  private moveCompletion(
+    state: OfflineWorkspace,
+    command: Extract<WorkspaceCommand, { type: 'moveCompletion' }>,
+  ): void {
+    this.requireActiveCategory(state, command.categoryId)
+    const completion = this.completion(state, command.completionId)
+    // An undone completion counts nowhere, so it has no category to correct.
+    if (completion.cancelled)
+      throw new WorkspaceCommandError('record-unavailable')
+    if (effectiveCategory(state, completion.categoryId) === command.categoryId)
+      return
+    completion.categoryId = command.categoryId
+    completion.revision =
+      Math.max(completion.revision, completion.remote?.revision ?? 0) + 1
+    this.supersedeUnsent(state, completion)
   }
 
   /** Applies the correctTime command inside the account's durable transaction.

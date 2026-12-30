@@ -196,6 +196,11 @@ export const coreLiveTools = {
     false,
     z.strictObject({ completionId: id }),
   ),
+  move_completion: tool(
+    'Put one completed task into another category. Its title and time stay.',
+    false,
+    z.strictObject({ completionId: id, categoryId: id }),
+  ),
   correct_completion_time: tool(
     'Correct the completion time on this Mac.',
     false,

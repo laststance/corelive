@@ -518,6 +518,11 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     destinationId: identity,
   }),
   commandIdentity.extend({
+    type: z.literal('moveCompletion'),
+    completionId: identity,
+    categoryId: identity,
+  }),
+  commandIdentity.extend({
     type: z.literal('correctTime'),
     completionId: identity,
     completedAt: timestamp,
