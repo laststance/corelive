@@ -8,6 +8,11 @@
     "apps/desktop/electron/dev-runner.ts",
     // The signed Mac launcher starts this separately bundled stdio entry.
     "apps/desktop/electron/mcp/stdio.ts",
+    // The same launcher starts this one when Chrome names the extension.
+    "apps/desktop/electron/mcp/chromeHost.ts",
+    // Bundled by scripts/build-chrome-extension.mjs and loaded by Chrome.
+    "apps/desktop/chrome-extension/main.ts",
+    "apps/desktop/scripts/build-chrome-extension.mjs",
     // Standalone sandbox entry bundled by scripts/build-offline-preloads.mjs.
     "apps/desktop/electron/preload-offline-editor.ts",
     "apps/desktop/electron/preload-settings.ts",
@@ -31,6 +36,7 @@
       "enablers": ["vitest"],
       "entryPoints": [
         "apps/desktop/electron/**/*.{test,spec}.{ts,mjs}",
+        "apps/desktop/chrome-extension/**/*.test.ts",
         "scripts/**/*.{test,spec}.{ts,mjs}",
         "apps/web/scripts/**/*.{test,spec}.{ts,mjs}",
       ],

@@ -156,6 +156,22 @@ export interface ElectronSettingsAPI {
    * @returns Promise resolving to true on success, false on IPC failure.
    */
   resetPopoverSize: () => Promise<boolean>
+  /**
+   * Read whether the CoreLive extension for Chrome may reach this app.
+   * @returns Promise resolving to true when Chrome's file for CoreLive exists
+   */
+  getChromeExtension: () => Promise<boolean>
+  /**
+   * Let the CoreLive extension for Chrome reach this app, or stop it.
+   * @param enabled - true to allow, false to stop
+   * @returns Promise resolving to false when the change could not be saved
+   */
+  setChromeExtension: (enabled: boolean) => Promise<boolean>
+  /**
+   * Show the extension's files in Finder.
+   * @returns Promise resolving to false in a development run, which has none
+   */
+  showChromeExtensionFolder: () => Promise<boolean>
 }
 
 export interface ElectronAPI {

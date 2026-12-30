@@ -1492,6 +1492,7 @@ export class WorkspaceService {
   }
 
   /** Records completed work directly in history while preserving the current unfinished draft.
+   * A caller that lost the answer can send the same completion again; it stays one completion.
    * @example this.recordCompletedTask(state, command)
    */
   private recordCompletedTask(
@@ -1500,11 +1501,17 @@ export class WorkspaceService {
   ): void {
     const rows = state.drafts[command.categoryId]?.rows
     if (!rows) throw new WorkspaceCommandError('category-unavailable')
-    if (
-      state.completions[command.completionId] ||
+    const recorded =
+      state.completions[command.completionId] ??
       state.retiredCompletions[command.completionId]
-    )
+    if (recorded) {
+      if (
+        recorded.originalCategoryId === command.categoryId &&
+        recorded.rawText === command.title
+      )
+        return
       throw new WorkspaceCommandError('command-conflict')
+    }
     // A directly recorded completion has no visible draft row; Undo can restore its captured text.
     const completion: OfflineCompletion = {
       id: command.completionId,

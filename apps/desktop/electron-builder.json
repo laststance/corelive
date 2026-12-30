@@ -13,6 +13,7 @@
   "files": [
     "dist-electron/**/*",
     "!dist-electron/mcp-runtime/**/*",
+    "!dist-electron/chrome-extension/**/*",
     "!electron/**/*.ts",
     "!electron/**/*.tsx",
     "!electron/**/tsconfig*.json",
@@ -50,7 +51,11 @@
     {
       "from": "dist-electron/mcp-runtime",
       "to": "mcp",
-      "filter": ["stdio.cjs", "peer.node"]
+      "filter": ["stdio.cjs", "chrome.cjs", "peer.node"]
+    },
+    {
+      "from": "dist-electron/chrome-extension",
+      "to": "chrome-extension"
     },
     {
       "from": "public",

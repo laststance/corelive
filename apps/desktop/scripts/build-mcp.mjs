@@ -67,27 +67,33 @@ if (process.platform === 'darwin') {
 if (!process.argv.includes('--native-only')) {
   const staging = mkdtempSync(join(output, '.stdio-'))
   try {
-    await build({
-      configFile: false,
-      envDir: false,
-      publicDir: false,
-      root: desktop,
-      ssr: { noExternal: true },
-      build: {
-        ssr: resolve(desktop, 'electron/mcp/stdio.ts'),
-        outDir: staging,
-        emptyOutDir: false,
-        target: 'node24',
-        rolldownOptions: {
-          output: {
-            format: 'cjs',
-            entryFileNames: 'stdio.cjs',
-            codeSplitting: false,
+    // One self-contained file each: the MCP server, and the answer to the extension for Chrome.
+    for (const [entry, file] of [
+      ['stdio.ts', 'stdio.cjs'],
+      ['chromeHost.ts', 'chrome.cjs'],
+    ]) {
+      await build({
+        configFile: false,
+        envDir: false,
+        publicDir: false,
+        root: desktop,
+        ssr: { noExternal: true },
+        build: {
+          ssr: resolve(desktop, 'electron/mcp', entry),
+          outDir: staging,
+          emptyOutDir: false,
+          target: 'node24',
+          rolldownOptions: {
+            output: {
+              format: 'cjs',
+              entryFileNames: file,
+              codeSplitting: false,
+            },
           },
         },
-      },
-    })
-    renameSync(join(staging, 'stdio.cjs'), join(output, 'stdio.cjs'))
+      })
+      renameSync(join(staging, file), join(output, file))
+    }
   } finally {
     rmSync(staging, { recursive: true, force: true })
   }

@@ -398,3 +398,29 @@ test('resumes the Account notice on uncovering Settings without changing its sel
     visibility.mockRestore()
   }
 })
+
+// Value: protects=the row for the Chrome extension; fails_when=the switch shows a change that was not saved, or the button opens nothing; no_claim=the file itself, which chromeExtension covers.
+test('the Chrome extension switch follows what main saved, and its button shows the folder', async () => {
+  // Arrange
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  const { settings } = fake.api
+  const user = userEvent.setup()
+  const toggle = screen.getByRole('switch', { name: 'Chrome extension' })
+  vi.mocked(settings.setChromeExtension).mockResolvedValueOnce(false)
+
+  // Act
+  await user.click(toggle)
+
+  // Assert
+  expect(toggle).not.toBeChecked()
+
+  // Act
+  await user.click(toggle)
+  await user.click(
+    screen.getByRole('button', { name: 'Show Extension Folder' }),
+  )
+
+  // Assert
+  await waitFor(() => expect(toggle).toBeChecked())
+  expect(settings.showChromeExtensionFolder).toHaveBeenCalledOnce()
+})

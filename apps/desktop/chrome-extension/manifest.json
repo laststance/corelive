@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "CoreLive",
+  "description": "Add the page you just read to your finished tasks in CoreLive for Mac.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "126",
+  "permissions": ["activeTab", "nativeMessaging", "storage"],
+  "action": {
+    "default_title": "Add this page to finished tasks",
+    "default_popup": "popup.html"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+K"
+      }
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16x16.png",
+    "32": "icons/icon-32x32.png",
+    "48": "icons/icon-48x48.png",
+    "128": "icons/icon-128x128.png"
+  }
+}

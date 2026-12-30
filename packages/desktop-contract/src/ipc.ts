@@ -401,6 +401,20 @@ export interface IPCChannels extends OfflineIPCChannels {
     request: void
     response: boolean
   }
+  /** Whether Chrome may start CoreLive's helper for the CoreLive extension. */
+  'settings:getChromeExtension': {
+    request: void
+    response: boolean
+  }
+  'settings:setChromeExtension': {
+    request: boolean
+    response: boolean
+  }
+  /** Shows the extension's files in Finder, for "Load unpacked" in Chrome. */
+  'settings:showChromeExtensionFolder': {
+    request: void
+    response: boolean
+  }
 }
 
 // ============================================================================
