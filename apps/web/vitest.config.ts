@@ -24,13 +24,20 @@ export default defineConfig({
     // `all: true` so untested files (incl. 0% ones) appear in the baseline.
     coverage: {
       provider: 'v8',
-      reporter: ['text-summary', 'json', 'lcov'],
+      reporter: [
+        'text-summary',
+        'json',
+        // Paths from the repository's root: every workspace has files like src/index.ts.
+        ['lcov', { projectRoot: '../..' }],
+      ],
       reportsDirectory: 'coverage/unit-web',
       // `include` is the explicit allowlist; in vitest 4 this also pulls in
       // untested files (reported at 0%), which is the old `all: true` behavior.
-      include: ['src/**/*.{ts,tsx}'],
+      include: ['src/**/*.{ts,tsx}', '../../packages/*/src/**/*.{ts,tsx}'],
+      allowExternal: true,
       exclude: [
-        'src/**/*.{test,spec}.{ts,tsx}',
+        '**/*.{test,spec}.{ts,tsx}',
+        '**/*.generated.ts',
         'src/**/__tests__/**',
         // Test-only helpers that live under src/ because specs import them by
         // alias; counting the MSW fake server as app code understates coverage.

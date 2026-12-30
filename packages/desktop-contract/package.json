@@ -31,12 +31,14 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",
+    "coverage:unit": "vitest run --coverage",
     "lint": "eslint src --max-warnings 0"
   },
   "devDependencies": {
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "@types/node": "catalog:"
+    "vitest": "catalog:"
   },
   "dependencies": {
     "zod": "catalog:"
