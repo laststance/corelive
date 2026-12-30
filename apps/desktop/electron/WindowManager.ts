@@ -352,9 +352,40 @@ export class WindowManager {
   }
 
   /**
+   * Saves the setting for the Settings switch, which shows an error only for a refused call.
+   * @param enabled - The switch's new position.
+   * @returns The saved value.
+   * @throws When the setting could not be written; it would otherwise look saved until a restart.
+   * @example windowManager.saveLiveEditorHideOnAppSwitch(true) // => true
+   */
+  saveLiveEditorHideOnAppSwitch(enabled: boolean): boolean {
+    if (!this.setLiveEditorHideOnAppSwitch(enabled).persisted)
+      throw new Error('Could not save the setting')
+    return enabled
+  }
+
+  /**
+   * Starts hiding and showing LiveEditor with app switches. `main.ts` calls it once at startup.
+   *
+   * `did-become-active` also fires for Command+Tab, unlike `activate`.
+   * @param app - Electron's app; both events exist on macOS only.
+   * @example windowManager.followAppSwitches(app)
+   */
+  followAppSwitches(app: Pick<Electron.App, 'on'>): void {
+    app.on('did-resign-active', () => {
+      void this.hideLiveEditorOnAppSwitch().catch((error: unknown) => {
+        log.error('Failed to hide LiveEditor on app switch:', error)
+      })
+    })
+    app.on('did-become-active', () => {
+      this.restoreLiveEditorAfterAppSwitch()
+    })
+  }
+
+  /**
    * Hides LiveEditor after the writer switched to another app, when they asked for that in Settings.
    *
-   * `main.ts` calls it on the app's `did-resign-active` event. A window's `blur` would not do: it
+   * {@link followAppSwitches} calls it on the app's `did-resign-active` event. A window's `blur` would not do: it
    * also fires when CoreLive's own Settings takes the keyboard. {@link hideLiveEditor} saves the
    * draft first and leaves the panel visible when that fails.
    * @returns True if this switch hid the panel.
@@ -383,8 +414,7 @@ export class WindowManager {
   /**
    * Shows LiveEditor again when the writer comes back to CoreLive after a switch hid it.
    *
-   * `main.ts` calls it on the app's `did-become-active` event, which Command+Tab also sends. Without
-   * it CoreLive would come to the front with no window. A LiveEditor that was put away on purpose
+   * {@link followAppSwitches} calls it on the app's `did-become-active` event. Without it CoreLive would come to the front with no window. A LiveEditor that was put away on purpose
    * stays away, and an open Settings or login window keeps the keyboard.
    * @returns True if this return asked for LiveEditor to be shown.
    * @example windowManager.restoreLiveEditorAfterAppSwitch()

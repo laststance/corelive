@@ -755,6 +755,7 @@ async function createWindow(background = false): Promise<void> {
       configManager,
       windowStateManager,
     )
+    windowManager.followAppSwitches(app)
 
     offlineEditor = createOfflineEditor(
       windowManager,
@@ -956,10 +957,7 @@ function setupIPCHandlers(): void {
     'live-editor-window-set-hide-on-app-switch',
     (_event, enabled) => {
       if (!windowManager) return false
-      const { persisted } = windowManager.setLiveEditorHideOnAppSwitch(enabled)
-      // The switch shows an error only for a refused call; else it would look saved until a restart.
-      if (!persisted) throw new Error('Could not save the setting')
-      return enabled
+      return windowManager.saveLiveEditorHideOnAppSwitch(enabled)
     },
   )
 
@@ -1515,20 +1513,6 @@ if (!gotTheLock) {
 
       // Boot the Electron companion (auxiliary panels only; main is retired).
       await createWindow(process.argv.includes(MCP_BACKGROUND_SWITCH))
-
-      // macOS-specific: another app became active, by a click, Command+Tab or the desktop.
-      app.on('did-resign-active', () => {
-        void windowManager
-          ?.hideLiveEditorOnAppSwitch()
-          .catch((error: unknown) => {
-            log.error('Failed to hide LiveEditor on app switch:', error)
-          })
-      })
-
-      // Unlike 'activate', this also fires when Command+Tab brings CoreLive back.
-      app.on('did-become-active', () => {
-        windowManager?.restoreLiveEditorAfterAppSwitch()
-      })
 
       /**
        * macOS-specific: 'activate' event.

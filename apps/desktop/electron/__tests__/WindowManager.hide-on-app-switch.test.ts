@@ -6,6 +6,8 @@
  * after a failed save, or a panel that was put away on purpose comes back; no_claim=that macOS
  * sends `did-resign-active` and `did-become-active`, which the VM check covers.
  */
+import { EventEmitter } from 'node:events'
+
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import type { ConfigManager } from '../ConfigManager'
@@ -195,6 +197,35 @@ function openLoadedEditor() {
   panel.show.mockClear()
   return windowManager
 }
+
+test('switching to another app hides LiveEditor, and switching back shows it', async () => {
+  // Arrange — the events macOS sends for a click into another app or Command+Tab.
+  const windowManager = openLoadedEditor()
+  const app = new EventEmitter()
+  windowManager.followAppSwitches(app as unknown as Electron.App)
+
+  // Act / Assert
+  app.emit('did-resign-active')
+  await vi.waitFor(() => expect(panel.isVisible).toBe(false))
+  app.emit('did-become-active')
+  expect(panel.isVisible).toBe(true)
+})
+
+test('the Settings switch gets an error when the setting could not be written', () => {
+  // Arrange
+  const { windowManager } = openEditor()
+  const unwritable = new WindowManager(
+    'https://corelive.app',
+    { get: () => false, set: () => false } as unknown as ConfigManager,
+    null,
+  )
+
+  // Act / Assert
+  expect(windowManager.saveLiveEditorHideOnAppSwitch(true)).toBe(true)
+  expect(() => unwritable.saveLiveEditorHideOnAppSwitch(true)).toThrow(
+    'Could not save the setting',
+  )
+})
 
 test('coming back to CoreLive shows the LiveEditor that the app switch hid', async () => {
   // Arrange
