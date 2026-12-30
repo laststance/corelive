@@ -25,7 +25,7 @@ type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
 type RecoveryCopy = OfflineWorkspace['recoveryCopies'][number]
 type Repair =
   | { kind: 'category'; source: LocalCategory }
-  | { kind: 'time' | 'conflict'; completion: OfflineCompletion }
+  | { kind: 'time' | 'conflict' | 'move'; completion: OfflineCompletion }
   | { kind: 'recovery'; copy: RecoveryCopy }
 type Pages = {
   details: OfflineDetailsPage
@@ -350,14 +350,24 @@ export function NativeDetails({
                   {categoryName(completion.categoryId)} · Completed{' '}
                   {completionTime(completion.completedAt)}
                 </p>
-                <Button
-                  className="offline-action"
-                  variant="outline"
-                  disabled={busy || data.loading}
-                  onClick={() => void onUndo(completion)}
-                >
-                  Undo
-                </Button>
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    className="offline-action"
+                    variant="outline"
+                    disabled={busy || data.loading}
+                    onClick={() => void onUndo(completion)}
+                  >
+                    Undo
+                  </Button>
+                  <Button
+                    className="offline-action"
+                    variant="outline"
+                    disabled={busy || data.loading}
+                    onClick={() => openRepair({ kind: 'move', completion })}
+                  >
+                    Change category
+                  </Button>
+                </div>
               </div>
             ))}
             {paginate('undo', data.pages.undo.total)}
@@ -495,12 +505,17 @@ function RepairDialog({
   restoreFocus: () => void
   onFeedback: (text: string) => void
 }) {
+  /** The category this repair moves something out of, which is no destination either. */
+  const sourceId =
+    repair.kind === 'category'
+      ? repair.source.id
+      : repair.kind === 'move'
+        ? repair.completion.categoryId
+        : null
   // Migration placeholders are hidden from the editor, so they are never a destination.
   const destinations = main.workspace.categories.filter(
     (category) =>
-      !category.removed &&
-      !category.historical &&
-      (repair.kind !== 'category' || category.id !== repair.source.id),
+      !category.removed && !category.historical && category.id !== sourceId,
   )
   const suggestion =
     repair.kind === 'category'
@@ -803,6 +818,13 @@ function repairCommand(
       copyId: repair.copy.id,
       destinationId: destination,
     }
+  else if (repair.kind === 'move')
+    return {
+      type: 'moveCompletion',
+      commandId,
+      completionId: repair.completion.id,
+      categoryId: destination,
+    }
   else if (repair.kind === 'conflict')
     return {
       type: 'resolveConflict',
@@ -855,8 +877,10 @@ function RepairFields({
   return (
     <>
       {' '}
-      {(repair.kind === 'category' || repair.kind === 'recovery') && (
-        <label className="space-y-1 text-sm">
+      {(repair.kind === 'category' ||
+        repair.kind === 'recovery' ||
+        repair.kind === 'move') && (
+        <label className="block space-y-1 text-sm">
           Destination category
           <select
             className="offline-field"
@@ -977,12 +1001,14 @@ function RepairActions({
           className="offline-action"
           disabled={
             pending ||
-            ((repair.kind === 'category' || repair.kind === 'recovery') &&
+            ((repair.kind === 'category' ||
+              repair.kind === 'recovery' ||
+              repair.kind === 'move') &&
               !destination)
           }
           onClick={() => void submit()}
         >
-          {pending ? 'Saving…' : 'Confirm'}
+          {pending ? 'Saving…' : repair.kind === 'move' ? 'Move' : 'Confirm'}
         </Button>
       )}
       <Button
@@ -1009,13 +1035,16 @@ function RepairDescription({ repair }: { repair: Repair }) {
           ? 'Review the original time before confirming a correction. The original timestamp stays in the record.'
           : repair.kind === 'recovery'
             ? 'Append this copy to a saved category. Existing writing will be kept.'
-            : 'Choose the version to keep. The alternate writing remains available in Preserved writing.'}
+            : repair.kind === 'move'
+              ? `Move “${repair.completion.title}” to another category. Its time and your notes stay as they are.`
+              : 'Choose the version to keep. The alternate writing remains available in Preserved writing.'}
     </DialogDescription>
   )
 }
 const repairTitles = {
   category: 'Move writing',
   time: 'Correct completion time',
+  move: 'Change category',
   recovery: 'Restore preserved writing',
   conflict: 'Compare versions',
 } as const

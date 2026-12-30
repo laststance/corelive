@@ -122,6 +122,14 @@ Paste this request into the agent chat.
 - “Show this week's completed tasks in Work, including tasks from child categories.”
 - “Save today's activity card as activity.png.” Choose a day with completed activity on the connected Dashboard. A filename alone goes under the active profile's `Exports`. A standard installation uses `~/Library/Application Support/CoreLive/Exports`. You can also give an absolute path. The answer includes the actual path after saving. An occupied filename requires an explicit overwrite instruction.
 
+### Sort finished tasks
+
+A task that was finished in the wrong category can move at any time. Its title, its time and your notes stay. Ask for the list first, so that nothing moves before you agree.
+
+> Look at the tasks I finished this week and at my categories. List the tasks that are probably in the wrong category, each with a better one. Move them only after I say yes.
+
+The agent reads with `list_completions` and `list_categories` and moves one task at a time with `move_completion`. Only tasks that were finished on this Mac can move. In the list of `list_completions` the others have the source `account`; move those on the Mac where you finished them. You can also change one yourself in LiveEditor: Details → Recent completions → **Change category**.
+
 ### Read and edit a long note
 
 When `read_draft` reports `result-too-large`, copy the error’s `categoryId` and `revision` into the retry at offset zero. This keeps the read on the original note even if the selected category changes. For example, for revision 0, call `read_draft` with these arguments.

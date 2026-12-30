@@ -262,6 +262,8 @@ async function runEditorAction(
     undo_completion: async (args) => command({ type: 'undo', ...args }, args),
     clear_completed_line: async (args) =>
       command({ type: 'clear', ...args }, args),
+    move_completion: async (args) =>
+      command({ type: 'moveCompletion', ...args }, args),
     correct_completion_time: async (args) =>
       command(
         {

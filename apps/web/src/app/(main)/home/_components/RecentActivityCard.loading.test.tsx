@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
+import { beforeAll, expect, test, vi } from 'vitest'
 
 import { RecentActivityCard } from './RecentActivityCard'
 
@@ -10,6 +10,9 @@ vi.mock('./DailyCompletionsChart', async (importOriginal) => {
   await file.promise
   return importOriginal()
 })
+
+// Read from disk before the test, so that only the test decides when the chart arrives.
+beforeAll(async () => vi.importActual('./DailyCompletionsChart'))
 
 // Value: protects=Home while the chart's file is still loading; fails_when=the day list waits for the chart, or its place is missing and the page jumps; no_claim=the real height, which the check in Chromium covers.
 test('before the chart is loaded its caption and the day list are there', async () => {

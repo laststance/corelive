@@ -27,6 +27,23 @@ const keepProfile = process.argv.includes('--keep-profile')
 const helper = join(app, 'Contents/Helpers/corelive-mcp')
 const executable = join(app, 'Contents/MacOS/CoreLive')
 const profile = mkdtempSync(join(tmpdir(), 'corelive-mcp-all-qa-'))
+/** The version of the app under test, as macOS reads it. */
+const version = execFileSync(
+  '/usr/bin/plutil',
+  [
+    '-extract',
+    'CFBundleShortVersionString',
+    'raw',
+    join(app, 'Contents/Info.plist'),
+  ],
+  { encoding: 'utf8' },
+).trim()
+/** The date some days from now, as YYYY-MM-DD in UTC. */
+const dayFromNow = (days) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+const yesterday = dayFromNow(-1)
+// One day wider on both sides than the completions, for any time zone.
+const lastDays = { startDate: dayFromNow(-2), endDate: dayFromNow(1) }
 const report = { app, profile, checks: [], failures: [], covered: new Set() }
 
 /** Appends one named check outcome; every tool call is recorded for coverage. */
@@ -209,10 +226,11 @@ const EXPECTED_TOOLS = [
   'list_completions',
   'list_pending_records',
   'list_recovery_copies',
-  'list_undoable_completions',
   'list_unassigned_skill_tasks',
+  'list_undoable_completions',
   'minimize_window',
   'move_category',
+  'move_completion',
   'move_removed_category_writing',
   'open_about',
   'open_config_file',
@@ -239,9 +257,9 @@ const EXPECTED_TOOLS = [
   'read_skill_tree',
   'read_sync_details',
   'read_update_status',
+  'recolor_category',
   'record_completed_task',
   'recover_workspace',
-  'recolor_category',
   'redo_edit',
   'reload_window',
   'remove_skill_assignment',
@@ -250,6 +268,7 @@ const EXPECTED_TOOLS = [
   'reset_zoom',
   'resolve_completion_conflict',
   'resolve_sync_detail',
+  'restart_to_update',
   'restore_recovery_copy',
   'retry_completion_sync',
   'retry_sync',
@@ -295,8 +314,8 @@ try {
   const names = list.tools.map((tool) => tool.name).sort()
   check(
     'tools/list',
-    'advertises the 101-tool catalog',
-    names.length === 101,
+    'advertises exactly the known tools',
+    names.length === EXPECTED_TOOLS.length,
     `${names.length} tools`,
   )
   for (const expected of EXPECTED_TOOLS)
@@ -504,7 +523,7 @@ try {
     {
       categoryId: child,
       title: 'QA logged work',
-      completedAt: '2026-11-19T12:00:00.000Z',
+      completedAt: `${yesterday}T12:00:00.000Z`,
     },
     'records completed work',
   )
@@ -512,7 +531,7 @@ try {
 
   const history = await ok(
     'list_completions',
-    { startDate: '2026-11-18', endDate: '2026-11-21' },
+    { ...lastDays },
     'lists device completions',
   )
   const titles = (history.entries ?? []).map((e) => e.title)
@@ -526,7 +545,7 @@ try {
   )
   const searched = await ok(
     'list_completions',
-    { startDate: '2026-11-18', endDate: '2026-11-21', search: 'logged' },
+    { ...lastDays, search: 'logged' },
     'searches completions literally',
   )
   check(
@@ -537,7 +556,7 @@ try {
   )
   const byCat = await ok(
     'list_completions',
-    { startDate: '2026-11-18', endDate: '2026-11-21', categoryId: child },
+    { ...lastDays, categoryId: child },
     'filters by category',
   )
   check(
@@ -548,8 +567,14 @@ try {
 
   await ok(
     'correct_completion_time',
-    { completionId: completion2, completedAt: '2026-11-19T09:30:00.000Z' },
+    { completionId: completion2, completedAt: `${yesterday}T09:30:00.000Z` },
     'corrects a completion time',
+  )
+  await refused(
+    'move_completion',
+    { completionId: randomUUID(), categoryId: child },
+    undefined,
+    'rejects moving an unknown completion',
   )
   const undoable = await ok(
     'list_undoable_completions',
@@ -604,7 +629,7 @@ try {
   )
   await refused(
     'correct_completion_time',
-    { completionId: randomUUID(), completedAt: '2026-11-19T00:00:00.000Z' },
+    { completionId: randomUUID(), completedAt: `${yesterday}T00:00:00.000Z` },
     undefined,
     'rejects correcting an unknown completion',
   )
@@ -618,6 +643,21 @@ try {
   const archive = (
     await ok('create_category', { name: 'QA Archive' }, 'creates a second root')
   ).categoryId
+  await ok(
+    'move_completion',
+    { completionId: completion2, categoryId: archive },
+    'moves a completed task to another category',
+  )
+  const sorted = await ok(
+    'list_completions',
+    { ...lastDays, categoryId: archive },
+    'reads the category it moved to',
+  )
+  check(
+    'move_completion',
+    'the completed task is listed in its new category',
+    sorted.entries.length === 1 && sorted.entries[0].title === 'QA logged work',
+  )
   await ok(
     'move_category',
     { categoryId: child, parentId: archive },
@@ -814,7 +854,7 @@ try {
   check(
     'read_settings',
     'reports the packaged version',
-    settings.version === '0.32.0',
+    settings.version === version,
     settings.version,
   )
   const prefsRevision = settings.preferences?.revision
@@ -1012,7 +1052,7 @@ try {
   check(
     'read_update_status',
     'reports the packaged version',
-    update.version === '0.32.0',
+    update.version === version,
     update.version,
   )
   // The update feed is unreachable from an unsigned QA build or offline VM, so
@@ -1041,9 +1081,9 @@ try {
   )
   for (const [name, args] of [
     ['read_dashboard_overview', {}],
-    ['read_activity_day', { day: '2026-11-20' }],
+    ['read_activity_day', { day: yesterday }],
     ['read_activity_heatmap', { days: 30 }],
-    ['export_activity_png', { day: '2026-11-20', filename: 'qa-activity.png' }],
+    ['export_activity_png', { day: yesterday, filename: 'qa-activity.png' }],
     ['read_dashboard_appearance', {}],
     ['set_dashboard_appearance', { theme: 'system' }],
     ['read_skill_tree', {}],
@@ -1142,7 +1182,7 @@ try {
     check(name, 'was exercised', false, 'never called')
   process.stdout.write(
     `\nQA summary: ${report.checks.length - report.failures.length}/${report.checks.length} checks passed,` +
-      ` ${report.covered.size}/101 tools covered, profile ${profile}\n`,
+      ` ${report.covered.size}/${EXPECTED_TOOLS.length} tools covered, profile ${profile}\n`,
   )
   // The relaunched owner may still be flushing when the driver exits.
   if (!keepProfile)

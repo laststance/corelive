@@ -636,3 +636,231 @@ describe('Undo has no time limit', () => {
     })
   })
 })
+
+// Value: protects=a finished task in the wrong category can be corrected at any age; fails_when=the record, its line or its
+// upload ends up in two places or is lost; no_claim=the real dashboard.
+describe('A finished task can move to another category', () => {
+  const id = '00000000-0000-4000-8000-00000000c002'
+  const move = (categoryId: string) => ({
+    type: 'moveCompletion',
+    commandId: randomUUID(),
+    completionId: id,
+    categoryId,
+  })
+  const undo = () => ({
+    type: 'undo',
+    commandId: randomUUID(),
+    completionId: id,
+  })
+  const connect = (workspace: OfflineWorkspace): void => {
+    workspace.binding = {
+      accountId: 'account-a',
+      displayEmail: null,
+      serverCategoryIds: { [categoryUuid(1)]: 1, [categoryUuid(2)]: 2 },
+      base: {},
+      declined: {},
+      deletionReceipts: {},
+      lastSyncedAt: null,
+    }
+  }
+
+  test('one that was never sent is created in the new category, with its title and time', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.completions[id] = completion({ id, title: 'Send the invoice' })
+    })
+    const before = (await file.read()).completions[id]!
+
+    // Act
+    await service.execute(move(categoryUuid(2)))
+
+    // Assert — nothing but the category and the revision changed.
+    const moved = (await file.read()).completions[id]!
+    expect(moved).toMatchObject({
+      title: 'Send the invoice',
+      completedAt: Date.UTC(2026, 9, 24, 12),
+      timezone: 'Asia/Tokyo',
+      categoryId: categoryUuid(2),
+      revision: 2,
+    })
+    expect(moved).toEqual({
+      ...before,
+      categoryId: moved.categoryId,
+      revision: moved.revision,
+    })
+    const sent = await service.markSentBatch('account-a', 16)
+    expect(sent.map(({ operation }) => operation)).toMatchObject([
+      { completionId: id, kind: 'create', categoryId: categoryUuid(2) },
+    ])
+  })
+
+  test.each([
+    { place: 'retired after a sync', isArchived: false },
+    { place: 'retired and moved to the archive', isArchived: true },
+  ])('one $place is sent once, as a move', async ({ isArchived }) => {
+    // Arrange
+    const { service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.retiredCompletions[id] = retired({ remoteRevision: 3 })
+    })
+    if (isArchived) expect(await service.archiveSettled()).toBe(1)
+
+    // Act
+    await service.execute(move(categoryUuid(2)))
+    await service.execute(move(categoryUuid(2)))
+
+    // Assert
+    const sent = await service.markSentBatch('account-a', 16)
+    expect(sent.map(({ operation }) => operation)).toMatchObject([
+      {
+        completionId: id,
+        kind: 'relocate',
+        categoryId: categoryUuid(2),
+        revision: 4,
+        title: 'Send the invoice',
+      },
+    ])
+    expect(
+      (await service.undoable({ offset: 0, limit: 20 })).completions,
+    ).toMatchObject([{ id, categoryId: categoryUuid(2) }])
+  })
+
+  test('the category it already has changes nothing and sends nothing', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.retiredCompletions[id] = retired()
+    })
+
+    // Act
+    await service.execute(move(categoryUuid(1)))
+
+    // Assert
+    expect((await file.read()).completions[id]).toMatchObject({
+      categoryId: categoryUuid(1),
+      revision: 1,
+    })
+    expect(await service.markSentBatch('account-a', 16)).toEqual([])
+  })
+
+  test('Undo after a move puts the text into the note of the new category', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      workspace.retiredCompletions[id] = retired()
+    })
+    await service.execute(move(categoryUuid(2)))
+
+    // Act
+    await service.execute(undo())
+
+    // Assert
+    const { drafts } = await file.read()
+    expect(drafts[categoryUuid(2)]!.rows.map(({ text }) => text)).toContain(
+      '- [ ] Send the invoice',
+    )
+    expect(drafts[categoryUuid(1)]!.rows.map(({ text }) => text)).not.toContain(
+      '- [ ] Send the invoice',
+    )
+  })
+
+  test.each([
+    { what: 'Undo unchecks', after: ['Before', '- [ ] Send the invoice'] },
+    { what: 'Clear removes', after: ['Before'] },
+  ])(
+    '$what a finished line that stayed in the old note',
+    async ({ what, after }) => {
+      // Arrange
+      const { file, service } = await createFixture((workspace) => {
+        const lineId = randomUUID()
+        workspace.completions[id] = completion({
+          id,
+          title: 'Send the invoice',
+          rawText: '- [ ] Send the invoice',
+          lineId,
+          cleared: false,
+        })
+        workspace.drafts[categoryUuid(1)] = {
+          revision: 1,
+          rows: [
+            { id: randomUUID(), text: 'Before' },
+            { id: lineId, text: '- [x] Send the invoice', completionId: id },
+          ],
+        }
+      })
+      const elsewhere = (await file.read()).drafts[categoryUuid(2)]
+      await service.execute(move(categoryUuid(2)))
+
+      // Act
+      await service.execute(
+        what === 'Undo unchecks'
+          ? undo()
+          : { type: 'clear', commandId: randomUUID(), completionId: id },
+      )
+
+      // Assert
+      const workspace = await file.read()
+      expect(noteText(workspace)).toEqual(after)
+      expect(workspace.drafts[categoryUuid(2)]).toEqual(elsewhere)
+    },
+  )
+
+  test('clearing the visible line of a moved task keeps the room of a note that is longer than usual', async () => {
+    // Arrange — a note from before the limit, without a stored allowance.
+    const { file, service } = await createFixture((workspace) => {
+      const lineId = randomUUID()
+      workspace.completions[id] = completion({
+        id,
+        title: 'Send the invoice',
+        rawText: 'Send the invoice',
+        lineId,
+        cleared: false,
+      })
+      workspace.drafts[categoryUuid(1)] = {
+        revision: 1,
+        rows: [
+          { id: randomUUID(), text: 'x'.repeat(60_000) },
+          { id: lineId, text: '- [x] Send the invoice', completionId: id },
+        ],
+      }
+    })
+    await service.execute(move(categoryUuid(2)))
+
+    // Act
+    await service.execute({
+      type: 'clear',
+      commandId: randomUUID(),
+      completionId: id,
+    })
+
+    // Assert — 60,000 characters, a line break and the finished line.
+    const note = (await file.read()).drafts[categoryUuid(1)]!
+    expect(note.rows).toHaveLength(1)
+    expect(note.inputLimit).toBe(60_023)
+  })
+
+  test('an undone task, an unknown task and a category that is gone are refused', async () => {
+    // Arrange
+    const { service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({
+        id,
+        cancelled: true,
+        restored: true,
+      })
+    })
+
+    // Act / Assert — one after another, so every refusal is awaited when it comes.
+    await expect(service.execute(move(categoryUuid(2)))).rejects.toThrow(
+      'record-unavailable',
+    )
+    await expect(
+      service.execute({
+        ...move(categoryUuid(2)),
+        completionId: '00000000-0000-4000-8000-00000000c0ff',
+      }),
+    ).rejects.toThrow('record-unavailable')
+    await expect(
+      service.execute(move('00000000-0000-4000-8000-00000000c0fe')),
+    ).rejects.toThrow('category-unavailable')
+  })
+})
