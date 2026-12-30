@@ -550,17 +550,12 @@ function CompletedTodosContent({
             placeholder="Search completed tasks"
             autoComplete="off"
             maxLength={COMPLETED_JOURNAL_SEARCH_MAX_LENGTH}
-            className="pointer-coarse:min-h-11"
             value={draft.value}
             onChange={(event) =>
               setDraft({ search, value: event.target.value })
             }
           />
-          <Button
-            type="submit"
-            variant="outline"
-            className="pointer-coarse:min-h-11"
-          >
+          <Button type="submit" variant="outline">
             Search
           </Button>
         </form>

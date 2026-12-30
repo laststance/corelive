@@ -107,7 +107,6 @@ export const Dashboard = function Dashboard() {
               <Button
                 type="button"
                 variant="outline"
-                className="pointer-coarse:min-h-11"
                 onClick={() => setIsYearReviewOpen(true)}
               >
                 Year in review

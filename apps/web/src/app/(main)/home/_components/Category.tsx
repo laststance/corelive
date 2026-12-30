@@ -203,7 +203,6 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
             <Input
               aria-label="Category name"
               placeholder="Category name"
-              className="pointer-coarse:min-h-11"
               value={newName}
               onChange={handleNewNameChange}
               onKeyDown={handleNewNameKeyDown}
@@ -220,10 +219,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
                   setNewParentId(parentId)
                 }}
               >
-                <SelectTrigger
-                  id="sidebar-category-parent"
-                  className="pointer-coarse:min-h-11 w-full"
-                >
+                <SelectTrigger id="sidebar-category-parent" className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -267,7 +263,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
             </div>
 
             <Button
-              className="pointer-coarse:min-h-11 w-full"
+              className="w-full"
               onClick={handleCreateCategory}
               disabled={
                 !newName.trim() ||

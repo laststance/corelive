@@ -144,8 +144,15 @@ describe('Activity heatmap keyboard movement', () => {
   })
 
   test('other keys leave focus alone so page shortcuts keep working', () => {
-    expect(
-      getNextHeatmapDay('PageDown', '2026-12-30', '2025-12-28', '2026-12-30'),
-    ).toBeNull()
+    // Act
+    const nextDay = getNextHeatmapDay(
+      'PageDown',
+      '2026-12-30',
+      '2025-12-28',
+      '2026-12-30',
+    )
+
+    // Assert
+    expect(nextDay).toBeNull()
   })
 })

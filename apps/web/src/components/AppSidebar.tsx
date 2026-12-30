@@ -143,7 +143,7 @@ export const AppSidebar = function AppSidebar() {
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="pointer-coarse:min-h-11 h-auto w-full justify-start gap-2 p-2 hover:bg-sidebar-accent"
+                className="h-auto w-full justify-start gap-2 p-2 hover:bg-sidebar-accent"
               >
                 <Avatar aria-hidden="true" className="size-6">
                   <AvatarImage src={user?.imageUrl} alt="" />

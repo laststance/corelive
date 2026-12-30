@@ -190,11 +190,7 @@ export function ActivityDaySelector({ days, onOpenDay }: DayControlsProps) {
           className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 opacity-50"
         />
       </div>
-      <Button
-        variant="outline"
-        type="submit"
-        className="pointer-coarse:min-h-11"
-      >
+      <Button variant="outline" type="submit">
         View day
       </Button>
     </form>

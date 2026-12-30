@@ -7,7 +7,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import {
   afterAll,
@@ -352,6 +352,64 @@ describe('two-level category organization', () => {
     ).toBeVisible()
   })
 
+  test('pressing add on the same category again puts the form back under it', async () => {
+    // Arrange — choose Work, then change the parent by hand.
+    const user = userEvent.setup()
+    await renderDialog([defaultCategory, buildCategory()])
+    const addToWork = screen.getByRole('button', {
+      name: 'Add subcategory to Work',
+    })
+    await user.click(addToWork)
+    await user.click(screen.getByRole('combobox', { name: 'Parent category' }))
+    await user.click(
+      screen.getByRole('option', { name: 'None — main category' }),
+    )
+
+    // Act
+    await user.click(addToWork)
+
+    // Assert
+    expect(
+      screen.getByRole('combobox', { name: 'Parent category' }),
+    ).toHaveTextContent('Work')
+    expect(
+      screen.getByRole('textbox', { name: 'New category name' }),
+    ).toHaveFocus()
+  })
+
+  test('a finished creation leaves a form opened meanwhile, and its typed name, alone', async () => {
+    // Arrange — the first creation is still on its way.
+    const user = userEvent.setup()
+    await renderDialog([defaultCategory, buildCategory()])
+    const release = holdRequests()
+    await user.type(
+      screen.getByRole('textbox', { name: 'New category name' }),
+      'Reading{Enter}',
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Add subcategory to Work' }),
+    )
+    await user.type(
+      screen.getByRole('textbox', { name: 'New category name' }),
+      'CoreLive',
+    )
+
+    // Act
+    release()
+    await waitFor(() =>
+      expect(readCategories().map(({ name }) => name)).toContain('Reading'),
+    )
+    await screen.findByRole('button', { name: 'Rename Reading' })
+
+    // Assert
+    expect(
+      screen.getByRole('textbox', { name: 'New category name' }),
+    ).toHaveValue('CoreLive')
+    expect(
+      screen.getByRole('combobox', { name: 'Parent category' }),
+    ).toHaveTextContent('Work')
+  })
+
   test('retains failed creation input for an explicit retry', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -670,4 +728,36 @@ describe('CategoryManageDialog deletion', () => {
     expect(screen.getByRole('alertdialog')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
   })
+})
+
+test('closing the manager returns focus to the button that opened it', async () => {
+  // Arrange
+  resetOrpcServer([defaultCategory])
+  const user = userEvent.setup()
+  const Host = () => {
+    const [open, setOpen] = useState(false)
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          Manage categories
+        </button>
+        <CategoryManageDialog open={open} onOpenChange={setOpen} />
+      </>
+    )
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Host />
+    </QueryClientProvider>,
+  )
+  const button = screen.getByRole('button', { name: 'Manage categories' })
+  await user.click(button)
+  expect(screen.getByRole('dialog')).toBeVisible()
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(button).toHaveFocus())
 })

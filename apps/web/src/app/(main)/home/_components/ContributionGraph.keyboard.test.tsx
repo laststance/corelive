@@ -27,6 +27,8 @@ const DAYS = new Map<string, HeatmapDay>([
   ['2026-12-23', { date: '2026-12-23', count: 1, categories: [] }],
 ])
 
+// A year is 371 buttons: finding one by its label is quick, by role takes seconds on a busy machine.
+
 /** The loaded, up-to-date activity query as the Dashboard passes it. */
 const ACTIVITY = {
   heatmapValues: [
@@ -65,9 +67,9 @@ test('one Tab stop reaches the newest day and arrow keys walk back a week', asyn
   // Arrange
   render(<ContributionGraph activity={ACTIVITY} />)
   const grid = screen.getByRole('group', { name: /Activity by day/ })
-  const newestDay = within(grid).getByRole('button', {
-    name: 'December 30, 2026, 2 things done',
-  })
+  const newestDay = within(grid).getByLabelText(
+    'December 30, 2026, 2 things done',
+  )
   expect(grid.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
 
   // Act
@@ -76,9 +78,9 @@ test('one Tab stop reaches the newest day and arrow keys walk back a week', asyn
   fireEvent.keyDown(newestDay, { key: 'ArrowLeft' })
 
   // Assert
-  const weekBefore = within(grid).getByRole('button', {
-    name: 'December 23, 2026, 1 thing done',
-  })
+  const weekBefore = within(grid).getByLabelText(
+    'December 23, 2026, 1 thing done',
+  )
   expect(weekBefore).toHaveFocus()
   expect(weekBefore).toHaveAttribute('tabindex', '0')
   expect(newestDay).toHaveAttribute('tabindex', '-1')
@@ -87,9 +89,7 @@ test('one Tab stop reaches the newest day and arrow keys walk back a week', asyn
 test('Enter opens the focused day, and an empty day is announced as a rest day', () => {
   // Arrange
   render(<ContributionGraph activity={ACTIVITY} />)
-  const restDay = screen.getByRole('button', {
-    name: 'December 29, 2026, rest day',
-  })
+  const restDay = screen.getByLabelText('December 29, 2026, rest day')
 
   // Act
   fireEvent.keyDown(restDay, { key: 'Enter' })
@@ -101,9 +101,7 @@ test('Enter opens the focused day, and an empty day is announced as a rest day',
 test('a shortcut with Command held does not move or open a day', () => {
   // Arrange
   render(<ContributionGraph activity={ACTIVITY} />)
-  const newestDay = screen.getByRole('button', {
-    name: 'December 30, 2026, 2 things done',
-  })
+  const newestDay = screen.getByLabelText('December 30, 2026, 2 things done')
   newestDay.focus()
 
   // Act

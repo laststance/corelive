@@ -49,7 +49,7 @@ interface DayDetailDialogProps {
 
 /** Day actions stay 32px; on touch screens an invisible area makes each one 44px without overlapping its neighbor. */
 const DAY_ACTION_CLASS =
-  'relative size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5'
+  'pointer-coarse:size-8 relative size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5'
 
 /**
  * Day-detail dialog opened from {@link ContributionGraph} or recent activity. Renders the day's
@@ -72,6 +72,8 @@ export const DayDetailDialog = function DayDetailDialog({
   const isClerkQueryReady = useClerkQueryReady()
   const [isSaving, setIsSaving] = useState(false)
   const previousFocusRef = useRef<HTMLElement | SVGElement | null>(null)
+  /** Day of the heatmap cell that opened the dialog, if it was one. */
+  const previousDayRef = useRef<string | undefined>(undefined)
   const { data, isError, isFetching, isPaused, isPlaceholderData, refetch } =
     useQuery({
       ...orpc.completed.dayDetail.queryOptions({
@@ -164,9 +166,16 @@ export const DayDetailDialog = function DayDetailDialog({
             previous !== document.body
               ? previous
               : null
+          previousDayRef.current = previousFocusRef.current?.dataset.day
         }}
         onCloseAutoFocus={(event) => {
-          const previous = previousFocusRef.current
+          // The grid can move by a week at midnight and reuse its cells, so find the day again.
+          const previous =
+            previousDayRef.current === undefined
+              ? previousFocusRef.current
+              : document.querySelector<SVGElement>(
+                  `[data-day="${previousDayRef.current}"]`,
+                )
           // Direct links and removed controls return to the Activity section.
           const target = previous?.isConnected
             ? previous
@@ -202,7 +211,7 @@ export const DayDetailDialog = function DayDetailDialog({
                   </p>
                 </div>
                 {/* Sits left of the Dialog's close X (top-4 right-4, 16px) on the same center line. */}
-                <div className="pointer-coarse:right-12 pointer-coarse:gap-3 absolute right-10 top-2 flex items-center gap-1">
+                <div className="pointer-coarse:right-13 pointer-coarse:gap-3 absolute right-10 top-2 flex items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon"

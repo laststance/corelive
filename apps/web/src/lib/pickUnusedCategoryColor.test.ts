@@ -4,7 +4,7 @@ import { pickUnusedCategoryColor } from './pickUnusedCategoryColor'
 
 test('a new main category starts on green when General already uses blue', () => {
   // Arrange
-  const categories = [{ color: 'blue' as const, parentId: null }]
+  const categories = [{ color: 'blue' as const }]
 
   // Act
   const color = pickUnusedCategoryColor(categories)
@@ -13,29 +13,26 @@ test('a new main category starts on green when General already uses blue', () =>
   expect(color).toBe('green')
 })
 
-test('a color used only by a subcategory is still offered to a new main category', () => {
+test('a color a subcategory uses is not offered to a new main category', () => {
   // Arrange
-  const categories = [
-    { color: 'blue' as const, parentId: null },
-    { color: 'green' as const, parentId: 1 },
-  ]
+  const categories = [{ color: 'blue' as const }, { color: 'green' as const }]
 
   // Act
   const color = pickUnusedCategoryColor(categories)
 
   // Assert
-  expect(color).toBe('green')
+  expect(color).toBe('amber')
 })
 
 test('a new main category falls back to blue once every color is taken', () => {
   // Arrange
   const categories = [
-    { color: 'blue' as const, parentId: null },
-    { color: 'green' as const, parentId: null },
-    { color: 'amber' as const, parentId: null },
-    { color: 'rose' as const, parentId: null },
-    { color: 'violet' as const, parentId: null },
-    { color: 'orange' as const, parentId: null },
+    { color: 'blue' as const },
+    { color: 'green' as const },
+    { color: 'amber' as const },
+    { color: 'rose' as const },
+    { color: 'violet' as const },
+    { color: 'orange' as const },
   ]
 
   // Act

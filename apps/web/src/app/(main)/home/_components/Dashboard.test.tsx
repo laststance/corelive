@@ -329,8 +329,8 @@ test('an activity response started before midnight cannot confirm an empty new p
   await act(async () => vi.advanceTimersByTimeAsync(2_000))
 
   // Assert
-  expect(screen.queryByText('Oct 2, 2026')).toBeNull()
-  expect(screen.queryByRole('option', { name: /Oct 2, 2026/ })).toBeNull()
+  expect(screen.queryByText('October 2, 2026')).toBeNull()
+  expect(screen.queryByRole('option', { name: /October 2, 2026/ })).toBeNull()
   expect(container.querySelector('rect[data-date="2026/10/2"]')).toBeNull()
   expect(container.querySelector('rect[data-date="2026/10/1"]')).toBeVisible()
   expect(screen.queryByText('No completions in this period.')).toBeNull()

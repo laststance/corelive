@@ -375,33 +375,32 @@ test('moving to an uncached day clears the previous day and keeps focus on the n
   expect(nextDay).toHaveFocus()
 })
 
-test('closing a day opened from the heatmap returns focus to its SVG cell', async () => {
-  // Arrange
-  const { rerender } = render(
+test('closing a day opened from the heatmap returns focus to that day, even after the grid moved on by a week', async () => {
+  // Arrange — the grid reuses its cells, so the same element can stand for another day.
+  const gridAndDialog = (days: string[], date: string | null) => (
     <>
       <svg>
-        <rect data-testid="cell" tabIndex={0} />
-      </svg>
-      <DayDetailDialog date={null} onOpenChange={vi.fn()} />
-    </>,
-    { wrapper: QueryWrapper },
-  )
-  const cell = screen.getByTestId('cell')
-  cell.focus()
-  const cellAndDialog = (date: string | null) => (
-    <>
-      <svg>
-        <rect data-testid="cell" tabIndex={0} />
+        {days.map((day, index) => (
+          <rect key={index} data-day={day} data-testid={day} tabIndex={0} />
+        ))}
       </svg>
       <DayDetailDialog date={date} onOpenChange={vi.fn()} />
     </>
   )
-  rerender(cellAndDialog('2026-05-11'))
+  const { rerender } = render(
+    gridAndDialog(['2026-05-04', '2026-05-11'], null),
+    {
+      wrapper: QueryWrapper,
+    },
+  )
+  screen.getByTestId('2026-05-11').focus()
+  rerender(gridAndDialog(['2026-05-04', '2026-05-11'], '2026-05-11'))
   expect(screen.getByRole('dialog')).toBeVisible()
 
   // Act
-  rerender(cellAndDialog(null))
+  rerender(gridAndDialog(['2026-05-11', '2026-05-18'], '2026-05-11'))
+  rerender(gridAndDialog(['2026-05-11', '2026-05-18'], null))
 
   // Assert
-  await waitFor(() => expect(cell).toHaveFocus())
+  await waitFor(() => expect(screen.getByTestId('2026-05-11')).toHaveFocus())
 })

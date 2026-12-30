@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
 import { ThemeProvider } from '@/providers/ThemeProvider'
@@ -9,7 +10,12 @@ import SettingsPage from './settings/page'
 // Value: protects=Settings stays inside the app shell and the skip link lands on the content;
 // fails_when=the heading, main landmark or link target goes missing; no_claim=the sign-in redirect, which QA covers.
 vi.mock('@/components/AppSidebar', () => ({
-  AppSidebar: () => <nav aria-label="Dashboard" />,
+  AppSidebar: () => (
+    <nav aria-label="Dashboard">
+      <button type="button">Account</button>
+      <a href="/home">Dashboard</a>
+    </nav>
+  ),
 }))
 
 test('Settings shows one page title inside the shared main area', () => {
@@ -32,8 +38,8 @@ test('Settings shows one page title inside the shared main area', () => {
   )
 })
 
-test('the first link skips the sidebar and points at the main area', () => {
-  // Arrange / Act
+test('the first Tab stop skips the sidebar and points at the main area', async () => {
+  // Arrange
   render(
     <ThemeProvider>
       <MainLayout>
@@ -42,9 +48,12 @@ test('the first link skips the sidebar and points at the main area', () => {
     </ThemeProvider>,
   )
 
+  // Act
+  await userEvent.tab()
+
   // Assert
   const skipLink = screen.getByRole('link', { name: 'Skip to content' })
-  expect(screen.getAllByRole('link')[0]).toBe(skipLink)
+  expect(skipLink).toHaveFocus()
   expect(skipLink).toHaveAttribute('href', '#main-content')
   expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
 })

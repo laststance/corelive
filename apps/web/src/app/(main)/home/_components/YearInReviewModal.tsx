@@ -26,6 +26,7 @@ import { log } from '@/lib/logger'
 import { cn } from '@/lib/utils'
 
 import { CategoryTotals } from './CategoryTotals'
+import { useReturnFocus } from './useReturnFocus'
 
 /**
  * localStorage key *prefix* recording the year for which we have already
@@ -144,6 +145,8 @@ export const YearInReviewModal = function YearInReviewModal({
   // re-open (which is the desired QA flow).
   const lastShownForceParam = useRef<string | null>(null)
 
+  const returnFocus = useReturnFocus()
+
   // Read the latest callback without letting its identity re-run the auto-open effect.
   const openReview = useEffectEvent(() => onOpenChange(true))
 
@@ -206,7 +209,10 @@ export const YearInReviewModal = function YearInReviewModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+      <DialogContent
+        {...returnFocus}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+      >
         <DialogHeader>
           <DialogTitle className="type-h2 font-semibold">
             A year of showing up.

@@ -52,6 +52,8 @@ import {
   type CategoryWithCount,
 } from '@/server/schemas/category'
 
+import { useReturnFocus } from './useReturnFocus'
+
 interface CategoryManageDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -91,10 +93,7 @@ function CategoryParentSelect({
       }
       disabled={disabled}
     >
-      <SelectTrigger
-        aria-label="Parent category"
-        className="pointer-coarse:min-h-11 w-full"
-      >
+      <SelectTrigger aria-label="Parent category" className="w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -133,10 +132,7 @@ function CategoryColorSelect({
         if (color) onChange(color)
       }}
     >
-      <SelectTrigger
-        aria-label="Category color"
-        className="pointer-coarse:min-h-11 w-full"
-      >
+      <SelectTrigger aria-label="Category color" className="w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -301,7 +297,6 @@ function CategoryCreationForm({
               error: '',
             }))
           }
-          className="pointer-coarse:min-h-11"
         />
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -336,7 +331,6 @@ function CategoryCreationForm({
           <Button
             type="button"
             variant="outline"
-            className="pointer-coarse:min-h-11"
             disabled={createMutation.isPending}
             onClick={onCancel}
           >
@@ -344,7 +338,6 @@ function CategoryCreationForm({
           </Button>
         )}
         <Button
-          className="pointer-coarse:min-h-11"
           disabled={
             !form.name.trim() ||
             Boolean(categoryNameError(form.name, form.parentId, categories)) ||
@@ -486,7 +479,6 @@ function CategoryEditor({
         <Button
           variant="ghost"
           size="icon"
-          className="size-11"
           onClick={onClose}
           disabled={updateMutation.isPending}
           aria-label="Cancel editing"
@@ -495,7 +487,6 @@ function CategoryEditor({
         </Button>
         <Button
           size="icon"
-          className="size-11"
           onClick={() => void save()}
           disabled={!form.name.trim() || updateMutation.isPending}
           aria-label="Save changes"
@@ -636,7 +627,7 @@ function CategoryDeletion({
           <SelectTrigger
             id={destinationSelectId}
             aria-label="Move entries to"
-            className="pointer-coarse:min-h-11 w-full"
+            className="w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -694,9 +685,14 @@ export function CategoryManageDialog({
   const [state, setState] = useState<{
     editingId: number | null
     deletingId: number | null
-    createParentId: number | null
+    /** Each press of a "+" button is a new request, so the same parent can be chosen again. */
+    creation: { requestId: number; parentId: number | null }
     notice?: string
-  }>({ editingId: null, deletingId: null, createParentId: null })
+  }>({
+    editingId: null,
+    deletingId: null,
+    creation: { requestId: 0, parentId: null },
+  })
   const deleteTarget = categories.find(
     (category) => category.id === state.deletingId,
   )
@@ -718,12 +714,19 @@ export function CategoryManageDialog({
     }
   }, [categories, state.editingId, state.deletingId])
 
-  const formId = state.createParentId ?? 'main'
+  const returnFocus = useReturnFocus()
+  const requestCreation = (parentId: number | null): void => {
+    setState((current) => ({
+      ...current,
+      creation: { requestId: current.creation.requestId + 1, parentId },
+    }))
+  }
 
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
+          {...returnFocus}
           onEscapeKeyDown={(event) => {
             if (
               event.isComposing ||
@@ -791,13 +794,8 @@ export function CategoryManageDialog({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="pointer-coarse:size-11 shrink-0"
-                              onClick={() =>
-                                setState((current) => ({
-                                  ...current,
-                                  createParentId: category.id,
-                                }))
-                              }
+                              className="shrink-0"
+                              onClick={() => requestCreation(category.id)}
                               aria-label={`Add subcategory to ${category.name}`}
                               title={`Add subcategory to ${category.name}`}
                             >
@@ -807,7 +805,7 @@ export function CategoryManageDialog({
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="pointer-coarse:size-11 shrink-0"
+                            className="shrink-0"
                             onClick={() =>
                               setState((current) => ({
                                 ...current,
@@ -828,7 +826,7 @@ export function CategoryManageDialog({
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="pointer-coarse:size-11 shrink-0 text-destructive"
+                              className="shrink-0 text-destructive"
                               onClick={() =>
                                 setState((current) => ({
                                   ...current,
@@ -856,13 +854,22 @@ export function CategoryManageDialog({
           </div>
           <div className="border-t pt-4">
             <CategoryCreationForm
-              // A new parent starts a fresh form with its name field focused.
-              key={formId}
+              // Every request starts a fresh form with its name field focused.
+              key={state.creation.requestId}
               categories={categories}
-              initialParentId={state.createParentId}
-              onCreated={() =>
-                setState((current) => ({ ...current, createParentId: null }))
-              }
+              initialParentId={state.creation.parentId}
+              onCreated={() => {
+                const finishedId = state.creation.requestId
+                // A form opened while this one was saving keeps what the visitor typed there.
+                setState((current) =>
+                  current.creation.requestId === finishedId
+                    ? {
+                        ...current,
+                        creation: { requestId: finishedId + 1, parentId: null },
+                      }
+                    : current,
+                )
+              }}
             />
           </div>
         </DialogContent>
