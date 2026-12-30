@@ -120,13 +120,15 @@ Dark mode is a redesign of the surfaces, not a saturation reduction. The warm un
 
 This is the project's most consequential color decision. Departs from GitHub's green ramp to a warm temperature gradient (paper → dawn → amber → terracotta). Chroma and hue move; lightness moves only enough to stay readable.
 
-| Level     | Light                                  | Dark                             | Meaning           |
-| --------- | -------------------------------------- | -------------------------------- | ----------------- |
-| 0 (empty) | `oklch(0.96 0.008 80)` paper           | `oklch(0.22 0.012 40)` warm coal | Rest, not failure |
-| 1         | `oklch(0.89 0.06 75)` first dawn light | `oklch(0.32 0.06 50)` ember      | Started the day   |
-| 2         | `oklch(0.78 0.11 70)` amber            | `oklch(0.45 0.10 55)` copper     | Productive        |
-| 3         | `oklch(0.65 0.14 60)` honey            | `oklch(0.58 0.13 60)` brass      | Full day          |
-| 4         | `oklch(0.55 0.16 40)` terracotta       | `oklch(0.70 0.15 65)` warm sun   | Cathedral lit     |
+| Level     | Light                                  | Dark                             | Meaning           | Completions a day |
+| --------- | -------------------------------------- | -------------------------------- | ----------------- | ----------------- |
+| 0 (empty) | `oklch(0.96 0.008 80)` paper           | `oklch(0.22 0.012 40)` warm coal | Rest, not failure | 0                 |
+| 1         | `oklch(0.89 0.06 75)` first dawn light | `oklch(0.32 0.06 50)` ember      | Started the day   | 1                 |
+| 2         | `oklch(0.78 0.11 70)` amber            | `oklch(0.45 0.10 55)` copper     | Productive        | 2–3               |
+| 3         | `oklch(0.65 0.14 60)` honey            | `oklch(0.58 0.13 60)` brass      | Full day          | 4–6               |
+| 4         | `oklch(0.55 0.16 40)` terracotta       | `oklch(0.70 0.15 65)` warm sun   | Cathedral lit     | 7+                |
+
+The level depends on the raw count only. The edges live in `packages/live-editor/src/heatmap-intensity.ts`.
 
 ### Semantic
 
@@ -362,6 +364,7 @@ The full color system maps onto the existing shadcn/ui tokens. Migration is per-
 | 2026-11-03 | The web LiveEditor (`/write`, `/live-editor`) is removed; all writing happens in the desktop app, and the web keeps sign-in, the read-only Home dashboard and Settings. `/write`, `/live-editor` and `/braindump` redirect to `/home`. Home's never-any-data state reads "Your year starts here" with "Check a line off in the CoreLive desktop app — it'll appear here" and a `Get Mac app` link. Supersedes the 2026-09-05 `/write` row; Today Ember now lives only in the desktop panel | #215: nobody used the web editor once the desktop panel became the bundled offline editor (v0.25.0); one writing surface removes ~10.7k lines and the guest-import path, and the empty state keeps the invitational voice instead of a dead end                                                                                                                                                                                                                                  |
 | 2026-11-03 | The desktop app is account-optional (#216): the editor always opens on a device workspace, Settings is bundled, and sign-in only adds the web dashboard. Account is the last Settings section; conflicts and refusals live on one passive Sync details page, never in the editor; the first sign-in on a Mac asks **Connect this Mac** before anything is sent; status copy stays calm (`Saved on this Mac`, `Up to date · checked 5 minutes ago`, no red outside a failed save)           | #216 (DA2–DA8): a Mac that is only a notebook should feel complete without an account, and sync trouble must never read as writing in danger — the self-affirmation north star holds offline, signed out and mid-conflict                                                                                                                                                                                                                                                        |
 | 2026-12-30 | Dashboard visual consistency: the page title is 24px/600 and shares the card text's left edge; journal titles use `--foreground` and their check, category and time stay muted; daily bars use `--primary`; the month's best day is a drawn ring explained in the heatmap legend                                                                                                                                                                                                           | The titles of finished work were the quietest text on the page, and control heights, label edges and selected states differed from one control to the next, so the page read as unfinished                                                                                                                                                                                                                                                                                       |
+| 2026-12-30 | Heatmap bands move from 1–3 / 4–9 / 10–19 / 20+ to 1 / 2–3 / 4–6 / 7+ completions a day; the band names move with them, and the first band reads "one thing landed. that counts."                                                                                                                                                                                                                                                                                                          | At 559 completions a year the two warmest colors never appeared, so the legend promised colors nobody saw. Intensity stays a pure function of the count                                                                                                                                                                                                                                                                                                                          |
 
 ## Implementation Migration Notes
 

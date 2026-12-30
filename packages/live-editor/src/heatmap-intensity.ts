@@ -10,19 +10,22 @@
  * repeats are XP and are never deduplicated), so this module neither sees nor
  * collapses repeats — it only buckets a number. Do not add recency, streak, or
  * category weighting here; "temperature = pride", and pride scales with count.
+ *
+ * The band edges were lowered on 2026-12-30 (from 4 / 10 / 20 to 2 / 4 / 7): at one or two
+ * completions a day, the two warmest levels never appeared in a whole year.
  */
 
 /** Discrete heatmap level, coolest (0, rest) to warmest (4, cathedral lit). */
 export type Intensity = 0 | 1 | 2 | 3 | 4
 
-/** Min completions for the L2 "good day" band; below it (1–3) is L1 "started". */
-export const HEATMAP_GOOD_DAY_MIN = 4
+/** Min completions for the L2 "good day" band; below it (1) is L1 "started". */
+export const HEATMAP_GOOD_DAY_MIN = 2
 
-/** Min completions for the L3 "full day" band (4–9 stays L2 "good day"). */
-export const HEATMAP_FULL_DAY_MIN = 10
+/** Min completions for the L3 "full day" band (2–3 stays L2 "good day"). */
+export const HEATMAP_FULL_DAY_MIN = 4
 
-/** Min completions for the L4 "cathedral lit" band (10–19 stays L3 "full day"). */
-export const HEATMAP_CATHEDRAL_MIN = 20
+/** Min completions for the L4 "cathedral lit" band (4–6 stays L3 "full day"). */
+export const HEATMAP_CATHEDRAL_MIN = 7
 
 /**
  * The five heatmap palette tokens, indexed by {@link Intensity}. Each is a CSS
@@ -44,13 +47,13 @@ export const HEATMAP_LEVEL_TOKENS = [
  * @param dayCount - Completed tasks on the day (raw count, repetition included)
  * @returns
  * - 0 when no completions (rest day)
- * - 1 for 1–3 (started)
- * - 2 for 4–9 (good day)
- * - 3 for 10–19 (full day)
- * - 4 for 20+ (cathedral lit)
+ * - 1 for 1 (started)
+ * - 2 for 2–3 (good day)
+ * - 3 for 4–6 (full day)
+ * - 4 for 7+ (cathedral lit)
  * @example
  * getHeatmapIntensityFromCount(0)  // => 0
- * getHeatmapIntensityFromCount(7)  // => 2
+ * getHeatmapIntensityFromCount(3)  // => 2
  * getHeatmapIntensityFromCount(22) // => 4
  */
 export function getHeatmapIntensityFromCount(dayCount: number): Intensity {

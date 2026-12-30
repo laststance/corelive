@@ -75,8 +75,8 @@ const HEATMAP_PANEL_OVERFLOW = 1000
 /**
  * Heatmap cell gradient in @uiw/react-heat-map `existColor` form: keys are
  * threshold *upper bounds* — the library returns the value of the smallest key
- * strictly greater than the day's count, so count 1–3 → L1, 4–9 → L2, 10–19 →
- * L3, 20+ → L4 (matching getHeatmapIntensityFromCount and DESIGN.md's bands).
+ * strictly greater than the day's count, so count 1 → L1, 2–3 → L2, 4–6 →
+ * L3, 7+ → L4 (matching getHeatmapIntensityFromCount and DESIGN.md's bands).
  * Built from the shared thresholds + tokens in heatmap-intensity.ts so cells,
  * the dialog band, and these buckets share one source of truth. The tokens
  * resolve to the same colors as the former `--heatmap-level-N` aliases (which

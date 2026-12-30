@@ -31,19 +31,30 @@ describe('getHeatmapIntensityFromCount', () => {
     expect(intensity).toBe(1)
   })
 
-  test('stays in the started band through three completions', () => {
-    // Arrange — the count is raw: three completions whether distinct tasks or the
+  test('crosses into the good-day band at two completions', () => {
+    // Arrange — the count is raw: two completions whether distinct tasks or the
     // same task repeated (DESIGN.md: repeats are XP, never deduplicated)
+    const dayCount = 2
+
+    // Act
+    const intensity = getHeatmapIntensityFromCount(dayCount)
+
+    // Assert
+    expect(intensity).toBe(2)
+  })
+
+  test('holds the good-day band through three completions', () => {
+    // Arrange
     const dayCount = 3
 
     // Act
     const intensity = getHeatmapIntensityFromCount(dayCount)
 
     // Assert
-    expect(intensity).toBe(1)
+    expect(intensity).toBe(2)
   })
 
-  test('crosses into the good-day band at four completions', () => {
+  test('crosses into the full-day band at four completions', () => {
     // Arrange
     const dayCount = 4
 
@@ -51,23 +62,12 @@ describe('getHeatmapIntensityFromCount', () => {
     const intensity = getHeatmapIntensityFromCount(dayCount)
 
     // Assert
-    expect(intensity).toBe(2)
+    expect(intensity).toBe(3)
   })
 
-  test('holds the good-day band through nine completions', () => {
+  test('holds the full-day band through six completions', () => {
     // Arrange
-    const dayCount = 9
-
-    // Act
-    const intensity = getHeatmapIntensityFromCount(dayCount)
-
-    // Assert
-    expect(intensity).toBe(2)
-  })
-
-  test('crosses into the full-day band at ten completions', () => {
-    // Arrange
-    const dayCount = 10
+    const dayCount = 6
 
     // Act
     const intensity = getHeatmapIntensityFromCount(dayCount)
@@ -76,20 +76,9 @@ describe('getHeatmapIntensityFromCount', () => {
     expect(intensity).toBe(3)
   })
 
-  test('holds the full-day band through nineteen completions', () => {
+  test('reaches cathedral-lit at seven completions', () => {
     // Arrange
-    const dayCount = 19
-
-    // Act
-    const intensity = getHeatmapIntensityFromCount(dayCount)
-
-    // Assert
-    expect(intensity).toBe(3)
-  })
-
-  test('reaches cathedral-lit at twenty completions', () => {
-    // Arrange
-    const dayCount = 20
+    const dayCount = 7
 
     // Act
     const intensity = getHeatmapIntensityFromCount(dayCount)
@@ -128,8 +117,8 @@ describe('heatmap band thresholds', () => {
     // Arrange / Act / Assert — these feed both the dialog bands and
     // ContributionGraph's panelColors; changing one without the other would
     // desync a cell's color from its dialog level
-    expect(HEATMAP_GOOD_DAY_MIN).toBe(4)
-    expect(HEATMAP_FULL_DAY_MIN).toBe(10)
-    expect(HEATMAP_CATHEDRAL_MIN).toBe(20)
+    expect(HEATMAP_GOOD_DAY_MIN).toBe(2)
+    expect(HEATMAP_FULL_DAY_MIN).toBe(4)
+    expect(HEATMAP_CATHEDRAL_MIN).toBe(7)
   })
 })
