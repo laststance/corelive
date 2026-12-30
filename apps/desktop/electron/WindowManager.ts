@@ -1200,6 +1200,12 @@ export class WindowManager {
         panel.isDestroyed()
       )
         return false
+      if (this.isLiveEditorSheetOpen) {
+        // A dialog opened while the writing was saved. Typing stopped for this hide, so allow it again.
+        this.hiddenByAppSwitch = false
+        this.onEditorShown()
+        return false
+      }
       if (!this.cancelPendingLiveEditorReveal()) panel.hide()
       return true
     } finally {

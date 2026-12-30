@@ -535,6 +535,8 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     choice: z.enum(['server', 'local']),
     expectedLocalRevision: revision,
     expectedRemoteRevision: revision,
+    /** The category the writer saw under "On the server"; another one there refuses the choice. */
+    expectedRemoteCategoryId: identity.optional(),
   }),
   commandIdentity.extend({
     type: z.literal('retrySync'),

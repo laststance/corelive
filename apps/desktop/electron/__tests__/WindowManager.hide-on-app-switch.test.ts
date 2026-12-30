@@ -19,7 +19,7 @@ const { page, panel } = vi.hoisted(() => ({
     isVisible: true,
     hide: vi.fn(),
     show: vi.fn(),
-    listeners: {},
+    listeners: new Map<string, () => void>(),
   },
 }))
 
@@ -36,7 +36,7 @@ vi.mock('electron', () => ({
       isVisible: () => panel.isVisible,
       loadURL: async () => undefined,
       on: vi.fn((event: string, listener: () => void) => {
-        panel.listeners[event] = listener
+        panel.listeners.set(event, listener)
       }),
       setOpacity: vi.fn(),
       setVisibleOnAllWorkspaces: vi.fn(),
@@ -157,7 +157,7 @@ test('LiveEditor stays on screen when the draft could not be saved', async () =>
 test('LiveEditor stays while one of its dialogs is open, and hides again once it is closed', async () => {
   // Arrange
   const { windowManager } = openEditor({ 'liveEditor.hideOnAppSwitch': true })
-  panel.listeners['sheet-begin']!()
+  panel.listeners.get('sheet-begin')!()
 
   // Act
   const bySwitch = await windowManager.hideLiveEditorOnAppSwitch()
@@ -169,11 +169,31 @@ test('LiveEditor stays while one of its dialogs is open, and hides again once it
   expect(panel.hide).not.toHaveBeenCalled()
 
   // Act
-  panel.listeners['sheet-end']!()
+  panel.listeners.get('sheet-end')!()
 
   // Assert
   expect(await windowManager.hideLiveEditorOnAppSwitch()).toBe(true)
   expect(panel.hide).toHaveBeenCalledOnce()
+})
+
+// Value: protects=a Save dialog that opens while the hide still saves the draft, and typing after it; fails_when=the window is hidden under it, or the field stays disabled; no_claim=none beyond protects.
+test('a dialog that opens while the draft is saved keeps LiveEditor on screen and typing goes on', async () => {
+  // Arrange
+  const { windowManager } = openEditor({ 'liveEditor.hideOnAppSwitch': true })
+  const allowTyping = vi.fn()
+  windowManager.setOnEditorShown(allowTyping)
+  windowManager.setBeforeEditorHide(async () => {
+    panel.listeners.get('sheet-begin')!()
+    return true
+  })
+
+  // Act
+  const didHide = await windowManager.hideLiveEditorOnAppSwitch()
+
+  // Assert
+  expect(didHide).toBe(false)
+  expect(panel.hide).not.toHaveBeenCalled()
+  expect(allowTyping).toHaveBeenCalledOnce()
 })
 
 test('an app switch leaves an already hidden LiveEditor alone', async () => {

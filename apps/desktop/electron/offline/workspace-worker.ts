@@ -111,10 +111,13 @@ function view(state: OfflineWorkspace): WorkspaceView {
   return workspaceView(state, service.archivedPendingCount())
 }
 
-/** Clears finished lines whose time has come, then adds today's daily lines. Runs at open and at least once a minute.
+/** Drops leftovers of older builds, clears finished lines whose time has come, then adds today's daily lines.
+ * Runs at open and at least once a minute, so work that the disk refused is done later.
  * @example const opened = await finishDueWork()
  */
 async function finishDueWork(): Promise<WorkspaceView> {
+  // Files written before uploads were derived may hold never-sent entries (#216 D1).
+  await service.dropDerivableEntries()
   await service.clearDue()
   return view(await service.addDailyLines())
 }
@@ -125,11 +128,8 @@ async function finishDueWork(): Promise<WorkspaceView> {
  */
 async function openWorkspace(): Promise<WorkspaceView> {
   try {
-    // Files written before uploads were derived may hold never-sent entries (#216 D1).
-    await service.dropDerivableEntries()
     return await finishDueWork()
   } catch {
-    // The run once a minute does the same work again.
     return view(await file.read())
   }
 }

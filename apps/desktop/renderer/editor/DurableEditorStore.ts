@@ -164,11 +164,10 @@ export class DurableEditorStore {
           this.publish()
         }
         const release = (): void => this.releaseFlush(request.requestId)
-        const ready = request.keepsWriting
-          ? this.compositionEnd()
-          : Promise.resolve()
-        void ready
-          .then(async () => this.flush(request.generation))
+        const saving = request.keepsWriting
+          ? this.saveForFile(request.generation)
+          : this.flush(request.generation)
+        void saving
           .then(async (saved) => {
             const accepted = await this.host.replyFlush(request, saved)
             if (!saved || !accepted) release()
@@ -267,12 +266,25 @@ export class DurableEditorStore {
     }
   }
 
-  /** Waits until the word that is being composed is in the text, so a file save does not miss it.
-   * @example await this.compositionEnd()
+  /** Saves what is typed up to now for a file, and leaves later typing to the next save.
+   * A word that is being composed belongs to it, so the save waits until that word is in the text.
+   * @returns Whether that text is on disk.
+   * @example const saved = await this.saveForFile(request.generation)
    */
-  private async compositionEnd(): Promise<void> {
-    if (!this.current?.composing) return
-    return new Promise((resolve) => this.compositionWaiters.push(resolve))
+  private async saveForFile(generation: number): Promise<boolean> {
+    if (this.initializing) return false
+    if (this.current?.composing)
+      await new Promise<void>((resolve) =>
+        this.compositionWaiters.push(resolve),
+      )
+    const captures = [...this.buffers]
+      .filter((buffer) => buffer.generation === generation)
+      .map((buffer) => ({ buffer, version: buffer.version }))
+    return this.enqueue(async () => {
+      for (const { buffer, version } of captures)
+        if (!(await this.saveThrough(buffer, generation, version))) return false
+      return true
+    })
   }
 
   /** Flushes every live draft in the challenged account generation before a native exit.

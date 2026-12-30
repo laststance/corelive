@@ -141,6 +141,10 @@ function isMissing(error: unknown): boolean {
 export class NoteFiles {
   /** A second Command+S while a dialog is open must not start another one. */
   private isBusy = false
+  /** A save runs, so another Command+S is about newer text and not about a dialog of Open File. */
+  private isSaving = false
+  /** Notes whose Command+S was pressed again during a save; their files need the newer text too. */
+  private readonly repeated = new Set<string>()
 
   constructor(private readonly deps: NoteFilesDeps) {}
 
@@ -187,55 +191,88 @@ export class NoteFiles {
    * @example await noteFiles.save()
    */
   async save(): Promise<void> {
+    if (this.isSaving) {
+      const now = this.deps.controller.getSnapshot()
+      if (now.phase === 'ready')
+        this.repeated.add(now.workspace.selectedCategoryId)
+      return
+    }
+    return this.saveWith(async (note) => this.writeLinked(note))
+  }
+
+  /** Saves the selected note, then once more each note whose Command+S was pressed again meanwhile.
+   * @param write - Writes the first note; the later ones already know how.
+   * @example return this.saveWith(async (note) => this.writeAs(note))
+   */
+  private async saveWith(
+    write: (note: SavedNote) => Promise<boolean>,
+  ): Promise<void> {
     return this.run(async () => {
-      const note = await this.readNote()
-      if (!note) return
-      const { file } = note.category
-      if (!file) return this.writeAs(note)
-      let onDisk: string | null = null
+      this.isSaving = true
       try {
-        onDisk = await hashOnDisk(file.path)
-      } catch (error) {
-        // A file that cannot be compared must not be overwritten blindly.
-        if (!isMissing(error)) return this.reportUnsaved(file.path, error)
-      }
-      // A deleted file is written again, unless its folder is gone too.
-      if (
-        onDisk === null &&
-        !(await stat(dirname(file.path)).catch(() => null))
-      )
-        return this.writeAs(note)
-      const isChangedElsewhere =
-        onDisk !== null &&
-        onDisk !== file.hash &&
-        // Already this note's text: an earlier save was written, but the link was not stored.
-        onDisk !== hashOf(encodeText(note.text, file))
-      if (isChangedElsewhere) {
-        const answer = await this.choose({
-          type: 'warning',
-          message: `“${basename(file.path)}” was changed by another app.`,
-          detail:
-            'Replacing it overwrites that change. Loading it replaces this note; the note’s text stays under Details → Preserved writing.',
-          buttons: ['Replace the File', 'Load the File', 'Cancel'],
-          defaultId: 2,
-          cancelId: 2,
-        })
-        if (answer === 2) return
-        if (answer === 1) {
-          const opened = await this.readText(file.path)
-          if (opened)
-            await this.send(note.generation, {
-              type: 'fileLoaded',
-              commandId: randomUUID(),
-              categoryId: note.category.id,
-              text: opened.text,
-              file: opened.file,
-            })
-          return
+        const note = await this.readNote()
+        // A cancelled or failed save answers the second press too; asking again would only repeat the dialog.
+        if (note && !(await write(note))) this.repeated.delete(note.category.id)
+        for (const categoryId of this.repeated) {
+          this.repeated.delete(categoryId)
+          const newer = await this.readNote(categoryId)
+          if (newer && !(await this.writeLinked(newer)))
+            this.repeated.delete(categoryId)
         }
+      } finally {
+        this.isSaving = false
+        this.repeated.clear()
       }
-      await this.write(note, file.path, file)
     })
+  }
+
+  /** Writes a note to the file it is linked to; without one, or without its folder, the writer chooses.
+   * @returns Whether the note's text is in the file now.
+   * @example const isWritten = await this.writeLinked(note)
+   */
+  private async writeLinked(note: SavedNote): Promise<boolean> {
+    const { file } = note.category
+    if (!file) return this.writeAs(note)
+    let onDisk: string | null = null
+    try {
+      onDisk = await hashOnDisk(file.path)
+    } catch (error) {
+      // A file that cannot be compared must not be overwritten blindly.
+      if (!isMissing(error)) return this.reportUnsaved(file.path, error)
+    }
+    // A deleted file is written again, unless its folder is gone too.
+    if (onDisk === null && !(await stat(dirname(file.path)).catch(() => null)))
+      return this.writeAs(note)
+    const isChangedElsewhere =
+      onDisk !== null &&
+      onDisk !== file.hash &&
+      // Already this note's text: an earlier save was written, but the link was not stored.
+      onDisk !== hashOf(encodeText(note.text, file))
+    if (isChangedElsewhere) {
+      const answer = await this.choose({
+        type: 'warning',
+        message: `“${basename(file.path)}” was changed by another app.`,
+        detail:
+          'Replacing it overwrites that change. Loading it replaces this note; the note’s text stays under Details → Preserved writing.',
+        buttons: ['Replace the File', 'Load the File', 'Cancel'],
+        defaultId: 2,
+        cancelId: 2,
+      })
+      if (answer === 2) return false
+      if (answer === 1) {
+        const opened = await this.readText(file.path)
+        if (opened)
+          await this.send(note.generation, {
+            type: 'fileLoaded',
+            commandId: randomUUID(),
+            categoryId: note.category.id,
+            text: opened.text,
+            file: opened.file,
+          })
+        return false
+      }
+    }
+    return this.write(note, file.path, file)
   }
 
   /**
@@ -243,10 +280,7 @@ export class NoteFiles {
    * @example await noteFiles.saveAs()
    */
   async saveAs(): Promise<void> {
-    return this.run(async () => {
-      const note = await this.readNote()
-      if (note) await this.writeAs(note)
-    })
+    return this.saveWith(async (note) => this.writeAs(note))
   }
 
   /** Shows the category a file already belongs to, with the newest text the writer wants.
@@ -263,8 +297,10 @@ export class NoteFiles {
       commandId: randomUUID(),
       categoryId,
     }
-    if (opened.file.hash === linkedFile.hash)
-      return this.send(note.generation, select)
+    if (opened.file.hash === linkedFile.hash) {
+      await this.send(note.generation, select)
+      return
+    }
     const { draft } = await this.deps.controller.draft(
       note.generation,
       categoryId,
@@ -296,9 +332,10 @@ export class NoteFiles {
   }
 
   /** Asks where to save, then writes there.
-   * @example await this.writeAs(note)
+   * @returns Whether the note's text is in the chosen file now.
+   * @example const isWritten = await this.writeAs(note)
    */
-  private async writeAs(note: SavedNote): Promise<void> {
+  private async writeAs(note: SavedNote): Promise<boolean> {
     const { file, name } = note.category
     const chosen = await this.ask(async (window) => {
       const options = {
@@ -320,12 +357,12 @@ export class NoteFiles {
         ? this.deps.dialogs.showSaveDialog(window, options)
         : this.deps.dialogs.showSaveDialog(options)
     })
-    if (!chosen || chosen.canceled || !chosen.filePath) return
+    if (!chosen || chosen.canceled || !chosen.filePath) return false
     // The same file keeps its line ends and mark, also when it is chosen through a symbolic link.
     const isSameFile =
       file !== null &&
       (await realPathOf(file.path)) === (await realPathOf(chosen.filePath))
-    await this.write(
+    return this.write(
       note,
       chosen.filePath,
       isSameFile ? file : { crlf: false, bom: false },
@@ -333,13 +370,14 @@ export class NoteFiles {
   }
 
   /** Writes a note's exact text and links it to the file, or says why it could not.
-   * @example await this.write(note, file.path, file)
+   * @returns Whether both are done.
+   * @example const isWritten = await this.write(note, file.path, file)
    */
   private async write(
     note: SavedNote,
     path: string,
     { crlf, bom }: FileFormat,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const bytes = encodeText(note.text, { crlf, bom })
     try {
       // Into the existing file, so its permissions, Finder tags and symbolic link stay.
@@ -350,7 +388,7 @@ export class NoteFiles {
     const others = await this.categoriesLinkedTo(path, note.categories, {
       withRemoved: true,
     })
-    await this.send(note.generation, {
+    return this.send(note.generation, {
       type: 'fileSaved',
       commandId: randomUUID(),
       categoryId: note.category.id,
@@ -368,15 +406,17 @@ export class NoteFiles {
   }
 
   /** Says why a file could not be written; the note and its link stay as they were.
+   * @returns False, because the file does not have the note's text.
    * @example return this.reportUnsaved(path, error)
    */
-  private async reportUnsaved(path: string, error: unknown): Promise<void> {
+  private async reportUnsaved(path: string, error: unknown): Promise<false> {
     await this.choose({
       type: 'error',
       message: `Could not save “${basename(path)}”.`,
       detail: `${error instanceof Error ? error.message : String(error)}\n\nYour writing is still in CoreLive.`,
       buttons: ['OK'],
     })
+    return false
   }
 
   /** Reads a file the writer chose, or tells them why it cannot be a note.
@@ -439,37 +479,46 @@ export class NoteFiles {
     return categories.filter((_, index) => matches[index])
   }
 
-  /** Saves what is still only in the window, then reads the selected note.
+  /** Saves what is still only in the window, then reads one note.
+   * @param categoryId - The note's category; without it, the selected note.
    * @returns Null when the workspace is not ready or the writing could not be saved; the editor shows that itself.
    * @example const note = await this.readNote()
    */
-  private async readNote(): Promise<SavedNote | null> {
+  private async readNote(categoryId?: string): Promise<SavedNote | null> {
     const before = this.deps.controller.getSnapshot()
     if (before.phase !== 'ready') return null
+    // Chosen before the wait: the writer means the note on screen now, also when a switch is under way.
+    const id = categoryId ?? before.workspace.selectedCategoryId
     const saved = await this.deps.flush(before.generation)
     const current = this.deps.controller.getSnapshot()
     if (!saved || current.phase !== 'ready') return null
     const { workspace, generation } = current
-    const category = workspace.categories.find(
-      (entry) => entry.id === workspace.selectedCategoryId,
-    )
+    const category = workspace.categories.find((entry) => entry.id === id)
     if (!category) return null
+    // The writer can have gone to another note since Command+S.
+    const { categoryId: noteId, draft } =
+      id === workspace.selectedCategoryId
+        ? { categoryId: id, draft: workspace.draft }
+        : await this.deps.controller.draft(generation, id)
+    // A category deleted a moment ago answers with the note that took over, which is not this file's.
+    if (noteId !== id) return null
     return {
       generation,
       categories: workspace.categories,
       category,
-      text: workspace.draft.rows.map((row) => row.text).join('\n'),
-      revision: workspace.draft.revision,
+      text: draft.rows.map((row) => row.text).join('\n'),
+      revision: draft.revision,
     }
   }
 
   /** Commits one change to the workspace; a refusal here is a storage problem the writer has to know.
+   * @returns Whether the change is stored.
    * @example await this.send(note.generation, command)
    */
   private async send(
     generation: number,
     command: WorkspaceCommand,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const result = await this.deps.controller.command(generation, command)
     if (!result.ok)
       await this.choose({
@@ -478,6 +527,7 @@ export class NoteFiles {
         detail: 'Your writing is still in CoreLive. Try again.',
         buttons: ['OK'],
       })
+    return result.ok
   }
 
   /** Shows a message and returns the pressed button's position; a message that nobody answered counts as Cancel.
@@ -504,9 +554,18 @@ export class NoteFiles {
     const window = this.deps.getEditorWindow()
     const owner =
       window && !window.isDestroyed() && window.isVisible() ? window : null
-    const answer = await show(owner)
+    let isClosing = false
+    const noteClosing = (): void => {
+      isClosing = true
+    }
+    // Quitting ends the dialog first and destroys the window later, so its answer can arrive in between.
+    owner?.once('close', noteClosing)
+    const answer = await show(owner).finally(() =>
+      owner?.removeListener('close', noteClosing),
+    )
     // Hiding or closing the window ends its dialog, and Electron reports that like a pressed Save.
-    const isGone = owner && (owner.isDestroyed() || !owner.isVisible())
+    const isGone =
+      owner && (isClosing || owner.isDestroyed() || !owner.isVisible())
     return isGone ? null : answer
   }
 

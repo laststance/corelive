@@ -975,6 +975,33 @@ test('typing goes on while a file is saved, and the next save has all of it', as
   expect(draft.rows.map(({ text }) => text)).toEqual(['hello world'])
 })
 
+// Value: protects=Command+S while the writer keeps typing; fails_when=the save waits for a pause and gives up without a word; no_claim=none beyond protects.
+test('a file save has what was typed before it, although typing never stops', async () => {
+  // Arrange — every save is followed by one more letter.
+  const fixture = await createFixture('')
+  let text = 'hello'
+  fixture.command.mockImplementation(async (generation, input) => {
+    const result = await fixture.apply(generation, input)
+    if (input.type === 'save' && text.length < 40) {
+      text += '.'
+      fixture.store.edit(text)
+    }
+    return result
+  })
+  fixture.store.edit('hello')
+
+  // Act
+  fixture.requestFileFlush()
+
+  // Assert
+  await vi.waitFor(() =>
+    expect(fixture.replyFlush).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ keepsWriting: true }),
+      true,
+    ),
+  )
+})
+
 // Value: protects=Command+S during Japanese input; fails_when=the save gives up or leaves the word out; no_claim=that macOS hands the key to the menu then.
 test('a file save waits for the word that is being composed', async () => {
   // Arrange
@@ -1025,4 +1052,45 @@ test('Undo of a moved task names the note that holds its line', async () => {
   // Assert
   expect(noteId).toBe(categoryUuid(1))
   expect(fixture.store.getSnapshot().text).toBe('Send the invoice')
+})
+
+test('Undo names the note of the category when an agent gave the old line other text', async () => {
+  // Arrange — the finished line stayed in the first note; an agent rewrites it under the same row id.
+  const fixture = await createFixture('Send the invoice')
+  await fixture.store.completeAt(0)
+  const { completions } = await fixture.worker.call('undoHistory', {
+    offset: 0,
+    limit: 20,
+  })
+  const completionId = completions[0]!.id
+  await fixture.store.command({
+    type: 'moveCompletion',
+    commandId: randomUUID(),
+    completionId,
+    categoryId: CATEGORY_TWO,
+  })
+  const { draft: old } = await fixture.worker.call('draft', {
+    categoryId: CATEGORY_ONE,
+  })
+  await fixture.worker.call('command', {
+    type: 'save',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_ONE,
+    baseRevision: old.revision,
+    rows: [{ id: old.rows[0]!.id, text: 'Something else' }],
+  })
+
+  // Act
+  const { writtenDraft } = await fixture.worker.call('command', {
+    type: 'undo',
+    commandId: randomUUID(),
+    completionId,
+  })
+
+  // Assert
+  expect(writtenDraft.categoryId).toBe(CATEGORY_TWO)
+  expect(writtenDraft.draft.rows.map(({ text }) => text)).toEqual([
+    'Destination writing',
+    'Send the invoice',
+  ])
 })

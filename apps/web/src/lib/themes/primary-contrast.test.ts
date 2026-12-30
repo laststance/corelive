@@ -8,7 +8,6 @@
 import { THEME_TOKENS } from '@corelive/live-editor/theme-tokens'
 import { describe, expect, test } from 'vitest'
 
-
 import { AA_TEXT_CONTRAST, contrastRatio } from './contrast'
 
 describe('--primary contrast (Accent text preset, headings in notes)', () => {

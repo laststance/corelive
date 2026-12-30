@@ -686,6 +686,25 @@ test("notes open although today's daily lines cannot be written", async () => {
       lines: ['Water the plants'],
       lastAddedDay: null,
     },
+    // An older build left an upload that was never sent.
+    outbox: {
+      '00000000-0000-4000-8000-0000000000e1': {
+        state: 'queued' as const,
+        operation: {
+          operationId: '00000000-0000-4000-8000-0000000000e1',
+          completionId: '00000000-0000-4000-8000-0000000000d1',
+          deviceId: current.deviceId,
+          revision: 1,
+          expectedRemoteRevision: 0,
+          kind: 'create' as const,
+          categoryId: categoryUuid(1),
+          title: 'Send the invoice',
+          completedAt: 0,
+          originalCompletedAt: 0,
+          timezone: 'UTC',
+        },
+      },
+    },
   }))
   await chmod(directory, 0o500)
   const client = new WorkspaceWorkerClient({
@@ -715,4 +734,5 @@ test("notes open although today's daily lines cannot be written", async () => {
     'My note',
     'Water the plants',
   ])
+  expect((await file.read()).outbox).toEqual({})
 })
