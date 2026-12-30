@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest'
 
 import { NodePopover } from './NodePopover'
 
-test('a task can be taken off its skill only while its source task still exists', () => {
+test('only a saved task whose source still exists can be taken off its skill', () => {
   // Arrange
   const onUnassign = vi.fn()
   render(
@@ -12,8 +12,8 @@ test('a task can be taken off its skill only while its source task still exists'
       onOpenChange={vi.fn()}
       name="APIs"
       assignedTasks={[
-        { id: 'saved-1', todoId: 10, text: 'Fix auth bug' },
-        { id: 'saved-2', todoId: null, text: 'Write tests' },
+        { id: 'todo-10', removableTodoId: 10, text: 'Fix auth bug' },
+        { id: 'assignment-2', removableTodoId: null, text: 'Write tests' },
       ]}
       onUnassign={onUnassign}
     >
@@ -40,8 +40,8 @@ test('sixty tasks with deleted sources are all listed and counted, without remov
       onOpenChange={vi.fn()}
       name="Git"
       assignedTasks={Array.from({ length: 60 }, (_, index) => ({
-        id: `saved-${index}`,
-        todoId: null,
+        id: `assignment-${index}`,
+        removableTodoId: null,
         text: `Old task ${index}`,
       }))}
       onUnassign={vi.fn()}

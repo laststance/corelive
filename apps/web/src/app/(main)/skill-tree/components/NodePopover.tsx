@@ -66,12 +66,12 @@ export function NodePopover({
             aria-label="Assigned tasks"
             className="-mr-2 mt-3 max-h-60 divide-y overflow-y-auto pr-2"
           >
-            {assignedTasks.map(({ id, todoId, text }) => (
+            {assignedTasks.map(({ id, removableTodoId, text }) => (
               <li key={id} className="flex min-h-9 items-center gap-2">
                 <span title={text} className="min-w-0 flex-1 truncate text-sm">
                   {text}
                 </span>
-                {todoId !== null ? (
+                {removableTodoId !== null ? (
                   <Button
                     type="button"
                     size="icon"
@@ -79,7 +79,7 @@ export function NodePopover({
                     className="shrink-0 text-muted-foreground"
                     aria-label={`Unassign ${text}`}
                     title="Unassign"
-                    onClick={() => onUnassign(todoId)}
+                    onClick={() => onUnassign(removableTodoId)}
                   >
                     <X />
                   </Button>

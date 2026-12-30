@@ -99,9 +99,13 @@ test('a skill lists a new assignment first, then saved titles newest first, dele
 
   // Assert
   expect(tasks).toEqual([
-    { id: 'new-20', todoId: 20, text: 'Document the API' },
-    { id: 'saved-12', todoId: 21, text: 'Newer, still linked' },
-    { id: 'saved-11', todoId: null, text: 'Older, source deleted' },
+    { id: 'todo-20', removableTodoId: null, text: 'Document the API' },
+    { id: 'todo-21', removableTodoId: 21, text: 'Newer, still linked' },
+    {
+      id: 'assignment-11',
+      removableTodoId: null,
+      text: 'Older, source deleted',
+    },
   ])
 })
 

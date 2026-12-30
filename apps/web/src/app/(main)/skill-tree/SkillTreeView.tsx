@@ -28,6 +28,7 @@ import { ConstellationCanvas } from './components/ConstellationCanvas'
 import { DragOverlayCard } from './components/DragOverlayCard'
 import { UnassignedTasksPanel } from './components/UnassignedTasksPanel'
 import { buildSkillTreeCanvasData } from './lib/buildSkillTreeCanvasData'
+import { cacheAssignment, cacheRemoval } from './lib/cacheAssignment'
 import type { SkillNodeId, TodoId } from './lib/domain-types'
 import { listAssignedTasks } from './lib/listAssignedTasks'
 import {
@@ -69,6 +70,7 @@ export const SkillTreeView = function SkillTreeView() {
 
   const assignMutation = useMutation({
     ...orpc.skillTree.assignTask.mutationOptions({}),
+    onSuccess: (assignment) => cacheAssignment(queryClient, assignment),
     onError: () => {
       toast.error("Couldn't assign task — try again")
     },
@@ -76,6 +78,10 @@ export const SkillTreeView = function SkillTreeView() {
 
   const unassignMutation = useMutation({
     ...orpc.skillTree.unassignTask.mutationOptions({}),
+    onSuccess: (assignment) => {
+      // Null means that it was already gone; the refresh sorts that out.
+      if (assignment) cacheRemoval(queryClient, assignment)
+    },
     onError: () => {
       toast.error("Couldn't unassign task — try again")
     },
@@ -207,8 +213,6 @@ export const SkillTreeView = function SkillTreeView() {
     )
   }
 
-  const isPanelButtonShown = poolTodos.length > 0 || isPanelOpen
-
   return (
     <DragDropProvider
       sensors={skillTreeSensors}
@@ -237,21 +241,20 @@ export const SkillTreeView = function SkillTreeView() {
                 onUnassign={handleUnassign}
               />
             </div>
-            {isPanelButtonShown ? (
-              <div className="flex justify-center border-t p-2">
-                <Button
-                  ref={panelButtonRef}
-                  type="button"
-                  variant="outline"
-                  aria-expanded={isPanelOpen}
-                  aria-controls={isPanelOpen ? panelId : undefined}
-                  onClick={() => setIsPanelOpen(!isPanelOpen)}
-                >
-                  {poolTodos.length} unassigned task
-                  {poolTodos.length === 1 ? '' : 's'}
-                </Button>
-              </div>
-            ) : null}
+            {/* Stays at zero tasks too: closing the panel returns focus to it. */}
+            <div className="flex justify-center border-t p-2">
+              <Button
+                ref={panelButtonRef}
+                type="button"
+                variant="outline"
+                aria-expanded={isPanelOpen}
+                aria-controls={isPanelOpen ? panelId : undefined}
+                onClick={() => setIsPanelOpen(!isPanelOpen)}
+              >
+                {poolTodos.length} unassigned task
+                {poolTodos.length === 1 ? '' : 's'}
+              </Button>
+            </div>
           </div>
           {isPanelOpen ? (
             <UnassignedTasksPanel

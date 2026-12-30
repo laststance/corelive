@@ -4,6 +4,7 @@ import { getSkillWarmthColor } from './getSkillWarmthColor'
 
 // Value: protects=the first assigned task and each later step change the node's color;
 // fails_when=an edge moves; no_claim=how each theme paints the tokens.
+// Arrange
 test.each([
   [0, 'var(--hm-0)'],
   [1, 'var(--hm-1)'],

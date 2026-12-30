@@ -5,10 +5,13 @@ import type { OptimisticState } from './optimistic'
 
 /** One line of a skill's task list. */
 export interface AssignedTask {
-  /** Stable list identity; a just-made assignment has no saved id yet. */
+  /** Stable list identity: the same before and after the assignment is saved. */
   id: string
-  /** Null once the source task was deleted: the title stays, but it cannot go back to the list. */
-  todoId: TodoId | null
+  /**
+   * Set once the task can go back to the unassigned list. Null while the assignment is still being
+   * saved, because removing it first would be undone, and after the source task was deleted.
+   */
+  removableTodoId: TodoId | null
   text: TodoText
 }
 
@@ -21,7 +24,7 @@ export interface AssignedTask {
  * @param optimisticState - Current assignments during a request.
  * @param todoTextById - Titles for assignments that are not saved yet.
  * @returns The skill's tasks.
- * @example listAssignedTasks(node, state, titles) // => [{ id: 'saved-7', todoId: null, text: 'Fix login bug' }]
+ * @example listAssignedTasks(node, state, titles) // => [{ id: 'assignment-7', removableTodoId: null, text: 'Fix login bug' }]
  */
 export function listAssignedTasks(
   node: SkillNode,
@@ -33,26 +36,26 @@ export function listAssignedTasks(
       ({ todoId }) => todoId,
     ),
   )
-  const savedTasks = node.assignments
+  const savedAssignments = node.assignments
     .filter(({ todoId }) => todoId === null || currentTodoIds.has(todoId))
     .sort(
       (left, right) =>
         right.createdAt.getTime() - left.createdAt.getTime() ||
         right.id - left.id,
     )
-    .map(({ id, todoId, todoText }) => ({
-      id: `saved-${id}`,
-      todoId,
-      text: todoText,
-    }))
-  const savedTodoIds = new Set(savedTasks.map(({ todoId }) => todoId))
+  const savedTodoIds = new Set(savedAssignments.map(({ todoId }) => todoId))
   const newTasks = [...currentTodoIds]
     .filter((todoId) => !savedTodoIds.has(todoId))
     .reverse()
     .map((todoId) => ({
-      id: `new-${todoId}`,
-      todoId,
+      id: `todo-${todoId}`,
+      removableTodoId: null,
       text: todoTextById.get(todoId) ?? `Task #${todoId}`,
     }))
+  const savedTasks = savedAssignments.map(({ id, todoId, todoText }) => ({
+    id: todoId === null ? `assignment-${id}` : `todo-${todoId}`,
+    removableTodoId: todoId,
+    text: todoText,
+  }))
   return [...newTasks, ...savedTasks]
 }

@@ -48,6 +48,7 @@ vi.mock('@/lib/orpc/client-query', () => ({
     skillTree: {
       getMyTree: {
         key: () => ['tree'],
+        queryKey: () => ['tree'],
         queryOptions: () => ({
           queryKey: ['tree'],
           queryFn: async () => {
@@ -71,6 +72,7 @@ vi.mock('@/lib/orpc/client-query', () => ({
       },
       getUnassignedPool: {
         key: () => ['pool'],
+        queryKey: () => ['pool'],
         queryOptions: () => ({
           queryKey: ['pool'],
           queryFn: async () => {
@@ -83,14 +85,17 @@ vi.mock('@/lib/orpc/client-query', () => ({
       },
       assignTask: {
         mutationOptions: () => ({
-          mutationFn: async (input: {
-            nodeId: number
-            todoId: number
-          }): Promise<void> => {
+          mutationFn: async (input: { nodeId: number; todoId: number }) => {
             server.received.push(input.todoId)
             if (input.todoId === server.failingTodoId)
               throw new Error('Network error')
             server.assigned.push({ id: input.todoId, ...input })
+            return {
+              id: input.todoId,
+              ...input,
+              todoText: TASKS.find(({ id }) => id === input.todoId)?.text,
+              createdAt: new Date('2026-12-30T00:00:00Z'),
+            }
           },
         }),
       },
@@ -225,6 +230,50 @@ test('a lost connection keeps the page and the checked tasks for another try', a
     within(panel).getByRole('checkbox', { name: 'Fix login bug' }),
   ).toBeChecked()
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('an assigned task shows under its skill even when the tree cannot be read again', async () => {
+  // Arrange
+  const { user, panel } = await openPanel()
+  await user.click(
+    within(panel).getByRole('checkbox', { name: 'Fix login bug' }),
+  )
+  await user.click(within(panel).getByRole('combobox', { name: 'Assign to' }))
+  await user.click(screen.getByRole('option', { name: 'Git' }))
+  server.isTreeUnreachable = true
+
+  // Act
+  await user.click(within(panel).getByRole('button', { name: 'Assign 1 task' }))
+
+  // Assert
+  expect(await screen.findByText('1 task assigned to Git.')).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Git, 1 task assigned' }),
+  ).toBeVisible()
+  expect(within(panel).queryByText('Fix login bug')).toBeNull()
+})
+
+test('closing the panel after assigning the last task returns focus to its button', async () => {
+  // Arrange
+  const { user, panel } = await openPanel()
+  for (const { text } of TASKS)
+    await user.click(within(panel).getByRole('checkbox', { name: text }))
+  await user.click(within(panel).getByRole('combobox', { name: 'Assign to' }))
+  await user.click(screen.getByRole('option', { name: 'Git' }))
+  await user.click(
+    within(panel).getByRole('button', { name: 'Assign 4 tasks' }),
+  )
+  expect(await screen.findByText('4 tasks assigned to Git.')).toBeVisible()
+  expect(within(panel).getByText('Every task has a skill.')).toBeVisible()
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.queryByRole('complementary')).toBeNull()
+  expect(
+    screen.getByRole('button', { name: '0 unassigned tasks' }),
+  ).toHaveFocus()
 })
 
 test('an assigned task does not come back while the list is still being read', async () => {
