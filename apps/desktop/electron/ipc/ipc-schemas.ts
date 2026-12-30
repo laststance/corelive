@@ -18,6 +18,7 @@ const RENDERER_READABLE_LIVE_EDITOR_CONFIG_PATHS = new Set([
   'liveEditor.height',
   'liveEditor.visibleOnAllWorkspaces',
   'liveEditor.alwaysOnTop',
+  'liveEditor.hideOnAppSwitch',
   'liveEditor.opacity',
   'liveEditor.shortcut',
 ])
@@ -177,6 +178,8 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
   'live-editor-window-get-opacity': z.tuple([]),
   'live-editor-window-get-always-on-top': z.tuple([]),
   'live-editor-window-set-always-on-top': z.tuple([z.boolean()]),
+  'live-editor-window-get-hide-on-app-switch': z.tuple([]),
+  'live-editor-window-set-hide-on-app-switch': z.tuple([z.boolean()]),
   'live-editor-window-get-bounds': z.tuple([]),
   'live-editor-window-set-bounds': z.tuple([
     z.object({

@@ -193,6 +193,7 @@ export async function runNativeAction(
         preferences: snap.phase === 'ready' ? snap.workspace.preferences : null,
         opacity: windows.getLiveEditorOpacity(),
         alwaysOnTop: windows.getLiveEditorAlwaysOnTop(),
+        hideOnAppSwitch: windows.getLiveEditorHideOnAppSwitch(),
         onAllSpaces: windows.getLiveEditorVisibleOnAllWorkspaces(),
         editorBounds: windows.getLiveEditorWindow()?.getBounds() ?? null,
         shortcuts: {
@@ -233,6 +234,11 @@ export async function runNativeAction(
       )
       return saved(persisted, applied ? 'partial' : 'unknown')
     },
+    set_editor_hide_on_app_switch: (args) =>
+      saved(
+        windows.setLiveEditorHideOnAppSwitch(args.enabled).persisted,
+        'unknown',
+      ),
     set_editor_opacity: (args) => {
       const { opacity, persisted, applied } = windows.setLiveEditorOpacity(
         args.opacity,

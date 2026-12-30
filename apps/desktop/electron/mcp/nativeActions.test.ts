@@ -274,6 +274,7 @@ test.each([
       windows: {
         getLiveEditorOpacity: () => 1,
         getLiveEditorAlwaysOnTop: () => false,
+        getLiveEditorHideOnAppSwitch: () => false,
         getLiveEditorVisibleOnAllWorkspaces: () => false,
         getLiveEditorWindow: () => null,
       },

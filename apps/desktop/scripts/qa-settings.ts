@@ -134,6 +134,8 @@ if (!spec) {
       setVisibleOnAllWorkspaces: async () => true,
       getLiveEditorAlwaysOnTop: async () => false,
       setLiveEditorAlwaysOnTop: async () => true,
+      getLiveEditorHideOnAppSwitch: async () => false,
+      setLiveEditorHideOnAppSwitch: async () => true,
     },
     liveEditor: {
       show: async () => {},

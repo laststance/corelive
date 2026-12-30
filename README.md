@@ -224,6 +224,7 @@ CoreLive bundles LiveEditor and Settings locally under `corelive-editor://`. The
 - **Settings** — a bundled native settings window; Account is the last section and holds Sign in, Connect this Mac, Sign out and the Sync details page
 - **System tray** — menu-bar access and quick toggles
 - **Always-on-top** — keep LiveEditor above other windows (off by default)
+- **Hide when switching apps** — put LiveEditor away when you click another app, after saving your writing, and show it again when you return (off by default)
 - **Hide dock icon** — run as a menu-bar-only accessory; the choice persists across restarts
 - **Global keyboard shortcuts** — optional system-wide hotkeys, including lone-modifier keys (opt-in, off by default). If a single-modifier shortcut such as Right Option stops after an unfinished start, open Settings and select that shortcut again to retry. Startup keeps the crash guard.
 - **In-app shortcuts** — while any CoreLive window has focus, `⌘N` opens the LiveEditor panel and `⌘M` minimizes; both release when the app loses focus

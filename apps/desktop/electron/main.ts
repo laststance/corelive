@@ -947,6 +947,19 @@ function setupIPCHandlers(): void {
     return windowManager.setLiveEditorAlwaysOnTop(enabled).enabled
   })
 
+  typedHandle('live-editor-window-get-hide-on-app-switch', () => {
+    if (!windowManager) return false
+    return windowManager.getLiveEditorHideOnAppSwitch()
+  })
+
+  typedHandle(
+    'live-editor-window-set-hide-on-app-switch',
+    (_event, enabled) => {
+      if (!windowManager) return false
+      return windowManager.setLiveEditorHideOnAppSwitch(enabled).enabled
+    },
+  )
+
   // ────────────────────────────────────────────────────────────────────────
   // LiveEditor Window IPC handlers
   //
@@ -1499,6 +1512,20 @@ if (!gotTheLock) {
 
       // Boot the Electron companion (auxiliary panels only; main is retired).
       await createWindow(process.argv.includes(MCP_BACKGROUND_SWITCH))
+
+      // macOS-specific: another app became active, by a click, Command+Tab or the desktop.
+      app.on('did-resign-active', () => {
+        void windowManager
+          ?.hideLiveEditorOnAppSwitch()
+          .catch((error: unknown) => {
+            log.error('Failed to hide LiveEditor on app switch:', error)
+          })
+      })
+
+      // Unlike 'activate', this also fires when Command+Tab brings CoreLive back.
+      app.on('did-become-active', () => {
+        windowManager?.restoreLiveEditorAfterAppSwitch()
+      })
 
       /**
        * macOS-specific: 'activate' event.

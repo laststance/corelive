@@ -103,6 +103,10 @@ export interface ElectronPanelsAPI {
   getLiveEditorAlwaysOnTop: () => Promise<boolean>
   /** Persist and apply LiveEditor's always-on-top setting. */
   setLiveEditorAlwaysOnTop: (enabled: boolean) => Promise<boolean>
+  /** Read whether LiveEditor hides when another app becomes active (default off). */
+  getLiveEditorHideOnAppSwitch: () => Promise<boolean>
+  /** Persist whether LiveEditor hides when another app becomes active. */
+  setLiveEditorHideOnAppSwitch: (enabled: boolean) => Promise<boolean>
   /** @deprecated Pre-rename installed preload method; use `getLiveEditorAlwaysOnTop`. */
   getBrainDumpAlwaysOnTop?: () => Promise<boolean>
   /** @deprecated Pre-rename installed preload method; use `setLiveEditorAlwaysOnTop`. */

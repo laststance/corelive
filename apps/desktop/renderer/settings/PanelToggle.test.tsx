@@ -4,10 +4,16 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { LIVE_EDITOR_PIN_SETTING, PanelToggle } from './PanelToggle'
+import {
+  LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING,
+  LIVE_EDITOR_PIN_SETTING,
+  PanelToggle,
+} from './PanelToggle'
 
-/** The two LiveEditor-pin methods the descriptor under test reads + writes. */
+/** The LiveEditor panel methods the descriptors under test read + write. */
 type LiveEditorPinBridge = {
+  getLiveEditorHideOnAppSwitch: () => Promise<boolean>
+  setLiveEditorHideOnAppSwitch: (value: boolean) => Promise<boolean>
   getLiveEditorAlwaysOnTop: () => Promise<boolean>
   setLiveEditorAlwaysOnTop: (value: boolean) => Promise<boolean>
 }
@@ -55,6 +61,61 @@ describe('PanelToggle', () => {
     await waitFor(() => {
       expect(screen.getByRole('switch', { name: 'Keep on top' })).toBeChecked()
     })
+  })
+
+  test('turning on "Hide when switching apps" saves it, and the pin keeps its own value', async () => {
+    // Arrange
+    const setHide = vi.fn().mockResolvedValue(true)
+    const setPin = vi.fn()
+    installElectronAPI({
+      floatingPanels: {
+        getLiveEditorAlwaysOnTop: vi.fn().mockResolvedValue(true),
+        setLiveEditorAlwaysOnTop: setPin,
+        getLiveEditorHideOnAppSwitch: vi.fn().mockResolvedValue(false),
+        setLiveEditorHideOnAppSwitch: setHide,
+      },
+    })
+    const user = userEvent.setup()
+    render(
+      <PanelToggle
+        setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
+        label="Hide when switching apps"
+      />,
+    )
+    const hideSwitch = await screen.findByRole('switch', {
+      name: 'Hide when switching apps',
+    })
+    await waitFor(() => expect(hideSwitch).toBeEnabled())
+    expect(hideSwitch).not.toBeChecked()
+
+    // Act
+    await user.click(hideSwitch)
+
+    // Assert
+    await waitFor(() => expect(hideSwitch).toBeChecked())
+    expect(setHide).toHaveBeenCalledExactlyOnceWith(true)
+    expect(setPin).not.toHaveBeenCalled()
+  })
+
+  test('an app version without the hide methods leaves the row out', () => {
+    // Arrange
+    installElectronAPI({
+      floatingPanels: {
+        getLiveEditorAlwaysOnTop: vi.fn().mockResolvedValue(true),
+        setLiveEditorAlwaysOnTop: vi.fn(),
+      },
+    })
+
+    // Act
+    render(
+      <PanelToggle
+        setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
+        label="Hide when switching apps"
+      />,
+    )
+
+    // Assert
+    expect(screen.queryByRole('switch')).toBeNull()
   })
 
   test('persists the pin to the main process when toggled off', async () => {
