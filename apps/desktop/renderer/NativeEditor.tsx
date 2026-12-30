@@ -127,8 +127,11 @@ function PreparedEditor({
     reportWindowError,
   )
   const focusWriting = useEffectEvent(() => {
-    // Details owns its focus until the user returns to writing.
-    if (!details) textarea.current?.focus({ preventScroll: true })
+    // Details owns its focus until the user returns to writing, and so does an open category form.
+    const isInPopup = document.activeElement?.closest(
+      '[role=dialog], [data-slot=popover-content]',
+    )
+    if (!details && !isInPopup) textarea.current?.focus({ preventScroll: true })
   })
   const onNativeShown = useEffectEvent((requestId?: string) => {
     if (requestId !== undefined) return
@@ -193,23 +196,15 @@ function PreparedEditor({
   )
 
   const undo = async (completion: OfflineCompletion): Promise<void> => {
-    if (
-      await store.command({
-        type: 'undo',
-        commandId: crypto.randomUUID(),
-        completionId: completion.id,
-      })
-    ) {
-      const category = workspace.categories.find(
-        (entry) => entry.id === completion.categoryId,
-      )
-      setFeedback({
-        text: `Restored to ${category?.name ?? 'its category'}.`,
-        ...(completion.categoryId !== workspace.selectedCategoryId
-          ? { categoryId: completion.categoryId }
-          : {}),
-      })
-    }
+    const noteId = await store.undo(completion.id)
+    if (noteId === null) return
+    const note = workspace.categories.find((entry) => entry.id === noteId)
+    setFeedback({
+      text: `Restored to ${note?.name ?? 'its category'}.`,
+      ...(noteId !== workspace.selectedCategoryId
+        ? { categoryId: noteId }
+        : {}),
+    })
   }
   const closeDetails = (): void => {
     setDetails(false)

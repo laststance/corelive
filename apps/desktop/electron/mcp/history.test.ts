@@ -268,6 +268,55 @@ test('moving settled history changes its filter before sync and uses the account
   })
 })
 
+// Value: protects=the category an agent sees for a task that was moved and then synced; fails_when=the history shows the one it was finished in; no_claim=the account's own rows.
+test('the history of a settled task shows the category it was moved to', async () => {
+  // Arrange
+  const directory = await mkdtemp(join(tmpdir(), 'corelive-mcp-moved-'))
+  onTestFinished(async () => rm(directory, { recursive: true, force: true }))
+  const state = buildDeviceWorkspace({
+    boundAccountId: accountId,
+    categoryNames: ['Inbox', 'Work'],
+  })
+  state.retiredCompletions[uuid(1)] = {
+    completedAt: at,
+    originalCompletedAt: at,
+    originalCategoryId: categoryUuid(1),
+    categoryId: categoryUuid(2),
+    timezone: 'UTC',
+    cancelled: false,
+    revision: 2,
+    remoteRevision: 2,
+    title: 'Send the invoice',
+  }
+  await new AtomicWorkspaceFile({
+    directory,
+    ownerId: DEVICE_OWNER_ID,
+    fileName: DEVICE_WORKSPACE_FILE_NAME,
+    parse: OfflineWorkspaceSchema.parse,
+  }).initialize(state)
+  const worker = new WorkspaceWorkerClient({
+    directory,
+    ownerId: DEVICE_OWNER_ID,
+    script: new URL('../offline/workspace-worker.ts', import.meta.url),
+    execArgv: ['--import', 'tsx'],
+  })
+  onTestFinished(async () => worker.close())
+
+  // Act
+  const history = await worker.call('mcpCompletionHistory', {
+    from: at - 36e5,
+    before: at + 36e5,
+  })
+
+  // Assert
+  expect(history.rows).toMatchObject([
+    {
+      id: '70000000-0000-4000-8000-000000000001',
+      categoryId: '00000000-0000-4000-8000-000000000002',
+    },
+  ])
+})
+
 test('archived titleless completions retain their place, equal titles remain separate and only verified account identities merge', async () => {
   // Arrange
   const directory = await mkdtemp(join(tmpdir(), 'corelive-mcp-history-'))

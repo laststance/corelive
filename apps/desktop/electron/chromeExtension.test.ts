@@ -25,7 +25,12 @@ afterEach(async () => {
 })
 
 /** Creates the switch for an app at a path, in a home folder of its own. */
-async function connect(app: string, isPackaged = true, home?: string) {
+async function connect(
+  app: string,
+  isPackaged = true,
+  home?: string,
+  hasOwnDataFolder = false,
+) {
   const folder = home ?? (await mkdtemp(join(tmpdir(), 'corelive-chrome-')))
   homes.push(folder)
   const reveal = vi.fn()
@@ -40,6 +45,7 @@ async function connect(app: string, isPackaged = true, home?: string) {
       resources: `${app}/Contents/Resources`,
       home: folder,
       isPackaged,
+      hasOwnDataFolder,
       reveal,
     }),
   }
@@ -94,6 +100,31 @@ test.each([
 
   // Act
   await chrome.repair()
+
+  // Assert
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
+    path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+  })
+})
+
+// Value: protects=Chrome's connection with the installed app; fails_when=a test build with its own data folder points Chrome at itself; no_claim=that main reads the switch.
+test('a build that runs with its own data folder leaves the installed connection alone', async () => {
+  // Arrange
+  const {
+    chrome: installed,
+    file,
+    home,
+  } = await connect('/Applications/CoreLive.app')
+  await installed.set(true)
+  const { chrome: testBuild } = await connect(
+    '/tmp/qa/CoreLive.app',
+    true,
+    home,
+    true,
+  )
+
+  // Act
+  await testBuild.repair()
 
   // Assert
   expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({

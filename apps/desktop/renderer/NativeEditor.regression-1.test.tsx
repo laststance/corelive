@@ -19,6 +19,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -332,6 +333,75 @@ test('revealing the native editor returns focus to its writing while keeping the
   // Assert
   await waitFor(() => expect(field).toHaveFocus())
   expect(field.selectionStart).toBe(3)
+})
+
+// Value: protects=finding restored text; fails_when=the message names the task's category although its line went back to another note; no_claim=which note receives it, which DurableEditorStore covers.
+test('Undo in Details names the note that received the text', async () => {
+  // Arrange — the task was moved to a category that is not the one its line is in.
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  fixture.host.undoHistory = async () => ({
+    total: 1,
+    completions: [
+      {
+        id: '00000000-0000-4000-8000-0000000000d1',
+        categoryId: '00000000-0000-4000-8000-0000000000b9',
+        originalCategoryId: '00000000-0000-4000-8000-0000000000a1',
+        title: 'Send the invoice',
+        rawText: 'Send the invoice',
+        lineId: '00000000-0000-4000-8000-000000000001',
+        lineIndex: 0,
+        completedAt: Date.UTC(2026, 9, 22),
+        originalCompletedAt: Date.UTC(2026, 9, 22),
+        timezone: 'Asia/Tokyo',
+        revision: 1,
+        undoUntil: Date.UTC(2026, 9, 22),
+        cancelled: false,
+        restored: false,
+        remote: null,
+        clearAfter: null,
+        cleared: false,
+      },
+    ],
+  })
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  fixture.host.command = async () => ({
+    ok: true,
+    generation: 1,
+    revision: 1,
+    workspace: snapshot.workspace,
+    writtenDraft: {
+      categoryId: '00000000-0000-4000-8000-0000000000a1',
+      draft: snapshot.workspace.draft,
+    },
+  })
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: /^Undo/ }))
+
+  // Assert
+  expect(await screen.findByText('Restored to General.')).toBeVisible()
+})
+
+// Value: protects=a name typed into the category form; fails_when=coming back to the window takes the focus and closes the form; no_claim=none beyond protects.
+test('revealing the editor leaves an open category form and its text alone', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await user.click(await screen.findByRole('combobox', { name: /category/i }))
+  await user.click(await screen.findByRole('option', { name: /create/i }))
+  const name = await screen.findByRole('textbox', { name: /name/i })
+  await user.type(name, 'Garden')
+
+  // Act
+  await act(async () => fixture.show())
+
+  // Assert
+  expect(name).toBeVisible()
+  expect(name).toHaveValue('Garden')
+  expect(name).toHaveFocus()
 })
 
 test('only the matching reload release restores the writing caret after the field is enabled', async () => {

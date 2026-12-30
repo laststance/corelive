@@ -833,6 +833,7 @@ function repairCommand(
       choice: choice ?? 'server',
       expectedLocalRevision: repair.completion.revision,
       expectedRemoteRevision: repair.completion.remote?.revision ?? 0,
+      expectedRemoteCategoryId: repair.completion.remote?.categoryId,
     }
   else {
     const completedAt = new Date(time).getTime()

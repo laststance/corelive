@@ -165,7 +165,13 @@ export function SharedCategoryPicker({
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
           }}
-          className="w-80 max-w-[calc(100vw-1rem)] p-0"
+          className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] scroll-py-3 overflow-y-auto p-0"
+          onFocus={({ target }) => {
+            // Tab goes from the last control back to the first without scrolling to it. A click must not
+            // scroll: the button would move away before the pointer is released.
+            if (target.matches(':focus-visible'))
+              target.scrollIntoView({ block: 'nearest' })
+          }}
           onKeyDownCapture={(event) => {
             if (
               isEditorComposing(event) &&

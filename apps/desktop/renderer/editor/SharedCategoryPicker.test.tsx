@@ -193,6 +193,28 @@ describe('SharedCategoryPicker', () => {
     expect(screen.queryByRole('button', { name: 'Delete category' })).toBeNull()
   })
 
+  // Value: protects=seeing the focused control in a low window; fails_when=Tab goes back to a field above the visible part and it stays there; no_claim=real scrolling, which was checked in a browser because happy-dom has no layout.
+  test('Tab from the last control brings the first field back into view', async () => {
+    // Arrange
+    renderPicker()
+    openPicker(ACTIVE_TRIGGER_NAME)
+    fireEvent.click(await screen.findByText('Manage categories…'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Work' }))
+    const name = await screen.findByLabelText('Name')
+    const last = screen.getByLabelText('Move its writing to, then delete')
+    last.focus()
+    vi.mocked(Element.prototype.scrollIntoView).mockClear()
+
+    // Act
+    fireEvent.keyDown(last, { key: 'Tab' })
+
+    // Assert
+    expect(name).toHaveFocus()
+    expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(
+      name,
+    )
+  })
+
   test('IME composition Enter and Escape keep the picker open without selecting', () => {
     // Arrange
     const { select } = renderPicker()

@@ -35,6 +35,8 @@ interface ChromeExtensionOptions {
   home: string
   /** False in a development run, which has no helper Chrome could start. */
   isPackaged: boolean
+  /** Started with its own data folder, as test builds are; Chrome then keeps the installed app. */
+  hasOwnDataFolder?: boolean
   /** Shows a folder in Finder. */
   reveal: (folder: string) => void
 }
@@ -55,6 +57,7 @@ export function createChromeExtension({
   resources,
   home,
   isPackaged,
+  hasOwnDataFolder = false,
   reveal,
 }: ChromeExtensionOptions) {
   const helper = join(dirname(resources), 'Helpers/corelive-mcp')
@@ -112,7 +115,7 @@ export function createChromeExtension({
       }
     },
     repair: async (): Promise<void> => {
-      if (!isPackaged) return
+      if (!isPackaged || hasOwnDataFolder) return
       await inOrder(async () => {
         const saved = await readFile(file, 'utf8').catch(() => null)
         // Turned off, so there is nothing to repair.

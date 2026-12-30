@@ -15,7 +15,12 @@ import { WindowManager } from '../WindowManager'
 
 const { page, panel } = vi.hoisted(() => ({
   page: { finishLoading: (): void => undefined },
-  panel: { isVisible: true, hide: vi.fn(), show: vi.fn() },
+  panel: {
+    isVisible: true,
+    hide: vi.fn(),
+    show: vi.fn(),
+    listeners: new Map<string, () => void>(),
+  },
 }))
 
 vi.mock('electron', () => ({
@@ -30,7 +35,9 @@ vi.mock('electron', () => ({
       isDestroyed: () => false,
       isVisible: () => panel.isVisible,
       loadURL: async () => undefined,
-      on: vi.fn(),
+      on: vi.fn((event: string, listener: () => void) => {
+        panel.listeners.set(event, listener)
+      }),
       setOpacity: vi.fn(),
       setVisibleOnAllWorkspaces: vi.fn(),
       webContents: {
@@ -144,6 +151,49 @@ test('LiveEditor stays on screen when the draft could not be saved', async () =>
   // Assert
   expect(didHide).toBe(false)
   expect(panel.hide).not.toHaveBeenCalled()
+})
+
+// Value: protects=the answer to an open Save dialog; fails_when=the window is hidden under its dialog, which Electron reports like a pressed Save; no_claim=that macOS sends the sheet events, which the VM check covers.
+test('LiveEditor stays while one of its dialogs is open, and hides again once it is closed', async () => {
+  // Arrange
+  const { windowManager } = openEditor({ 'liveEditor.hideOnAppSwitch': true })
+  panel.listeners.get('sheet-begin')!()
+
+  // Act
+  const bySwitch = await windowManager.hideLiveEditorOnAppSwitch()
+  const byShortcut = await windowManager.hideLiveEditor()
+  const isRaised = windowManager.restoreLiveEditorAfterAppSwitch()
+
+  // Assert
+  expect([bySwitch, byShortcut, isRaised]).toEqual([false, false, false])
+  expect(panel.hide).not.toHaveBeenCalled()
+
+  // Act
+  panel.listeners.get('sheet-end')!()
+
+  // Assert
+  expect(await windowManager.hideLiveEditorOnAppSwitch()).toBe(true)
+  expect(panel.hide).toHaveBeenCalledOnce()
+})
+
+// Value: protects=a Save dialog that opens while the hide still saves the draft, and typing after it; fails_when=the window is hidden under it, or the field stays disabled; no_claim=none beyond protects.
+test('a dialog that opens while the draft is saved keeps LiveEditor on screen and typing goes on', async () => {
+  // Arrange
+  const { windowManager } = openEditor({ 'liveEditor.hideOnAppSwitch': true })
+  const allowTyping = vi.fn()
+  windowManager.setOnEditorShown(allowTyping)
+  windowManager.setBeforeEditorHide(async () => {
+    panel.listeners.get('sheet-begin')!()
+    return true
+  })
+
+  // Act
+  const didHide = await windowManager.hideLiveEditorOnAppSwitch()
+
+  // Assert
+  expect(didHide).toBe(false)
+  expect(panel.hide).not.toHaveBeenCalled()
+  expect(allowTyping).toHaveBeenCalledOnce()
 })
 
 test('an app switch leaves an already hidden LiveEditor alone', async () => {

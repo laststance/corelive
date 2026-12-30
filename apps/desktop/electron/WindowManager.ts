@@ -151,6 +151,9 @@ export class WindowManager {
   private hidePending = false
   /** True while LiveEditor is away only because the writer switched apps, so coming back shows it. */
   private hiddenByAppSwitch = false
+
+  /** Whether an Open, Save or message dialog hangs on the LiveEditor window. */
+  private isLiveEditorSheetOpen = false
   private beforeEditorHide: () => Promise<boolean> = async () => true
   private onEditorShown: () => void = () => undefined
   private closingForQuit = false
@@ -395,6 +398,7 @@ export class WindowManager {
     const panel = this.liveEditorWindow
     if (
       this.closingForQuit ||
+      this.isLiveEditorSheetOpen ||
       // It is already going away on purpose; taking over would bring it back on return.
       this.hidePending ||
       // An opening the writer just asked for must still arrive.
@@ -943,6 +947,14 @@ export class WindowManager {
       void this.closeLiveEditor()
     })
 
+    this.isLiveEditorSheetOpen = false
+    this.liveEditorWindow.on('sheet-begin', () => {
+      this.isLiveEditorSheetOpen = true
+    })
+    this.liveEditorWindow.on('sheet-end', () => {
+      this.isLiveEditorSheetOpen = false
+    })
+
     this.liveEditorWindow.on('closed', () => {
       log.debug('LiveEditor window closed')
       this.liveEditorWindow = null
@@ -1169,10 +1181,12 @@ export class WindowManager {
   }
 
   /** Saves the live draft before hiding; a failed save leaves recovery actions visible.
+   * A window with an open dialog stays: hiding it would end the dialog like a pressed Save.
    * @returns True if the window was absent at the start or this request finished hiding it.
    * @example await windowManager.hideLiveEditor()
    */
   async hideLiveEditor(): Promise<boolean> {
+    if (this.isLiveEditorSheetOpen) return false
     // Someone put it away on purpose, so coming back must not show it again.
     this.hiddenByAppSwitch = false
     const panel = this.liveEditorWindow
@@ -1186,6 +1200,12 @@ export class WindowManager {
         panel.isDestroyed()
       )
         return false
+      if (this.isLiveEditorSheetOpen) {
+        // A dialog opened while the writing was saved. Typing stopped for this hide, so allow it again.
+        this.hiddenByAppSwitch = false
+        this.onEditorShown()
+        return false
+      }
       if (!this.cancelPendingLiveEditorReveal()) panel.hide()
       return true
     } finally {

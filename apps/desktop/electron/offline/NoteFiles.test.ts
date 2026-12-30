@@ -7,6 +7,7 @@
  * answers here, and the menu keys, which the VM check covers.
  */
 import { randomUUID } from 'node:crypto'
+import { EventEmitter } from 'node:events'
 import {
   chmod,
   lstat,
@@ -28,7 +29,7 @@ import {
   OfflineWorkspaceSchema,
   type OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
-import type { Dialog, MessageBoxOptions } from 'electron'
+import type { BrowserWindow, Dialog, MessageBoxOptions } from 'electron'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { AtomicWorkspaceFile } from './AtomicWorkspaceFile'
@@ -70,6 +71,10 @@ async function startApp(note = '') {
   )
   const service = new WorkspaceService(workspaceFile)
   let workspace = workspaceView(await workspaceFile.read())
+  let editorWindow: {
+    isDestroyed: () => boolean
+    isVisible: () => boolean
+  } | null = null
   /** Typing that the window has not saved yet. */
   let unsaved: string | null = null
   const dialogs = {
@@ -81,6 +86,29 @@ async function startApp(note = '') {
   const execute = async (command: Record<string, unknown>): Promise<void> => {
     workspace = workspaceView(await service.execute(command))
   }
+  /** A switch that the editor has already begun when Command+S arrives. */
+  let pendingSwitch: string | null = null
+  const flush = async (): Promise<boolean> => {
+    const typed = unsaved
+    unsaved = null
+    if (typed !== null)
+      await execute({
+        type: 'save',
+        commandId: randomUUID(),
+        categoryId: workspace.selectedCategoryId,
+        baseRevision: workspace.draft.revision,
+        rows: typed.split('\n').map((text) => ({ id: randomUUID(), text })),
+      })
+    const categoryId = pendingSwitch
+    pendingSwitch = null
+    if (categoryId)
+      await execute({ type: 'select', commandId: randomUUID(), categoryId })
+    return true
+  }
+  /** What the writer does while the note is read for the second save. */
+  let actBeforeReading: (() => Promise<void>) | null = null
+  /** What the writer does while the file is written. */
+  let actWhileWriting: (() => Promise<void>) | null = null
   const noteFiles = new NoteFiles({
     controller: {
       getSnapshot: () =>
@@ -90,6 +118,9 @@ async function startApp(note = '') {
           workspace,
         }) as OfflineEditorSnapshot,
       command: async (generation, command) => {
+        const act = actWhileWriting
+        actWhileWriting = null
+        await act?.()
         await execute(command as Record<string, unknown>)
         return {
           ok: true,
@@ -98,26 +129,16 @@ async function startApp(note = '') {
           workspace,
         }
       },
-      draft: async (_generation, categoryId) => ({
-        categoryId,
-        draft: (await workspaceFile.read()).drafts[categoryId]!,
-      }),
+      draft: async (_generation, categoryId) => {
+        await actBeforeReading?.()
+        const { categoryMoves, drafts } = await workspaceFile.read()
+        const noteId = categoryMoves[categoryId] ?? categoryId
+        return { categoryId: noteId, draft: drafts[noteId]! }
+      },
     },
-    flush: async () => {
-      const typed = unsaved
-      unsaved = null
-      if (typed !== null)
-        await execute({
-          type: 'save',
-          commandId: randomUUID(),
-          categoryId: workspace.selectedCategoryId,
-          baseRevision: workspace.draft.revision,
-          rows: typed.split('\n').map((text) => ({ id: randomUUID(), text })),
-        })
-      return { saved: true, release: () => undefined }
-    },
+    flush,
     dialogs: dialogs as unknown as Dialog,
-    getEditorWindow: () => null,
+    getEditorWindow: () => editorWindow as BrowserWindow | null,
     showEditor: () => undefined,
     documentsDirectory: () => directory,
   })
@@ -129,8 +150,33 @@ async function startApp(note = '') {
     type: (text: string): void => {
       unsaved = text
     },
-    select: async (categoryId: string): Promise<void> =>
-      execute({ type: 'select', commandId: randomUUID(), categoryId }),
+    /** Shows another note; the editor saves the open one first. */
+    select: async (categoryId: string): Promise<void> => {
+      await flush()
+      await execute({ type: 'select', commandId: randomUUID(), categoryId })
+    },
+    /** The writer picks another note; it opens only after the next save. */
+    startSwitchTo: (categoryId: string): void => {
+      pendingSwitch = categoryId
+    },
+    /** Does this while a note that is not on screen is read. */
+    whileReading: (act: () => Promise<void>): void => {
+      actBeforeReading = act
+    },
+    /** Does this once the text is in the file, but before the save is over. */
+    whileWriting: (act: () => Promise<void>): void => {
+      actWhileWriting = act
+    },
+    remove: async (
+      categoryId: string,
+      { into }: { into: string },
+    ): Promise<void> =>
+      execute({
+        type: 'categoryDelete',
+        commandId: randomUUID(),
+        categoryId,
+        destinationId: into,
+      }),
     deleteSelected: async (): Promise<void> =>
       execute({
         type: 'categoryDelete',
@@ -158,6 +204,46 @@ async function startApp(note = '') {
         response: options.buttons!.indexOf(label),
       }))
     },
+    /** The window goes away under this dialog; Electron then answers like a pressed Save or Open. */
+    loseWindowDuring: (
+      dialog: 'showOpenDialog' | 'showSaveDialog',
+      path: string,
+      how: 'hidden' | 'closed' | 'closing',
+    ): void => {
+      let isGone = false
+      const window = Object.assign(new EventEmitter(), {
+        isDestroyed: () => how === 'closed' && isGone,
+        // While the app quits, the answer comes before the window is destroyed.
+        isVisible: () => how === 'closing' || !isGone,
+      })
+      editorWindow = window
+      dialogs[dialog].mockImplementationOnce(async () => {
+        isGone = true
+        if (how !== 'hidden') window.emit('close')
+        return { canceled: false, filePath: path, filePaths: [path] }
+      })
+    },
+    /** The Dashboard deletes this category while its note still has writing on this Mac. */
+    removeOnDashboard: async (categoryId: string): Promise<void> => {
+      await workspaceFile.update((current) => ({
+        ...current,
+        revision: current.revision + 1,
+        categories: current.categories.map((category) =>
+          category.id === categoryId
+            ? { ...category, removed: true }
+            : category,
+        ),
+      }))
+      workspace = workspaceView(await workspaceFile.read())
+    },
+    /** Which category has which file. */
+    files: () =>
+      Object.fromEntries(
+        workspace.categories.map(({ name, file }) => [
+          name,
+          file && basename(file.path),
+        ]),
+      ),
     messages: () =>
       dialogs.showMessageBox.mock.calls.map(([options]) => options.message),
     /** What the writer sees: the selected category, its text, and whether its file holds that text. */
@@ -376,6 +462,238 @@ test('choosing the same file through a symbolic link keeps its line ends and its
   // Assert
   expect(await readFile(target, 'utf8')).toBe('\uFEFFOne\r\nThree')
   expect((await lstat(link)).isSymbolicLink()).toBe(true)
+})
+
+// Value: protects=files the writer did not choose to replace; fails_when=a dialog that ended with its window counts as Save or Open; no_claim=what Electron reports then, which the VM check covers.
+test.each([
+  { how: 'hidden' as const },
+  { how: 'closed' as const },
+  { how: 'closing' as const },
+])(
+  'when the window is $how under a dialog, no file is written and no note is opened',
+  async ({ how }) => {
+    // Arrange
+    const app = await startApp('My note')
+    const path = app.path('General.md')
+    await writeFile(path, 'Do not lose this')
+
+    // Act
+    app.loseWindowDuring('showSaveDialog', path, how)
+    await app.noteFiles.save()
+    app.loseWindowDuring('showOpenDialog', path, how)
+    await app.noteFiles.open()
+
+    // Assert
+    expect(await readFile(path, 'utf8')).toBe('Do not lose this')
+    expect(app.shown()).toMatchObject({ text: 'My note', file: null })
+    expect(app.categoryNames()).toEqual(['General', 'Work'])
+  },
+)
+
+// Value: protects=saving without a needless question; fails_when=CoreLive takes its own file for a changed one; no_claim=none beyond protects.
+test('a note of 300,000 bytes can be saved again without a question', async () => {
+  // Arrange — Japanese text needs three bytes per character.
+  const app = await startApp('あ'.repeat(100_000))
+  const path = app.path('Long.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual([])
+  expect((await stat(path)).size).toBe(300_000)
+})
+
+// Value: protects=text typed between two quick Command+S; fails_when=the second one is dropped because the first still runs; no_claim=none beyond protects.
+test('Command+S pressed again while the first still saves brings the newer text to the file', async () => {
+  // Arrange
+  const app = await startApp('First')
+  const path = app.path('Plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('Second')
+
+  // Act
+  const first = app.noteFiles.save()
+  app.type('Third')
+  await Promise.all([first, app.noteFiles.save()])
+
+  // Assert
+  expect(await readFile(path, 'utf8')).toBe('Third')
+  expect(app.messages()).toEqual([])
+})
+
+// Value: protects=text typed while a slow disk writes the file; fails_when=the second Command+S is dropped, or saves the note that is open by then; no_claim=none beyond protects.
+test('Command+S pressed while the file is written saves that note, also when the writer goes to another one', async () => {
+  // Arrange
+  const app = await startApp('First')
+  const path = app.path('Plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('Second')
+  app.whileWriting(async () => {
+    app.type('Third')
+    await app.noteFiles.save()
+    await app.select(categoryUuid(2))
+  })
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(await readFile(path, 'utf8')).toBe('Third')
+  expect(app.files()).toEqual({ General: 'Plan.md', Work: null })
+  expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
+})
+
+// Value: protects=the note the writer sees at Command+S; fails_when=the note they are switching to is saved instead; no_claim=none beyond protects.
+test('Command+S during a switch to another note saves the one that was on screen', async () => {
+  // Arrange
+  const app = await startApp('First')
+  const path = app.path('Plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('Second')
+  app.startSwitchTo(categoryUuid(2))
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(await readFile(path, 'utf8')).toBe('Second')
+  expect(app.files()).toEqual({ General: 'Plan.md', Work: null })
+  expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
+})
+
+// Value: protects=the file of a deleted category; fails_when=a save that was still waiting puts the note that took over into it; no_claim=none beyond protects.
+test('a category deleted before its second save leaves its file as it is', async () => {
+  // Arrange
+  const app = await startApp('General notes')
+  const path = app.path('Plan.md')
+  await app.select(categoryUuid(2))
+  app.type('First')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('Second')
+  app.whileWriting(async () => {
+    await app.noteFiles.save()
+    await app.select(categoryUuid(1))
+  })
+  app.whileReading(async () =>
+    app.remove(categoryUuid(2), { into: categoryUuid(1) }),
+  )
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(await readFile(path, 'utf8')).toBe('Second')
+  expect(app.messages()).toEqual([])
+})
+
+// Value: protects=a cancelled Save dialog; fails_when=a second Command+S opens it again; no_claim=none beyond protects.
+test('pressing Command+S twice and cancelling asks only once', async () => {
+  // Arrange
+  const app = await startApp('First')
+  app.dialogs.showSaveDialog.mockResolvedValue({ canceled: true })
+
+  // Act
+  await Promise.all([app.noteFiles.save(), app.noteFiles.save()])
+
+  // Assert
+  expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
+})
+
+// Value: protects=Command+S after a cancelled Open File; fails_when=a press from back then opens a second dialog; no_claim=none beyond protects.
+test('Command+S during Open File does not come back at the next save', async () => {
+  // Arrange
+  const app = await startApp('First')
+  app.dialogs.showOpenDialog.mockResolvedValue({
+    canceled: true,
+    filePaths: [],
+  })
+  app.dialogs.showSaveDialog.mockResolvedValue({ canceled: true })
+  await Promise.all([app.noteFiles.open(), app.noteFiles.save()])
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
+})
+
+// Value: protects=saving after a quit between writing the file and remembering it; fails_when=the note's own text counts as a change of another app; no_claim=none beyond protects.
+test("a file that already has the note's text is saved without a question", async () => {
+  // Arrange
+  const app = await startApp('First')
+  const path = app.path('Plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('Second')
+  await writeFile(path, 'Second')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual([])
+  expect(app.shown()).toMatchObject({ text: 'Second', isInFile: true })
+})
+
+// Value: protects=writing in a category that was removed on the Dashboard; fails_when=the file is written but not remembered; no_claim=what happens to the category later.
+test('the note of a category that was removed on the Dashboard can be saved to a file', async () => {
+  // Arrange
+  const app = await startApp('Still mine')
+  await app.removeOnDashboard(categoryUuid(1))
+  app.chooseToSave(app.path('Mine.md'))
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual([])
+  expect(await readFile(app.path('Mine.md'), 'utf8')).toBe('Still mine')
+  expect(app.shown()).toMatchObject({ file: 'Mine.md', isInFile: true })
+})
+
+// Value: protects=loading a changed file into such a note; fails_when=the file is refused after the writer chose it; no_claim=none beyond protects.
+test('a changed file can be loaded into the note of a category that was removed on the Dashboard', async () => {
+  // Arrange
+  const app = await startApp('Still mine')
+  await app.removeOnDashboard(categoryUuid(1))
+  app.chooseToSave(app.path('Mine.md'))
+  await app.noteFiles.save()
+  await writeFile(app.path('Mine.md'), 'From another app')
+  app.press('Load the File')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual(['“Mine.md” was changed by another app.'])
+  expect(app.shown()).toMatchObject({
+    text: 'From another app',
+    isInFile: true,
+  })
+})
+
+// Value: protects=one file for one note; fails_when=a removed category keeps the file that another note took over; no_claim=none beyond protects.
+test('a file that another note takes over leaves the removed category', async () => {
+  // Arrange
+  const app = await startApp('Still mine')
+  await app.removeOnDashboard(categoryUuid(1))
+  app.chooseToSave(app.path('Plan.md'))
+  await app.noteFiles.save()
+  await app.select(categoryUuid(2))
+  app.chooseToSave(app.path('Plan.md'))
+
+  // Act
+  await app.noteFiles.saveAs()
+
+  // Assert
+  expect(app.files()).toEqual({ General: null, Work: 'Plan.md' })
 })
 
 test('a file that another app made too large to read counts as changed and is not loaded', async () => {

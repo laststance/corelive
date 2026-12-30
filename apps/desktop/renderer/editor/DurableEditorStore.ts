@@ -114,6 +114,10 @@ export class DurableEditorStore {
   private selectionRevision = 0
   private notice: CompletionNotice | null = null
   private exitRequestId: string | null = null
+  /** The note that the last accepted command wrote; {@link undo} reads it. */
+  private writtenCategoryId: string | null = null
+  /** File saves that wait for the end of a composition. */
+  private readonly compositionWaiters: (() => void)[] = []
 
   constructor(readonly host: OfflineEditorAPI) {}
 
@@ -154,10 +158,16 @@ export class DurableEditorStore {
         this.receive(snapshot)
       }),
       this.host.onFlush((request) => {
-        this.exitRequestId = request.requestId
-        this.publish()
+        // A file save lets the writer go on typing, and what is typed meanwhile is saved as usual.
+        if (!request.keepsWriting) {
+          this.exitRequestId = request.requestId
+          this.publish()
+        }
         const release = (): void => this.releaseFlush(request.requestId)
-        void this.flush(request.generation)
+        const saving = request.keepsWriting
+          ? this.saveForFile(request.generation)
+          : this.flush(request.generation)
+        void saving
           .then(async (saved) => {
             const accepted = await this.host.replyFlush(request, saved)
             if (!saved || !accepted) release()
@@ -241,6 +251,7 @@ export class DurableEditorStore {
     this.current.composing = composing
     if (composing) this.cancelAutosave()
     else {
+      for (const resolve of this.compositionWaiters.splice(0)) resolve()
       if (
         this.deferred &&
         !this.pending &&
@@ -253,6 +264,27 @@ export class DurableEditorStore {
       this.reconcileCurrent()
       this.scheduleAutosave()
     }
+  }
+
+  /** Saves what is typed up to now for a file, and leaves later typing to the next save.
+   * A word that is being composed belongs to it, so the save waits until that word is in the text.
+   * @returns Whether that text is on disk.
+   * @example const saved = await this.saveForFile(request.generation)
+   */
+  private async saveForFile(generation: number): Promise<boolean> {
+    if (this.initializing) return false
+    if (this.current?.composing)
+      await new Promise<void>((resolve) =>
+        this.compositionWaiters.push(resolve),
+      )
+    const captures = [...this.buffers]
+      .filter((buffer) => buffer.generation === generation)
+      .map((buffer) => ({ buffer, version: buffer.version }))
+    return this.enqueue(async () => {
+      for (const { buffer, version } of captures)
+        if (!(await this.saveThrough(buffer, generation, version))) return false
+      return true
+    })
   }
 
   /** Flushes every live draft in the challenged account generation before a native exit.
@@ -434,6 +466,22 @@ export class DurableEditorStore {
   }
 
   /**
+   * Puts the text of a finished task back into its note.
+   * @returns
+   * - The id of the note that received the text; it can differ from the task's category after a move
+   * - Null when nothing was put back
+   * @example const noteId = await store.undo(completion.id)
+   */
+  async undo(completionId: string): Promise<string | null> {
+    const accepted = await this.command({
+      type: 'undo',
+      commandId: crypto.randomUUID(),
+      completionId,
+    })
+    return accepted ? this.writtenCategoryId : null
+  }
+
+  /**
    * Runs a category command and reports its definite outcome (C5).
    * A refusal (`name-taken-local`, `default-locked`, ...) is returned for inline copy and never
    * raises the storage error banner.
@@ -606,6 +654,7 @@ export class DurableEditorStore {
               },
             }
           : null)
+      this.writtenCategoryId = written?.categoryId ?? null
       if (written) this.acceptWrittenDraft(pending, written)
       if (result.workspace) this.acceptView(pending, result.workspace)
       this.acceptNotice(pending)

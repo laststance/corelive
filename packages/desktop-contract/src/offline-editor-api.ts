@@ -60,6 +60,8 @@ export type OfflineSettingsResult =
 export interface OfflineFlushRequest {
   requestId: string
   generation: number
+  /** A file save: the field stays enabled. Every other request stops input until the window is gone. */
+  keepsWriting?: boolean
 }
 
 /** Bundled editor capability; account identity and file locations are owned by main. */

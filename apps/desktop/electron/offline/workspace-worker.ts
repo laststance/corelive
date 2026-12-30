@@ -111,12 +111,27 @@ function view(state: OfflineWorkspace): WorkspaceView {
   return workspaceView(state, service.archivedPendingCount())
 }
 
-/** Clears finished lines whose time has come, then adds today's daily lines. Runs at open and at least once a minute.
+/** Drops leftovers of older builds, clears finished lines whose time has come, then adds today's daily lines.
+ * Runs at open and at least once a minute, so work that the disk refused is done later.
  * @example const opened = await finishDueWork()
  */
 async function finishDueWork(): Promise<WorkspaceView> {
+  // Files written before uploads were derived may hold never-sent entries (#216 D1).
+  await service.dropDerivableEntries()
   await service.clearDue()
   return view(await service.addDailyLines())
+}
+
+/** Opens the workspace. Notes that can be read are shown even when the disk takes no change right now.
+ * @throws The storage error when the notes cannot be read either; the editor then offers its recovery page.
+ * @example const opened = await openWorkspace()
+ */
+async function openWorkspace(): Promise<WorkspaceView> {
+  try {
+    return await finishDueWork()
+  } catch {
+    return view(await file.read())
+  }
 }
 
 const pageSchema = z.object({
@@ -170,9 +185,7 @@ async function dispatch(request: WorkspaceWorkerRequest): Promise<unknown> {
     case 'findTaskAddition':
       return service.findTaskAddition(request.input)
     case 'open': {
-      // Files written before uploads were derived may hold never-sent entries (#216 D1).
-      await service.dropDerivableEntries()
-      const opened = await finishDueWork()
+      const opened = await openWorkspace()
       scheduleArchive()
       return opened
     }
@@ -462,12 +475,19 @@ async function executeCommand(
   command: WorkspaceCommand,
 ): Promise<WorkspaceWorkerCalls['command']['output']> {
   const state = await service.execute(command)
+  const completion =
+    'completionId' in command ? state.completions[command.completionId] : null
+  // After a move, the note with a task's line is another one than its category's.
+  const shownIn =
+    completion &&
+    Object.entries(state.drafts).find(([, draft]) =>
+      draft.rows.some((row) => row.id === completion.lineId),
+    )?.[0]
   const affected =
     'categoryId' in command
       ? command.categoryId
       : 'completionId' in command
-        ? (state.completions[command.completionId]?.categoryId ??
-          state.selectedCategoryId)
+        ? (shownIn ?? completion?.categoryId ?? state.selectedCategoryId)
         : 'destinationId' in command
           ? command.destinationId
           : state.selectedCategoryId

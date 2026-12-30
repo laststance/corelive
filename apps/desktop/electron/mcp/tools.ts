@@ -483,6 +483,11 @@ export const coreLiveTools = {
       choice: z.enum(['local', 'server']),
       expectedLocalRevision: revision,
       expectedRemoteRevision: revision,
+      expectedRemoteCategoryId: id
+        .optional()
+        .describe(
+          'remote.categoryId from the record you read; another category there refuses the choice.',
+        ),
     }),
   ),
   resolve_sync_detail: tool(

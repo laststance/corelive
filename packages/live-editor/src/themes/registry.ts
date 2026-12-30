@@ -291,17 +291,17 @@ export const THEME_REGISTRY = {
   // (current picker swatch; T8 replaces it with a token composite). primary-foreground
   // is contrast-computed by the generator, never stored here.
 
-  // Harbor — calm blue. light accentL nudged 0.56→0.555 for a stable AA margin
-  // (0.56 cleared 4.5 by only 0.014; 0.555 → 4.61).
+  // Harbor — calm blue. light accentL is 0.545: `--primary` is also the color of headings
+  // in notes, and 0.555 has only 4.42:1 on this theme's background (#264).
   'harbor-light': {
     family: 'harbor',
     mode: 'light',
     id: 'harbor-light',
     name: 'Harbor Light',
-    preview: '#2776be',
+    preview: '#2373bb',
     colorScheme: 'light',
     preserve: false,
-    accentL: 0.555,
+    accentL: 0.545,
     accentChroma: 0.135,
     accentHue: 250,
     neutralChroma: 0.012,
@@ -324,8 +324,8 @@ export const THEME_REGISTRY = {
     heatmapHues: [235, 220, 95, 60, 42],
   },
 
-  // Grove — forest green. light accentL nudged 0.55→0.54 to clear the AA gate
-  // (0.55 → 4.48, below 4.5; 0.54 → 4.67). Accent hue 145 sits by the fixed
+  // Grove — forest green. light accentL is 0.535, for the same reason as Harbor's
+  // (0.54 has 4.49:1 on this theme's background, #264). Accent hue 145 sits by the fixed
   // `--chart-2` (145) and `--color-success` (149 light / 162 dark). Design-review
   // (2026-06-11) cleared this: there is no persistent success-colored UI to collide
   // with, and the accent stays separable by chroma/lightness.
@@ -334,10 +334,10 @@ export const THEME_REGISTRY = {
     mode: 'light',
     id: 'grove-light',
     name: 'Grove Light',
-    preview: '#3b8040',
+    preview: '#3a7f3e',
     colorScheme: 'light',
     preserve: false,
-    accentL: 0.54,
+    accentL: 0.535,
     accentChroma: 0.12,
     accentHue: 145,
     neutralChroma: 0.012,
@@ -400,10 +400,10 @@ export const THEME_REGISTRY = {
     mode: 'light',
     id: 'iris-light',
     name: 'Iris Light',
-    preview: '#7764ba',
+    preview: '#7662b8',
     colorScheme: 'light',
     preserve: false,
-    accentL: 0.56,
+    accentL: 0.555,
     accentChroma: 0.13,
     accentHue: 292,
     neutralChroma: 0.012,

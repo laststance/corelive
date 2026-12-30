@@ -146,6 +146,8 @@ export const RetiredCompletionSchema = z.object({
   completedAt: timestamp,
   originalCompletedAt: timestamp,
   originalCategoryId: identity,
+  /** Where the Dashboard has it; files from before a task could move have only the original. */
+  categoryId: identity.optional(),
   timezone: z.string(),
   cancelled: z.boolean(),
   revision,
@@ -533,6 +535,8 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     choice: z.enum(['server', 'local']),
     expectedLocalRevision: revision,
     expectedRemoteRevision: revision,
+    /** The category the writer saw under "On the server"; another one there refuses the choice. */
+    expectedRemoteCategoryId: identity.optional(),
   }),
   commandIdentity.extend({
     type: z.literal('retrySync'),
