@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Add to CoreLive</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <form id="add">
+      <label for="title">Finished task</label>
+      <textarea id="title" rows="3" spellcheck="false"></textarea>
+      <p id="address"></p>
+      <label for="category">Category</label>
+      <select id="category" disabled>
+        <option>Loading categories…</option>
+      </select>
+      <button id="submit" type="submit" disabled>Add to finished</button>
+      <p id="message" role="status"></p>
+    </form>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

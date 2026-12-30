@@ -152,6 +152,9 @@ if (!spec) {
       setStartAtLogin: async () => true,
       getLoginItemSettings: async () => ({ openAtLogin: false }),
       resetPopoverSize: async () => true,
+      getChromeExtension: async () => false,
+      setChromeExtension: async () => true,
+      showChromeExtensionFolder: async () => true,
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () => false,

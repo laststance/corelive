@@ -76,7 +76,7 @@ One root pnpm lockfile owns all workspaces. Root commands delegate to their app;
 | Directory                   | Responsibility                                                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `apps/web`                  | CoreLive Dashboard (`@corelive/dashboard`), oRPC, Drizzle schema, migrations and tests                             |
-| `apps/desktop`              | Electron main/preload, macOS packaging and native unit tests                                                       |
+| `apps/desktop`              | Electron main/preload, the extension for Chrome, macOS packaging and native unit tests                             |
 | `packages/desktop-contract` | Browser-safe IPC/preload contracts and native constants used by both apps                                          |
 | `packages/live-editor`      | Shared theme, UI primitives and editor-neutral helpers (the editor itself lives in `apps/desktop/renderer/editor`) |
 | `assets`                    | Canonical icons and shortcut sounds; app outputs are generated                                                     |
@@ -233,6 +233,7 @@ CoreLive bundles LiveEditor and Settings locally under `corelive-editor://`. The
 - **Global keyboard shortcuts** — optional system-wide hotkeys, including lone-modifier keys (opt-in, off by default). If a single-modifier shortcut such as Right Option stops after an unfinished start, open Settings and select that shortcut again to retry. Startup keeps the crash guard.
 - **In-app shortcuts** — while any CoreLive window has focus, `⌘N` opens the LiveEditor panel and `⌘M` minimizes; both release when the app loses focus
 - **Deep links** — `corelive://` URLs open the app. For example, `corelive://search?query=reading&filter=completed` opens the Dashboard journal. Search accepts up to 200 characters. Pending tasks live in LiveEditor on the Mac.
+- **Chrome extension** — add the page you just read to your finished tasks, from the toolbar or with `⌥⇧K`. Turn on **Chrome extension** in Settings ▸ Application and press **Show Extension Folder**. In Chrome, open `chrome://extensions`, turn on **Developer mode** and drop the folder on the page. This is needed once; app updates bring new versions of the extension. It works offline and starts CoreLive in the background when it is closed.
 - **Load recovery** — the app retries failed local editor loads and failed remote login-window loads three times, then offers a native Retry / Close dialog. Network or authentication failures pause synchronization while local writing remains available.
 - **Auto-update** — signed, notarized releases update in place. Choose **Download Now** or **Later** when prompted; Settings → Updates shows download progress and offers **Restart to Update** when ready. **Check for Updates** is available in Settings and the app menu.
 

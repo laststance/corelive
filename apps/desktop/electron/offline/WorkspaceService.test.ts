@@ -975,6 +975,42 @@ describe('offline writing and completion transactions', () => {
     expect(saved.outbox).toEqual(before.outbox)
   })
 
+  // Value: protects=asking again after a lost answer; fails_when=the task is recorded twice, or another task passes under the same id; no_claim=a completion already in the archive.
+  test('recording the same completed task again keeps one completion, and another task under its id is refused', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace()
+    const record = async (title: string, categoryId = category1) =>
+      service.execute({
+        type: 'recordCompletedTask',
+        commandId: randomUUID(),
+        completionId: completionB,
+        categoryId,
+        title,
+        completedAt: instant,
+        timezone: 'Asia/Tokyo',
+      })
+    await record('Read about trees')
+    const before = (await file.read()).completions
+    expect(Object.keys(before)).toEqual([
+      '00000000-0000-4000-8000-000000000002',
+    ])
+    expect(before[completionB]).toMatchObject({
+      title: 'Read about trees',
+      rawText: 'Read about trees',
+      revision: 1,
+    })
+
+    // Act
+    await record('Read about trees')
+    const otherText = record('Read about stones')
+    const otherCategory = record('Read about trees', category2)
+
+    // Assert
+    await expect(otherText).rejects.toThrow('command-conflict')
+    await expect(otherCategory).rejects.toThrow('command-conflict')
+    expect((await file.read()).completions).toEqual(before)
+  })
+
   test('directly recording completed work leaves a newly synced draft unchanged at the same revision', async () => {
     // Arrange
     const { file, service } = await createWorkspace()

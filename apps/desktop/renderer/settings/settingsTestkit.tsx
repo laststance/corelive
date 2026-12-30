@@ -189,6 +189,9 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
         openAtLogin: options.openAtLogin ?? false,
       })),
       resetPopoverSize: vi.fn(async () => true),
+      getChromeExtension: vi.fn(async () => false),
+      setChromeExtension: vi.fn(async () => true),
+      showChromeExtensionFolder: vi.fn(async () => true),
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: vi.fn(async () => false),

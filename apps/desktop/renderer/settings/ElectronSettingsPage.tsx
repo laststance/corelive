@@ -61,6 +61,14 @@ const loadStartAtLogin = async (): Promise<boolean> =>
 const saveStartAtLogin = async (enabled: boolean): Promise<boolean> =>
   (await window.settingsAPI?.settings.setStartAtLogin(enabled)) ?? false
 
+/** Reads whether Chrome's file for CoreLive exists, the single source of truth for this switch. */
+const loadChromeExtension = async (): Promise<boolean> =>
+  (await window.settingsAPI?.settings.getChromeExtension()) ?? false
+
+/** Writes or deletes Chrome's file for CoreLive through main. */
+const saveChromeExtension = async (enabled: boolean): Promise<boolean> =>
+  (await window.settingsAPI?.settings.setChromeExtension(enabled)) ?? false
+
 /**
  * The bundled Settings window's page (#216 D5, DA1).
  *
@@ -146,6 +154,29 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   load={loadStartAtLogin}
                   save={saveStartAtLogin}
                 />
+                <NativeSwitchRow
+                  id="chrome-extension"
+                  label="Chrome extension"
+                  description="Let the CoreLive extension add the page you read to your finished tasks"
+                  defaultValue={false}
+                  load={loadChromeExtension}
+                  save={saveChromeExtension}
+                />
+                <div className="settings-action-row flex items-center justify-between gap-4">
+                  <p className="type-small min-w-0 leading-5 text-muted-foreground">
+                    Drop the folder on the Extensions page in Chrome, with
+                    Developer mode on.
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void window.settingsAPI?.settings.showChromeExtensionFolder()
+                    }
+                  >
+                    Show Extension Folder
+                  </Button>
+                </div>
                 <PanelToggle
                   setting={VISIBLE_ON_ALL_WORKSPACES_SETTING}
                   label="Show on all desktops"

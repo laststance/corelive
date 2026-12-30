@@ -95,3 +95,7 @@ export async function* readFrames(socket: Socket): AsyncGenerator<unknown> {
   }
   if (length) throw new Error('Incomplete reply from local connection')
 }
+
+/** The only extension that may start the helper; its id follows from `chrome-extension/extension-key.pub`. */
+export const CHROME_EXTENSION_ORIGIN =
+  'chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'

@@ -116,6 +116,12 @@ export function createSettingsBridge(): SettingsWindowAPI {
       getLoginItemSettings: async () =>
         typedInvoke('settings:getLoginItemSettings'),
       resetPopoverSize: async () => typedInvoke('settings:resetPopoverSize'),
+      getChromeExtension: async () =>
+        typedInvoke('settings:getChromeExtension'),
+      setChromeExtension: async (enabled) =>
+        typedInvoke('settings:setChromeExtension', enabled),
+      showChromeExtensionFolder: async () =>
+        typedInvoke('settings:showChromeExtensionFolder'),
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () =>

@@ -1,0 +1,94 @@
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#ffffff, #0a0a0a);
+  --foreground: light-dark(#0a0a0a, #fafafa);
+  --muted: light-dark(#737373, #a3a3a3);
+  --border: light-dark(#e5e5e5, #404040);
+  --error: light-dark(#b91c1c, #f87171);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 340px;
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+
+form {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+}
+
+label {
+  font-weight: 600;
+}
+
+textarea,
+select {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: inherit;
+  font: inherit;
+}
+
+textarea {
+  padding: 8px 10px;
+  resize: vertical;
+}
+
+select {
+  height: 36px;
+  padding: 0 8px;
+}
+
+p {
+  margin: 0;
+}
+
+#address {
+  margin-bottom: 8px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button {
+  height: 36px;
+  margin-top: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--foreground);
+  color: var(--background);
+  font: inherit;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+:focus-visible {
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
+}
+
+#message:empty {
+  display: none;
+}
+
+#message[data-kind='error'] {
+  color: var(--error);
+}

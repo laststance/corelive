@@ -25,7 +25,8 @@
     "scripts/**/*.mjs",
     "scripts/**/*.cjs",
     "renderer/**/*.ts",
-    "renderer/**/*.tsx"
+    "renderer/**/*.tsx",
+    "chrome-extension/**/*.ts"
   ],
   "exclude": ["node_modules", "dist", "dist-electron"]
 }

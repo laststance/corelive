@@ -244,7 +244,7 @@ async function runEditorAction(
       const categoryId = requireCategory(
         args.categoryId ?? workspace.selectedCategoryId,
       )
-      const completionId = randomUUID()
+      const completionId = args.completionId ?? randomUUID()
       return command(
         {
           type: 'recordCompletedTask',

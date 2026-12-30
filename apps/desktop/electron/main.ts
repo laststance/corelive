@@ -33,10 +33,12 @@ import {
   session,
   powerMonitor,
   protocol,
+  shell,
 } from 'electron'
 import type { WebContents, Event as ElectronEvent } from 'electron'
 
 import type { AutoUpdater as AutoUpdaterType } from './AutoUpdater'
+import { createChromeExtension } from './chromeExtension'
 import { ConfigManager } from './ConfigManager'
 import type { DeepLinkManager as DeepLinkManagerType } from './DeepLinkManager'
 import { applyDevUserData } from './devUserData'
@@ -1389,6 +1391,20 @@ function setupIPCHandlers(): void {
       return false
     }
   })
+
+  // The CoreLive extension for Chrome
+  const chromeExtension = createChromeExtension({
+    resources: process.resourcesPath,
+    home: app.getPath('home'),
+    isPackaged: app.isPackaged,
+    reveal: (folder) => shell.showItemInFolder(folder),
+  })
+  void chromeExtension.repair()
+  typedHandle('settings:getChromeExtension', chromeExtension.isOn)
+  typedHandle('settings:setChromeExtension', async (_event, enabled) =>
+    chromeExtension.set(enabled),
+  )
+  typedHandle('settings:showChromeExtensionFolder', chromeExtension.showFolder)
 
   // OAuth IPC handlers for browser-based OAuth flows
   // OAuth IPC handlers (Zod-validated)

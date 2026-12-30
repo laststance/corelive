@@ -174,6 +174,11 @@ export const coreLiveTools = {
       ...selected,
       title,
       completedAt: completionTime.optional(),
+      completionId: id
+        .optional()
+        .describe(
+          'Send the same new UUID again after an unknown result; the task is recorded only once.',
+        ),
     }),
   ),
   undo_completion: tool(
