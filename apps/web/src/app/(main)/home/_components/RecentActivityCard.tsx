@@ -1,5 +1,6 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useState } from 'react'
 
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -8,12 +9,34 @@ import type { HeatmapDay } from '@/hooks/useHeatmapData'
 import { buildDateSyncUrl } from '@/lib/buildDateSyncUrl'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 
+import { ActivityDaySelector } from './ActivityDaySelector'
 import { CategoryTotals } from './CategoryTotals'
-import {
-  ActivityDaySelector,
-  DailyCompletionsChart,
-} from './DailyCompletionsChart'
+import { DailyCompletionsFrame } from './DailyCompletionsFrame'
 import { getRecentActivity, type ActivityPeriod } from './recentActivity'
+
+/** Its library is one of the largest files of the app, so the page is there first. */
+const DailyCompletionsChart = dynamic(
+  async () =>
+    import('./DailyCompletionsChart').then(
+      (file) => file.DailyCompletionsChart,
+      // A lost connection costs only the chart, not the whole page.
+      () => ChartUnavailable,
+    ),
+  { ssr: false, loading: () => <DailyCompletionsFrame /> },
+)
+
+/** Stands in for the chart when its file could not be loaded.
+ * @example <ChartUnavailable />
+ */
+function ChartUnavailable() {
+  return (
+    <DailyCompletionsFrame>
+      <p className="h-40 text-sm text-muted-foreground">
+        The chart could not be loaded. Every day is in the list below.
+      </p>
+    </DailyCompletionsFrame>
+  )
+}
 
 const PERIODS = [7, 30] as const satisfies readonly ActivityPeriod[]
 

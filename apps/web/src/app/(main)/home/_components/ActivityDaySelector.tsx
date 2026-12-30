@@ -1,0 +1,62 @@
+'use client'
+
+import { ChevronDown } from 'lucide-react'
+import { useId, type FormEvent } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
+
+import type { ActivityDay } from './recentActivity'
+
+/**
+ * Opens details for any day in the selected period, including an entirely quiet period.
+ * @example <ActivityDaySelector days={days} onOpenDay={openDay} />
+ */
+export function ActivityDaySelector({
+  days,
+  onOpenDay,
+}: {
+  days: ActivityDay[]
+  onOpenDay: (date: string) => void
+}) {
+  const selectId = useId()
+
+  const handleDaySubmit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault()
+    const day = new FormData(event.currentTarget).get('day')
+    if (typeof day === 'string') onOpenDay(day)
+  }
+
+  return (
+    <form
+      onSubmit={handleDaySubmit}
+      className="flex flex-wrap items-center gap-2"
+    >
+      <label htmlFor={selectId} className="sr-only">
+        Day to view
+      </label>
+      {/* Native on purpose: phones open their own wheel for up to 30 days. Only the arrow is ours. */}
+      <div className="relative max-w-full">
+        <select
+          id={selectId}
+          name="day"
+          className="pointer-coarse:min-h-11 min-h-9 w-full cursor-pointer appearance-none rounded-md border bg-card pl-3 pr-9 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {[...days].reverse().map(({ date, count }) => (
+            <option key={date} value={date}>
+              {formatCalendarDay(date)} ·{' '}
+              {count === 0 ? 'Rest day' : `${count} completed`}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 opacity-50"
+        />
+      </div>
+      <Button variant="outline" type="submit">
+        View day
+      </Button>
+    </form>
+  )
+}
