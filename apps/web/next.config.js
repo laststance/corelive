@@ -117,51 +117,6 @@ const nextConfig = {
       }
     }
 
-    // Performance optimizations for production
-    if (!dev) {
-      // Enable tree shaking for better bundle size
-      config.optimization = {
-        ...config.optimization,
-        usedExports: true,
-        sideEffects: false,
-      }
-
-      // Optimize chunks for better loading
-      config.optimization.splitChunks = {
-        ...config.optimization.splitChunks,
-        chunks: 'all',
-        cacheGroups: {
-          ...config.optimization.splitChunks.cacheGroups,
-          // Separate vendor chunks for better caching
-          vendor: {
-            test: /[\\/]node_modules[\\/]/,
-            name: 'vendors',
-            chunks: 'all',
-            priority: 10,
-          },
-          // Separate UI components
-          ui: {
-            test: /[\\/]node_modules[\\/]@radix-ui[\\/]/,
-            name: 'ui-components',
-            chunks: 'all',
-            priority: 20,
-          },
-          // Separate React chunks
-          react: {
-            test: /[\\/]node_modules[\\/](react|react-dom)[\\/]/,
-            name: 'react',
-            chunks: 'all',
-            priority: 30,
-          },
-        },
-      }
-    }
-
-    // Optimize module resolution
-    config.resolve.alias = {
-      ...config.resolve.alias,
-    }
-
     return config
   },
 }
