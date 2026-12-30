@@ -1,31 +1,14 @@
 'use client'
 
 /**
- * A non-interactive floating preview of a task card, rendered inside
- * `<DragOverlay>` while a drag is in progress.
- *
- * @param props.text - The display text of the task being dragged.
- * @returns A visually distinct, slightly rotated card with no pointer events.
- *
- * @example
- * import { DragOverlay } from '@dnd-kit/react'
- *
- * <DragOverlay>
- *   {activeTodo ? <DragOverlayCard text={activeTodo.text} /> : null}
- * </DragOverlay>
+ * Shows the task under the pointer while it is dragged onto a skill.
+ * {@link SkillTreeView} renders it inside `<DragOverlay>`.
+ * @param text - Title of the dragged task.
+ * @example <DragOverlayCard text="Fix login bug" />
  */
-export const DragOverlayCard = function DragOverlayCard({
-  text,
-}: {
-  text: string
-}) {
+export function DragOverlayCard({ text }: { text: string }) {
   return (
-    // The overlay renders outside the page wrapper, so it needs its own --st-* color scope.
-    <div
-      data-skill-tree="true"
-      className="pointer-events-none min-w-[200px] max-w-[260px] rounded-lg border border-[var(--st-gold)] bg-[var(--st-surface)] p-3 text-left text-sm text-[var(--st-cream)] shadow-2xl"
-      style={{ transform: 'rotate(-2deg)' }}
-    >
+    <div className="pointer-events-none max-w-64 truncate rounded-md border border-primary bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
       {text}
     </div>
   )

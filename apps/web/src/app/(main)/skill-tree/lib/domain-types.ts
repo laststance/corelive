@@ -36,20 +36,6 @@ export type TodoId = NonNullable<SkillNode['assignments'][number]['todoId']>
 export type TodoText = SkillNode['assignments'][number]['todoText']
 
 /**
- * @description XP amount displayed for a node in the constellation UI.
- * @example
- * const xp: NodeXp = 8
- */
-export type NodeXp = number
-
-/**
- * @description SVG viewbox coordinate value after converting normalized layout positions.
- * @example
- * const cx: ViewboxCoordinate = 500
- */
-export type ViewboxCoordinate = number
-
-/**
  * @description Unique identifier of an edge connecting two skill nodes.
  * @example
  * const edgeId: NodeEdgeId = 7

@@ -1,64 +1,77 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { describe, expect, test, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
 
 import { NodePopover } from './NodePopover'
 
-describe('<NodePopover>', () => {
-  const assignedTodos = [
-    { id: 10, text: 'Fix auth bug' },
-    { id: 11, text: 'Write tests' },
-  ]
+test('only a saved task whose source still exists can be taken off its skill', () => {
+  // Arrange
+  const onUnassign = vi.fn()
+  render(
+    <NodePopover
+      open
+      onOpenChange={vi.fn()}
+      name="APIs"
+      assignedTasks={[
+        { id: 'todo-10', removableTodoId: 10, text: 'Fix auth bug' },
+        { id: 'assignment-2', removableTodoId: null, text: 'Write tests' },
+      ]}
+      onUnassign={onUnassign}
+    >
+      <button>APIs</button>
+    </NodePopover>,
+  )
+  const list = screen.getByRole('list', { name: 'Assigned tasks' })
+  expect(within(list).getByText('Fix auth bug')).toBeVisible()
+  expect(within(list).getByText('Write tests')).toBeVisible()
 
-  test('shows assigned todos', () => {
-    render(
-      <NodePopover
-        open
-        onOpenChange={() => {}}
-        node={{ id: 1, name: 'APIs', xp: 20 }}
-        assignedTodos={assignedTodos}
-        onUnassign={() => {}}
-      >
-        <button>Trigger</button>
-      </NodePopover>,
-    )
-    expect(screen.getByText('Fix auth bug')).toBeInTheDocument()
-    expect(screen.getByText('Write tests')).toBeInTheDocument()
-  })
+  // Act
+  fireEvent.click(within(list).getByRole('button'))
 
-  test('fires onUnassign with correct todoId when × is clicked', () => {
-    const onUnassign = vi.fn()
-    render(
-      <NodePopover
-        open
-        onOpenChange={() => {}}
-        node={{ id: 1, name: 'APIs', xp: 20 }}
-        assignedTodos={assignedTodos}
-        onUnassign={onUnassign}
-      >
-        <button>Trigger</button>
-      </NodePopover>,
-    )
-    const unassignButtons = screen.getAllByRole('button', {
-      name: /unassign/i,
-    })
-    // noUncheckedIndexedAccess: non-null assertion is safe because getAllByRole would
-    // have thrown if the array were empty.
-    fireEvent.click(unassignButtons[0]!)
-    expect(onUnassign).toHaveBeenCalledWith(10)
-  })
+  // Assert
+  expect(within(list).getAllByRole('button')).toHaveLength(1)
+  expect(onUnassign).toHaveBeenCalledExactlyOnceWith(10)
+})
 
-  test('shows empty state when no tasks are assigned', () => {
-    render(
-      <NodePopover
-        open
-        onOpenChange={() => {}}
-        node={{ id: 1, name: 'APIs', xp: 0 }}
-        assignedTodos={[]}
-        onUnassign={() => {}}
-      >
-        <button>Trigger</button>
-      </NodePopover>,
-    )
-    expect(screen.getByText(/no tasks assigned/i)).toBeInTheDocument()
-  })
+test('sixty tasks with deleted sources are all listed and counted, without remove buttons', () => {
+  // Arrange / Act
+  render(
+    <NodePopover
+      open
+      onOpenChange={vi.fn()}
+      name="Git"
+      assignedTasks={Array.from({ length: 60 }, (_, index) => ({
+        id: `assignment-${index}`,
+        removableTodoId: null,
+        text: `Old task ${index}`,
+      }))}
+      onUnassign={vi.fn()}
+    >
+      <button>Git</button>
+    </NodePopover>,
+  )
+
+  // Assert
+  const dialog = screen.getByRole('dialog', { name: 'Git' })
+  expect(within(dialog).getByText('60 tasks assigned')).toBeVisible()
+  expect(within(dialog).getAllByRole('listitem')).toHaveLength(60)
+  expect(within(dialog).queryByRole('button')).toBeNull()
+})
+
+test('a skill without tasks says so instead of showing an empty list', () => {
+  // Arrange / Act
+  render(
+    <NodePopover
+      open
+      onOpenChange={vi.fn()}
+      name="Rust"
+      assignedTasks={[]}
+      onUnassign={vi.fn()}
+    >
+      <button>Rust</button>
+    </NodePopover>,
+  )
+
+  // Assert
+  expect(screen.getByText('No tasks assigned yet')).toBeVisible()
+  expect(screen.queryByRole('list')).toBeNull()
 })

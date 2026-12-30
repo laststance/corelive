@@ -1,247 +1,101 @@
 'use client'
 
 import { useDroppable } from '@dnd-kit/react'
-import { match } from 'ts-pattern'
 
+import { cn } from '@/lib/utils'
+
+import { describeAssignedCount } from '../lib/describeAssignedCount'
 import type {
-  NodeXp,
+  NodeCoordinate,
   SkillNodeId,
   SkillNodeName,
-  ViewboxCoordinate,
+  TodoId,
 } from '../lib/domain-types'
-import { LEVEL_LABEL, xpToLevel } from '../lib/xp'
+import { getSkillWarmthColor } from '../lib/getSkillWarmthColor'
+import type { AssignedTask } from '../lib/listAssignedTasks'
 
-/**
- * A single skill tree node rendered as SVG.
- * Wraps an invisible 44x44 hit target for easy tapping and drop.
- *
- * @remarks
- * Requires the parent SVG to define `<defs>` with the following IDs:
- * - `st-cream-glow` — SVG filter used by levels 2 and 3
- * - `st-gold-glow` — SVG filter used by levels 4 and 5
- * - `st-mastered-core` — radialGradient used by level 5
- *
- * `<ConstellationCanvas>` is the canonical defs location.
- *
- * @example
- * <SkillNodeCircle id={1} name="APIs" cx={50} cy={50} xp={30} onClick={(id) => console.log(id)} />
- */
-interface SkillNodeCircleProps {
+import { NodePopover } from './NodePopover'
+
+/** A skill as the canvas draws it. */
+export interface CanvasNode {
   id: SkillNodeId
   name: SkillNodeName
-  cx: ViewboxCoordinate
-  cy: ViewboxCoordinate
-  xp: NodeXp
-  onClick?: (nodeId: SkillNodeId) => void
+  /** Center, 0 to 1 across the canvas. */
+  x: NodeCoordinate
+  /** Center, 0 to 1 down the canvas. */
+  y: NodeCoordinate
+  taskCount: number
 }
 
-export const SkillNodeCircle = function SkillNodeCircle({
-  id,
-  name,
-  cx,
-  cy,
-  xp,
-  onClick,
+interface SkillNodeCircleProps {
+  node: CanvasNode
+  /** Whether this skill's task list is showing. */
+  isOpen: boolean
+  onOpenChange: (open: boolean) => void
+  /** Tasks for the list; only the open skill needs them. */
+  assignedTasks: AssignedTask[]
+  onUnassign: (todoId: TodoId) => void
+}
+
+/**
+ * One skill: a circle that warms with its assigned tasks, its name, and its task list on click.
+ *
+ * {@link ConstellationCanvas} places it in percent, so it never needs the window size. The 44px
+ * button is also the drop target for a dragged task. The name sits on the page color because
+ * connecting lines pass behind it.
+ * @param node - The skill, its position and its task count.
+ * @param isOpen - Whether the task list is showing.
+ * @param onOpenChange - Opens or closes the task list.
+ * @param assignedTasks - Tasks for the list.
+ * @param onUnassign - Returns one task to the unassigned list.
+ * @example
+ * <SkillNodeCircle node={node} isOpen={false} onOpenChange={setOpen} assignedTasks={[]} onUnassign={unassign} />
+ */
+export function SkillNodeCircle({
+  node,
+  isOpen,
+  onOpenChange,
+  assignedTasks,
+  onUnassign,
 }: SkillNodeCircleProps) {
-  // dnd-kit ID namespace: node-* for SkillNode droppables, todo-* for Todo draggables.
-  // Prevents collisions because both tables use autoincrement integers.
-  const { ref, isDropTarget } = useDroppable({ id: `node-${id}` })
-  const { level, progress, next } = xpToLevel(xp)
-
-  const ariaLabel =
-    next === null
-      ? `${name}, Mastered`
-      : `${name}, ${LEVEL_LABEL[level]}, ${progress} of ${next} XP`
-
-  const baseRadius = 14
+  // Todo ids share this registry, so both kinds carry a prefix.
+  const { ref, isDropTarget } = useDroppable({ id: `node-${node.id}` })
 
   return (
-    <g
+    <div
       ref={ref}
-      className="st-node-group"
-      role="button"
-      aria-label={ariaLabel}
-      tabIndex={0}
-      onClick={() => onClick?.(id)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          onClick?.(id)
-        }
-      }}
-      style={{ cursor: 'pointer' }}
+      data-node-id={node.id}
+      className="absolute size-11 -translate-x-1/2 -translate-y-1/2"
+      style={{ left: `${node.x * 100}%`, top: `${node.y * 100}%` }}
     >
-      {/* SVG AAM canonical accessible-name source. See the role="img" comment
-           in ConstellationCanvas.tsx for the full SVG-AAM rationale. */}
-      <title>{ariaLabel}</title>
-      {/* Invisible 44x44 hit target */}
-      <rect x={cx - 22} y={cy - 22} width={44} height={44} fill="transparent" />
-
-      {match(level)
-        .with(0, () => (
-          // Dormant — dashed muted ring, ? text, no fill
-          <>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius}
-              fill="transparent"
-              stroke="var(--st-muted)"
-              strokeWidth={1.5}
-              strokeDasharray="3,3"
-            />
-
-            <text
-              x={cx}
-              y={cy + 4}
-              textAnchor="middle"
-              fill="var(--st-muted)"
-              fontSize={12}
-              style={{ userSelect: 'none' }}
-            >
-              ?
-            </text>
-          </>
-        ))
-        .with(1, () => (
-          <>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius}
-              fill="transparent"
-              stroke="var(--st-cream)"
-              strokeWidth={2}
-            />
-
-            <circle cx={cx} cy={cy} r={3} fill="var(--st-cream)" />
-          </>
-        ))
-        .with(2, () => (
-          <>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius}
-              fill="transparent"
-              stroke="var(--st-cream)"
-              strokeWidth={2}
-              filter="url(#st-cream-glow)"
-            />
-
-            <circle cx={cx} cy={cy} r={5} fill="var(--st-cream)" />
-          </>
-        ))
-        .with(3, () => (
-          <>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius + 4}
-              fill="transparent"
-              stroke="var(--st-cream)"
-              strokeWidth={1}
-              opacity={0.6}
-            />
-
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius}
-              fill="transparent"
-              stroke="var(--st-cream)"
-              strokeWidth={2}
-              filter="url(#st-cream-glow)"
-            />
-
-            <circle cx={cx} cy={cy} r={5} fill="var(--st-cream)" />
-          </>
-        ))
-        .with(4, () => (
-          <>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius + 4}
-              fill="transparent"
-              stroke="var(--st-gold)"
-              strokeWidth={1}
-              opacity={0.8}
-            />
-
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius}
-              fill="transparent"
-              stroke="var(--st-gold)"
-              strokeWidth={2.5}
-              filter="url(#st-gold-glow)"
-            />
-
-            <circle cx={cx} cy={cy} r={6} fill="var(--st-gold)" />
-          </>
-        ))
-        .with(5, () => (
-          <>
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius + 8}
-              fill="transparent"
-              stroke="var(--st-gold)"
-              strokeWidth={0.5}
-              className="st-mastered-ring"
-            />
-
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius + 4}
-              fill="transparent"
-              stroke="var(--st-gold)"
-              strokeWidth={1}
-              opacity={0.7}
-            />
-
-            <circle
-              cx={cx}
-              cy={cy}
-              r={baseRadius}
-              fill="url(#st-mastered-core)"
-              stroke="var(--st-gold)"
-              strokeWidth={2}
-              filter="url(#st-gold-glow)"
-            />
-
-            <text
-              x={cx}
-              y={cy + 4}
-              textAnchor="middle"
-              fill="var(--st-bg-deep)"
-              fontSize={12}
-              fontWeight="bold"
-              style={{ userSelect: 'none' }}
-            >
-              ★
-            </text>
-          </>
-        ))
-        .exhaustive()}
-
-      {/* Hover/selection halo */}
-      {isDropTarget && (
-        <circle
-          cx={cx}
-          cy={cy}
-          r={baseRadius + 10}
-          fill="transparent"
-          stroke="var(--st-arcane)"
-          strokeWidth={2}
-          strokeDasharray="4,3"
-          opacity={0.9}
-        />
-      )}
-    </g>
+      <NodePopover
+        open={isOpen}
+        onOpenChange={onOpenChange}
+        name={node.name}
+        assignedTasks={assignedTasks}
+        onUnassign={onUnassign}
+      >
+        <button
+          type="button"
+          aria-label={`${node.name}, ${describeAssignedCount(node.taskCount)}`}
+          className="group/node relative flex size-11 cursor-pointer items-center justify-center rounded-full outline-none"
+        >
+          <span
+            className={cn(
+              'border-foreground/60 size-7 rounded-full border-2 group-focus-visible/node:outline-2 group-focus-visible/node:outline-offset-2 group-focus-visible/node:outline-ring motion-safe:transition-transform motion-safe:group-hover/node:scale-110 contrast-more:border-foreground',
+              isDropTarget &&
+                'ring-primary/30 border-primary ring-4 motion-safe:scale-125',
+            )}
+            style={{ backgroundColor: getSkillWarmthColor(node.taskCount) }}
+          />
+          <span className="absolute left-1/2 top-9 w-max max-w-20 -translate-x-1/2 text-center text-xs leading-tight text-foreground">
+            {/* The background hugs each line, so a long name never covers its neighbor. */}
+            <span className="rounded-sm bg-background box-decoration-clone px-0.5">
+              {node.name}
+            </span>
+          </span>
+        </button>
+      </NodePopover>
+    </div>
   )
 }

@@ -29,7 +29,12 @@ export default function MainLayout({
         Skip to content
       </a>
       <AppSidebar />
-      <SidebarInset id={MAIN_CONTENT_ID} tabIndex={-1} className="outline-none">
+      {/* min-w-0: wide content, such as the Skill Tree canvas, scrolls inside instead of widening the page. */}
+      <SidebarInset
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className="min-w-0 outline-none"
+      >
         {children}
       </SidebarInset>
     </SidebarProvider>

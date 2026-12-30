@@ -2,10 +2,10 @@ import { expect, test } from 'vitest'
 
 import type { SkillNode } from '@/server/schemas/skillTree'
 
-import { buildActiveNodeDetails } from './buildActiveNodeDetails'
 import { buildSkillTreeCanvasData } from './buildSkillTreeCanvasData'
+import { listAssignedTasks } from './listAssignedTasks'
 
-test('unassigning a saved task preserves its text and historical XP before the pool refetches', () => {
+test('unassigning a saved task preserves its text and counts the deleted task before the pool refetches', () => {
   // Arrange
   const node: SkillNode = {
     id: 1,
@@ -45,12 +45,14 @@ test('unassigning a saved task preserves its text and historical XP before the p
   expect(display.poolTodos).toEqual([{ id: 20, text: 'Document the API' }])
   expect(display.activeTodoText).toBe('Document the API')
   expect(display.canvasNodes).toEqual([
-    { id: 1, name: 'APIs', x: 0.5, y: 0.25, xp: 1 },
+    { id: 1, name: 'APIs', x: 0.5, y: 0.25, taskCount: 1 },
   ])
   expect(display.hasAnyCompletedTodos).toBe(true)
 })
 
-test('a selected node popover includes optimistic tasks and orphaned completion receipts in its count', () => {
+// Value: protects=a skill's list and count agree, deleted source tasks included;
+// fails_when=saved titles are hidden or the newest is not first; no_claim=how source tasks get deleted.
+test('a skill lists a new assignment first, then saved titles newest first, deleted source tasks included', () => {
   // Arrange
   const node: SkillNode = {
     id: 1,
@@ -65,43 +67,57 @@ test('a selected node popover includes optimistic tasks and orphaned completion 
         id: 11,
         nodeId: 1,
         todoId: null,
-        todoText: 'Saved receipt',
+        todoText: 'Older, source deleted',
         createdAt: new Date('2026-09-01T00:00:00Z'),
+      },
+      {
+        id: 12,
+        nodeId: 1,
+        todoId: 21,
+        todoText: 'Newer, still linked',
+        createdAt: new Date('2026-09-02T00:00:00Z'),
+      },
+      {
+        id: 13,
+        nodeId: 1,
+        todoId: 22,
+        todoText: 'Just unassigned',
+        createdAt: new Date('2026-09-03T00:00:00Z'),
       },
     ],
   }
 
-  // Act
-  const details = buildActiveNodeDetails(
-    [node],
-    1,
-    { assignmentsByNode: { 1: [{ todoId: 20 }] }, unassignedTodoIds: [] },
+  // Act — 22 was removed and 20 added a moment ago; the saved tree knows neither.
+  const tasks = listAssignedTasks(
+    node,
+    {
+      assignmentsByNode: { 1: [{ todoId: 21 }, { todoId: 20 }] },
+      unassignedTodoIds: [22],
+    },
     new Map([[20, 'Document the API']]),
   )
 
   // Assert
-  expect(details.assignedTodosForPopover).toEqual([
-    { id: 20, text: 'Document the API' },
+  expect(tasks).toEqual([
+    { id: 'todo-20', removableTodoId: null, text: 'Document the API' },
+    { id: 'todo-21', removableTodoId: 21, text: 'Newer, still linked' },
+    {
+      id: 'assignment-11',
+      removableTodoId: null,
+      text: 'Older, source deleted',
+    },
   ])
-  expect(details.activePopoverNodeSummary).toEqual({
-    id: 1,
-    name: 'APIs',
-    xp: 2,
-  })
 })
 
-test('an unloaded tree has no selected-node details or completed-task display', () => {
+test('an unloaded tree has no completed-task display', () => {
   // Arrange
   const state = { assignmentsByNode: {}, unassignedTodoIds: [] }
 
   // Act
   const display = buildSkillTreeCanvasData(undefined, undefined, state, null)
-  const details = buildActiveNodeDetails([], null, state, new Map())
 
   // Assert
   expect(display.canvasNodes).toEqual([])
   expect(display.poolTodos).toEqual([])
   expect(display.hasAnyCompletedTodos).toBe(false)
-  expect(details.assignedTodosForPopover).toEqual([])
-  expect(details.activePopoverNodeSummary).toBeNull()
 })
