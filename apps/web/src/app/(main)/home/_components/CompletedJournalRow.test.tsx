@@ -13,7 +13,7 @@ const COMPLETED_ENTRY: DayDetailTask = {
   category: null,
 }
 
-test('shows completed journal titles without strikethrough while retaining their quieter tone', () => {
+test('shows completed journal titles at full text strength, without strikethrough or a muted tone', () => {
   // Arrange
   const entry = COMPLETED_ENTRY
 
@@ -24,7 +24,8 @@ test('shows completed journal titles without strikethrough while retaining their
   const title = screen.getByText('Ship the update')
   expect(title).toBeVisible()
   expect(title).not.toHaveClass('line-through')
-  expect(title).toHaveClass('text-muted-foreground')
+  expect(title).toHaveClass('text-foreground')
+  expect(title).not.toHaveClass('text-muted-foreground')
 })
 
 test('completed wins show the full parent path to distinguish same-named children', () => {

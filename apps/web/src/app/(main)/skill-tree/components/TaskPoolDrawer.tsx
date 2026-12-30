@@ -75,7 +75,9 @@ export const TaskPoolDrawer = function TaskPoolDrawer({
           </SheetTrigger>
         </div>
       )}
+      {/* Portaled to <body>, outside the page wrapper: the attribute brings the --st-* colors along. */}
       <SheetContent
+        data-skill-tree="true"
         side="bottom"
         className="border-t border-[var(--st-border-rune)] bg-[var(--st-bg-mid)] text-[var(--st-cream)]"
       >
@@ -85,7 +87,7 @@ export const TaskPoolDrawer = function TaskPoolDrawer({
           </SheetTitle>
         </SheetHeader>
         <div
-          className="mt-4 flex gap-3 overflow-x-auto pb-4"
+          className="flex gap-3 overflow-x-auto px-4 pb-4 pt-1"
           role="list"
           aria-label="Completed task pool"
         >

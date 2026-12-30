@@ -26,10 +26,11 @@ export const LogoutButton = function LogoutButton() {
 
   return (
     <DropdownMenuItem
+      variant="destructive"
       onClick={handleLogout}
-      className="cursor-pointer text-destructive focus:text-destructive"
+      className="cursor-pointer"
     >
-      <LogOut className="mr-2 h-4 w-4" />
+      <LogOut />
       <span>Log out</span>
     </DropdownMenuItem>
   )

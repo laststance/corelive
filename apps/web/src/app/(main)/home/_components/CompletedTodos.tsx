@@ -12,10 +12,8 @@ import {
   CardContent,
   CardDescription,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Separator } from '@/components/ui/separator'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
@@ -123,8 +121,10 @@ export function CompletedTodos(props: CompletedTodosProps) {
       fallback={
         <Card aria-busy="true">
           <CardHeader>
-            <CardTitle>Completion journal</CardTitle>
-            <CardDescription>Loading completed tasks…</CardDescription>
+            <h2 className="type-h3">Completion journal</h2>
+            <CardDescription className="type-small">
+              Loading completed tasks…
+            </CardDescription>
           </CardHeader>
         </Card>
       }
@@ -433,17 +433,16 @@ function CompletedTodosContent({
     .otherwise(() => (
       <div
         key={viewKey}
-        className="-mr-2 h-full space-y-4 overflow-y-auto pr-2"
+        className="-mr-2 h-full space-y-6 overflow-y-auto pr-2"
       >
-        {sortedDates.map((date, dateIndex) => {
+        {sortedDates.map((date) => {
           const entriesForDate = groupedEntries[date]
           return (
             <div key={`date-${date}`}>
-              {dateIndex > 0 ? <Separator className="mb-3" /> : null}
-              <h3 className="mb-3 text-sm font-medium text-muted-foreground">
+              <h3 className="border-b pb-2 text-sm font-medium text-muted-foreground">
                 {date}
               </h3>
-              <div className="space-y-3">
+              <div className="divide-y">
                 {entriesForDate?.map((entry) => (
                   <CompletedJournalRow
                     key={`${entry.source}-${entry.id}`}
@@ -502,26 +501,23 @@ function CompletedTodosContent({
       aria-busy={fetchStatus === 'fetching'}
     >
       <CardHeader className="shrink-0">
-        <CardTitle className="flex items-center justify-between gap-3">
-          <h2
-            id="completion-journal-heading"
-            className="flex items-center gap-2"
-          >
-            <CheckCircle2 className="size-5" aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h2 id="completion-journal-heading" className="type-h3">
             Completion journal
           </h2>
           {total !== undefined ? (
             <Badge
               variant="secondary"
-              className="flex items-center gap-1"
               aria-live="polite"
               aria-label={`${total} completed tasks in current view`}
             >
               {total} completed
             </Badge>
           ) : null}
-        </CardTitle>
-        <CardDescription>Your wins, newest first</CardDescription>
+        </div>
+        <CardDescription className="type-small">
+          Your wins, newest first
+        </CardDescription>
         <form
           role="search"
           aria-label="Completed tasks"
@@ -544,13 +540,17 @@ function CompletedTodosContent({
             placeholder="Search completed tasks"
             autoComplete="off"
             maxLength={COMPLETED_JOURNAL_SEARCH_MAX_LENGTH}
-            className="min-h-11"
+            className="pointer-coarse:min-h-11"
             value={draft.value}
             onChange={(event) =>
               setDraft({ search, value: event.target.value })
             }
           />
-          <Button type="submit" variant="outline" className="min-h-11">
+          <Button
+            type="submit"
+            variant="outline"
+            className="pointer-coarse:min-h-11"
+          >
             Search
           </Button>
         </form>

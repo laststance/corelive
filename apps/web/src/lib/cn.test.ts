@@ -75,4 +75,18 @@ describe('cn utility function', () => {
     const result = cn('text-lg', 'text-lg', 'font-bold', 'font-bold')
     expect(result).toBe('text-lg font-bold')
   })
+
+  test('keeps the DESIGN.md type tier when a component already sets a stock text size', () => {
+    // Arrange
+    const labelClasses = 'text-sm font-medium leading-none'
+    const descriptionClasses = 'text-sm text-muted-foreground'
+
+    // Act
+    const label = cn(labelClasses, 'settings-label')
+    const description = cn(descriptionClasses, 'type-small')
+
+    // Assert
+    expect(label).toBe('font-medium settings-label')
+    expect(description).toBe('text-muted-foreground type-small')
+  })
 })

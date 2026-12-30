@@ -203,6 +203,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
             <Input
               aria-label="Category name"
               placeholder="Category name"
+              className="pointer-coarse:min-h-11"
               value={newName}
               onChange={handleNewNameChange}
               onKeyDown={handleNewNameKeyDown}
@@ -221,7 +222,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
               >
                 <SelectTrigger
                   id="sidebar-category-parent"
-                  className="min-h-11"
+                  className="pointer-coarse:min-h-11 w-full"
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -243,7 +244,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
             ) : null}
 
             {/* An explicit color survives parent changes; untouched forms inherit their current parent. */}
-            <div className="flex flex-wrap gap-1">
+            <div className="grid grid-cols-6 gap-1">
               {CATEGORY_COLORS.map((color) => (
                 <button
                   key={color}
@@ -252,9 +253,9 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
                     setNewColor(color)
                     setColorTouched(true)
                   }}
-                  className={`flex size-11 items-center justify-center rounded-md ${
+                  className={`pointer-coarse:h-11 flex h-9 items-center justify-center rounded-md ${
                     effectiveColor === color
-                      ? 'ring-2 ring-ring ring-offset-2 ring-offset-background'
+                      ? 'ring-2 ring-inset ring-ring'
                       : 'hover:bg-accent'
                   }`}
                   aria-label={`Select ${color} color`}
@@ -262,15 +263,14 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
                 >
                   <span
                     aria-hidden
-                    className={`size-6 rounded-full ${getColorDotClass(color)}`}
+                    className={`size-5 rounded-full ${getColorDotClass(color)}`}
                   />
                 </button>
               ))}
             </div>
 
             <Button
-              size="sm"
-              className="w-full"
+              className="pointer-coarse:min-h-11 w-full"
               onClick={handleCreateCategory}
               disabled={
                 !newName.trim() ||
@@ -363,10 +363,15 @@ function CategorySidebarRow({
   params.set('category', String(category.id))
   const content = (
     <>
+      {/* The 16px slot matches the navigation icons, so every sidebar label starts at one edge. */}
       <span
         aria-hidden
-        className={`size-2 shrink-0 rounded-full ${getColorDotClass(category.color)}`}
-      />
+        className="flex size-4 shrink-0 items-center justify-center"
+      >
+        <span
+          className={`size-2 rounded-full ${getColorDotClass(category.color)}`}
+        />
+      </span>
       <span className="truncate">{category.name}</span>
     </>
   )
@@ -375,7 +380,6 @@ function CategorySidebarRow({
     <>
       <SidebarMenuButton
         asChild={isConfirmed}
-        className="min-h-11"
         isActive={isActive}
         aria-label={path}
         title={path}

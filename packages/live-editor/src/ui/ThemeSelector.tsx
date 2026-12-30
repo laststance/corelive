@@ -85,7 +85,7 @@ export const ThemeSelector = function ThemeSelector({
               type="single"
               value={mode}
               onValueChange={selectMode}
-              className="w-full flex-wrap justify-start gap-2"
+              className="min-h-11 w-full"
               aria-label="Theme mode"
               aria-describedby={showSystemHint ? systemHintId : undefined}
             >
@@ -97,10 +97,10 @@ export const ThemeSelector = function ThemeSelector({
                     value={modeChoice}
                     aria-label={label}
                     data-testid={`theme-mode-${modeChoice}`}
-                    className="min-h-11 gap-1.5"
+                    className="flex-1 gap-1.5"
                   >
                     <Icon className="size-4" />
-                    <span className="text-sm">{label}</span>
+                    {label}
                   </ToggleGroupItem>
                 )
               })}

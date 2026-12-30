@@ -10,7 +10,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useOptimistic, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { PageHeader } from '@/app/(main)/_components/PageHeader'
 import { skillTreeSensors } from '@/lib/dnd-kit-sensors'
 import { orpc } from '@/lib/orpc/client-query'
 
@@ -28,6 +28,10 @@ import {
 } from './lib/optimistic'
 import { useSkillTreeQueries } from './useSkillTreeQueries'
 import './styles.css'
+
+/** Page-specific header colors, shared by the empty and loaded views. */
+const HEADER_CLASS =
+  'border-[var(--st-border-rune)] bg-[var(--st-bg-deep)] text-[var(--st-gold)]'
 
 /**
  * The main client-side view for the Skill Tree page.
@@ -218,12 +222,7 @@ export const SkillTreeView = function SkillTreeView() {
   if (!hasAnyCompletedTodos) {
     return (
       <div data-skill-tree="true" className="flex h-full w-full flex-col">
-        <header className="window-drag-region flex h-16 shrink-0 items-center gap-2 border-b border-[var(--st-border-rune)] bg-[var(--st-bg-deep)] px-4 text-[var(--st-cream)]">
-          <SidebarTrigger className="no-drag -ml-1" />
-          <h2 className="text-lg font-medium text-[var(--st-gold)]">
-            Skill Tree
-          </h2>
-        </header>
+        <PageHeader title="Skill Tree" className={HEADER_CLASS} />
         <div className="st-canvas-bg flex flex-1 items-center justify-center">
           <div className="max-w-md space-y-3 text-center text-[var(--st-cream)]">
             <div className="text-5xl" aria-hidden="true">
@@ -248,12 +247,7 @@ export const SkillTreeView = function SkillTreeView() {
       onDragEnd={handleDragEnd}
     >
       <div data-skill-tree="true" className="flex h-full w-full flex-col">
-        <header className="window-drag-region flex h-16 shrink-0 items-center gap-2 border-b border-[var(--st-border-rune)] bg-[var(--st-bg-deep)] px-4 text-[var(--st-cream)]">
-          <SidebarTrigger className="no-drag -ml-1" />
-          <h2 className="text-lg font-medium text-[var(--st-gold)]">
-            Skill Tree
-          </h2>
-        </header>
+        <PageHeader title="Skill Tree" className={HEADER_CLASS} />
         <div className="relative flex-1 overflow-hidden">
           <ConstellationCanvas
             nodes={canvasNodes}

@@ -34,6 +34,7 @@ import {
   HEATMAP_FULL_DAY_MIN,
   HEATMAP_GOOD_DAY_MIN,
   HEATMAP_LEVEL_TOKENS,
+  getHeatmapIntensityFromCount,
 } from '@/lib/heatmap-intensity'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 import { DayDetailInputSchema } from '@/server/schemas/completed'
@@ -56,6 +57,12 @@ const HEATMAP_MAX_RECT_SIZE = 32
 
 /** Gap between heatmap cells. */
 const HEATMAP_SPACE = 2
+
+/** Radius of the month-peak ring as a share of the cell, so it scales with the card width. */
+const MONTH_PEAK_RADIUS_RATIO = 0.22
+
+/** Stroke of the month-peak ring in the cells and in the legend. */
+const MONTH_PEAK_STROKE_PX = 1.5
 
 /**
  * @uiw/react-heat-map upper-bound sentinel: a key larger than any realistic
@@ -125,7 +132,7 @@ const CategoryBreakdown = function CategoryBreakdown({
   return (
     <div className="space-y-1">
       <p className="text-xs font-medium">{formatDate(day.date)}</p>
-      <p className="border-t pt-1 text-xs text-muted-foreground">
+      <p className="border-primary-foreground/20 text-primary-foreground/80 border-t pt-1 text-xs">
         {day.count} thing{day.count !== 1 ? 's' : ''} done — good day
       </p>
     </div>
@@ -222,7 +229,7 @@ export const ContributionGraph = function ContributionGraph({
 
   const heatmapLayout = calculateHeatmapLayout(containerWidth, weekCount)
 
-  // Set of YYYY-MM-DD strings for each month's peak day. The ◎ overlay below
+  // Set of YYYY-MM-DD strings for each month's peak day. The ring overlay below
   // reads `monthlyMaxDates.has(dateKey)` on every rect render, so memoizing
   // the Set keeps that O(1) lookup stable across re-renders triggered by
   // hover/tooltip state.
@@ -239,7 +246,7 @@ export const ContributionGraph = function ContributionGraph({
   }
   const heatmapStyle = {
     color: 'var(--muted-foreground)',
-    fontSize: '10px',
+    fontSize: '12px',
   }
 
   const renderHeatmapRect = (
@@ -270,18 +277,21 @@ export const ContributionGraph = function ContributionGraph({
 
     // The peak mark is decorative; the rect keeps click and tooltip behavior.
     const monthlyPeakMark = isMonthlyPeak ? (
-      <text
-        x={Number(props.x) + Number(props.width) / 2}
-        y={Number(props.y) + Number(props.height) / 2}
-        textAnchor="middle"
-        dominantBaseline="central"
-        fontSize={Math.floor(heatmapLayout.rectSize * 0.5)}
-        fill="var(--primary-foreground)"
+      <circle
+        cx={Number(props.x) + Number(props.width) / 2}
+        cy={Number(props.y) + Number(props.height) / 2}
+        r={heatmapLayout.rectSize * MONTH_PEAK_RADIUS_RATIO}
+        fill="none"
+        // The hottest cell is the only one dark (light themes) or bright (dark themes) enough to need the page color.
+        stroke={
+          getHeatmapIntensityFromCount(dayData.count) === 4
+            ? 'var(--background)'
+            : 'var(--foreground)'
+        }
+        strokeWidth={MONTH_PEAK_STROKE_PX}
         aria-hidden
         style={{ pointerEvents: 'none' }}
-      >
-        ◎
-      </text>
+      />
     ) : null
 
     return (
@@ -320,7 +330,9 @@ export const ContributionGraph = function ContributionGraph({
               <Badge variant="secondary">{total} completed</Badge>
             ) : null}
           </div>
-          <CardDescription>Completions in the last 365 days</CardDescription>
+          <CardDescription className="type-small">
+            Completions in the last 365 days
+          </CardDescription>
         </CardHeader>
         {isLoading ? (
           <CardContent role="status" className="text-sm text-muted-foreground">
@@ -386,6 +398,8 @@ export const ContributionGraph = function ContributionGraph({
               <div dir="ltr" className="w-max min-w-full">
                 <TooltipProvider delayDuration={100}>
                   <HeatMap
+                    // The library centers weekday labels in a 28px gutter; this clears the first column.
+                    className="[&_.w-heatmap-week]:-translate-x-[3px]"
                     value={heatmapValues}
                     startDate={startDate}
                     endDate={endDate}
@@ -402,16 +416,32 @@ export const ContributionGraph = function ContributionGraph({
                 </TooltipProvider>
               </div>
             </div>
-            <div className="mt-2 flex items-center justify-end gap-1 text-xs">
-              <span className="mr-1 text-muted-foreground">Less</span>
-              {LEGEND_COLORS.map((color) => (
-                <span
-                  key={color}
-                  className="inline-block size-2.5 rounded-sm"
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-              <span className="ml-1 text-muted-foreground">More</span>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
+                  <circle
+                    cx={5}
+                    cy={5}
+                    r={4}
+                    fill="none"
+                    stroke="var(--foreground)"
+                    strokeWidth={MONTH_PEAK_STROKE_PX}
+                  />
+                </svg>
+                Best day of the month
+              </span>
+              <span className="flex items-center gap-1">
+                <span className="mr-1">Less</span>
+                {LEGEND_COLORS.map((color) => (
+                  <span
+                    key={color}
+                    // Square like the cells it explains.
+                    className="inline-block size-2.5 rounded-[2px]"
+                    style={{ backgroundColor: color }}
+                  />
+                ))}
+                <span className="ml-1">More</span>
+              </span>
             </div>
           </CardContent>
         ) : null}
