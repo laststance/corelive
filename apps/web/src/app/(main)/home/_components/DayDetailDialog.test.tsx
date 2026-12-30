@@ -235,7 +235,7 @@ test('a day with a single completion says one thing landed', () => {
 
   // Assert
   expect(screen.getByRole('heading', { name: 'started' })).toBeVisible()
-  expect(screen.getByText('one thing landed. that counts.')).toBeVisible()
+  expect(screen.getByText('One thing landed. That counts.')).toBeVisible()
 })
 
 test('a day with seven completions is shown as cathedral lit', () => {
@@ -373,4 +373,35 @@ test('moving to an uncached day clears the previous day and keeps focus on the n
   expect(screen.getByText('May 11, 2026')).toBeVisible()
   expect(screen.getByText('Win 1')).toBeVisible()
   expect(nextDay).toHaveFocus()
+})
+
+test('closing a day opened from the heatmap returns focus to its SVG cell', async () => {
+  // Arrange
+  const { rerender } = render(
+    <>
+      <svg>
+        <rect data-testid="cell" tabIndex={0} />
+      </svg>
+      <DayDetailDialog date={null} onOpenChange={vi.fn()} />
+    </>,
+    { wrapper: QueryWrapper },
+  )
+  const cell = screen.getByTestId('cell')
+  cell.focus()
+  const cellAndDialog = (date: string | null) => (
+    <>
+      <svg>
+        <rect data-testid="cell" tabIndex={0} />
+      </svg>
+      <DayDetailDialog date={date} onOpenChange={vi.fn()} />
+    </>
+  )
+  rerender(cellAndDialog('2026-05-11'))
+  expect(screen.getByRole('dialog')).toBeVisible()
+
+  // Act
+  rerender(cellAndDialog(null))
+
+  // Assert
+  await waitFor(() => expect(cell).toHaveFocus())
 })

@@ -145,6 +145,7 @@ const create = os
         'blue',
       parentId: input.parentId ?? null,
       recordCount: 0,
+      completionCount: 0,
       isDefault: false,
       userId: 1,
       _count: { todos: 0 },

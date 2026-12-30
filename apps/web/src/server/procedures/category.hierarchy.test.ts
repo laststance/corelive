@@ -371,10 +371,25 @@ describeIfDb(
       // Assert
       expect(
         categories.find((category) => category.id === work.id),
-      ).toMatchObject({ recordCount: 4, _count: { todos: 1 } })
+      ).toMatchObject({
+        recordCount: 4,
+        completionCount: 2,
+        _count: { todos: 1 },
+      })
       expect(
         categories.find((category) => category.id === corelive.id)?.recordCount,
       ).toBe(1)
+      // The number beside a category must equal what its journal link lists.
+      const journalPage = await call(
+        getJournal,
+        { limit: 20, offset: 0, categoryId: work.id },
+        options,
+      )
+      expect(journalPage.total).toBe(3)
+      const childCount = categories.find(
+        (category) => category.id === corelive.id,
+      )?.completionCount
+      expect(childCount).toBe(1)
     })
 
     test('promotes children when deleting a parent and transfers only direct records without changing legacy completion dates', async () => {
@@ -575,13 +590,18 @@ describeIfDb(
           () => undefined,
           (error: unknown) => error,
         )
-        await vi.waitFor(async () => {
-          const result = await db.$client.query<{ count: number }>(
-            'SELECT count(*)::int AS count FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
-            [holderPid],
-          )
-          expect(result.rows[0]?.count).toBe(1)
-        })
+        // The local database adds 100ms to every round trip (compose.yml), so reaching the lock
+        // takes longer than the default one-second wait.
+        await vi.waitFor(
+          async () => {
+            const result = await db.$client.query<{ count: number }>(
+              'SELECT count(*)::int AS count FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+              [holderPid],
+            )
+            expect(result.rows[0]?.count).toBe(1)
+          },
+          { timeout: 10_000 },
+        )
         // Act — the transfer's FK fails only after the root name was freed and children promoted.
         await holder.query('COMMIT')
         expect(await failed).toMatchObject({ code: 'INTERNAL_SERVER_ERROR' })

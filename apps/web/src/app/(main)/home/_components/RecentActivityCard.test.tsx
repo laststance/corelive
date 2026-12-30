@@ -45,8 +45,8 @@ test('changing the period updates the dates, totals, and category breakdown toge
     ],
   ])
   render(<RecentActivityCard dataByDate={data} throughDate="2026-10-01" />)
-  expect(screen.getByText('Sep 25, 2026')).toBeVisible()
-  expect(screen.getByText('Oct 1, 2026')).toBeVisible()
+  expect(screen.getByText('September 25, 2026')).toBeVisible()
+  expect(screen.getByText('October 1, 2026')).toBeVisible()
   expect(screen.getByText('7', { selector: 'dd' })).toBeVisible()
   expect(screen.getByText('1', { selector: 'dd' })).toBeVisible()
   expect(
@@ -63,7 +63,7 @@ test('changing the period updates the dates, totals, and category breakdown toge
   // Assert
   expect(screen.getByRole('radio', { name: '30 days' })).toBeChecked()
   expect(screen.getByRole('radio', { name: '7 days' })).not.toBeChecked()
-  expect(screen.getByText('Sep 2, 2026')).toBeVisible()
+  expect(screen.getByText('September 2, 2026')).toBeVisible()
   expect(screen.getByText('10', { selector: 'dd' })).toBeVisible()
   expect(screen.getByText('2', { selector: 'dd' })).toBeVisible()
   const breakdown = screen.getByRole('region', { name: 'Work breakdown' })
@@ -105,10 +105,10 @@ test('the native day selector adds the chosen date to the URL and preserves its 
   ])
   render(<RecentActivityCard dataByDate={data} throughDate="2026-10-01" />)
   expect(screen.getAllByRole('option')[0]).toHaveTextContent(
-    'Oct 1, 2026 · Rest day',
+    'October 1, 2026 · Rest day',
   )
   expect(
-    screen.getByRole('option', { name: 'Sep 30, 2026 · 2 completed' }),
+    screen.getByRole('option', { name: 'September 30, 2026 · 2 completed' }),
   ).toBeVisible()
 
   // Act
@@ -132,11 +132,11 @@ test('clicking a rest-day marker opens its date even when the day picker points 
     ['2026-09-30', { date: '2026-09-30', count: 2, categories: [] }],
   ])
   render(<RecentActivityCard dataByDate={data} throughDate="2026-10-01" />)
-  const marker = await screen.findByLabelText('Rest day, Sep 29, 2026')
+  const marker = await screen.findByLabelText('Rest day, September 29, 2026')
   expect(screen.getByRole('combobox', { name: 'Day to view' })).toHaveValue(
     '2026-10-01',
   )
-  expect(screen.queryByLabelText('Rest day, Sep 30, 2026')).toBeNull()
+  expect(screen.queryByLabelText('Rest day, September 30, 2026')).toBeNull()
 
   // Act
   fireEvent.click(marker)
@@ -165,10 +165,10 @@ test('adjacent rest days have separate tap targets in a narrow 30-day chart', as
 
   // Assert
   const first = (
-    await screen.findByLabelText('Rest day, Sep 2, 2026')
+    await screen.findByLabelText('Rest day, September 2, 2026')
   ).querySelector('rect')!
   const next = screen
-    .getByLabelText('Rest day, Sep 3, 2026')
+    .getByLabelText('Rest day, September 3, 2026')
     .querySelector('rect')!
   const firstWidth = Number(first.getAttribute('width'))
   const nextWidth = Number(next.getAttribute('width'))
@@ -183,12 +183,12 @@ test('adjacent rest days have separate tap targets in a narrow 30-day chart', as
 test('pressing the selected activity period again keeps that period on screen', () => {
   // Arrange
   render(<RecentActivityCard dataByDate={new Map()} throughDate="2026-10-01" />)
-  expect(screen.getByText('Sep 25, 2026')).toBeVisible()
+  expect(screen.getByText('September 25, 2026')).toBeVisible()
 
   // Act
   fireEvent.click(screen.getByRole('radio', { name: '7 days' }))
 
   // Assert
   expect(screen.getByRole('radio', { name: '7 days' })).toBeChecked()
-  expect(screen.getByText('Sep 25, 2026')).toBeVisible()
+  expect(screen.getByText('September 25, 2026')).toBeVisible()
 })

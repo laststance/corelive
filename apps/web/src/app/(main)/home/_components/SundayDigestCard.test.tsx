@@ -86,7 +86,7 @@ describe('SundayDigestCard', () => {
     // Assert
     expect(screen.getByLabelText('A quiet Sunday recap')).toBeVisible()
     expect(
-      screen.getByText('the room was quiet this week — that is fine too.'),
+      screen.getByText('The room was quiet this week — that is fine too.'),
     ).toBeVisible()
   })
 
@@ -110,7 +110,7 @@ describe('SundayDigestCard', () => {
 
     // Assert
     expect(
-      screen.getByText('the room was quiet this week — that is fine too.'),
+      screen.getByText('The room was quiet this week — that is fine too.'),
     ).toBeVisible()
   })
 
@@ -122,9 +122,11 @@ describe('SundayDigestCard', () => {
     render(<SundayDigestCard dataByDate={data} now={LOCAL_SUNDAY} />)
 
     // Assert
-    const brightestDay = screen.getByText('brightest day:', { exact: true })
+    const brightestDay = screen.getByText('Brightest day:', { exact: true })
     expect(brightestDay).toBeVisible()
-    expect(brightestDay).toHaveTextContent('brightest day: Wed, May 6 6 things')
+    expect(brightestDay).toHaveTextContent(
+      'Brightest day: Wednesday, May 6, 2026 6 things',
+    )
   })
 
   test('uses the singular "1 thing" for a one-item brightest day', () => {

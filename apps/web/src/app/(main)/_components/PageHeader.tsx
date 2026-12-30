@@ -30,7 +30,7 @@ export function PageHeader({
       )}
     >
       {/* 10px puts the 16px glyph inside the 28px button on the page's 16px gutter. */}
-      <SidebarTrigger className="no-drag absolute left-2.5" />
+      <SidebarTrigger className="no-drag pointer-coarse:after:absolute pointer-coarse:after:-inset-2 absolute left-2.5" />
       <div className={cn('w-full px-4', containerClassName)}>
         {/* 25px = card border + card padding: the title starts where card text starts. */}
         <h1 className="type-h2 pl-[25px] font-semibold">{title}</h1>

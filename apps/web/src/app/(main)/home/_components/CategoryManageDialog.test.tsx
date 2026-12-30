@@ -64,6 +64,7 @@ function buildCategory(
     userId: 1,
     parentId: null,
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
     createdAt: new Date('2026-09-07T00:00:00.000Z'),
     updatedAt: new Date('2026-09-07T00:00:00.000Z'),
@@ -135,12 +136,11 @@ describe('CategoryManageDialog create row', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Add' }))
 
-    // Assert — stored server-side, and blue because the dialog omits colour and
-    // CreateCategorySchema defaults it.
+    // Assert — stored server-side with the first color no main category uses.
     await waitFor(() => {
       expect(
         readCategories().find((category) => category.name === 'Reading'),
-      ).toMatchObject({ color: 'blue', isDefault: false })
+      ).toMatchObject({ color: 'green', isDefault: false })
     })
   })
 

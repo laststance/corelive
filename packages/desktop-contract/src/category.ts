@@ -54,10 +54,14 @@ export const CategorySchema = z.object({
 export type Category = z.infer<typeof CategorySchema>
 
 /**
- * Category with todo count, returned from the list endpoint.
+ * Category with its counts, returned from the list endpoint. The sidebar shows `completionCount`,
+ * the delete preview uses `recordCount`, and installed desktop versions still require `_count`.
  */
 const CategoryWithCountSchema = CategorySchema.extend({
+  /** Every record a deletion would move, including open todos and archived completions. */
   recordCount: z.number().int().min(0),
+  /** Completions the journal lists for this category alone, without its subcategories. */
+  completionCount: z.number().int().min(0),
   _count: z.object({
     todos: z.number().int().min(0),
   }),

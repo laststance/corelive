@@ -21,19 +21,16 @@ import {
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
 import { useKeyboardNav } from '@/hooks/useKeyboardNav'
 import { getColorDotClass } from '@/lib/category-colors'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { formatClockTime } from '@/lib/formatClockTime'
 import { getLocalTodayIsoDate } from '@/lib/getLocalTodayIsoDate'
-import {
-  getHeatmapIntensityFromCount,
-  HEATMAP_LEVEL_TOKENS,
-  type Intensity,
-} from '@/lib/heatmap-intensity'
 import { log } from '@/lib/logger'
 import { orpc } from '@/lib/orpc/client-query'
 import { getCompletionCategoryPath } from '@/lib/rollupCategoryTotals'
 import { cn } from '@/lib/utils'
 
 import { CategoryTotals } from './CategoryTotals'
+import { getDayState } from './getDayState'
 
 interface DayDetailDialogProps {
   date: string | null
@@ -50,96 +47,13 @@ interface DayDetailDialogProps {
   onNavigate?: (dayOffset: -1 | 1) => void
 }
 
-interface DayState {
-  intensity: Intensity
-  bandToken: string
-  name: string
-  voice: string
-  isCathedralLit: boolean
-}
-
-/**
- * Turns a day's completion count into the design-finalized state copy and the
- * heatmap palette token used by the dialog's level band. Intensity and its band
- * token come from heatmap-intensity.ts, so the dialog band and the
- * ContributionGraph cell for the same day always agree.
- * @param dayCount - Completed tasks on the clicked day
- * @returns A DayState describing band color, italic display name, voice line, and cathedral-lit flag.
- * @example
- * getDayState(0)  // => { intensity: 0, bandToken: "var(--hm-0)", name: "rest day", ... }
- * getDayState(22) // => { intensity: 4, bandToken: "var(--hm-4)", name: "cathedral lit", isCathedralLit: true, ... }
- */
-function getDayState(dayCount: number): DayState {
-  const intensity = getHeatmapIntensityFromCount(dayCount)
-  // Band color is purely intensity-indexed; the match below only varies the copy.
-  const bandToken = HEATMAP_LEVEL_TOKENS[intensity]
-  return match(intensity)
-    .with(0, () => ({
-      intensity: 0 as const,
-      bandToken,
-      name: 'rest day',
-      voice: 'rest days are days too. the cathedral keeps the light on.',
-      isCathedralLit: false,
-    }))
-    .with(1, () => ({
-      intensity: 1 as const,
-      bandToken,
-      name: 'started',
-      voice: 'one thing landed. that counts.',
-      isCathedralLit: false,
-    }))
-    .with(2, () => ({
-      intensity: 2 as const,
-      bandToken,
-      name: 'good day',
-      voice: 'a productive rhythm — solid showing.',
-      isCathedralLit: false,
-    }))
-    .with(3, () => ({
-      intensity: 3 as const,
-      bandToken,
-      name: 'full day',
-      voice: 'the day kept its rhythm — quietly full.',
-      isCathedralLit: false,
-    }))
-    .with(4, () => ({
-      intensity: 4 as const,
-      bandToken,
-      name: 'cathedral lit',
-      voice: "the day held everything. that's not a fluke.",
-      isCathedralLit: true,
-    }))
-    .exhaustive()
-}
-
-/**
- * Formats a YYYY-MM-DD date string to a long-form readable label.
- *
- * Parses + formats in UTC so the displayed date matches the bucket the
- * server, heatmap cell, URL `?date=` param, and `shiftIsoDate` all operate
- * on. Without `timeZone: 'UTC'` a user in (say) UTC-8 sees "March 31, 2026"
- * for `2026-04-01` because `new Date('2026-04-01...')` is UTC midnight and
- * `toLocaleDateString` defaults to local TZ — the subtitle drifts one day
- * back relative to every other surface.
- *
- * @param isoDate - YYYY-MM-DD date string
- * @returns Long-form date like "May 10, 2026"
- * @example
- * formatDate("2026-05-10") // => "May 10, 2026" (in any timezone)
- */
-function formatDate(isoDate: string): string {
-  const parsed = new Date(`${isoDate}T00:00:00.000Z`)
-  return parsed.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-}
+/** Day actions stay 32px; on touch screens an invisible area makes each one 44px without overlapping its neighbor. */
+const DAY_ACTION_CLASS =
+  'relative size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5'
 
 /**
  * Day-detail dialog opened from {@link ContributionGraph} or recent activity. Renders the day's
- * level band (paper → terracotta), italic state name, voice line, and a
+ * level band (paper → terracotta), state name, voice line, and a
  * compact list of the day's completed tasks. The cathedral-lit halo (soft
  * `--primary`-tinted box-shadow ring) only appears on full days (intensity 4); today
  * gets a pulse-dot "still going" footer when the count is non-zero.
@@ -157,7 +71,7 @@ export const DayDetailDialog = function DayDetailDialog({
 }: DayDetailDialogProps) {
   const isClerkQueryReady = useClerkQueryReady()
   const [isSaving, setIsSaving] = useState(false)
-  const previousFocusRef = useRef<HTMLElement | null>(null)
+  const previousFocusRef = useRef<HTMLElement | SVGElement | null>(null)
   const { data, isError, isFetching, isPaused, isPlaceholderData, refetch } =
     useQuery({
       ...orpc.completed.dayDetail.queryOptions({
@@ -243,8 +157,11 @@ export const DayDetailDialog = function DayDetailDialog({
         onOpenAutoFocus={() => {
           // The controlled day dialog can open from either chart or a direct URL.
           const previous = document.activeElement
+          // Heatmap cells are SVG elements, so both element types can take focus back.
           previousFocusRef.current =
-            previous instanceof HTMLElement && previous !== document.body
+            (previous instanceof HTMLElement ||
+              previous instanceof SVGElement) &&
+            previous !== document.body
               ? previous
               : null
         }}
@@ -268,7 +185,8 @@ export const DayDetailDialog = function DayDetailDialog({
         {date && (
           <>
             <DialogHeader>
-              <div className="flex items-center gap-3">
+              {/* A phone is too narrow for the title beside the day actions, so it starts below them. */}
+              <div className="flex items-center gap-3 pt-6 sm:pt-0">
                 <span
                   aria-hidden
                   className="size-9 rounded-md border border-border bg-muted"
@@ -276,19 +194,19 @@ export const DayDetailDialog = function DayDetailDialog({
                 />
 
                 <div className="flex flex-col items-start gap-0.5">
-                  <DialogTitle className="text-2xl italic text-foreground">
+                  <DialogTitle className="type-h2 font-semibold first-letter:uppercase">
                     {state?.name ?? 'Day details'}
                   </DialogTitle>
-                  <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
-                    {formatDate(date)}
+                  <p className="type-small text-muted-foreground">
+                    {formatCalendarDay(date)}
                   </p>
                 </div>
-                {/* `mr-8` clears the Dialog's absolute-positioned close X (right-4) so action buttons don't visually collide with it */}
-                <div className="ml-auto mr-8 flex items-center gap-1">
+                {/* Sits left of the Dialog's close X (top-4 right-4, 16px) on the same center line. */}
+                <div className="pointer-coarse:right-12 pointer-coarse:gap-3 absolute right-10 top-2 flex items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-8"
+                    className={DAY_ACTION_CLASS}
                     onClick={handleShare}
                     disabled={isSaving || !shareCard}
                     aria-label="Save as image"
@@ -300,7 +218,7 @@ export const DayDetailDialog = function DayDetailDialog({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-8"
+                        className={DAY_ACTION_CLASS}
                         onClick={handlePreviousDay}
                         aria-label="Previous day"
                       >
@@ -309,7 +227,7 @@ export const DayDetailDialog = function DayDetailDialog({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-8"
+                        className={DAY_ACTION_CLASS}
                         onClick={handleNextDay}
                         aria-label="Next day"
                       >
@@ -321,7 +239,7 @@ export const DayDetailDialog = function DayDetailDialog({
               </div>
               <DialogDescription
                 aria-live="polite"
-                className="pt-1 text-sm italic text-muted-foreground"
+                className="pt-1 text-sm text-muted-foreground"
               >
                 {description}
               </DialogDescription>
@@ -339,10 +257,10 @@ export const DayDetailDialog = function DayDetailDialog({
               </Button>
             )}
             {data?.count === 0 && (
-              <p className="text-sm italic text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 {isToday
-                  ? 'today is still open — there is no shape to it yet.'
-                  : 'no tasks landed on this day. rest is a choice, not a void.'}
+                  ? 'Today is still open — there is no shape to it yet.'
+                  : 'No tasks landed on this day. Rest is a choice, not a void.'}
               </p>
             )}
             {data && data.count > 0 && (
@@ -386,12 +304,15 @@ export const DayDetailDialog = function DayDetailDialog({
             )}
 
             {isToday && data && data.count > 0 && (
-              <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+              <p className="type-small flex items-center gap-2 text-muted-foreground">
                 <span
                   aria-hidden
                   className="inline-block size-1.5 rounded-full bg-primary motion-safe:animate-pulse"
                 />
-                still going · {formatClockTime(new Date())}
+                Still going ·{' '}
+                <span className="font-mono tabular-nums">
+                  {formatClockTime(new Date())}
+                </span>
               </p>
             )}
           </>

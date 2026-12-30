@@ -117,8 +117,9 @@ export const QueryClientProvider = function QueryClientProvider({
   const persistOptions = {
     persister,
     maxAge: PERSISTED_QUERY_MAX_AGE_MS,
-    // Reject v1 metadata before hydration without touching drafts or settings in other storage entries.
-    buster: 'orpc-v2',
+    // Reject older response shapes before hydration without touching other storage entries.
+    // Bumped when `category.list` gained `completionCount`, so no cached list lacks it.
+    buster: 'orpc-v2-completion-count',
   }
 
   return (

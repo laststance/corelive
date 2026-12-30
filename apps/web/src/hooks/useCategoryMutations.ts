@@ -119,6 +119,7 @@ export function useCategoryMutations() {
           'blue',
         parentId: newCategory.parentId ?? null,
         recordCount: 0,
+        completionCount: 0,
         isDefault: false,
         userId: 0,
         _count: { todos: 0 },
@@ -143,7 +144,12 @@ export function useCategoryMutations() {
               ...old,
               categories: old.categories.map((category) =>
                 category.id === context?.optimisticId
-                  ? { ...created, _count: { todos: 0 }, recordCount: 0 }
+                  ? {
+                      ...created,
+                      _count: { todos: 0 },
+                      recordCount: 0,
+                      completionCount: 0,
+                    }
                   : category,
               ),
             }

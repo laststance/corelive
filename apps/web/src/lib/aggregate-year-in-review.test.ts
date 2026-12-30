@@ -4,6 +4,7 @@ import type { HeatmapDay } from '@/hooks/useHeatmapData'
 
 import {
   aggregateYearInReview,
+  canReopenYearInReview,
   parseForceDate,
   shouldAutoOpenYir,
   YIR_MIN_ACTIVE_DAYS,
@@ -284,4 +285,45 @@ test('annual parent totals include only that year and preserve the overall seven
     { name: 'General', count: 1 },
   ])
   expect(review.topCategories[0]?.directCount).toBe(1)
+})
+
+describe('Year in review button', () => {
+  test('is offered in December even after a single active day', () => {
+    // Arrange
+    const activity = new Map<string, HeatmapDay>([
+      ['2026-03-02', { date: '2026-03-02', count: 1, categories: [] }],
+    ])
+
+    // Act
+    const isOffered = canReopenYearInReview(activity, '2026-12-30')
+
+    // Assert
+    expect(isOffered).toBe(true)
+  })
+
+  test('is absent outside December', () => {
+    // Arrange
+    const activity = new Map<string, HeatmapDay>([
+      ['2026-03-02', { date: '2026-03-02', count: 1, categories: [] }],
+    ])
+
+    // Act
+    const isOffered = canReopenYearInReview(activity, '2026-06-01')
+
+    // Assert
+    expect(isOffered).toBe(false)
+  })
+
+  test('is absent when only last year has completions', () => {
+    // Arrange
+    const activity = new Map<string, HeatmapDay>([
+      ['2025-12-31', { date: '2025-12-31', count: 4, categories: [] }],
+    ])
+
+    // Act
+    const isOffered = canReopenYearInReview(activity, '2026-12-01')
+
+    // Assert
+    expect(isOffered).toBe(false)
+  })
 })

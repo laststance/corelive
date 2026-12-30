@@ -40,6 +40,109 @@ describe('AppSidebar', () => {
     navigation.useSearchParams.mockReset()
   })
 
+  test('marks Journal instead of Dashboard once the journal passes the middle of the window', () => {
+    // Arrange
+    navigation.usePathname.mockReturnValue('/home')
+    navigation.useSearchParams.mockReturnValue(new URLSearchParams())
+    let journalTop = 2_000
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(0, journalTop, 800, 900),
+    )
+    render(
+      <SidebarProvider>
+        <AppSidebar />
+        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+      </SidebarProvider>,
+    )
+    const dashboard = screen.getByRole('link', { name: 'Dashboard' })
+    const journal = screen.getByRole('link', { name: 'Journal' })
+    expect(dashboard).toHaveAttribute('aria-current', 'page')
+    expect(journal).not.toHaveAttribute('aria-current')
+
+    // Act
+    journalTop = 24
+    vi.spyOn(window, 'scrollY', 'get').mockReturnValue(1_976)
+    fireEvent.scroll(window)
+
+    // Assert
+    expect(journal).toHaveAttribute('aria-current', 'location')
+    expect(dashboard).not.toHaveAttribute('aria-current')
+  })
+
+  test('keeps Dashboard marked at the top of a window tall enough to show the journal', () => {
+    // Arrange
+    navigation.usePathname.mockReturnValue('/home')
+    navigation.useSearchParams.mockReturnValue(new URLSearchParams())
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 100, 800, 900),
+    )
+
+    // Act
+    render(
+      <SidebarProvider>
+        <AppSidebar />
+        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+      </SidebarProvider>,
+    )
+
+    // Assert
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Journal' })).not.toHaveAttribute(
+      'aria-current',
+    )
+  })
+
+  test('pressing Journal again brings the journal back into view although the URL is the same', () => {
+    // Arrange
+    navigation.usePathname.mockReturnValue('/home')
+    navigation.useSearchParams.mockReturnValue(new URLSearchParams())
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockReturnValue()
+    render(
+      <SidebarProvider>
+        <AppSidebar />
+        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+      </SidebarProvider>,
+    )
+    const journal = screen.getByRole('link', { name: 'Journal' })
+
+    // Act
+    fireEvent.click(journal)
+    fireEvent.click(journal)
+
+    // Assert
+    expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    expect(
+      screen.getByRole('region', { name: 'Completion journal' }),
+    ).toHaveFocus()
+  })
+
+  test('marks Settings as the current page and keeps Dashboard unmarked there', () => {
+    // Arrange
+    navigation.usePathname.mockReturnValue('/settings')
+    navigation.useSearchParams.mockReturnValue(new URLSearchParams())
+
+    // Act
+    render(
+      <SidebarProvider>
+        <AppSidebar />
+      </SidebarProvider>,
+    )
+
+    // Assert
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute(
+      'aria-current',
+    )
+  })
+
   test('links to Dashboard, Journal, Skill Tree and Settings', () => {
     // Arrange
     render(

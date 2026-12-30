@@ -44,6 +44,7 @@ import {
   getCategoryPath,
 } from '@/lib/categoryHierarchy'
 import { orpc } from '@/lib/orpc/client-query'
+import { pickUnusedCategoryColor } from '@/lib/pickUnusedCategoryColor'
 import {
   CATEGORY_COLORS,
   CATEGORY_DELETE_NOT_FOUND_REASON,
@@ -90,7 +91,10 @@ function CategoryParentSelect({
       }
       disabled={disabled}
     >
-      <SelectTrigger aria-label="Parent category" className="min-h-11 w-full">
+      <SelectTrigger
+        aria-label="Parent category"
+        className="pointer-coarse:min-h-11 w-full"
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -129,14 +133,17 @@ function CategoryColorSelect({
         if (color) onChange(color)
       }}
     >
-      <SelectTrigger aria-label="Category color" className="min-h-11 w-full">
+      <SelectTrigger
+        aria-label="Category color"
+        className="pointer-coarse:min-h-11 w-full"
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
         {CATEGORY_COLORS.map((color) => (
           <SelectItem key={color} value={color}>
             <span
-              className={`size-3 rounded-full ${getColorDotClass(color)}`}
+              className={`size-2 rounded-full ${getColorDotClass(color)}`}
             />
             {color}
           </SelectItem>
@@ -208,12 +215,15 @@ function CategoryCreationForm({
   const [form, setForm] = useState({
     name: initialName,
     parentId: initialParentId,
-    color:
-      categories.find((category) => category.id === initialParentId)?.color ??
-      'blue',
-    colorTouched: false,
+    // Null until the visitor picks one; the suggestion then follows the parent and the list.
+    pickedColor: null as CategoryColor | null,
     error: '',
   })
+  const parentColor = categories.find(
+    (category) => category.id === form.parentId,
+  )?.color
+  const color =
+    form.pickedColor ?? parentColor ?? pickUnusedCategoryColor(categories)
   const error = createMutation.isPending
     ? ''
     : form.error ||
@@ -231,12 +241,26 @@ function CategoryCreationForm({
       const category = await createMutation.mutateAsync({
         name: form.name.trim(),
         parentId: form.parentId,
-        color: form.colorTouched ? form.color : undefined,
+        // A subcategory without a choice inherits on the server; a main category needs its suggestion sent.
+        color:
+          form.pickedColor === null && form.parentId !== null
+            ? undefined
+            : color,
       })
       // Server IDs alone can be used as writing destinations.
       if (category.id > 0) {
-        onCreated({ ...category, _count: { todos: 0 }, recordCount: 0 })
-        setForm((current) => ({ ...current, name: '', error: '' }))
+        onCreated({
+          ...category,
+          _count: { todos: 0 },
+          recordCount: 0,
+          completionCount: 0,
+        })
+        setForm((current) => ({
+          ...current,
+          name: '',
+          pickedColor: null,
+          error: '',
+        }))
       }
     } catch (failure) {
       setForm((current) => ({ ...current, error: categoryFormError(failure) }))
@@ -277,7 +301,7 @@ function CategoryCreationForm({
               error: '',
             }))
           }
-          className="min-h-11"
+          className="pointer-coarse:min-h-11"
         />
       </div>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -288,24 +312,16 @@ function CategoryCreationForm({
             value={form.parentId}
             disabled={createMutation.isPending}
             onChange={(parentId) =>
-              setForm((current) => ({
-                ...current,
-                parentId,
-                color: current.colorTouched
-                  ? current.color
-                  : (categories.find((category) => category.id === parentId)
-                      ?.color ?? 'blue'),
-                error: '',
-              }))
+              setForm((current) => ({ ...current, parentId, error: '' }))
             }
           />
         </div>
         <div className="space-y-1">
           <Label>Color</Label>
           <CategoryColorSelect
-            value={form.color}
-            onChange={(color) =>
-              setForm((current) => ({ ...current, color, colorTouched: true }))
+            value={color}
+            onChange={(pickedColor) =>
+              setForm((current) => ({ ...current, pickedColor }))
             }
           />
         </div>
@@ -320,7 +336,7 @@ function CategoryCreationForm({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11"
+            className="pointer-coarse:min-h-11"
             disabled={createMutation.isPending}
             onClick={onCancel}
           >
@@ -328,7 +344,7 @@ function CategoryCreationForm({
           </Button>
         )}
         <Button
-          className="min-h-11"
+          className="pointer-coarse:min-h-11"
           disabled={
             !form.name.trim() ||
             Boolean(categoryNameError(form.name, form.parentId, categories)) ||
@@ -620,7 +636,7 @@ function CategoryDeletion({
           <SelectTrigger
             id={destinationSelectId}
             aria-label="Move entries to"
-            className="min-h-11 w-full"
+            className="pointer-coarse:min-h-11 w-full"
           >
             <SelectValue />
           </SelectTrigger>
@@ -702,6 +718,8 @@ export function CategoryManageDialog({
     }
   }, [categories, state.editingId, state.deletingId])
 
+  const formId = state.createParentId ?? 'main'
+
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -715,24 +733,18 @@ export function CategoryManageDialog({
             )
               event.preventDefault()
           }}
-          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-md" // Keep the header visible and scroll the body within the viewport.
+          // Only the list scrolls; the header and the create form stay in view. A short window
+          // has no room for that, so there the whole dialog scrolls.
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-y-auto sm:max-w-md [@media(max-height:36rem)]:grid-rows-[auto_auto_auto]"
         >
           <DialogHeader>
-            <DialogTitle>Manage Categories</DialogTitle>
+            <DialogTitle>Manage categories</DialogTitle>
             <DialogDescription>
               Create main categories and subcategories, rename, recolor, move,
               or delete. Your entries stay.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 overflow-y-auto">
-            <CategoryCreationForm
-              key={state.createParentId ?? 'main'}
-              categories={categories}
-              initialParentId={state.createParentId}
-              onCreated={() =>
-                setState((current) => ({ ...current, createParentId: null }))
-              }
-            />
             {isPending && (
               <p role="status" className="text-sm text-muted-foreground">
                 Loading categories…
@@ -746,11 +758,11 @@ export function CategoryManageDialog({
                 </Button>
               </div>
             )}
-            <ul className="space-y-2">
+            <ul>
               {hierarchy.ordered.map((category) => (
                 <li
                   key={category.id}
-                  className={`rounded-md p-2 ${category.parentId ? 'ml-4 border-l' : ''}`}
+                  className={category.parentId ? 'pl-6' : undefined}
                 >
                   {state.editingId === category.id ? (
                     <CategoryEditor
@@ -763,7 +775,7 @@ export function CategoryManageDialog({
                   ) : (
                     <div className="flex items-center gap-2">
                       <span
-                        className={`size-3 shrink-0 rounded-full ${getColorDotClass(category.color)}`}
+                        className={`size-2 shrink-0 rounded-full ${getColorDotClass(category.color)}`}
                       />
                       <span className="min-w-0 flex-1 break-words text-sm">
                         {category.name}
@@ -775,10 +787,27 @@ export function CategoryManageDialog({
                       </span>
                       {category.id > 0 && (
                         <>
+                          {category.parentId === null && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="pointer-coarse:size-11 shrink-0"
+                              onClick={() =>
+                                setState((current) => ({
+                                  ...current,
+                                  createParentId: category.id,
+                                }))
+                              }
+                              aria-label={`Add subcategory to ${category.name}`}
+                              title={`Add subcategory to ${category.name}`}
+                            >
+                              <Plus className="size-4" />
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-11 shrink-0"
+                            className="pointer-coarse:size-11 shrink-0"
                             onClick={() =>
                               setState((current) => ({
                                 ...current,
@@ -789,11 +818,17 @@ export function CategoryManageDialog({
                           >
                             <Pencil className="size-4" />
                           </Button>
-                          {!category.isDefault && (
+                          {category.isDefault ? (
+                            // General cannot be deleted; the gap keeps the other icons in their columns.
+                            <span
+                              aria-hidden="true"
+                              className="pointer-coarse:size-11 size-9 shrink-0"
+                            />
+                          ) : (
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="size-11 shrink-0 text-destructive"
+                              className="pointer-coarse:size-11 shrink-0 text-destructive"
                               onClick={() =>
                                 setState((current) => ({
                                   ...current,
@@ -809,30 +844,26 @@ export function CategoryManageDialog({
                       )}
                     </div>
                   )}
-                  {category.id > 0 && category.parentId === null && (
-                    <Button
-                      variant="ghost"
-                      className="min-h-11 text-xs text-muted-foreground"
-                      onClick={() => {
-                        setState((current) => ({
-                          ...current,
-                          createParentId: category.id,
-                        }))
-                      }}
-                    >
-                      <Plus className="size-3" />
-                      Add subcategory to {category.name}
-                    </Button>
-                  )}
                 </li>
               ))}
             </ul>
             {!isPending && !isError && categories.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                No categories yet. Add your first one above.
+                No categories yet. Add your first one below.
               </p>
             )}
             {state.notice && <p role="status">{state.notice}</p>}
+          </div>
+          <div className="border-t pt-4">
+            <CategoryCreationForm
+              // A new parent starts a fresh form with its name field focused.
+              key={formId}
+              categories={categories}
+              initialParentId={state.createParentId}
+              onCreated={() =>
+                setState((current) => ({ ...current, createParentId: null }))
+              }
+            />
           </div>
         </DialogContent>
       </Dialog>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
-import { Plus, Settings } from 'lucide-react'
+import { Plus, Tags } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import {
@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react'
+import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -39,6 +40,7 @@ import {
   SidebarMenuSub,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { useMounted } from '@/hooks/use-mounted'
 import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import { useCategorySync } from '@/hooks/useCategorySync'
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
@@ -48,7 +50,10 @@ import {
 } from '@/hooks/useSelectedCategory'
 import { getColorDotClass } from '@/lib/category-colors'
 import { createCategoryHierarchy } from '@/lib/categoryHierarchy'
+import { isPlainLinkClick } from '@/lib/isPlainLinkClick'
 import { orpc } from '@/lib/orpc/client-query'
+import { pickUnusedCategoryColor } from '@/lib/pickUnusedCategoryColor'
+import { showJournal } from '@/lib/showJournal'
 import {
   CATEGORY_COLORS,
   type CategoryColor,
@@ -89,8 +94,8 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
   // Add Category popover state
   const [addOpen, setAddOpen] = useState(false)
   const [newName, setNewName] = useState('')
-  const [newColor, setNewColor] = useState<CategoryColor>('blue')
-  const [colorTouched, setColorTouched] = useState(false)
+  // Null until the visitor picks one; the suggestion then follows the parent and the list.
+  const [pickedColor, setPickedColor] = useState<CategoryColor | null>(null)
   const [newParentId, setNewParentId] = useState<number | null>(null)
 
   // Fetch categories with todo counts
@@ -98,7 +103,12 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
     ...orpc.category.list.queryOptions({}),
     enabled: isClerkQueryReady,
   })
-  const categories: CategoryWithCount[] = data?.categories ?? []
+  // The server HTML has no categories, but saved ones can already be here on the first client
+  // render. Waiting for mount keeps the two renders identical.
+  const isMounted = useMounted()
+  const categories: CategoryWithCount[] = isMounted
+    ? (data?.categories ?? [])
+    : []
   const hierarchy = createCategoryHierarchy(categories)
   const roots = hierarchy.ordered.filter(
     (category) => (category.parentId ?? null) === null,
@@ -110,9 +120,8 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
     (category) => category.id === newParentId,
   )
   const isParentAvailable = newParentId === null || selectedParent !== undefined
-  const effectiveColor = colorTouched
-    ? newColor
-    : (selectedParent?.color ?? 'blue')
+  const effectiveColor =
+    pickedColor ?? selectedParent?.color ?? pickUnusedCategoryColor(categories)
 
   // Keep the stored writing preference separate from the explicit journal filter.
   useAutoSelectDefaultCategory(
@@ -129,20 +138,12 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
     categoryId: number,
   ): void => {
     // Leave the current view alone when the link opens in another tab or window.
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey
-    )
-      return
+    if (!isPlainLinkClick(event)) return
 
     setSelectedCategoryId(categoryId)
-    if (isMobile) {
-      setOpenMobile(false)
-    }
+    // The open mobile menu traps focus, so it has to close before the journal can take it.
+    if (isMobile) flushSync(() => setOpenMobile(false))
+    if (pathname === '/home') showJournal()
   }
 
   /**
@@ -158,8 +159,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
       {
         onSuccess: () => {
           setNewName('')
-          setNewColor('blue')
-          setColorTouched(false)
+          setPickedColor(null)
           setNewParentId(null)
           setAddOpen(false)
         },
@@ -192,7 +192,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
       <Popover open={addOpen} onOpenChange={handleAddOpenChange}>
         <PopoverTrigger asChild>
           <SidebarGroupAction
-            className="text-sidebar-foreground/70 hover:text-sidebar-foreground"
+            className="text-sidebar-foreground/70 pointer-coarse:after:-inset-3 md:pointer-coarse:after:block hover:text-sidebar-foreground"
             aria-label="Add category"
           >
             <Plus />
@@ -249,10 +249,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
                 <button
                   key={color}
                   type="button"
-                  onClick={() => {
-                    setNewColor(color)
-                    setColorTouched(true)
-                  }}
+                  onClick={() => setPickedColor(color)}
                   className={`pointer-coarse:h-11 flex h-9 items-center justify-center rounded-md ${
                     effectiveColor === color
                       ? 'ring-2 ring-inset ring-ring'
@@ -298,6 +295,11 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
                   searchParams={searchParams}
                   onSelect={handleSelect}
                   path={hierarchy.paths.get(category.id) ?? category.name}
+                  // The journal includes subcategories, so the number has to as well.
+                  completionCount={children.reduce(
+                    (total, child) => total + child.completionCount,
+                    category.completionCount,
+                  )}
                 />
                 {children.length > 0 ? (
                   <SidebarMenuSub aria-label={`${category.name} subcategories`}>
@@ -309,6 +311,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
                           searchParams={searchParams}
                           onSelect={handleSelect}
                           path={hierarchy.paths.get(child.id) ?? child.name}
+                          completionCount={child.completionCount}
                         />
                       </SidebarMenuItem>
                     ))}
@@ -325,8 +328,8 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
                 className="text-sidebar-foreground/70"
                 onClick={onOpenManageAction}
               >
-                <Settings className="h-4 w-4" />
-                <span>Manage</span>
+                <Tags />
+                <span>Manage categories</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           )}
@@ -339,8 +342,9 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
 /**
  * Links an available category to its journal view at either level of the sidebar.
  * @param path - Full accessible name distinguishes same-named subcategories.
+ * @param completionCount - All-time completions the link opens, subcategories included.
  * @example
- * <CategorySidebarRow category={category} activeCategory="2" searchParams={searchParams} onSelect={handleSelect} path="Work / CoreLive" />
+ * <CategorySidebarRow category={category} activeCategory="2" searchParams={searchParams} onSelect={handleSelect} path="Work / CoreLive" completionCount={12} />
  */
 function CategorySidebarRow({
   category,
@@ -348,12 +352,14 @@ function CategorySidebarRow({
   searchParams,
   onSelect,
   path,
+  completionCount,
 }: {
   category: CategoryWithCount
   activeCategory: string | null
   searchParams: URLSearchParams
   onSelect: (event: MouseEvent<HTMLAnchorElement>, id: number) => void
   path: string
+  completionCount: number
 }) {
   const isConfirmed = category.id > 0
   const isActive = isConfirmed && activeCategory === String(category.id)
@@ -381,6 +387,8 @@ function CategorySidebarRow({
       <SidebarMenuButton
         asChild={isConfirmed}
         isActive={isActive}
+        // Keeps a long name from running under its number.
+        className={completionCount > 0 ? 'pr-12' : undefined}
         aria-label={path}
         title={path}
         disabled={isConfirmed ? undefined : true}
@@ -397,8 +405,11 @@ function CategorySidebarRow({
           content
         )}
       </SidebarMenuButton>
-      {category._count.todos > 0 ? (
-        <SidebarMenuBadge>{category._count.todos}</SidebarMenuBadge>
+      {completionCount > 0 ? (
+        <SidebarMenuBadge className="font-mono">
+          {completionCount}
+          <span className="sr-only"> completed</span>
+        </SidebarMenuBadge>
       ) : null}
     </>
   )

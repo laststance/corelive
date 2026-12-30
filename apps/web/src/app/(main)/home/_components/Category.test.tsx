@@ -29,6 +29,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 1,
+    completionCount: 1,
     _count: { todos: 0 },
   },
   {
@@ -41,6 +42,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 3,
+    completionCount: 3,
     _count: { todos: 0 },
   },
 ]
@@ -83,6 +85,44 @@ afterEach(() => {
   cleanup()
   window.history.replaceState(null, '', '/')
   vi.clearAllMocks()
+})
+
+test('a category shows every completion its journal link opens, subcategories included', () => {
+  // Arrange / Act — Work has 1 completion of its own and 3 in CoreLive.
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+
+  // Assert
+  expect(screen.getByText('4', { exact: false })).toHaveTextContent(
+    '4 completed',
+  )
+  expect(screen.getByText('3', { exact: false })).toHaveTextContent(
+    '3 completed',
+  )
+})
+
+test('choosing a category on Home brings the journal into view and focuses it', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+  const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+      <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+    </SidebarProvider>,
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'Work' }))
+
+  // Assert
+  expect(
+    screen.getByRole('region', { name: 'Completion journal' }),
+  ).toHaveFocus()
+  expect(scrollIntoView).toHaveBeenCalledTimes(1)
 })
 
 test('sidebar links from Skill Tree open the child journal and preserve its search', () => {
@@ -160,7 +200,7 @@ test('sidebar category creation does not submit Japanese input while composition
   expect(create).not.toHaveBeenCalled()
   fireEvent.keyDown(name, { key: 'Enter', keyCode: 13, isComposing: false })
   expect(create).toHaveBeenCalledWith(
-    { name: 'Design', color: 'blue', parentId: null },
+    { name: 'Design', color: 'green', parentId: null },
     expect.anything(),
   )
 })

@@ -225,6 +225,10 @@ Per-theme WCAG AA gates ride alongside (`fg/bg ≥ 7`, `muted-fg/card ≥ 4.5`, 
 - **Control height:** one height per row. 36px for content controls, 32px for sidebar rows, 44px for both on touch screens (`pointer-coarse:`). Set it in the shared component; do not add `min-h-11` to a single control
 - **Pick one of a few:** always `ToggleGroup` (muted tray, raised selected option)
 - **Lists inside a card:** hairlines between rows, never a bordered card per row
+- **Numbers:** a count standing alone is mono with tabular figures (sidebar, stat, breakdown); a count inside a phrase is sans ("560 all time"). Every total names its scope
+- **Dates:** long everywhere ("December 30, 2026", with the weekday first in journal headings), short ("Dec 30") only on the chart axis and the custom range button. Both come from `formatCalendarDay`
+- **Category dot:** 8px everywhere except the color choices in a picker
+- **Dialog text:** left-aligned at every width, like the content under it
 
 ## Motion
 
@@ -296,9 +300,11 @@ The product talks like a quiet companion, not a coach. Microcopy is one of the f
 
 GitHub: `8 contributions on May 9, 2026`
 Things 3: `8 completed`
-**corelive:** `8 things done — good day` (English) / `今日は 8 個 — お疲れさま` (Japanese)
+**corelive:** `2 things done — good day` (English) / `今日は 2 個 — お疲れさま` (Japanese)
 
-The praise is one short phrase appended to the count. Not saccharine, not corporate.
+The praise is one short phrase appended to the count. Not saccharine, not corporate. It is the day's own name (`started`, `good day`, `full day`, `cathedral lit`), taken from the same function as the day dialog, so one day never has two names.
+
+Tooltips keep lower case. Dialogs and cards use sentence case, no italics and no mono capitals.
 
 ### Empty states
 
@@ -365,6 +371,7 @@ The full color system maps onto the existing shadcn/ui tokens. Migration is per-
 | 2026-11-03 | The desktop app is account-optional (#216): the editor always opens on a device workspace, Settings is bundled, and sign-in only adds the web dashboard. Account is the last Settings section; conflicts and refusals live on one passive Sync details page, never in the editor; the first sign-in on a Mac asks **Connect this Mac** before anything is sent; status copy stays calm (`Saved on this Mac`, `Up to date · checked 5 minutes ago`, no red outside a failed save)           | #216 (DA2–DA8): a Mac that is only a notebook should feel complete without an account, and sync trouble must never read as writing in danger — the self-affirmation north star holds offline, signed out and mid-conflict                                                                                                                                                                                                                                                        |
 | 2026-12-30 | Dashboard visual consistency: the page title is 24px/600 and shares the card text's left edge; journal titles use `--foreground` and their check, category and time stay muted; daily bars use `--primary`; the month's best day is a drawn ring explained in the heatmap legend                                                                                                                                                                                                           | The titles of finished work were the quietest text on the page, and control heights, label edges and selected states differed from one control to the next, so the page read as unfinished                                                                                                                                                                                                                                                                                       |
 | 2026-12-30 | Heatmap bands move from 1–3 / 4–9 / 10–19 / 20+ to 1 / 2–3 / 4–6 / 7+ completions a day; the band names move with them, and the first band reads "one thing landed. that counts."                                                                                                                                                                                                                                                                                                          | At 559 completions a year the two warmest colors never appeared, so the legend promised colors nobody saw. Intensity stays a pure function of the count                                                                                                                                                                                                                                                                                                                          |
+| 2026-12-30 | Dashboard and Settings (#235): sidebar numbers count the completions their link opens; Settings lives inside the sidebar shell; the heatmap is one Tab stop with arrow keys; Journal and Dashboard are never current together; new categories start on an unused color; `--ring` stays stock shadcn                                                                                                                                                                                        | The old number counted open todos, which the web never shows, and the heatmap could not be used without a mouse. #213 locks the Default palette                                                                                                                                                                                                                                                                                                                                  |
 
 ## Implementation Migration Notes
 
@@ -372,4 +379,4 @@ This DESIGN.md describes the target system. Migration from current state (cold-n
 
 The Heatmap palette is defined by the `--hm-0…--hm-4` tokens. The stock **Default** family carries the warm ramp verbatim (content colour, not chrome) in its registry `tokens` (shadcn ships no heatmap). For the **Warm Cathedral** theme, edit them directly in `packages/live-editor/src/styles/base.css` (light and dark). For a **colored family**, change its `heatmapHues` seed in `packages/live-editor/src/themes/registry.ts` and run `pnpm theme:generate` (the generator rewrites `packages/live-editor/src/styles/generated.css`). Either way **no `ContributionGraph.tsx` change is required** — the component resolves the tokens through the `HEATMAP_LEVEL_TOKENS` source-of-truth.
 
-The heatmap tooltip uses “N things done — good day” for positive days and “rest day” for empty days. No streak badge is displayed. Server streak fields remain available to preserve the API contract.
+The heatmap tooltip uses “N things done — ” plus the day's name for positive days and “rest day” for empty days. No streak badge is displayed. Server streak fields remain available to preserve the API contract.

@@ -59,29 +59,3 @@ export function getRecentActivity({
     categories: rollupCategoryTotals(categoryCounts),
   }
 }
-
-const ACTIVITY_DATE_FORMATS = {
-  short: new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }),
-  full: new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }),
-}
-
-/**
- * Formats local day keys for the range, chart and date picker without shifting the bucket.
- * @example
- * formatActivityDate('2026-11-18', 'full') // => 'Nov 18, 2026'
- */
-export function formatActivityDate(
-  date: string,
-  format: keyof typeof ACTIVITY_DATE_FORMATS,
-): string {
-  return ACTIVITY_DATE_FORMATS[format].format(new Date(`${date}T00:00:00Z`))
-}

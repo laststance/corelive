@@ -142,6 +142,26 @@ export function shouldAutoOpenYir(
 }
 
 /**
+ * Decides whether the Activity card offers the "Year in review" button.
+ *
+ * Unlike the automatic opening, one active day is enough: the visitor asked for it.
+ * @param dataByDate - Heatmap days keyed by local date.
+ * @param todayIso - Today's local date.
+ * @returns True in December when the year has any completion.
+ * @example canReopenYearInReview(dataByDate, '2026-12-15') // => true
+ */
+export function canReopenYearInReview(
+  dataByDate: ReadonlyMap<string, HeatmapDay>,
+  todayIso: string,
+): boolean {
+  if (todayIso.slice(5, 7) !== '12') return false
+  const year = todayIso.slice(0, 4)
+  return [...dataByDate].some(
+    ([date, { count }]) => date.startsWith(year) && count > 0,
+  )
+}
+
+/**
  * Parses a `?force=YYYY-MM-DD` URL search param into a validated YYYY-MM-DD
  * local-day key. Returns `null` for missing, malformed, or non-calendar
  * values so the caller can fall back to `getLocalTodayIsoDate()` without

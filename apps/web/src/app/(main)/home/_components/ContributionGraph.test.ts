@@ -3,6 +3,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   calculateHeatmapLayout,
   getHeatmapWeekCount,
+  getNextHeatmapDay,
 } from './ContributionGraph'
 
 /**
@@ -108,4 +109,43 @@ test('a Sunday one local week later starts a second column even after a short da
 
   // Assert
   expect(columns).toBe(2)
+})
+
+describe('Activity heatmap keyboard movement', () => {
+  test.each([
+    ['ArrowUp', '2026-12-29'],
+    ['ArrowLeft', '2026-12-23'],
+    ['Home', '2025-12-28'],
+    ['End', '2026-12-30'],
+  ])('%s moves from the newest day to %s', (key, expectedDay) => {
+    // Act
+    const nextDay = getNextHeatmapDay(
+      key,
+      '2026-12-30',
+      '2025-12-28',
+      '2026-12-30',
+    )
+
+    // Assert
+    expect(nextDay).toBe(expectedDay)
+  })
+
+  test.each([
+    ['ArrowDown', '2026-12-30'],
+    ['ArrowRight', '2026-12-30'],
+    ['ArrowUp', '2025-12-28'],
+    ['ArrowLeft', '2025-12-31'],
+  ])('%s stays on %s instead of leaving the year', (key, day) => {
+    // Act
+    const nextDay = getNextHeatmapDay(key, day, '2025-12-28', '2026-12-30')
+
+    // Assert
+    expect(nextDay).toBe(day)
+  })
+
+  test('other keys leave focus alone so page shortcuts keep working', () => {
+    expect(
+      getNextHeatmapDay('PageDown', '2026-12-30', '2025-12-28', '2026-12-30'),
+    ).toBeNull()
+  })
 })

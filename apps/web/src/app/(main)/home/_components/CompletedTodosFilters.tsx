@@ -25,6 +25,7 @@ import { getColorDotClass } from '@/lib/category-colors'
 import { createCategoryHierarchy } from '@/lib/categoryHierarchy'
 import { DECIMAL_RADIX } from '@/lib/constants/completed'
 import { LOCAL_DAY_QUERY_ANCHOR_TIME } from '@/lib/constants/date'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { cn } from '@/lib/utils'
 import type { CompletedPeriod } from '@/lib/utils/resolveCompletedJournalDateRange'
 import type { CategoryWithCount } from '@/server/schemas/category'
@@ -187,7 +188,8 @@ export function CompletedTodosFilters({
                 key={periodOption}
                 type="button"
                 variant="ghost"
-                className="w-full justify-between px-2 font-normal"
+                size="sm"
+                className="pointer-coarse:min-h-11 w-full justify-between px-2 font-normal"
                 aria-pressed={period === periodOption}
                 onClick={() => {
                   if (periodOption === 'custom') {
@@ -253,19 +255,24 @@ export function CompletedTodosFilters({
           </SelectValue>
         </SelectTrigger>
         <SelectContent align="start">
-          <SelectItem value={ALL_CATEGORIES_VALUE}>All categories</SelectItem>
+          <SelectItem
+            value={ALL_CATEGORIES_VALUE}
+            className="pointer-coarse:min-h-11"
+          >
+            All categories
+          </SelectItem>
           {hierarchy.ordered.map((category) => (
             <SelectItem
               key={category.id}
               value={String(category.id)}
               className={cn(
-                'min-h-11',
+                'pointer-coarse:min-h-11',
                 (category.parentId ?? null) !== null && 'pl-6',
               )}
             >
               <span
                 aria-hidden="true"
-                className={`size-2.5 rounded-full ${getColorDotClass(category.color)}`}
+                className={`size-2 rounded-full ${getColorDotClass(category.color)}`}
               />
               {hierarchy.paths.get(category.id) ?? category.name}
             </SelectItem>
@@ -318,6 +325,6 @@ function getMorePeriodLabel(
     range?.from !== undefined &&
     range.to !== undefined
   )
-    return `${format(range.from, 'MMM d')} – ${format(range.to, 'MMM d')}`
+    return `${formatCalendarDay(format(range.from, 'yyyy-MM-dd'), 'short')} – ${formatCalendarDay(format(range.to, 'yyyy-MM-dd'), 'short')}`
   return isMoreSelected ? PERIOD_LABELS[period] : 'More'
 }

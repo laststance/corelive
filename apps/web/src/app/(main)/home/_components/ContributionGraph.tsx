@@ -29,6 +29,7 @@ import { buildDateSyncUrl } from '@/lib/buildDateSyncUrl'
 import { calcMonthlyMaxDates } from '@/lib/calcMonthlyMaxDates'
 import { HEATMAP_TOP_PAD_PX } from '@/lib/constants/heatmap'
 import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import {
   HEATMAP_CATHEDRAL_MIN,
   HEATMAP_FULL_DAY_MIN,
@@ -37,11 +38,11 @@ import {
   getHeatmapIntensityFromCount,
 } from '@/lib/heatmap-intensity'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
+import { cn } from '@/lib/utils'
 import { DayDetailInputSchema } from '@/server/schemas/completed'
 
 import { DayDetailDialog } from './DayDetailDialog'
-
-/** Milliseconds in a single day. */
+import { getDayState } from './getDayState'
 
 /** Number of days displayed in a week column. */
 const DAYS_IN_WEEK = 7
@@ -104,25 +105,49 @@ type HeatmapRectValue = HeatMapValue & {
   index: number
 }
 
-/**
- * Formats a YYYY/MM/DD or YYYY-MM-DD date string to a human-readable format.
- * @param dateStr - Date string
- * @returns Formatted date like "March 24, 2026"
- * @example
- * formatDate("2026/03/24") // => "March 24, 2026"
- */
-function formatDate(dateStr: string): string {
-  const normalized = dateStr.replace(/\//g, '-')
-  const date = new Date(normalized + 'T00:00:00')
-  return date.toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  })
+/** Days each arrow key moves: rows are weekdays, columns are weeks. */
+const ARROW_KEY_DAYS: Readonly<Record<string, number>> = {
+  ArrowUp: -1,
+  ArrowDown: 1,
+  ArrowLeft: -DAYS_IN_WEEK,
+  ArrowRight: DAYS_IN_WEEK,
 }
 
 /**
- * Tooltip content showing category breakdown for a specific day.
+ * Says how many tasks a day holds, for the tooltip and for screen readers.
+ * @example describeDayCount(1) // => '1 thing done'
+ */
+function describeDayCount(count: number): string {
+  return `${count} thing${count === 1 ? '' : 's'} done`
+}
+
+/**
+ * Finds the day the keyboard should move to inside the visible year.
+ * {@link ContributionGraph} calls it for arrow keys, Home and End.
+ * @param key - The pressed `KeyboardEvent.key`.
+ * @param day - The focused day.
+ * @param firstDay - Oldest day in the grid.
+ * @param lastDay - Newest day in the grid.
+ * @returns The next day, the same day at an edge, or null when the key does not move focus.
+ * @example getNextHeatmapDay('ArrowLeft', '2026-12-30', '2025-12-28', '2026-12-30') // => '2026-12-23'
+ */
+export function getNextHeatmapDay(
+  key: string,
+  day: string,
+  firstDay: string,
+  lastDay: string,
+): string | null {
+  if (key === 'Home') return firstDay
+  if (key === 'End') return lastDay
+  const dayOffset = ARROW_KEY_DAYS[key]
+  if (dayOffset === undefined) return null
+  const nextDay = shiftIsoDate(day, dayOffset)
+  // Stay put at the edges, so Left and Right never change the weekday row.
+  return nextDay < firstDay || nextDay > lastDay ? day : nextDay
+}
+
+/**
+ * Tooltip content naming one day and how full it was.
  */
 const CategoryBreakdown = function CategoryBreakdown({
   day,
@@ -131,9 +156,9 @@ const CategoryBreakdown = function CategoryBreakdown({
 }) {
   return (
     <div className="space-y-1">
-      <p className="text-xs font-medium">{formatDate(day.date)}</p>
+      <p className="text-xs font-medium">{formatCalendarDay(day.date)}</p>
       <p className="border-primary-foreground/20 text-primary-foreground/80 border-t pt-1 text-xs">
-        {day.count} thing{day.count !== 1 ? 's' : ''} done — good day
+        {describeDayCount(day.count)} — {getDayState(day.count).name}
       </p>
     </div>
   )
@@ -141,15 +166,20 @@ const CategoryBreakdown = function CategoryBreakdown({
 
 /**
  * Shows a full year of kept work with the active theme heatmap tokens.
- * Hover affirms completed work and names empty days as rest.
+ * Hover affirms completed work and names empty days as rest. The grid is one Tab stop: arrow keys
+ * move by day and week, and Enter opens the day.
  *
+ * @param activity - The shared annual heatmap query.
+ * @param headerAction - Optional control beside the title, such as the December "Year in review" button.
  * @example
- * <ContributionGraph activity={heatmap} />
+ * <ContributionGraph activity={heatmap} headerAction={<Button>Year in review</Button>} />
  */
 export const ContributionGraph = function ContributionGraph({
   activity,
+  headerAction,
 }: {
   activity: ReturnType<typeof useHeatmapData>
+  headerAction?: React.ReactNode
 }) {
   const {
     heatmapValues,
@@ -171,6 +201,9 @@ export const ContributionGraph = function ContributionGraph({
   const containerRef = useRef<HTMLDivElement>(null)
   const containerWidth = useObservedElementWidth(containerRef, showHeatmap)
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  const [focusedDay, setFocusedDay] = useState<string | null>(null)
+  // The narrow grid opens at the newest days, so older ones start hidden on the left.
+  const [isAtOldestDay, setIsAtOldestDay] = useState(false)
   // `?date=YYYY-MM-DD` deep-link (INBOUND): validated via the same Zod schema
   // the server uses for `getDayDetail`, so invalid input is rejected with the
   // identical contract. The dep `[dateParam]` keeps the effect a one-shot per
@@ -228,6 +261,21 @@ export const ContributionGraph = function ContributionGraph({
   const weekCount = getHeatmapWeekCount(startDate, endDate)
 
   const heatmapLayout = calculateHeatmapLayout(containerWidth, weekCount)
+  const hidesOlderDays =
+    containerWidth !== null &&
+    heatmapLayout.width > containerWidth &&
+    !isAtOldestDay
+
+  const lastDay = throughDate ?? today
+  const firstDay = shiftIsoDate(
+    lastDay,
+    -differenceInCalendarDays(endDate, startDate),
+  )
+  // A focused day can leave the grid when the year rolls forward at midnight.
+  const tabStopDay =
+    focusedDay !== null && focusedDay >= firstDay && focusedDay <= lastDay
+      ? focusedDay
+      : lastDay
 
   // Set of YYYY-MM-DD strings for each month's peak day. The ring overlay below
   // reads `monthlyMaxDates.has(dateKey)` on every rect render, so memoizing
@@ -244,6 +292,34 @@ export const ContributionGraph = function ContributionGraph({
       currentDate ? shiftIsoDate(currentDate, dayOffset) : currentDate,
     )
   }
+
+  const handleGridKeyDown = (
+    event: React.KeyboardEvent<HTMLDivElement>,
+  ): void => {
+    const day = getHeatmapDayFromEvent(event)
+    // Leave browser and system shortcuts alone.
+    if (!day || event.altKey || event.ctrlKey || event.metaKey) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      setSelectedDate(day)
+      return
+    }
+    const nextDay = getNextHeatmapDay(event.key, day, firstDay, lastDay)
+    if (nextDay === null) return
+    event.preventDefault()
+    const cell = event.currentTarget.querySelector<SVGRectElement>(
+      `[data-day="${nextDay}"]`,
+    )
+    cell?.focus({ preventScroll: true })
+    cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+
+  const handleGridScroll = (event: React.UIEvent<HTMLDivElement>): void => {
+    const { scrollLeft, scrollWidth, clientWidth } = event.currentTarget
+    // The container is right-to-left, so scrollLeft runs from 0 down to a negative number.
+    setIsAtOldestDay(scrollWidth - clientWidth + scrollLeft <= 1)
+  }
+
   const heatmapStyle = {
     color: 'var(--muted-foreground)',
     fontSize: '12px',
@@ -259,16 +335,24 @@ export const ContributionGraph = function ContributionGraph({
       if (dateKey) setSelectedDate(dateKey)
     }
     const isMonthlyPeak = monthlyMaxDates.has(dateKey)
+    // One Tab stop for the whole grid; arrow keys move it (handleGridKeyDown).
+    const cellProps: HeatmapRectProps & { 'data-day': string } = {
+      ...props,
+      'data-day': dateKey,
+      role: 'button',
+      tabIndex: dateKey === tabStopDay ? 0 : -1,
+      'aria-label': `${formatCalendarDay(dateKey)}, ${dayData?.count ? describeDayCount(dayData.count) : 'rest day'}`,
+      className:
+        'cursor-pointer outline-none focus-visible:stroke-foreground focus-visible:[stroke-width:2px]',
+      onClick: handleSelect,
+      onFocus: () => setFocusedDay(dateKey),
+    }
 
     if (!dayData || dayData.count === 0) {
       return (
         <Tooltip>
           <TooltipTrigger asChild>
-            <rect
-              {...props}
-              onClick={handleSelect}
-              style={{ ...props.style, cursor: 'pointer' }}
-            />
+            <rect {...cellProps} />
           </TooltipTrigger>
           <TooltipContent>rest day</TooltipContent>
         </Tooltip>
@@ -298,11 +382,7 @@ export const ContributionGraph = function ContributionGraph({
       <Tooltip>
         <TooltipTrigger asChild>
           <g>
-            <rect
-              {...props}
-              onClick={handleSelect}
-              style={{ ...props.style, cursor: 'pointer' }}
-            />
+            <rect {...cellProps} />
 
             {monthlyPeakMark}
           </g>
@@ -321,18 +401,22 @@ export const ContributionGraph = function ContributionGraph({
   return (
     <>
       <Card aria-busy={isLoading}>
-        <CardHeader>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h2 ref={activityHeadingRef} tabIndex={-1} className="type-h3">
-              Activity
-            </h2>
-            {hasData && (total > 0 || !isCurrentDay || isError || isPaused) ? (
-              <Badge variant="secondary">{total} completed</Badge>
-            ) : null}
+        <CardHeader className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h2 ref={activityHeadingRef} tabIndex={-1} className="type-h3">
+                Activity
+              </h2>
+              {hasData &&
+              (total > 0 || !isCurrentDay || isError || isPaused) ? (
+                <Badge variant="secondary">{total} completed</Badge>
+              ) : null}
+            </div>
+            <CardDescription className="type-small">
+              Completions in the last 365 days
+            </CardDescription>
           </div>
-          <CardDescription className="type-small">
-            Completions in the last 365 days
-          </CardDescription>
+          {headerAction}
         </CardHeader>
         {isLoading ? (
           <CardContent role="status" className="text-sm text-muted-foreground">
@@ -386,7 +470,7 @@ export const ContributionGraph = function ContributionGraph({
               target="_blank"
               rel="noopener noreferrer"
             >
-              Get Mac app
+              Get CoreLive for Mac
               <span className="sr-only"> (opens GitHub in a new tab)</span>
             </a>
           </CardContent>
@@ -394,7 +478,20 @@ export const ContributionGraph = function ContributionGraph({
         {showHeatmap ? (
           <CardContent>
             {/* Start at the newest days when a year's cells exceed the viewport. */}
-            <div ref={containerRef} dir="rtl" className="overflow-x-auto pb-1">
+            <div
+              ref={containerRef}
+              dir="rtl"
+              role="group"
+              aria-label="Activity by day. Use the arrow keys to move between days."
+              onKeyDown={handleGridKeyDown}
+              onScroll={handleGridScroll}
+              className={cn(
+                'overflow-x-auto pb-1',
+                // Shows that older days continue past the cut edge on a narrow screen.
+                hidesOlderDays &&
+                  '[mask-image:linear-gradient(to_right,transparent,black_2rem)]',
+              )}
+            >
               <div dir="ltr" className="w-max min-w-full">
                 <TooltipProvider delayDuration={100}>
                   <HeatMap
@@ -416,7 +513,11 @@ export const ContributionGraph = function ContributionGraph({
                 </TooltipProvider>
               </div>
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {/* As wide as the grid, so both end at the same edge. */}
+            <div
+              className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground"
+              style={{ maxWidth: heatmapLayout.width - HEATMAP_SPACE }}
+            >
               <span className="flex items-center gap-1.5">
                 <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
                   <circle
@@ -609,14 +710,25 @@ function clampNumber(value: number, min: number, max: number): number {
 }
 
 /**
+ * Reads which day a keyboard event came from; the grid handles keys for all of its cells.
+ * @returns The cell's YYYY-MM-DD key, or null when the event did not start on a cell.
+ * @example getHeatmapDayFromEvent(event) // => '2026-12-30'
+ */
+function getHeatmapDayFromEvent(event: React.KeyboardEvent): string | null {
+  return event.target instanceof SVGElement
+    ? (event.target.dataset.day ?? null)
+    : null
+}
+
+/**
  * Converts a heatmap rect's raw `data.date` (the library emits `YYYY/M/D` with
  * no zero-padding) into the canonical `YYYY-MM-DD` form used by the server
  * aggregation (`updatedAt.toISOString().split('T')[0]`) and by `dataByDate`.
  *
  * Without this, the click handler passed `2026-5-10` to `getDayDetail`, which
  * never matches the server's `2026-05-10` bucket — so the dialog returned
- * count=0 ("rest day") for cells the heatmap painted as L1+. Also unblocks
- * `formatDate`, which falls back to "INVALID DATE" when given non-padded ISO.
+ * count=0 ("rest day") for cells the heatmap painted as L1+. It also gives
+ * `formatCalendarDay` the zero-padded key it needs.
  *
  * @param rawDate - The `data.date` value from @uiw/react-heat-map (`YYYY/M/D`)
  * @returns A zero-padded `YYYY-MM-DD` string, or empty string when unparseable

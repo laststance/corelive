@@ -29,7 +29,7 @@ export function CategoryTotalChip({
       <span
         aria-hidden
         className={cn(
-          'inline-block size-1.5 shrink-0 rounded-full',
+          'inline-block size-2 shrink-0 rounded-full',
           getColorDotClass(category.color),
         )}
       />

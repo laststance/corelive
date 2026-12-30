@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
@@ -18,6 +19,14 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams('force=2026-12-31'),
 }))
 afterEach(cleanup)
+
+/** Owns the open state the way the Dashboard does. */
+function ReviewHost({ data }: { data: Map<string, HeatmapDay> }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <YearInReviewModal open={open} onOpenChange={setOpen} dataByDate={data} />
+  )
+}
 
 test('year review displays Work six and overall seven without ranking children as separate roots', async () => {
   // Arrange
@@ -43,7 +52,7 @@ test('year review displays Work six and overall seven without ranking children a
       },
     ],
   ])
-  render(<YearInReviewModal dataByDate={data} />)
+  render(<ReviewHost data={data} />)
   // Act
   fireEvent.click(
     await screen.findByRole('button', {
@@ -51,7 +60,7 @@ test('year review displays Work six and overall seven without ranking children a
     }),
   )
   // Assert
-  expect(screen.getByLabelText('7 completed')).toBeVisible()
+  expect(screen.getByLabelText('7 completed this year')).toBeVisible()
   expect(screen.getByLabelText('1 days shown up')).toBeVisible()
   expect(screen.queryByText(/streak/i)).not.toBeInTheDocument()
   const breakdown = screen.getByRole('region', { name: 'Work breakdown' })

@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { useMounted } from '@/hooks/use-mounted'
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 import { aggregateLastSevenDays } from '@/lib/aggregate-last-seven-days'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { log } from '@/lib/logger'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 
@@ -70,28 +71,6 @@ function pickBestDay(
     }
   }
   return best
-}
-
-/**
- * Formats a YYYY-MM-DD date as a short, locale-friendly label for display.
- * Pinned to `en-US` so CI runs on locales without Intl data still render
- * consistently. Uses `T00:00:00Z` so the formatted day matches the bucket
- * key exactly across TZs.
- *
- * @param isoDate - YYYY-MM-DD UTC date string
- * @returns
- * - Short "Fri, May 8" style label
- * @example
- * formatShortDay('2026-05-08') // => "Fri, May 8"
- */
-function formatShortDay(isoDate: string): string {
-  const parsed = new Date(`${isoDate}T00:00:00.000Z`)
-  return parsed.toLocaleDateString('en-US', {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  })
 }
 
 /**
@@ -229,12 +208,10 @@ export const SundayDigestCard = function SundayDigestCard({
       <CardContent className="space-y-3 p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
-            <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
-              a quiet sunday recap
-            </p>
-            <p className="text-base italic text-foreground">
+            <h2 className="type-h3">A quiet Sunday recap</h2>
+            <p className="type-body text-foreground">
               {weekStats.totalCompleted === 0
-                ? 'the room was quiet this week — that is fine too.'
+                ? 'The room was quiet this week — that is fine too.'
                 : `${weekStats.totalCompleted} things made it onto the wall.`}
             </p>
           </div>
@@ -251,9 +228,9 @@ export const SundayDigestCard = function SundayDigestCard({
 
         {bestDay ? (
           <p className="text-sm text-muted-foreground">
-            brightest day:{' '}
+            Brightest day:{' '}
             <span className="text-foreground">
-              {formatShortDay(bestDay.date)}
+              {formatCalendarDay(bestDay.date, 'longWithWeekday')}
             </span>{' '}
             <span className="font-mono tabular-nums">
               {bestDay.count} {bestDay.count === 1 ? 'thing' : 'things'}

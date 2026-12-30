@@ -2,7 +2,7 @@
 
 import { useUser } from '@clerk/nextjs'
 import { useSearchParams } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useEffectEvent, useRef } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -32,8 +32,7 @@ import { CategoryTotals } from './CategoryTotals'
  * auto-opened the Year-in-Review modal. The full key is
  * `${STORAGE_KEY_PREFIX}${clerkUserId}`. Once a user dismisses the modal
  * in any given year, the auto-open trigger stays suppressed until next
- * January — they can still re-open it manually if we surface a button
- * (out of PR-C scope).
+ * year. The "Year in review" button in the Activity card reopens it.
  *
  * Per-user namespacing mirrors the streak-notification key so two
  * accounts sharing one browser do not suppress each other's modal.
@@ -41,6 +40,10 @@ import { CategoryTotals } from './CategoryTotals'
 const STORAGE_KEY_PREFIX = 'corelive.yir-shown-year.'
 
 interface YearInReviewModalProps {
+  /** Whether the dialog is showing; {@link Dashboard} owns it so its button can reopen the review. */
+  open: boolean
+  /** Reports the yearly automatic opening and every close. */
+  onOpenChange: (open: boolean) => void
   /** Heatmap data from `useHeatmapData()`. */
   dataByDate: Map<string, HeatmapDay>
   /** Loading sentinel; the modal stays closed while data is hydrating. */
@@ -111,9 +114,11 @@ function writeStoredYear(storageKey: string, year: number): void {
  * percentile comparisons.
  *
  * @example
- * <YearInReviewModal dataByDate={heatmapByDate} isLoading={heatmapLoading} />
+ * <YearInReviewModal open={isOpen} onOpenChange={setIsOpen} dataByDate={heatmapByDate} />
  */
 export const YearInReviewModal = function YearInReviewModal({
+  open,
+  onOpenChange,
   dataByDate,
   isLoading,
   isRestoring,
@@ -129,7 +134,6 @@ export const YearInReviewModal = function YearInReviewModal({
   // refetch can't re-fire the open after the QA user clicked Close.
   const forcedToday = parseForceDate(forceParam)
 
-  const [open, setOpen] = useState(false)
   // Dedupe force-mode opens by `forceParam` value. Without this, every
   // `dataByDate` refetch (TanStack Query background revalidation) or
   // persister rehydration re-runs the effect with the same truthy
@@ -139,6 +143,9 @@ export const YearInReviewModal = function YearInReviewModal({
   // Date identity, so changing the URL to a new `?force=` value DOES
   // re-open (which is the desired QA flow).
   const lastShownForceParam = useRef<string | null>(null)
+
+  // Read the latest callback without letting its identity re-run the auto-open effect.
+  const openReview = useEffectEvent(() => onOpenChange(true))
 
   // Auto-open evaluation:
   // 1. Wait for the heatmap data + persister rehydration before reading.
@@ -172,28 +179,24 @@ export const YearInReviewModal = function YearInReviewModal({
       // doesn't re-fire `setOpen(true)` after the user closed it.
       if (lastShownForceParam.current === forceParam) return
       lastShownForceParam.current = forceParam
-      setOpen(true)
+      openReview()
       return
     }
 
     const storageKey = `${STORAGE_KEY_PREFIX}${userId}`
     if (!canShowAutomaticReview(todayIso, summary, storageKey)) return
 
-    setOpen(true)
+    openReview()
     writeStoredYear(storageKey, summary.year)
   }, [dataByDate, isLoading, isRestoring, userId, forcedToday, forceParam])
 
-  const handleOpenChange = (nextOpen: boolean): void => {
-    setOpen(nextOpen)
-  }
-
   const handleClose = (): void => {
-    setOpen(false)
+    onOpenChange(false)
   }
 
   if (!open) return null
 
-  // Recompute the summary at render time — `useEffect` decided to open;
+  // Recompute the summary at render time — the effect or the button decided to open;
   // here we just need the values to display. Recomputing is cheap (single
   // Map walk) and avoids carrying state in two places.
   const summary = aggregateYearInReview(
@@ -202,19 +205,21 @@ export const YearInReviewModal = function YearInReviewModal({
   )
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-2xl">A year of showing up.</DialogTitle>
-          <DialogDescription className="italic text-muted-foreground">
-            this is yours now — {summary.year} in quiet review.
+          <DialogTitle className="type-h2 font-semibold">
+            A year of showing up.
+          </DialogTitle>
+          <DialogDescription>
+            This is yours now — {summary.year} in quiet review.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="grid grid-cols-2 gap-3 text-center">
             <Stat
-              label="completed"
+              label="completed this year"
               value={summary.totalCompleted}
               isLoading={isLoading}
             />
@@ -228,9 +233,7 @@ export const YearInReviewModal = function YearInReviewModal({
 
           {summary.topCategories.length > 0 && (
             <div className="space-y-2">
-              <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
-                where the year went
-              </p>
+              <h3 className="text-sm font-medium">Where the year went</h3>
               <CategoryTotals
                 categories={summary.topCategories}
                 label="Top categories this year"
@@ -238,19 +241,14 @@ export const YearInReviewModal = function YearInReviewModal({
             </div>
           )}
 
-          <p className="text-sm italic text-muted-foreground">
-            the cathedral remembers. thank you for keeping the light on.
+          <p className="text-sm text-muted-foreground">
+            The cathedral remembers. Thank you for keeping the light on.
           </p>
         </div>
 
         <DialogFooter>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={handleClose}
-            className="italic"
-          >
-            close
+          <Button type="button" variant="ghost" onClick={handleClose}>
+            Close
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -259,11 +257,10 @@ export const YearInReviewModal = function YearInReviewModal({
 }
 
 /**
- * Single stat tile inside the modal. Mono tabular numbers + italic
- * caption so the number reads steady and the label reads warm.
+ * Single stat tile inside the modal: a mono tabular number over its label.
  *
  * @example
- * <Stat label="completed" value={412} isLoading={false} />
+ * <Stat label="completed this year" value={412} isLoading={false} />
  */
 const Stat = function Stat({
   label,
@@ -285,7 +282,9 @@ const Stat = function Stat({
       >
         {isLoading ? '—' : value}
       </p>
-      <p className="text-xs italic text-muted-foreground">{label}</p>
+      <p className="type-small text-muted-foreground first-letter:uppercase">
+        {label}
+      </p>
     </div>
   )
 }

@@ -6,13 +6,13 @@ import type * as React from 'react'
 /**
  * Settings Page
  *
- * The Dashboard settings page controls Appearance. CoreLive for Mac has its own
- * Settings window.
+ * The Dashboard settings page controls Appearance inside the shared sidebar shell.
+ * CoreLive for Mac has its own Settings window.
  *
- * @module app/settings/page
+ * @module app/(main)/settings/page
  */
+import { PageHeader } from '@/app/(main)/_components/PageHeader'
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
-import { SettingsBackButton } from '@/components/settings/SettingsBackButton'
 
 export const metadata: Metadata = {
   title: 'Settings',
@@ -26,12 +26,13 @@ export const metadata: Metadata = {
  */
 const SettingsPage = function SettingsPage(): React.ReactNode {
   return (
-    <div className="mx-auto h-full max-w-2xl">
-      <SettingsBackButton />
-      <div className="space-y-12 px-4 pb-12 pt-4 sm:px-6">
+    <>
+      <PageHeader title="Settings" />
+      {/* Same left edge as the page title: 16px gutter plus its 25px inset. */}
+      <div className="max-w-2xl space-y-12 py-6 pl-[41px] pr-4">
         <AppearanceSettings />
       </div>
-    </div>
+    </>
   )
 }
 
