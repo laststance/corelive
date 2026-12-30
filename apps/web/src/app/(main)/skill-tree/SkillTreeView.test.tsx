@@ -193,8 +193,9 @@ test('a failed request stops the rest, reports once and keeps the unassigned tas
   expect(toastError).toHaveBeenCalledExactlyOnceWith(
     "Couldn't assign task — try again",
   )
+  // The refused task returns to the list one render after the message.
   expect(
-    within(panel).getByRole('checkbox', { name: 'Write the changelog' }),
+    await within(panel).findByRole('checkbox', { name: 'Write the changelog' }),
   ).toBeChecked()
   expect(
     within(panel).getByRole('checkbox', { name: 'Fix flaky test' }),

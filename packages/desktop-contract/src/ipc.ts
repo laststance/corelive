@@ -241,6 +241,14 @@ export interface IPCChannels extends OfflineIPCChannels {
     request: boolean
     response: boolean
   }
+  'live-editor-window-get-hide-on-app-switch': {
+    request: void
+    response: boolean
+  }
+  'live-editor-window-set-hide-on-app-switch': {
+    request: boolean
+    response: boolean
+  }
   'live-editor-window-get-bounds': {
     request: void
     response: WindowBounds | null

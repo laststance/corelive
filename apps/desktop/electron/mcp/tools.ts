@@ -341,6 +341,11 @@ export const coreLiveTools = {
     false,
     z.strictObject(flag),
   ),
+  set_editor_hide_on_app_switch: tool(
+    'Set whether LiveEditor hides when the user switches to another app. The draft is saved first, and it returns when the user comes back.',
+    false,
+    z.strictObject(flag),
+  ),
   set_editor_on_all_spaces: tool(
     'Set whether LiveEditor appears on every macOS Space.',
     false,

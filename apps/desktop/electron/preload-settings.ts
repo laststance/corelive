@@ -126,6 +126,10 @@ export function createSettingsBridge(): SettingsWindowAPI {
         typedInvoke('live-editor-window-get-always-on-top'),
       setLiveEditorAlwaysOnTop: async (enabled) =>
         typedInvoke('live-editor-window-set-always-on-top', enabled),
+      getLiveEditorHideOnAppSwitch: async () =>
+        typedInvoke('live-editor-window-get-hide-on-app-switch'),
+      setLiveEditorHideOnAppSwitch: async (enabled) =>
+        typedInvoke('live-editor-window-set-hide-on-app-switch', enabled),
     },
     liveEditor: {
       show: async (): Promise<void> => typedInvoke('live-editor-window-show'),

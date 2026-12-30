@@ -184,6 +184,8 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       setVisibleOnAllWorkspaces: vi.fn(async () => true),
       getLiveEditorAlwaysOnTop: vi.fn(async () => false),
       setLiveEditorAlwaysOnTop: vi.fn(async () => true),
+      getLiveEditorHideOnAppSwitch: vi.fn(async () => false),
+      setLiveEditorHideOnAppSwitch: vi.fn(async () => true),
     },
     liveEditor: {
       show: vi.fn(async () => undefined),

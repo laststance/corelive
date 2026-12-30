@@ -130,6 +130,17 @@ describe('IPC contract', () => {
       expect(() => setAlwaysOnTop.parse([])).toThrow(ZodError)
     })
 
+    test('requires boolean for live-editor-window-set-hide-on-app-switch', () => {
+      // Arrange
+      const setHideOnAppSwitch =
+        IPC_ARG_SCHEMAS['live-editor-window-set-hide-on-app-switch']
+
+      // Act / Assert
+      expect(() => setHideOnAppSwitch.parse([true])).not.toThrow()
+      expect(() => setHideOnAppSwitch.parse(['true'])).toThrow(ZodError)
+      expect(() => setHideOnAppSwitch.parse([])).toThrow(ZodError)
+    })
+
     test('accepts optional second arg for oauth-cancel', () => {
       const oauthCancel = IPC_ARG_SCHEMAS['oauth-cancel']
       expect(() => oauthCancel.parse([])).not.toThrow()

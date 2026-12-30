@@ -56,6 +56,19 @@ export const LIVE_EDITOR_PIN_SETTING: PanelSettingConfig = {
 }
 
 /**
+ * Hides LiveEditor when the writer switches to another app (default OFF).
+ * {@link ElectronSettingsPage} shows it under the pin; an older preload without the methods hides the row.
+ */
+export const LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING: PanelSettingConfig = {
+  defaultValue: false,
+  get: async (api) => api.getLiveEditorHideOnAppSwitch(),
+  set: async (api, next) => api.setLiveEditorHideOnAppSwitch(next),
+  available: (api) =>
+    typeof api.getLiveEditorHideOnAppSwitch === 'function' &&
+    typeof api.setLiveEditorHideOnAppSwitch === 'function',
+}
+
+/**
  * Show-on-all-Spaces visibility for LiveEditor (default OFF), surfaced under the
  * Application section since it is app-wide chrome.
  */

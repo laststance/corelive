@@ -755,6 +755,7 @@ async function createWindow(background = false): Promise<void> {
       configManager,
       windowStateManager,
     )
+    windowManager.followAppSwitches(app)
 
     offlineEditor = createOfflineEditor(
       windowManager,
@@ -946,6 +947,19 @@ function setupIPCHandlers(): void {
     if (!windowManager) return false
     return windowManager.setLiveEditorAlwaysOnTop(enabled).enabled
   })
+
+  typedHandle('live-editor-window-get-hide-on-app-switch', () => {
+    if (!windowManager) return false
+    return windowManager.getLiveEditorHideOnAppSwitch()
+  })
+
+  typedHandle(
+    'live-editor-window-set-hide-on-app-switch',
+    (_event, enabled) => {
+      if (!windowManager) return false
+      return windowManager.saveLiveEditorHideOnAppSwitch(enabled)
+    },
+  )
 
   // ────────────────────────────────────────────────────────────────────────
   // LiveEditor Window IPC handlers

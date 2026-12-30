@@ -66,6 +66,8 @@ interface LiveEditorConfig {
   visibleOnAllWorkspaces: boolean
   /** Keep the LiveEditor panel pinned above other windows (default off). */
   alwaysOnTop: boolean
+  /** Hide the LiveEditor panel when another app becomes active (default off). */
+  hideOnAppSwitch: boolean
   /** Window opacity, clamped 0.30–1.00 to keep the window discoverable. */
   opacity: number
   /**
@@ -397,6 +399,8 @@ export class ConfigManager {
         visibleOnAllWorkspaces: false,
         // Default OFF: LiveEditor stays unpinned unless the user opts in.
         alwaysOnTop: false,
+        // Default OFF: LiveEditor stays on screen beside the app the writer works in.
+        hideOnAppSwitch: false,
         opacity: 0.95,
         shortcut: 'Alt+Space',
         notes: {},

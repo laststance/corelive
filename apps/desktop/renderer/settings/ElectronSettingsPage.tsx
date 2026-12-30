@@ -13,6 +13,7 @@ import { LiveEditorStatusSetting } from './LiveEditorStatusSetting'
 import { NativeSwitchRow } from './NativeSwitchRow'
 import { OfflineCategoryManagement } from './OfflineCategoryManagement'
 import {
+  LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING,
   LIVE_EDITOR_PIN_SETTING,
   PanelToggle,
   VISIBLE_ON_ALL_WORKSPACES_SETTING,
@@ -185,6 +186,11 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   setting={LIVE_EDITOR_PIN_SETTING}
                   label="Keep on top"
                   description="Pin LiveEditor above your other windows so it stays visible."
+                />
+                <PanelToggle
+                  setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
+                  label="Hide when switching apps"
+                  description="Put LiveEditor away when you click another app. It is back when you return, with your writing saved."
                 />
               </SettingsSection>
               <SettingsSection label="Appearance">

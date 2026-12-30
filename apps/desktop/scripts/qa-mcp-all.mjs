@@ -260,6 +260,7 @@ const EXPECTED_TOOLS = [
   'set_dock_icon_hidden',
   'set_editor_always_on_top',
   'set_editor_bounds',
+  'set_editor_hide_on_app_switch',
   'set_editor_on_all_spaces',
   'set_editor_opacity',
   'set_editor_shortcut',
@@ -293,8 +294,8 @@ try {
   const names = list.tools.map((tool) => tool.name).sort()
   check(
     'tools/list',
-    'advertises the 99-tool catalog',
-    names.length === 99,
+    'advertises the 100-tool catalog',
+    names.length === 100,
     `${names.length} tools`,
   )
   for (const expected of EXPECTED_TOOLS)
@@ -829,6 +830,22 @@ try {
     'rejects opacity below the minimum',
   )
   await ok(
+    'set_editor_hide_on_app_switch',
+    { enabled: true },
+    'enables hiding on an app switch',
+  )
+  check(
+    'read_settings',
+    'hiding on an app switch persisted',
+    (await ok('read_settings', {}, 're-reads hiding on an app switch'))
+      .hideOnAppSwitch === true,
+  )
+  await ok(
+    'set_editor_hide_on_app_switch',
+    { enabled: false },
+    'disables hiding on an app switch',
+  )
+  await ok(
     'set_editor_always_on_top',
     { enabled: true },
     'enables always on top',
@@ -1107,7 +1124,7 @@ try {
     check(name, 'was exercised', false, 'never called')
   process.stdout.write(
     `\nQA summary: ${report.checks.length - report.failures.length}/${report.checks.length} checks passed,` +
-      ` ${report.covered.size}/99 tools covered, profile ${profile}\n`,
+      ` ${report.covered.size}/100 tools covered, profile ${profile}\n`,
   )
   // The relaunched owner may still be flushing when the driver exits.
   if (!keepProfile)

@@ -149,6 +149,8 @@ export class WindowManager {
   /** A pending hide is cancelled by a subsequent show/toggle intent. */
   private hideRequest = 0
   private hidePending = false
+  /** True while LiveEditor is away only because the writer switched apps, so coming back shows it. */
+  private hiddenByAppSwitch = false
   private beforeEditorHide: () => Promise<boolean> = async () => true
   private onEditorShown: () => void = () => undefined
   private closingForQuit = false
@@ -319,6 +321,112 @@ export class WindowManager {
       this.configManager?.set('liveEditor.alwaysOnTop', enabled) ?? false
     const applied = this.applyAlwaysOnTop(this.liveEditorWindow, enabled)
     return { enabled, persisted, applied }
+  }
+
+  /**
+   * Reads whether LiveEditor goes away when another app becomes active (config-backed, default off).
+   * @returns true when {@link hideLiveEditorOnAppSwitch} may hide the panel.
+   * @example windowManager.getLiveEditorHideOnAppSwitch() // => false
+   */
+  getLiveEditorHideOnAppSwitch(): boolean {
+    return (
+      this.configManager?.get<boolean>('liveEditor.hideOnAppSwitch', false) ??
+      false
+    )
+  }
+
+  /**
+   * Persists whether LiveEditor goes away when another app becomes active.
+   * Settings and agents call it. The next app switch reads the value, so nothing has to be applied.
+   * @param enabled - true hides LiveEditor on an app switch; false leaves it on screen.
+   * @returns The requested value and whether it was persisted.
+   * @example windowManager.setLiveEditorHideOnAppSwitch(true)
+   */
+  setLiveEditorHideOnAppSwitch(enabled: boolean): {
+    enabled: boolean
+    persisted: boolean
+  } {
+    const persisted =
+      this.configManager?.set('liveEditor.hideOnAppSwitch', enabled) ?? false
+    return { enabled, persisted }
+  }
+
+  /**
+   * Saves the setting for the Settings switch, which shows an error only for a refused call.
+   * @param enabled - The switch's new position.
+   * @returns The saved value.
+   * @throws When the setting could not be written; it would otherwise look saved until a restart.
+   * @example windowManager.saveLiveEditorHideOnAppSwitch(true) // => true
+   */
+  saveLiveEditorHideOnAppSwitch(enabled: boolean): boolean {
+    if (!this.setLiveEditorHideOnAppSwitch(enabled).persisted)
+      throw new Error('Could not save the setting')
+    return enabled
+  }
+
+  /**
+   * Starts hiding and showing LiveEditor with app switches. `main.ts` calls it once at startup.
+   *
+   * `did-become-active` also fires for Command+Tab, unlike `activate`.
+   * @param app - Electron's app; both events exist on macOS only.
+   * @example windowManager.followAppSwitches(app)
+   */
+  followAppSwitches(app: Pick<Electron.App, 'on'>): void {
+    app.on('did-resign-active', () => {
+      void this.hideLiveEditorOnAppSwitch().catch((error: unknown) => {
+        log.error('Failed to hide LiveEditor on app switch:', error)
+      })
+    })
+    app.on('did-become-active', () => {
+      this.restoreLiveEditorAfterAppSwitch()
+    })
+  }
+
+  /**
+   * Hides LiveEditor after the writer switched to another app, when they asked for that in Settings.
+   *
+   * {@link followAppSwitches} calls it on the app's `did-resign-active` event. A window's `blur` would not do: it
+   * also fires when CoreLive's own Settings takes the keyboard. {@link hideLiveEditor} saves the
+   * draft first and leaves the panel visible when that fails.
+   * @returns True if this switch hid the panel.
+   * @example await windowManager.hideLiveEditorOnAppSwitch()
+   */
+  async hideLiveEditorOnAppSwitch(): Promise<boolean> {
+    const panel = this.liveEditorWindow
+    if (
+      this.closingForQuit ||
+      // It is already going away on purpose; taking over would bring it back on return.
+      this.hidePending ||
+      // An opening the writer just asked for must still arrive.
+      this.liveEditorRevealPending ||
+      !panel ||
+      panel.isDestroyed() ||
+      !panel.isVisible() ||
+      !this.getLiveEditorHideOnAppSwitch()
+    )
+      return false
+    const hiding = this.hideLiveEditor()
+    // Set while the save still runs: coming back at once then cancels the hide.
+    this.hiddenByAppSwitch = true
+    return hiding
+  }
+
+  /**
+   * Shows LiveEditor again when the writer comes back to CoreLive after a switch hid it.
+   *
+   * {@link followAppSwitches} calls it on the app's `did-become-active` event. Without it CoreLive would come to the front with no window. A LiveEditor that was put away on purpose
+   * stays away, and an open Settings or login window keeps the keyboard.
+   * @returns True if this return asked for LiveEditor to be shown.
+   * @example windowManager.restoreLiveEditorAfterAppSwitch()
+   */
+  restoreLiveEditorAfterAppSwitch(): boolean {
+    if (!this.hiddenByAppSwitch || this.closingForQuit) return false
+    const isOtherWindowOpen = [this.settingsWindow, this.loginWindow].some(
+      (window) => window && !window.isDestroyed() && window.isVisible(),
+    )
+    if (isOtherWindowOpen) return false
+    this.showLiveEditor()
+    return true
   }
 
   /**
@@ -913,6 +1021,7 @@ export class WindowManager {
   showLiveEditor(onShown?: () => void): void {
     this.hideRequest++
     this.hidePending = false
+    this.hiddenByAppSwitch = false
     const panel =
       !this.liveEditorWindow || this.liveEditorWindow.isDestroyed()
         ? this.createLiveEditorWindow()
@@ -1064,6 +1173,8 @@ export class WindowManager {
    * @example await windowManager.hideLiveEditor()
    */
   async hideLiveEditor(): Promise<boolean> {
+    // Someone put it away on purpose, so coming back must not show it again.
+    this.hiddenByAppSwitch = false
     const panel = this.liveEditorWindow
     if (!panel || panel.isDestroyed()) return true
     const request = ++this.hideRequest
