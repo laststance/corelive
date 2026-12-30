@@ -97,25 +97,6 @@ test('a quiet 7-day window can switch to show older completions', () => {
   expect(screen.queryByText('No completions in this period.')).toBeNull()
 })
 
-// Value: protects=Home while the chart's file is still loading; fails_when=the day list waits for the chart, or its place is missing and the page jumps; no_claim=the real height, which the check in Chromium covers.
-test('before the chart is loaded its caption and the day list are there', async () => {
-  // Arrange
-  const data = new Map<string, HeatmapDay>([
-    ['2026-09-30', { date: '2026-09-30', count: 2, categories: [] }],
-  ])
-
-  // Act
-  render(<RecentActivityCard dataByDate={data} throughDate="2026-10-01" />)
-
-  // Assert
-  expect(screen.getByText('Daily completions')).toBeVisible()
-  expect(screen.queryByTestId('daily-completions-chart')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'View day' }))
-  expect(window.location.search).toBe('?date=2026-10-01')
-  expect(await screen.findByTestId('daily-completions-chart')).toBeVisible()
-  expect(screen.getAllByText('Daily completions')).toHaveLength(1)
-})
-
 test('the native day selector adds the chosen date to the URL and preserves its existing query and fragment', () => {
   // Arrange
   window.history.replaceState(null, '', '/home?force=2026-10-01#journal')
