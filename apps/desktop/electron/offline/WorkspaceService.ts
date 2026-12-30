@@ -2057,10 +2057,12 @@ export class WorkspaceService {
     state: OfflineWorkspace,
     completion: OfflineCompletion,
   ): OfflineDraft {
-    return (
-      Object.values(state.drafts).find((draft) =>
-        draft.rows.some((row) => row.completionId === completion.id),
-      ) ?? this.draft(state, effectiveCategory(state, completion.categoryId))
+    const shownIn = Object.entries(state.drafts).find(([, draft]) =>
+      draft.rows.some((row) => row.completionId === completion.id),
+    )?.[0]
+    return this.draft(
+      state,
+      shownIn ?? effectiveCategory(state, completion.categoryId),
     )
   }
 

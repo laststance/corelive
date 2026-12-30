@@ -1002,12 +1002,14 @@ describe('offline writing and completion transactions', () => {
 
     // Act
     await record('Read about trees')
-    const otherText = record('Read about stones')
-    const otherCategory = record('Read about trees', category2)
 
     // Assert
-    await expect(otherText).rejects.toThrow('command-conflict')
-    await expect(otherCategory).rejects.toThrow('command-conflict')
+    await expect(record('Read about stones')).rejects.toThrow(
+      'command-conflict',
+    )
+    await expect(record('Read about trees', category2)).rejects.toThrow(
+      'command-conflict',
+    )
     expect((await file.read()).completions).toEqual(before)
   })
 

@@ -675,11 +675,19 @@ describe('A finished task can move to another category', () => {
     // Act
     await service.execute(move(categoryUuid(2)))
 
-    // Assert
-    expect((await file.read()).completions[id]).toEqual({
-      ...before,
+    // Assert — nothing but the category and the revision changed.
+    const moved = (await file.read()).completions[id]!
+    expect(moved).toMatchObject({
+      title: 'Send the invoice',
+      completedAt: Date.UTC(2026, 9, 24, 12),
+      timezone: 'Asia/Tokyo',
       categoryId: categoryUuid(2),
       revision: 2,
+    })
+    expect(moved).toEqual({
+      ...before,
+      categoryId: moved.categoryId,
+      revision: moved.revision,
     })
     const sent = await service.markSentBatch('account-a', 16)
     expect(sent.map(({ operation }) => operation)).toMatchObject([
@@ -797,6 +805,40 @@ describe('A finished task can move to another category', () => {
     },
   )
 
+  test('clearing the visible line of a moved task keeps the room of a note that is longer than usual', async () => {
+    // Arrange — a note from before the limit, without a stored allowance.
+    const { file, service } = await createFixture((workspace) => {
+      const lineId = randomUUID()
+      workspace.completions[id] = completion({
+        id,
+        title: 'Send the invoice',
+        rawText: 'Send the invoice',
+        lineId,
+        cleared: false,
+      })
+      workspace.drafts[categoryUuid(1)] = {
+        revision: 1,
+        rows: [
+          { id: randomUUID(), text: 'x'.repeat(60_000) },
+          { id: lineId, text: '- [x] Send the invoice', completionId: id },
+        ],
+      }
+    })
+    await service.execute(move(categoryUuid(2)))
+
+    // Act
+    await service.execute({
+      type: 'clear',
+      commandId: randomUUID(),
+      completionId: id,
+    })
+
+    // Assert — 60,000 characters, a line break and the finished line.
+    const note = (await file.read()).drafts[categoryUuid(1)]!
+    expect(note.rows).toHaveLength(1)
+    expect(note.inputLimit).toBe(60_023)
+  })
+
   test('an undone task, an unknown task and a category that is gone are refused', async () => {
     // Arrange
     const { service } = await createFixture((workspace) => {
@@ -807,17 +849,18 @@ describe('A finished task can move to another category', () => {
       })
     })
 
-    // Act
-    const undone = service.execute(move(categoryUuid(2)))
-    const unknown = service.execute({
-      ...move(categoryUuid(2)),
-      completionId: '00000000-0000-4000-8000-00000000c0ff',
-    })
-    const gone = service.execute(move('00000000-0000-4000-8000-00000000c0fe'))
-
-    // Assert
-    await expect(undone).rejects.toThrow('record-unavailable')
-    await expect(unknown).rejects.toThrow('record-unavailable')
-    await expect(gone).rejects.toThrow('category-unavailable')
+    // Act / Assert — one after another, so every refusal is awaited when it comes.
+    await expect(service.execute(move(categoryUuid(2)))).rejects.toThrow(
+      'record-unavailable',
+    )
+    await expect(
+      service.execute({
+        ...move(categoryUuid(2)),
+        completionId: '00000000-0000-4000-8000-00000000c0ff',
+      }),
+    ).rejects.toThrow('record-unavailable')
+    await expect(
+      service.execute(move('00000000-0000-4000-8000-00000000c0fe')),
+    ).rejects.toThrow('category-unavailable')
   })
 })
