@@ -6,7 +6,15 @@
  *
  * @module chromeExtension
  */
-import { access, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import {
+  access,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { z } from 'zod'
@@ -65,7 +73,24 @@ export function createChromeExtension({
       type: 'stdio',
       allowed_origins: [CHROME_EXTENSION_ORIGIN],
     }
-    await writeFile(file, `${JSON.stringify(host, null, 2)}\n`)
+    // Chrome may read at any moment, so it finds the old file or the new one, never half of one.
+    const draft = `${file}.${randomUUID()}.tmp`
+    try {
+      await writeFile(draft, `${JSON.stringify(host, null, 2)}\n`)
+      await rename(draft, file)
+    } finally {
+      await rm(draft, { force: true })
+    }
+  }
+
+  let last: Promise<unknown> = Promise.resolve()
+  /** Runs changes one after another, so a repair at startup cannot bring back what was just turned off. */
+  const inOrder = async <Result>(
+    change: () => Promise<Result>,
+  ): Promise<Result> => {
+    const next = last.then(change)
+    last = next.catch(() => undefined)
+    return next
   }
 
   return {
@@ -77,7 +102,9 @@ export function createChromeExtension({
     set: async (enabled: boolean): Promise<boolean> => {
       if (!isPackaged) return false
       try {
-        await (enabled ? write() : rm(file, { force: true }))
+        await inOrder(async () =>
+          enabled ? write() : rm(file, { force: true }),
+        )
         return true
       } catch (error) {
         log.error('Could not change the connection with Chrome:', error)
@@ -86,15 +113,17 @@ export function createChromeExtension({
     },
     repair: async (): Promise<void> => {
       if (!isPackaged) return
-      const saved = await readFile(file, 'utf8').catch(() => null)
-      // Turned off, so there is nothing to repair.
-      if (saved === null) return
-      try {
-        if (HostFileSchema.parse(JSON.parse(saved)).path === helper) return
-      } catch {
-        // An unreadable file is written again like one with an old path.
-      }
-      await write().catch((error: unknown) =>
+      await inOrder(async () => {
+        const saved = await readFile(file, 'utf8').catch(() => null)
+        // Turned off, so there is nothing to repair.
+        if (saved === null) return
+        try {
+          if (HostFileSchema.parse(JSON.parse(saved)).path === helper) return
+        } catch {
+          // An unreadable file is written again like one with an old path.
+        }
+        await write()
+      }).catch((error: unknown) =>
         log.error('Could not repair the connection with Chrome:', error),
       )
     },

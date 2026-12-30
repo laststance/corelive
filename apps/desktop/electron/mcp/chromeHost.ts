@@ -24,7 +24,13 @@ const RequestSchema = z.discriminatedUnion('type', [
     type: z.literal('add'),
     requestId: z.uuid(),
     categoryId: z.uuid(),
-    title: z.string().trim().min(1).max(255),
+    // The same rule as the tool's own title, so a wrong one is refused with an answer.
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(255)
+      .regex(/^[^\r\n\0]+$/),
   }),
 ])
 

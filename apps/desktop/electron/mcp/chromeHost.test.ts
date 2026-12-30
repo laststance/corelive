@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { beforeAll, expect, test, vi } from 'vitest'
@@ -126,6 +126,7 @@ test.each([
   '{"type":"add","requestId":"1","categoryId":"2","title":"x"}',
   '{"type":"categories","more":true}',
   '{"type":"add","requestId":"00000000-0000-4000-8000-0000000000aa","categoryId":"00000000-0000-4000-8000-000000000001","title":" "}',
+  String.raw`{"type":"add","requestId":"00000000-0000-4000-8000-0000000000aa","categoryId":"00000000-0000-4000-8000-000000000001","title":"a\nb"}`,
 ])('%s is refused before the app is asked', async (message) => {
   // Arrange
   const app = fakeApp()
@@ -207,12 +208,11 @@ test('the allowed extension is the one that the build makes', () => {
 const helper = join(desktop, 'dist-electron/mcp-runtime/chrome.cjs')
 
 beforeAll(() => {
-  // CI builds it before the tests; a fresh checkout builds it here.
-  if (!existsSync(helper))
-    execFileSync(process.execPath, ['scripts/build-mcp.mjs'], {
-      cwd: desktop,
-      timeout: 55_000,
-    })
+  // Always built here, so the test never runs a helper from an older source.
+  execFileSync(process.execPath, ['scripts/build-mcp.mjs'], {
+    cwd: desktop,
+    timeout: 55_000,
+  })
 }, 60_000)
 
 // Value: protects=the bundled helper's output; fails_when=another extension gets an answer, or anything but one framed answer is written; no_claim=a running app.
@@ -235,6 +235,7 @@ test('the bundled helper answers only the CoreLive extension, and with one frame
   const other = run('chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/')
 
   // Assert
-  expect(known).toEqual(frameAnswer({ ok: false, reason: 'refused' }))
+  expect(known.subarray(0, 4)).toEqual(Buffer.from([31, 0, 0, 0]))
+  expect(known.subarray(4).toString()).toBe('{"ok":false,"reason":"refused"}')
   expect(other).toHaveLength(0)
 })

@@ -1,4 +1,13 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -90,6 +99,46 @@ test.each([
   expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
     path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
   })
+})
+
+// Value: protects=turning it off right after a start; fails_when=the repair that still runs writes the file again; no_claim=other programs that change the file.
+test('turning it off while the start still repairs the file wins', async () => {
+  // Arrange
+  const { chrome, file } = await connect('/Applications/CoreLive.app')
+  await mkdir(join(file, '..'), { recursive: true })
+  await writeFile(file, '{"path":"/old/corelive-mcp"}')
+
+  // Act
+  const repaired = chrome.repair()
+  const isSaved = await chrome.set(false)
+  await repaired
+
+  // Assert
+  expect(isSaved).toBe(true)
+  expect(await chrome.isOn()).toBe(false)
+})
+
+// Value: protects=what Chrome reads while the file is written; fails_when=the file is emptied first, or a failed write destroys the working one or leaves its own file; no_claim=a power loss.
+test('the file is replaced in one step, and a failed change keeps the working one', async () => {
+  // Arrange — a folder in which nothing new can be made, as on a full or protected disk.
+  const { chrome, file } = await connect('/Applications/CoreLive.app')
+  await chrome.set(true)
+  const before = await stat(file)
+  await chrome.set(true)
+  const after = await stat(file)
+  await chmod(join(file, '..'), 0o500)
+
+  // Act
+  const isSaved = await chrome.set(true)
+  await chmod(join(file, '..'), 0o700)
+
+  // Assert
+  expect(after.ino).not.toBe(before.ino)
+  expect(isSaved).toBe(false)
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
+    name: 'com.corelive.app',
+  })
+  expect(await readdir(join(file, '..'))).toEqual(['com.corelive.app.json'])
 })
 
 // Value: protects=the user's choice at every start; fails_when=a start turns the connection on; no_claim=none beyond protects.

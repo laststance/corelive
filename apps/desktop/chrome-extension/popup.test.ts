@@ -34,7 +34,10 @@ async function openPopup(
   },
   saved: Record<string, unknown> = {},
 ) {
-  vi.spyOn(crypto, 'randomUUID').mockReturnValue(REQUEST)
+  // A second id would be a second completion, so a test that expects the first one fails.
+  vi.spyOn(crypto, 'randomUUID')
+    .mockReturnValueOnce(REQUEST)
+    .mockReturnValue('00000000-0000-4000-8000-0000000000bb')
   const page = new DOMParser().parseFromString(
     readFileSync(join(__dirname, 'popup.html'), 'utf8'),
     'text/html',
@@ -104,25 +107,91 @@ test.each([
   )
 })
 
-// Value: protects=pressing again after a lost answer; fails_when=the second press sends another id and the page is added twice; no_claim=that the app joins equal ids, which WorkspaceService covers.
-test('pressing again after a lost answer sends the same request', async () => {
+// Value: protects=pressing again after a lost answer; fails_when=the second press sends another id or other text, so the page is added twice or refused; no_claim=that the app joins equal ids, which WorkspaceService covers.
+test.each([
+  { how: 'the app says so', lost: { ok: false, reason: 'result-unknown' } },
+  { how: 'the helper ends', lost: new Error('Native host has exited.') },
+])(
+  'after an answer that was lost because $how, the same page is sent again and cannot be changed',
+  async ({ lost }) => {
+    // Arrange
+    const { send, user } = await openPopup([
+      CATEGORIES,
+      lost,
+      { ok: true, path: 'Work' },
+    ])
+    await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'CoreLive did not answer. Press again; the page is added only once.',
+    )
+    expect(screen.getByRole('combobox', { name: 'Category' })).toBeDisabled()
+    await user.type(
+      screen.getByRole('textbox', { name: 'Finished task' }),
+      ' changed',
+    )
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+    // Assert
+    expect(await screen.findByText('Added to Work.')).toBeVisible()
+    const page = {
+      type: 'add',
+      requestId: '00000000-0000-4000-8000-0000000000aa',
+      categoryId: '00000000-0000-4000-8000-000000000001',
+      title: 'How trees grow https://example.com/trees',
+    }
+    expect(send).toHaveBeenNthCalledWith(2, 'com.corelive.app', page)
+    expect(send).toHaveBeenNthCalledWith(3, 'com.corelive.app', page)
+  },
+)
+
+// Value: protects=the category offered next time; fails_when=one that was picked while the page was being added is remembered; no_claim=Chrome's storage.
+test('while the page is being added, its category cannot change, and that one is remembered', async () => {
   // Arrange
-  const { send, user } = await openPopup([
+  let answer: (value: unknown) => void = () => undefined
+  const { store, user } = await openPopup([
     CATEGORIES,
-    { ok: false, reason: 'result-unknown' },
-    { ok: true, path: 'Work' },
+    new Promise((resolve) => {
+      answer = resolve
+    }),
   ])
-  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'CoreLive did not answer. Press again; the page is added only once.',
-  )
 
   // Act
-  await user.keyboard('{Enter}')
+  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+  // Assert
+  expect(screen.getByRole('combobox', { name: 'Category' })).toBeDisabled()
+
+  // Act
+  answer({ ok: true, path: 'Work' })
 
   // Assert
   expect(await screen.findByText('Added to Work.')).toBeVisible()
-  expect(send.mock.calls[2]).toEqual(send.mock.calls[1])
+  expect(store).toHaveBeenCalledWith({
+    lastCategoryId: '00000000-0000-4000-8000-000000000001',
+  })
+})
+
+// Value: protects=changing the page after a definite refusal; fails_when=the form stays locked; no_claim=none beyond protects.
+test('after a refusal the title and the category can be changed', async () => {
+  // Arrange
+  const { user } = await openPopup([
+    CATEGORIES,
+    { ok: false, reason: 'refused' },
+  ])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'CoreLive could not add this page.',
+  )
+  expect(screen.getByRole('combobox', { name: 'Category' })).toBeEnabled()
+  const title = screen.getByRole('textbox', { name: 'Finished task' })
+  await user.type(title, '!')
+  expect(title).toHaveValue('How trees grow!')
 })
 
 // Value: protects=what the reader learns when the connection is missing; fails_when=the popup stays empty or lets them press; no_claim=Chrome's exact error.

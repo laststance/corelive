@@ -73,10 +73,14 @@ export async function startPopup(
     message.setAttribute('role', kind === 'error' ? 'alert' : 'status')
   }
   const ask = async (request: Request): Promise<Answer> =>
-    chrome.runtime.sendNativeMessage(HOST, request).catch(() => ({
-      // Chrome rejects when no helper is registered, or when it ended without an answer.
+    chrome.runtime.sendNativeMessage(HOST, request).catch((error: unknown) => ({
       ok: false as const,
-      reason: 'app-unavailable',
+      // Chrome says "not found" when no helper is registered. Any other error came after the
+      // helper started, so the page may have been added.
+      reason:
+        request.type === 'categories' || /not found/i.test(String(error))
+          ? 'app-unavailable'
+          : 'result-unknown',
     }))
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
@@ -131,24 +135,34 @@ export async function startPopup(
     if (!button.disabled) void add()
   })
 
+  /** Stops changes to what was sent, while nobody knows whether it was added. */
+  const lock = (isLocked: boolean): void => {
+    title.readOnly = isLocked
+    category.disabled = isLocked
+  }
+
   /** Sends the page once; the button stays off until the answer is there. */
   async function add(): Promise<void> {
     isReady = false
     update()
+    lock(true)
     say('Adding…', 'status')
+    const categoryId = category.value
     const answer = await ask({
       type: 'add',
       requestId,
-      categoryId: category.value,
+      categoryId,
       title: finishedTask(title.value, address!),
     })
     if (answer.ok && 'path' in answer) {
-      await chrome.storage.local.set({ lastCategoryId: category.value })
+      await chrome.storage.local.set({ lastCategoryId: categoryId })
       say(`Added to ${answer.path}.`, 'status')
       setTimeout(close, CLOSE_AFTER_MS)
       return
     }
     const reason = answer.ok ? 'refused' : answer.reason
+    // After a lost answer the next press must send the same page again, not a changed one.
+    lock(reason === 'result-unknown')
     // The list shows the categories of now, or the message for a missing connection stays.
     if (reason === 'category-unavailable' && !(await loadCategories())) return
     say(MESSAGES[reason] ?? 'CoreLive could not add this page.', 'error')
