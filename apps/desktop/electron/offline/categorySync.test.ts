@@ -67,12 +67,14 @@ async function createFixture(
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'corelive-category-sync-'))
   directories.push(directory)
-  const file = new AtomicWorkspaceFile({
-    directory,
-    ownerId: DEVICE_OWNER_ID,
-    fileName: DEVICE_WORKSPACE_FILE_NAME,
-    parse: OfflineWorkspaceSchema.parse,
-  })
+  const openFile = () =>
+    new AtomicWorkspaceFile({
+      directory,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_WORKSPACE_FILE_NAME,
+      parse: OfflineWorkspaceSchema.parse,
+    })
+  const file = openFile()
   await file.initialize(
     buildDeviceWorkspace({
       categoryNames: input.local ?? ['General', 'Work'],
@@ -101,7 +103,7 @@ async function createFixture(
       () => 1_800_000_000_000,
       () => categoryUuid(counter++),
     )
-  return { file, service, dashboard, command, reopen }
+  return { file, openFile, service, dashboard, command, reopen }
 }
 
 /** The refusal reason of a command that must be refused. */
@@ -1011,12 +1013,22 @@ describe('categories for notes', () => {
       categoryId: work,
       notesOnly: true,
     })
+    // A new file object knows only what is on disk, as after a restart.
+    const reopenedFile = fx.openFile()
+    const atRestart = await reopenedFile.read()
     fx.dashboard.webRename(2, 'Office')
-    const reopened = fx.reopen()
-    await runUntilSettled(reopened, fx.dashboard, accountId)
+    await runUntilSettled(
+      new WorkspaceService(reopenedFile),
+      fx.dashboard,
+      accountId,
+    )
 
     // Assert
-    const state = await fx.file.read()
+    expect(atRestart.categories.map(({ notesOnly }) => notesOnly)).toEqual([
+      false,
+      true,
+    ])
+    const state = await reopenedFile.read()
     expect(
       state.categories.map(({ name, notesOnly }) => [name, notesOnly]),
     ).toEqual([
@@ -1029,7 +1041,6 @@ describe('categories for notes', () => {
     // Arrange
     const fx = await createFixture()
     await runUntilSettled(fx.service, fx.dashboard, accountId)
-    const before = (await fx.file.read()).categories[0]?.fieldRevisions
 
     // Act
     const state = await fx.command({
@@ -1040,7 +1051,11 @@ describe('categories for notes', () => {
 
     // Assert
     expect(state.categories[0]?.notesOnly).toBe(true)
-    expect(state.categories[0]?.fieldRevisions).toEqual(before)
+    expect(state.categories[0]?.fieldRevisions).toEqual({
+      name: 0,
+      color: 0,
+      parentLocalId: 0,
+    })
     expect(state.categoryOutbox).toEqual({})
   })
 

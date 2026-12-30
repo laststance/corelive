@@ -67,6 +67,13 @@ export function CategoryManagementPanel({
   const [notesOnly, setNotesOnly] = useState(target?.notesOnly ?? false)
   const [destinationId, setDestinationId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /**
+   * Kinds of change that failed once. The store may still deliver such a command later, so the
+   * next save sends that field again, even when the writer went back to the old value.
+   */
+  const [unsettled, setUnsettled] = useState<
+    ReadonlySet<WorkspaceCommand['type']>
+  >(new Set())
   const [busy, setBusy] = useState(false)
   const live = categories.filter((category) => !category.removed)
   const roots = live.filter(
@@ -86,6 +93,7 @@ export function CategoryManagementPanel({
       for (const command of commands) {
         const outcome = await onCommand(command)
         if (!outcome.ok) {
+          setUnsettled((current) => new Set(current).add(command.type))
           // Inline, form stays open, typed value kept (DA8).
           setError(
             categoryRefusalCopy(outcome.reason, typedName, outcome.detail),
@@ -124,28 +132,31 @@ export function CategoryManagementPanel({
       return
     }
     if (!target) return
-    if (!isDefault && name !== target.name)
+    if (!isDefault && (name !== target.name || unsettled.has('categoryRename')))
       commands.push({
         type: 'categoryRename',
         commandId: commandId(),
         categoryId: target.id,
         name,
       })
-    if (color !== target.color)
+    if (color !== target.color || unsettled.has('categoryRecolor'))
       commands.push({
         type: 'categoryRecolor',
         commandId: commandId(),
         categoryId: target.id,
         color: color as (typeof CATEGORY_COLORS)[number],
       })
-    if (!isDefault && parentId !== target.parentId)
+    if (
+      !isDefault &&
+      (parentId !== target.parentId || unsettled.has('categoryReparent'))
+    )
       commands.push({
         type: 'categoryReparent',
         commandId: commandId(),
         categoryId: target.id,
         parentId,
       })
-    if (notesOnly !== target.notesOnly)
+    if (notesOnly !== target.notesOnly || unsettled.has('categorySetNotesOnly'))
       commands.push({
         type: 'categorySetNotesOnly',
         commandId: commandId(),

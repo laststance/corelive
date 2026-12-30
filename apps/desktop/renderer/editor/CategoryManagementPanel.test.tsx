@@ -19,7 +19,10 @@ import {
   type CategoryPanelMode,
 } from './CategoryManagementPanel'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const GENERAL = {
   id: '00000000-0000-4000-8000-0000000000a1',
@@ -83,6 +86,9 @@ function openForm(
 
 test('creating a category for notes marks the category it just made', async () => {
   // Arrange
+  vi.spyOn(crypto, 'randomUUID').mockReturnValue(
+    '00000000-0000-4000-8000-0000000000d1',
+  )
   const { sent, done, user } = openForm({
     kind: 'create',
     initialName: 'Diary',
@@ -97,9 +103,12 @@ test('creating a category for notes marks the category it just made', async () =
     'categoryCreate',
     'categorySetNotesOnly',
   ])
-  expect(sent[0]).toMatchObject({ name: 'Diary' })
+  expect(sent[0]).toMatchObject({
+    name: 'Diary',
+    categoryId: '00000000-0000-4000-8000-0000000000d1',
+  })
   expect(sent[1]).toMatchObject({
-    categoryId: (sent[0] as { categoryId: string }).categoryId,
+    categoryId: '00000000-0000-4000-8000-0000000000d1',
     notesOnly: true,
   })
   expect(done).toHaveBeenCalledOnce()
@@ -126,6 +135,27 @@ test('trying again after the mark failed changes the new category instead of mak
   expect(sent.map(({ type }) => type)).toEqual([
     'categoryRename',
     'categorySetNotesOnly',
+  ])
+  expect(done).toHaveBeenCalledOnce()
+})
+
+test('taking the mark back after it failed is sent too, because the failed one may still arrive', async () => {
+  // Arrange — the store keeps a command that failed in storage and may deliver it later.
+  const { sent, done, user } = openForm(
+    { kind: 'create', initialName: 'Diary' },
+    ['categorySetNotesOnly'],
+  )
+  await user.click(screen.getByRole('checkbox', { name: /^For notes/ }))
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+  sent.length = 0
+
+  // Act
+  await user.click(screen.getByRole('checkbox', { name: /^For notes/ }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(sent).toMatchObject([
+    { type: 'categorySetNotesOnly', notesOnly: false },
   ])
   expect(done).toHaveBeenCalledOnce()
 })

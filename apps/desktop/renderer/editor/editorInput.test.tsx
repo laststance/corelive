@@ -27,23 +27,28 @@ afterEach(() => {
   Reflect.deleteProperty(document, 'execCommand')
 })
 
-/** Mounts the writing field with only its input rules, and reports the lines it wants to keep. */
+/** Mounts the writing field with only its input rules, and reports its edits and the lines it wants to keep. */
 function openField(isNotesOnly: boolean) {
   const keep = vi.fn()
+  const change = vi.fn()
   /** The smallest host the input rules need. */
   function Field() {
     const ref = useRef<HTMLTextAreaElement>(null)
     const { textareaProps } = useEditorInput({
       ref,
       value: 'A plain sentence',
-      onChange: () => undefined,
+      onChange: change,
       onKeep: keep,
       isNotesOnly,
     })
     return <textarea aria-label="Note" {...textareaProps} />
   }
   render(<Field />)
-  return { keep, field: screen.getByRole('textbox', { name: 'Note' }) }
+  return {
+    keep,
+    change,
+    field: screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Note' }),
+  }
 }
 
 test.each([
@@ -67,6 +72,25 @@ test.each([
     expect(keep).not.toHaveBeenCalled()
   },
 )
+
+test('the new line comes with the place of the edit, so other rows keep their finished mark', () => {
+  // Arrange — the browser fires only an input event for this insert, after the selection was replaced.
+  const { change, field } = openField(true)
+  field.setSelectionRange(2, 7)
+  insertText.mockImplementationOnce(() => {
+    fireEvent.change(field, { target: { value: 'A \n sentence' } })
+    return true
+  })
+
+  // Act
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Assert
+  expect(change).toHaveBeenCalledExactlyOnceWith('A \n sentence', {
+    start: 2,
+    end: 7,
+  })
+})
 
 test('Command+Enter still finishes the line in an ordinary category', () => {
   // Arrange
