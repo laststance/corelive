@@ -60,6 +60,7 @@ export function buildDeviceWorkspace(
       removed: false,
       historical: false,
       notesOnly: false,
+      file: null,
       fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
     }),
   )

@@ -790,7 +790,10 @@ async function createWindow(background = false): Promise<void> {
       // MenuManager always loads (works under xvfb)
       log.info('🔧 [DEFERRED] Loading MenuManager...')
       const MenuManagerCls = await lazyLoadManager.loadComponent('MenuManager')
-      menuManager = new MenuManagerCls(() => autoUpdater)
+      menuManager = new MenuManagerCls(
+        () => autoUpdater,
+        () => offlineEditor?.noteFiles ?? null,
+      )
 
       // The menu bar is companion chrome after main-window retirement (T18):
       // View/Window roles target whatever window is focused; New Task opens

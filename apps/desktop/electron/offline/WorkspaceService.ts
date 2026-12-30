@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto'
 
 import type { SyncOutcome } from '@corelive/desktop-contract/category-sync'
 import {
+  normalizeCategoryName,
   validateCategoryAction,
   type CategoryAction,
 } from '@corelive/desktop-contract/category-validator'
@@ -223,6 +224,50 @@ function fromRetired(
       title,
       completedAt: retired.completedAt,
     },
+  }
+}
+
+/** Commands about one category itself: its name, color, place and mark, or its file. */
+type CategoryCommand = Extract<
+  WorkspaceCommand,
+  { type: `category${string}` | `file${string}` }
+>
+
+/** Whether {@link WorkspaceService} handles a command in its reducer for categories.
+ * @example isCategoryCommand({ type: 'categoryRename', ... }) // => true
+ */
+function isCategoryCommand(
+  command: WorkspaceCommand,
+): command is CategoryCommand {
+  return /^(?:category|file)[A-Z]/.test(command.type)
+}
+
+/**
+ * Turns a file name into a category name that is free at the top level.
+ * @param state - The workspace with the names in use.
+ * @param fileName - The file's name without its extension.
+ * @returns At most 30 characters; " 2", " 3" and so on follow a name that is taken.
+ * @example freeCategoryName(state, 'Plan') // => 'Plan 2'
+ */
+function freeCategoryName(state: OfflineWorkspace, fileName: string): string {
+  const wanted = normalizeCategoryName(fileName) || 'File'
+  for (let attempt = 1; ; attempt++) {
+    const suffix = attempt === 1 ? '' : ` ${attempt}`
+    let name = ''
+    // Whole characters only, so an emoji is never cut in half.
+    for (const character of wanted) {
+      if (name.length + character.length + suffix.length > 30) break
+      name += character
+    }
+    name = name.trimEnd() + suffix
+    const verdict = validateCategoryAction(state.categories, {
+      type: 'create',
+      name,
+      parentId: null,
+    })
+    if (verdict.ok) return name
+    if (verdict.reason !== 'name-taken-local')
+      throw new WorkspaceCommandError(verdict.reason)
   }
 }
 
@@ -1265,6 +1310,83 @@ export class WorkspaceService {
     draft.inputLimit = getDraftInputLimit(draft)
   }
 
+  /** Makes a category for a file that was opened, with the file's text as its note, and selects it.
+   * @example this.openFile(state, command)
+   */
+  private openFile(
+    state: OfflineWorkspace,
+    command: Extract<WorkspaceCommand, { type: 'fileOpened' }>,
+  ): void {
+    this.categoryCreate(state, {
+      type: 'categoryCreate',
+      commandId: command.commandId,
+      categoryId: command.categoryId,
+      name: freeCategoryName(state, command.name),
+      color: 'blue',
+      parentId: null,
+    })
+    const category = this.liveCategory(state, command.categoryId)
+    category.notesOnly = true
+    category.file = { ...command.file, savedRevision: 0 }
+    state.drafts[command.categoryId] = {
+      revision: 0,
+      rows: this.rows(command.text),
+    }
+  }
+
+  /** Replaces a note with the text of its file and selects it. The replaced text stays under Preserved writing.
+   * @example this.loadFile(state, command)
+   */
+  private loadFile(
+    state: OfflineWorkspace,
+    command: Extract<WorkspaceCommand, { type: 'fileLoaded' }>,
+  ): void {
+    const category = this.liveCategory(state, command.categoryId)
+    const draft = this.draft(state, category.id)
+    const replaced = draft.rows.map((row) => row.text).join('\n')
+    if (replaced !== command.text) {
+      if (replaced.trim())
+        state.recoveryCopies.push({
+          id: this.nextId(),
+          categoryId: category.id,
+          text: replaced,
+          reason: 'Replaced by the text of its file',
+          createdAt: this.now(),
+        })
+      draft.rows = this.rows(command.text)
+      draft.revision++
+    }
+    category.file = { ...command.file, savedRevision: draft.revision }
+    state.selectedCategoryId = category.id
+  }
+
+  /** Remembers which file holds which revision of a note after main wrote it.
+   * @example this.linkSavedFile(state, command)
+   */
+  private linkSavedFile(
+    state: OfflineWorkspace,
+    command: Extract<WorkspaceCommand, { type: 'fileSaved' }>,
+  ): void {
+    this.liveCategory(state, command.categoryId).file = command.file
+    for (const category of state.categories)
+      if (command.unlinkedCategoryIds.includes(category.id))
+        category.file = null
+  }
+
+  /** Finds a category the writer can still see.
+   * @example const category = this.liveCategory(state, command.categoryId)
+   */
+  private liveCategory(
+    state: OfflineWorkspace,
+    categoryId: string,
+  ): OfflineWorkspace['categories'][number] {
+    const category = state.categories.find(
+      (entry) => entry.id === categoryId && !entry.removed && !entry.historical,
+    )
+    if (!category) throw new WorkspaceCommandError('category-unavailable')
+    return category
+  }
+
   /** Saves the daily list and brings today's note up to date with it.
    * @example this.setDailyLines(state, command)
    */
@@ -1302,6 +1424,7 @@ export class WorkspaceService {
    * @example this.apply(state, command)
    */
   private apply(state: OfflineWorkspace, command: WorkspaceCommand): void {
+    if (isCategoryCommand(command)) return this.applyToCategory(state, command)
     switch (command.type) {
       case 'save':
         return this.saveDraft(state, command)
@@ -1323,6 +1446,25 @@ export class WorkspaceService {
         return this.resolveConflict(state, command)
       case 'retrySync':
         return this.retrySync(state, command)
+      case 'dailyLinesSet':
+        return this.setDailyLines(state, command)
+      case 'syncDetailAction':
+        return applySyncDetailAction(state, command, this.categoryContext())
+      case 'preferences':
+        return this.patchPreferences(state, command)
+      case 'restoreRecovery':
+        return this.restoreRecoveryCopy(state, command)
+    }
+  }
+
+  /** Applies the commands that manage one category itself, or the file it is linked to.
+   * @example this.applyToCategory(state, command)
+   */
+  private applyToCategory(
+    state: OfflineWorkspace,
+    command: CategoryCommand,
+  ): void {
+    switch (command.type) {
       case 'categoryCreate':
         return this.categoryCreate(state, command)
       case 'categoryRename':
@@ -1340,14 +1482,12 @@ export class WorkspaceService {
         return this.categorySetNotesOnly(state, command)
       case 'categoryDelete':
         return this.categoryDelete(state, command)
-      case 'dailyLinesSet':
-        return this.setDailyLines(state, command)
-      case 'syncDetailAction':
-        return applySyncDetailAction(state, command, this.categoryContext())
-      case 'preferences':
-        return this.patchPreferences(state, command)
-      case 'restoreRecovery':
-        return this.restoreRecoveryCopy(state, command)
+      case 'fileOpened':
+        return this.openFile(state, command)
+      case 'fileLoaded':
+        return this.loadFile(state, command)
+      case 'fileSaved':
+        return this.linkSavedFile(state, command)
     }
   }
 
@@ -1825,6 +1965,7 @@ export class WorkspaceService {
       removed: false,
       historical: false,
       notesOnly: false,
+      file: null,
       fieldRevisions: { name: 1, color: 1, parentLocalId: 1 },
     })
     state.drafts[command.categoryId] = { revision: 0, rows: this.rows('') }
@@ -1882,12 +2023,7 @@ export class WorkspaceService {
     state: OfflineWorkspace,
     command: Extract<WorkspaceCommand, { type: 'categorySetNotesOnly' }>,
   ): void {
-    const category = state.categories.find(
-      (entry) =>
-        entry.id === command.categoryId && !entry.removed && !entry.historical,
-    )
-    if (!category) throw new WorkspaceCommandError('category-unavailable')
-    category.notesOnly = command.notesOnly
+    this.liveCategory(state, command.categoryId).notesOnly = command.notesOnly
   }
 
   /** Deletes a local category offline: children become roots, writing and records move to the destination (D4, EA8).

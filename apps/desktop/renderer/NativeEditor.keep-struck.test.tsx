@@ -3,6 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import type {
+  NoteFile,
   OfflineEditorSnapshot,
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
@@ -28,6 +29,7 @@ function mountEditor(
   savedText: string,
   needsALookCount = 0,
   notesOnly = false,
+  file: NoteFile | null = null,
 ) {
   const syncStatus: OfflineSyncStatus = {
     state: 'local-only',
@@ -54,6 +56,7 @@ function mountEditor(
           removed: false,
           historical: false,
           notesOnly,
+          file,
           fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
         },
       ],
@@ -168,6 +171,26 @@ test('the desktop editor strikes finished titles when Clear finished lines is of
   const title = document.querySelector('[data-finished-title]')
   expect(title?.textContent).toBe('10月の請求書の提出')
 })
+
+test.each([
+  ['holds the note', 0, 'Saved on this Mac and in Plan.md'],
+  ['is behind the note', 1, 'Saved on this Mac. ⌘S writes Plan.md'],
+])(
+  'the status line says that the file %s',
+  async (_label, savedRevision, line) => {
+    // Arrange / Act — the note in this fixture is at revision 0.
+    mountEditor(true, 'Text', 0, true, {
+      path: '/Users/someone/Documents/Plan.md',
+      hash: 'a'.repeat(64),
+      crlf: false,
+      bom: false,
+      savedRevision,
+    })
+
+    // Assert
+    expect(await screen.findByText(line)).toBeVisible()
+  },
+)
 
 test('a category for notes says what Command+Enter does there', async () => {
   // Arrange / Act

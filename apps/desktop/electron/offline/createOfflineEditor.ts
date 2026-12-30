@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { app, session } from 'electron'
+import { app, dialog, session } from 'electron'
 
 import type { ConfigManager } from '../ConfigManager'
 import { log } from '../logger'
@@ -11,6 +11,7 @@ import {
   createSyncTransport,
 } from './createSyncTransport'
 import { endLocalSession } from './localSessionEnd'
+import { NoteFiles } from './NoteFiles'
 import { OfflineEditorController } from './OfflineEditorController'
 import { OfflineEditorIPC } from './OfflineEditorIPC'
 import { TokenBroker } from './TokenBroker'
@@ -59,5 +60,13 @@ export function createOfflineEditor(
     ipc.shown()
     if (controller.getSnapshot().phase === 'ready') controller.retrySync()
   })
-  return { controller, ipc }
+  const noteFiles = new NoteFiles({
+    controller,
+    flush: async (generation) => ipc.flushForReload(generation),
+    dialogs: dialog,
+    getEditorWindow: () => windows.getLiveEditorWindow(),
+    showEditor: () => windows.showLiveEditor(),
+    documentsDirectory: () => app.getPath('documents'),
+  })
+  return { controller, ipc, noteFiles }
 }

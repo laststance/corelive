@@ -1,0 +1,484 @@
+/**
+ * Opens text files as notes and writes notes to files.
+ *
+ * {@link createOfflineEditor} makes one instance; the File menu calls {@link NoteFiles.open},
+ * {@link NoteFiles.save} and {@link NoteFiles.saveAs}. The note itself always stays in the
+ * device workspace, so a failed or interrupted write never costs writing.
+ *
+ * @module NoteFiles
+ */
+import { createHash, randomUUID } from 'node:crypto'
+import { readFile, realpath, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, join, parse } from 'node:path'
+
+import type {
+  NoteFile,
+  OfflineWorkspaceView,
+  WorkspaceCommand,
+} from '@corelive/desktop-contract/offline-workspace-v2'
+import type { BrowserWindow, Dialog, MessageBoxOptions } from 'electron'
+
+import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
+
+import type { OfflineEditorController } from './OfflineEditorController'
+
+const TEXT_FILTERS = [
+  { name: 'Text', extensions: ['md', 'markdown', 'txt', 'text'] },
+  { name: 'All Files', extensions: ['*'] },
+]
+const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf])
+/** The longest note, in JavaScript string length. */
+const NOTE_LIMIT = getDraftInputLimit({ revision: 0, rows: [] })
+/** UTF-8 needs at most three bytes per UTF-16 unit; CRLF line ends and the mark come on top. */
+const FILE_SIZE_LIMIT = NOTE_LIMIT * 4 + UTF8_BOM.length
+
+type FileFormat = Pick<NoteFile, 'crlf' | 'bom'>
+
+/** The selected note after everything typed so far was saved. */
+interface SavedNote {
+  generation: number
+  categories: OfflineWorkspaceView['categories']
+  category: OfflineWorkspaceView['categories'][number]
+  text: string
+  revision: number
+}
+
+/** What {@link NoteFiles} needs from the app; tests replace the dialogs and keep real files. */
+interface NoteFilesDeps {
+  controller: Pick<OfflineEditorController, 'getSnapshot' | 'command' | 'draft'>
+  /** Saves what is still only in the window. `release` lets the writer type again. */
+  flush: (
+    generation: number,
+  ) => Promise<{ saved: boolean; release: () => void }>
+  dialogs: Pick<Dialog, 'showOpenDialog' | 'showSaveDialog' | 'showMessageBox'>
+  /** The window that dialogs belong to; null before LiveEditor was ever opened. */
+  getEditorWindow: () => BrowserWindow | null
+  showEditor: () => void
+  documentsDirectory: () => string
+}
+
+/**
+ * Reads a file's bytes as text.
+ * @param bytes - The whole file.
+ * @returns
+ * - UTF-8 text: the text with LF line ends, and the format to keep when saving
+ * - Another encoding, or a file with a NUL character: null
+ * @example decodeText(Buffer.from('a\r\nb')) // => { text: 'a\nb', format: { crlf: true, bom: false } }
+ */
+function decodeText(
+  bytes: Buffer,
+): { text: string; format: FileFormat } | null {
+  // NUL is valid UTF-8, but only binary and UTF-16 files have it.
+  if (bytes.includes(0)) return null
+  let raw: string
+  try {
+    raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+  return {
+    text: raw.replace(/\r\n?/g, '\n'),
+    format: {
+      crlf: raw.includes('\r\n') && !/(?:^|[^\r])\n/.test(raw),
+      bom: bytes.subarray(0, UTF8_BOM.length).equals(UTF8_BOM),
+    },
+  }
+}
+
+/**
+ * Turns a note into the bytes of its file.
+ * @param text - The note, with LF line ends.
+ * @param format - The line ends and mark the file had.
+ * @returns The bytes to write; no last line end is added or removed.
+ * @example encodeText('a\nb', { crlf: true, bom: false }) // => bytes of 'a\r\nb'
+ */
+function encodeText(text: string, format: FileFormat): Buffer {
+  const body = Buffer.from(format.crlf ? text.replaceAll('\n', '\r\n') : text)
+  return format.bom ? Buffer.concat([UTF8_BOM, body]) : body
+}
+
+/** Identifies a file's content.
+ * @example hashOf(bytes) === file.hash
+ */
+function hashOf(bytes: Buffer): string {
+  return createHash('sha256').update(bytes).digest('hex')
+}
+
+/** Whether a file system error says that nothing is at the path.
+ * @example if (isMissing(error)) return null
+ */
+function isMissing(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'code' in error &&
+    (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+  )
+}
+
+/** Opens and saves the files that notes are linked to, one request at a time. */
+export class NoteFiles {
+  /** A second Command+S while a dialog is open must not start another one. */
+  private isBusy = false
+
+  constructor(private readonly deps: NoteFilesDeps) {}
+
+  /**
+   * Lets the writer choose a text file and shows it as a note.
+   * @example await noteFiles.open()
+   */
+  async open(): Promise<void> {
+    return this.run(async () => {
+      const note = await this.readNote()
+      if (!note) return
+      const chosen = await this.ask(async (window) => {
+        const options = {
+          title: 'Open File',
+          properties: ['openFile' as const],
+          filters: TEXT_FILTERS,
+        }
+        return window
+          ? this.deps.dialogs.showOpenDialog(window, options)
+          : this.deps.dialogs.showOpenDialog(options)
+      })
+      const path = chosen.filePaths[0]
+      if (chosen.canceled || path === undefined) return
+      const opened = await this.readText(path)
+      if (!opened) return
+      const [linked] = await this.categoriesLinkedTo(path, note.categories)
+      if (linked?.file)
+        await this.openLinked(note, linked.id, linked.file, opened)
+      else
+        await this.send(note.generation, {
+          type: 'fileOpened',
+          commandId: randomUUID(),
+          categoryId: randomUUID(),
+          name: parse(path).name,
+          text: opened.text,
+          file: opened.file,
+        })
+      this.deps.showEditor()
+    })
+  }
+
+  /**
+   * Writes the selected note to its file, or asks for one when it has none.
+   * @example await noteFiles.save()
+   */
+  async save(): Promise<void> {
+    return this.run(async () => {
+      const note = await this.readNote()
+      if (!note) return
+      const { file } = note.category
+      if (!file) return this.writeAs(note)
+      let onDisk: Buffer | null = null
+      try {
+        onDisk = await readFile(file.path)
+      } catch (error) {
+        // A file that cannot be compared must not be overwritten blindly.
+        if (!isMissing(error)) return this.reportUnsaved(file.path, error)
+      }
+      // A deleted file is written again, unless its folder is gone too.
+      if (!onDisk && !(await stat(dirname(file.path)).catch(() => null)))
+        return this.writeAs(note)
+      if (onDisk && hashOf(onDisk) !== file.hash) {
+        const answer = await this.choose({
+          type: 'warning',
+          message: `“${basename(file.path)}” was changed by another app.`,
+          detail:
+            'Replacing it overwrites that change. Loading it replaces this note; the note’s text stays under Details → Preserved writing.',
+          buttons: ['Replace the File', 'Load the File', 'Cancel'],
+          defaultId: 2,
+          cancelId: 2,
+        })
+        if (answer === 2) return
+        if (answer === 1) {
+          const opened = await this.readText(file.path)
+          if (opened)
+            await this.send(note.generation, {
+              type: 'fileLoaded',
+              commandId: randomUUID(),
+              categoryId: note.category.id,
+              text: opened.text,
+              file: opened.file,
+            })
+          return
+        }
+      }
+      await this.write(note, file.path, file)
+    })
+  }
+
+  /**
+   * Asks for a file, writes the selected note to it and links the two.
+   * @example await noteFiles.saveAs()
+   */
+  async saveAs(): Promise<void> {
+    return this.run(async () => {
+      const note = await this.readNote()
+      if (note) await this.writeAs(note)
+    })
+  }
+
+  /** Shows the category a file already belongs to, with the newest text the writer wants.
+   * @example await this.openLinked(note, linked.id, linked.file, opened)
+   */
+  private async openLinked(
+    note: SavedNote,
+    categoryId: string,
+    linkedFile: NoteFile,
+    opened: { text: string; file: Omit<NoteFile, 'savedRevision'> },
+  ): Promise<void> {
+    const select: WorkspaceCommand = {
+      type: 'select',
+      commandId: randomUUID(),
+      categoryId,
+    }
+    if (opened.file.hash === linkedFile.hash)
+      return this.send(note.generation, select)
+    const { draft } = await this.deps.controller.draft(
+      note.generation,
+      categoryId,
+    )
+    // Both sides changed, so only the writer can say which text to keep.
+    const keepsNote =
+      draft.revision !== linkedFile.savedRevision &&
+      (await this.choose({
+        type: 'question',
+        message: `“${basename(opened.file.path)}” and its note are different.`,
+        detail:
+          'Loading the file replaces the note; the note’s text stays under Details → Preserved writing.',
+        buttons: ['Load the File', 'Keep My Text'],
+        defaultId: 1,
+        cancelId: 1,
+      })) === 1
+    await this.send(
+      note.generation,
+      keepsNote
+        ? select
+        : {
+            type: 'fileLoaded',
+            commandId: randomUUID(),
+            categoryId,
+            text: opened.text,
+            file: opened.file,
+          },
+    )
+  }
+
+  /** Asks where to save, then writes there.
+   * @example await this.writeAs(note)
+   */
+  private async writeAs(note: SavedNote): Promise<void> {
+    const { file, name } = note.category
+    const chosen = await this.ask(async (window) => {
+      const options = {
+        title: 'Save to File',
+        defaultPath:
+          file?.path ??
+          join(
+            this.deps.documentsDirectory(),
+            // A slash or colon would change the folder or be refused by the Finder.
+            `${name.replace(/[/:]/g, '-')}.md`,
+          ),
+        filters: [
+          { name: 'Markdown', extensions: ['md'] },
+          { name: 'Plain Text', extensions: ['txt'] },
+          { name: 'All Files', extensions: ['*'] },
+        ],
+      }
+      return window
+        ? this.deps.dialogs.showSaveDialog(window, options)
+        : this.deps.dialogs.showSaveDialog(options)
+    })
+    if (chosen.canceled || !chosen.filePath) return
+    await this.write(
+      note,
+      chosen.filePath,
+      file?.path === chosen.filePath ? file : { crlf: false, bom: false },
+    )
+  }
+
+  /** Writes a note's exact text and links it to the file, or says why it could not.
+   * @example await this.write(note, file.path, file)
+   */
+  private async write(
+    note: SavedNote,
+    path: string,
+    { crlf, bom }: FileFormat,
+  ): Promise<void> {
+    const bytes = encodeText(note.text, { crlf, bom })
+    try {
+      // Into the existing file, so its permissions, Finder tags and symbolic link stay.
+      await writeFile(path, bytes)
+    } catch (error) {
+      return this.reportUnsaved(path, error)
+    }
+    const others = await this.categoriesLinkedTo(path, note.categories)
+    await this.send(note.generation, {
+      type: 'fileSaved',
+      commandId: randomUUID(),
+      categoryId: note.category.id,
+      file: {
+        path,
+        hash: hashOf(bytes),
+        crlf,
+        bom,
+        savedRevision: note.revision,
+      },
+      unlinkedCategoryIds: others
+        .map((category) => category.id)
+        .filter((id) => id !== note.category.id),
+    })
+  }
+
+  /** Says why a file could not be written; the note and its link stay as they were.
+   * @example return this.reportUnsaved(path, error)
+   */
+  private async reportUnsaved(path: string, error: unknown): Promise<void> {
+    await this.choose({
+      type: 'error',
+      message: `Could not save “${basename(path)}”.`,
+      detail: `${error instanceof Error ? error.message : String(error)}\n\nYour writing is still in CoreLive.`,
+      buttons: ['OK'],
+    })
+  }
+
+  /** Reads a file the writer chose, or tells them why it cannot be a note.
+   * @example const opened = await this.readText(path)
+   */
+  private async readText(path: string): Promise<{
+    text: string
+    file: Omit<NoteFile, 'savedRevision'>
+  } | null> {
+    const name = basename(path)
+    const refuse = async (message: string, detail?: string): Promise<null> => {
+      await this.choose({ type: 'error', message, detail, buttons: ['OK'] })
+      return null
+    }
+    const tooLong = `“${name}” is too long for LiveEditor.`
+    const limit = `A note holds up to ${NOTE_LIMIT.toLocaleString('en-US')} characters.`
+    try {
+      // Checked before reading, so a huge file is never loaded.
+      if ((await stat(path)).size > FILE_SIZE_LIMIT)
+        return await refuse(tooLong, limit)
+      const bytes = await readFile(path)
+      const decoded = decodeText(bytes)
+      if (!decoded)
+        return await refuse(
+          `“${name}” is not a text file CoreLive can read.`,
+          'CoreLive reads UTF-8 text.',
+        )
+      if (decoded.text.length > NOTE_LIMIT) return await refuse(tooLong, limit)
+      return {
+        text: decoded.text,
+        file: { path, hash: hashOf(bytes), ...decoded.format },
+      }
+    } catch (error) {
+      return refuse(
+        `Could not open “${name}”.`,
+        error instanceof Error ? error.message : String(error),
+      )
+    }
+  }
+
+  /** Finds the visible categories linked to the same file, also through a symbolic link.
+   * @example const [linked] = await this.categoriesLinkedTo(path, categories)
+   */
+  private async categoriesLinkedTo(
+    path: string,
+    categories: SavedNote['categories'],
+  ): Promise<SavedNote['categories']> {
+    const resolve = async (candidate: string): Promise<string> =>
+      realpath(candidate).catch(() => candidate)
+    const target = await resolve(path)
+    const matches = await Promise.all(
+      categories.map(
+        async (category) =>
+          !category.removed &&
+          !category.historical &&
+          category.file !== null &&
+          (await resolve(category.file.path)) === target,
+      ),
+    )
+    return categories.filter((_, index) => matches[index])
+  }
+
+  /** Saves what is still only in the window, then reads the selected note.
+   * @returns Null when the workspace is not ready or the writing could not be saved; the editor shows that itself.
+   * @example const note = await this.readNote()
+   */
+  private async readNote(): Promise<SavedNote | null> {
+    const before = this.deps.controller.getSnapshot()
+    if (before.phase !== 'ready') return null
+    const { saved, release } = await this.deps.flush(before.generation)
+    release()
+    const current = this.deps.controller.getSnapshot()
+    if (!saved || current.phase !== 'ready') return null
+    const { workspace, generation } = current
+    const category = workspace.categories.find(
+      (entry) => entry.id === workspace.selectedCategoryId,
+    )
+    if (!category) return null
+    return {
+      generation,
+      categories: workspace.categories,
+      category,
+      text: workspace.draft.rows.map((row) => row.text).join('\n'),
+      revision: workspace.draft.revision,
+    }
+  }
+
+  /** Commits one change to the workspace; a refusal here is a storage problem the writer has to know.
+   * @example await this.send(note.generation, command)
+   */
+  private async send(
+    generation: number,
+    command: WorkspaceCommand,
+  ): Promise<void> {
+    const result = await this.deps.controller.command(generation, command)
+    if (!result.ok)
+      await this.choose({
+        type: 'error',
+        message: 'CoreLive could not remember this file.',
+        detail: 'Your writing is still in CoreLive. Try again.',
+        buttons: ['OK'],
+      })
+  }
+
+  /** Shows a message and returns the pressed button's position.
+   * @example const answer = await this.choose({ message, buttons: ['OK'] })
+   */
+  private async choose(options: MessageBoxOptions): Promise<number> {
+    const { response } = await this.ask(async (window) =>
+      window
+        ? this.deps.dialogs.showMessageBox(window, options)
+        : this.deps.dialogs.showMessageBox(options),
+    )
+    return response
+  }
+
+  /** Opens a dialog on the LiveEditor window when it is on screen, so the two stay together.
+   * @example await this.ask((window) => dialog.showOpenDialog(window, options))
+   */
+  private async ask<Answer>(
+    show: (window: BrowserWindow | null) => Promise<Answer>,
+  ): Promise<Answer> {
+    const window = this.deps.getEditorWindow()
+    return show(
+      window && !window.isDestroyed() && window.isVisible() ? window : null,
+    )
+  }
+
+  /** Runs one request; another one that arrives meanwhile is dropped.
+   * @example return this.run(async () => { ... })
+   */
+  private async run(request: () => Promise<void>): Promise<void> {
+    if (this.isBusy) return
+    this.isBusy = true
+    try {
+      await request()
+    } finally {
+      this.isBusy = false
+    }
+  }
+}

@@ -46,6 +46,21 @@ export const DEVICE_REGISTRY_FILE_NAME = 'device-registry'
 /** The settled-history file next to the device workspace (`device-archive.json`, #216 perf gate). */
 export const DEVICE_ARCHIVE_FILE_NAME = 'device-archive'
 
+/** The one file on this Mac that a note is also written to. It is never synced. */
+export const NoteFileSchema = z.object({
+  /** Absolute path, as the user chose it. */
+  path: z.string().min(1).max(4096),
+  /** SHA-256 of the file's bytes when CoreLive last read or wrote it; tells whether another app changed it. */
+  hash: sha256Hex,
+  /** Every line end in the file was CRLF, so saving writes CRLF again. */
+  crlf: z.boolean(),
+  /** The file starts with a UTF-8 byte order mark. */
+  bom: z.boolean(),
+  /** Revision of the note that the file holds. A newer note is not in the file yet. */
+  savedRevision: revision,
+})
+export type NoteFile = z.infer<typeof NoteFileSchema>
+
 /** A category with a local UUID. `historical` ones only keep old references alive (EA9). */
 export const LocalCategorySchema = z.object({
   id: identity,
@@ -57,6 +72,7 @@ export const LocalCategorySchema = z.object({
   historical: z.boolean().default(false),
   /** For writing, not finishing: Command+Enter starts a new line. Stays on this Mac; never synced. */
   notesOnly: z.boolean().default(false),
+  file: NoteFileSchema.nullable().default(null),
   fieldRevisions: CategoryFieldRevisionsSchema.default({
     name: 0,
     color: 0,
@@ -550,6 +566,27 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     categoryId: identity,
     parentId: identity.nullable(),
   }),
+  // The three file commands come from main only; see NOTE_FILE_COMMAND_TYPES.
+  commandIdentity.extend({
+    type: z.literal('fileOpened'),
+    categoryId: identity,
+    name: z.string().max(255),
+    text: z.string(),
+    file: NoteFileSchema.omit({ savedRevision: true }),
+  }),
+  commandIdentity.extend({
+    type: z.literal('fileLoaded'),
+    categoryId: identity,
+    text: z.string(),
+    file: NoteFileSchema.omit({ savedRevision: true }),
+  }),
+  commandIdentity.extend({
+    type: z.literal('fileSaved'),
+    categoryId: identity,
+    file: NoteFileSchema,
+    /** Categories that were linked to the same file; it belongs to this one now. */
+    unlinkedCategoryIds: z.array(identity),
+  }),
   commandIdentity.extend({
     type: z.literal('dailyLinesSet'),
     categoryId: identity,
@@ -576,6 +613,10 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
   }),
 ])
 export type WorkspaceCommand = z.infer<typeof WorkspaceCommandSchema>
+
+/** Commands that carry a file path. Main refuses them from a window, so a page can never choose a path. */
+export const NOTE_FILE_COMMAND_TYPES: ReadonlySet<WorkspaceCommand['type']> =
+  new Set(['fileOpened', 'fileLoaded', 'fileSaved'])
 
 /** Bounded renderer-facing projection; large history and command ledgers stay in the worker. */
 export interface OfflineWorkspaceView {

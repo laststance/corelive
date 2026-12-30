@@ -551,6 +551,7 @@ function untouchedCategory(
   return {
     ...fields,
     notesOnly: false,
+    file: null,
     fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
   }
 }

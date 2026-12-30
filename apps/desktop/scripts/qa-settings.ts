@@ -79,6 +79,7 @@ function bridgeSource(): string {
         removed: false,
         historical: false,
         notesOnly: false,
+        file: null,
         fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
       },
     ],
