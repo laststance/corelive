@@ -62,6 +62,19 @@ function minimalWorkspace() {
 }
 
 describe('v2 device workspace contract', () => {
+  // Value: protects=a workspace saved before notes categories existed still opens, with its categories as they were;
+  // fails_when=the new key is required or defaults to true; no_claim=none beyond protects.
+  test('a category saved before notes categories existed opens as an ordinary one', () => {
+    // Arrange
+    const saved = minimalWorkspace()
+
+    // Act
+    const workspace = OfflineWorkspaceSchema.parse(saved)
+
+    // Assert
+    expect(workspace.categories[0]?.notesOnly).toBe(false)
+  })
+
   test('a local-only workspace parses and survives a JSON round trip unchanged', () => {
     // Arrange
     const parsed = OfflineWorkspaceSchema.parse(minimalWorkspace())

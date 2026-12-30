@@ -1042,6 +1042,8 @@ export class WorkspaceService {
           'parentLocalId',
           command,
         )
+      case 'categorySetNotesOnly':
+        return this.categorySetNotesOnly(state, command)
       case 'categoryDelete':
         return this.categoryDelete(state, command)
       case 'syncDetailAction':
@@ -1529,6 +1531,7 @@ export class WorkspaceService {
       parentId: command.parentId,
       removed: false,
       historical: false,
+      notesOnly: false,
       fieldRevisions: { name: 1, color: 1, parentLocalId: 1 },
     })
     state.drafts[command.categoryId] = { revision: 0, rows: this.rows('') }
@@ -1577,6 +1580,21 @@ export class WorkspaceService {
       clearMarker(state.binding, categoryId, field)
       clearMarker(state.binding, categoryId, 'create')
     }
+  }
+
+  /** Marks a category as one for notes, or back. This Mac only, so no synced field changes.
+   * @example this.categorySetNotesOnly(state, command)
+   */
+  private categorySetNotesOnly(
+    state: OfflineWorkspace,
+    command: Extract<WorkspaceCommand, { type: 'categorySetNotesOnly' }>,
+  ): void {
+    const category = state.categories.find(
+      (entry) =>
+        entry.id === command.categoryId && !entry.removed && !entry.historical,
+    )
+    if (!category) throw new WorkspaceCommandError('category-unavailable')
+    category.notesOnly = command.notesOnly
   }
 
   /** Deletes a local category offline: children become roots, writing and records move to the destination (D4, EA8).

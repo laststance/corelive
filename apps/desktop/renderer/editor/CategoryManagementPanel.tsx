@@ -10,6 +10,7 @@ import {
   categoryRefusalCopy,
   type CategoryCommandOutcome,
 } from './categoryCopy'
+import { isApplePlatform } from './isApplePlatform'
 
 /** The slice of a category the form needs. */
 interface ManagedCategory {
@@ -17,6 +18,7 @@ interface ManagedCategory {
   name: string
   color: string
   isDefault: boolean
+  notesOnly: boolean
   parentId: string | null
   removed?: boolean
 }
@@ -50,10 +52,10 @@ export function CategoryManagementPanel({
   onCommand,
   onDone,
 }: CategoryManagementPanelProps) {
-  const target =
-    mode.kind === 'edit'
-      ? categories.find((category) => category.id === mode.categoryId)
-      : undefined
+  // Set once Create has made the category: a second try then edits it instead of creating another.
+  const [createdId, setCreatedId] = useState<string | null>(null)
+  const targetId = mode.kind === 'edit' ? mode.categoryId : createdId
+  const target = categories.find((category) => category.id === targetId)
   const formId = useId()
   const [name, setName] = useState(
     mode.kind === 'create' ? mode.initialName : (target?.name ?? ''),
@@ -62,8 +64,16 @@ export function CategoryManagementPanel({
   const [parentId, setParentId] = useState<string | null>(
     target?.parentId ?? null,
   )
+  const [notesOnly, setNotesOnly] = useState(target?.notesOnly ?? false)
   const [destinationId, setDestinationId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /**
+   * Kinds of change that failed once. The store may still deliver such a command later, so the
+   * next save sends that field again, even when the writer went back to the old value.
+   */
+  const [unsettled, setUnsettled] = useState<
+    ReadonlySet<WorkspaceCommand['type']>
+  >(new Set())
   const [busy, setBusy] = useState(false)
   const live = categories.filter((category) => !category.removed)
   const roots = live.filter(
@@ -83,12 +93,14 @@ export function CategoryManagementPanel({
       for (const command of commands) {
         const outcome = await onCommand(command)
         if (!outcome.ok) {
+          setUnsettled((current) => new Set(current).add(command.type))
           // Inline, form stays open, typed value kept (DA8).
           setError(
             categoryRefusalCopy(outcome.reason, typedName, outcome.detail),
           )
           return
         }
+        if (command.type === 'categoryCreate') setCreatedId(command.categoryId)
       }
       onDone()
     } finally {
@@ -98,44 +110,58 @@ export function CategoryManagementPanel({
 
   const submit = (): void => {
     const commandId = (): string => crypto.randomUUID()
-    if (mode.kind === 'create') {
-      void send(
-        [
-          {
-            type: 'categoryCreate',
-            commandId: commandId(),
-            categoryId: crypto.randomUUID(),
-            name,
-            color: color as (typeof CATEGORY_COLORS)[number],
-            parentId,
-          },
-        ],
+    const commands: WorkspaceCommand[] = []
+    if (mode.kind === 'create' && createdId === null) {
+      const categoryId = crypto.randomUUID()
+      commands.push({
+        type: 'categoryCreate',
+        commandId: commandId(),
+        categoryId,
         name,
-      )
+        color: color as (typeof CATEGORY_COLORS)[number],
+        parentId,
+      })
+      if (notesOnly)
+        commands.push({
+          type: 'categorySetNotesOnly',
+          commandId: commandId(),
+          categoryId,
+          notesOnly,
+        })
+      void send(commands, name)
       return
     }
     if (!target) return
-    const commands: WorkspaceCommand[] = []
-    if (!isDefault && name !== target.name)
+    if (!isDefault && (name !== target.name || unsettled.has('categoryRename')))
       commands.push({
         type: 'categoryRename',
         commandId: commandId(),
         categoryId: target.id,
         name,
       })
-    if (color !== target.color)
+    if (color !== target.color || unsettled.has('categoryRecolor'))
       commands.push({
         type: 'categoryRecolor',
         commandId: commandId(),
         categoryId: target.id,
         color: color as (typeof CATEGORY_COLORS)[number],
       })
-    if (!isDefault && parentId !== target.parentId)
+    if (
+      !isDefault &&
+      (parentId !== target.parentId || unsettled.has('categoryReparent'))
+    )
       commands.push({
         type: 'categoryReparent',
         commandId: commandId(),
         categoryId: target.id,
         parentId,
+      })
+    if (notesOnly !== target.notesOnly || unsettled.has('categorySetNotesOnly'))
+      commands.push({
+        type: 'categorySetNotesOnly',
+        commandId: commandId(),
+        categoryId: target.id,
+        notesOnly,
       })
     if (!commands.length) {
       onDone()
@@ -215,6 +241,25 @@ export function CategoryManagementPanel({
           </select>
         </>
       )}
+      <label className="flex items-start gap-2 py-1">
+        <input
+          type="checkbox"
+          checked={notesOnly}
+          onChange={(event) => setNotesOnly(event.target.checked)}
+          aria-describedby={`${formId}-notes`}
+          className="mt-0.5 size-4 shrink-0 accent-primary"
+        />
+        <span>
+          For notes
+          <span
+            id={`${formId}-notes`}
+            className="block text-xs text-muted-foreground"
+          >
+            {isApplePlatform() ? '⌘' : 'Ctrl'} Enter starts a new line here.
+            Nothing is completed.
+          </span>
+        </span>
+      </label>
       {error && (
         <p role="alert" className="text-destructive">
           {error}
@@ -222,7 +267,7 @@ export function CategoryManagementPanel({
       )}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={busy}>
-          {mode.kind === 'create' ? 'Create' : 'Save'}
+          {targetId === null ? 'Create' : 'Save'}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>
           Cancel

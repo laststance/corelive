@@ -34,6 +34,7 @@ export interface PickerCategory {
   parentId?: string | null
   color?: string
   isDefault?: boolean
+  notesOnly?: boolean
   createdAt?: Date | string
   removed?: boolean
 }
@@ -211,6 +212,7 @@ export function SharedCategoryPicker({
                 name: category.name,
                 color: category.color ?? 'blue',
                 isDefault: category.isDefault ?? false,
+                notesOnly: category.notesOnly ?? false,
                 parentId: category.parentId ?? null,
                 removed: category.removed,
               }))}

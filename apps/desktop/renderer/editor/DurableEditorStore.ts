@@ -66,6 +66,7 @@ const CATEGORY_COMMAND_TYPES: ReadonlySet<WorkspaceCommand['type']> = new Set([
   'categoryCreate',
   'categoryRename',
   'categoryRecolor',
+  'categorySetNotesOnly',
   'categoryReparent',
   'categoryDelete',
   'syncDetailAction',

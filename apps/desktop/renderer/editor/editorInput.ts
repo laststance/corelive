@@ -78,6 +78,8 @@ export function useEditorInput(options: {
   value: string
   onChange: (text: string, editRange?: TextEditRange) => void
   onKeep: (textarea: HTMLTextAreaElement) => void
+  /** The category is for notes: Command+Enter writes a line break instead of keeping the line. */
+  isNotesOnly?: boolean
   onSelection?: (selection: EditorSelection) => void
   onComposition?: (composing: boolean) => void
 }) {
@@ -136,6 +138,16 @@ export function useEditorInput(options: {
         pendingEdit.current = null
         if (isEditorComposing(event)) return
         event.preventDefault()
+        if (options.isNotesOnly) {
+          // Without the place of the edit, rows with the same text would lose their finished mark.
+          pendingEdit.current = {
+            start: event.currentTarget.selectionStart,
+            end: event.currentTarget.selectionEnd,
+          }
+          // The browser's own insert fires the input events and stays in its undo history.
+          document.execCommand('insertText', false, '\n')
+          return
+        }
         options.onKeep(event.currentTarget)
       },
     },

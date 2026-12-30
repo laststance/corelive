@@ -67,12 +67,14 @@ async function createFixture(
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'corelive-category-sync-'))
   directories.push(directory)
-  const file = new AtomicWorkspaceFile({
-    directory,
-    ownerId: DEVICE_OWNER_ID,
-    fileName: DEVICE_WORKSPACE_FILE_NAME,
-    parse: OfflineWorkspaceSchema.parse,
-  })
+  const openFile = () =>
+    new AtomicWorkspaceFile({
+      directory,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_WORKSPACE_FILE_NAME,
+      parse: OfflineWorkspaceSchema.parse,
+    })
+  const file = openFile()
   await file.initialize(
     buildDeviceWorkspace({
       categoryNames: input.local ?? ['General', 'Work'],
@@ -101,7 +103,7 @@ async function createFixture(
       () => 1_800_000_000_000,
       () => categoryUuid(counter++),
     )
-  return { file, service, dashboard, command, reopen }
+  return { file, openFile, service, dashboard, command, reopen }
 }
 
 /** The refusal reason of a command that must be refused. */
@@ -994,5 +996,88 @@ describe('delivery safety (EA3, EA4, EA16)', () => {
     const state = await fx.file.read()
     expect(state.binding?.base[work]?.name).toBe('Projects')
     expect(Object.keys(state.categoryOutbox)).toEqual([])
+  })
+})
+
+// Value: protects=the mark stays with its category on this Mac through a restart and a sync;
+// fails_when=it is lost, reaches the Dashboard as a change, or lands on a missing category; no_claim=the real server.
+describe('categories for notes', () => {
+  test('a category stays for notes after a restart and after the Dashboard renames it', async () => {
+    // Arrange
+    const fx = await createFixture()
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Act
+    await fx.command({
+      type: 'categorySetNotesOnly',
+      categoryId: work,
+      notesOnly: true,
+    })
+    // A new file object knows only what is on disk, as after a restart.
+    const reopenedFile = fx.openFile()
+    const atRestart = await reopenedFile.read()
+    fx.dashboard.webRename(2, 'Office')
+    await runUntilSettled(
+      new WorkspaceService(reopenedFile),
+      fx.dashboard,
+      accountId,
+    )
+
+    // Assert
+    expect(atRestart.categories.map(({ notesOnly }) => notesOnly)).toEqual([
+      false,
+      true,
+    ])
+    const state = await reopenedFile.read()
+    expect(
+      state.categories.map(({ name, notesOnly }) => [name, notesOnly]),
+    ).toEqual([
+      ['General', false],
+      ['Office', true],
+    ])
+  })
+
+  test('marking the default category sends nothing to the Dashboard', async () => {
+    // Arrange
+    const fx = await createFixture()
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Act
+    const state = await fx.command({
+      type: 'categorySetNotesOnly',
+      categoryId: general,
+      notesOnly: true,
+    })
+
+    // Assert
+    expect(state.categories[0]?.notesOnly).toBe(true)
+    expect(state.categories[0]?.fieldRevisions).toEqual({
+      name: 0,
+      color: 0,
+      parentLocalId: 0,
+    })
+    expect(state.categoryOutbox).toEqual({})
+  })
+
+  test('a deleted category cannot be marked for notes', async () => {
+    // Arrange
+    const fx = await createFixture()
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: general,
+    })
+
+    // Act
+    const refused = await refusal(
+      fx.command({
+        type: 'categorySetNotesOnly',
+        categoryId: work,
+        notesOnly: true,
+      }),
+    )
+
+    // Assert
+    expect(refused.reason).toBe('category-unavailable')
   })
 })

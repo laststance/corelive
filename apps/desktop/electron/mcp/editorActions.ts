@@ -204,14 +204,17 @@ async function runEditorAction(
     },
     list_categories: () => ({
       selectedCategoryId: workspace.selectedCategoryId,
-      categories: active.map(({ id, name, parentId, color, isDefault }) => ({
-        categoryId: id,
-        name,
-        parentId,
-        color,
-        isDefault,
-        path: paths.get(id),
-      })),
+      categories: active.map(
+        ({ id, name, parentId, color, isDefault, notesOnly }) => ({
+          categoryId: id,
+          name,
+          parentId,
+          color,
+          isDefault,
+          notesOnly,
+          path: paths.get(id),
+        }),
+      ),
     }),
     edit_draft: async (args) =>
       command(
@@ -291,6 +294,8 @@ async function runEditorAction(
       command({ type: 'categoryRename', ...args }, args),
     recolor_category: async (args) =>
       command({ type: 'categoryRecolor', ...args }, args),
+    set_category_notes_only: async (args) =>
+      command({ type: 'categorySetNotesOnly', ...args }, args),
     move_category: async (args) =>
       command({ type: 'categoryReparent', ...args }, args),
     promote_category: async (args) =>

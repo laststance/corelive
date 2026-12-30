@@ -257,6 +257,7 @@ const SETTINGS_CATEGORY_COMMAND_TYPES: ReadonlySet<string> = new Set([
   'categoryCreate',
   'categoryRename',
   'categoryRecolor',
+  'categorySetNotesOnly',
   'categoryReparent',
   'categoryDelete',
   'syncDetailAction',

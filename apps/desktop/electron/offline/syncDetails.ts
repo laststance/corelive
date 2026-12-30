@@ -327,6 +327,7 @@ function keepOnDashboard(
     parentId: parentExists ? base.parentLocalId : null,
     removed: false,
     historical: false,
+    notesOnly: false,
     fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
   })
   state.drafts[newId] = {

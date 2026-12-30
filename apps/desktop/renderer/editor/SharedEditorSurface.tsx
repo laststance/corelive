@@ -80,6 +80,8 @@ interface SharedEditorSurfaceProps {
    * passes keep mode ("Clear finished lines" off); other hosts leave it unset.
    */
   strikeFinishedLines?: boolean
+  /** The selected category is for notes: no completion hint and no "Keep line" button. */
+  isNotesOnly?: boolean
   handleKeepLineClick: () => void
   closeWindow: () => void
 }
@@ -106,6 +108,7 @@ export function SharedEditorSurface({
   activeCategoryId,
   isNoteFieldDisabled,
   strikeFinishedLines = false,
+  isNotesOnly = false,
   handleKeepLineClick,
   closeWindow,
 }: SharedEditorSurfaceProps) {
@@ -130,6 +133,7 @@ export function SharedEditorSurface({
     needsCategoryPick,
     isCoarsePointer,
     modifierLabel,
+    isNotesOnly,
   )
 
   return (
@@ -168,7 +172,7 @@ export function SharedEditorSurface({
 
       {/* Touch has no Cmd+Enter (design review DR9): a 44px button under the
           editor keeps the caret line through the same handler. */}
-      {isCoarsePointer && details === undefined && (
+      {isCoarsePointer && !isNotesOnly && details === undefined && (
         <Button
           type="button"
           variant="secondary"
@@ -190,17 +194,23 @@ export function SharedEditorSurface({
  * @param needsCategoryPick - Whether a signed-in user must select a category.
  * @param isCoarsePointer - Whether touch is the primary input.
  * @param modifierLabel - Platform-specific keyboard modifier.
+ * @param isNotesOnly - Whether the category is for notes, where nothing is completed.
  * @returns Honest loading, selection, or input guidance.
- * @example getNotePlaceholder(false, false, true, '⌘')
+ * @example getNotePlaceholder(false, false, true, '⌘', false)
  */
 function getNotePlaceholder(
   isCategoryListPending: boolean,
   needsCategoryPick: boolean,
   isCoarsePointer: boolean,
   modifierLabel: string,
+  isNotesOnly: boolean,
 ): string {
   if (isCategoryListPending) return 'Loading your categories…'
   if (needsCategoryPick) return 'Pick a category to start writing'
+  if (isNotesOnly)
+    return isCoarsePointer
+      ? 'Write freely.'
+      : `Write freely. ${modifierLabel} Enter starts a new line.`
   if (isCoarsePointer) return "Write one thing. Tap Keep when it's done."
   return `Write one thing. ${modifierLabel} Enter keeps it.`
 }

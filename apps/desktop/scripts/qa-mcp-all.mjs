@@ -256,6 +256,7 @@ const EXPECTED_TOOLS = [
   'save_workspace_backup',
   'select_all',
   'select_category',
+  'set_category_notes_only',
   'set_dashboard_appearance',
   'set_dock_icon_hidden',
   'set_editor_always_on_top',
@@ -294,8 +295,8 @@ try {
   const names = list.tools.map((tool) => tool.name).sort()
   check(
     'tools/list',
-    'advertises the 100-tool catalog',
-    names.length === 100,
+    'advertises the 101-tool catalog',
+    names.length === 101,
     `${names.length} tools`,
   )
   for (const expected of EXPECTED_TOOLS)
@@ -347,6 +348,23 @@ try {
     'recolor_category',
     { categoryId: child, color: 'rose' },
     'recolors a category',
+  )
+  await ok(
+    'set_category_notes_only',
+    { categoryId: child, notesOnly: true },
+    'marks a category for notes',
+  )
+  check(
+    'list_categories',
+    'the notes mark persisted',
+    (
+      await ok('list_categories', {}, 're-reads the notes mark')
+    ).categories.find((c) => c.categoryId === child)?.notesOnly === true,
+  )
+  await ok(
+    'set_category_notes_only',
+    { categoryId: child, notesOnly: false },
+    'unmarks a category for notes',
   )
   await ok('select_category', { categoryId: child }, 'selects a category')
   cats = await ok('list_categories', {}, 're-reads categories')
@@ -1124,7 +1142,7 @@ try {
     check(name, 'was exercised', false, 'never called')
   process.stdout.write(
     `\nQA summary: ${report.checks.length - report.failures.length}/${report.checks.length} checks passed,` +
-      ` ${report.covered.size}/100 tools covered, profile ${profile}\n`,
+      ` ${report.covered.size}/101 tools covered, profile ${profile}\n`,
   )
   // The relaunched owner may still be flushing when the driver exits.
   if (!keepProfile)
