@@ -41,12 +41,14 @@ afterEach(async () => {
 async function openWorkspace(note = '') {
   const directory = await mkdtemp(join(tmpdir(), 'corelive-daily-'))
   directories.push(directory)
-  const file = new AtomicWorkspaceFile({
-    directory,
-    ownerId: DEVICE_OWNER_ID,
-    fileName: DEVICE_WORKSPACE_FILE_NAME,
-    parse: OfflineWorkspaceSchema.parse,
-  })
+  const openFile = () =>
+    new AtomicWorkspaceFile({
+      directory,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_WORKSPACE_FILE_NAME,
+      parse: OfflineWorkspaceSchema.parse,
+    })
+  const file = openFile()
   await file.initialize(
     buildDeviceWorkspace({
       categoryNames: ['General', 'Work'],
@@ -55,12 +57,12 @@ async function openWorkspace(note = '') {
   )
   // Noon, so that adding whole days never lands on another date in any time zone.
   const clock = { now: new Date(2026, 11, 31, 12).getTime() }
-  const open = (): WorkspaceService =>
-    new WorkspaceService(file, () => clock.now)
-  const service = open()
+  const service = new WorkspaceService(file, () => clock.now)
   return {
     clock,
-    open,
+    /** Opens the saved files again, as after a restart. */
+    reopen: (): WorkspaceService =>
+      new WorkspaceService(openFile(), () => clock.now),
     service,
     /** Saves the daily list the way the Settings form does. */
     save: async (lines: string[], categoryId = general) =>
@@ -113,7 +115,7 @@ test('the next day adds the finished lines again, once, also after a restart', a
   // Act
   workspace.clock.now += DAY
   await workspace.service.addDailyLines()
-  await workspace.open().addDailyLines()
+  await workspace.reopen().addDailyLines()
 
   // Assert
   expect(await workspace.note()).toEqual([
@@ -217,6 +219,39 @@ test('a clock that goes back one day adds nothing', async () => {
 
   // Assert
   expect(await workspace.note()).toEqual(['- [x] Run'])
+})
+
+test('saving the list after a trip west does not add a finished line again when the same date comes back', async () => {
+  // Arrange
+  const workspace = await openWorkspace()
+  await workspace.save(['Run'])
+  await workspace.finish('Run')
+  workspace.clock.now -= DAY
+  await workspace.save(['Run'])
+
+  // Act
+  workspace.clock.now += DAY
+  await workspace.service.addDailyLines()
+
+  // Assert
+  expect(await workspace.note()).toEqual(['- [x] Run'])
+})
+
+test('after a clock that was wrong by a year, saving the list starts the daily lines again', async () => {
+  // Arrange
+  const workspace = await openWorkspace()
+  workspace.clock.now += 365 * DAY
+  await workspace.save(['Run'])
+  await workspace.finish('Run')
+  workspace.clock.now -= 365 * DAY
+  await workspace.save(['Run'])
+
+  // Act
+  workspace.clock.now += DAY
+  await workspace.service.addDailyLines()
+
+  // Assert
+  expect(await workspace.note()).toEqual(['- [x] Run', 'Run'])
 })
 
 test('a list for a category that does not exist is refused', async () => {

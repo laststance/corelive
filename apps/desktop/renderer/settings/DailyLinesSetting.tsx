@@ -111,6 +111,8 @@ export function DailyLinesSetting() {
         aria-describedby={`${formId}-hint`}
         rows={4}
         value={text}
+        // Saving resets the form to the saved list, so nothing may be typed meanwhile.
+        disabled={isSaving}
         spellCheck={false}
         onChange={(event) => {
           setMessage(null)
@@ -125,6 +127,7 @@ export function DailyLinesSetting() {
         <select
           id={`${formId}-category`}
           value={categoryId}
+          disabled={isSaving}
           onChange={(event) => {
             setMessage(null)
             setEdited((current) => ({
@@ -132,7 +135,7 @@ export function DailyLinesSetting() {
               categoryId: event.target.value,
             }))
           }}
-          className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm pointer-coarse:h-11"
+          className="pointer-coarse:h-11 h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
         >
           {ordered.map((category) => (
             <option key={category.id} value={category.id}>

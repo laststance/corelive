@@ -9,7 +9,7 @@
 import '@testing-library/jest-dom/vitest'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import { DailyLinesSetting } from './DailyLinesSetting'
 import { GENERAL_CATEGORY, renderWithSettings } from './settingsTestkit'
@@ -100,6 +100,41 @@ test('a list with too many lines is refused in the form and stays there', async 
   )
   expect(fake.api.categories.command).not.toHaveBeenCalled()
   expect(field).toHaveValue(tooMany)
+})
+
+test('while the list is being saved nothing can be typed that the answer would erase', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />)
+  const saved = await fake.api.categories.command(1, {
+    type: 'dailyLinesSet',
+    commandId: '00000000-0000-4000-8000-0000000000c1',
+    categoryId: GENERAL_CATEGORY.id,
+    lines: ['Run'],
+  })
+  let answer: (value: typeof saved) => void = () => undefined
+  vi.mocked(fake.api.categories.command).mockReturnValueOnce(
+    new Promise((resolve) => {
+      answer = resolve
+    }),
+  )
+  const field = screen.getByRole('textbox', { name: 'Daily lines' })
+  await user.clear(field)
+  await user.type(field, 'Read')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(field).toBeDisabled()
+  expect(screen.getByRole('combobox', { name: 'Add to' })).toBeDisabled()
+
+  // Act
+  answer(saved)
+
+  // Assert
+  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(field).toBeEnabled()
 })
 
 test('emptying the field turns the daily lines off', async () => {

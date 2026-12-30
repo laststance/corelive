@@ -1232,12 +1232,12 @@ export class WorkspaceService {
     )
   }
 
-  /** The current day on this Mac's clock.
+  /** The current day on this Mac's clock, or a day some days later.
    * @example this.today() // => '2026-12-31'
    */
-  private today(): string {
+  private today(daysLater = 0): string {
     return toLocalDayKey(
-      new Date(this.now()),
+      new Date(this.now() + daysLater * 24 * 60 * 60 * 1000),
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     )
   }
@@ -1277,16 +1277,19 @@ export class WorkspaceService {
     this.requireActiveCategory(state, command.categoryId)
     const today = this.today()
     const before = state.dailyLines
+    const { lastAddedDay } = before
     const lines = uniqueDailyLines(command.lines)
     const isAddedToday =
-      before.lastAddedDay !== null &&
-      before.lastAddedDay >= today &&
+      lastAddedDay !== null &&
+      lastAddedDay >= today &&
       dailyLinesCategory(state) === command.categoryId
     const known = new Set(before.lines.map(getTaskKey))
     state.dailyLines = {
       categoryId: command.categoryId,
       lines,
-      lastAddedDay: today,
+      // Tomorrow's date stays after a trip west; a later one came from a wrong clock.
+      lastAddedDay:
+        isAddedToday && lastAddedDay <= this.today(1) ? lastAddedDay : today,
     }
     // Today's lines are in the note already; one that was finished since must not come back.
     this.appendDailyLines(
