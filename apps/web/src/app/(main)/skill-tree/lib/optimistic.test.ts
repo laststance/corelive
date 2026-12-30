@@ -35,6 +35,25 @@ describe('applyAssignment', () => {
     expect(next.unassignedTodoIds).toEqual([200, 201, 202])
   })
 
+  test('an assigned todo leaves the list even when the tree was refreshed before the list', () => {
+    // Arrange — the tree already holds 200, the older list still shows it.
+    const treeRefreshedFirst: OptimisticState = {
+      assignmentsByNode: { 2: [{ todoId: 200 }] },
+      unassignedTodoIds: [200, 201],
+    }
+
+    // Act
+    const next = applyAssignment(treeRefreshedFirst, {
+      type: 'assign',
+      nodeId: 2,
+      todoId: 200,
+    })
+
+    // Assert
+    expect(next.assignmentsByNode[2]).toEqual([{ todoId: 200 }])
+    expect(next.unassignedTodoIds).toEqual([201])
+  })
+
   test('unassigns a todo, returning it to the pool', () => {
     const next = applyAssignment(baseState, {
       type: 'unassign',
@@ -45,13 +64,23 @@ describe('applyAssignment', () => {
     expect(next.unassignedTodoIds).toContain(100)
   })
 
-  test('unassign is a no-op if the assignment does not exist', () => {
-    const next = applyAssignment(baseState, {
+  test('an unassigned todo is back in the list even when the tree was refreshed before the list', () => {
+    // Arrange — the tree has already dropped 999, the older list does not have it yet.
+    const treeRefreshedFirst: OptimisticState = {
+      assignmentsByNode: { 1: [{ todoId: 100 }] },
+      unassignedTodoIds: [200],
+    }
+
+    // Act
+    const next = applyAssignment(treeRefreshedFirst, {
       type: 'unassign',
       nodeId: 1,
       todoId: 999,
     })
-    expect(next).toEqual(baseState)
+
+    // Assert
+    expect(next.assignmentsByNode[1]).toEqual([{ todoId: 100 }])
+    expect(next.unassignedTodoIds).toEqual([200, 999])
   })
 
   test('does not mutate the input state', () => {

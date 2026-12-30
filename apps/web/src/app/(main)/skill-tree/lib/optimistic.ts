@@ -49,26 +49,25 @@ export function applyAssignment(
 ): OptimisticState {
   if (action.type === 'assign') {
     const existing = state.assignmentsByNode[action.nodeId] ?? []
-    // Idempotent: already assigned to this node → no change
+    const unassignedTodoIds = state.unassignedTodoIds.filter(
+      (id) => id !== action.todoId,
+    )
+    // The tree can refresh before the task list; the task must not show in both meanwhile.
     if (existing.some((a) => a.todoId === action.todoId)) {
-      return state
+      return { ...state, unassignedTodoIds }
     }
     return {
       assignmentsByNode: {
         ...state.assignmentsByNode,
         [action.nodeId]: [...existing, { todoId: action.todoId }],
       },
-      unassignedTodoIds: state.unassignedTodoIds.filter(
-        (id) => id !== action.todoId,
-      ),
+      unassignedTodoIds,
     }
   }
 
   // unassign
   const existing = state.assignmentsByNode[action.nodeId] ?? []
-  if (!existing.some((a) => a.todoId === action.todoId)) {
-    return state
-  }
+  // The refreshed tree may have dropped the assignment already; the list still needs its task back.
   return {
     assignmentsByNode: {
       ...state.assignmentsByNode,

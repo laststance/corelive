@@ -35,7 +35,7 @@ export function buildSkillTreeCanvasData(
         name: n.name,
         x: n.x,
         y: n.y,
-        xp: activeCount + orphanedCount,
+        taskCount: activeCount + orphanedCount,
       }
     }) ?? []
 

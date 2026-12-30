@@ -12,7 +12,7 @@ export function useSkillTreeQueries() {
   const {
     data: tree,
     isLoading: treeLoading,
-    isError: treeError,
+    isLoadingError: treeError,
   } = useQuery({
     ...orpc.skillTree.getMyTree.queryOptions(),
     enabled: isClerkQueryReady,
@@ -20,7 +20,7 @@ export function useSkillTreeQueries() {
   const {
     data: pool,
     isLoading: poolLoading,
-    isError: poolError,
+    isLoadingError: poolError,
   } = useQuery({
     ...orpc.skillTree.getUnassignedPool.queryOptions(),
     enabled: isClerkQueryReady,
@@ -29,6 +29,7 @@ export function useSkillTreeQueries() {
   return {
     tree,
     pool,
+    // A failed refresh keeps the loaded page, and with it the tasks checked for another try.
     isError: treeError || poolError,
     isLoading: treeLoading || poolLoading || !tree || !pool,
   }

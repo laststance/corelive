@@ -373,6 +373,15 @@ test('sign-out that is still saving the editor prevents a verified account mutat
   }
 })
 
+/**
+ * Waits for the controller to reach a state. Every step writes real files, which takes longer than
+ * Vitest's one-second default while the other validation gates run.
+ * @example await waitForState(() => expect(write).toHaveBeenCalledOnce())
+ */
+async function waitForState(check: () => void): Promise<void> {
+  await vi.waitFor(check, { timeout: 5_000 })
+}
+
 /** Holds a specific worker boundary until a concurrency test releases it.
  * @example const gate = deferred(); gate.resolve(); await gate.promise
  */
@@ -608,7 +617,7 @@ test.each(['crashed', 'loading', 'destroyed', 'contents-destroyed', 'missing'])(
     await expect(controller.shutdown()).resolves.toBe(false)
     expect(editor.webContents.send).not.toHaveBeenCalled()
     controller.retrySync()
-    await vi.waitFor(() =>
+    await waitForState(() =>
       expect(controller.getSnapshot()).toMatchObject({ unsavedDraft: save }),
     )
 
@@ -904,7 +913,7 @@ test('connecting a Mac with no pending keeps shows no first-upload notice', asyn
 
   // Assert
   expect(fixture.controller.accountStatus().firstUpload).toBeNull()
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.controller.getSnapshot()).toMatchObject({
       sync: { state: 'synced', waitingCount: 0 },
     }),
@@ -926,7 +935,7 @@ test('Connect this Mac binds the account, uploads and reports the Mac as synced'
 
   // Assert
   expect(accepted).toBe(true)
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.controller.getSnapshot()).toMatchObject({
       sync: { state: 'synced', waitingCount: 0, boundEmail: 'me@example.com' },
     }),
@@ -1037,7 +1046,7 @@ test('a receipt lookup queued before Connect is refused when the workspace becom
     operationId,
   })
   try {
-    await vi.waitFor(() => expect(reading).toHaveBeenCalledOnce())
+    await waitForState(() => expect(reading).toHaveBeenCalledOnce())
   } finally {
     saved.resolve()
   }
@@ -1385,10 +1394,12 @@ test('the bound account signing in again re-attaches and resumes sync', async ()
   await fixture.controller.authenticated('account-a')
 
   // Assert
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.controller.accountStatus().state).toBe('attached'),
   )
-  await vi.waitFor(() => expect(fixture.transport.bootstrap).toHaveBeenCalled())
+  await waitForState(() =>
+    expect(fixture.transport.bootstrap).toHaveBeenCalled(),
+  )
   expect((await fixture.registry.read()).attachedAccountId).toBe('account-a')
 })
 
@@ -1404,7 +1415,7 @@ test('a sign-out that starts while the sign-in identity check is in flight is ne
     return { clerkId: 'account-a', email: null }
   })
   const signingIn = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.transport.whoami).toHaveBeenCalledOnce(),
   )
 
@@ -1435,7 +1446,7 @@ test('a sign-in notification queued before a sign-out is dropped after that sign
     return { clerkId: 'account-a', email: null }
   })
   const first = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.transport.whoami).toHaveBeenCalledOnce(),
   )
   const queued = fixture.controller.authenticated('account-a')
@@ -1537,7 +1548,7 @@ test('a sign-in that reports in while Clear again is sweeping cannot attach the 
     }
   })
   const clearing = fixture.controller.clearAgain()
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.endLocalSession).toHaveBeenCalledTimes(2),
   )
 
@@ -1581,7 +1592,7 @@ test('a sign-in already saving its attach when Clear again starts wins, and Clea
     return realUpdate(patch)
   })
   const signingIn = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() => expect(attachWrite).toHaveBeenCalledOnce())
+  await waitForState(() => expect(attachWrite).toHaveBeenCalledOnce())
 
   // Act
   const clearing = fixture.controller.clearAgain()
@@ -1617,7 +1628,7 @@ test('a sign-in reported while Clear again sweeps is dropped even when an older 
     return { clerkId: 'account-a', email: null }
   })
   const older = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.transport.whoami).toHaveBeenCalledOnce(),
   )
   const sweep = deferred()
@@ -1666,7 +1677,7 @@ test('an explicit sign-out during a Clear again that finds the Mac signed in aga
     return realUpdate(patch)
   })
   const signingIn = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() => expect(attachWrite).toHaveBeenCalledOnce())
+  await waitForState(() => expect(attachWrite).toHaveBeenCalledOnce())
   const clearing = fixture.controller.clearAgain()
 
   // Act
@@ -1733,7 +1744,7 @@ test('Clear again does not wait forever on a sign-in whose identity check hangs'
     return { clerkId: 'account-a', email: null }
   })
   const stuck = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.transport.whoami).toHaveBeenCalledOnce(),
   )
 
@@ -1774,7 +1785,7 @@ test('an explicit sign-out during a Clear again on an unbound Mac ends the sessi
     return realUpdate(patch)
   })
   const signingIn = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() => expect(promptWrite).toHaveBeenCalledOnce())
+  await waitForState(() => expect(promptWrite).toHaveBeenCalledOnce())
   const clearing = fixture.controller.clearAgain()
 
   // Act
@@ -1804,7 +1815,7 @@ test('a sign-in that arrived before a sign-out cancelled by a failed save still 
     return { clerkId: 'account-a', email: null }
   })
   const signingIn = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.transport.whoami).toHaveBeenCalledOnce(),
   )
   fixture.requestFlush.mockResolvedValueOnce(false)
@@ -1846,7 +1857,7 @@ test('a sign-in reported during a Clear again that clears nothing is still handl
     return realUpdate(patch)
   })
   const signingInA = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() => expect(attachWrite).toHaveBeenCalledOnce())
+  await waitForState(() => expect(attachWrite).toHaveBeenCalledOnce())
   const clearing = fixture.controller.clearAgain()
   // The identity check asks with no expected account; the woken sync loop asks for account-a.
   fixture.broker.acquire.mockImplementation(
@@ -2857,7 +2868,7 @@ test('Connect attaches nothing when a newer sign-in replaced the prompt while it
   const connecting = fixture.controller.connect(
     pendingPromptId(fixture.controller),
   )
-  await vi.waitFor(() => expect(totalAsked).toHaveBeenCalledOnce())
+  await waitForState(() => expect(totalAsked).toHaveBeenCalledOnce())
   fixture.broker.acquire.mockImplementation(
     async (expectedAccountId, generation) => ({
       status: 'ready',
@@ -2906,7 +2917,7 @@ test('a sign-in made after the sign-out sweep is kept while the final detach is 
     return realUpdate(patch)
   })
   const signingOut = fixture.controller.signOut()
-  await vi.waitFor(() => expect(finalWrite).toHaveBeenCalledOnce())
+  await waitForState(() => expect(finalWrite).toHaveBeenCalledOnce())
 
   // Act
   const signingIn = fixture.controller.authenticated('account-a')
@@ -2938,7 +2949,7 @@ test('quitting during a sign-out waits until that sign-out has finished', async 
     return realUpdate(patch)
   })
   const signingOut = fixture.controller.signOut()
-  await vi.waitFor(() => expect(journalWrite).toHaveBeenCalledOnce())
+  await waitForState(() => expect(journalWrite).toHaveBeenCalledOnce())
   const quitFinished = vi.fn()
 
   // Act
@@ -2969,7 +2980,7 @@ test('a sign-in queued before a sign-out whose journal write fails still attache
     return { clerkId: 'account-a', email: null }
   })
   const signingIn = fixture.controller.authenticated('account-a')
-  await vi.waitFor(() =>
+  await waitForState(() =>
     expect(fixture.transport.whoami).toHaveBeenCalledOnce(),
   )
   const realUpdate = fixture.registry.update.bind(fixture.registry)
@@ -3285,7 +3296,7 @@ test.each(['settling', 'never-settling'] as const)(
     })
     await fixture.controller.initialize()
     await completeOneLine(fixture.controller)
-    await vi.waitFor(() => expect(transport.apply).toHaveBeenCalledOnce())
+    await waitForState(() => expect(transport.apply).toHaveBeenCalledOnce())
 
     // Act
     const result = await fixture.controller.signOut()

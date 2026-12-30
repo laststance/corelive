@@ -7,59 +7,52 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useOptimistic, useState, useTransition } from 'react'
+import {
+  useId,
+  useOptimistic,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react'
+import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 
 import { PageHeader } from '@/app/(main)/_components/PageHeader'
+import { Button } from '@/components/ui/button'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { skillTreeSensors } from '@/lib/dnd-kit-sensors'
 import { orpc } from '@/lib/orpc/client-query'
 
 import { ConstellationCanvas } from './components/ConstellationCanvas'
 import { DragOverlayCard } from './components/DragOverlayCard'
-import { NodePopover } from './components/NodePopover'
-import { TaskPoolDrawer } from './components/TaskPoolDrawer'
-import { buildActiveNodeDetails } from './lib/buildActiveNodeDetails'
+import { UnassignedTasksPanel } from './components/UnassignedTasksPanel'
 import { buildSkillTreeCanvasData } from './lib/buildSkillTreeCanvasData'
 import type { SkillNodeId, TodoId } from './lib/domain-types'
+import { listAssignedTasks } from './lib/listAssignedTasks'
 import {
   applyAssignment,
   buildInitialState,
   type OptimisticState,
 } from './lib/optimistic'
 import { useSkillTreeQueries } from './useSkillTreeQueries'
-import './styles.css'
-
-/** Page-specific header colors, shared by the empty and loaded views. */
-const HEADER_CLASS =
-  'border-[var(--st-border-rune)] bg-[var(--st-bg-deep)] text-[var(--st-gold)]'
 
 /**
- * The main client-side view for the Skill Tree page.
- * Renders the constellation canvas with DnD-enabled task assignment,
- * an optimistic state layer for instant UI feedback, and a task pool drawer.
- * All data is fetched internally via oRPC — no props required.
+ * The Skill Tree page: completed tasks gathered under skills.
  *
- * @returns A full-height flex layout containing the constellation canvas,
- *   the node popover (for unassigning tasks), and the task pool drawer.
- *   Renders an error message when data fetching fails, or a loading indicator
- *   while data is in flight.
- *
- * @example
- * ```tsx
- * // Used directly from the RSC page shell:
- * export default async function SkillTreePage() {
- *   const { userId } = await auth()
- *   if (!userId) redirect('/login')
- *   return <SkillTreeView />
- * }
- * ```
+ * {@link SkillTreePage} renders it after the sign-in check. Assignments show at once and are
+ * confirmed by the server afterwards. The page is as tall as the window; the canvas and the task
+ * panel scroll on their own.
+ * @example <SkillTreeView />
  */
 export const SkillTreeView = function SkillTreeView() {
   const queryClient = useQueryClient()
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const isMobile = useIsMobile()
+  const panelId = useId()
+  const panelButtonRef = useRef<HTMLButtonElement>(null)
+  const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [activeDragId, setActiveDragId] = useState<TodoId | null>(null)
-  const [activePopoverNodeId, setActivePopoverNodeId] =
-    useState<SkillNodeId | null>(null)
+  const [openNodeId, setOpenNodeId] = useState<SkillNodeId | null>(null)
   const [, startTransition] = useTransition()
 
   const { tree, pool, isLoading, isError } = useSkillTreeQueries()
@@ -74,23 +67,8 @@ export const SkillTreeView = function SkillTreeView() {
     applyAssignment,
   )
 
-  // Invalidation lives in `onSettled` (not `onSuccess`) so failed mutations
-  // also reconcile optimistic state. On error: refetch → baseState updates →
-  // useOptimistic rebases away the bad optimistic value. Without this, the
-  // UI would stay wrong until the user manually refreshes.
-  /** Refreshes both assignment views after either mutation settles, including failures.
-   * @example onSettled: reconcileAssignments
-   */
-  const reconcileAssignments = (): void => {
-    queryClient.invalidateQueries({ queryKey: orpc.skillTree.getMyTree.key() })
-    queryClient.invalidateQueries({
-      queryKey: orpc.skillTree.getUnassignedPool.key(),
-    })
-  }
-
   const assignMutation = useMutation({
     ...orpc.skillTree.assignTask.mutationOptions({}),
-    onSettled: reconcileAssignments,
     onError: () => {
       toast.error("Couldn't assign task — try again")
     },
@@ -98,11 +76,52 @@ export const SkillTreeView = function SkillTreeView() {
 
   const unassignMutation = useMutation({
     ...orpc.skillTree.unassignTask.mutationOptions({}),
-    onSettled: reconcileAssignments,
     onError: () => {
       toast.error("Couldn't unassign task — try again")
     },
   })
+
+  /**
+   * Reads both lists again after a change, also after a failed one.
+   * The optimistic state ends with its transition, so callers wait for this; otherwise the old
+   * numbers would show until the answers arrive.
+   * @example await refreshAssignments()
+   */
+  const refreshAssignments = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: orpc.skillTree.getMyTree.key(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: orpc.skillTree.getUnassignedPool.key(),
+      }),
+    ])
+  }
+
+  /**
+   * Assigns tasks to one skill, showing all of them there at once.
+   * A drop sends one task, the panel sends every checked one.
+   * @param nodeId - Target skill.
+   * @param todoIds - Tasks in the order to send them.
+   * @returns The tasks the server accepted.
+   * @example await assignTasks(3, [42, 57]) // => [42, 57]
+   */
+  const assignTasks = async (
+    nodeId: SkillNodeId,
+    todoIds: TodoId[],
+  ): Promise<TodoId[]> =>
+    new Promise((resolve) => {
+      startTransition(async () => {
+        for (const todoId of todoIds) {
+          applyOptimistic({ type: 'assign', nodeId, todoId })
+        }
+        const assignedIds = await sendUntilFailure(todoIds, async (todoId) =>
+          assignMutation.mutateAsync({ nodeId, todoId }),
+        )
+        await refreshAssignments()
+        resolve(assignedIds)
+      })
+    })
 
   /**
    * Starts the drag overlay when a completed todo card begins dragging.
@@ -136,40 +155,23 @@ export const SkillTreeView = function SkillTreeView() {
     const nodeId = parseNodeDropId(target?.id)
     if (todoId === null || nodeId === null) return
 
-    // Async transition is required for useOptimistic to hold its optimistic
-    // value across the network round-trip. A sync transition completes the
-    // moment mutate() returns (fire-and-forget), causing React to revert the
-    // optimistic state before the server responds — flashing the UI.
-    startTransition(async () => {
-      applyOptimistic({ type: 'assign', nodeId, todoId })
-      // Errors are surfaced through the useMutation onError toast; the .catch
-      // here just prevents an unhandled-rejection warning in the transition.
-      await assignMutation.mutateAsync({ nodeId, todoId }).catch(() => {})
-    })
+    void assignTasks(nodeId, [todoId])
   }
 
   const handleUnassign = (nodeId: SkillNodeId, todoId: TodoId): void => {
     startTransition(async () => {
       applyOptimistic({ type: 'unassign', nodeId, todoId })
-      await unassignMutation.mutateAsync({ nodeId, todoId }).catch(() => {})
+      await sendUntilFailure([todoId], async () =>
+        unassignMutation.mutateAsync({ nodeId, todoId }),
+      )
+      await refreshAssignments()
     })
   }
 
-  const handleNodeClick = (nodeId: SkillNodeId): void => {
-    setActivePopoverNodeId(nodeId)
-  }
-
-  const handlePopoverOpenChange = (open: boolean): void => {
-    if (!open) setActivePopoverNodeId(null)
-  }
-
-  const handlePopoverUnassign = (todoId: TodoId): void => {
-    if (!activePopoverNodeId) return
-    handleUnassign(activePopoverNodeId, todoId)
-  }
-
-  const handleDrawerOpenChange = (open: boolean): void => {
-    setDrawerOpen(open)
+  const handlePanelClose = (): void => {
+    // On a phone the button is inert until the panel is gone, so remove the panel first.
+    flushSync(() => setIsPanelOpen(false))
+    panelButtonRef.current?.focus()
   }
 
   const {
@@ -181,64 +183,31 @@ export const SkillTreeView = function SkillTreeView() {
     activeTodoText,
   } = buildSkillTreeCanvasData(tree, pool, optimisticState, activeDragId)
 
-  const {
-    activePopoverNode,
-    assignedTodosForPopover,
-    activePopoverNodeSummary,
-  } = buildActiveNodeDetails(
-    tree?.nodes ?? [],
-    activePopoverNodeId,
-    optimisticState,
-    todoTextById,
-  )
+  const openNode = tree?.nodes.find((node) => node.id === openNodeId)
 
-  if (isError) {
+  if (isError || isLoading) {
     return (
-      <div
-        data-skill-tree="true"
-        className="st-canvas-bg flex h-full w-full items-center justify-center"
-        role="alert"
-      >
-        <div className="text-[var(--st-muted)]">
-          Failed to load skill tree. Please refresh the page.
-        </div>
-      </div>
-    )
-  }
-
-  if (isLoading) {
-    return (
-      <div
-        data-skill-tree="true"
-        className="st-canvas-bg flex h-full w-full items-center justify-center"
-        role="status"
-        aria-live="polite"
-      >
-        <div className="text-[var(--st-muted)]">Loading skill tree…</div>
-      </div>
+      <SkillTreeMessage role={isError ? 'alert' : 'status'}>
+        {isError
+          ? 'Skill Tree could not load. Reload the page to try again.'
+          : 'Loading Skill Tree…'}
+      </SkillTreeMessage>
     )
   }
 
   if (!hasAnyCompletedTodos) {
     return (
-      <div data-skill-tree="true" className="flex h-full w-full flex-col">
-        <PageHeader title="Skill Tree" className={HEADER_CLASS} />
-        <div className="st-canvas-bg flex flex-1 items-center justify-center">
-          <div className="max-w-md space-y-3 text-center text-[var(--st-cream)]">
-            <div className="text-5xl" aria-hidden="true">
-              ✨
-            </div>
-            <div className="text-lg font-medium text-[var(--st-gold)]">
-              Your tree awaits
-            </div>
-            <div className="text-sm text-[var(--st-muted)]">
-              Complete some tasks on the Home page to start earning XP.
-            </div>
-          </div>
-        </div>
-      </div>
+      <SkillTreeMessage>
+        <span className="block font-medium text-foreground">
+          Nothing to assign yet
+        </span>
+        Skill Tree lists tasks finished in the old web to-do list. Completions
+        from CoreLive for Mac are in your Journal.
+      </SkillTreeMessage>
     )
   }
+
+  const isPanelButtonShown = poolTodos.length > 0 || isPanelOpen
 
   return (
     <DragDropProvider
@@ -246,49 +215,54 @@ export const SkillTreeView = function SkillTreeView() {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div data-skill-tree="true" className="flex h-full w-full flex-col">
-        <PageHeader title="Skill Tree" className={HEADER_CLASS} />
-        <div className="relative flex-1 overflow-hidden">
-          <ConstellationCanvas
-            nodes={canvasNodes}
-            edges={canvasEdges}
-            onNodeClick={handleNodeClick}
-          />
-
-          {activePopoverNode && activePopoverNodeSummary && (
-            // Position-based anchor: Radix Popover needs an HTML trigger, but
-            // SkillNodeCircle renders inside an SVG. Instead of using
-            // foreignObject (fragile in dnd-kit), we render a transparent
-            // anchor span at the node's normalized coordinates. The SVG uses
-            // `viewBox="0 0 1000 1000"` with default preserveAspectRatio so
-            // this is exact when the container is square; in wider viewports
-            // the anchor sits slightly off due to letterboxing — acceptable
-            // V1 tradeoff (manual a11y QA in Task 24 will confirm).
-            <div
-              className="pointer-events-auto absolute"
-              style={{
-                left: `${activePopoverNode.x * 100}%`,
-                top: `${activePopoverNode.y * 100}%`,
-                transform: 'translate(-50%, -50%)',
-              }}
-            >
-              <NodePopover
-                open={activePopoverNodeId !== null}
-                onOpenChange={handlePopoverOpenChange}
-                node={activePopoverNodeSummary}
-                assignedTodos={assignedTodosForPopover}
-                onUnassign={handlePopoverUnassign}
-              >
-                {/* Invisible anchor element for Radix Popover positioning. */}
-                <span className="block h-1 w-1" aria-hidden="true" />
-              </NodePopover>
+      <div className="flex h-svh flex-col">
+        <PageHeader title="Skill Tree" />
+        <div className="relative flex min-h-0 flex-1">
+          {/* On a phone the panel covers the tree, so nothing behind it may take focus. */}
+          <div
+            className="flex min-w-0 flex-1 flex-col"
+            inert={isMobile && isPanelOpen}
+          >
+            <div className="min-h-0 flex-1">
+              <ConstellationCanvas
+                nodes={canvasNodes}
+                edges={canvasEdges}
+                openNodeId={openNodeId}
+                onOpenNodeChange={setOpenNodeId}
+                openNodeTasks={
+                  openNode
+                    ? listAssignedTasks(openNode, optimisticState, todoTextById)
+                    : []
+                }
+                onUnassign={handleUnassign}
+              />
             </div>
-          )}
-          <TaskPoolDrawer
-            todos={poolTodos}
-            open={drawerOpen}
-            onOpenChange={handleDrawerOpenChange}
-          />
+            {isPanelButtonShown ? (
+              <div className="flex justify-center border-t p-2">
+                <Button
+                  ref={panelButtonRef}
+                  type="button"
+                  variant="outline"
+                  aria-expanded={isPanelOpen}
+                  aria-controls={isPanelOpen ? panelId : undefined}
+                  onClick={() => setIsPanelOpen(!isPanelOpen)}
+                >
+                  {poolTodos.length} unassigned task
+                  {poolTodos.length === 1 ? '' : 's'}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          {isPanelOpen ? (
+            <UnassignedTasksPanel
+              id={panelId}
+              tasks={poolTodos}
+              skills={canvasNodes}
+              isDragging={activeDragId !== null}
+              onAssign={assignTasks}
+              onClose={handlePanelClose}
+            />
+          ) : null}
         </div>
       </div>
       <DragOverlay>
@@ -298,6 +272,59 @@ export const SkillTreeView = function SkillTreeView() {
       </DragOverlay>
     </DragDropProvider>
   )
+}
+
+/**
+ * Shows one centered message under the page title while there is no tree to draw.
+ * {@link SkillTreeView} uses it for loading, failure and the empty account.
+ * @param role - `status` or `alert` when the message should be announced.
+ * @example <SkillTreeMessage role="status">Loading Skill Tree…</SkillTreeMessage>
+ */
+function SkillTreeMessage({
+  role,
+  children,
+}: {
+  role?: 'status' | 'alert'
+  children: ReactNode
+}) {
+  return (
+    <div className="flex h-svh flex-col">
+      <PageHeader title="Skill Tree" />
+      <div className="flex flex-1 items-center justify-center p-8">
+        <p
+          role={role}
+          className="max-w-sm text-center text-sm text-muted-foreground"
+        >
+          {children}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Sends one request per task and stops at the first failure, so a broken connection does not
+ * produce one error message per task. {@link SkillTreeView} uses it for assigning and unassigning.
+ * @param todoIds - Tasks in the order to send them.
+ * @param send - Sends the request for one task; it reports its own error.
+ * @returns The tasks that succeeded.
+ * @example await sendUntilFailure([1, 2, 3], send) // => [1] when the second request fails
+ */
+async function sendUntilFailure(
+  todoIds: TodoId[],
+  send: (todoId: TodoId) => Promise<unknown>,
+): Promise<TodoId[]> {
+  const sentIds: TodoId[] = []
+  for (const todoId of todoIds) {
+    try {
+      await send(todoId)
+    } catch {
+      // The mutation has already shown its error toast.
+      break
+    }
+    sentIds.push(todoId)
+  }
+  return sentIds
 }
 
 /**
