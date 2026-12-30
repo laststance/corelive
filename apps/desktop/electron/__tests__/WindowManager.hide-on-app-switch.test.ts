@@ -172,6 +172,21 @@ test('an app switch does not cancel an opening that is still loading', async () 
   expect(panel.hide).not.toHaveBeenCalled()
 })
 
+test('quitting does not hide LiveEditor or show it again', async () => {
+  // Arrange
+  const { windowManager } = openEditor({ 'liveEditor.hideOnAppSwitch': true })
+  windowManager.allowWindowCloseForQuit()
+
+  // Act
+  const didHide = await windowManager.hideLiveEditorOnAppSwitch()
+  const didRestore = windowManager.restoreLiveEditorAfterAppSwitch()
+
+  // Assert
+  expect(didHide).toBe(false)
+  expect(didRestore).toBe(false)
+  expect(panel.hide).not.toHaveBeenCalled()
+})
+
 /** Opens LiveEditor with hiding on and its page loaded, so it can be shown again at once. */
 function openLoadedEditor() {
   const { windowManager } = openEditor({ 'liveEditor.hideOnAppSwitch': true })
@@ -260,6 +275,30 @@ test('coming back while the draft is still being saved keeps LiveEditor on scree
   expect(await hiding).toBe(false)
   expect(panel.hide).not.toHaveBeenCalled()
   expect(panel.isVisible).toBe(true)
+})
+
+test('switching apps while a closed LiveEditor is still saving does not bring it back later', async () => {
+  // Arrange — the writer closes it, then switches before the draft is saved.
+  const windowManager = openLoadedEditor()
+  let finishSaving: (didSave: boolean) => void = () => undefined
+  windowManager.setBeforeEditorHide(
+    async () =>
+      new Promise((resolve) => {
+        finishSaving = resolve
+      }),
+  )
+  const closing = windowManager.closeLiveEditor()
+  const didHide = await windowManager.hideLiveEditorOnAppSwitch()
+  finishSaving(true)
+  await closing
+
+  // Act
+  const didRestore = windowManager.restoreLiveEditorAfterAppSwitch()
+
+  // Assert
+  expect(didHide).toBe(false)
+  expect(didRestore).toBe(false)
+  expect(panel.isVisible).toBe(false)
 })
 
 test('opening Settings from the menu bar does not bring LiveEditor back over it', async () => {

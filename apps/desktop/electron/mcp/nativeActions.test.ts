@@ -483,6 +483,33 @@ test.each([
   },
 )
 
+// Value: protects=an agent learns whether hiding on an app switch was really saved; fails_when=a failed write is
+// reported as saved, or the choice does not reach the window manager; no_claim=the hiding itself.
+test('an agent turning on hiding on an app switch is told when the choice was not saved', async () => {
+  // Arrange
+  const setHide = vi
+    .fn()
+    .mockReturnValueOnce({ enabled: true, persisted: true })
+    .mockReturnValueOnce({ enabled: true, persisted: false })
+  const context = {
+    windows: { setLiveEditorHideOnAppSwitch: setHide },
+  } as unknown as NativeActionContext
+  const turnOn = async () =>
+    runNativeAction(context, {} as EditorRuntime, {
+      name: 'set_editor_hide_on_app_switch',
+      args: { enabled: true },
+    })
+
+  // Act
+  const saved = await turnOn()
+  const failed = turnOn()
+
+  // Assert
+  expect(saved).toEqual({ status: 'saved' })
+  await expect(failed).rejects.toMatchObject({ effect: 'unknown' })
+  expect(setHide).toHaveBeenNthCalledWith(1, true)
+})
+
 test.each([
   ['LiveEditor', 'open_live_editor', 'showLiveEditor'],
   ['Settings', 'open_settings', 'openSettings'],

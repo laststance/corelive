@@ -956,7 +956,10 @@ function setupIPCHandlers(): void {
     'live-editor-window-set-hide-on-app-switch',
     (_event, enabled) => {
       if (!windowManager) return false
-      return windowManager.setLiveEditorHideOnAppSwitch(enabled).enabled
+      const { persisted } = windowManager.setLiveEditorHideOnAppSwitch(enabled)
+      // The switch shows an error only for a refused call; else it would look saved until a restart.
+      if (!persisted) throw new Error('Could not save the setting')
+      return enabled
     },
   )
 

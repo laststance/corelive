@@ -131,8 +131,11 @@ describe('IPC contract', () => {
     })
 
     test('requires boolean for live-editor-window-set-hide-on-app-switch', () => {
+      // Arrange
       const setHideOnAppSwitch =
         IPC_ARG_SCHEMAS['live-editor-window-set-hide-on-app-switch']
+
+      // Act / Assert
       expect(() => setHideOnAppSwitch.parse([true])).not.toThrow()
       expect(() => setHideOnAppSwitch.parse(['true'])).toThrow(ZodError)
       expect(() => setHideOnAppSwitch.parse([])).toThrow(ZodError)

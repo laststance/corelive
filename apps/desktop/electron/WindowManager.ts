@@ -364,6 +364,8 @@ export class WindowManager {
     const panel = this.liveEditorWindow
     if (
       this.closingForQuit ||
+      // It is already going away on purpose; taking over would bring it back on return.
+      this.hidePending ||
       // An opening the writer just asked for must still arrive.
       this.liveEditorRevealPending ||
       !panel ||
