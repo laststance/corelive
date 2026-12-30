@@ -1,6 +1,4 @@
 import type { UpdaterDownloadProgress } from '@corelive/desktop-contract/ipc'
-import { THEME_TOKENS } from '@corelive/live-editor/theme-tokens'
-import { THEME_IDS } from '@corelive/live-editor/themes'
 import { describe, expect, test } from 'vitest'
 
 import {
@@ -177,20 +175,87 @@ describe('update progress window theme (#214)', () => {
     expect(block).toContain('--primary: oklch(0.922 0 0);')
   })
 
-  test.each(THEME_IDS)(
-    'paints the picked theme %s with its own popover and primary colors',
-    (themeId) => {
+  test.each([
+    {
+      themeId: 'light',
+      popover: 'oklch(1 0 0)',
+      primary: 'oklch(0.205 0 0)',
+    },
+    {
+      themeId: 'dark',
+      popover: 'oklch(0.205 0 0)',
+      primary: 'oklch(0.922 0 0)',
+    },
+    {
+      themeId: 'cathedral-light',
+      popover: 'oklch(0.972 0.018 78)',
+      primary: 'oklch(0.56 0.16 50)',
+    },
+    {
+      themeId: 'cathedral-dark',
+      popover: 'oklch(0.235 0.028 44)',
+      primary: 'oklch(0.7 0.16 55)',
+    },
+    {
+      themeId: 'harbor-light',
+      popover: 'oklch(0.972 0.012 250)',
+      primary: 'oklch(0.555 0.135 250)',
+    },
+    {
+      themeId: 'harbor-dark',
+      popover: 'oklch(0.235 0.014 250)',
+      primary: 'oklch(0.7 0.135 250)',
+    },
+    {
+      themeId: 'grove-light',
+      popover: 'oklch(0.972 0.012 145)',
+      primary: 'oklch(0.54 0.12 145)',
+    },
+    {
+      themeId: 'grove-dark',
+      popover: 'oklch(0.235 0.014 145)',
+      primary: 'oklch(0.72 0.125 145)',
+    },
+    {
+      themeId: 'rose-tea-light',
+      popover: 'oklch(0.972 0.012 18)',
+      primary: 'oklch(0.56 0.14 18)',
+    },
+    {
+      themeId: 'rose-tea-dark',
+      popover: 'oklch(0.235 0.014 18)',
+      primary: 'oklch(0.72 0.135 18)',
+    },
+    {
+      themeId: 'iris-light',
+      popover: 'oklch(0.972 0.012 292)',
+      primary: 'oklch(0.56 0.13 292)',
+    },
+    {
+      themeId: 'iris-dark',
+      popover: 'oklch(0.235 0.014 292)',
+      primary: 'oklch(0.72 0.13 292)',
+    },
+    {
+      themeId: 'graphite-light',
+      popover: 'oklch(0.972 0.008 250)',
+      primary: 'oklch(0.45 0.02 250)',
+    },
+    {
+      themeId: 'graphite-dark',
+      popover: 'oklch(0.235 0.01 250)',
+      primary: 'oklch(0.72 0.022 250)',
+    },
+  ] as const)(
+    'paints the picked theme $themeId with its own popover and primary colors',
+    ({ themeId, popover, primary }) => {
       // Arrange + Act
       const html = buildUpdateProgressWindowHtml(halfwayProgress, themeId)
 
       // Assert
       const [block] = themeTokenBlocks(html)
-      expect(block).toContain(
-        `--popover: ${THEME_TOKENS[themeId]['--popover']};`,
-      )
-      expect(block).toContain(
-        `--primary: ${THEME_TOKENS[themeId]['--primary']};`,
-      )
+      expect(block).toContain(`--popover: ${popover};`)
+      expect(block).toContain(`--primary: ${primary};`)
     },
   )
 

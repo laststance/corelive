@@ -11,7 +11,7 @@ import { THEME_TOKENS } from '@corelive/live-editor/theme-tokens'
 import { converter, formatRgb } from 'culori'
 import { describe, expect, test } from 'vitest'
 
-import { AA_LARGE_CONTRAST, AA_TEXT_CONTRAST, contrastRatio } from './contrast'
+import { contrastRatio } from './contrast'
 import { THEME_IDS } from './registry'
 
 /** Share of `--primary` in the HUD track (`color-mix(… var(--primary) 20%, transparent)`). */
@@ -57,8 +57,8 @@ describe('update-download window contrast for every theme', () => {
       )
 
       // Assert
-      expect(labelContrast).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
-      expect(mutedContrast).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
+      expect(labelContrast).toBeGreaterThanOrEqual(4.5)
+      expect(mutedContrast).toBeGreaterThanOrEqual(4.5)
     },
   )
 
@@ -80,8 +80,8 @@ describe('update-download window contrast for every theme', () => {
       const fillOnTrack = contrastRatio(tokens['--primary'], trackColor)
 
       // Assert
-      expect(fillOnPanel).toBeGreaterThanOrEqual(AA_LARGE_CONTRAST)
-      expect(fillOnTrack).toBeGreaterThanOrEqual(AA_LARGE_CONTRAST)
+      expect(fillOnPanel).toBeGreaterThanOrEqual(3)
+      expect(fillOnTrack).toBeGreaterThanOrEqual(3)
     },
   )
 })

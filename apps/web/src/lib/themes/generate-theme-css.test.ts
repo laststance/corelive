@@ -23,7 +23,6 @@ import { contrastRatio, meetsAA } from './contrast'
 import {
   isDerivedTheme,
   isStaticTheme,
-  THEME_IDS,
   THEME_REGISTRY,
   type DerivedTheme,
   type ThemeSeed,
@@ -594,18 +593,69 @@ describe('checkThemeArtifacts / writeThemeArtifacts — theme:check and theme:ge
 })
 
 describe('THEME_TOKENS — the generated token module for runtimes without the CSS cascade', () => {
-  const ALL_TOKEN_NAMES = Object.keys(THEME_REGISTRY.light.tokens)
   // Widen the satisfies-typed registry to ThemeSeed so the type predicate applies.
   const registryThemes: ThemeSeed[] = Object.values(THEME_REGISTRY)
 
   test('carries every registered theme with every theme token', () => {
-    // Arrange / Act
+    // Act
     const moduleThemeIds = Object.keys(THEME_TOKENS)
 
     // Assert
-    expect([...moduleThemeIds].sort()).toEqual([...THEME_IDS].sort())
-    for (const themeId of THEME_IDS) {
-      expect(Object.keys(THEME_TOKENS[themeId])).toEqual(ALL_TOKEN_NAMES)
+    expect(moduleThemeIds).toEqual([
+      'light',
+      'dark',
+      'cathedral-light',
+      'cathedral-dark',
+      'harbor-light',
+      'harbor-dark',
+      'grove-light',
+      'grove-dark',
+      'rose-tea-light',
+      'rose-tea-dark',
+      'iris-light',
+      'iris-dark',
+      'graphite-light',
+      'graphite-dark',
+    ])
+    for (const tokens of Object.values(THEME_TOKENS)) {
+      expect(Object.keys(tokens)).toEqual([
+        '--background',
+        '--foreground',
+        '--card',
+        '--card-foreground',
+        '--popover',
+        '--popover-foreground',
+        '--primary',
+        '--primary-foreground',
+        '--secondary',
+        '--secondary-foreground',
+        '--muted',
+        '--muted-foreground',
+        '--accent',
+        '--accent-foreground',
+        '--destructive',
+        '--border',
+        '--input',
+        '--ring',
+        '--chart-1',
+        '--chart-2',
+        '--chart-3',
+        '--chart-4',
+        '--chart-5',
+        '--sidebar',
+        '--sidebar-foreground',
+        '--sidebar-primary',
+        '--sidebar-primary-foreground',
+        '--sidebar-accent',
+        '--sidebar-accent-foreground',
+        '--sidebar-border',
+        '--sidebar-ring',
+        '--hm-0',
+        '--hm-1',
+        '--hm-2',
+        '--hm-3',
+        '--hm-4',
+      ])
     }
   })
 
