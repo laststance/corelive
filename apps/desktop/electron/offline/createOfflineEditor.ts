@@ -62,7 +62,7 @@ export function createOfflineEditor(
   })
   const noteFiles = new NoteFiles({
     controller,
-    flush: async (generation) => ipc.flushForReload(generation),
+    flush: async (generation) => ipc.flushForFile(generation),
     dialogs: dialog,
     getEditorWindow: () => windows.getLiveEditorWindow(),
     showEditor: () => windows.showLiveEditor(),

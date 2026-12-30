@@ -28,7 +28,7 @@ import {
   OfflineWorkspaceSchema,
   type OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
-import type { Dialog, MessageBoxOptions } from 'electron'
+import type { BrowserWindow, Dialog, MessageBoxOptions } from 'electron'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { AtomicWorkspaceFile } from './AtomicWorkspaceFile'
@@ -70,6 +70,10 @@ async function startApp(note = '') {
   )
   const service = new WorkspaceService(workspaceFile)
   let workspace = workspaceView(await workspaceFile.read())
+  let editorWindow: {
+    isDestroyed: () => boolean
+    isVisible: () => boolean
+  } | null = null
   /** Typing that the window has not saved yet. */
   let unsaved: string | null = null
   const dialogs = {
@@ -114,10 +118,10 @@ async function startApp(note = '') {
           baseRevision: workspace.draft.revision,
           rows: typed.split('\n').map((text) => ({ id: randomUUID(), text })),
         })
-      return { saved: true, release: () => undefined }
+      return true
     },
     dialogs: dialogs as unknown as Dialog,
-    getEditorWindow: () => null,
+    getEditorWindow: () => editorWindow as BrowserWindow | null,
     showEditor: () => undefined,
     documentsDirectory: () => directory,
   })
@@ -157,6 +161,35 @@ async function startApp(note = '') {
       dialogs.showMessageBox.mockImplementationOnce(async (options) => ({
         response: options.buttons!.indexOf(label),
       }))
+    },
+    /** The window is hidden or closed under this dialog; Electron then answers like a pressed Save or Open. */
+    loseWindowDuring: (
+      dialog: 'showOpenDialog' | 'showSaveDialog',
+      path: string,
+      isClosed: boolean,
+    ): void => {
+      let isGone = false
+      editorWindow = {
+        isDestroyed: () => isClosed && isGone,
+        isVisible: () => !isGone,
+      }
+      dialogs[dialog].mockImplementationOnce(async () => {
+        isGone = true
+        return { canceled: false, filePath: path, filePaths: [path] }
+      })
+    },
+    /** The Dashboard deletes this category while its note still has writing on this Mac. */
+    removeOnDashboard: async (categoryId: string): Promise<void> => {
+      await workspaceFile.update((current) => ({
+        ...current,
+        revision: current.revision + 1,
+        categories: current.categories.map((category) =>
+          category.id === categoryId
+            ? { ...category, removed: true }
+            : category,
+        ),
+      }))
+      workspace = workspaceView(await workspaceFile.read())
     },
     messages: () =>
       dialogs.showMessageBox.mock.calls.map(([options]) => options.message),
@@ -376,6 +409,81 @@ test('choosing the same file through a symbolic link keeps its line ends and its
   // Assert
   expect(await readFile(target, 'utf8')).toBe('\uFEFFOne\r\nThree')
   expect((await lstat(link)).isSymbolicLink()).toBe(true)
+})
+
+// Value: protects=files the writer did not choose to replace; fails_when=a dialog that ended with its window counts as Save or Open; no_claim=what Electron reports then, which the VM check covers.
+test.each([
+  { how: 'hidden', isClosed: false },
+  { how: 'closed', isClosed: true },
+])(
+  'when the window is $how under a dialog, no file is written and no note is opened',
+  async ({ isClosed }) => {
+    // Arrange
+    const app = await startApp('My note')
+    const path = app.path('General.md')
+    await writeFile(path, 'Do not lose this')
+
+    // Act
+    app.loseWindowDuring('showSaveDialog', path, isClosed)
+    await app.noteFiles.save()
+    app.loseWindowDuring('showOpenDialog', path, isClosed)
+    await app.noteFiles.open()
+
+    // Assert
+    expect(await readFile(path, 'utf8')).toBe('Do not lose this')
+    expect(app.shown()).toMatchObject({ text: 'My note', file: null })
+    expect(app.categoryNames()).toEqual(['General', 'Work'])
+  },
+)
+
+// Value: protects=saving without a needless question; fails_when=CoreLive takes its own file for a changed one; no_claim=none beyond protects.
+test('a note of 300,000 bytes can be saved again without a question', async () => {
+  // Arrange — Japanese text needs three bytes per character.
+  const app = await startApp('あ'.repeat(100_000))
+  const path = app.path('Long.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual([])
+  expect((await stat(path)).size).toBe(300_000)
+})
+
+// Value: protects=saving after a quit between writing the file and remembering it; fails_when=the note's own text counts as a change of another app; no_claim=none beyond protects.
+test("a file that already has the note's text is saved without a question", async () => {
+  // Arrange
+  const app = await startApp('First')
+  const path = app.path('Plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('Second')
+  await writeFile(path, 'Second')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual([])
+  expect(app.shown()).toMatchObject({ text: 'Second', isInFile: true })
+})
+
+// Value: protects=writing in a category that was removed on the Dashboard; fails_when=the file is written but not remembered; no_claim=what happens to the category later.
+test('the note of a category that was removed on the Dashboard can be saved to a file', async () => {
+  // Arrange
+  const app = await startApp('Still mine')
+  await app.removeOnDashboard(categoryUuid(1))
+  app.chooseToSave(app.path('Mine.md'))
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual([])
+  expect(await readFile(app.path('Mine.md'), 'utf8')).toBe('Still mine')
+  expect(app.shown()).toMatchObject({ file: 'Mine.md', isInFile: true })
 })
 
 test('a file that another app made too large to read counts as changed and is not loaded', async () => {

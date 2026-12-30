@@ -87,7 +87,7 @@ describe('theme preview swatches match the generated CSS the user will actually 
     // Assert — generated.css :root[data-theme='harbor-light']
     expect(preview.surface).toBe('oklch(0.975 0.012 250)') // --background
     expect(preview.card).toBe('oklch(0.972 0.012 250)') // --card
-    expect(preview.accent).toBe('oklch(0.555 0.135 250)') // --primary
+    expect(preview.accent).toBe('oklch(0.545 0.135 250)') // --primary
     expect(preview.text).toBe('oklch(0.18 0.012 250)') // --foreground
     expect(preview.heatmap).toEqual([
       'oklch(0.96 0.008 235)', // --hm-0

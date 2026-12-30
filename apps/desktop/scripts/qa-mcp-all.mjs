@@ -1182,7 +1182,7 @@ try {
     check(name, 'was exercised', false, 'never called')
   process.stdout.write(
     `\nQA summary: ${report.checks.length - report.failures.length}/${report.checks.length} checks passed,` +
-      ` ${report.covered.size}/${EXPECTED_TOOLS.length} tools covered, profile ${profile}\n`,
+      ` ${EXPECTED_TOOLS.length - missing.length}/${EXPECTED_TOOLS.length} tools covered, profile ${profile}\n`,
   )
   // The relaunched owner may still be flushing when the driver exits.
   if (!keepProfile)

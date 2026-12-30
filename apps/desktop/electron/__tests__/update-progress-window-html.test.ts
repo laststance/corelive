@@ -199,7 +199,7 @@ describe('update progress window theme (#214)', () => {
     {
       themeId: 'harbor-light',
       popover: 'oklch(0.972 0.012 250)',
-      primary: 'oklch(0.555 0.135 250)',
+      primary: 'oklch(0.545 0.135 250)',
     },
     {
       themeId: 'harbor-dark',
@@ -209,7 +209,7 @@ describe('update progress window theme (#214)', () => {
     {
       themeId: 'grove-light',
       popover: 'oklch(0.972 0.012 145)',
-      primary: 'oklch(0.54 0.12 145)',
+      primary: 'oklch(0.535 0.12 145)',
     },
     {
       themeId: 'grove-dark',
@@ -229,7 +229,7 @@ describe('update progress window theme (#214)', () => {
     {
       themeId: 'iris-light',
       popover: 'oklch(0.972 0.012 292)',
-      primary: 'oklch(0.56 0.13 292)',
+      primary: 'oklch(0.555 0.13 292)',
     },
     {
       themeId: 'iris-dark',

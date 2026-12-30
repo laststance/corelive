@@ -13,6 +13,8 @@ const FENCE_OPEN = /^ {0,3}(?:(`{3,})[^`]*$|(~{3,}))/
 
 /**
  * The marks inside a line. The first one that is complete wins, from left to right.
+ * A bare address ends at a space, a quote, `<`, `>` or the first character outside ASCII, because Japanese
+ * text follows it without a space.
  * `__` inside a word, as in `a__b__c`, is part of a name and not bold. Bold ends at the next pair of
  * marks, so many open marks on one line are read once and not again for each of them.
  */
@@ -20,7 +22,7 @@ const INLINE = new RegExp(
   [
     '(?<code>(?<!`)(?<ticks>`+)(?!`).*?[^`]\\k<ticks>(?!`))',
     '(?<bold>\\*\\*(?=[^\\s*])(?:(?!\\*\\*).)*(?<![\\s*])\\*\\*|(?<!\\w)__(?=[^\\s_])(?:(?!__).)*(?<![\\s_])__(?!\\w))',
-    '(?<link>\\[[^[\\]]+\\]\\([^()\\s]+\\)|https?://[^\\s<>"]+)',
+    '(?<link>\\[[^[\\]]+\\]\\([^()\\s]+\\)|https?://[!#-;=?-~]+)',
   ].join('|'),
   'g',
 )

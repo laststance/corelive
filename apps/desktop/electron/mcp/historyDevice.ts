@@ -100,7 +100,7 @@ export function deviceCompletionHistory(
         row.title,
         row.completedAt,
         row.cancelled,
-        row.originalCategoryId,
+        row.categoryId ?? row.originalCategoryId,
         true,
         row.revision > row.remoteRevision,
       )

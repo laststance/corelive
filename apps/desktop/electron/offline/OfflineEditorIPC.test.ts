@@ -627,6 +627,54 @@ test('a reload refused after a shared save leaves an ordinary native hide barrie
   )
 })
 
+// Value: protects=quitting and hiding while Command+S still saves; fails_when=they reuse the request that lets the writer go on typing, so later letters are lost; no_claim=what the editor does with a request, which DurableEditorStore covers.
+test('hiding during a file save asks again with a request that stops input', async () => {
+  // Arrange
+  const { ipc, event, editor, handler } = createFixture()
+  const send = editor.webContents.send
+  const saving = ipc.flushForFile(1)
+  const fileRequest: unknown = send.mock.calls[0]?.[1]
+
+  // Act
+  const hiding = ipc.flush(1)
+  await handler('offline-editor-flush-result')(event, fileRequest, true)
+  await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2))
+  const hideRequest: unknown = send.mock.calls[1]?.[1]
+  await handler('offline-editor-flush-result')(event, hideRequest, true)
+
+  // Assert
+  expect(await saving).toBe(true)
+  expect(await hiding).toBe(true)
+  expect(fileRequest).toEqual({
+    requestId: expect.any(String),
+    generation: 1,
+    keepsWriting: true,
+  })
+  expect(hideRequest).toEqual({ requestId: expect.any(String), generation: 1 })
+})
+
+// Value: protects=quitting while a composition is open; fails_when=a file save that waits for it holds quitting up; no_claim=none beyond protects.
+test('hiding waits one second at most for a file save that does not answer', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  const { ipc, event, editor, handler } = createFixture()
+  const send = editor.webContents.send
+  const saving = ipc.flushForFile(1)
+
+  // Act
+  const hiding = ipc.flush(1)
+  await vi.advanceTimersByTimeAsync(1000)
+  await handler('offline-editor-flush-result')(
+    event,
+    send.mock.calls[1]?.[1],
+    true,
+  )
+
+  // Assert
+  expect(await saving).toBe(false)
+  expect(await hiding).toBe(true)
+})
+
 test('a crashed editor permits quitting or updating without waiting for an unreachable flush reply', async () => {
   // Arrange
   vi.useFakeTimers()

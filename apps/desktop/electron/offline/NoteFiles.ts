@@ -32,6 +32,9 @@ const NOTE_LIMIT = getDraftInputLimit({ revision: 0, rows: [] })
 /** UTF-8 needs at most three bytes per UTF-16 unit; CRLF line ends and the mark come on top. */
 const FILE_SIZE_LIMIT = NOTE_LIMIT * 4 + UTF8_BOM.length
 
+/** Far above any note: notes that were merged can be longer than {@link NOTE_LIMIT}. */
+const COMPARE_SIZE_LIMIT = 64 * 1024 * 1024
+
 type FileFormat = Pick<NoteFile, 'crlf' | 'bom'>
 
 /** The selected note after everything typed so far was saved. */
@@ -46,10 +49,8 @@ interface SavedNote {
 /** What {@link NoteFiles} needs from the app; tests replace the dialogs and keep real files. */
 interface NoteFilesDeps {
   controller: Pick<OfflineEditorController, 'getSnapshot' | 'command' | 'draft'>
-  /** Saves what is still only in the window. `release` lets the writer type again. */
-  flush: (
-    generation: number,
-  ) => Promise<{ saved: boolean; release: () => void }>
+  /** Saves what is still only in the window while the writer goes on typing. */
+  flush: (generation: number) => Promise<boolean>
   dialogs: Pick<Dialog, 'showOpenDialog' | 'showSaveDialog' | 'showMessageBox'>
   /** The window that dialogs belong to; null before LiveEditor was ever opened. */
   getEditorWindow: () => BrowserWindow | null
@@ -105,16 +106,16 @@ function hashOf(bytes: Buffer): string {
 }
 
 /**
- * Identifies what a file holds now, without loading one that is too large for a note.
+ * Identifies what a file holds now, without loading one that no note can have written.
  * @param path - A file that may have changed since CoreLive wrote it.
  * @returns
- * - A file of ordinary size: its hash
+ * - A file up to {@link COMPARE_SIZE_LIMIT}: its hash
  * - A larger one: an empty text, which equals no hash, so it counts as changed
  * @throws The file system's error, for example when the file is gone.
  * @example if ((await hashOnDisk(file.path)) !== file.hash) ask()
  */
 async function hashOnDisk(path: string): Promise<string> {
-  if ((await stat(path)).size > FILE_SIZE_LIMIT) return ''
+  if ((await stat(path)).size > COMPARE_SIZE_LIMIT) return ''
   return hashOf(await readFile(path))
 }
 
@@ -161,8 +162,8 @@ export class NoteFiles {
           ? this.deps.dialogs.showOpenDialog(window, options)
           : this.deps.dialogs.showOpenDialog(options)
       })
-      const path = chosen.filePaths[0]
-      if (chosen.canceled || path === undefined) return
+      const path = chosen?.filePaths[0]
+      if (!chosen || chosen.canceled || path === undefined) return
       const opened = await this.readText(path)
       if (!opened) return
       const [linked] = await this.categoriesLinkedTo(path, note.categories)
@@ -204,7 +205,12 @@ export class NoteFiles {
         !(await stat(dirname(file.path)).catch(() => null))
       )
         return this.writeAs(note)
-      if (onDisk !== null && onDisk !== file.hash) {
+      const isChangedElsewhere =
+        onDisk !== null &&
+        onDisk !== file.hash &&
+        // Already this note's text: an earlier save was written, but the link was not stored.
+        onDisk !== hashOf(encodeText(note.text, file))
+      if (isChangedElsewhere) {
         const answer = await this.choose({
           type: 'warning',
           message: `“${basename(file.path)}” was changed by another app.`,
@@ -314,7 +320,7 @@ export class NoteFiles {
         ? this.deps.dialogs.showSaveDialog(window, options)
         : this.deps.dialogs.showSaveDialog(options)
     })
-    if (chosen.canceled || !chosen.filePath) return
+    if (!chosen || chosen.canceled || !chosen.filePath) return
     // The same file keeps its line ends and mark, also when it is chosen through a symbolic link.
     const isSameFile =
       file !== null &&
@@ -341,7 +347,9 @@ export class NoteFiles {
     } catch (error) {
       return this.reportUnsaved(path, error)
     }
-    const others = await this.categoriesLinkedTo(path, note.categories)
+    const others = await this.categoriesLinkedTo(path, note.categories, {
+      withRemoved: true,
+    })
     await this.send(note.generation, {
       type: 'fileSaved',
       commandId: randomUUID(),
@@ -409,18 +417,20 @@ export class NoteFiles {
     }
   }
 
-  /** Finds the visible categories linked to the same file, also through a symbolic link.
+  /** Finds the categories linked to the same file, also through a symbolic link.
+   * @param withRemoved - Also those that were removed on the Dashboard.
    * @example const [linked] = await this.categoriesLinkedTo(path, categories)
    */
   private async categoriesLinkedTo(
     path: string,
     categories: SavedNote['categories'],
+    { withRemoved = false } = {},
   ): Promise<SavedNote['categories']> {
     const target = await realPathOf(path)
     const matches = await Promise.all(
       categories.map(
         async (category) =>
-          !category.removed &&
+          (withRemoved || !category.removed) &&
           !category.historical &&
           category.file !== null &&
           (await realPathOf(category.file.path)) === target,
@@ -436,8 +446,7 @@ export class NoteFiles {
   private async readNote(): Promise<SavedNote | null> {
     const before = this.deps.controller.getSnapshot()
     if (before.phase !== 'ready') return null
-    const { saved, release } = await this.deps.flush(before.generation)
-    release()
+    const saved = await this.deps.flush(before.generation)
     const current = this.deps.controller.getSnapshot()
     if (!saved || current.phase !== 'ready') return null
     const { workspace, generation } = current
@@ -471,28 +480,34 @@ export class NoteFiles {
       })
   }
 
-  /** Shows a message and returns the pressed button's position.
+  /** Shows a message and returns the pressed button's position; a message that nobody answered counts as Cancel.
    * @example const answer = await this.choose({ message, buttons: ['OK'] })
    */
   private async choose(options: MessageBoxOptions): Promise<number> {
-    const { response } = await this.ask(async (window) =>
+    const answer = await this.ask(async (window) =>
       window
         ? this.deps.dialogs.showMessageBox(window, options)
         : this.deps.dialogs.showMessageBox(options),
     )
-    return response
+    return answer?.response ?? options.cancelId ?? 0
   }
 
   /** Opens a dialog on the LiveEditor window when it is on screen, so the two stay together.
+   * @returns
+   * - The writer's answer
+   * - The window went away under its dialog: null, because then nobody answered
    * @example await this.ask((window) => dialog.showOpenDialog(window, options))
    */
   private async ask<Answer>(
     show: (window: BrowserWindow | null) => Promise<Answer>,
-  ): Promise<Answer> {
+  ): Promise<Answer | null> {
     const window = this.deps.getEditorWindow()
-    return show(
-      window && !window.isDestroyed() && window.isVisible() ? window : null,
-    )
+    const owner =
+      window && !window.isDestroyed() && window.isVisible() ? window : null
+    const answer = await show(owner)
+    // Hiding or closing the window ends its dialog, and Electron reports that like a pressed Save.
+    const isGone = owner && (owner.isDestroyed() || !owner.isVisible())
+    return isGone ? null : answer
   }
 
   /** Runs one request; another one that arrives meanwhile is dropped.

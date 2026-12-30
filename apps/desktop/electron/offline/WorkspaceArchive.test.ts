@@ -839,6 +839,203 @@ describe('A finished task can move to another category', () => {
     expect(note.inputLimit).toBe(60_023)
   })
 
+  /** Answers a sent change the way the server does.
+   * @param status - Whether the server took it.
+   * @param copy - The server's copy of the task.
+   */
+  const answer = async (
+    service: WorkspaceService,
+    status: 'applied' | 'rejected',
+    copy: { revision: number; categoryId: number; title?: string },
+  ): Promise<OfflineWorkspace> => {
+    const [sent] = await service.markSentBatch('account-a', 16)
+    return service.acceptReceipts('account-a', [
+      {
+        kind: 'completion',
+        operationId: sent!.operation.operationId,
+        completionId: id,
+        revision: sent!.operation.revision,
+        status,
+        projection: {
+          completionId: id,
+          cancelled: false,
+          title: 'Send the invoice',
+          completedAt: now - 10 * DAY,
+          ...copy,
+        },
+        ...(status === 'rejected' ? { reason: 'conflict' as const } : {}),
+      },
+    ])
+  }
+
+  test('after the next sync a moved task still has its new category, and can move back', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.retiredCompletions[id] = retired()
+    })
+    await service.execute(move(categoryUuid(2)))
+    const synced = await answer(service, 'applied', {
+      revision: 2,
+      categoryId: 2,
+    })
+
+    // Act
+    await service.checkpoint('account-a', synced.revision, {
+      day: '2026-11-03',
+      timezone: 'UTC',
+      total: 1,
+      fetchedAt: now,
+      identities: {
+        [id]: {
+          completionId: id,
+          revision: 2,
+          cancelled: false,
+          categoryId: 2,
+          title: 'Send the invoice',
+          completedAt: now - 10 * DAY,
+        },
+      },
+    })
+
+    // Assert
+    expect((await file.read()).completions).toEqual({})
+    expect(
+      (await service.undoable({ offset: 0, limit: 20 })).completions,
+    ).toMatchObject([{ id, categoryId: categoryUuid(2) }])
+
+    // Act
+    await service.execute(move(categoryUuid(1)))
+
+    // Assert
+    const sent = await service.markSentBatch('account-a', 16)
+    expect(sent.map(({ operation }) => operation)).toMatchObject([
+      { kind: 'relocate', categoryId: categoryUuid(1), revision: 3 },
+    ])
+  })
+
+  /** Deletes "Work" into "General" on this Mac. */
+  const deleteWork = () => ({
+    type: 'categoryDelete',
+    commandId: randomUUID(),
+    categoryId: categoryUuid(2),
+    destinationId: categoryUuid(1),
+  })
+
+  test.each([
+    { place: 'was synced', isSynced: true },
+    { place: 'was never sent', isSynced: false },
+  ])(
+    'an old task of a deleted category that $place belongs to the category that took over',
+    async ({ isSynced }) => {
+      // Arrange
+      const { file, service } = await createFixture((workspace) => {
+        connect(workspace)
+        if (isSynced)
+          workspace.retiredCompletions[id] = retired({
+            originalCategoryId: categoryUuid(2),
+          })
+        else
+          workspace.completions[id] = completion({
+            id,
+            categoryId: categoryUuid(2),
+            originalCategoryId: categoryUuid(2),
+          })
+      })
+      expect(await service.archiveSettled()).toBe(1)
+      await service.execute(deleteWork())
+
+      // Act
+      const listed = await service.undoable({ offset: 0, limit: 20 })
+      await service.execute(move(categoryUuid(1)))
+
+      // Assert
+      expect(listed.completions).toMatchObject([
+        { id, categoryId: categoryUuid(1) },
+      ])
+      expect((await file.read()).completions[id]!.categoryId).toBe(
+        categoryUuid(1),
+      )
+      const sent = await service.markSentBatch('account-a', 16)
+      expect(
+        sent.map(({ operation }) => [operation.kind, operation.categoryId]),
+      ).toEqual(isSynced ? [] : [['create', categoryUuid(1)]])
+    },
+  )
+
+  test('a move that the server refuses only because the category was deleted is sent again', async () => {
+    // Arrange — the server moved the task to "General" itself, which raised its revision.
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.categories.push({
+        ...workspace.categories[0]!,
+        id: categoryUuid(3),
+        name: 'Garden',
+        isDefault: false,
+      })
+      workspace.drafts[categoryUuid(3)] = {
+        revision: 0,
+        rows: [{ id: randomUUID(), text: '' }],
+      }
+      workspace.binding!.serverCategoryIds[categoryUuid(3)] = 3
+      workspace.retiredCompletions[id] = retired({
+        originalCategoryId: categoryUuid(2),
+      })
+    })
+    await service.execute(deleteWork())
+    await service.execute(move(categoryUuid(3)))
+
+    // Act
+    await answer(service, 'rejected', { revision: 2, categoryId: 1 })
+
+    // Assert
+    const sent = await service.markSentBatch('account-a', 16)
+    expect(sent.map(({ operation }) => operation)).toMatchObject([
+      {
+        kind: 'relocate',
+        categoryId: categoryUuid(3),
+        revision: 3,
+        expectedRemoteRevision: 2,
+      },
+    ])
+    expect(Object.keys((await file.read()).outbox)).toHaveLength(1)
+  })
+
+  test.each([
+    { change: 'another title', copy: { categoryId: 1, title: 'Paid' } },
+    { change: 'another category', copy: { categoryId: 2 } },
+  ])(
+    'a move that meets $change on the Dashboard still asks the writer',
+    async ({ copy }) => {
+      // Arrange
+      const { file, service } = await createFixture((workspace) => {
+        connect(workspace)
+        workspace.retiredCompletions[id] = retired()
+        workspace.categories.push({
+          ...workspace.categories[0]!,
+          id: categoryUuid(3),
+          name: 'Garden',
+          isDefault: false,
+        })
+        workspace.drafts[categoryUuid(3)] = {
+          revision: 0,
+          rows: [{ id: randomUUID(), text: '' }],
+        }
+        workspace.binding!.serverCategoryIds[categoryUuid(3)] = 3
+      })
+      await service.execute(move(categoryUuid(3)))
+
+      // Act
+      await answer(service, 'rejected', { revision: 2, ...copy })
+
+      // Assert
+      expect(Object.values((await file.read()).outbox)).toMatchObject([
+        { state: 'blocked', failure: 'conflict' },
+      ])
+      expect(await service.markSentBatch('account-a', 16)).toEqual([])
+    },
+  )
+
   test('an undone task, an unknown task and a category that is gone are refused', async () => {
     // Arrange
     const { service } = await createFixture((workspace) => {

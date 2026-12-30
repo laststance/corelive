@@ -32,6 +32,14 @@ test.each([
     [['link', 'https://a.dev/x?y=1']],
   ],
   [
+    'an address inside a Japanese sentence',
+    '資料はhttps://a.dev/xを見てください。（https://a.dev/y）も',
+    [
+      ['link', 'https://a.dev/x'],
+      ['link', 'https://a.dev/y'],
+    ],
+  ],
+  [
     'Japanese text',
     '**締め切り**は`金曜`',
     [

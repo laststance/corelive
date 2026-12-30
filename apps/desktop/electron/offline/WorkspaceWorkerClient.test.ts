@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
@@ -664,4 +665,54 @@ test('an I/O error reading archive recovery stays a storage failure during expor
   await expect(client.call('export', null)).rejects.toMatchObject({
     reason: 'storage-failed',
   })
+})
+
+// Value: protects=reading the notes when the disk is full or the folder is protected; fails_when=work that is due at the start, such as daily lines, turns the notes into a recovery page; no_claim=what the editor shows when the next save fails.
+test("notes open although today's daily lines cannot be written", async () => {
+  // Arrange
+  const directory = await mkdtemp(join(tmpdir(), 'corelive-read-only-'))
+  await initializeDeviceWorkspace(directory, { notes: { 1: 'My note' } })
+  const file = new AtomicWorkspaceFile({
+    directory,
+    ownerId: DEVICE_OWNER_ID,
+    fileName: DEVICE_WORKSPACE_FILE_NAME,
+    parse: OfflineWorkspaceSchema.parse,
+  })
+  await file.update((current) => ({
+    ...current,
+    revision: current.revision + 1,
+    dailyLines: {
+      categoryId: categoryUuid(1),
+      lines: ['Water the plants'],
+      lastAddedDay: null,
+    },
+  }))
+  await chmod(directory, 0o500)
+  const client = new WorkspaceWorkerClient({
+    directory,
+    ownerId: 'device',
+    script: new URL('./workspace-worker.ts', import.meta.url),
+    execArgv: ['--import', 'tsx'],
+  })
+  onTestFinished(async () => {
+    await client.close()
+    await chmod(directory, 0o700)
+    await rm(directory, { recursive: true })
+  })
+
+  // Act
+  const opened = await client.call('open', null)
+
+  // Assert
+  expect(opened.draft.rows.map(({ text }) => text)).toEqual(['My note'])
+
+  // Act — the folder can be written again.
+  await chmod(directory, 0o700)
+  const later = await client.call('clearDue', null)
+
+  // Assert
+  expect(later.draft.rows.map(({ text }) => text)).toEqual([
+    'My note',
+    'Water the plants',
+  ])
 })

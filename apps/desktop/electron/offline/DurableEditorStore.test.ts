@@ -188,6 +188,14 @@ async function createFixture(text = 'First\nSecond', clear = false) {
       for (const listener of flushListeners)
         listener({ requestId, generation: snapshot.generation })
     },
+    requestFileFlush: (): void => {
+      for (const listener of flushListeners)
+        listener({
+          requestId: randomUUID(),
+          generation: snapshot.generation,
+          keepsWriting: true,
+        })
+    },
     shown: (requestId?: string): void => {
       for (const listener of shownListeners) listener(requestId)
     },
@@ -940,4 +948,81 @@ test('creating a category offline selects it and keeps the previous writing save
   const view = await fixture.worker.call('open', null)
   expect(view.selectedCategoryId).toBe(created)
   expect(view.categories.map((category) => category.name)).toContain('Ideas')
+})
+
+// Value: protects=letters typed while Command+S saves; fails_when=the field is disabled for a file save, or the save forgets them; no_claim=the menu, which the VM check covers.
+test('typing goes on while a file is saved, and the next save has all of it', async () => {
+  // Arrange
+  const fixture = await createFixture('')
+  const saving = fixture.hold('save')
+  fixture.store.edit('hello')
+  fixture.requestFileFlush()
+  await saving.ready()
+
+  // Act
+  const isStopped = fixture.store.getSnapshot().exitPending
+  fixture.store.edit('hello world')
+  saving.release()
+  await vi.waitFor(() => expect(fixture.replyFlush).toHaveBeenCalledOnce())
+  await fixture.store.flush()
+
+  // Assert
+  expect(isStopped).toBe(false)
+  expect(fixture.store.getSnapshot().text).toBe('hello world')
+  const { draft } = await fixture.worker.call('draft', {
+    categoryId: categoryUuid(1),
+  })
+  expect(draft.rows.map(({ text }) => text)).toEqual(['hello world'])
+})
+
+// Value: protects=Command+S during Japanese input; fails_when=the save gives up or leaves the word out; no_claim=that macOS hands the key to the menu then.
+test('a file save waits for the word that is being composed', async () => {
+  // Arrange
+  const fixture = await createFixture('')
+  fixture.store.setComposing(true)
+  fixture.store.edit('日本')
+  fixture.requestFileFlush()
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(fixture.replyFlush).not.toHaveBeenCalled()
+
+  // Act
+  fixture.store.edit('日本語')
+  fixture.store.setComposing(false)
+
+  // Assert
+  await vi.waitFor(() =>
+    expect(fixture.replyFlush).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ keepsWriting: true }),
+      true,
+    ),
+  )
+  const { draft } = await fixture.worker.call('draft', {
+    categoryId: categoryUuid(1),
+  })
+  expect(draft.rows.map(({ text }) => text)).toEqual(['日本語'])
+})
+
+// Value: protects=finding the text again after Undo; fails_when=the answer names the task's category although its line is in another note; no_claim=the wording, which NativeEditor covers.
+test('Undo of a moved task names the note that holds its line', async () => {
+  // Arrange — "Clear finished lines" is off, so the finished line stays in the first note.
+  const fixture = await createFixture('Send the invoice')
+  await fixture.store.completeAt(0)
+  const { completions } = await fixture.worker.call('undoHistory', {
+    offset: 0,
+    limit: 20,
+  })
+  const completionId = completions[0]!.id
+  await fixture.store.command({
+    type: 'moveCompletion',
+    commandId: randomUUID(),
+    completionId,
+    categoryId: categoryUuid(2),
+  })
+
+  // Act
+  const noteId = await fixture.store.undo(completionId)
+
+  // Assert
+  expect(noteId).toBe(categoryUuid(1))
+  expect(fixture.store.getSnapshot().text).toBe('Send the invoice')
 })

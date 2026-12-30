@@ -19,6 +19,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -332,6 +333,25 @@ test('revealing the native editor returns focus to its writing while keeping the
   // Assert
   await waitFor(() => expect(field).toHaveFocus())
   expect(field.selectionStart).toBe(3)
+})
+
+// Value: protects=a name typed into the category form; fails_when=coming back to the window takes the focus and closes the form; no_claim=none beyond protects.
+test('revealing the editor leaves an open category form and its text alone', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await user.click(await screen.findByRole('combobox', { name: /category/i }))
+  await user.click(await screen.findByRole('option', { name: /create/i }))
+  const name = await screen.findByRole('textbox', { name: /name/i })
+  await user.type(name, 'Garden')
+
+  // Act
+  await act(async () => fixture.show())
+
+  // Assert
+  expect(name).toBeVisible()
+  expect(name).toHaveValue('Garden')
+  expect(name).toHaveFocus()
 })
 
 test('only the matching reload release restores the writing caret after the field is enabled', async () => {

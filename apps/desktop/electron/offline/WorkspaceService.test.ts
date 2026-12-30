@@ -762,6 +762,7 @@ describe('offline writing and completion transactions', () => {
       completedAt: instant,
       originalCompletedAt: instant,
       originalCategoryId: category1,
+      categoryId: category1,
       timezone: 'Asia/Tokyo',
       cancelled: false,
       revision: 1,

@@ -146,6 +146,8 @@ export const RetiredCompletionSchema = z.object({
   completedAt: timestamp,
   originalCompletedAt: timestamp,
   originalCategoryId: identity,
+  /** Where the Dashboard has it; files from before a task could move have only the original. */
+  categoryId: identity.optional(),
   timezone: z.string(),
   cancelled: z.boolean(),
   revision,

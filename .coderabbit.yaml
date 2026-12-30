@@ -15,7 +15,7 @@ chat:
 knowledge_base:
   code_guidelines:
     enabled: true
-    file_patterns:
+    filePatterns:
       - DESIGN.md
       - AGENTS.md
       - CLAUDE.md

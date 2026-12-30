@@ -165,7 +165,7 @@ export function SharedCategoryPicker({
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
           }}
-          className="w-80 max-w-[calc(100vw-1rem)] p-0"
+          className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] overflow-y-auto p-0"
           onKeyDownCapture={(event) => {
             if (
               isEditorComposing(event) &&

@@ -146,6 +146,9 @@ export function useEditorInput(options: {
           }
           // The browser's own insert fires the input events and stays in its undo history.
           document.execCommand('insertText', false, '\n')
+          // Unlike a pressed Enter, that insert does not scroll to the caret; taking the focus again does.
+          event.currentTarget.blur()
+          event.currentTarget.focus()
           return
         }
         options.onKeep(event.currentTarget)

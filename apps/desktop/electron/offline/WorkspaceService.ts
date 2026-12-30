@@ -190,18 +190,20 @@ function isSettledRetired(retired: RetiredCompletion, now: number): boolean {
  * @param id - The completion's id.
  * @param retired - A record that kept its text; see {@link isUndoable}.
  * @param lineId - The row that still shows the completion, or a fresh id.
+ * @param categoryId - Its category today, see {@link settledCategory}.
  * @returns A completion the dashboard already knows.
- * @example const completion = fromRetired(id, retired, row?.id ?? this.nextId())
+ * @example const completion = fromRetired(id, retired, row?.id ?? this.nextId(), settledCategory(state, retired))
  */
 function fromRetired(
   id: string,
   retired: RetiredCompletion,
   lineId: string,
+  categoryId: string,
 ): OfflineCompletion {
   const title = retired.title ?? ''
   return {
     id,
-    categoryId: retired.originalCategoryId,
+    categoryId,
     originalCategoryId: retired.originalCategoryId,
     title,
     rawText: retired.rawText ?? title,
@@ -220,11 +222,57 @@ function fromRetired(
       completionId: id,
       revision: retired.remoteRevision,
       cancelled: retired.cancelled,
-      categoryId: retired.originalCategoryId,
+      categoryId,
       title,
       completedAt: retired.completedAt,
     },
   }
+}
+
+/**
+ * Finds the category that a record outside the live completions has today.
+ *
+ * Deleting a category rewrites live completions only, so an older record can still name it.
+ * @param state - The workspace with the categories that were deleted into others.
+ * @param record - A retired or archived completion.
+ * @returns The id of the category that holds it now.
+ * @example settledCategory(state, retired) // => the category that took over
+ */
+function settledCategory(
+  state: OfflineWorkspace,
+  record: OfflineCompletion | RetiredCompletion,
+): string {
+  return effectiveCategory(
+    state,
+    record.categoryId ?? record.originalCategoryId,
+  )
+}
+
+/**
+ * Whether the dashboard's copy differs from the last known one only because its category was deleted.
+ *
+ * The server raises a record's revision then, so an edit made on this Mac looks stale although
+ * nobody else touched the task.
+ * @param state - The workspace with the deleted categories.
+ * @param known - The dashboard's copy before the refused edit.
+ * @param current - The copy that came with the refusal.
+ * @returns
+ * - Same text and time, in the category that took over: true
+ * - Anything else changed: false, so the user decides
+ * @example isMovedByDeletion(state, known, receipt.projection)
+ */
+function isMovedByDeletion(
+  state: OfflineWorkspace,
+  known: LocalCompletionProjection,
+  current: LocalCompletionProjection,
+): boolean {
+  return (
+    current.revision > known.revision &&
+    !current.cancelled &&
+    current.title === known.title &&
+    current.completedAt === known.completedAt &&
+    current.categoryId === effectiveCategory(state, known.categoryId)
+  )
 }
 
 /** Commands about one category itself: its name, color, place and mark, or its file. */
@@ -693,7 +741,10 @@ export class WorkspaceService {
     const record = state.retiredCompletions[completionId] ?? archived
     if (!record) return
     if ('lineId' in record) {
-      state.completions[completionId] = structuredClone(record)
+      state.completions[completionId] = {
+        ...structuredClone(record),
+        categoryId: settledCategory(state, record),
+      }
     } else if (isUndoable(record)) {
       const row = Object.values(state.drafts)
         .flatMap((draft) => draft.rows)
@@ -702,6 +753,7 @@ export class WorkspaceService {
         completionId,
         record,
         row?.id ?? this.nextId(),
+        settledCategory(state, record),
       )
     } else return
     delete state.retiredCompletions[completionId]
@@ -746,9 +798,12 @@ export class WorkspaceService {
       total: undoable.length,
       completions: undoable
         .slice(page.offset, page.offset + page.limit)
-        .map(([id, record]) =>
-          'lineId' in record ? record : fromRetired(id, record, this.nextId()),
-        ),
+        .map(([id, record]) => {
+          const categoryId = settledCategory(hot, record)
+          return 'lineId' in record
+            ? { ...record, categoryId }
+            : fromRetired(id, record, this.nextId(), categoryId)
+        }),
     }
   }
 
@@ -961,6 +1016,7 @@ export class WorkspaceService {
     )
       throw new WorkspaceCommandError('command-conflict')
     let completion = this.completion(state, wireReceipt.completionId)
+    const known = completion.remote
     const toLocal = localProjectionMapper(state, completion.categoryId)
     const receipt = {
       ...wireReceipt,
@@ -985,6 +1041,19 @@ export class WorkspaceService {
       }
     } else if (receipt.status === 'applied') {
       delete state.outbox[receipt.operationId]
+      this.supersedeUnsent(state, completion)
+    } else if (
+      receipt.reason === 'conflict' &&
+      (pending.operation.kind === 'relocate' ||
+        pending.operation.kind === 'correctTime') &&
+      known &&
+      receipt.projection &&
+      isMovedByDeletion(state, known, receipt.projection)
+    ) {
+      // Nobody else changed the task, so the edit goes out again on top of the new revision.
+      delete state.outbox[receipt.operationId]
+      completion.revision =
+        Math.max(completion.revision, receipt.projection.revision) + 1
       this.supersedeUnsent(state, completion)
     } else {
       state.outbox[receipt.operationId] = {
@@ -1206,6 +1275,7 @@ export class WorkspaceService {
           completedAt: remote.completedAt,
           originalCompletedAt: completion.originalCompletedAt,
           originalCategoryId: completion.originalCategoryId,
+          categoryId: remote.categoryId,
           timezone: completion.timezone,
           cancelled: remote.cancelled,
           revision: completion.revision,
@@ -1360,13 +1430,18 @@ export class WorkspaceService {
   }
 
   /** Remembers which file holds which revision of a note after main wrote it.
+   * A category that was removed on the Dashboard still has its note here, so it can have a file too.
    * @example this.linkSavedFile(state, command)
    */
   private linkSavedFile(
     state: OfflineWorkspace,
     command: Extract<WorkspaceCommand, { type: 'fileSaved' }>,
   ): void {
-    this.liveCategory(state, command.categoryId).file = command.file
+    const saved = state.categories.find(
+      (entry) => entry.id === command.categoryId && !entry.historical,
+    )
+    if (!saved) throw new WorkspaceCommandError('category-unavailable')
+    saved.file = command.file
     for (const category of state.categories)
       if (command.unlinkedCategoryIds.includes(category.id))
         category.file = null
@@ -1774,10 +1849,10 @@ export class WorkspaceService {
             : previous >= 0
               ? previous + 1
               : draft.rows.length
-      draft.rows.splice(index, 0, {
-        id: this.nextId(),
-        text: completion.rawText,
-      })
+      const restored = { id: this.nextId(), text: completion.rawText }
+      draft.rows.splice(index, 0, restored)
+      // The worker finds the note that received the line by this row.
+      completion.lineId = restored.id
     }
   }
 

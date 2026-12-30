@@ -1397,6 +1397,7 @@ function setupIPCHandlers(): void {
     resources: process.resourcesPath,
     home: app.getPath('home'),
     isPackaged: app.isPackaged,
+    hasOwnDataFolder: app.commandLine.hasSwitch('user-data-dir'),
     reveal: (folder) => shell.showItemInFolder(folder),
   })
   void chromeExtension.repair()

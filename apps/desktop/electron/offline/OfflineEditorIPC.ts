@@ -37,6 +37,9 @@ import {
 import type { OfflineEditorController } from './OfflineEditorController'
 import { SignInCoordinator } from './SignInCoordinator'
 
+/** How long hide, reload and quit wait for a file save that is still running. */
+const FILE_FLUSH_GRACE_MS = 1000
+
 type PendingFlush = {
   request: OfflineFlushRequest
   sender: Electron.WebContents
@@ -316,6 +319,7 @@ export class OfflineEditorIPC {
    * @example const saved = await ipc.flush(generation)
    */
   async flush(generation: number): Promise<boolean> {
+    if (this.pending?.request.keepsWriting) await this.fileFlushSettled()
     const attempt = this.requestFlush(generation)
     if (typeof attempt === 'boolean') return attempt
     attempt.shared = true
@@ -327,6 +331,7 @@ export class OfflineEditorIPC {
    * @example const { saved, release } = await ipc.flushForReload(generation)
    */
   async flushForReload(generation: number) {
+    if (this.pending?.request.keepsWriting) await this.fileFlushSettled()
     const attempt = this.requestFlush(generation)
     if (typeof attempt === 'boolean')
       return { saved: attempt, release: (): void => {} }
@@ -339,10 +344,38 @@ export class OfflineEditorIPC {
     }
   }
 
+  /** Saves the live buffer for {@link NoteFiles} without stopping the writer.
+   * @returns Whether everything typed before the request is on disk.
+   * @example const saved = await ipc.flushForFile(generation)
+   */
+  async flushForFile(generation: number): Promise<boolean> {
+    const attempt = this.requestFlush(generation, true)
+    return typeof attempt === 'boolean' ? attempt : attempt.promise
+  }
+
+  /** Lets a running file save finish before input stops for good.
+   * It can wait for the end of a composition, so hide and quit give it one second.
+   * @example if (this.pending?.request.keepsWriting) await this.fileFlushSettled()
+   */
+  private async fileFlushSettled(): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      this.pending?.promise,
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, FILE_FLUSH_GRACE_MS)
+      }),
+    ])
+    clearTimeout(timer)
+  }
+
   /** Reuses the current renderer challenge or starts one for the requested generation.
+   * @param keepsWriting - The writer may go on typing, so this request cannot stand in for one that stops input.
    * @example const attempt = this.requestFlush(generation)
    */
-  private requestFlush(generation: number): PendingFlush | boolean {
+  private requestFlush(
+    generation: number,
+    keepsWriting = false,
+  ): PendingFlush | boolean {
     // An opening replacement cannot acknowledge writing still owned by main.
     if (this.snapshotReaders > 0) return false
     const editor = this.windows.getLiveEditorWindow()
@@ -359,7 +392,8 @@ export class OfflineEditorIPC {
     }
     if (
       this.pending?.request.generation === generation &&
-      this.pending.sender === editor.webContents
+      this.pending.sender === editor.webContents &&
+      (keepsWriting || !this.pending.request.keepsWriting)
     )
       return this.pending
     this.finishFlush(false)
@@ -367,7 +401,11 @@ export class OfflineEditorIPC {
     const promise = new Promise<boolean>((done) => {
       resolve = done
     })
-    const request = { requestId: randomUUID(), generation }
+    const request: OfflineFlushRequest = {
+      requestId: randomUUID(),
+      generation,
+      ...(keepsWriting ? { keepsWriting } : {}),
+    }
     const timer = setTimeout(() => this.finishFlush(false), 15000)
     timer.unref?.()
     const attempt: PendingFlush = {
