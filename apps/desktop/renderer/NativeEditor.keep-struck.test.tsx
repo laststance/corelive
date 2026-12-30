@@ -30,6 +30,7 @@ function mountEditor(
   needsALookCount = 0,
   notesOnly = false,
   file: NoteFile | null = null,
+  draftRevision = 0,
 ) {
   const syncStatus: OfflineSyncStatus = {
     state: 'local-only',
@@ -69,7 +70,7 @@ function mountEditor(
         }),
       },
       draft: {
-        revision: 0,
+        revision: draftRevision,
         rows: [{ id: '00000000-0000-4000-8000-000000000001', text: savedText }],
       },
       pendingCount: 0,
@@ -173,19 +174,26 @@ test('the desktop editor strikes finished titles when Clear finished lines is of
 })
 
 test.each([
-  ['holds the note', 0, 'Saved on this Mac and in Plan.md'],
-  ['is behind the note', 1, 'Saved on this Mac. ⌘S writes Plan.md'],
+  ['holds the note', 1, 'Saved on this Mac and in Plan.md'],
+  ['is behind the note', 0, 'Saved on this Mac. ⌘S writes Plan.md'],
 ])(
   'the status line says that the file %s',
   async (_label, savedRevision, line) => {
-    // Arrange / Act — the note in this fixture is at revision 0.
-    mountEditor(true, 'Text', 0, true, {
-      path: '/Users/someone/Documents/Plan.md',
-      hash: 'a'.repeat(64),
-      crlf: false,
-      bom: false,
-      savedRevision,
-    })
+    // Arrange / Act — the note is at revision 1.
+    mountEditor(
+      true,
+      'Text',
+      0,
+      true,
+      {
+        path: '/Users/someone/Documents/Plan.md',
+        hash: 'a'.repeat(64),
+        crlf: false,
+        bom: false,
+        savedRevision,
+      },
+      1,
+    )
 
     // Assert
     expect(await screen.findByText(line)).toBeVisible()

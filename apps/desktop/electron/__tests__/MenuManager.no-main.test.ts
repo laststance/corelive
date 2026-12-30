@@ -166,17 +166,24 @@ describe('MenuManager builds the application menu without a main window', () => 
     const click = (label: string): void =>
       (findItemByLabel(template, label)!.click as () => void)()
 
-    // Act
+    const calls = (): number[] => [
+      noteFiles.open.mock.calls.length,
+      noteFiles.save.mock.calls.length,
+      noteFiles.saveAs.mock.calls.length,
+    ]
+
+    // Act / Assert — before the workspace exists a click does nothing.
     click('Save to File')
     files = noteFiles
-    click('Open File…')
-    click('Save to File')
-    click('Save to File As…')
+    expect(calls()).toEqual([0, 0, 0])
 
-    // Assert
-    expect(noteFiles.open).toHaveBeenCalledOnce()
-    expect(noteFiles.save).toHaveBeenCalledOnce()
-    expect(noteFiles.saveAs).toHaveBeenCalledOnce()
+    // Act / Assert — each item runs its own action.
+    click('Open File…')
+    expect(calls()).toEqual([1, 0, 0])
+    click('Save to File')
+    expect(calls()).toEqual([1, 1, 0])
+    click('Save to File As…')
+    expect(calls()).toEqual([1, 1, 1])
     expect(
       ['Open File…', 'Save to File', 'Save to File As…'].map(
         (label) => findItemByLabel(template, label)?.accelerator,

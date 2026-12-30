@@ -104,6 +104,27 @@ function hashOf(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex')
 }
 
+/**
+ * Identifies what a file holds now, without loading one that is too large for a note.
+ * @param path - A file that may have changed since CoreLive wrote it.
+ * @returns
+ * - A file of ordinary size: its hash
+ * - A larger one: an empty text, which equals no hash, so it counts as changed
+ * @throws The file system's error, for example when the file is gone.
+ * @example if ((await hashOnDisk(file.path)) !== file.hash) ask()
+ */
+async function hashOnDisk(path: string): Promise<string> {
+  if ((await stat(path)).size > FILE_SIZE_LIMIT) return ''
+  return hashOf(await readFile(path))
+}
+
+/** Follows symbolic links, so two paths of one file are equal. A file that does not exist keeps its path.
+ * @example (await realPathOf(link)) === (await realPathOf(target)) // => true
+ */
+async function realPathOf(path: string): Promise<string> {
+  return realpath(path).catch(() => path)
+}
+
 /** Whether a file system error says that nothing is at the path.
  * @example if (isMissing(error)) return null
  */
@@ -170,17 +191,20 @@ export class NoteFiles {
       if (!note) return
       const { file } = note.category
       if (!file) return this.writeAs(note)
-      let onDisk: Buffer | null = null
+      let onDisk: string | null = null
       try {
-        onDisk = await readFile(file.path)
+        onDisk = await hashOnDisk(file.path)
       } catch (error) {
         // A file that cannot be compared must not be overwritten blindly.
         if (!isMissing(error)) return this.reportUnsaved(file.path, error)
       }
       // A deleted file is written again, unless its folder is gone too.
-      if (!onDisk && !(await stat(dirname(file.path)).catch(() => null)))
+      if (
+        onDisk === null &&
+        !(await stat(dirname(file.path)).catch(() => null))
+      )
         return this.writeAs(note)
-      if (onDisk && hashOf(onDisk) !== file.hash) {
+      if (onDisk !== null && onDisk !== file.hash) {
         const answer = await this.choose({
           type: 'warning',
           message: `“${basename(file.path)}” was changed by another app.`,
@@ -291,10 +315,14 @@ export class NoteFiles {
         : this.deps.dialogs.showSaveDialog(options)
     })
     if (chosen.canceled || !chosen.filePath) return
+    // The same file keeps its line ends and mark, also when it is chosen through a symbolic link.
+    const isSameFile =
+      file !== null &&
+      (await realPathOf(file.path)) === (await realPathOf(chosen.filePath))
     await this.write(
       note,
       chosen.filePath,
-      file?.path === chosen.filePath ? file : { crlf: false, bom: false },
+      isSameFile ? file : { crlf: false, bom: false },
     )
   }
 
@@ -388,16 +416,14 @@ export class NoteFiles {
     path: string,
     categories: SavedNote['categories'],
   ): Promise<SavedNote['categories']> {
-    const resolve = async (candidate: string): Promise<string> =>
-      realpath(candidate).catch(() => candidate)
-    const target = await resolve(path)
+    const target = await realPathOf(path)
     const matches = await Promise.all(
       categories.map(
         async (category) =>
           !category.removed &&
           !category.historical &&
           category.file !== null &&
-          (await resolve(category.file.path)) === target,
+          (await realPathOf(category.file.path)) === target,
       ),
     )
     return categories.filter((_, index) => matches[index])

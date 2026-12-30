@@ -14,7 +14,9 @@ import {
   mkdtemp,
   readFile,
   rm,
+  stat,
   symlink,
+  truncate,
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -356,6 +358,50 @@ test('line ends, the byte order mark, a missing last line end and a symbolic lin
   expect((await lstat(target)).mode & 0o777).toBe(0o640)
 })
 
+test('choosing the same file through a symbolic link keeps its line ends and its mark', async () => {
+  // Arrange
+  const app = await startApp()
+  const target = app.path('Real.txt')
+  const link = app.path('Notes.txt')
+  await writeFile(target, '\uFEFFOne\r\nTwo')
+  await symlink(target, link)
+  app.chooseToOpen(target)
+  await app.noteFiles.open()
+  app.type('One\nThree')
+  app.chooseToSave(link)
+
+  // Act
+  await app.noteFiles.saveAs()
+
+  // Assert
+  expect(await readFile(target, 'utf8')).toBe('\uFEFFOne\r\nThree')
+  expect((await lstat(link)).isSymbolicLink()).toBe(true)
+})
+
+test('a file that another app made too large to read counts as changed and is not loaded', async () => {
+  // Arrange — 3 GB on paper; reading it would fail with an error of its own.
+  const app = await startApp()
+  const path = app.path('Plan.md')
+  await writeFile(path, 'First')
+  app.chooseToOpen(path)
+  await app.noteFiles.open()
+  await truncate(path, 3 * 1024 ** 3)
+  app.type('Mine')
+  app.press('Load the File')
+  app.press('OK')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual([
+    '“Plan.md” was changed by another app.',
+    '“Plan.md” is too long for LiveEditor.',
+  ])
+  expect(app.shown()).toMatchObject({ text: 'Mine', isInFile: false })
+  expect((await stat(path)).size).toBe(3 * 1024 ** 3)
+})
+
 test.each([
   ['a picture', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01])],
   ['Shift JIS text', Buffer.from([0x93, 0xfa, 0x96, 0x7b])],
@@ -481,7 +527,13 @@ test('names that are taken, long or empty still make a category, and deleting it
   await app.deleteSelected()
 
   // Assert
-  expect(names).toEqual(['General', 'Work', 'Work 2', 'a'.repeat(30), 'File'])
+  expect(names).toEqual([
+    'General',
+    'Work',
+    'Work 2',
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    'File',
+  ])
   expect(app.categoryNames()).not.toContain('File')
   expect(await readFile(app.path(' .md'), 'utf8')).toBe('Text')
 })
