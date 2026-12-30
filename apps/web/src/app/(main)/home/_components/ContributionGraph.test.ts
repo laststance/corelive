@@ -30,7 +30,7 @@ describe('Activity heatmap sizing', () => {
 
     // Assert — the rendered grid is no wider than its card, so it never overflows.
     expect(layout.rectSize).toBe(19)
-    expect(layout.width).toBe(1141)
+    expect(layout.width).toBe(1180)
     expect(layout.width).toBeLessThanOrEqual(containerWidth)
   })
 
@@ -44,9 +44,41 @@ describe('Activity heatmap sizing', () => {
       WEEKS_IN_TRAILING_YEAR,
     )
 
-    // Assert — the explicit 167px height includes every row plus bottom breathing room.
-    expect(layout).toEqual({ rectSize: 19, width: 1141, height: 167 })
+    // Assert — the explicit 173px height includes every row plus bottom breathing room.
+    expect(layout).toEqual({
+      rectSize: 19,
+      space: 2.73,
+      width: 1180,
+      height: 173,
+    })
   })
+
+  // Value: protects=the grid's right edge and the newest week; fails_when=whole-pixel cells leave a gap of up to 53px at the card's edge, or a gap that is too wide drops the last column; no_claim=how the library draws, which browser QA covers.
+  test.each([53, 54])(
+    'at every card width the grid of %i weeks reaches the card edge and keeps its newest week',
+    (weeks) => {
+      // Arrange — from the first width that fits the year up to a wide card.
+      const widths = Array.from({ length: 900 }, (_, index) => 800 + index)
+
+      // Act
+      const wrong = widths.filter((containerWidth) => {
+        const { rectSize, space, width } = calculateHeatmapLayout(
+          containerWidth,
+          weeks,
+        )
+        const drawnColumns = Math.floor((width - 28) / (rectSize + space))
+        const lastCellEdge = 28 + weeks * rectSize + (weeks - 1) * space
+        return (
+          drawnColumns !== weeks ||
+          lastCellEdge > containerWidth ||
+          containerWidth - lastCellEdge >= 5
+        )
+      })
+
+      // Assert
+      expect(wrong).toEqual([])
+    },
+  )
 
   test('never grows cells past the 32px Cathedral maximum even in an unusually wide card', () => {
     // Arrange — a very wide container that could otherwise over-grow the cells.

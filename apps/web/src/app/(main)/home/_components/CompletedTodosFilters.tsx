@@ -175,7 +175,7 @@ export function CompletedTodosFilters({
           align="start"
           collisionPadding={POPOVER_COLLISION_PADDING_PX}
           className={cn(
-            'max-h-[var(--radix-popover-content-available-height)] overflow-y-auto p-2',
+            'max-h-[var(--radix-popover-content-available-height)] scroll-p-1 overflow-y-auto p-2',
             isCustomPickerVisible ? 'w-auto' : 'w-60',
           )}
         >

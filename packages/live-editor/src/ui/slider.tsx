@@ -55,7 +55,7 @@ function Slider({
           aria-labelledby={ariaLabelledBy}
           aria-describedby={ariaDescribedBy}
           key={index}
-          className="ring-ring/50 focus-visible:outline-hidden block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 disabled:pointer-events-none disabled:opacity-50"
+          className="ring-ring/50 focus-visible:outline-hidden block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm transition-[color,box-shadow] hover:ring-4 focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
         />
       ))}
     </SliderPrimitive.Root>

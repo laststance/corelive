@@ -15,7 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -656,7 +656,7 @@ function CategoryDeletion({
               void confirm()
             }}
             disabled={busy || !destination || conflicts.length > 0}
-            className="text-destructive-foreground hover:bg-destructive/90 bg-destructive"
+            className={buttonVariants({ variant: 'destructive' })}
           >
             {deleteMutation.isPending ? 'Deleting…' : 'Delete'}
           </AlertDialogAction>
@@ -747,7 +747,10 @@ export function CategoryManageDialog({
               or delete. Your entries stay.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 overflow-y-auto">
+          <div
+            // Room for the focus ring, which a scrolling box cuts at its edge.
+            className="-m-1 scroll-p-1 space-y-4 overflow-y-auto p-1"
+          >
             {isPending && (
               <p role="status" className="text-sm text-muted-foreground">
                 Loading categories…
