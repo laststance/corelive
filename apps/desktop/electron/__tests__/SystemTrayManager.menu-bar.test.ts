@@ -1,4 +1,4 @@
-import type { Tray } from 'electron'
+import { nativeImage, type NativeImage, type Tray } from 'electron'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 // SystemTrayManager imports { app, Menu, nativeImage, Notification, Tray } from
@@ -201,4 +201,27 @@ describe('SystemTrayManager.setMenuBarVisible (Show in Menu Bar toggle)', () => 
     expect(first).toBe(fakeTray)
     expect(second).toBe(fakeTray)
   })
+})
+
+// Value: protects=a menu bar icon without its files follows the menu bar like any other icon; fails_when=it is
+// painted in a color, as the former orange square was; no_claim=how macOS tints it, checked in the VM.
+test('the icon for a build without icon files is a colorless template image', () => {
+  // Arrange
+  const setTemplateImage = vi.fn()
+  vi.mocked(nativeImage.createFromBuffer).mockReturnValueOnce({
+    setTemplateImage,
+  } as unknown as NativeImage)
+  const { manager } = createManager()
+
+  // Act
+  const icon = manager.createFallbackIcon()
+
+  // Assert
+  expect(icon).not.toBeNull()
+  expect(setTemplateImage).toHaveBeenCalledExactlyOnceWith(true)
+  const pixels = vi.mocked(nativeImage.createFromBuffer).mock.calls.at(-1)![0]
+  const colors = [...pixels].filter((_, index) => index % 4 !== 3)
+  const alphas = [...pixels].filter((_, index) => index % 4 === 3)
+  expect(colors.every((value) => value === 0)).toBe(true)
+  expect(alphas.filter((value) => value === 255)).toHaveLength(80)
 })
