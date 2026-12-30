@@ -873,6 +873,7 @@ describe('A finished task can move to another category', () => {
     ])
   }
 
+  // Value: protects=the new category of a moved task after it is settled; fails_when=a sync shows and restores it in the old one; no_claim=the server, whose answers are written by hand here.
   test('after the next sync a moved task still has its new category, and can move back', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {
@@ -927,6 +928,7 @@ describe('A finished task can move to another category', () => {
     destinationId: categoryUuid(1),
   })
 
+  // Value: protects=the category of an old task whose category was deleted; fails_when=Details shows a removed category and an id, or Undo has no note to write to; no_claim=the server, whose answers are written by hand here.
   test.each([
     { place: 'was synced', isSynced: true },
     { place: 'was never sent', isSynced: false },
@@ -983,6 +985,7 @@ describe('A finished task can move to another category', () => {
     workspace.binding!.serverCategoryIds[categoryUuid(3)] = 3
   }
 
+  // Value: protects=a move that only a deletion stands against; fails_when=the writer is asked about a conflict that nobody made; no_claim=the server, whose answers are written by hand here.
   test.each([
     { place: 'on this Mac', receipts: null },
     {
@@ -1033,6 +1036,75 @@ describe('A finished task can move to another category', () => {
     },
   )
 
+  // Value: protects=a corrected time after the Dashboard deleted the category; fails_when=the task stays in the removed category, which takes no uploads, and nothing says so; no_claim=the server, whose answers are written by hand here.
+  test('a corrected time reaches the category that took over while the removed note still has writing', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.completions[id] = completion({
+        id,
+        title: 'Send the invoice',
+        categoryId: categoryUuid(2),
+        cleared: true,
+        remote: {
+          completionId: id,
+          revision: 1,
+          cancelled: false,
+          categoryId: categoryUuid(2),
+          title: 'Send the invoice',
+          completedAt: now - 10 * DAY,
+        },
+      })
+    })
+    await service.execute({
+      type: 'correctTime',
+      commandId: randomUUID(),
+      completionId: id,
+      completedAt: now - 9 * DAY,
+    })
+    const [first] = await service.markSentBatch('account-a', 16)
+    await file.update((workspace) => {
+      const next = structuredClone(workspace)
+      next.categories.find(
+        (category) => category.id === categoryUuid(2),
+      )!.removed = true
+      delete next.binding!.serverCategoryIds[categoryUuid(2)]
+      next.binding!.deletionReceipts = { [categoryUuid(2)]: categoryUuid(1) }
+      return next
+    })
+
+    // Act
+    await service.acceptReceipts('account-a', [
+      {
+        kind: 'completion',
+        operationId: first!.operation.operationId,
+        completionId: id,
+        revision: first!.operation.revision,
+        status: 'rejected',
+        reason: 'conflict',
+        projection: {
+          completionId: id,
+          revision: 2,
+          cancelled: false,
+          categoryId: 1,
+          title: 'Send the invoice',
+          completedAt: now - 10 * DAY,
+        },
+      },
+    ])
+
+    // Assert
+    const again = await service.markSentBatch('account-a', 16)
+    expect(again.map(({ operation }) => operation)).toMatchObject([
+      {
+        categoryId: '00000000-0000-4000-8000-000000000001',
+        completedAt: now - 9 * DAY,
+        expectedRemoteRevision: 2,
+      },
+    ])
+  })
+
+  // Value: protects=a change that somebody else made; fails_when=the move overwrites it without a question; no_claim=the server, whose answers are written by hand here.
   test.each([
     { change: 'another title', copy: { categoryId: 1, title: 'Paid' } },
     { change: 'another time', copy: { categoryId: 1, completedAt: now } },
@@ -1059,6 +1131,7 @@ describe('A finished task can move to another category', () => {
     },
   )
 
+  // Value: protects=the question about a conflict; fails_when=a newer edit is sent over the refused one; no_claim=the server, whose answers are written by hand here.
   test('a second move made while the first is under way does not skip the question about a conflict', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {
@@ -1097,6 +1170,7 @@ describe('A finished task can move to another category', () => {
     ])
   })
 
+  // Value: protects=the category the Dashboard gave a settled task; fails_when=the note's own later move is taken for the task's; no_claim=the server, whose answers are written by hand here.
   test('a task follows the deletion on the Dashboard, also when the writing of that note went elsewhere', async () => {
     // Arrange — the Dashboard deleted "Work" into "General"; the writer then moved the note into "Garden".
     const { service } = await createFixture((workspace) => {
@@ -1123,6 +1197,7 @@ describe('A finished task can move to another category', () => {
     expect(completions).toMatchObject([{ id, categoryId: categoryUuid(1) }])
   })
 
+  // Value: protects=a move to a category that is new on another Mac; fails_when=the unknown category passes for the one the task was in; no_claim=the server, whose answers are written by hand here.
   test('a corrected time still asks when the task is in a category this Mac does not know yet', async () => {
     // Arrange — another Mac moved the task to a new category, the server's 9.
     const { file, service } = await createFixture((workspace) => {
@@ -1162,6 +1237,7 @@ describe('A finished task can move to another category', () => {
     })
   })
 
+  // Value: protects=the category that Compare versions names; fails_when=a stand-in or an old copy stays after the sync knows better; no_claim=the server, whose answers are written by hand here.
   test.each([
     { copy: 'the same copy', revision: 2 },
     { copy: 'a newer copy', revision: 3 },
@@ -1212,6 +1288,7 @@ describe('A finished task can move to another category', () => {
     },
   )
 
+  // Value: protects=the choice the writer made on screen; fails_when=another category than the shown one is taken; no_claim=the server, whose answers are written by hand here.
   test('Keep server is refused when the category behind it is not the one the writer saw', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {
@@ -1241,6 +1318,7 @@ describe('A finished task can move to another category', () => {
     expect(Object.keys((await file.read()).outbox)).toHaveLength(1)
   })
 
+  // Value: protects=a deletion that is still on its way to the server; fails_when=the server's old answer puts the task back into the deleted category; no_claim=the server, whose answers are written by hand here.
   test('a sync before the server knows of a deletion leaves the task in the category that took over', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {
@@ -1288,6 +1366,7 @@ describe('A finished task can move to another category', () => {
     })
   })
 
+  // Value: protects=the category of a task after Keep server; fails_when=the stand-in stays for good; no_claim=the server, whose answers are written by hand here.
   test('a task kept as the other Mac has it goes to that category once this Mac knows it', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {
@@ -1339,6 +1418,7 @@ describe('A finished task can move to another category', () => {
     )
   })
 
+  // Value: protects=a settled task in a category that is new on another Mac; fails_when=it is settled under the note that happens to be on screen; no_claim=the server, whose answers are written by hand here.
   test('a sync that names a category this Mac does not know yet waits for that category', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {
@@ -1376,6 +1456,7 @@ describe('A finished task can move to another category', () => {
     expect((await file.read()).retiredCompletions).toEqual({})
   })
 
+  // Value: protects=the category that a task's first upload will name; fails_when=Details shows another one than the upload uses; no_claim=the server, whose answers are written by hand here.
   test('an old task that was never sent stays with the writing of its note, not with the deletion on the Dashboard', async () => {
     // Arrange — the Dashboard deleted "Work" into "General"; the writer then moved the note into "Garden".
     const { file, service } = await createFixture((workspace) => {

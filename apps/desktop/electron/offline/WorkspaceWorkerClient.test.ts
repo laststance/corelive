@@ -668,71 +668,79 @@ test('an I/O error reading archive recovery stays a storage failure during expor
 })
 
 // Value: protects=reading the notes when the disk is full or the folder is protected; fails_when=work that is due at the start, such as daily lines, turns the notes into a recovery page; no_claim=what the editor shows when the next save fails.
-test("notes open although today's daily lines cannot be written", async () => {
-  // Arrange
-  const directory = await mkdtemp(join(tmpdir(), 'corelive-read-only-'))
-  await initializeDeviceWorkspace(directory, { notes: { 1: 'My note' } })
-  const file = new AtomicWorkspaceFile({
-    directory,
-    ownerId: DEVICE_OWNER_ID,
-    fileName: DEVICE_WORKSPACE_FILE_NAME,
-    parse: OfflineWorkspaceSchema.parse,
-  })
-  await file.update((current) => ({
-    ...current,
-    revision: current.revision + 1,
-    dailyLines: {
-      categoryId: categoryUuid(1),
-      lines: ['Water the plants'],
-      lastAddedDay: null,
-    },
-    // An older build left an upload that was never sent.
-    outbox: {
-      '00000000-0000-4000-8000-0000000000e1': {
-        state: 'queued' as const,
-        operation: {
-          operationId: '00000000-0000-4000-8000-0000000000e1',
-          completionId: '00000000-0000-4000-8000-0000000000d1',
-          deviceId: current.deviceId,
-          revision: 1,
-          expectedRemoteRevision: 0,
-          kind: 'create' as const,
-          categoryId: categoryUuid(1),
-          title: 'Send the invoice',
-          completedAt: 0,
-          originalCompletedAt: 0,
-          timezone: 'UTC',
+test.each([
+  { state: 'nothing else is due', hasLeftover: false },
+  { state: 'an older build left an upload behind', hasLeftover: true },
+])(
+  "notes open although today's daily lines cannot be written and $state",
+  async ({ hasLeftover }) => {
+    // Arrange
+    const directory = await mkdtemp(join(tmpdir(), 'corelive-read-only-'))
+    await initializeDeviceWorkspace(directory, { notes: { 1: 'My note' } })
+    const file = new AtomicWorkspaceFile({
+      directory,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_WORKSPACE_FILE_NAME,
+      parse: OfflineWorkspaceSchema.parse,
+    })
+    await file.update((current) => {
+      const leftover: typeof current.outbox = {
+        '00000000-0000-4000-8000-0000000000e1': {
+          state: 'queued',
+          operation: {
+            operationId: '00000000-0000-4000-8000-0000000000e1',
+            completionId: '00000000-0000-4000-8000-0000000000d1',
+            deviceId: current.deviceId,
+            revision: 1,
+            expectedRemoteRevision: 0,
+            kind: 'create',
+            categoryId: categoryUuid(1),
+            title: 'Send the invoice',
+            completedAt: 0,
+            originalCompletedAt: 0,
+            timezone: 'UTC',
+          },
         },
-      },
-    },
-  }))
-  await chmod(directory, 0o500)
-  const client = new WorkspaceWorkerClient({
-    directory,
-    ownerId: 'device',
-    script: new URL('./workspace-worker.ts', import.meta.url),
-    execArgv: ['--import', 'tsx'],
-  })
-  onTestFinished(async () => {
-    await client.close()
+      }
+      return {
+        ...current,
+        revision: current.revision + 1,
+        dailyLines: {
+          categoryId: categoryUuid(1),
+          lines: ['Water the plants'],
+          lastAddedDay: null,
+        },
+        outbox: hasLeftover ? leftover : {},
+      }
+    })
+    await chmod(directory, 0o500)
+    const client = new WorkspaceWorkerClient({
+      directory,
+      ownerId: 'device',
+      script: new URL('./workspace-worker.ts', import.meta.url),
+      execArgv: ['--import', 'tsx'],
+    })
+    onTestFinished(async () => {
+      await client.close()
+      await chmod(directory, 0o700)
+      await rm(directory, { recursive: true })
+    })
+
+    // Act
+    const opened = await client.call('open', null)
+
+    // Assert
+    expect(opened.draft.rows.map(({ text }) => text)).toEqual(['My note'])
+
+    // Act — the folder can be written again.
     await chmod(directory, 0o700)
-    await rm(directory, { recursive: true })
-  })
+    const later = await client.call('clearDue', null)
 
-  // Act
-  const opened = await client.call('open', null)
-
-  // Assert
-  expect(opened.draft.rows.map(({ text }) => text)).toEqual(['My note'])
-
-  // Act — the folder can be written again.
-  await chmod(directory, 0o700)
-  const later = await client.call('clearDue', null)
-
-  // Assert
-  expect(later.draft.rows.map(({ text }) => text)).toEqual([
-    'My note',
-    'Water the plants',
-  ])
-  expect((await file.read()).outbox).toEqual({})
-})
+    // Assert
+    expect(later.draft.rows.map(({ text }) => text)).toEqual([
+      'My note',
+      'Water the plants',
+    ])
+    expect((await file.read()).outbox).toEqual({})
+  },
+)

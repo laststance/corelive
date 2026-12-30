@@ -1082,11 +1082,8 @@ export class WorkspaceService {
       known &&
       isRefusedByDeletion(state, pending.operation.kind, known, wireReceipt)
     ) {
-      // Nobody else changed the task, so the edit goes out again on top of the new revision.
       delete state.outbox[receipt.operationId]
-      completion.revision =
-        Math.max(completion.revision, completion.remote?.revision ?? 0) + 1
-      this.supersedeUnsent(state, completion)
+      this.resendAfterDeletion(state, completion, known)
     } else {
       state.outbox[receipt.operationId] = {
         ...pending,
@@ -1101,6 +1098,24 @@ export class WorkspaceService {
       )
         this.supersedeUnsent(state, completion)
     }
+  }
+
+  /** Sends an edit again on top of the server's new revision; see {@link isRefusedByDeletion}.
+   * @param completion - The task, already with the server's newest copy.
+   * @param known - The copy from before the deletion.
+   * @example this.resendAfterDeletion(state, completion, known)
+   */
+  private resendAfterDeletion(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+    known: LocalCompletionProjection,
+  ): void {
+    const latest = completion.remote ?? known
+    // Without its own new category the task follows the deletion; the old one takes no uploads any more.
+    if (completion.categoryId === known.categoryId)
+      completion.categoryId = latest.categoryId
+    completion.revision = Math.max(completion.revision, latest.revision) + 1
+    this.supersedeUnsent(state, completion)
   }
 
   /**

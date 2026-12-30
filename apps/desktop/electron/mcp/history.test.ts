@@ -310,7 +310,10 @@ test('the history of a settled task shows the category it was moved to', async (
 
   // Assert
   expect(history.rows).toMatchObject([
-    { id: uuid(1), categoryId: categoryUuid(2) },
+    {
+      id: '70000000-0000-4000-8000-000000000001',
+      categoryId: '00000000-0000-4000-8000-000000000002',
+    },
   ])
 })
 

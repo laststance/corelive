@@ -1050,7 +1050,7 @@ test('Undo of a moved task names the note that holds its line', async () => {
   const noteId = await fixture.store.undo(completionId)
 
   // Assert
-  expect(noteId).toBe(categoryUuid(1))
+  expect(noteId).toBe('00000000-0000-4000-8000-000000000001')
   expect(fixture.store.getSnapshot().text).toBe('Send the invoice')
 })
 
@@ -1088,7 +1088,7 @@ test('Undo names the note of the category when an agent gave the old line other 
   })
 
   // Assert
-  expect(writtenDraft.categoryId).toBe(CATEGORY_TWO)
+  expect(writtenDraft.categoryId).toBe('00000000-0000-4000-8000-000000000002')
   expect(writtenDraft.draft.rows.map(({ text }) => text)).toEqual([
     'Destination writing',
     'Send the invoice',
