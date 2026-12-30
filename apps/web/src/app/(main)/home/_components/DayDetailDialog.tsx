@@ -352,11 +352,11 @@ export const DayDetailDialog = function DayDetailDialog({
                   categories={getDayCategoryTotals(data.tasks)}
                   label="Categories on this day"
                 />
-                <ul className="space-y-1.5">
+                <ul className="divide-y border-t">
                   {data.tasks.map((task) => (
                     <li
                       key={`${task.source}-${task.id}`}
-                      className="flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2"
+                      className="flex items-center gap-2 py-2.5"
                     >
                       <span
                         aria-hidden

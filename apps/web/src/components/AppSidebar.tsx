@@ -122,12 +122,13 @@ export const AppSidebar = function AppSidebar() {
   return (
     <>
       <Sidebar className="border-r">
-        <SidebarHeader className="px-4 pb-4">
+        {/* Shares the 64px page header height, so the account row lines up with the page title. */}
+        <SidebarHeader className="h-16 justify-center px-4 py-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="h-auto w-full justify-start gap-2 p-2 hover:bg-sidebar-accent"
+                className="pointer-coarse:min-h-11 h-auto w-full justify-start gap-2 p-2 hover:bg-sidebar-accent"
               >
                 <Avatar aria-hidden="true" className="size-6">
                   <AvatarImage src={user?.imageUrl} alt="" />

@@ -4,8 +4,6 @@ import { prefetchHomeBootstrap } from '@/server/prefetchHomeBootstrap'
 
 import { DashboardContent } from './_components/DashboardContent'
 
-import './page.css'
-
 /**
  * The Dashboard route at /home. Prefetches its critical data through one
  * `home.bootstrap` call. A successful prefetch serves matching client query

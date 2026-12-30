@@ -1,13 +1,17 @@
 'use client'
 
-import { SidebarTrigger } from '@/components/ui/sidebar'
+import { PageHeader } from '@/app/(main)/_components/PageHeader'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import {
   HOME_SSR_HINT_COOKIE_MAX_AGE_SECONDS,
   HOME_TIMEZONE_COOKIE_NAME,
 } from '@/lib/constants/home'
+import { cn } from '@/lib/utils'
 
 import { Dashboard } from './Dashboard'
+
+/** DESIGN.md's 1180px content width plus the 16px gutter on each side. */
+const CONTENT_WIDTH_CLASS = 'mx-auto w-full max-w-[1212px]'
 
 /** Persists the browser IANA zone when Dashboard opens so the NEXT SSR prefetch builds the exact heatmap key this client reads (first-ever visit falls back to geo/server guessing). @returns Nothing after writing the year-lived cookie. @example `persistViewerTimeZoneCookie() // document.cookie gains "corelive-tz=Asia%2FTokyo"` */
 function persistViewerTimeZoneCookie(): void {
@@ -27,11 +31,10 @@ export const DashboardContent = function DashboardContent() {
 
   return (
     <>
-      <header className="window-drag-region flex h-16 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="no-drag -ml-1" />
-        <h1 className="text-lg font-medium">Dashboard</h1>
-      </header>
-      <div className="flex flex-1 flex-col gap-4 p-4">
+      <PageHeader title="Dashboard" containerClassName={CONTENT_WIDTH_CLASS} />
+      <div
+        className={cn('flex flex-1 flex-col gap-4 p-4', CONTENT_WIDTH_CLASS)}
+      >
         <Dashboard />
       </div>
     </>

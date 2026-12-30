@@ -116,8 +116,6 @@ export function CompletedTodosFilters({
       <ToggleGroup
         type="single"
         value={period}
-        variant="outline"
-        size="sm"
         orientation="horizontal"
         aria-label="Filter wins by completion period"
         className="max-w-full"
@@ -131,22 +129,16 @@ export function CompletedTodosFilters({
           }
         }}
       >
-        <ToggleGroupItem
-          className="px-3"
-          value="all"
-          aria-label="Show all completed wins"
-        >
+        <ToggleGroupItem value="all" aria-label="Show all completed wins">
           All
         </ToggleGroupItem>
         <ToggleGroupItem
-          className="px-3"
           value="week"
           aria-label="Show wins completed this week"
         >
           This week
         </ToggleGroupItem>
         <ToggleGroupItem
-          className="px-3"
           value="month"
           aria-label="Show wins completed this month"
         >
@@ -166,8 +158,7 @@ export function CompletedTodosFilters({
           <Button
             type="button"
             variant={isMorePeriodSelected ? 'secondary' : 'outline'}
-            size="sm"
-            className="gap-1.5"
+            className="pointer-coarse:min-h-11 gap-1.5"
             aria-label={`Choose another completion period, current: ${morePeriodLabel}`}
           >
             <span
@@ -252,8 +243,7 @@ export function CompletedTodosFilters({
         }}
       >
         <SelectTrigger
-          size="sm"
-          className="min-h-11 min-w-40 max-w-full"
+          className="pointer-coarse:min-h-11 min-w-40 max-w-full"
           aria-label="Filter wins by category"
         >
           <SelectValue>
@@ -284,7 +274,7 @@ export function CompletedTodosFilters({
       </Select>
 
       {hasSelectedChildren ? (
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+        <label className="pointer-coarse:min-h-11 flex min-h-9 cursor-pointer items-center gap-2 text-sm">
           <Checkbox
             checked={includeSubcategories}
             onCheckedChange={(checked) =>
@@ -300,8 +290,7 @@ export function CompletedTodosFilters({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          className="gap-1.5 text-muted-foreground"
+          className="pointer-coarse:min-h-11 gap-1.5 text-muted-foreground"
           onClick={onClear}
         >
           <RotateCcw className="size-3.5" aria-hidden="true" />

@@ -96,7 +96,9 @@ export const NodePopover = function NodePopover({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
+      {/* Portaled to <body>, outside the page wrapper: the attribute brings the --st-* colors along. */}
       <PopoverContent
+        data-skill-tree="true"
         className="w-72 border-[var(--st-border-rune)] bg-[var(--st-bg-mid)] text-[var(--st-cream)]"
         align="center"
       >

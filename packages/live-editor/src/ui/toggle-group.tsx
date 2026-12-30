@@ -1,69 +1,56 @@
 'use client'
 
 import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group'
-import { type VariantProps } from 'class-variance-authority'
 import * as React from 'react'
 
 import { cn } from '../cn'
 
-import { toggleVariants } from './toggle'
-
-const ToggleGroupContext = React.createContext<
-  VariantProps<typeof toggleVariants> | undefined
->(undefined)
-
+/**
+ * Segmented control: a muted tray holding one raised, selected option.
+ * Every "pick one of a few" control uses it (journal period, activity period, theme mode),
+ * so the selected state looks the same on each screen.
+ * @param props - Radix ToggleGroup props; `className` sizes the tray.
+ * @example
+ * <ToggleGroup type="single" value={period} onValueChange={setPeriod} aria-label="Period">
+ *   <ToggleGroupItem value="week">This week</ToggleGroupItem>
+ * </ToggleGroup>
+ */
 const ToggleGroup = React.forwardRef<
   React.ElementRef<typeof ToggleGroupPrimitive.Root>,
-  React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
-    VariantProps<typeof toggleVariants>
->(function ToggleGroup({ className, variant, size, children, ...props }, ref) {
-  const contextValue = { variant, size }
-
+  React.ComponentProps<typeof ToggleGroupPrimitive.Root>
+>(function ToggleGroup({ className, ...props }, ref) {
   return (
     <ToggleGroupPrimitive.Root
       ref={ref}
       data-slot="toggle-group"
-      data-variant={variant}
-      data-size={size}
       className={cn(
-        'group/toggle-group data-[variant=outline]:shadow-xs flex w-fit items-center rounded-md',
+        // Matches the 36px default control height; touch screens get 44px.
+        'pointer-coarse:min-h-11 flex min-h-9 w-fit items-stretch rounded-lg bg-muted p-[3px]',
         className,
       )}
       {...props}
-    >
-      <ToggleGroupContext value={contextValue}>{children}</ToggleGroupContext>
-    </ToggleGroupPrimitive.Root>
+    />
   )
 })
 
+/**
+ * One option of a {@link ToggleGroup}. It sizes to its label; pass `flex-1` to share a full-width tray.
+ * @example <ToggleGroupItem value="all">All</ToggleGroupItem>
+ */
 const ToggleGroupItem = React.forwardRef<
   React.ElementRef<typeof ToggleGroupPrimitive.Item>,
-  React.ComponentProps<typeof ToggleGroupPrimitive.Item> &
-    VariantProps<typeof toggleVariants>
->(function ToggleGroupItem(
-  { className, children, variant, size, ...props },
-  ref,
-) {
-  const context = React.useContext(ToggleGroupContext)
-
+  React.ComponentProps<typeof ToggleGroupPrimitive.Item>
+>(function ToggleGroupItem({ className, ...props }, ref) {
   return (
     <ToggleGroupPrimitive.Item
       ref={ref}
       data-slot="toggle-group-item"
-      data-variant={context?.variant ?? variant}
-      data-size={context?.size ?? size}
       className={cn(
-        toggleVariants({
-          variant: context?.variant ?? variant,
-          size: context?.size ?? size,
-        }),
-        'min-w-0 flex-1 shrink-0 rounded-none shadow-none first:rounded-l-md last:rounded-r-md focus:z-10 focus-visible:z-10 data-[variant=outline]:border-l-0 data-[variant=outline]:first:border-l',
+        "text-foreground/70 focus-visible:ring-ring/50 dark:data-[state=on]:bg-foreground/15 data-[state=on]:shadow-xs inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent px-3 text-sm font-medium outline-none transition-[color,box-shadow] hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:border-border data-[state=on]:bg-background data-[state=on]:text-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}
-    >
-      {children}
-    </ToggleGroupPrimitive.Item>
+    />
   )
 })
 

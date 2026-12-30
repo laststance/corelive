@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 import { buildDateSyncUrl } from '@/lib/buildDateSyncUrl'
 
@@ -55,43 +55,42 @@ export function RecentActivityCard({
       <CardHeader className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="space-y-1">
           <h2 className="type-h3">Recent activity</h2>
-          <p aria-live="polite" className="text-sm text-muted-foreground">
+          <p aria-live="polite" className="type-small text-muted-foreground">
             <time dateTime={start}>{formatActivityDate(start, 'full')}</time>
             {' – '}
             <time dateTime={end}>{formatActivityDate(end, 'full')}</time>
           </p>
         </div>
-        <div
-          role="group"
+        <ToggleGroup
+          type="single"
+          value={String(period)}
           aria-label="Activity period"
-          className="bg-muted/40 inline-flex gap-1 rounded-lg border p-1"
+          onValueChange={(nextValue) => {
+            // Radix emits an empty value when the active item is pressed; keep one period selected.
+            const nextPeriod = PERIODS.find(
+              (days) => String(days) === nextValue,
+            )
+            if (nextPeriod) setPeriod(nextPeriod)
+          }}
         >
           {PERIODS.map((days) => (
-            <Button
-              key={days}
-              size="sm"
-              variant={days === period ? 'secondary' : 'ghost'}
-              className="aria-pressed:shadow-xs min-h-9 aria-pressed:bg-background"
-              type="button"
-              aria-pressed={days === period}
-              onClick={() => setPeriod(days)}
-            >
+            <ToggleGroupItem key={days} value={String(days)}>
               {days} days
-            </Button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       </CardHeader>
 
       <CardContent className="space-y-5">
         <dl className="flex flex-wrap gap-x-10 gap-y-3">
           <div className="flex flex-col-reverse gap-0.5">
-            <dt className="text-sm text-muted-foreground">Completed</dt>
+            <dt className="type-small text-muted-foreground">Completed</dt>
             <dd className="font-mono text-2xl font-medium tabular-nums">
               {total}
             </dd>
           </div>
           <div className="flex flex-col-reverse gap-0.5">
-            <dt className="text-sm text-muted-foreground">Active days</dt>
+            <dt className="type-small text-muted-foreground">Active days</dt>
             <dd className="font-mono text-2xl font-medium tabular-nums">
               {activeDays}
             </dd>

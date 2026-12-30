@@ -55,20 +55,14 @@ test('changing the period updates the dates, totals, and category breakdown toge
   expect(screen.getByText('Unassigned')).toBeVisible()
 
   // Act
-  fireEvent.click(screen.getByRole('button', { name: '30 days' }))
+  fireEvent.click(screen.getByRole('radio', { name: '30 days' }))
   fireEvent.click(
     screen.getByRole('button', { name: 'Work: 9 entries, show breakdown' }),
   )
 
   // Assert
-  expect(screen.getByRole('button', { name: '30 days' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
-  expect(screen.getByRole('button', { name: '7 days' })).toHaveAttribute(
-    'aria-pressed',
-    'false',
-  )
+  expect(screen.getByRole('radio', { name: '30 days' })).toBeChecked()
+  expect(screen.getByRole('radio', { name: '7 days' })).not.toBeChecked()
   expect(screen.getByText('Sep 2, 2026')).toBeVisible()
   expect(screen.getByText('10', { selector: 'dd' })).toBeVisible()
   expect(screen.getByText('2', { selector: 'dd' })).toBeVisible()
@@ -95,7 +89,7 @@ test('a quiet 7-day window can switch to show older completions', () => {
   expect(window.location.search).toBe('?date=2026-10-01')
 
   // Act
-  fireEvent.click(screen.getByRole('button', { name: '30 days' }))
+  fireEvent.click(screen.getByRole('radio', { name: '30 days' }))
 
   // Assert
   expect(screen.getByText('Daily completions')).toBeVisible()
@@ -167,7 +161,7 @@ test('adjacent rest days have separate tap targets in a narrow 30-day chart', as
   )
 
   // Act
-  fireEvent.click(screen.getByRole('button', { name: '30 days' }))
+  fireEvent.click(screen.getByRole('radio', { name: '30 days' }))
 
   // Assert
   const first = (
@@ -184,4 +178,17 @@ test('adjacent rest days have separate tap targets in a narrow 30-day chart', as
   const firstEnd = Number(first.getAttribute('x')) + firstWidth
   const nextStart = Number(next.getAttribute('x'))
   expect(nextStart - firstEnd).toBeCloseTo(0)
+})
+
+test('pressing the selected activity period again keeps that period on screen', () => {
+  // Arrange
+  render(<RecentActivityCard dataByDate={new Map()} throughDate="2026-10-01" />)
+  expect(screen.getByText('Sep 25, 2026')).toBeVisible()
+
+  // Act
+  fireEvent.click(screen.getByRole('radio', { name: '7 days' }))
+
+  // Assert
+  expect(screen.getByRole('radio', { name: '7 days' })).toBeChecked()
+  expect(screen.getByText('Sep 25, 2026')).toBeVisible()
 })

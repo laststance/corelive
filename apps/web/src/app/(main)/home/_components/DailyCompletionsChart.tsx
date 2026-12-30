@@ -98,6 +98,8 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey="date"
+            // Recharts paints tick labels inline from the axis stroke, so a class cannot recolor them.
+            stroke="var(--muted-foreground)"
             tickFormatter={(date: string) => formatActivityDate(date, 'short')}
             minTickGap={22}
             interval="preserveStartEnd"
@@ -107,6 +109,7 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
           />
           <YAxis
             allowDecimals={false}
+            stroke="var(--muted-foreground)"
             width="auto"
             tickCount={4}
             axisLine={false}
@@ -131,7 +134,7 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
           <Bar
             dataKey="count"
             className="cursor-pointer"
-            fill="var(--muted-foreground)"
+            fill="var(--primary)"
             radius={[3, 3, 0, 0]}
             maxBarSize={32}
             onClick={({ originalDataIndex }) => {
@@ -171,7 +174,7 @@ export function ActivityDaySelector({ days, onOpenDay }: DayControlsProps) {
       <select
         id={selectId}
         name="day"
-        className="min-h-9 max-w-full cursor-pointer rounded-md border bg-card px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+        className="pointer-coarse:min-h-11 min-h-9 max-w-full cursor-pointer rounded-md border bg-card px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
       >
         {[...days].reverse().map(({ date, count }) => (
           <option key={date} value={date}>
@@ -180,7 +183,11 @@ export function ActivityDaySelector({ days, onOpenDay }: DayControlsProps) {
           </option>
         ))}
       </select>
-      <Button size="sm" variant="outline" type="submit" className="min-h-9">
+      <Button
+        variant="outline"
+        type="submit"
+        className="pointer-coarse:min-h-11"
+      >
         View day
       </Button>
     </form>
