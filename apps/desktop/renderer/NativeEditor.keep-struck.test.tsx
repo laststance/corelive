@@ -200,6 +200,28 @@ test.each([
   },
 )
 
+// Value: protects=notes show their Markdown and task lists stay plain; fails_when=the layer appears in a task
+// category or is missing for notes; no_claim=its position over the field, which the browser check covers.
+test.each([
+  ['shows Markdown with style', true, ['# Plan', '**today**']],
+  ['of tasks stays plain', false, []],
+])('a category %s', async (_label, notesOnly, expected) => {
+  // Arrange / Act
+  mountEditor(true, '# Plan\nCall Ann **today**', 0, notesOnly)
+  await waitFor(() =>
+    expect(
+      screen.getByRole('textbox', { name: 'Write one thing' }),
+    ).toHaveValue('# Plan\nCall Ann **today**'),
+  )
+
+  // Assert
+  expect(
+    [...document.querySelectorAll('[data-markdown]')].map(
+      (part) => part.textContent,
+    ),
+  ).toEqual(expected)
+})
+
 test('a category for notes says what Command+Enter does there', async () => {
   // Arrange / Act
   mountEditor(true, '', 0, true)
