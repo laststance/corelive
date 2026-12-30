@@ -85,7 +85,7 @@ function getDayState(dayCount: number): DayState {
       intensity: 1 as const,
       bandToken,
       name: 'started',
-      voice: 'a couple things landed. that counts.',
+      voice: 'one thing landed. that counts.',
       isCathedralLit: false,
     }))
     .with(2, () => ({

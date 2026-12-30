@@ -219,6 +219,35 @@ test.each(['direct link', 'removed button'] as const)(
   },
 )
 
+test('a day with a single completion says one thing landed', () => {
+  // Arrange
+  client.setQueryData(['2026-05-13'], {
+    date: '2026-05-13',
+    count: 1,
+    tasks: TASKS.slice(0, 1),
+    categories: [],
+  })
+
+  // Act
+  render(<DayDetailDialog date="2026-05-13" onOpenChange={vi.fn()} />, {
+    wrapper: QueryWrapper,
+  })
+
+  // Assert
+  expect(screen.getByRole('heading', { name: 'started' })).toBeVisible()
+  expect(screen.getByText('one thing landed. that counts.')).toBeVisible()
+})
+
+test('a day with seven completions is shown as cathedral lit', () => {
+  // Arrange / Act
+  render(<DayDetailDialog date="2026-05-11" onOpenChange={vi.fn()} />, {
+    wrapper: QueryWrapper,
+  })
+
+  // Assert
+  expect(screen.getByRole('heading', { name: 'cathedral lit' })).toBeVisible()
+})
+
 test('a failed day can be retried and only its confirmed zero count shows a rest day', async () => {
   // Arrange
   loadDay.mockRejectedValueOnce(new Error('Unavailable'))
