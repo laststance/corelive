@@ -53,7 +53,9 @@ export function NativeFooter(props: FooterProps) {
       role="status"
       aria-live="polite"
     >
-      <p className="truncate leading-5">{saveCopy(props.state)}</p>
+      <p className="truncate leading-5">
+        {saveCopy(props.state, props.main.workspace)}
+      </p>
       {/* A device that was never attached (or deliberately signed out) shows only the save line. */}
       {syncCopy(props.main.sync) && (
         <p className="truncate leading-5 text-muted-foreground">
@@ -166,14 +168,23 @@ export function NativeStatusActions(props: FooterProps) {
 }
 
 /** Describes local persistence without implying that pending writing is durable.
- * @example saveCopy(state)
+ * A note with a file also says whether the file holds the newest text.
+ * @example saveCopy(state, main.workspace)
  */
-function saveCopy(state: DurableEditorSnapshot): string {
-  return state.save === 'failed'
-    ? 'Not saved on this Mac'
-    : state.save === 'saving'
-      ? 'Saving on this Mac…'
-      : 'Saved on this Mac'
+function saveCopy(
+  state: DurableEditorSnapshot,
+  workspace: FooterProps['main']['workspace'],
+): string {
+  if (state.save === 'failed') return 'Not saved on this Mac'
+  if (state.save === 'saving') return 'Saving on this Mac…'
+  const file = workspace.categories.find(
+    (category) => category.id === workspace.selectedCategoryId,
+  )?.file
+  if (!file) return 'Saved on this Mac'
+  const name = file.path.split('/').at(-1)
+  return workspace.draft.revision === file.savedRevision
+    ? `Saved on this Mac and in ${name}`
+    : `Saved on this Mac. ⌘S writes ${name}`
 }
 
 /** Separates completion synchronization from local writing safety.
@@ -200,7 +211,14 @@ function syncCopy(sync: OfflineSyncStatus): string {
 /** Keeps failed-save recovery beside its label; sync prompts never compete with unsafe local writing.
  * @example <SaveStatus {...props} />
  */
-function SaveStatus({ state, store, run, retrying, onRetry }: FooterProps) {
+function SaveStatus({
+  state,
+  main,
+  store,
+  run,
+  retrying,
+  onRetry,
+}: FooterProps) {
   if (state.save === 'failed' || retrying)
     return (
       <div className="flex flex-wrap items-center justify-between gap-x-2">
@@ -253,7 +271,9 @@ function SaveStatus({ state, store, run, retrying, onRetry }: FooterProps) {
         </div>
       </div>
     )
-  return <p className="text-muted-foreground">{saveCopy(state)}</p>
+  return (
+    <p className="text-muted-foreground">{saveCopy(state, main.workspace)}</p>
+  )
 }
 
 /** Names the synchronized object explicitly so pending completions cannot imply draft CloudSync.

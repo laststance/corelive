@@ -144,6 +144,53 @@ describe('MenuManager builds the application menu without a main window', () => 
     })
   })
 
+  // Value: protects=the usual file keys work on the selected note; fails_when=an item has another key or another
+  // action, or a click before the workspace exists throws; no_claim=the keys themselves, checked in the VM.
+  test('the File menu opens and saves files with the usual shortcuts', () => {
+    // Arrange
+    const noteFiles = {
+      open: vi.fn(async () => undefined),
+      save: vi.fn(async () => undefined),
+      saveAs: vi.fn(async () => undefined),
+    }
+    let files: typeof noteFiles | null = null
+    const menuManager = new MenuManager(
+      () => null,
+      () => files,
+    )
+    menuManager.initialize(
+      createStubWindowManager(),
+      {} as unknown as ConfigManager,
+    )
+    const template = lastBuiltTemplate()
+    const click = (label: string): void =>
+      (findItemByLabel(template, label)!.click as () => void)()
+
+    const calls = (): number[] => [
+      noteFiles.open.mock.calls.length,
+      noteFiles.save.mock.calls.length,
+      noteFiles.saveAs.mock.calls.length,
+    ]
+
+    // Act / Assert — before the workspace exists a click does nothing.
+    click('Save to File')
+    files = noteFiles
+    expect(calls()).toEqual([0, 0, 0])
+
+    // Act / Assert — each item runs its own action.
+    click('Open File…')
+    expect(calls()).toEqual([1, 0, 0])
+    click('Save to File')
+    expect(calls()).toEqual([1, 1, 0])
+    click('Save to File As…')
+    expect(calls()).toEqual([1, 1, 1])
+    expect(
+      ['Open File…', 'Save to File', 'Save to File As…'].map(
+        (label) => findItemByLabel(template, label)?.accelerator,
+      ),
+    ).toEqual(['CmdOrCtrl+O', 'CmdOrCtrl+S', 'Shift+CmdOrCtrl+S'])
+  })
+
   test('installs the full menu with the retired main-window-only items entirely absent', () => {
     // Arrange: companion mode — there has been no main window to host the menu
     // since T18; `initialize` takes no main-window reference at all.

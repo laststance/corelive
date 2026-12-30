@@ -10,7 +10,11 @@ import type {
   OfflineSettingsResult,
   SettingsSnapshot,
 } from '@corelive/desktop-contract/offline-editor-api'
-import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
+import {
+  NOTE_FILE_COMMAND_TYPES,
+  type OfflineCommandResult,
+  type OfflineEditorSnapshot,
+} from '@corelive/desktop-contract/offline-workspace-v2'
 import {
   clipboard,
   dialog,
@@ -128,8 +132,11 @@ export class OfflineEditorIPC {
     )
     typedHandle(
       'offline-editor-command',
-      async (event, generation, command) => {
+      async (event, generation, command): Promise<OfflineCommandResult> => {
         this.assertEditor(event)
+        // Only the File menu may name a file; a page must never choose what main reads or writes.
+        if (NOTE_FILE_COMMAND_TYPES.has(command.type))
+          return { ok: false, reason: 'invalid-command' }
         return this.controller.command(generation, command)
       },
     )

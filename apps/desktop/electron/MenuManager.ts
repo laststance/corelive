@@ -13,6 +13,7 @@ import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 import type { AutoUpdater } from './AutoUpdater'
 import type { ConfigManager } from './ConfigManager'
 import { log } from './logger'
+import type { NoteFiles } from './offline/NoteFiles'
 import type { WindowManager } from './WindowManager'
 
 // ============================================================================
@@ -37,6 +38,10 @@ export class MenuManager {
     private readonly getUpdater: () => Pick<
       AutoUpdater,
       'manualCheckForUpdates' | 'getUpdateStatus' | 'showUpdateDownloadedDialog'
+    > | null = () => null,
+    private readonly getNoteFiles: () => Pick<
+      NoteFiles,
+      'open' | 'save' | 'saveAs'
     > | null = () => null,
   ) {
     this.windowManager = null
@@ -170,6 +175,22 @@ export class MenuManager {
         {
           label: 'New Task',
           click: (): void => this.createNewTask(),
+        },
+        { type: 'separator' },
+        {
+          label: 'Open File…',
+          accelerator: 'CmdOrCtrl+O',
+          click: (): void => this.runFileAction('open'),
+        },
+        {
+          label: 'Save to File',
+          accelerator: 'CmdOrCtrl+S',
+          click: (): void => this.runFileAction('save'),
+        },
+        {
+          label: 'Save to File As…',
+          accelerator: 'Shift+CmdOrCtrl+S',
+          click: (): void => this.runFileAction('saveAs'),
         },
       ],
     }
@@ -321,6 +342,17 @@ export class MenuManager {
       return
     }
     this.windowManager.showLiveEditor()
+  }
+
+  /** Runs one File menu action on the selected note. It does nothing before the workspace exists.
+   * @example this.runFileAction('save')
+   */
+  private runFileAction(action: 'open' | 'save' | 'saveAs'): void {
+    void this.getNoteFiles()
+      ?.[action]()
+      .catch((error: unknown) => {
+        log.error('[MenuManager] File action failed:', error)
+      })
   }
 
   /** Toggle the LiveEditor Note window via WindowManager. */

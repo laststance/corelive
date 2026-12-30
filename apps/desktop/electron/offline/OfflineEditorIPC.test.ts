@@ -208,6 +208,36 @@ test('only the current local main frame can read writing; another window, child 
   await expect(read(event)).rejects.toThrow('Unauthorized editor')
 })
 
+// Value: protects=a page can never choose a path that main reads or writes; fails_when=a file command from the
+// window reaches the workspace; no_claim=none beyond protects.
+test.each([
+  ['fileOpened', { name: 'Plan', text: 'First' }],
+  ['fileLoaded', { text: 'First' }],
+  ['fileSaved', { unlinkedCategoryIds: [] }],
+])('the window cannot send %s, which names a file', async (type, extra) => {
+  // Arrange
+  const { event, handler, controller } = createFixture()
+
+  // Act
+  const result = await handler('offline-editor-command')(event, 1, {
+    type,
+    commandId: randomUUID(),
+    categoryId: categoryUuid(1),
+    file: {
+      path: '/Users/someone/.ssh/config',
+      hash: 'a'.repeat(64),
+      crlf: false,
+      bom: false,
+      savedRevision: 0,
+    },
+    ...extra,
+  })
+
+  // Assert
+  expect(result).toEqual({ ok: false, reason: 'invalid-command' })
+  expect(controller.command).not.toHaveBeenCalled()
+})
+
 test('a late details response from the previous account never crosses the bridge', async () => {
   // Arrange
   const { event, handler, controller, changeAccount } = createFixture()
