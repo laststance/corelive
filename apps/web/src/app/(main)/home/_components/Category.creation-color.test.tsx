@@ -23,6 +23,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   },
   {
@@ -35,6 +36,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   },
   {
@@ -47,6 +49,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   },
   {
@@ -59,6 +62,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   },
 ]
@@ -127,7 +131,7 @@ test('an explicit category color survives choosing and changing its parent', asy
   )
 })
 
-test('an untouched color follows the selected parent and returns to blue for a main category', async () => {
+test('an untouched color follows the selected parent and suggests an unused one for a main category', async () => {
   // Arrange
   const user = userEvent.setup()
   render(
@@ -158,7 +162,8 @@ test('an untouched color follows the selected parent and returns to blue for a m
   )
   expect(create).toHaveBeenNthCalledWith(
     2,
-    { name: 'Design', color: 'blue', parentId: null },
+    // Rose, violet and blue already belong to main categories.
+    { name: 'Design', color: 'green', parentId: null },
     expect.anything(),
   )
 })

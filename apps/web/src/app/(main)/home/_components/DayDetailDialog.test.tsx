@@ -235,7 +235,7 @@ test('a day with a single completion says one thing landed', () => {
 
   // Assert
   expect(screen.getByRole('heading', { name: 'started' })).toBeVisible()
-  expect(screen.getByText('one thing landed. that counts.')).toBeVisible()
+  expect(screen.getByText('One thing landed. That counts.')).toBeVisible()
 })
 
 test('a day with seven completions is shown as cathedral lit', () => {
@@ -373,4 +373,34 @@ test('moving to an uncached day clears the previous day and keeps focus on the n
   expect(screen.getByText('May 11, 2026')).toBeVisible()
   expect(screen.getByText('Win 1')).toBeVisible()
   expect(nextDay).toHaveFocus()
+})
+
+test('closing a day opened from the heatmap returns focus to that day, even after the grid moved on by a week', async () => {
+  // Arrange — the grid reuses its cells, so the same element can stand for another day.
+  const gridAndDialog = (days: string[], date: string | null) => (
+    <>
+      <svg>
+        {days.map((day, index) => (
+          <rect key={index} data-day={day} data-testid={day} tabIndex={0} />
+        ))}
+      </svg>
+      <DayDetailDialog date={date} onOpenChange={vi.fn()} />
+    </>
+  )
+  const { rerender } = render(
+    gridAndDialog(['2026-05-04', '2026-05-11'], null),
+    {
+      wrapper: QueryWrapper,
+    },
+  )
+  screen.getByTestId('2026-05-11').focus()
+  rerender(gridAndDialog(['2026-05-04', '2026-05-11'], '2026-05-11'))
+  expect(screen.getByRole('dialog')).toBeVisible()
+
+  // Act
+  rerender(gridAndDialog(['2026-05-11', '2026-05-18'], '2026-05-11'))
+  rerender(gridAndDialog(['2026-05-11', '2026-05-18'], null))
+
+  // Assert
+  await waitFor(() => expect(screen.getByTestId('2026-05-11')).toHaveFocus())
 })

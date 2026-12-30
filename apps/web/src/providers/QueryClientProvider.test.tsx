@@ -157,7 +157,7 @@ describe('QueryClientProvider persistence', () => {
       localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)!,
     )
     expect(persisted).toMatchObject({
-      buster: 'orpc-v2',
+      buster: 'orpc-v2-completion-count',
       clientState: {
         queries: [
           {
@@ -198,7 +198,7 @@ describe('QueryClientProvider persistence', () => {
     })
     await persister.persistClient({
       timestamp: Date.now(),
-      buster: 'orpc-v2',
+      buster: 'orpc-v2-completion-count',
       clientState: dehydrate(seedClient),
     })
     await waitFor(() =>
@@ -233,7 +233,7 @@ describe('QueryClientProvider persistence', () => {
       PERSISTED_QUERY_STORAGE_KEY,
       JSON.stringify({
         timestamp: Date.now() - 6 * 86_400_000,
-        buster: 'orpc-v2',
+        buster: 'orpc-v2-completion-count',
         clientState: state,
       }),
     )
@@ -255,7 +255,7 @@ describe('QueryClientProvider persistence', () => {
       PERSISTED_QUERY_STORAGE_KEY,
       JSON.stringify({
         timestamp: Date.now() - 604_800_001,
-        buster: 'orpc-v2',
+        buster: 'orpc-v2-completion-count',
         clientState: state,
       }),
     )
@@ -270,6 +270,35 @@ describe('QueryClientProvider persistence', () => {
     // Assert
     expect(
       await screen.findByText('Fresh journal: 2026-09-30T09:00:00.000Z'),
+    ).toBeVisible()
+    expect(fetchJournal).toHaveBeenCalledTimes(1)
+  })
+
+  test('discards lists saved before categories carried their completion count', async () => {
+    // Arrange
+    const seedClient = createQueryClient()
+    clients.add(seedClient)
+    seedClient.setQueryData(queryKey, { title: 'Old shape', savedAt })
+    localStorage.setItem(
+      PERSISTED_QUERY_STORAGE_KEY,
+      JSON.stringify({
+        timestamp: Date.now(),
+        buster: 'orpc-v2',
+        clientState: dehydrate(seedClient),
+      }),
+    )
+    const fetchJournal = vi.fn(async () => ({ title: 'New shape', savedAt }))
+
+    // Act
+    render(
+      <QueryClientProvider>
+        <RestoredJournal fetchJournal={fetchJournal} />
+      </QueryClientProvider>,
+    )
+
+    // Assert
+    expect(
+      await screen.findByText('New shape: 2026-09-30T09:00:00.000Z'),
     ).toBeVisible()
     expect(fetchJournal).toHaveBeenCalledTimes(1)
   })
@@ -330,7 +359,7 @@ describe('QueryClientProvider persistence', () => {
     expect(persisted).not.toContain('Old account result')
     if (persisted !== null) {
       expect(JSON.parse(persisted)).toMatchObject({
-        buster: 'orpc-v2',
+        buster: 'orpc-v2-completion-count',
         clientState: { queries: [], mutations: [] },
       })
     }

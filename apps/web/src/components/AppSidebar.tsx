@@ -12,6 +12,7 @@ import {
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useState, type MouseEventHandler } from 'react'
+import { flushSync } from 'react-dom'
 
 import { Category } from '@/app/(main)/home/_components/Category'
 import { CategoryManageDialog } from '@/app/(main)/home/_components/CategoryManageDialog'
@@ -41,22 +42,31 @@ import {
   SidebarSeparator,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { useIsJournalInView } from '@/hooks/useIsJournalInView'
 import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
+import { isPlainLinkClick } from '@/lib/isPlainLinkClick'
+import { showJournal } from '@/lib/showJournal'
 
 /**
  * Displays the Journal menu item during prerender and after its URL is available.
- * @example <JournalMenuLink onClick={closeMobileSidebar} />
+ * @example <JournalMenuLink isActive={isJournalActive} onClick={handleJournalClick} />
  */
 function JournalMenuLink({
   href = '/home#journal',
+  isActive,
   onClick,
 }: {
   href?: string
+  isActive: boolean
   onClick: MouseEventHandler<HTMLAnchorElement>
 }) {
   return (
-    <SidebarMenuButton asChild>
-      <Link href={href} onClick={onClick}>
+    <SidebarMenuButton asChild isActive={isActive}>
+      <Link
+        href={href}
+        aria-current={isActive ? 'location' : undefined}
+        onClick={onClick}
+      >
         <BookOpen className="size-4" />
         <span>Journal</span>
       </Link>
@@ -66,11 +76,13 @@ function JournalMenuLink({
 
 /**
  * Preserves journal filters from the current Dashboard URL once the router is ready.
- * @example <FilteredJournalMenuLink onClick={closeMobileSidebar} />
+ * @example <FilteredJournalMenuLink isActive={isJournalActive} onClick={handleJournalClick} />
  */
 function FilteredJournalMenuLink({
+  isActive,
   onClick,
 }: {
+  isActive: boolean
   onClick: MouseEventHandler<HTMLAnchorElement>
 }) {
   const searchParams = useSearchParams()
@@ -84,6 +96,7 @@ function FilteredJournalMenuLink({
   return (
     <JournalMenuLink
       href={query ? `/home?${query}#journal` : undefined}
+      isActive={isActive}
       onClick={onClick}
     />
   )
@@ -103,17 +116,19 @@ export const AppSidebar = function AppSidebar() {
   const email = user?.emailAddresses?.[0]?.emailAddress
   const displayName = user?.firstName || email || 'Account'
 
+  // Home holds the activity cards and the journal; exactly one of their links is current.
+  const isJournalActive = useIsJournalInView() && pathname === '/home'
+  const isDashboardActive = pathname === '/home' && !isJournalActive
+
   const closeMobileSidebar: MouseEventHandler<HTMLAnchorElement> = (event) => {
-    if (
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.metaKey ||
-      event.ctrlKey ||
-      event.altKey ||
-      event.shiftKey
-    )
-      return
+    if (!isPlainLinkClick(event)) return
     setOpenMobile(false)
+  }
+  const handleJournalClick: MouseEventHandler<HTMLAnchorElement> = (event) => {
+    if (!isPlainLinkClick(event)) return
+    // The open mobile menu traps focus, so it has to close before the journal can take it.
+    flushSync(() => setOpenMobile(false))
+    showJournal()
   }
   const handleOpenCategoryManager = (): void => {
     setManageDialogOpen(true)
@@ -128,7 +143,7 @@ export const AppSidebar = function AppSidebar() {
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="pointer-coarse:min-h-11 h-auto w-full justify-start gap-2 p-2 hover:bg-sidebar-accent"
+                className="h-auto w-full justify-start gap-2 p-2 hover:bg-sidebar-accent"
               >
                 <Avatar aria-hidden="true" className="size-6">
                   <AvatarImage src={user?.imageUrl} alt="" />
@@ -178,10 +193,10 @@ export const AppSidebar = function AppSidebar() {
               <nav aria-label="Dashboard">
                 <SidebarMenu>
                   <SidebarMenuItem>
-                    <SidebarMenuButton asChild isActive={pathname === '/home'}>
+                    <SidebarMenuButton asChild isActive={isDashboardActive}>
                       <Link
                         href="/home"
-                        aria-current={pathname === '/home' ? 'page' : undefined}
+                        aria-current={isDashboardActive ? 'page' : undefined}
                         onClick={closeMobileSidebar}
                       >
                         <LayoutDashboard className="size-4" />
@@ -192,13 +207,22 @@ export const AppSidebar = function AppSidebar() {
                   <SidebarMenuItem>
                     <Suspense
                       fallback={
-                        <JournalMenuLink onClick={closeMobileSidebar} />
+                        <JournalMenuLink
+                          isActive={isJournalActive}
+                          onClick={handleJournalClick}
+                        />
                       }
                     >
                       {pathname === '/home' ? (
-                        <FilteredJournalMenuLink onClick={closeMobileSidebar} />
+                        <FilteredJournalMenuLink
+                          isActive={isJournalActive}
+                          onClick={handleJournalClick}
+                        />
                       ) : (
-                        <JournalMenuLink onClick={closeMobileSidebar} />
+                        <JournalMenuLink
+                          isActive={false}
+                          onClick={closeMobileSidebar}
+                        />
                       )}
                     </Suspense>
                   </SidebarMenuItem>
@@ -231,8 +255,12 @@ export const AppSidebar = function AppSidebar() {
         <SidebarFooter className="border-t px-4">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <Link href="/settings" onClick={closeMobileSidebar}>
+              <SidebarMenuButton asChild isActive={pathname === '/settings'}>
+                <Link
+                  href="/settings"
+                  aria-current={pathname === '/settings' ? 'page' : undefined}
+                  onClick={closeMobileSidebar}
+                >
                   <Settings className="size-4" />
                   <span>Settings</span>
                 </Link>

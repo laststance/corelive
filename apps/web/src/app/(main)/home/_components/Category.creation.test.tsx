@@ -23,6 +23,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   },
   {
@@ -35,6 +36,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   },
   {
@@ -47,6 +49,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   },
   {
@@ -59,6 +62,7 @@ const CATEGORIES: CategoryWithCount[] = [
     createdAt: new Date('2026-10-01'),
     updatedAt: new Date('2026-10-01'),
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   },
 ]

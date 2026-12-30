@@ -4,11 +4,14 @@ import path from 'node:path'
 
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/node-postgres/migrator'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { describeIfDb } from '@/server/procedures/describeIfDb'
 import { fingerprintPublicSchema } from '@/test/schemaFingerprint'
 import { createScratchDatabase } from '@/test/scratchDatabase'
+
+// The local database adds 100ms to every round trip (compose.yml), and this test rebuilds a schema.
+vi.setConfig({ testTimeout: 30_000 })
 
 /**
  * Contract test for `scripts/reset-local-db.cjs`, the schema wipe behind `pnpm db:reset`

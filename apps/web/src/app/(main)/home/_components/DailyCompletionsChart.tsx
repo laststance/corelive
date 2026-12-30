@@ -1,5 +1,6 @@
 'use client'
 
+import { ChevronDown } from 'lucide-react'
 import { useId, type FormEvent } from 'react'
 import {
   Bar,
@@ -18,8 +19,9 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
 
-import { formatActivityDate, type ActivityDay } from './recentActivity'
+import type { ActivityDay } from './recentActivity'
 
 const CHART_CONFIG = {
   count: { label: 'Completed' },
@@ -51,7 +53,7 @@ function RestDayMarkers({ days, onOpenDay }: DayControlsProps) {
         <g
           key={date}
           className="cursor-pointer"
-          aria-label={`Rest day, ${formatActivityDate(date, 'full')}`}
+          aria-label={`Rest day, ${formatCalendarDay(date)}`}
           onClick={() => onOpenDay(date)}
         >
           {/* Adjacent days share an edge. Extra vertical space makes a narrow day easier to tap. */}
@@ -100,7 +102,7 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
             dataKey="date"
             // Recharts paints tick labels inline from the axis stroke, so a class cannot recolor them.
             stroke="var(--muted-foreground)"
-            tickFormatter={(date: string) => formatActivityDate(date, 'short')}
+            tickFormatter={(date: string) => formatCalendarDay(date, 'short')}
             minTickGap={22}
             interval="preserveStartEnd"
             axisLine={false}
@@ -120,9 +122,7 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
             content={
               <ChartTooltipContent
                 labelFormatter={(date) =>
-                  typeof date === 'string'
-                    ? formatActivityDate(date, 'full')
-                    : null
+                  typeof date === 'string' ? formatCalendarDay(date) : null
                 }
                 formatter={(value) =>
                   value === 0 ? 'Rest day' : `${value} completed`
@@ -171,23 +171,26 @@ export function ActivityDaySelector({ days, onOpenDay }: DayControlsProps) {
       <label htmlFor={selectId} className="sr-only">
         Day to view
       </label>
-      <select
-        id={selectId}
-        name="day"
-        className="pointer-coarse:min-h-11 min-h-9 max-w-full cursor-pointer rounded-md border bg-card px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {[...days].reverse().map(({ date, count }) => (
-          <option key={date} value={date}>
-            {formatActivityDate(date, 'full')} ·{' '}
-            {count === 0 ? 'Rest day' : `${count} completed`}
-          </option>
-        ))}
-      </select>
-      <Button
-        variant="outline"
-        type="submit"
-        className="pointer-coarse:min-h-11"
-      >
+      {/* Native on purpose: phones open their own wheel for up to 30 days. Only the arrow is ours. */}
+      <div className="relative max-w-full">
+        <select
+          id={selectId}
+          name="day"
+          className="pointer-coarse:min-h-11 min-h-9 w-full cursor-pointer appearance-none rounded-md border bg-card pl-3 pr-9 text-sm focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {[...days].reverse().map(({ date, count }) => (
+            <option key={date} value={date}>
+              {formatCalendarDay(date)} ·{' '}
+              {count === 0 ? 'Rest day' : `${count} completed`}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          aria-hidden="true"
+          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 opacity-50"
+        />
+      </div>
+      <Button variant="outline" type="submit">
         View day
       </Button>
     </form>

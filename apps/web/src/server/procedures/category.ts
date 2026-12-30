@@ -63,7 +63,7 @@ export async function lockCategoryOwner(
 /**
  * Reads categories with independent record aggregates so Todo/Completed joins cannot multiply deletion previews; called by {@link listCategories}.
  * @param userId - Owner whose categories to read.
- * @returns Creation-ordered categories with direct open Todo and all-record counts.
+ * @returns Creation-ordered categories with direct open Todo, journal completion and all-record counts.
  * @example await readCategoriesWithCounts(1)
  */
 async function readCategoriesWithCounts(
@@ -94,15 +94,33 @@ async function readCategoriesWithCounts(
           eq(completedTable.userId, userId),
         ),
       ),
+      // The journal hides archived completions, so its count must hide them too.
+      journalCompletedCount: db.$count(
+        completedTable,
+        and(
+          eq(completedTable.categoryId, categoryTable.id),
+          eq(completedTable.userId, userId),
+          eq(completedTable.archived, false),
+        ),
+      ),
     })
     .from(categoryTable)
     .where(eq(categoryTable.userId, userId))
     .orderBy(asc(categoryTable.createdAt), asc(categoryTable.id))
-  return rows.map(({ category, openTodoCount, todoCount, completedCount }) => ({
-    ...category,
-    recordCount: todoCount + completedCount,
-    _count: { todos: openTodoCount },
-  })) as CategoryWithCount[]
+  return rows.map(
+    ({
+      category,
+      openTodoCount,
+      todoCount,
+      completedCount,
+      journalCompletedCount,
+    }) => ({
+      ...category,
+      recordCount: todoCount + completedCount,
+      completionCount: todoCount - openTodoCount + journalCompletedCount,
+      _count: { todos: openTodoCount },
+    }),
+  ) as CategoryWithCount[]
 }
 
 /**

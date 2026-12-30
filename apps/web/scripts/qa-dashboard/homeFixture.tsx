@@ -52,6 +52,7 @@ function seedCategory(
     createdAt,
     updatedAt: createdAt,
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
   }
 }
@@ -110,6 +111,8 @@ export function installHomeFixture(parameters: URLSearchParams): {
         categories: [...categories.values()].map((category) => ({
           ...category,
           recordCount: activity.countCategoryRecords(category.id),
+          // Every fixture record is a finished one, so both counts match.
+          completionCount: activity.countCategoryRecords(category.id),
         })),
       })),
       create: os.handler(() => {

@@ -62,6 +62,7 @@ function buildCategory(
     userId: 1,
     parentId: null,
     recordCount: 0,
+    completionCount: 0,
     _count: { todos: 0 },
     createdAt: new Date('2026-09-07T00:00:00.000Z'),
     updatedAt: new Date('2026-09-07T00:00:00.000Z'),

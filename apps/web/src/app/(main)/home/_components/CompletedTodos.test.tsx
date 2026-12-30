@@ -289,9 +289,7 @@ test.each(['x'.repeat(201), 'One\0Two'])(
     expect(
       screen.getByText(/Edit your search to use up to 200 characters/),
     ).toBeVisible()
-    expect(
-      screen.queryByLabelText('0 completed tasks in current view'),
-    ).toBeNull()
+    expect(screen.queryByText('0 in this view')).toBeNull()
     expect(journal).not.toHaveBeenCalled()
 
     // Act
@@ -908,9 +906,7 @@ test('switching a parent history to direct entries starts a fresh first page wit
   expect(await screen.findByText('Direct Work win')).toBeVisible()
   expect(screen.queryByText('Second child page')).toBeNull()
   expect(screen.queryByText('First child win')).toBeNull()
-  expect(
-    screen.getByLabelText('1 completed tasks in current view'),
-  ).toBeVisible()
+  expect(screen.getByText('1 in this view')).toBeVisible()
   expect(journal).toHaveBeenLastCalledWith(
     expect.objectContaining({
       categoryId: 1,
@@ -949,7 +945,7 @@ test('an empty history invites the visitor to write in the desktop app and links
     ),
   ).toBeVisible()
   const downloadLink = screen.getByRole('link', {
-    name: 'Get Mac app (opens GitHub in a new tab)',
+    name: 'Get CoreLive for Mac (opens GitHub in a new tab)',
   })
   expect(downloadLink).toHaveAttribute(
     'href',

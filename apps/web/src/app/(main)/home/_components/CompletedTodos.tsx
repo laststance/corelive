@@ -24,6 +24,8 @@ import {
 } from '@/lib/constants/completed'
 import { LOCAL_DAY_QUERY_ANCHOR_TIME } from '@/lib/constants/date'
 import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
+import { toLocalDayKey } from '@/lib/toLocalDayKey'
 import {
   type CompletedPeriod,
   resolveCompletedJournalDateRange,
@@ -46,10 +48,6 @@ interface CompletedTodosProps {
   categories: readonly CompletedFilterCategory[] | undefined
   /** Whether the first activity snapshot has rendered above this journal. */
   hasActivityData?: boolean
-}
-
-interface GroupedEntries {
-  [date: string]: DayDetailTask[]
 }
 
 interface CompletedTodosFilterState {
@@ -109,6 +107,47 @@ function readJournalLink(
 }
 
 /**
+ * Says how many completions the journal holds and what the number covers.
+ * {@link CompletedTodosContent} shows it beside the heading.
+ * @param total - Matching completions, or undefined until the first page arrives.
+ * @param isFiltered - Whether a period, category or search narrows the journal.
+ * @example <JournalTotal total={560} isFiltered={false} />
+ */
+function JournalTotal({
+  total,
+  isFiltered,
+}: {
+  total: number | undefined
+  isFiltered: boolean
+}) {
+  if (total === undefined) return null
+  return (
+    <Badge variant="secondary" aria-live="polite">
+      {total} {isFiltered ? 'in this view' : 'all time'}
+    </Badge>
+  )
+}
+
+/**
+ * Groups journal entries under the local calendar day they were completed on, newest day first.
+ * {@link CompletedTodosContent} calls it for the pages loaded so far.
+ * @param entries - Loaded entries, newest first.
+ * @returns Pairs of a YYYY-MM-DD day and its entries.
+ * @example groupEntriesByDay(entries) // => [['2026-12-30', [entry]], ['2026-12-29', [entry, entry]]]
+ */
+function groupEntriesByDay(
+  entries: DayDetailTask[],
+): [day: string, entries: DayDetailTask[]][] {
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const entriesByDay = new Map<string, DayDetailTask[]>()
+  for (const entry of entries) {
+    const day = toLocalDayKey(entry.completedAt, browserZone)
+    entriesByDay.set(day, [...(entriesByDay.get(day) ?? []), entry])
+  }
+  return [...entriesByDay].sort(([left], [right]) => right.localeCompare(left))
+}
+
+/**
  * Renders the searchable completion journal on Home and bounds its URL-dependent content.
  * @param props - Loaded categories for the filter bar.
  * @returns The stable Completed Tasks card across loading, error, empty, filtered-empty, and populated states.
@@ -117,20 +156,23 @@ function readJournalLink(
  */
 export function CompletedTodos(props: CompletedTodosProps) {
   return (
-    <Suspense
-      fallback={
-        <Card aria-busy="true">
-          <CardHeader>
-            <h2 className="type-h3">Completion journal</h2>
-            <CardDescription className="type-small">
-              Loading completed tasks…
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      }
-    >
-      <CompletedTodosContent {...props} />
-    </Suspense>
+    // A viewport of height keeps the journal's top edge reachable while a new filter loads its rows.
+    <div className="min-h-svh min-w-0">
+      <Suspense
+        fallback={
+          <Card aria-busy="true">
+            <CardHeader>
+              <h2 className="type-h3">Completion journal</h2>
+              <CardDescription className="type-small">
+                Loading completed tasks…
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        }
+      >
+        <CompletedTodosContent {...props} />
+      </Suspense>
+    </div>
   )
 }
 
@@ -266,27 +308,7 @@ function CompletedTodosContent({
       !page || !Array.isArray(page.entries) ? [] : page.entries,
     ) ?? []
 
-  // Group by the local calendar day the win was completed on.
-  const groupedEntries: GroupedEntries = allEntries.reduce((groups, entry) => {
-    const dateKey = entry.completedAt.toLocaleDateString('en-US', {
-      weekday: 'long',
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    })
-    if (!groups[dateKey]) {
-      groups[dateKey] = []
-    }
-    groups[dateKey].push(entry)
-    return groups
-  }, {} as GroupedEntries)
-
-  // Entries arrive newest-first, so each group's first timestamp sorts the days.
-  const sortedDates = Object.keys(groupedEntries).sort((a, b) => {
-    const dateA = groupedEntries[a]?.[0]?.completedAt.getTime() ?? 0
-    const dateB = groupedEntries[b]?.[0]?.completedAt.getTime() ?? 0
-    return dateB - dateA
-  })
+  const entriesByDay = groupEntriesByDay(allEntries)
 
   const updateJournalUrl = (changes: {
     search?: string
@@ -384,7 +406,7 @@ function CompletedTodosContent({
     ))
     .with({ isLoading: true }, () => (
       <div className="flex h-full min-h-40 items-center justify-center p-8 text-muted-foreground">
-        Loading...
+        Loading completed tasks…
       </div>
     ))
     .with({ hasEntries: false }, () => (
@@ -422,7 +444,7 @@ function CompletedTodosContent({
                 rel="noopener noreferrer"
               >
                 <Download aria-hidden="true" />
-                Get Mac app
+                Get CoreLive for Mac
                 <span className="sr-only">(opens GitHub in a new tab)</span>
               </a>
             </Button>
@@ -435,24 +457,20 @@ function CompletedTodosContent({
         key={viewKey}
         className="-mr-2 h-full space-y-6 overflow-y-auto pr-2"
       >
-        {sortedDates.map((date) => {
-          const entriesForDate = groupedEntries[date]
-          return (
-            <div key={`date-${date}`}>
-              <h3 className="border-b pb-2 text-sm font-medium text-muted-foreground">
-                {date}
-              </h3>
-              <div className="divide-y">
-                {entriesForDate?.map((entry) => (
-                  <CompletedJournalRow
-                    key={`${entry.source}-${entry.id}`}
-                    entry={entry}
-                  />
-                ))}
-              </div>
+        {entriesByDay.map(([day, entries]) => (
+          <div key={day}>
+            <h3 className="border-b pb-2 text-sm font-medium text-muted-foreground">
+              {formatCalendarDay(day, 'longWithWeekday')}
+            </h3>
+            <div className="divide-y">
+              {entries.map((entry) => {
+                // Todo and Completed rows have separate id sequences, so the id alone can repeat.
+                const rowId = `${entry.source}-${entry.id}`
+                return <CompletedJournalRow key={rowId} entry={entry} />
+              })}
             </div>
-          )
-        })}
+          </div>
+        ))}
 
         {isFetchingNextPage ? (
           <div className="flex justify-center p-4">
@@ -495,7 +513,7 @@ function CompletedTodosContent({
       ref={journalRef}
       id="journal"
       tabIndex={-1}
-      className="flex h-full scroll-mt-6 flex-col"
+      className="flex scroll-mt-6 flex-col"
       role="region"
       aria-labelledby="completion-journal-heading"
       aria-busy={fetchStatus === 'fetching'}
@@ -505,15 +523,7 @@ function CompletedTodosContent({
           <h2 id="completion-journal-heading" className="type-h3">
             Completion journal
           </h2>
-          {total !== undefined ? (
-            <Badge
-              variant="secondary"
-              aria-live="polite"
-              aria-label={`${total} completed tasks in current view`}
-            >
-              {total} completed
-            </Badge>
-          ) : null}
+          <JournalTotal total={total} isFiltered={isFiltered} />
         </div>
         <CardDescription className="type-small">
           Your wins, newest first
@@ -540,17 +550,12 @@ function CompletedTodosContent({
             placeholder="Search completed tasks"
             autoComplete="off"
             maxLength={COMPLETED_JOURNAL_SEARCH_MAX_LENGTH}
-            className="pointer-coarse:min-h-11"
             value={draft.value}
             onChange={(event) =>
               setDraft({ search, value: event.target.value })
             }
           />
-          <Button
-            type="submit"
-            variant="outline"
-            className="pointer-coarse:min-h-11"
-          >
+          <Button type="submit" variant="outline">
             Search
           </Button>
         </form>

@@ -62,7 +62,7 @@ export function CategoryTotals({
                 <span
                   aria-hidden
                   className={cn(
-                    'size-1.5 shrink-0 rounded-full',
+                    'size-2 shrink-0 rounded-full',
                     getColorDotClass(child.color),
                   )}
                 />

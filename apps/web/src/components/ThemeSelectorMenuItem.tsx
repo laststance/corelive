@@ -23,7 +23,7 @@ import { getThemeId } from '@/lib/themes/registry'
  * dropdown submenu — a Mode row (Light / Dark, plus System for Default) and
  * a Palette list whose rows carry a mini composite preview (no single hex dot).
  * Switching a family preserves the current mode; both flow through `useThemeAxis`.
- * @returns the "Change Theme" submenu for the user dropdown.
+ * @returns the "Change theme" submenu for the user dropdown.
  * @example
  * <DropdownMenuContent><ThemeSelectorMenuItem /></DropdownMenuContent>
  */
@@ -42,7 +42,7 @@ export const ThemeSelectorMenuItem = function ThemeSelectorMenuItem() {
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
         <Palette className="mr-2 h-4 w-4" />
-        <span className="text-sm">Change Theme</span>
+        <span className="text-sm">Change theme</span>
       </DropdownMenuSubTrigger>
       <DropdownMenuPortal>
         <DropdownMenuSubContent className="w-56">

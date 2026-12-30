@@ -125,7 +125,7 @@ test('retrying a failed activity request shows an empty year only after the retr
     .getByRole('heading', { name: 'Activity' })
     .closest<HTMLElement>('[data-slot="card"]')!
   expect(
-    within(activityCard).getByRole('link', { name: /Get Mac app/ }),
+    within(activityCard).getByRole('link', { name: /Get CoreLive for Mac/ }),
   ).toBeVisible()
   expect(
     screen.getByRole('region', { name: 'Completion journal' }),
@@ -253,7 +253,7 @@ test('a Sunday recap dismissed without storage stays dismissed after a failed re
       name: 'Dismiss the Sunday recap until next week',
     }),
   )
-  expect(screen.queryByText('a quiet sunday recap')).toBeNull()
+  expect(screen.queryByText('A quiet Sunday recap')).toBeNull()
 
   // Act
   heatmap.mockRejectedValueOnce(new Error('network down'))
@@ -275,7 +275,7 @@ test('a Sunday recap dismissed without storage stays dismissed after a failed re
   await waitFor(() =>
     expect(screen.getByText('No completions in the last year')).toBeVisible(),
   )
-  expect(screen.queryByText('a quiet sunday recap')).toBeNull()
+  expect(screen.queryByText('A quiet Sunday recap')).toBeNull()
   client.clear()
 })
 
@@ -329,8 +329,8 @@ test('an activity response started before midnight cannot confirm an empty new p
   await act(async () => vi.advanceTimersByTimeAsync(2_000))
 
   // Assert
-  expect(screen.queryByText('Oct 2, 2026')).toBeNull()
-  expect(screen.queryByRole('option', { name: /Oct 2, 2026/ })).toBeNull()
+  expect(screen.queryByText('October 2, 2026')).toBeNull()
+  expect(screen.queryByRole('option', { name: /October 2, 2026/ })).toBeNull()
   expect(container.querySelector('rect[data-date="2026/10/2"]')).toBeNull()
   expect(container.querySelector('rect[data-date="2026/10/1"]')).toBeVisible()
   expect(screen.queryByText('No completions in this period.')).toBeNull()
@@ -369,7 +369,7 @@ test('an activity response started before midnight cannot confirm an empty new p
   expect(screen.getByText('No completions in this period.')).toBeVisible()
   expect(screen.getByText('No completions in the last year')).toBeVisible()
   expect(
-    screen.getByRole('option', { name: 'Oct 2, 2026 · Rest day' }),
+    screen.getByRole('option', { name: 'October 2, 2026 · Rest day' }),
   ).toBeVisible()
   expect(
     screen.queryByText('Recent activity is showing the last loaded data.'),

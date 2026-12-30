@@ -6,17 +6,14 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 import { buildDateSyncUrl } from '@/lib/buildDateSyncUrl'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
 
 import { CategoryTotals } from './CategoryTotals'
 import {
   ActivityDaySelector,
   DailyCompletionsChart,
 } from './DailyCompletionsChart'
-import {
-  formatActivityDate,
-  getRecentActivity,
-  type ActivityPeriod,
-} from './recentActivity'
+import { getRecentActivity, type ActivityPeriod } from './recentActivity'
 
 const PERIODS = [7, 30] as const satisfies readonly ActivityPeriod[]
 
@@ -56,9 +53,9 @@ export function RecentActivityCard({
         <div className="space-y-1">
           <h2 className="type-h3">Recent activity</h2>
           <p aria-live="polite" className="type-small text-muted-foreground">
-            <time dateTime={start}>{formatActivityDate(start, 'full')}</time>
+            <time dateTime={start}>{formatCalendarDay(start)}</time>
             {' – '}
-            <time dateTime={end}>{formatActivityDate(end, 'full')}</time>
+            <time dateTime={end}>{formatCalendarDay(end)}</time>
           </p>
         </div>
         <ToggleGroup

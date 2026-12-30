@@ -1,5 +1,5 @@
 /**
- * @fileoverview ThemeSelectorMenuItem — the sidebar "Change Theme" quick switch.
+ * @fileoverview ThemeSelectorMenuItem — the sidebar "Change theme" quick switch.
  *
  * Both axes are radio groups, so assistive tech announces the active mode and
  * palette (`menuitemradio` + `aria-checked`) instead of a visual-only highlight.
@@ -18,7 +18,7 @@ import { ThemeSelectorMenuItem } from './ThemeSelectorMenuItem'
 
 const STORAGE_KEY = 'corelive-theme'
 
-/** Opens the "Change Theme" submenu with a pre-seeded stored theme. */
+/** Opens the "Change theme" submenu with a pre-seeded stored theme. */
 const openSubmenuWithStoredTheme = async (stored: string): Promise<void> => {
   window.localStorage.setItem(STORAGE_KEY, stored)
   const user = userEvent.setup()
@@ -31,7 +31,7 @@ const openSubmenuWithStoredTheme = async (stored: string): Promise<void> => {
       </DropdownMenu>
     </ThemeProvider>,
   )
-  await user.click(await screen.findByText('Change Theme'))
+  await user.click(await screen.findByText('Change theme'))
   await waitFor(() =>
     expect(screen.getByRole('menuitemradio', { name: 'Light' })).toBeVisible(),
   )

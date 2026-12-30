@@ -31,7 +31,8 @@ export function CompletedDateRangePicker({
   const isCustomRangeComplete =
     dateRange?.from !== undefined && dateRange.to !== undefined
   return (
-    <div hidden={!visible}>
+    // The calendar sets the width; the instructions wrap inside it instead of stretching the popover.
+    <div hidden={!visible} className="w-min">
       <div className="flex items-start gap-1 px-1 pb-1">
         <Button
           type="button"
