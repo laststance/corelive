@@ -7,6 +7,7 @@ import { useRef, useState, useTransition } from 'react'
 import { AccountSection } from './account/AccountSection'
 import { SyncDetailsPage } from './account/SyncDetailsPage'
 import { AppUpdateSettings } from './AppUpdateSettings'
+import { DailyLinesSetting } from './DailyLinesSetting'
 import { LiveEditorAppearance } from './LiveEditorAppearance'
 import { LiveEditorSettings } from './LiveEditorSettings'
 import { LiveEditorStatusSetting } from './LiveEditorStatusSetting'
@@ -192,6 +193,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   label="Hide when switching apps"
                   description="Put LiveEditor away when you click another app. It is back when you return, with your writing saved."
                 />
+                <DailyLinesSetting />
               </SettingsSection>
               <SettingsSection label="Appearance">
                 <ThemeSelector persistence={themePersistence} />

@@ -20,6 +20,7 @@ import type {
 import type { DeviceHistory } from '../mcp/historyDevice'
 
 import { waitingCompletionCount } from './completionUpload'
+import { dailyLinesCategory } from './dailyLines'
 import type { DraftTextPageInput, DraftTextPageResult } from './draftTextPage'
 import {
   needsALookCount,
@@ -199,6 +200,10 @@ export function workspaceView(
     selectedCategoryId: state.selectedCategoryId,
     categories: state.categories,
     preferences: state.preferences,
+    dailyLines: {
+      categoryId: dailyLinesCategory(state),
+      lines: state.dailyLines.lines,
+    },
     draft,
     pendingCount: waitingCompletionCount(state) + archivedPending,
     blockedCount: new Set(

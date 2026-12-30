@@ -110,6 +110,15 @@ function scheduleArchive(force = false): void {
 function view(state: OfflineWorkspace): WorkspaceView {
   return workspaceView(state, service.archivedPendingCount())
 }
+
+/** Clears finished lines whose time has come, then adds today's daily lines. Runs at open and at least once a minute.
+ * @example const opened = await finishDueWork()
+ */
+async function finishDueWork(): Promise<WorkspaceView> {
+  await service.clearDue()
+  return view(await service.addDailyLines())
+}
+
 const pageSchema = z.object({
   offset: z.number().int().nonnegative(),
   limit: z.number().int().min(1).max(100),
@@ -163,14 +172,14 @@ async function dispatch(request: WorkspaceWorkerRequest): Promise<unknown> {
     case 'open': {
       // Files written before uploads were derived may hold never-sent entries (#216 D1).
       await service.dropDerivableEntries()
-      const opened = view(await service.clearDue())
+      const opened = await finishDueWork()
       scheduleArchive()
       return opened
     }
     case 'archive':
       return { archived: await service.archiveSettled() }
     case 'clearDue':
-      return view(await service.clearDue())
+      return finishDueWork()
     case 'command': {
       const result = await executeCommand(request.input)
       scheduleArchive()

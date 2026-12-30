@@ -1,0 +1,159 @@
+import {
+  DAILY_LINE_MAX_LENGTH,
+  DAILY_LINES_MAX,
+} from '@corelive/desktop-contract/offline-workspace-v2'
+import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
+import { Button } from '@corelive/live-editor/ui/button'
+import { useId, useState } from 'react'
+
+import { categoryRefusalCopy } from '../editor/categoryCopy'
+
+import { useSettings } from './SettingsProvider'
+
+/**
+ * The list of lines CoreLive puts into a note once a day.
+ *
+ * Rendered in the LiveEditor section of {@link ElectronSettingsPage}. Saving sends one worker
+ * command, which also brings today's note up to date. An empty list turns the feature off.
+ *
+ * @example <DailyLinesSetting />
+ */
+export function DailyLinesSetting() {
+  const { snapshot, sendCategoryCommand } = useSettings()
+  const formId = useId()
+  /** What the writer changed; null fields still follow the saved list. */
+  const [edited, setEdited] = useState<{
+    text: string | null
+    categoryId: string | null
+  }>({ text: null, categoryId: null })
+  const [message, setMessage] = useState<{
+    kind: 'saved' | 'refused'
+    text: string
+  } | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
+  // The note does not exist yet, so there is nothing to add lines to.
+  if (snapshot.phase !== 'ready') return null
+
+  const live = snapshot.categories.filter(
+    (category) => !category.removed && !category.historical,
+  )
+  const { ordered, paths } = createCategoryHierarchy(live)
+  const saved = snapshot.dailyLines
+  const savedText = saved.lines.join('\n')
+  const savedCategoryId =
+    saved.categoryId ?? live.find((category) => category.isDefault)?.id ?? ''
+  const text = edited.text ?? savedText
+  const categoryId = edited.categoryId ?? savedCategoryId
+  const isChanged = text !== savedText || categoryId !== savedCategoryId
+
+  const save = async (): Promise<void> => {
+    const lines = text
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '')
+    if (
+      lines.length > DAILY_LINES_MAX ||
+      lines.some((line) => line.length > DAILY_LINE_MAX_LENGTH)
+    ) {
+      setMessage({
+        kind: 'refused',
+        text: `Use up to ${DAILY_LINES_MAX} lines of up to ${DAILY_LINE_MAX_LENGTH} characters.`,
+      })
+      return
+    }
+    setIsSaving(true)
+    setMessage(null)
+    try {
+      const outcome = await sendCategoryCommand({
+        type: 'dailyLinesSet',
+        commandId: crypto.randomUUID(),
+        categoryId,
+        lines,
+      })
+      if (!outcome.ok) {
+        // The typed list stays, so the writer can try again.
+        setMessage({
+          kind: 'refused',
+          text: categoryRefusalCopy(outcome.reason, ''),
+        })
+        return
+      }
+      setEdited({ text: null, categoryId: null })
+      setMessage({ kind: 'saved', text: 'Saved.' })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <form
+      className="space-y-3"
+      aria-labelledby={`${formId}-title`}
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+    >
+      <div className="space-y-1">
+        <h3 id={`${formId}-title`} className="settings-label">
+          Daily lines
+        </h3>
+        <p
+          id={`${formId}-hint`}
+          className="type-small leading-5 text-muted-foreground"
+        >
+          One per row. CoreLive adds them to the note once a day. Lines that are
+          still open are not added twice.
+        </p>
+      </div>
+      <textarea
+        aria-labelledby={`${formId}-title`}
+        aria-describedby={`${formId}-hint`}
+        rows={4}
+        value={text}
+        spellCheck={false}
+        onChange={(event) => {
+          setMessage(null)
+          setEdited((current) => ({ ...current, text: event.target.value }))
+        }}
+        className="block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm"
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <label htmlFor={`${formId}-category`} className="text-sm">
+          Add to
+        </label>
+        <select
+          id={`${formId}-category`}
+          value={categoryId}
+          onChange={(event) => {
+            setMessage(null)
+            setEdited((current) => ({
+              ...current,
+              categoryId: event.target.value,
+            }))
+          }}
+          className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm pointer-coarse:h-11"
+        >
+          {ordered.map((category) => (
+            <option key={category.id} value={category.id}>
+              {paths.get(category.id)}
+            </option>
+          ))}
+        </select>
+        <Button type="submit" size="sm" disabled={!isChanged || isSaving}>
+          Save
+        </Button>
+      </div>
+      <p
+        role={message?.kind === 'refused' ? 'alert' : 'status'}
+        className={
+          message?.kind === 'refused'
+            ? 'type-small text-destructive'
+            : 'type-small text-muted-foreground'
+        }
+      >
+        {message?.text}
+      </p>
+    </form>
+  )
+}

@@ -58,6 +58,8 @@ export interface FakeSettingsOptions {
   theme?: string
   categories?: LocalCategory[]
   phase?: 'ready' | 'opening'
+  /** The saved daily lines (default: none). */
+  dailyLines?: Extract<SettingsSnapshot, { phase: 'ready' }>['dailyLines']
   /** Overrides of the account status (DA3 states A-D, pending connect, ...). */
   account?: Partial<AccountStatus>
   /** The Sync details payload main would return. */
@@ -80,6 +82,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
     theme: options.theme ?? 'system',
   }
   let categories = options.categories ?? [GENERAL_CATEGORY]
+  let dailyLines = options.dailyLines ?? { categoryId: null, lines: [] }
   let account: AccountStatus = { ...NEVER_ATTACHED_ACCOUNT, ...options.account }
   let syncDetails = options.syncDetails ?? EMPTY_SYNC_DETAILS
   const listeners = new Set<() => void>()
@@ -91,6 +94,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
           phase: 'ready',
           generation: 1,
           preferences: structuredClone(stored),
+          dailyLines,
           categories,
           account,
         }
@@ -125,12 +129,17 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       }),
     },
     categories: {
-      command: vi.fn(async () => ({
-        ok: true as const,
-        generation: 1,
-        revision: 2,
-        workspace: null,
-      })),
+      command: vi.fn(async (_generation, command) => {
+        // Main projects the saved list back, as it does for every workspace change.
+        if (command.type === 'dailyLinesSet')
+          dailyLines = { categoryId: command.categoryId, lines: command.lines }
+        return {
+          ok: true as const,
+          generation: 1,
+          revision: 2,
+          workspace: null,
+        }
+      }),
     },
     account: {
       status: vi.fn(async () => account),

@@ -71,6 +71,7 @@ function mountEditor(
       },
       pendingCount: 0,
       blockedCount: 0,
+      dailyLines: { categoryId: null, lines: [] },
       recentUndo: [],
       eligibleUndoCount: 0,
       checkpoint: null,

@@ -107,6 +107,7 @@ export type SettingsSnapshot =
       phase: 'ready'
       generation: number
       preferences: OfflinePreferences
+      dailyLines: OfflineWorkspaceView['dailyLines']
       categories: LocalCategory[]
       account: AccountStatus
     }
@@ -260,6 +261,7 @@ const SETTINGS_CATEGORY_COMMAND_TYPES: ReadonlySet<string> = new Set([
   'categorySetNotesOnly',
   'categoryReparent',
   'categoryDelete',
+  'dailyLinesSet',
   'syncDetailAction',
 ])
 

@@ -1,0 +1,122 @@
+// @vitest-environment happy-dom
+/**
+ * @fileoverview The form for the lines CoreLive adds to a note once a day.
+ *
+ * Value: protects=the saved list is the one the writer typed, in the category they chose; fails_when=blank
+ * rows, a list beyond the limits or an unchanged form is sent, or a refused list is lost; no_claim=that the
+ * lines reach the note, which dailyLines.test.ts covers.
+ */
+import '@testing-library/jest-dom/vitest'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+
+import { DailyLinesSetting } from './DailyLinesSetting'
+import { GENERAL_CATEGORY, renderWithSettings } from './settingsTestkit'
+
+const WORK = {
+  ...GENERAL_CATEGORY,
+  id: '00000000-0000-4000-8000-000000000002',
+  name: 'Work',
+  isDefault: false,
+} as const
+const PLANNING = {
+  ...WORK,
+  id: '00000000-0000-4000-8000-000000000003',
+  name: 'Planning',
+  parentId: WORK.id,
+}
+const CATEGORIES = [GENERAL_CATEGORY, WORK, PLANNING]
+
+test('saving sends the typed lines without blank rows, for the chosen category', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+  })
+  const field = screen.getByRole('textbox', { name: 'Daily lines' })
+
+  // Act
+  await user.type(field, 'Run{Enter}{Enter}  Read 10 pages ')
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Add to' }),
+    'Work / Planning',
+  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(fake.api.categories.command).toHaveBeenCalledExactlyOnceWith(
+    1,
+    expect.objectContaining({
+      type: 'dailyLinesSet',
+      categoryId: '00000000-0000-4000-8000-000000000003',
+      lines: ['Run', 'Read 10 pages'],
+    }),
+  )
+  expect(field).toHaveValue('Run\nRead 10 pages')
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
+test('the saved list is shown, and an unchanged form cannot be saved', async () => {
+  // Arrange / Act
+  await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+    dailyLines: { categoryId: WORK.id, lines: ['Run', 'Read'] },
+  })
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Daily lines' })).toHaveValue(
+    'Run\nRead',
+  )
+  const categories = screen.getByRole('combobox', { name: 'Add to' })
+  expect(categories).toHaveValue('00000000-0000-4000-8000-000000000002')
+  expect(
+    within(categories)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['General', 'Work', 'Work / Planning'])
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
+test('a list with too many lines is refused in the form and stays there', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />)
+  const field = screen.getByRole('textbox', { name: 'Daily lines' })
+  const tooMany = Array.from(
+    { length: 31 },
+    (_, index) => `Line ${index}`,
+  ).join('\n')
+  await user.click(field)
+  await user.paste(tooMany)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Use up to 30 lines of up to 255 characters.',
+  )
+  expect(fake.api.categories.command).not.toHaveBeenCalled()
+  expect(field).toHaveValue(tooMany)
+})
+
+test('emptying the field turns the daily lines off', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />, {
+    dailyLines: { categoryId: GENERAL_CATEGORY.id, lines: ['Run'] },
+  })
+
+  // Act
+  await user.clear(screen.getByRole('textbox', { name: 'Daily lines' }))
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(fake.api.categories.command).toHaveBeenCalledExactlyOnceWith(
+    1,
+    expect.objectContaining({ type: 'dailyLinesSet', lines: [] }),
+  )
+})
