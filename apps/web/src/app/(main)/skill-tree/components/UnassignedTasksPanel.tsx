@@ -165,7 +165,8 @@ export function UnassignedTasksPanel({
               type="button"
               // Stays focusable, so the keyboard position survives an assignment.
               aria-disabled={!canAssign}
-              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              // Faded by its color, not its opacity: that would fade the focus ring too.
+              className="aria-disabled:bg-primary/50 aria-disabled:cursor-not-allowed"
               onClick={() => void handleAssign()}
             >
               {isAssigning ? 'Assigning…' : getAssignLabel(checkedTasks.length)}
@@ -183,7 +184,8 @@ export function UnassignedTasksPanel({
       {matchingTasks.length > 0 ? (
         <ul
           aria-label="Unassigned tasks"
-          className="min-h-0 flex-1 overflow-y-auto px-4"
+          // The block padding leaves room for the first row's focus ring.
+          className="min-h-0 flex-1 scroll-p-1 overflow-y-auto px-4 py-1"
         >
           {matchingTasks.map((task) => (
             <UnassignedTaskRow

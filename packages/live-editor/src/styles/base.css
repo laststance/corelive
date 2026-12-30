@@ -42,7 +42,10 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-control-border: var(--control-border);
-  --color-ring: var(--ring);
+  /* Focus marks need 3:1 against the surface around them (WCAG 1.4.11). Stock
+     `--ring` has 2.59:1 in Default light, so a quarter of the text color is mixed
+     in here and the tokens keep their stock values (#263). */
+  --color-ring: color-mix(in oklab, var(--ring) 75%, var(--foreground));
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -55,7 +58,11 @@
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-ring: color-mix(
+    in oklab,
+    var(--sidebar-ring) 75%,
+    var(--sidebar-foreground)
+  );
 }
 /* ---break--- */
 :root {
@@ -168,7 +175,7 @@
 /* ---break--- */
 @layer base {
   * {
-    @apply outline-ring/50 border-border;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;

@@ -177,7 +177,7 @@ export const AppSidebar = function AppSidebar() {
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      <Download className="size-4" />
+                      <Download className="size-4 text-current" />
                       Get CoreLive for Mac
                     </a>
                   </DropdownMenuItem>

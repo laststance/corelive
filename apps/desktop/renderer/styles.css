@@ -33,8 +33,7 @@ body,
   padding: 8px;
 }
 .offline-field:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  @apply outline-2 outline-offset-2 outline-ring;
 }
 
 @media (prefers-reduced-motion: reduce) {

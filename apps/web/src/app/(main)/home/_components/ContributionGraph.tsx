@@ -504,7 +504,7 @@ export const ContributionGraph = function ContributionGraph({
                     panelColors={PANEL_COLORS}
                     legendCellSize={0}
                     rectSize={heatmapLayout.rectSize}
-                    space={HEATMAP_SPACE}
+                    space={heatmapLayout.space}
                     height={heatmapLayout.height}
                     width={heatmapLayout.width}
                     style={heatmapStyle}
@@ -516,7 +516,7 @@ export const ContributionGraph = function ContributionGraph({
             {/* As wide as the grid, so both end at the same edge. */}
             <div
               className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground"
-              style={{ maxWidth: heatmapLayout.width - HEATMAP_SPACE }}
+              style={{ maxWidth: heatmapLayout.width - heatmapLayout.space }}
             >
               <span className="flex items-center gap-1.5">
                 <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
@@ -613,6 +613,7 @@ function useObservedElementWidth<T extends HTMLElement>(
 type HeatmapLayout = {
   height: number
   rectSize: number
+  space: number
   width: number
 }
 
@@ -623,10 +624,11 @@ type HeatmapLayout = {
  * @returns
  * - `height`: SVG height containing month labels and all seven weekday rows
  * - `rectSize`: Cell size that best uses the current width
+ * - `space`: Gap between cells; it takes the width that whole-pixel cells leave over
  * - `width`: SVG width, allowing horizontal scroll only when the card is too narrow
  * @example
- * calculateHeatmapLayout(1180, 53) // => { height: 167, rectSize: 19, width: 1141 }
- * calculateHeatmapLayout(578, 53) // => { height: 118, rectSize: 12, width: 770 }
+ * calculateHeatmapLayout(1180, 53) // => { height: 173, rectSize: 19, space: 2.73, width: 1180 }
+ * calculateHeatmapLayout(578, 53) // => { height: 118, rectSize: 12, space: 2, width: 770 }
  */
 export function calculateHeatmapLayout(
   containerWidth: number | null,
@@ -645,12 +647,30 @@ export function calculateHeatmapLayout(
           HEATMAP_MIN_RECT_SIZE,
           HEATMAP_MAX_RECT_SIZE,
         )
-  const width = HEATMAP_LEFT_PAD + weekCount * (rectSize + HEATMAP_SPACE)
-  const height = HEATMAP_TOP_PAD_PX + DAYS_IN_WEEK * (rectSize + HEATMAP_SPACE)
+  // Not measured, too narrow, or already at the largest cell: keep the fixed gap.
+  if (
+    !containerWidth ||
+    containerWidth <= minimumWidth ||
+    rectSize === HEATMAP_MAX_RECT_SIZE
+  ) {
+    return {
+      height: HEATMAP_TOP_PAD_PX + DAYS_IN_WEEK * (rectSize + HEATMAP_SPACE),
+      rectSize,
+      space: HEATMAP_SPACE,
+      width: HEATMAP_LEFT_PAD + weekCount * (rectSize + HEATMAP_SPACE),
+    }
+  }
+
+  const width = Math.floor(containerWidth)
+  // Rounded down: the library divides the width by cell plus gap, and a gap that is
+  // a hair too wide would cost the newest week its column.
+  const space =
+    Math.floor(((width - HEATMAP_LEFT_PAD) / weekCount - rectSize) * 100) / 100
 
   return {
-    height,
+    height: Math.ceil(HEATMAP_TOP_PAD_PX + DAYS_IN_WEEK * (rectSize + space)),
     rectSize,
+    space,
     width,
   }
 }

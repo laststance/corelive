@@ -47,7 +47,7 @@ const ToggleGroupItem = React.forwardRef<
       data-slot="toggle-group-item"
       className={cn(
         // On touch screens the hit area fills the tray's 3px padding, so each option is 44px tall.
-        "text-foreground/70 focus-visible:ring-ring/50 dark:data-[state=on]:bg-foreground/15 data-[state=on]:shadow-xs pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1 relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent px-3 text-sm font-medium outline-none transition-[color,box-shadow] hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] disabled:pointer-events-none disabled:opacity-50 data-[state=on]:border-border data-[state=on]:bg-background data-[state=on]:text-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "text-foreground/70 dark:data-[state=on]:bg-foreground/15 data-[state=on]:shadow-xs pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-1 relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md border border-transparent px-3 text-sm font-medium outline-none transition-[color,box-shadow] hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:border-border data-[state=on]:bg-background data-[state=on]:text-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         className,
       )}
       {...props}
