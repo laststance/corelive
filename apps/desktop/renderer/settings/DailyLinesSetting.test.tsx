@@ -102,6 +102,24 @@ test('a list with too many lines is refused in the form and stays there', async 
   expect(field).toHaveValue(tooMany)
 })
 
+test('repeated lines do not count, so a list that is short without them is saved', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />)
+  await user.click(screen.getByRole('textbox', { name: 'Daily lines' }))
+  await user.paste('Run\n'.repeat(31))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(fake.api.categories.command).toHaveBeenCalledExactlyOnceWith(
+    1,
+    expect.objectContaining({ type: 'dailyLinesSet', lines: ['Run'] }),
+  )
+})
+
 test('while the list is being saved nothing can be typed that the answer would erase', async () => {
   // Arrange
   const user = userEvent.setup()

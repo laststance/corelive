@@ -18,8 +18,9 @@ import { effectiveCategory } from './effectiveCategory'
 /**
  * Finds the category whose note gets the daily lines now.
  *
- * A deleted category hands them to the one that took over its writing. When that one is gone
- * too, they go to the default category instead of a note the writer no longer sees.
+ * A deleted category hands them to the one that took over its writing. One that was removed on the
+ * dashboard first waits for the writer to choose a place for its writing; until then the lines go
+ * to the default category, so nothing new is written into a removed one.
  * @param state - The workspace with the daily list.
  * @returns A category id, or null while no list was ever saved.
  * @example const categoryId = dailyLinesCategory(state)
@@ -52,25 +53,10 @@ export function missingDailyLines(
   const open = new Set(
     rows
       .filter(
-        (row) => !row.completionId && !parseCheckboxLine(row.text, 0)?.checked,
+        (row) =>
+          !row.completionId && !parseCheckboxLine(row.text.trim(), 0)?.checked,
       )
       .map((row) => getTaskKey(row.text)),
   )
   return lines.filter((line) => !open.has(getTaskKey(line)))
-}
-
-/**
- * Drops repeated lines from a daily list, keeping the first of each.
- * @param lines - The list, one task per entry.
- * @returns The list without repeats.
- * @example uniqueDailyLines(['Run', '- [ ] Run', 'Read']) // => ['Run', 'Read']
- */
-export function uniqueDailyLines(lines: string[]): string[] {
-  const seen = new Set<string>()
-  return lines.filter((line) => {
-    const key = getTaskKey(line)
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
 }

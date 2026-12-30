@@ -32,6 +32,7 @@ import {
   markPlainLineCompleted,
   normalizeCompletedTitle,
   parseCheckboxLine,
+  uniqueTaskLines,
   setCheckboxStateAtLine,
 } from '../../renderer/editor/liveEditorUtils'
 
@@ -55,11 +56,7 @@ import {
   uploadKind,
   waitingCompletionCount,
 } from './completionUpload'
-import {
-  dailyLinesCategory,
-  missingDailyLines,
-  uniqueDailyLines,
-} from './dailyLines'
+import { dailyLinesCategory, missingDailyLines } from './dailyLines'
 import { effectiveCategory } from './effectiveCategory'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
@@ -1216,9 +1213,10 @@ export class WorkspaceService {
    * @example await service.addDailyLines()
    */
   async addDailyLines(): Promise<OfflineWorkspace> {
-    const today = this.today()
     return this.file.update(
       (current) => {
+        // Read here, because midnight can pass while an earlier write finishes.
+        const today = this.today()
         const { lines, lastAddedDay } = current.dailyLines
         if (!lines.length || (lastAddedDay !== null && lastAddedDay >= today))
           return current
@@ -1278,7 +1276,7 @@ export class WorkspaceService {
     const today = this.today()
     const before = state.dailyLines
     const { lastAddedDay } = before
-    const lines = uniqueDailyLines(command.lines)
+    const lines = uniqueTaskLines(command.lines)
     const isAddedToday =
       lastAddedDay !== null &&
       lastAddedDay >= today &&

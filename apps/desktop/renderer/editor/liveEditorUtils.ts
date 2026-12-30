@@ -110,7 +110,28 @@ export function parseCheckboxLine(
  * @example getTaskKey('- [ ] Run ') // => 'Run'
  */
 export function getTaskKey(text: string): string {
-  return parseCheckboxLine(text, 0)?.title ?? text.trim()
+  // Trimmed first: a pasted line can start with a space that a checkbox line does not allow.
+  const line = text.trim()
+  return parseCheckboxLine(line, 0)?.title ?? line
+}
+
+/**
+ * Drops lines that are the same task as an earlier one.
+ *
+ * The Daily lines form uses it before it checks the size of the list, and the workspace before it
+ * saves one from anywhere else.
+ * @param lines - One task per entry.
+ * @returns The list without repeats, each task as it was written first.
+ * @example uniqueTaskLines(['Run', '- [ ] Run', 'Read']) // => ['Run', 'Read']
+ */
+export function uniqueTaskLines(lines: string[]): string[] {
+  const seen = new Set<string>()
+  return lines.filter((line) => {
+    const key = getTaskKey(line)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 /** A checked checkbox row split so a strike can cover only its visible title. */

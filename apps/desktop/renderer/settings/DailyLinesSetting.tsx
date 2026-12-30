@@ -7,6 +7,7 @@ import { Button } from '@corelive/live-editor/ui/button'
 import { useId, useState } from 'react'
 
 import { categoryRefusalCopy } from '../editor/categoryCopy'
+import { uniqueTaskLines } from '../editor/liveEditorUtils'
 
 import { useSettings } from './SettingsProvider'
 
@@ -47,10 +48,12 @@ export function DailyLinesSetting() {
   const isChanged = text !== savedText || categoryId !== savedCategoryId
 
   const save = async (): Promise<void> => {
-    const lines = text
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => line !== '')
+    const lines = uniqueTaskLines(
+      text
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== ''),
+    )
     if (
       lines.length > DAILY_LINES_MAX ||
       lines.some((line) => line.length > DAILY_LINE_MAX_LENGTH)

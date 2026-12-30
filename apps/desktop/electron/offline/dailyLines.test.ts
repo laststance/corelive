@@ -89,6 +89,16 @@ async function openWorkspace(note = '') {
     note: async (categoryId = general) =>
       (await file.read()).drafts[categoryId]!.rows.map(({ text }) => text),
     read: async () => file.read(),
+    /** Marks a category as a sync does after it was deleted on the dashboard. */
+    removeOnDashboard: async (categoryId: string) =>
+      file.update((state) => ({
+        ...state,
+        categories: state.categories.map((category) =>
+          category.id === categoryId
+            ? { ...category, removed: true }
+            : category,
+        ),
+      })),
   }
 }
 
@@ -219,6 +229,57 @@ test('a clock that goes back one day adds nothing', async () => {
 
   // Assert
   expect(await workspace.note()).toEqual(['- [x] Run'])
+})
+
+test('when midnight passes while an earlier write finishes, the lines belong to the new day', async () => {
+  // Arrange
+  const workspace = await openWorkspace()
+  await workspace.save(['Run'])
+  await workspace.finish('Run')
+  workspace.clock.now += DAY
+  const earlier = workspace.service.execute({
+    type: 'select',
+    commandId: randomUUID(),
+    categoryId: work,
+  })
+
+  // Act
+  const due = workspace.service.addDailyLines()
+  workspace.clock.now += DAY
+  await Promise.all([earlier, due])
+
+  // Assert
+  expect((await workspace.read()).dailyLines.lastAddedDay).toBe('2027-01-02')
+})
+
+test('while a category removed on the dashboard waits for a place for its writing, the lines go to the default category', async () => {
+  // Arrange
+  const workspace = await openWorkspace()
+  await workspace.save(['Run'], work)
+  await workspace.removeOnDashboard(work)
+  workspace.clock.now += DAY
+
+  // Act
+  await workspace.service.addDailyLines()
+
+  // Assert
+  expect(await workspace.note()).toContain('Run')
+  expect(await workspace.note(work)).toEqual(['Run'])
+})
+
+test('a line that starts with a pasted no-break space is found, open and finished', async () => {
+  // Arrange
+  const workspace = await openWorkspace('\u00a0- [ ] Run\n\u00a0- [x] Read')
+
+  // Act
+  await workspace.save(['Run', 'Read'])
+
+  // Assert
+  expect(await workspace.note()).toEqual([
+    '\u00a0- [ ] Run',
+    '\u00a0- [x] Read',
+    'Read',
+  ])
 })
 
 test('saving the list after a trip west does not add a finished line again when the same date comes back', async () => {
