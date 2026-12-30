@@ -75,7 +75,7 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./apps/web/coverage/unit-web/lcov.info,./apps/desktop/coverage/unit-electron/lcov.info
+          files: ./apps/web/coverage/unit-web/lcov.info,./apps/desktop/coverage/unit-electron/lcov.info,./packages/live-editor/coverage/unit/lcov.info,./packages/desktop-contract/coverage/unit/lcov.info
           flags: unit
           fail_ci_if_error: false
 
@@ -87,6 +87,7 @@ jobs:
           path: |
             apps/web/coverage/unit-web/
             apps/desktop/coverage/unit-electron/
+            packages/*/coverage/unit/
           retention-days: 30
 
       - name: Show Postgres logs on failure 🪵
