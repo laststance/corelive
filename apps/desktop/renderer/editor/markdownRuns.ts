@@ -8,7 +8,8 @@ type MarkdownRun = Readonly<{ text: string; kind: MarkdownKind | null }>
 const INLINE_LINE_LIMIT = 2000
 
 const HEADING = /^ {0,3}#{1,6}[ \t]+\S/
-const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/
+/** Backticks after the first ones close them on the same line, so that is inline code and no fence. */
+const FENCE_OPEN = /^ {0,3}(?:(`{3,})[^`]*$|(~{3,}))/
 
 /**
  * The marks inside a line. The first one that is complete wins, from left to right.
@@ -51,14 +52,14 @@ function inlineRuns(line: string): MarkdownRun[] {
  * Finds the Markdown in a note for {@link MarkdownHighlights}.
  *
  * It reads line by line, because a mark never reaches over a line break except a code fence.
- * Neighbors with the same look are one run, and plain text after the last styled part is left
- * out: later text never moves earlier characters.
+ * Neighbors with the same look are one run. The runs repeat the whole note, also behind the last
+ * styled part: letters that touch it can move it to the next line.
  * @param text - The whole note.
  * @returns
- * - Styled parts present: runs from the start of the note to the last styled part
+ * - Styled parts present: runs whose texts join to the note
  * - None: an empty list, so nothing is drawn
  * @example
- * markdownRuns('# Plan\nBuy milk') // => [{ text: '# Plan', kind: 'heading' }]
+ * markdownRuns('# Plan\nBuy milk') // => [{ text: '# Plan', kind: 'heading' }, { text: '\nBuy milk', kind: null }]
  */
 export function markdownRuns(text: string): MarkdownRun[] {
   const runs: { text: string; kind: MarkdownKind | null }[] = []
@@ -76,7 +77,8 @@ export function markdownRuns(text: string): MarkdownRun[] {
       const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1]
       if (closing?.startsWith(fence)) fence = null
     } else {
-      const opening = FENCE_OPEN.exec(line)?.[1]
+      const match = FENCE_OPEN.exec(line)
+      const opening = match?.[1] ?? match?.[2]
       if (opening) {
         fence = opening
         add({ text: line, kind: 'code' })
@@ -87,6 +89,5 @@ export function markdownRuns(text: string): MarkdownRun[] {
     if (index < lines.length - 1)
       add({ text: '\n', kind: fence === null ? null : 'code' })
   }
-  if (runs.at(-1)?.kind === null) runs.pop()
-  return runs
+  return runs.some((run) => run.kind !== null) ? runs : []
 }

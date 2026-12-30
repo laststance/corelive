@@ -48,7 +48,11 @@ test.each([
     ],
   ],
 ])('%s gets its look', (_label, text, expected) => {
-  expect(styled(text)).toEqual(expected)
+  // Act
+  const parts = styled(text)
+
+  // Assert
+  expect(parts).toEqual(expected)
 })
 
 test('a code block keeps its look over lines until its own fence closes it', () => {
@@ -69,11 +73,50 @@ test('a code block keeps its look over lines until its own fence closes it', () 
   expect(runs).toEqual([
     { text: 'Before\n', kind: null },
     { text: '```ts\n# not a heading\n~~~\n````', kind: 'code' },
+    { text: '\nAfter', kind: null },
+  ])
+})
+
+test('backticks that close on their own line are inline code, so the next line keeps its look', () => {
+  // Act
+  const parts = styled('```foo```\n# Plan')
+
+  // Assert
+  expect(parts).toEqual([
+    ['code', '```foo```'],
+    ['heading', '# Plan'],
+  ])
+})
+
+test('a fence of tildes may have backticks behind it', () => {
+  // Act
+  const parts = styled('~~~ `a`\nb\n~~~\n# Plan')
+
+  // Assert
+  expect(parts).toEqual([
+    ['code', '~~~ `a`\nb\n~~~'],
+    ['heading', '# Plan'],
+  ])
+})
+
+test('letters that touch the last styled part are kept, because they decide where it wraps', () => {
+  // Act
+  const runs = markdownRuns('aaaaaa **b**xyz')
+
+  // Assert
+  expect(runs).toEqual([
+    { text: 'aaaaaa ', kind: null },
+    { text: '**b**', kind: 'bold' },
+    { text: 'xyz', kind: null },
   ])
 })
 
 test('a code block without an end reaches the end of the note', () => {
-  expect(styled('```\na\n')).toEqual([['code', '```\na\n']])
+  // Act
+  const parts = styled('```\na\n')
+
+  // Assert
+  expect(parts).toEqual([['code', '```\na\n']])
 })
 
 test.each([
@@ -90,10 +133,14 @@ test.each([
   '``',
   '',
 ])('%j stays plain text', (text) => {
-  expect(markdownRuns(text)).toEqual([])
+  // Act
+  const runs = markdownRuns(text)
+
+  // Assert
+  expect(runs).toEqual([])
 })
 
-test('the runs always repeat the note from its start, so each look lies on its own text', () => {
+test('the runs always repeat the whole note, so each look lies on its own text', () => {
   // Arrange — every order of three lines from a set that has all kinds of marks.
   const lines = [
     '# A',
@@ -111,25 +158,33 @@ test('the runs always repeat the note from its start, so each look lies on its o
   )
 
   // Act
-  const wrong = notes.filter(
-    (note) =>
-      !note.startsWith(
-        markdownRuns(note)
-          .map((run) => run.text)
-          .join(''),
-      ),
+  const drawn = notes.map((note) =>
+    markdownRuns(note)
+      .map((run) => run.text)
+      .join(''),
   )
 
   // Assert
   expect(notes).toHaveLength(343)
-  expect(wrong).toEqual([])
+  expect(drawn.filter((text, index) => text !== notes[index])).toEqual(
+    // Notes without any mark that is complete draw nothing.
+    Array.from({ length: 8 }, () => ''),
+  )
 })
 
 test('a very long line keeps its heading look, and its other marks are not searched', () => {
-  // Arrange
-  const long = 'x '.repeat(1100)
+  // Arrange — 2,000 characters are still searched.
+  const letters = 'x'.repeat(1995)
 
-  // Act / Assert
-  expect(styled(`${long}**b**`)).toEqual([])
-  expect(styled(`# ${long}`)).toEqual([['heading', `# ${long}`]])
+  // Act
+  const longest = styled(`${letters}**b**`)
+  const tooLong = styled(`x${letters}**b**`)
+  const heading = markdownRuns(`# ${letters}**b**`)
+
+  // Assert
+  expect(longest).toEqual([['bold', '**b**']])
+  expect(tooLong).toEqual([])
+  expect(heading).toHaveLength(1)
+  expect(heading[0]).toMatchObject({ kind: 'heading' })
+  expect(heading[0]?.text).toHaveLength(2002)
 })
