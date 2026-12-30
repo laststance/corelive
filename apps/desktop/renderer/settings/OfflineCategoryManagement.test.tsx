@@ -92,7 +92,7 @@ test('hides rename, move and delete for the default category and explains why', 
   const form = screen.getByRole('form', { name: 'Edit category' })
   expect(
     within(form).getByText(
-      'General is your default category. You can change its color.',
+      'General is your default category. Its name and place stay as they are.',
     ),
   ).toBeVisible()
   expect(within(form).queryByLabelText('Name')).not.toBeInTheDocument()

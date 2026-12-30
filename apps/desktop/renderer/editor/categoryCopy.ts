@@ -13,7 +13,7 @@ export type CategoryCommandOutcome =
 
 /** Description shown instead of the hidden rename/move/delete actions of the default category (DA8). */
 export const DEFAULT_CATEGORY_DESCRIPTION =
-  'General is your default category. You can change its color.'
+  'General is your default category. Its name and place stay as they are.'
 
 /**
  * Maps a refusal to its DA8 inline message.

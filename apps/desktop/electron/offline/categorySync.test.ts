@@ -996,3 +996,73 @@ describe('delivery safety (EA3, EA4, EA16)', () => {
     expect(Object.keys(state.categoryOutbox)).toEqual([])
   })
 })
+
+// Value: protects=the mark stays with its category on this Mac through a restart and a sync;
+// fails_when=it is lost, reaches the Dashboard as a change, or lands on a missing category; no_claim=the real server.
+describe('categories for notes', () => {
+  test('a category stays for notes after a restart and after the Dashboard renames it', async () => {
+    // Arrange
+    const fx = await createFixture()
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Act
+    await fx.command({
+      type: 'categorySetNotesOnly',
+      categoryId: work,
+      notesOnly: true,
+    })
+    fx.dashboard.webRename(2, 'Office')
+    const reopened = fx.reopen()
+    await runUntilSettled(reopened, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(
+      state.categories.map(({ name, notesOnly }) => [name, notesOnly]),
+    ).toEqual([
+      ['General', false],
+      ['Office', true],
+    ])
+  })
+
+  test('marking the default category sends nothing to the Dashboard', async () => {
+    // Arrange
+    const fx = await createFixture()
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    const before = (await fx.file.read()).categories[0]?.fieldRevisions
+
+    // Act
+    const state = await fx.command({
+      type: 'categorySetNotesOnly',
+      categoryId: general,
+      notesOnly: true,
+    })
+
+    // Assert
+    expect(state.categories[0]?.notesOnly).toBe(true)
+    expect(state.categories[0]?.fieldRevisions).toEqual(before)
+    expect(state.categoryOutbox).toEqual({})
+  })
+
+  test('a deleted category cannot be marked for notes', async () => {
+    // Arrange
+    const fx = await createFixture()
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: general,
+    })
+
+    // Act
+    const refused = await refusal(
+      fx.command({
+        type: 'categorySetNotesOnly',
+        categoryId: work,
+        notesOnly: true,
+      }),
+    )
+
+    // Assert
+    expect(refused.reason).toBe('category-unavailable')
+  })
+})

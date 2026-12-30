@@ -548,7 +548,11 @@ function untouchedCategory(
     | 'historical'
   >,
 ): OfflineWorkspace['categories'][number] {
-  return { ...fields, fieldRevisions: { name: 0, color: 0, parentLocalId: 0 } }
+  return {
+    ...fields,
+    notesOnly: false,
+    fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
+  }
 }
 
 /**

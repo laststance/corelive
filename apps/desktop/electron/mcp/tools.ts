@@ -228,6 +228,11 @@ export const coreLiveTools = {
     false,
     z.strictObject({ categoryId: id, color: CategoryColorSchema }),
   ),
+  set_category_notes_only: tool(
+    'Mark a category for notes, or back. In one for notes, Command+Enter in LiveEditor starts a new line and completes nothing.',
+    false,
+    z.strictObject({ categoryId: id, notesOnly: z.boolean() }),
+  ),
   move_category: tool(
     'Move a category to another parent.',
     false,

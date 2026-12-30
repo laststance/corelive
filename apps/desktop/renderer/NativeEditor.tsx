@@ -145,9 +145,14 @@ function PreparedEditor({
   const { settings } = workspace.preferences
   const online =
     main.sync.state !== 'waiting' && main.sync.state !== 'sign-in-to-sync'
+  const isNotesOnly = workspace.categories.some(
+    (category) =>
+      category.id === workspace.selectedCategoryId && category.notesOnly,
+  )
   const input = useEditorInput({
     ref: textarea,
     value: state.text,
+    isNotesOnly,
     onChange: (text, range) => store.edit(text, range),
     onKeep: (field) => {
       if (!state.exitPending) void store.completeAt(field.selectionStart)
@@ -281,6 +286,7 @@ function PreparedEditor({
       textareaProps={input.textareaProps}
       // Keep mode ("Clear finished lines" off) leaves finished rows in place, struck through.
       strikeFinishedLines={!settings.liveEditorClearOnComplete}
+      isNotesOnly={isNotesOnly}
       settings={settings}
       categoryCount={workspace.categories.length}
       categoryPicker={

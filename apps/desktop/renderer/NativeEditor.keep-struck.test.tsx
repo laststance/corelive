@@ -27,6 +27,7 @@ function mountEditor(
   clearOnComplete: boolean,
   savedText: string,
   needsALookCount = 0,
+  notesOnly = false,
 ) {
   const syncStatus: OfflineSyncStatus = {
     state: 'local-only',
@@ -52,6 +53,7 @@ function mountEditor(
           isDefault: true,
           removed: false,
           historical: false,
+          notesOnly,
           fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
         },
       ],
@@ -164,6 +166,18 @@ test('the desktop editor strikes finished titles when Clear finished lines is of
   )
   const title = document.querySelector('[data-finished-title]')
   expect(title?.textContent).toBe('10月の請求書の提出')
+})
+
+test('a category for notes says what Command+Enter does there', async () => {
+  // Arrange / Act
+  mountEditor(true, '', 0, true)
+
+  // Assert
+  expect(
+    await screen.findByPlaceholderText(
+      /^Write freely\. (⌘|Ctrl) Enter starts a new line\.$/,
+    ),
+  ).toBeVisible()
 })
 
 test('the desktop editor draws no strikes when Clear finished lines is on', async () => {

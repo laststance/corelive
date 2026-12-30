@@ -186,7 +186,7 @@ describe('SharedCategoryPicker', () => {
     // Assert
     expect(
       await screen.findByText(
-        'General is your default category. You can change its color.',
+        'General is your default category. Its name and place stay as they are.',
       ),
     ).toBeVisible()
     expect(screen.queryByLabelText('Name')).toBeNull()

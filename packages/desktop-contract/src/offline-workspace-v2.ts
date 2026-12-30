@@ -55,6 +55,8 @@ export const LocalCategorySchema = z.object({
   parentId: identity.nullable(),
   removed: z.boolean().default(false),
   historical: z.boolean().default(false),
+  /** For writing, not finishing: Command+Enter starts a new line. Stays on this Mac; never synced. */
+  notesOnly: z.boolean().default(false),
   fieldRevisions: CategoryFieldRevisionsSchema.default({
     name: 0,
     color: 0,
@@ -511,6 +513,11 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('categoryRecolor'),
     categoryId: identity,
     color: CategoryColorSchema,
+  }),
+  commandIdentity.extend({
+    type: z.literal('categorySetNotesOnly'),
+    categoryId: identity,
+    notesOnly: z.boolean(),
   }),
   commandIdentity.extend({
     type: z.literal('categoryReparent'),

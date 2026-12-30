@@ -77,6 +77,7 @@ function mountEditor(
           isDefault: true,
           removed,
           historical: false,
+          notesOnly: false,
           fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
         },
         // A migration-created placeholder that Settings > Categories also hides.
@@ -90,6 +91,7 @@ function mountEditor(
                 isDefault: false,
                 removed: false,
                 historical: true,
+                notesOnly: false,
                 fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
               },
             ]
