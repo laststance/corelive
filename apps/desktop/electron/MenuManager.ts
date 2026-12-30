@@ -142,7 +142,8 @@ export class MenuManager {
         },
         {
           label: 'Hide Others',
-          accelerator: 'Command+Shift+H',
+          // Empty on purpose: without the key Electron adds this role's own shortcut, Option+Command+H.
+          accelerator: '',
           role: 'hideOthers',
         },
         {

@@ -66,7 +66,8 @@ afterEach(() => {
 test('one Tab stop reaches the newest day and arrow keys walk back a week', async () => {
   // Arrange
   render(<ContributionGraph activity={ACTIVITY} />)
-  const grid = screen.getByRole('group', { name: /Activity by day/ })
+  const grid = screen.getByLabelText(/Activity by day/)
+  expect(grid).toHaveAttribute('role', 'group')
   const newestDay = within(grid).getByLabelText(
     'December 30, 2026, 2 things done',
   )

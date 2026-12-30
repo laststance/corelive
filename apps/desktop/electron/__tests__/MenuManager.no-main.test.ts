@@ -119,6 +119,31 @@ describe('MenuManager builds the application menu without a main window', () => 
     vi.restoreAllMocks()
   })
 
+  // Value: protects=other apps stay visible while writing; fails_when=the item gets a shortcut again,
+  // also when the key is left out and Electron adds its own; no_claim=the native item, checked in the VM.
+  test('Hide Others stays in the menu without a keyboard shortcut', () => {
+    // Arrange — the app menu exists on macOS only, and CI runs these tests on Linux.
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
+    const menuManager = new MenuManager()
+
+    // Act
+    menuManager.initialize(
+      createStubWindowManager(),
+      {} as unknown as ConfigManager,
+    )
+
+    // Assert
+    const template = lastBuiltTemplate()
+    expect(findItemByLabel(template, 'Hide Others')).toMatchObject({
+      role: 'hideOthers',
+      accelerator: '',
+    })
+    expect(findItemByLabel(template, 'Hide CoreLive')).toMatchObject({
+      role: 'hide',
+      accelerator: 'Command+H',
+    })
+  })
+
   test('installs the full menu with the retired main-window-only items entirely absent', () => {
     // Arrange: companion mode — there has been no main window to host the menu
     // since T18; `initialize` takes no main-window reference at all.
