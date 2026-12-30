@@ -122,7 +122,8 @@ describe('MenuManager builds the application menu without a main window', () => 
   // Value: protects=other apps stay visible while writing; fails_when=the item gets a shortcut again,
   // also when the key is left out and Electron adds its own; no_claim=the native item, checked in the VM.
   test('Hide Others stays in the menu without a keyboard shortcut', () => {
-    // Arrange
+    // Arrange — the app menu exists on macOS only, and CI runs these tests on Linux.
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
     const menuManager = new MenuManager()
 
     // Act
