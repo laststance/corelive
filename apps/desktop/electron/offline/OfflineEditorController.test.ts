@@ -737,7 +737,7 @@ test('a Mac with writing opens it from disk without waiting for authentication',
     phase: 'ready',
     generation: 0,
     workspace: {
-      preferences: { theme: 'cathedral-dark' },
+      preferences: { theme: 'system' },
       draft: { rows: [{ text: 'Writing survives offline startup' }] },
     },
   })

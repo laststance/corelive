@@ -225,22 +225,31 @@ export class SystemTrayManager {
   }
 
   /**
-   * Create a simple fallback icon.
+   * Draws a plain dot for a build without its icon files, so the menu stays reachable.
+   *
+   * It has no color of its own: as a template image macOS tints it like the other menu bar icons.
+   * The former version wrote a blue as RGB, but Electron reads BGRA, so it showed an orange square.
+   * @returns The dot, or null when the image could not be made.
+   * @example const icon = this.createFallbackIcon()
    */
   createFallbackIcon(): NativeImage | null {
     try {
-      const width = 16
-      const height = 16
-      const buffer = Buffer.alloc(width * height * 4)
+      const size = 16
+      const center = (size - 1) / 2
+      const radius = 5
+      const buffer = Buffer.alloc(size * size * 4)
+      for (let y = 0; y < size; y++)
+        for (let x = 0; x < size; x++)
+          // Black everywhere; only the alpha byte draws the dot.
+          if (Math.hypot(x - center, y - center) <= radius)
+            buffer[(y * size + x) * 4 + 3] = 255
 
-      for (let i = 0; i < buffer.length; i += 4) {
-        buffer[i] = 0
-        buffer[i + 1] = 122
-        buffer[i + 2] = 204
-        buffer[i + 3] = 255
-      }
-
-      return nativeImage.createFromBuffer(buffer, { width, height })
+      const icon = nativeImage.createFromBuffer(buffer, {
+        width: size,
+        height: size,
+      })
+      icon.setTemplateImage(true)
+      return icon
     } catch (bitmapError) {
       log.warn('Failed to create bitmap fallback icon:', bitmapError)
       return null

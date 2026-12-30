@@ -76,6 +76,7 @@ import {
 } from './utils/isTrustedDashboardNavigation'
 import { loadUiohook } from './utils/loadUiohook'
 import { openConfigFile } from './utils/openConfigFile'
+import { readUpdateHudThemePreference } from './utils/readUpdateHudThemePreference'
 import {
   HIDE_APP_ICON_CONFIG_PATH,
   resolveHideAppIcon,
@@ -810,7 +811,12 @@ async function createWindow(background = false): Promise<void> {
         try {
           const AutoUpdaterCls =
             await lazyLoadManager.loadComponent('AutoUpdater')
-          autoUpdater = new AutoUpdaterCls(prepareForQuit, foreground)
+          // The download window paints the workspace's theme (#214), read when the window opens.
+          autoUpdater = new AutoUpdaterCls(prepareForQuit, foreground, () =>
+            readUpdateHudThemePreference(
+              offlineEditor?.controller.getSnapshot(),
+            ),
+          )
           // No main window to bind dialogs to after T18; the updater surfaces
           // through its own notifications.
         } catch (autoUpdaterError) {
