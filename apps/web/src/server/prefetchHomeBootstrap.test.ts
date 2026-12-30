@@ -191,7 +191,7 @@ describeIfDb('prefetchHomeBootstrap', () => {
             isDefault: true,
             parentId: null,
             recordCount: 2,
-            completionCount: 2,
+            completionCount: 1,
             userId: viewer.id,
             createdAt: new Date('2026-07-01T00:00:00.000Z'),
             updatedAt: new Date('2026-07-01T00:00:00.000Z'),

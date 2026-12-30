@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { call } from '@orpc/server'
-import { and, eq, isNotNull, sql } from 'drizzle-orm'
+import { and, asc, eq, isNotNull, sql } from 'drizzle-orm'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { db } from '@/db'
@@ -650,6 +650,8 @@ describeIfDb(
         .select()
         .from(completedTable)
         .where(eq(completedTable.userId, userId))
+        // Without an order PostgreSQL may return updated rows in either order.
+        .orderBy(asc(completedTable.id))
       expect(records.map((record) => [record.id, record.categoryId])).toEqual([
         [first.id, work.id],
         [second.id, work.id],
