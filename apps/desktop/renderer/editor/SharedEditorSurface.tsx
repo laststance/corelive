@@ -20,6 +20,7 @@ import { FinishedLineStrikes } from './FinishedLineStrikes'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { isApplePlatform } from './isApplePlatform'
 import { COMPLETED_TITLE_MAX_LENGTH } from './liveEditorUtils'
+import { MarkdownHighlights } from './MarkdownHighlights'
 
 interface EditorWindowSettings {
   opacity: number
@@ -168,6 +169,7 @@ export function SharedEditorSurface({
         noteMaxLength={noteMaxLength}
         settings={settings}
         strikeFinishedLines={strikeFinishedLines}
+        highlightMarkdown={isNotesOnly}
       />
 
       {/* Touch has no Cmd+Enter (design review DR9): a 44px button under the
@@ -324,11 +326,11 @@ function EditorCategoryControls({
 }
 
 /**
- * The writing field plus its finished-line strike layer, sharing one set of text metrics.
- * Split from {@link SharedEditorSurface} so the overlay can never drift from the field's
+ * The writing field plus its strike and Markdown layers, sharing one set of text metrics.
+ * Split from {@link SharedEditorSurface} so the layers can never drift from the field's
  * padding, font and line height. The wrapper hides with Details while the field stays mounted.
  *
- * @param props - The field's controller props, visibility and the strike switch.
+ * @param props - The field's controller props, visibility and which layers to show.
  * @returns The positioned field wrapper.
  * @example <EditorNoteField {...fieldProps} strikeFinishedLines />
  */
@@ -341,6 +343,7 @@ function EditorNoteField({
   noteMaxLength,
   settings,
   strikeFinishedLines,
+  highlightMarkdown,
 }: Pick<
   SharedEditorSurfaceProps,
   'textareaProps' | 'isNoteFieldDisabled' | 'settings'
@@ -350,17 +353,24 @@ function EditorNoteField({
   placeholder: string
   noteMaxLength: number
   strikeFinishedLines: boolean
+  highlightMarkdown: boolean
 }) {
   const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
     settings
-  // One source for the field's text metrics: the strike overlay must wrap exactly like the field.
+  // One source for the field's text metrics: the layers must wrap exactly like the field.
   const noteFieldPaddingClass = 'p-3'
   const noteFieldFontClass = LIVE_EDITOR_FONT_FAMILY_CLASS[liveEditorFontFamily]
   const noteFieldFontStyle: React.CSSProperties = {
     fontSize: `${liveEditorFontSize}px`,
     lineHeight: LIVE_EDITOR_LINE_HEIGHT,
   }
-  // The wrapper positions the strike overlay over the field. It hides with Details
+  const layerProps = {
+    text: typeof textareaProps.value === 'string' ? textareaProps.value : '',
+    paddingClassName: noteFieldPaddingClass,
+    fontClassName: noteFieldFontClass,
+    fontStyle: noteFieldFontStyle,
+  }
+  // The wrapper positions the layers over the field. It hides with Details
   // while the field stays mounted, so its value, caret and IME state survive.
   return (
     <div
@@ -402,16 +412,10 @@ function EditorNoteField({
           color: liveEditorTextColor,
         }}
       />
-      {strikeFinishedLines && (
-        <FinishedLineStrikes
-          text={
-            typeof textareaProps.value === 'string' ? textareaProps.value : ''
-          }
-          paddingClassName={noteFieldPaddingClass}
-          fontClassName={noteFieldFontClass}
-          fontStyle={noteFieldFontStyle}
-        />
+      {highlightMarkdown && (
+        <MarkdownHighlights {...layerProps} color={liveEditorTextColor} />
       )}
+      {strikeFinishedLines && <FinishedLineStrikes {...layerProps} />}
     </div>
   )
 }
