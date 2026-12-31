@@ -108,6 +108,8 @@ export class OfflineEditorController {
   private connectPromptId = randomUUID()
   private firstUpload: AccountStatus['firstUpload'] = null
   private signOutRun: Promise<SignOutResult> | null = null
+  /** The attempt of **Retry** on the recovery screen, while it runs. */
+  private reopenRun: Promise<void> | null = null
   private clearRun: Promise<SignOutResult> | null = null
   /** Queued and verifying login notifications can temporarily block an older connection prompt. */
   private readonly pendingSignIns = new Set<{ clerkId: string }>()
@@ -950,11 +952,20 @@ export class OfflineEditorController {
     }
   }
 
-  /** Retries synchronization and due clearing; editing is never affected (D2).
+  /**
+   * Retries synchronization and due clearing; editing is never affected (D2). On the recovery
+   * screen, **Retry** opens the files on disk again instead, which replaces none of them.
    * @example controller.retrySync()
    */
   retrySync(): void {
-    if (!this.context) return
+    if (!this.context) {
+      // A second press waits for the first, so the files are never opened twice at once.
+      if (this.snapshot.phase === 'recovery')
+        this.reopenRun ??= this.initialize().finally(() => {
+          this.reopenRun = null
+        })
+      return
+    }
     void this.clearDue(this.context)
     if (this.syncContext()) this.loop.wake()
   }
@@ -1144,6 +1155,8 @@ export class OfflineEditorController {
    * @example await controller.recover(generation)
    */
   async recover(generation: number): Promise<boolean> {
+    // The files may have opened after all; then there is nothing to restore over them.
+    await this.reopenRun
     const context = this.recovery
     if (
       !context ||

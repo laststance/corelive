@@ -829,6 +829,48 @@ test('a copied workspace and registry open on another Mac with every draft and c
   ).toEqual(['Carried across Macs'])
 })
 
+// Value: protects=a person whose notes could not be read for a moment, for example before a disk was ready;
+// fails_when=Retry on the recovery screen does nothing, or replaces the files; no_claim=damage that stays, which the
+// test below covers.
+test('Retry on the recovery screen opens the notes again as soon as their file can be read', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const file = new AtomicWorkspaceFile({
+    directory: fixture.workspaces,
+    ownerId: DEVICE_OWNER_ID,
+    fileName: DEVICE_WORKSPACE_FILE_NAME,
+    parse: OfflineWorkspaceSchema.parse,
+  })
+  const [good, goodCopy] = await Promise.all([
+    readFile(file.path, 'utf8'),
+    readFile(file.recoveryPath, 'utf8').catch(() => null),
+  ])
+  await writeFile(file.path, 'broken snapshot', 'utf8')
+  await writeFile(file.recoveryPath, 'broken recovery', 'utf8')
+  await fixture.controller.initialize()
+  expect(fixture.controller.getSnapshot().phase).toBe('recovery')
+
+  // Act: a press while the file is still broken changes nothing
+  fixture.controller.retrySync()
+  await vi.waitFor(() =>
+    expect(fixture.controller.getSnapshot().sequence).toBeGreaterThan(1),
+  )
+  expect(fixture.controller.getSnapshot().phase).toBe('recovery')
+  expect(await readFile(file.path, 'utf8')).toBe('broken snapshot')
+
+  // Act: the file is back, and a person presses twice
+  await writeFile(file.path, good, 'utf8')
+  if (goodCopy !== null) await writeFile(file.recoveryPath, goodCopy, 'utf8')
+  fixture.controller.retrySync()
+  fixture.controller.retrySync()
+
+  // Assert
+  await vi.waitFor(() =>
+    expect(fixture.controller.getSnapshot().phase).toBe('ready'),
+  )
+  expect(await readFile(file.path, 'utf8')).toBe(good)
+})
+
 test('a corrupt device workspace and recovery copy open recovery and are never replaced by a fresh workspace', async () => {
   // Arrange
   const fixture = await createFixture()
