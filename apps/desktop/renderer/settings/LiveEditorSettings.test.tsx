@@ -151,7 +151,7 @@ describe('LiveEditorSettings', () => {
     expect(screen.getByText('70%')).toBeInTheDocument()
     // The capture box renders the bound chord as a macOS glyph, not the raw
     // "Alt+Space" accelerator string.
-    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
     expect(consoleErrorSpy).not.toHaveBeenCalledWith(
       expect.stringContaining(
         'React has detected a change in the order of Hooks',
@@ -176,7 +176,7 @@ describe('LiveEditorSettings', () => {
     // Assert: the second slot took the new chord and the first kept its own.
     expect(setShortcutSecondaryMock).toHaveBeenCalledWith('CommandOrControl+3')
     expect(setShortcutMock).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
   })
 
   test('hides the second shortcut box on a desktop app whose preload predates it', async () => {
@@ -192,9 +192,46 @@ describe('LiveEditorSettings', () => {
     render(<LiveEditorSettings />)
 
     // Assert: the first box still works; the second is not offered at all.
-    expect(await screen.findByLabelText('Shortcut')).toHaveTextContent('⌥Space')
+    expect(await screen.findByLabelText('Shortcut')).toHaveTextContent(
+      '⌥ space',
+    )
     expect(screen.queryByLabelText('Second shortcut')).not.toBeInTheDocument()
   })
+
+  // Value: protects=copying and pasting in every other app; fails_when=a key that all apps need, or the key of the other slot, is saved; no_claim=keys that only some apps use.
+  test.each([
+    [
+      'KeyC',
+      { metaKey: true },
+      'Every app needs ⌘C for itself. Choose other keys.',
+    ],
+    [
+      'Space',
+      { altKey: true },
+      'The other shortcut has these keys already. Choose other keys.',
+    ],
+  ])(
+    'refuses %s for the second shortcut and says why in its row',
+    async (code, modifier, reason) => {
+      // Arrange
+      installLiveEditorBridge({
+        opacity: 0.7,
+        shortcut: 'Alt+Space',
+        secondaryShortcut: '',
+      })
+      render(<LiveEditorSettings />)
+      const secondBox = await screen.findByLabelText('Second shortcut')
+
+      // Act
+      fireEvent.click(secondBox)
+      fireEvent.keyDown(secondBox, { code, ...modifier })
+
+      // Assert
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+      expect(setShortcutSecondaryMock).not.toHaveBeenCalled()
+      expect(secondBox).toHaveTextContent('Click to set')
+    },
+  )
 
   test('reverts the binding and explains why when the captured chord is already in use', async () => {
     // Arrange: load with Alt+Space bound, then make the next register attempt fail.
@@ -204,7 +241,7 @@ describe('LiveEditorSettings', () => {
     })
     renderSplitSettings()
     const box = await screen.findByLabelText('Shortcut')
-    expect(box).toHaveTextContent('⌥Space')
+    expect(box).toHaveTextContent('⌥ space')
     // The main process rejects the next accelerator as already registered.
     setShortcutMock.mockResolvedValueOnce(false)
 
@@ -229,7 +266,7 @@ describe('LiveEditorSettings', () => {
         'alert',
       ),
     ).toBeNull()
-    expect(box).toHaveTextContent('⌥Space')
+    expect(box).toHaveTextContent('⌥ space')
   })
 
   test('degrades gracefully when an old preload exposes liveEditor but not the settings getters', async () => {
@@ -378,7 +415,7 @@ describe('LiveEditorSettings', () => {
     expect(await within(liveEditor).findByRole('alert')).toHaveTextContent(
       'Could not read the opacity. Close Settings and open it again.',
     )
-    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
     expect(
       within(
         screen.getByRole('region', { name: 'Shortcuts & Sound' }),
@@ -468,7 +505,7 @@ describe('LiveEditorSettings', () => {
       ).toBeNull()
     })
     expect(screen.getByText('70%')).toBeVisible()
-    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
     expect(
       screen.getByText('Could not open the file. Please try again.'),
     ).toBeVisible()

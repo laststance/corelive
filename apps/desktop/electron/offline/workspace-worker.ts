@@ -5,6 +5,7 @@ import { CompletionRangeSchema } from '@corelive/desktop-contract/completion-his
 import {
   FinishedDayQuerySchema,
   FinishedYearQuerySchema,
+  type OfflineRecoveryPreview,
 } from '@corelive/desktop-contract/offline-editor-api'
 import {
   DEVICE_ARCHIVE_FILE_NAME,
@@ -382,6 +383,7 @@ async function dispatchHistory(
       return {
         workspace: view(preview.workspace),
         savedAt: preview.savedAt,
+        notes: previewNotes(preview.workspace),
       }
     }
     case 'recover':
@@ -402,6 +404,26 @@ async function dispatchHistory(
         })),
       )
   }
+}
+
+/** Shows what a recovery copy holds, without sending all of it to the page.
+ * @example previewNotes(state) // => [{ categoryId, lineCount: 12, firstLines: ['Water the plants'] }]
+ */
+function previewNotes(
+  state: OfflineWorkspace,
+): OfflineRecoveryPreview['notes'] {
+  return state.categories
+    .filter(({ removed, historical }) => !removed && !historical)
+    .map(({ id }) => {
+      const lines = (state.drafts[id]?.rows ?? [])
+        .map(({ text }) => text)
+        .filter((text) => text.trim() !== '')
+      return {
+        categoryId: id,
+        lineCount: lines.length,
+        firstLines: lines.slice(0, 3),
+      }
+    })
 }
 
 /** An archive that has never been created is empty. A surviving backup only means its primary is missing.

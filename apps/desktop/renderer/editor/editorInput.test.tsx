@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * @fileoverview What Command+Enter does in a category for notes and in an ordinary one.
+ * @fileoverview What Command+Enter does in a category for notes and in an ordinary one, and what
+ * happens to letters that arrive at the end of a finished line.
  *
  * Value: protects=writing in a notes category is never turned into a finished task; fails_when=the
  * line is kept, or an open IME composition is broken by a line break; no_claim=the browser's own
@@ -28,7 +29,7 @@ afterEach(() => {
 })
 
 /** Mounts the writing field with only its input rules, and reports its edits and the lines it wants to keep. */
-function openField(isNotesOnly: boolean) {
+function openField(isNotesOnly: boolean, value = 'A plain sentence') {
   const keep = vi.fn()
   const change = vi.fn()
   /** The smallest host the input rules need. */
@@ -36,7 +37,7 @@ function openField(isNotesOnly: boolean) {
     const ref = useRef<HTMLTextAreaElement>(null)
     const { textareaProps } = useEditorInput({
       ref,
-      value: 'A plain sentence',
+      value,
       onChange: change,
       onKeep: keep,
       isNotesOnly,
@@ -114,4 +115,61 @@ test('Command+Enter leaves an open IME composition alone in a category for notes
   // Assert
   expect(insertText).not.toHaveBeenCalled()
   expect(keep).not.toHaveBeenCalled()
+})
+
+const FINISHED = '- [x] Water the plants'
+
+// Value: protects=the next thing after a finish; fails_when=its letters become a part of the struck line, where nothing can finish them; no_claim=the browser's own insert, which was tried in Chromium.
+test.each([
+  ['a letter', (field: HTMLElement) => fireEvent(field, typed('C'))],
+  ['a pasted text', (field: HTMLElement) => fireEvent.paste(field)],
+  [
+    'an input method',
+    (field: HTMLElement) => fireEvent.keyDown(field, { keyCode: 229 }),
+  ],
+])('%s at the end of a finished line starts a new line', (_what, write) => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  write(field)
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+})
+
+/** The event that Chromium sends just before it inserts typed letters. */
+function typed(data: string): Event {
+  return Object.assign(new Event('textInput', { bubbles: true }), { data })
+}
+
+// Value: protects=correcting a word in a finished line, and plain writing; fails_when=a line break comes where nobody asked; no_claim=none beyond protects.
+test.each([
+  ['inside a finished line', FINISHED, 10, false],
+  ['at the end of an open line', 'Water the plants', 16, false],
+  ['at the end of a finished line in a category for notes', FINISHED, 22, true],
+])('a letter %s stays there', (_where, text, caret, isNotesOnly) => {
+  // Arrange
+  const { field } = openField(isNotesOnly, text)
+  field.setSelectionRange(caret, caret)
+
+  // Act
+  fireEvent(field, typed('C'))
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+})
+
+// Value: protects=the mark of a finished line from a click; fails_when=the caret lands between its hidden letters; no_claim=where the click is.
+test('a click on the check mark puts the caret at the first word', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.setSelectionRange(3, 3)
+
+  // Act
+  fireEvent.click(field)
+
+  // Assert
+  expect([field.selectionStart, field.selectionEnd]).toEqual([6, 6])
 })

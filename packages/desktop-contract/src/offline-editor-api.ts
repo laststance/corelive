@@ -79,6 +79,14 @@ export interface OfflineRecoveryPage {
 export interface OfflineRecoveryPreview {
   workspace: OfflineWorkspaceView
   savedAt: number
+  /** What the copy holds for each category that is still in use, so that it can be judged before it is used. */
+  notes: {
+    categoryId: string
+    /** Lines with text. */
+    lineCount: number
+    /** The first few of them. */
+    firstLines: string[]
+  }[]
 }
 /** Everything the Sync details page renders (DA7, C34). */
 export interface OfflineSyncDetails {

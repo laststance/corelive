@@ -206,15 +206,15 @@ test('the line below the note teaches the key for the first line, then Undo, the
   })
   expect(note).toHaveAttribute(
     'placeholder',
-    'Write one thing. ⌘ return keeps it.',
+    'Write one thing. ⌘ return finishes it.',
   )
-  expect(line()).toHaveTextContent(/^Saved on this Mac$/)
+  expect(line()).toHaveTextContent(/^Your writing stays on this Mac$/)
 
   // Act
   await user.keyboard('Water the plants')
 
   // Assert
-  expect(line()).toHaveTextContent('⌘ return finishes the line')
+  expect(line()).toHaveTextContent('Finish line⌘ return')
 
   // Act
   await user.keyboard('{Meta>}{Enter}{/Meta}')
@@ -226,17 +226,19 @@ test('the line below the note teaches the key for the first line, then Undo, the
   expect(note).toHaveValue('- [x] Water the plants')
   await waitFor(
     () =>
-      expect(line()).toHaveTextContent('⌥Space shows and hides this window'),
+      expect(line()).toHaveTextContent('⌥ space shows and hides this window'),
     { timeout: 5000 },
   )
 
   // Act
-  await user.keyboard('{End}{Enter}Call the dentist{Meta>}{Enter}{/Meta}')
+  for (const [index, words] of ['One', 'Two', 'Three'].entries()) {
+    await user.keyboard(`{End}{Enter}${words}{Meta>}{Enter}{/Meta}`)
+    await waitFor(() =>
+      expect(note.value.match(/\[x\]/g)).toHaveLength(index + 2),
+    )
+  }
 
   // Assert
-  await waitFor(() =>
-    expect(line()).toHaveTextContent('Finished. It stays with today.Undo'),
-  )
   await waitFor(() => expect(line()).toHaveTextContent(/^Saved on this Mac$/), {
     timeout: 5000,
   })
@@ -461,4 +463,70 @@ test('a category for notes gives no hint about finishing a line', async () => {
 
   // Assert
   await waitFor(() => expect(line()).toHaveTextContent(/^Saved on this Mac$/))
+})
+
+// Value: protects=going on at the end after a restart; fails_when=the first letters land in the oldest line; no_claim=what is in sight, which was checked in a browser.
+test.each([
+  { kind: 'a list of lines', notesOnlyCategories: [], caret: 24 },
+  { kind: 'a text for notes', notesOnlyCategories: [1], caret: 0 },
+])('$kind opens with the caret at $caret', async (each) => {
+  // Arrange / Act
+  const { note } = await openEditor({
+    notes: { 1: 'Buy milk\nCall the dentist'.slice(0, 24) },
+    notesOnlyCategories: each.notesOnlyCategories,
+  })
+
+  // Assert
+  expect(note.selectionStart).toBe(each.caret)
+})
+
+// Value: protects=knowing why a key did nothing; fails_when=Command+Enter stays silent; no_claim=how long the answer stays.
+test('Command+Enter on an empty or a finished line says why nothing happened', async () => {
+  // Arrange
+  const { user, line, note } = await openEditor()
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Assert
+  expect(line()).toHaveTextContent('Write a line first.')
+
+  // Act
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Assert
+  expect(line()).toHaveTextContent('This line is finished already.')
+})
+
+// Value: protects=finishing a line without the key; fails_when=the button does nothing or takes the caret away; no_claim=touch screens, which have a button of their own.
+test('"Finish line" finishes the line with the caret', async () => {
+  // Arrange
+  const { user, line, note } = await openEditor()
+  await user.keyboard('Water the plants')
+
+  // Act
+  await user.click(within(line()).getByRole('button', { name: /^Finish line/ }))
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
+  expect(note).toHaveFocus()
+})
+
+// Value: protects=changing one's mind twice; fails_when=Shift+Command+Z leaves the line open; no_claim=the redo of letters, which is the browser's own.
+test('Shift+Command+Z finishes the line again that Command+Z took back', async () => {
+  // Arrange
+  const { user, line, note } = await openEditor()
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await within(line()).findByText('Finished. It stays with today.')
+  await user.keyboard('{Meta>}z{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('Water the plants'))
+  await within(line()).findByText(/^Restored to/)
+
+  // Act
+  await user.keyboard('{Meta>}{Shift>}Z{/Shift}{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
 })

@@ -237,6 +237,21 @@ export const KEYBINDING_CAPTURE_RECORDING_LABEL = 'Press keys…'
 /** Shown after a plain key while a binding box is recording: that key alone cannot be a shortcut. */
 export const KEYBINDING_CAPTURE_MODIFIER_LABEL = 'Add ⌘, ⌥ or ⌃'
 
+/** Keys that every Mac app uses for itself. As a global shortcut, one of them would stop working everywhere else. */
+const COMMON_APP_KEYS = new Set('ACFHMNOPQRSTVWXZ,'.split(''))
+
+/** Tells whether other apps need these keys, such as Command+C.
+ * @example isCommonAppShortcut('CommandOrControl+C') // => true
+ */
+export function isCommonAppShortcut(accelerator: string): boolean {
+  const keys = accelerator.split('+')
+  const key = keys.at(-1) ?? ''
+  const modifiers = keys.slice(0, -1)
+  const hasOnlyCommand =
+    modifiers.length === 1 && MAC_MODIFIER_GLYPHS[modifiers[0] ?? ''] === '⌘'
+  return hasOnlyCommand && (COMMON_APP_KEYS.has(key) || key === 'Tab')
+}
+
 /** Surfaced when the captured chord is already registered elsewhere (register returned false). */
 export const KEYBINDING_CONFLICT_MESSAGE =
   "That combo's already in use — try another."

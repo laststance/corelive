@@ -118,7 +118,7 @@ describe('KeybindingCaptureInput', () => {
     // Escape ends recording without changing the binding.
     fireEvent.keyDown(button, { code: 'Escape' })
     expect(onChange).not.toHaveBeenCalled()
-    expect(button).toHaveTextContent('⌥Space')
+    expect(button).toHaveTextContent('⌥ space')
 
     // After Escape, Tab is no longer trapped — the user can leave by keyboard.
     const tabAfterEscape = createEvent.keyDown(button, { code: 'Tab' })

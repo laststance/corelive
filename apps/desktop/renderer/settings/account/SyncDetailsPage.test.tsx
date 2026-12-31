@@ -250,7 +250,7 @@ test('a digest-mismatch row says the change was kept on this Mac and Try again r
   // Act
   expect(
     await screen.findByText(
-      "Couldn't apply a change. It was kept on this Mac.",
+      'Could not apply a change. It was kept on this Mac.',
     ),
   ).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Try again' }))
@@ -272,7 +272,7 @@ test('a blocked category deletion lets the user rename the remaining child', asy
 
   // Assert
   expect(
-    await screen.findByText(`Couldn't remove "Archive" on the Dashboard.`),
+    await screen.findByText(`Could not remove "Archive" on the Dashboard.`),
   ).toBeVisible()
 
   // Act
@@ -388,7 +388,7 @@ test('a failed action shows "Couldn\'t apply. Try again." on the row and keeps i
   await user.click(await screen.findByRole('button', { name: 'Use "red"' }))
 
   // Assert
-  expect(await screen.findByText("Couldn't apply. Try again.")).toBeVisible()
+  expect(await screen.findByText('Could not apply. Try again.')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Use "red"' })).toBeEnabled()
 })
 
@@ -406,7 +406,7 @@ test('a rejected action returns the row to "Couldn\'t apply. Try again." with it
   await user.click(await screen.findByRole('button', { name: 'Use "red"' }))
 
   // Assert
-  expect(await screen.findByText("Couldn't apply. Try again.")).toBeVisible()
+  expect(await screen.findByText('Could not apply. Try again.')).toBeVisible()
   expect(screen.queryByText('Applying…')).toBeNull()
   expect(screen.getByRole('button', { name: 'Use "red"' })).toBeEnabled()
 })

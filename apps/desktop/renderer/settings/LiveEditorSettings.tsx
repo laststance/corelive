@@ -14,6 +14,9 @@ import { Brain } from 'lucide-react'
 import type React from 'react'
 import { useId, useRef, useState } from 'react'
 
+import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
+import { isCommonAppShortcut } from '../keybinding'
+
 import { useShortcutCapture } from './hooks/useShortcutCapture'
 import { KeybindingCaptureInput } from './KeybindingCaptureInput'
 import { log } from './lib/log'
@@ -43,6 +46,19 @@ interface LiveEditorSettingsProps {
     shortcuts: React.ReactNode
     config: React.ReactNode
   }) => React.ReactElement
+}
+
+/** Refuses keys that would do harm as a shortcut of LiveEditor, with the reason.
+ * @param other - The accelerator of the other slot, or an empty string.
+ * @example refuseShortcut('CommandOrControl+C', '') // => 'Every app needs ⌘C for itself. Choose other keys.'
+ */
+function refuseShortcut(accelerator: string, other: string): string | null {
+  if (accelerator === '') return null
+  if (accelerator === other)
+    return 'The other shortcut has these keys already. Choose other keys.'
+  return isCommonAppShortcut(accelerator)
+    ? `Every app needs ${formatAcceleratorForDisplay(accelerator, 'darwin')} for itself. Choose other keys.`
+    : null
 }
 
 /**
@@ -86,8 +102,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
   const hasMounted = useMounted()
   const [opacity, setOpacity] = useState<LiveEditorOpacity>(1.0)
   const [errors, setErrors] = useState<
-    Record<'opacity' | 'shortcuts' | 'config', string | null>
-  >({ opacity: null, shortcuts: null, config: null })
+    Record<'opacity' | 'shortcuts' | 'secondShortcut' | 'config', string | null>
+  >({ opacity: null, shortcuts: null, secondShortcut: null, config: null })
   const setError = (source: keyof typeof errors, text: string | null): void => {
     setErrors((current) => ({ ...current, [source]: text }))
   }
@@ -115,6 +131,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
         shortcutSavesInFlightRef.current -= 1
       }
     },
+    refuse: (accelerator) => refuseShortcut(accelerator, secondaryShortcut),
     onError: (text) => setError('shortcuts', text),
   })
   // Second, equally-live key for the same toggle. `setShortcutSecondary` is
@@ -136,7 +153,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
         shortcutSavesInFlightRef.current -= 1
       }
     },
-    onError: (text) => setError('shortcuts', text),
+    refuse: (accelerator) => refuseShortcut(accelerator, shortcut),
+    onError: (text) => setError('secondShortcut', text),
   })
 
   // Reload native values on mount and whenever this window regains focus (the
@@ -300,7 +318,6 @@ export const LiveEditorSettings = function LiveEditorSettings({
   const controls = {
     opacity: (
       <>
-        {errorFor('opacity')}
         <SliderRow
           id={opacityId}
           label="Window opacity"
@@ -314,15 +331,16 @@ export const LiveEditorSettings = function LiveEditorSettings({
           onChange={setOpacity}
           onCommit={(next) => void handleOpacityCommit(next)}
         />
+        {errorFor('opacity')}
       </>
     ),
     shortcuts: (
       <>
-        {errorFor('shortcuts')}
         <SettingRow
           id={shortcutId}
           label="Shortcut"
           description="Works in every app."
+          note={errorFor('shortcuts')}
         >
           <KeybindingCaptureInput
             id={shortcutId}
@@ -337,6 +355,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
             id={secondaryShortcutId}
             label="Second shortcut"
             description="Another key for the same window, if you want one."
+            note={errorFor('secondShortcut')}
           >
             <KeybindingCaptureInput
               id={secondaryShortcutId}

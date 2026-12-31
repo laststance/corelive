@@ -18,14 +18,8 @@ body,
   overflow: hidden;
 }
 
-/* Native repair controls keep their targets visible even at the minimum panel size. */
-.offline-action {
-  min-height: 44px;
-  min-width: 44px;
-  white-space: normal;
-}
 .offline-field {
-  min-height: 44px;
+  min-height: 36px;
   width: 100%;
   min-width: 0;
   border: 1px solid var(--control-border);

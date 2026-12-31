@@ -110,7 +110,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'application',
     description: 'Default Settings view with the Dock icon switch first',
-    readyText: 'Hide App Icon',
+    readyText: 'Hide app icon',
     account: {},
   },
   {
@@ -176,7 +176,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'signout-residual',
     description: 'Signed out, but some sign-in data could not be cleared',
-    readyText: "Some sign-in data couldn't be cleared",
+    readyText: 'Some sign-in data could not be cleared',
     account: ATTACHED,
     drive: ['^Sign out$', '^Sign out$'],
     signOut: {
@@ -197,7 +197,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'signin-unreachable',
     description: 'The sign-in page could not be reached',
-    readyText: "Couldn't reach the sign-in page",
+    readyText: 'Could not reach the sign-in page',
     account: { signIn: 'unreachable' },
   },
   {
@@ -286,7 +286,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'category-refusal',
     description: 'A category change the Dashboard refused, kept on this Mac',
-    readyText: "Couldn't apply a change. It was kept on this Mac.",
+    readyText: 'Could not apply a change. It was kept on this Mac.',
     account: { ...ATTACHED, needsALookCount: 1 },
     rows: [
       {

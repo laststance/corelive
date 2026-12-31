@@ -26,22 +26,54 @@ import {
   LIVE_EDITOR_TOAST_DURATION_MIN_MS,
   LIVE_EDITOR_TOAST_DURATION_STEP_MS,
 } from '@corelive/desktop-contract/live-editor-constants'
+import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
+import { Button } from '@corelive/live-editor/ui/button'
 import { Label } from '@corelive/live-editor/ui/label'
 import {
   RadioGroup,
   RadioGroupItem,
 } from '@corelive/live-editor/ui/radio-group'
 import { Switch } from '@corelive/live-editor/ui/switch'
-import { type ReactElement } from 'react'
+import { useMemo, useSyncExternalStore, type ReactElement } from 'react'
 
 import { SettingRow, SliderRow } from './SettingRow'
 import { useSettings } from './SettingsProvider'
+import {
+  contrastRatio,
+  parseHex,
+  READABLE_CONTRAST,
+  readPageColor,
+} from './textContrast'
 
 /** A 6-digit `#rrggbb` — the only shape a native `<input type="color">` accepts, so
  * a preset (theme `var()`) or a 3/8-digit hex can't seed the picker's swatch. */
 const SIX_DIGIT_HEX_PATTERN = /^#[0-9a-fA-F]{6}$/
 /** Picker swatch shown when the active color isn't a 6-digit hex (i.e. a preset is on). */
 const LIVE_EDITOR_CUSTOM_COLOR_FALLBACK = '#000000'
+
+/** The value of the radio button beside the color field; every other value is a color. */
+const CUSTOM_COLOR_CHOICE = 'custom'
+/** The first color of one's own: a gray that can be read on a light and on a dark page. */
+const CUSTOM_COLOR_START = '#757575'
+const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
+  UserSettingsStateSchema.parse({})
+/** What a new person has, for "Restore default text". */
+const DEFAULT_TEXT = {
+  liveEditorFontFamily,
+  liveEditorFontSize,
+  liveEditorTextColor,
+}
+
+const DARK_MAC = '(prefers-color-scheme: dark)'
+/** Tells when the Mac changes between light and dark.
+ * @example const stop = subscribeToMacMode(() => render())
+ */
+function subscribeToMacMode(onChange: () => void): () => void {
+  const media = window.matchMedia(DARK_MAC)
+  media.addEventListener('change', onChange)
+  return (): void => media.removeEventListener('change', onChange)
+}
+const isMacDark = (): boolean => window.matchMedia(DARK_MAC).matches
 
 /**
  * Writes a duration of the workspace, which is kept in milliseconds, in seconds.
@@ -59,7 +91,7 @@ function formatSeconds(milliseconds: number): string {
  * @example <EditorTextSettings />
  */
 export function EditorTextSettings(): ReactElement {
-  const { settings, updateSettings } = useSettings()
+  const { settings, theme, updateSettings } = useSettings()
   const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
     settings
   // The active color is "custom" when it matches none of the themed presets —
@@ -85,8 +117,27 @@ export function EditorTextSettings(): ReactElement {
 
   const handleLiveEditorTextColorPresetChange = (value: string): void => {
     // RadioGroup values ARE the preset cssValue strings, stored verbatim.
-    updateSettings({ liveEditorTextColor: value })
+    updateSettings({
+      liveEditorTextColor:
+        value === CUSTOM_COLOR_CHOICE ? CUSTOM_COLOR_START : value,
+    })
   }
+
+  // A preset follows the theme, so only a color of one's own can get too close to the page.
+  const isDarkMac = useSyncExternalStore(subscribeToMacMode, isMacDark)
+  const isHardToRead = useMemo(() => {
+    const color = parseHex(liveEditorTextColor)
+    const page = color && readPageColor()
+    return (
+      page !== null && contrastRatio(color ?? page, page) < READABLE_CONTRAST
+    )
+    // The theme and the mode of the Mac change the page behind the same color.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveEditorTextColor, theme, isDarkMac])
+  const isDefaultText =
+    liveEditorFontFamily === DEFAULT_TEXT.liveEditorFontFamily &&
+    liveEditorFontSize === DEFAULT_TEXT.liveEditorFontSize &&
+    liveEditorTextColor === DEFAULT_TEXT.liveEditorTextColor
 
   return (
     <>
@@ -136,7 +187,9 @@ export function EditorTextSettings(): ReactElement {
         <span className="settings-label">Text color</span>
         <RadioGroup
           aria-label="LiveEditor text color"
-          value={isCustomLiveEditorColor ? '' : liveEditorTextColor}
+          value={
+            isCustomLiveEditorColor ? CUSTOM_COLOR_CHOICE : liveEditorTextColor
+          }
           onValueChange={handleLiveEditorTextColorPresetChange}
           className="settings-options gap-2"
         >
@@ -161,30 +214,50 @@ export function EditorTextSettings(): ReactElement {
               </Label>
             </div>
           ))}
+          {/* Custom color — native picker; choosing one overrides the presets. */}
+          <div className="flex items-center gap-2">
+            <RadioGroupItem
+              id="live-editor-text-color-own"
+              value={CUSTOM_COLOR_CHOICE}
+            />
+            <Label
+              htmlFor="live-editor-text-color-own"
+              className="type-body leading-5"
+            >
+              Custom
+            </Label>
+            <input
+              id="live-editor-text-color-custom"
+              type="color"
+              aria-label="Custom LiveEditor text color"
+              title="Choose a color"
+              value={liveEditorCustomColorValue}
+              // Inline (not useCallback) — a fresh handler on an intrinsic
+              // element is free. The native picker emits a 6-digit hex; store it
+              // verbatim as the (custom) color.
+              onChange={(event) =>
+                updateSettings({ liveEditorTextColor: event.target.value })
+              }
+              className="pointer-coarse:size-11 size-8 shrink-0 cursor-pointer rounded border bg-transparent"
+            />
+          </div>
         </RadioGroup>
-        {/* Custom color — native picker; choosing one overrides the presets. */}
-        <div className="flex items-center gap-2">
-          <Label
-            htmlFor="live-editor-text-color-custom"
-            className="type-body leading-5"
-          >
-            Custom
-          </Label>
-          <input
-            id="live-editor-text-color-custom"
-            type="color"
-            aria-label="Custom LiveEditor text color"
-            value={liveEditorCustomColorValue}
-            // Inline (not useCallback) — a fresh handler on an intrinsic
-            // element is free. The native picker emits a 6-digit hex; store it
-            // verbatim as the (custom) color.
-            onChange={(event) =>
-              updateSettings({ liveEditorTextColor: event.target.value })
-            }
-            className="pointer-coarse:size-11 size-9 cursor-pointer rounded border bg-transparent"
-          />
-        </div>
+        {isHardToRead && (
+          <p role="status" className="type-small leading-5">
+            This color is hard to read on the page of the note. It stays the
+            same in light and dark mode; the other choices adapt.
+          </p>
+        )}
       </div>
+      {!isDefaultText && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => updateSettings(DEFAULT_TEXT)}
+        >
+          Restore default text
+        </Button>
+      )}
     </>
   )
 }

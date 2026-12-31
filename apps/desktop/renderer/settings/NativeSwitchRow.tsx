@@ -30,7 +30,7 @@ interface NativeSwitchRowProps {
  * start at login). Used three times by {@link ElectronSettingsPage}'s Application section.
  *
  * @example
- * <NativeSwitchRow id="start-at-login" label="Start at Login" description="…" defaultValue={false} load={read} save={write} />
+ * <NativeSwitchRow id="start-at-login" label="Start at login" description="…" defaultValue={false} load={read} save={write} />
  */
 export function NativeSwitchRow({
   id,

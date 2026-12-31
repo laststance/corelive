@@ -109,6 +109,8 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
   const accountHeadingRef = useRef<HTMLHeadingElement>(null)
   const [isDockIconHidden, setIsDockIconHidden] = useState(false)
   const [isInMenuBar, setIsInMenuBar] = useState(true)
+  const [sizeAnswer, setSizeAnswer] = useState<string | null>(null)
+  const [isFolderMissing, setIsFolderMissing] = useState(false)
 
   useCycleEffect(
     () =>
@@ -134,8 +136,21 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
   /** Resets the Settings popover to 640×560 via IPC. */
   const handleResetPopoverSize = (): void => {
     startResetSizeTransition(async () => {
-      await window.settingsAPI?.settings.resetPopoverSize()
+      const isReset = await window.settingsAPI?.settings
+        .resetPopoverSize()
+        .catch(() => false)
+      setSizeAnswer(
+        isReset === false
+          ? 'Could not change the size. Please try again.'
+          : 'This window has its default size.',
+      )
     })
+  }
+  const showExtensionFolder = async (): Promise<void> => {
+    const isShown = await window.settingsAPI?.settings
+      .showChromeExtensionFolder()
+      .catch(() => false)
+    setIsFolderMissing(isShown === false)
   }
 
   // The Spaces toggle only applies on macOS.
@@ -155,7 +170,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 <SettingsGroup title="Icons and start">
                   <NativeSwitchRow
                     id="hide-app-icon"
-                    label="Hide App Icon"
+                    label="Hide app icon"
                     description="Takes the icon out of the Dock."
                     defaultValue={false}
                     load={loadHideAppIcon}
@@ -164,7 +179,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   />
                   <NativeSwitchRow
                     id="show-in-menu-bar"
-                    label="Show in Menu Bar"
+                    label="Show in menu bar"
                     description="An icon at the top of the screen opens LiveEditor and Settings."
                     defaultValue
                     load={loadShowInMenuBar}
@@ -179,7 +194,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   )}
                   <NativeSwitchRow
                     id="start-at-login"
-                    label="Start at Login"
+                    label="Start at login"
                     description="Opens CoreLive when you log in to this Mac."
                     defaultValue={false}
                     load={loadStartAtLogin}
@@ -197,17 +212,25 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() =>
-                            void window.settingsAPI?.settings.showChromeExtensionFolder()
-                          }
+                          onClick={() => void showExtensionFolder()}
                         >
-                          Show Extension Folder
+                          Show extension folder
                         </Button>
                       </div>
+                      {isFolderMissing && (
+                        <p role="alert" className="text-xs text-destructive">
+                          Could not open the folder. Install CoreLive again from
+                          its download page.
+                        </p>
+                      )}
                     </Step>
                     <Step number={2}>
-                      In Chrome, open the page chrome://extensions, turn on
-                      Developer mode, and drop the folder there.
+                      In Chrome, open the page{' '}
+                      <span className="select-all font-medium">
+                        chrome://extensions
+                      </span>
+                      , turn on Developer mode, and drop the folder there. This
+                      window waits for you.
                     </Step>
                     <Step number={3}>
                       <NativeSwitchRow
@@ -225,7 +248,13 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   <SettingRow
                     id="settings-window-size"
                     label="Size"
-                    description="Drag an edge of the window to change it."
+                    description={
+                      sizeAnswer ? (
+                        <span role="status">{sizeAnswer}</span>
+                      ) : (
+                        'Drag an edge of the window to change it.'
+                      )
+                    }
                   >
                     <Button
                       id="settings-window-size"
@@ -280,9 +309,9 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   <LiveEditorStatusSetting />
                   <TodayEmberSetting />
                 </SettingsGroup>
-                <SettingsGroup title="Daily lines">
-                  <DailyLinesSetting />
-                </SettingsGroup>
+              </SettingsSection>
+              <SettingsSection label="Daily lines">
+                <DailyLinesSetting />
               </SettingsSection>
               <SettingsSection label="Appearance">
                 <ThemeSelector persistence={themePersistence} />

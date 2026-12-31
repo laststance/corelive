@@ -6,6 +6,7 @@ import {
   CircleUserRound,
   Download,
   Folder,
+  ListPlus,
   NotebookPen,
   Palette,
 } from 'lucide-react'
@@ -19,6 +20,7 @@ import {
 const sections = [
   { name: 'Application', icon: AppWindow },
   { name: 'LiveEditor', icon: NotebookPen },
+  { name: 'Daily lines', icon: ListPlus },
   { name: 'Appearance', icon: Palette },
   { name: 'Shortcuts & Sound', icon: BellRing },
   { name: 'Categories', icon: Folder },

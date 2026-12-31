@@ -32,9 +32,9 @@ function rowMessage(row: SyncDetailRow): string | null {
       return 'Changed back to match the Dashboard.'
     case 'digest-mismatch':
     case 'parked':
-      return "Couldn't apply a change. It was kept on this Mac."
+      return 'Could not apply a change. It was kept on this Mac.'
     case 'delete-blocked':
-      return `Couldn't remove "${row.categoryPath.split(' / ').pop()}" on the Dashboard.`
+      return `Could not remove "${row.categoryPath.split(' / ').pop()}" on the Dashboard.`
     case 'waiting-confirm':
       return 'Waiting for the Dashboard to confirm a change'
     default:
@@ -64,7 +64,7 @@ function actionLabel(row: SyncDetailRow, action: SyncDetailAction): string {
  *
  * A hairline-separated list item, not a card: the category's full path, the field, "On this
  * Mac" and "On the Dashboard" values, then the row's actions. While an action runs the row shows
- * "Applying…" with its actions disabled; a failure shows "Couldn't apply. Try again." inline;
+ * "Applying…" with its actions disabled; a failure shows "Could not apply. Try again." inline;
  * Choose another name opens an inline form whose refusals show the DA8 copy and keep the typed
  * value. On success the page refetches and the row moves to History as "Resolved".
  * Rendered by {@link SyncDetailsPage}.
@@ -164,7 +164,7 @@ export function SyncDetailRowItem({ row, onAction }: SyncDetailRowItemProps) {
       )}
       {status === 'failed' && (
         <p role="alert" className="type-small text-destructive">
-          Couldn&apos;t apply. Try again.
+          Could not apply. Try again.
         </p>
       )}
       {renaming ? (

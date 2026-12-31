@@ -128,6 +128,46 @@ describe('LiveEditorAppearance — editor presentation', () => {
     )
   })
 
+  // Value: protects=seeing which color is chosen; fails_when=no choice is marked while a color of one's own is on; no_claim=the color picker of macOS.
+  test('"Custom" is the marked choice for a color of one\'s own, and starts with a gray', async () => {
+    // Arrange
+    const { saved, user } = await renderLiveEditorAppearance()
+
+    // Act
+    await user.click(screen.getByRole('radio', { name: 'Custom' }))
+
+    // Assert
+    await waitFor(() => expect(saved().liveEditorTextColor).toBe('#757575'))
+    expect(screen.getByRole('radio', { name: 'Custom' })).toBeChecked()
+  })
+
+  // Value: protects=a way back after trying things; fails_when=one of the three stays changed, or the button is there with nothing to restore; no_claim=none beyond protects.
+  test('"Restore default text" brings back font, size and color, and then goes away', async () => {
+    // Arrange
+    const { saved, user } = await renderLiveEditorAppearance({
+      liveEditorFontFamily: 'serif',
+      liveEditorFontSize: 22,
+      liveEditorTextColor: '#123456',
+    })
+
+    // Act
+    await user.click(
+      screen.getByRole('button', { name: 'Restore default text' }),
+    )
+
+    // Assert
+    await waitFor(() =>
+      expect(saved()).toMatchObject({
+        liveEditorFontFamily: 'sans',
+        liveEditorFontSize: 16,
+        liveEditorTextColor: 'var(--foreground)',
+      }),
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Restore default text' }),
+    ).toBeNull()
+  })
+
   test('keeps finished LiveEditor lines in place by default — clear-on-complete starts off', async () => {
     // Arrange / Act — a fresh install keeps the on-concept behavior.
     await renderLiveEditorAppearance()

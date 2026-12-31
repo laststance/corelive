@@ -1419,7 +1419,12 @@ function setupIPCHandlers(): void {
   typedHandle('settings:setChromeExtension', async (_event, enabled) =>
     chromeExtension.set(enabled),
   )
-  typedHandle('settings:showChromeExtensionFolder', chromeExtension.showFolder)
+  typedHandle('settings:showChromeExtensionFolder', () => {
+    const isShown = chromeExtension.showFolder()
+    // The next steps are in Chrome, and Settings has the words for them.
+    if (isShown) windowManager?.keepSettingsOpen()
+    return isShown
+  })
 
   // OAuth IPC handlers for browser-based OAuth flows
   // OAuth IPC handlers (Zod-validated)

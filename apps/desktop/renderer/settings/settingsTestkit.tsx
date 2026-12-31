@@ -65,7 +65,7 @@ export interface FakeSettingsOptions {
   account?: Partial<AccountStatus>
   /** The Sync details payload main would return. */
   syncDetails?: OfflineSyncDetails
-  /** What main's login-item query reports for Start at Login. */
+  /** What main's login-item query reports for Start at login. */
   openAtLogin?: boolean
 }
 

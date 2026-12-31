@@ -38,11 +38,11 @@ const SHORTCUT_OPEN_SOUND_CURRENT_CUE_DESCRIPTION_ID =
   'shortcut-opening-sound-current-cue-description'
 /** Quiet recovery copy keeps failed IPC work visible without implying it succeeded. */
 const SHORTCUT_OPEN_SOUND_LOAD_ERROR =
-  'Couldn’t load the saved shortcut sound choice.'
+  'Could not load the saved shortcut sound choice.'
 const SHORTCUT_OPEN_SOUND_SAVE_ERROR =
-  'Couldn’t save the shortcut sound choice. Try again.'
+  'Could not save the shortcut sound choice. Try again.'
 const SHORTCUT_OPEN_SOUND_PREVIEW_ERROR =
-  'Couldn’t preview the shortcut sound. Try again.'
+  'Could not preview the shortcut sound. Try again.'
 /** Visible picker copy for the default rotating palette. */
 const SHORTCUT_OPEN_SOUND_SHUFFLE_LABEL = 'Shuffle all'
 const SHORTCUT_OPEN_SOUND_SHUFFLE_DESCRIPTION =
@@ -342,8 +342,11 @@ export const ShortcutOpeningSoundSetting =
     const isAvailable =
       typeof configAPI?.get === 'function' &&
       typeof configAPI.set === 'function'
-    const selectionDescription =
-      settingState.selection === DEFAULT_SHORTCUT_OPEN_SOUND_SELECTION
+    const isPickerOff =
+      !settingState.isReady || settingState.isSaving || !settingState.isEnabled
+    const selectionDescription = !settingState.isEnabled
+      ? 'Turn on “Sound when LiveEditor opens” to choose one.'
+      : settingState.selection === DEFAULT_SHORTCUT_OPEN_SOUND_SELECTION
         ? SHORTCUT_OPEN_SOUND_SHUFFLE_DESCRIPTION
         : SHORTCUT_OPEN_SOUND_CUE_DESCRIPTION
 
@@ -377,7 +380,7 @@ export const ShortcutOpeningSoundSetting =
             <Select
               value={settingState.selection}
               onValueChange={handleShortcutOpeningSoundSelectionChange}
-              disabled={!settingState.isReady || settingState.isSaving}
+              disabled={isPickerOff}
             >
               <SelectTrigger
                 id={SHORTCUT_OPEN_SOUND_SELECT_ID}
@@ -403,7 +406,7 @@ export const ShortcutOpeningSoundSetting =
               type="button"
               variant="outline"
               aria-label="Preview sound"
-              disabled={!settingState.isReady || settingState.isSaving}
+              disabled={isPickerOff}
               onClick={() => {
                 void handlePreviewSoundClick()
               }}

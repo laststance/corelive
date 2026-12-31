@@ -126,6 +126,7 @@ function mountEditor(
     previewRecovery: async () => ({
       workspace: snapshot.workspace,
       savedAt: 0,
+      notes: [],
     }),
     recover: async () => false,
     subscribe: () => () => undefined,

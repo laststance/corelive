@@ -329,7 +329,7 @@ export function SharedCategoryPicker({
                       onSelect={() => openAction('create')}
                     >
                       <Plus className="size-4" />
-                      Create category…
+                      New category…
                     </CommandItem>
                   )}
                   {onCategoryCommand && (

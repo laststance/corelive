@@ -1,0 +1,100 @@
+import type {
+  LocalCategory,
+  OfflineCompletion,
+} from '@corelive/desktop-contract/offline-workspace-v2'
+import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
+import { Button } from '@corelive/live-editor/ui/button'
+
+/** The words of the row come first; its buttons turn to ink when they are wanted. */
+const ROW_ACTION_CLASS =
+  'text-xs font-normal text-muted-foreground hover:text-foreground focus-visible:text-foreground'
+
+/**
+ * One finished line: its words, then its time and category, with what can be done about it.
+ *
+ * {@link NativeDetails} and {@link YourYear} list lines with it, so a line looks the same and can
+ * be taken back in both. "Change category" needs another category to change to. A line whose words
+ * are on CoreLive Dashboard only has no buttons, because there is nothing to put back in the note.
+ * @param clock - From `lineClock`, one for the whole list.
+ * @param busy - A command is running, so a second one has to wait.
+ * @example <FinishedLineRow line={line} clock={clock} categories={categories} busy={false} onUndo={undo} onMove={move} />
+ */
+export function FinishedLineRow<
+  Line extends Pick<OfflineCompletion, 'id' | 'completedAt'> & {
+    title: string | null
+    categoryId: string | null
+  },
+>({
+  line,
+  clock,
+  categories,
+  busy,
+  onUndo,
+  onMove,
+}: {
+  line: Line
+  clock: Intl.DateTimeFormat
+  categories: LocalCategory[]
+  busy: boolean
+  onUndo: (line: Line) => Promise<void>
+  onMove: (line: Line) => void
+}) {
+  const textId = `line-${line.id}`
+  const category = categories.find(({ id }) => id === line.categoryId)
+  const canMove =
+    categories.filter(({ removed, historical }) => !removed && !historical)
+      .length > 1
+  return (
+    <li className="border-t border-border pb-1 pt-2.5 first:border-t-0">
+      <p
+        id={textId}
+        className="wrap-anywhere data-missing:text-muted-foreground whitespace-pre-wrap leading-5"
+        data-missing={line.title === null || undefined}
+      >
+        {line.title ?? 'The text of this line is on CoreLive Dashboard.'}
+      </p>
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3">
+        <p className="wrap-anywhere text-xs text-muted-foreground">
+          <time
+            dateTime={new Date(line.completedAt).toISOString()}
+            className="font-mono tabular-nums"
+          >
+            {clock.format(line.completedAt)}
+          </time>
+          {category && (
+            <>
+              {' · '}
+              <span>{getCategoryPath(category, categories)}</span>
+            </>
+          )}
+        </p>
+        {line.title !== null && (
+          <div className="-mr-2.5 ml-auto flex">
+            <Button
+              variant="ghost"
+              size="sm"
+              className={ROW_ACTION_CLASS}
+              aria-describedby={textId}
+              disabled={busy}
+              onClick={() => void onUndo(line)}
+            >
+              Undo
+            </Button>
+            {canMove && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={ROW_ACTION_CLASS}
+                aria-describedby={textId}
+                disabled={busy}
+                onClick={() => onMove(line)}
+              >
+                Change category
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}

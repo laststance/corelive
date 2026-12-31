@@ -29,6 +29,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
   ).toEqual([
     'Application',
     'LiveEditor',
+    'Daily lines',
     'Appearance',
     'Shortcuts & Sound',
     'Categories',
@@ -38,7 +39,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
   const application = screen.getByRole('region', { name: 'Application' })
   expect(application).toBeVisible()
   expect(within(application).getAllByRole('switch')[0]).toHaveAccessibleName(
-    'Hide App Icon',
+    'Hide app icon',
   )
   expect(screen.getAllByRole('region')).toEqual([application])
 })
@@ -74,23 +75,23 @@ test('shows the three native switches at the values main reports', async () => {
   const application = screen.getByRole('region', { name: 'Application' })
   await waitFor(() =>
     expect(
-      within(application).getByRole('switch', { name: 'Start at Login' }),
+      within(application).getByRole('switch', { name: 'Start at login' }),
     ).toBeChecked(),
   )
   expect(
-    within(application).getByRole('switch', { name: 'Hide App Icon' }),
+    within(application).getByRole('switch', { name: 'Hide app icon' }),
   ).not.toBeChecked()
   expect(
-    within(application).getByRole('switch', { name: 'Show in Menu Bar' }),
+    within(application).getByRole('switch', { name: 'Show in menu bar' }),
   ).toBeChecked()
 })
 
-test('keeps Start at Login at its previous value when main refuses the change', async () => {
+test('keeps Start at login at its previous value when main refuses the change', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   fake.api.settings.setStartAtLogin.mockResolvedValue(false)
-  const toggle = screen.getByRole('switch', { name: 'Start at Login' })
+  const toggle = screen.getByRole('switch', { name: 'Start at login' })
 
   // Act
   await user.click(toggle)
@@ -110,7 +111,7 @@ test('a switch that main cannot change says so, and the next press takes the mes
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   fake.api.settings.setHideAppIcon.mockRejectedValueOnce(new Error('EACCES'))
-  const toggle = screen.getByRole('switch', { name: 'Hide App Icon' })
+  const toggle = screen.getByRole('switch', { name: 'Hide app icon' })
   await user.click(toggle)
   expect(await screen.findByRole('alert')).toBeVisible()
 
@@ -132,7 +133,7 @@ test('a second press waits until the first one is saved', async () => {
     answer = resolve
   })
   fake.api.settings.setHideAppIcon.mockReturnValueOnce(promise)
-  const toggle = screen.getByRole('switch', { name: 'Hide App Icon' })
+  const toggle = screen.getByRole('switch', { name: 'Hide app icon' })
   await user.click(toggle)
 
   // Act
@@ -144,20 +145,20 @@ test('a second press waits until the first one is saved', async () => {
   expect(fake.api.settings.setHideAppIcon).toHaveBeenCalledExactlyOnceWith(true)
 })
 
-test('persists Show in Menu Bar through main so it survives a restart', async () => {
+test('persists Show in menu bar through main so it survives a restart', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
 
   // Act
-  await user.click(screen.getByRole('switch', { name: 'Show in Menu Bar' }))
+  await user.click(screen.getByRole('switch', { name: 'Show in menu bar' }))
 
   // Assert
   await waitFor(() =>
     expect(fake.api.settings.setShowInMenuBar).toHaveBeenCalledWith(false),
   )
   expect(
-    screen.getByRole('switch', { name: 'Show in Menu Bar' }),
+    screen.getByRole('switch', { name: 'Show in menu bar' }),
   ).not.toBeChecked()
 })
 
@@ -277,18 +278,18 @@ test('keeps the Dock switch value when returning from another section', async ()
   })
 
   // Act
-  await user.click(screen.getByRole('switch', { name: 'Hide App Icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
   await user.selectOptions(menu, 'Categories')
 
   // Assert
   expect(screen.getByRole('region', { name: 'Categories' })).toBeVisible()
-  expect(screen.queryByRole('switch', { name: 'Hide App Icon' })).toBeNull()
+  expect(screen.queryByRole('switch', { name: 'Hide app icon' })).toBeNull()
 
   // Act
   await user.selectOptions(menu, 'Application')
 
   // Assert
-  expect(screen.getByRole('switch', { name: 'Hide App Icon' })).toBeChecked()
+  expect(screen.getByRole('switch', { name: 'Hide app icon' })).toBeChecked()
 })
 
 test('acknowledges the first upload notice only after Account is opened', async () => {
@@ -358,7 +359,7 @@ test('reopens on Account after dismissing Sync details and preserves the Dock pr
   const menu = screen.getByRole('combobox', {
     name: 'Current settings section',
   })
-  await user.click(screen.getByRole('switch', { name: 'Hide App Icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
   await user.selectOptions(menu, 'Account')
   await user.click(
     screen.getByRole('button', { name: '2 changes need a look' }),
@@ -374,7 +375,7 @@ test('reopens on Account after dismissing Sync details and preserves the Dock pr
   expect(menu).toBeVisible()
   expect(menu).toHaveValue('Account')
   await user.selectOptions(menu, 'Application')
-  expect(screen.getByRole('switch', { name: 'Hide App Icon' })).toBeChecked()
+  expect(screen.getByRole('switch', { name: 'Hide app icon' })).toBeChecked()
 })
 
 // Value: protects=going on where you were, because Settings hides at every click into another window;
@@ -501,7 +502,7 @@ test('the Chrome extension switch follows what main saved, and its button shows 
   // Act
   await user.click(toggle)
   await user.click(
-    screen.getByRole('button', { name: 'Show Extension Folder' }),
+    screen.getByRole('button', { name: 'Show extension folder' }),
   )
 
   // Assert
@@ -538,11 +539,11 @@ test('without an icon in the Dock and the menu bar, Settings says how to open Co
   await renderWithSettings(<ElectronSettingsPage />)
   const words =
     'CoreLive has no icon on the screen now. Use its shortcut, or open CoreLive from the Applications folder.'
-  await user.click(screen.getByRole('switch', { name: 'Hide App Icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
   expect(screen.queryByText(words)).toBeNull()
 
   // Act
-  await user.click(screen.getByRole('switch', { name: 'Show in Menu Bar' }))
+  await user.click(screen.getByRole('switch', { name: 'Show in menu bar' }))
 
   // Assert
   expect(await screen.findByText(words)).toBeVisible()
@@ -594,4 +595,22 @@ test('Sync details takes the focus, and Escape goes back to Account', async () =
   // Assert
   expect(screen.getByRole('region', { name: 'Account' })).toBeVisible()
   expect(screen.queryByRole('heading', { name: 'Sync details' })).toBeNull()
+})
+
+// Value: protects=knowing that step 1 for Chrome did not work; fails_when=the button stays silent; no_claim=why the folder is missing.
+test('"Show extension folder" says so when the folder does not open', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  fake.api.settings.showChromeExtensionFolder.mockResolvedValueOnce(false)
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Show extension folder' }),
+  )
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Could not open the folder. Install CoreLive again from its download page.',
+  )
 })

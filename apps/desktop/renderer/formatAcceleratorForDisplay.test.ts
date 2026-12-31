@@ -19,7 +19,7 @@ describe('formatAcceleratorForDisplay', () => {
     const display = formatAcceleratorForDisplay('Alt+Space', 'darwin')
 
     // Assert
-    expect(display).toBe('⌥Space')
+    expect(display).toBe('⌥ space')
   })
 
   test('orders modifiers Shift-before-Command per Apple HIG', () => {

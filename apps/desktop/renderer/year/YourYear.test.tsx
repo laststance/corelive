@@ -703,7 +703,7 @@ test('LiveEditor that is asked for again with the year open comes back with the 
   // Assert
   const note = screen.getByRole('textbox', { name: 'Write one thing' })
   expect(note).toHaveFocus()
-  expect(note).toHaveValue('!Draft')
+  expect(note).toHaveValue('Draft!')
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
 })
 
@@ -890,7 +890,7 @@ test('the menu leaves an open category form and its text alone', async () => {
   const { chooseYourYear } = mountEditor({})
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   await user.click(await screen.findByRole('combobox', { name: /category/i }))
-  await user.click(await screen.findByRole('option', { name: /create/i }))
+  await user.click(await screen.findByRole('option', { name: /new category/i }))
   await user.type(await screen.findByRole('textbox', { name: /name/i }), 'Gard')
 
   // Act
@@ -925,5 +925,32 @@ test('from a note where ⌘ Enter finishes nothing, "Write a line" leads to a ca
   expect(host.command).toHaveBeenCalledWith(
     1,
     expect.objectContaining({ type: 'select', categoryId: INVOICES }),
+  )
+})
+
+// Value: protects=correcting an older line from the day it stands on; fails_when=only Details can take a line back, page by page; no_claim=the undo itself, which the storage worker covers.
+test('a line of any day can be taken back from Your year', async () => {
+  // Arrange
+  const { host } = mountEditor({
+    '2026-12-24': [finished(7, 'Wrapped the presents', '2026-12-24T03:00:00Z')],
+  })
+  const user = await openYear()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'December 24, 2026, 1 finished line',
+    }),
+  )
+  const line = (await screen.findByText('Wrapped the presents')).closest('li')
+
+  // Act
+  await user.click(within(line!).getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(host.command).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({
+      type: 'undo',
+      completionId: finished(7, '', '2026-12-24T03:00:00Z').id,
+    }),
   )
 })

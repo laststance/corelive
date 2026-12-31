@@ -5,7 +5,7 @@
  * theme id decides which palette is active, exactly as in the app.
  */
 import { ThemeSelector } from '@corelive/live-editor/ui/ThemeSelector'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, test } from 'vitest'
 
 import { useNextThemesPersistence } from '@/hooks/useThemeAxis'
@@ -72,4 +72,22 @@ describe('ThemeSelector', () => {
       expect(screen.queryByTestId('theme-mode-system')).not.toBeInTheDocument()
     },
   )
+
+  // Value: protects=following the light or dark mode of the device; fails_when=trying another palette turns it off for good; no_claim=a choice made before the page was opened.
+  test('going back to Default after trying a palette follows the device again', async () => {
+    // Arrange
+    await renderWithStoredTheme('system')
+
+    // Act
+    fireEvent.click(screen.getByRole('radio', { name: 'Harbor' }))
+    await waitFor(() =>
+      expect(window.localStorage.getItem(STORAGE_KEY)).toMatch(/^harbor-/),
+    )
+    fireEvent.click(screen.getByRole('radio', { name: 'Default' }))
+
+    // Assert
+    await waitFor(() =>
+      expect(window.localStorage.getItem(STORAGE_KEY)).toBe('system'),
+    )
+  })
 })

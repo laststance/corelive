@@ -547,7 +547,7 @@ test('a residual sign-in cookie shows the cleanup note instead of plain success,
   // Assert: residual copy, never the plain success line
   expect(
     await screen.findByText(
-      "Signed out. Some sign-in data couldn't be cleared from this Mac.",
+      'Signed out. Some sign-in data could not be cleared from this Mac.',
     ),
   ).toBeVisible()
   expect(
@@ -584,7 +584,9 @@ test('a failed disk flush keeps the account signed in and says the writing was n
 
   // Assert
   expect(
-    await screen.findByText('Not saved — retry or copy your writing'),
+    await screen.findByText(
+      'You are still signed in, because LiveEditor could not save your writing. Try again, or copy it in LiveEditor first.',
+    ),
   ).toBeVisible()
   expect(screen.getByRole('button', { name: 'Open Dashboard' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
@@ -659,7 +661,7 @@ test('a sign-in that re-attaches the Mac after a residual sign-out removes the c
   )
   expect(
     screen.queryByText(
-      "Signed out. Some sign-in data couldn't be cleared from this Mac.",
+      'Signed out. Some sign-in data could not be cleared from this Mac.',
     ),
   ).toBeNull()
   expect(screen.queryByRole('button', { name: 'Clear again' })).toBeNull()
@@ -703,7 +705,7 @@ test('a cleanup note retired by a re-attach does not come back when the session 
   expect(screen.queryByRole('button', { name: 'Clear again' })).toBeNull()
   expect(
     screen.queryByText(
-      "Signed out. Some sign-in data couldn't be cleared from this Mac.",
+      'Signed out. Some sign-in data could not be cleared from this Mac.',
     ),
   ).toBeNull()
 })
@@ -831,7 +833,7 @@ test('an unreachable sign-in page says so and offers Try again as the only prima
   // Assert
   expect(
     screen.getByText(
-      "Couldn't reach the sign-in page. Your writing is saved on this Mac.",
+      'Could not reach the sign-in page. Your writing is saved on this Mac.',
     ),
   ).toBeVisible()
   expect(primaryButtons()).toEqual(['Try again'])

@@ -1,8 +1,5 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
-import type {
-  OfflineCompletion,
-  OfflineEditorSnapshot,
-} from '@corelive/desktop-contract/offline-workspace-v2'
+import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import {
@@ -22,7 +19,7 @@ import type {
   DurableEditorStore,
   DurableEditorSnapshot,
 } from './editor/DurableEditorStore'
-import { useEditorInput } from './editor/editorInput'
+import { getKeepLineIntent, useEditorInput } from './editor/editorInput'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
@@ -42,6 +39,8 @@ import { NativeStateScene } from './NativeStateScene'
 import { YourYear } from './year/YourYear'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
+/** How long the answer to a key that had nothing to do stays. */
+const KEY_ANSWER_MS = 3000
 /** An open dialog, menu or form over the editor. */
 const POPUP = '[role=dialog], [data-slot=popover-content]'
 
@@ -228,15 +227,32 @@ function PreparedEditor({
     onChange: (text, range) => store.edit(text, range),
     onKeep: (field) => {
       if (state.exitPending) return
-      // The result of an earlier Undo beside the new line would read as one result.
-      setFeedback(null)
+      const intent = getKeepLineIntent(field.value, field.selectionStart)
+      const isFinished =
+        intent?.kind === 'checked' && !settings.liveEditorClearOnComplete
+      // A key that does nothing without a word looks broken. The result of an earlier Undo goes away either way.
+      setFeedback(
+        intent && !isFinished
+          ? null
+          : {
+              text: isFinished
+                ? 'This line is finished already.'
+                : 'Write a line first.',
+              expiresAt: Date.now() + KEY_ANSWER_MS,
+            },
+      )
       void store.completeAt(field.selectionStart)
     },
     onUndoFinish: () => {
-      const completion = store.lastFinishedLine()
+      const completion = store.takeLastFinish()
       if (!completion) return false
       void undo(completion)
       return true
+    },
+    onRedoFinish: () => {
+      const isRedone = store.finishAgain()
+      if (isRedone) setFeedback(null)
+      return isRedone
     },
     onSelection: (selection) => store.setSelection(selection),
     onComposition: (composing) => store.setComposing(composing),
@@ -248,6 +264,12 @@ function PreparedEditor({
     const selection = store.getSelection()
     field.setSelectionRange(selection.start, selection.end, selection.direction)
   }, [store, state.selectionRevision])
+  useLayoutEffect(() => {
+    const field = textarea.current
+    // The caret of a list of lines stands at its end, so the end has to be in sight when the note opens.
+    if (field && field.selectionStart === field.value.length)
+      field.scrollTop = field.scrollHeight
+  }, [workspace.selectedCategoryId])
   useEffect(() => {
     if (!state.notice) return
     const timer = setTimeout(
@@ -273,7 +295,7 @@ function PreparedEditor({
     [store, onView],
   )
 
-  const undo = async (completion: OfflineCompletion): Promise<void> => {
+  const undo = async (completion: { id: string }): Promise<void> => {
     const pressedButton = document.activeElement
     const noteId = await store.undo(completion.id)
     if (noteId === null) {
@@ -345,6 +367,7 @@ function PreparedEditor({
     hasStatusLine: settings.liveEditorShowStatusBar,
     isNotesOnly,
     shortcut: windowSettings.shortcut,
+    onFinishLine: input.handleKeepLineClick,
     detailsButton,
     onDetails: (): void =>
       view === 'details' ? closeDetails() : onView('details'),
@@ -393,6 +416,7 @@ function PreparedEditor({
         <WindowOptions
           windowSettings={windowSettings}
           error={feedback?.isProblem ? feedback.text : null}
+          shortcut={windowSettings.shortcut}
           onOpenSettings={() =>
             void run(async () => store.host.openSettings(), {
               failure: 'Could not open Settings. Please try again.',
@@ -436,6 +460,9 @@ function PreparedEditor({
           <YourYear
             store={store}
             main={main}
+            busy={state.busy}
+            onUndo={undo}
+            onFeedback={(text) => setFeedback({ text })}
             onClose={() => toggleYear(isYearFromButton.current)}
             onWrite={writeLine}
             error={state.error}

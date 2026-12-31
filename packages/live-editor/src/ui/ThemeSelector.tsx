@@ -2,7 +2,7 @@
 
 import { Check, Monitor, Moon, Sun } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 
 import { cn } from '../cn'
 import { getThemePreview } from '../themes/preview'
@@ -51,13 +51,31 @@ export const ThemeSelector = function ThemeSelector({
   const {
     family,
     mode,
+    isSystem,
     resolvedMode,
     availableModes,
     families,
     selectMode,
+    setMode,
     selectFamily,
     mounted,
   } = deriveThemeAxis(persistence)
+
+  // Trying a palette must not cost the choice to follow the Mac: going back to Default restores it.
+  const wasSystem = useRef(false)
+  const chooseMode = (value: string): void => {
+    wasSystem.current = false
+    selectMode(value)
+  }
+  const chooseFamily = (value: string): void => {
+    if (value === 'default' && wasSystem.current) {
+      wasSystem.current = false
+      setMode('system')
+      return
+    }
+    wasSystem.current ||= isSystem
+    selectFamily(value)
+  }
 
   // System only exists for Default, so every other palette gets the helper line.
   const showSystemHint = family !== 'default'
@@ -84,7 +102,7 @@ export const ThemeSelector = function ThemeSelector({
             <ToggleGroup
               type="single"
               value={mode}
-              onValueChange={selectMode}
+              onValueChange={chooseMode}
               className="min-h-11 w-full"
               aria-label="Theme mode"
               aria-describedby={showSystemHint ? systemHintId : undefined}
@@ -120,7 +138,7 @@ export const ThemeSelector = function ThemeSelector({
             <Label className="settings-label">Palette</Label>
             <RadioGroup
               value={family}
-              onValueChange={selectFamily}
+              onValueChange={chooseFamily}
               aria-label="Theme palette"
               className="settings-theme-grid auto-rows-fr gap-3"
             >

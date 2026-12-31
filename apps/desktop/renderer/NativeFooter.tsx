@@ -13,6 +13,7 @@ import type {
   DurableEditorStore,
 } from './editor/DurableEditorStore'
 import { finishKeys } from './editor/isApplePlatform'
+import { splitFinishedLine } from './editor/liveEditorUtils'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 
 export type ActionFeedback = {
@@ -45,6 +46,8 @@ type FooterProps = {
   isNotesOnly: boolean
   /** The accelerator that brings LiveEditor back, or an empty string. */
   shortcut: string
+  /** Finishes the line with the caret, like Command+Enter. */
+  onFinishLine: () => void
   detailsButton: RefObject<HTMLButtonElement | null>
   onDetails: () => void
   yearButton: RefObject<HTMLButtonElement | null>
@@ -52,7 +55,7 @@ type FooterProps = {
   feedback: ActionFeedback | null
   onDismiss: () => void
   onSelect: (id: string) => Promise<void>
-  onUndo: (completion: OfflineCompletion) => Promise<void>
+  onUndo: (completion: { id: string }) => Promise<void>
   run: (
     operation: () => Promise<unknown>,
     outcome?: ActionOutcome,
@@ -174,36 +177,65 @@ function describeStatus(props: FooterProps): {
       main.sync.state === 'sign-in-to-sync' ? (
         view !== 'details' && <SignInButton {...props} />
       ) : (
-        <KeyHint {...props} />
+        <NextStep {...props} />
       ),
   }
 }
 
-/** Names the one key that a new person needs next, until they have used it.
- *
- * The words in the empty note go away with the first letter, which is when Command+Enter is needed.
- * After the first finished line it says how to get this window back, because the window has no icon
- * of its own. From the second line on it is empty.
- * @example <KeyHint {...props} />
+/** Finds a line that Command+Enter could still finish.
+ * @example hasOpenLine('- [x] Done\nCall the dentist') // => true
  */
-function KeyHint({ state, main, view, isNotesOnly, shortcut }: FooterProps) {
+function hasOpenLine(text: string): boolean {
+  return text
+    .split('\n')
+    .some((row) => row.trim() !== '' && splitFinishedLine(row) === null)
+}
+
+/** Offers what comes next in the note: to finish a line, by pointer or with the key it names.
+ *
+ * When nothing is open and only a few lines were ever finished, it says how to get this window back,
+ * because the window has no icon of its own.
+ * @example <NextStep {...props} />
+ */
+function NextStep({
+  state,
+  main,
+  view,
+  isNotesOnly,
+  shortcut,
+  onFinishLine,
+}: FooterProps) {
   const { eligibleUndoCount, today } = main.workspace
   const finished = Math.max(eligibleUndoCount, today.total)
-  if (view !== 'note' || isNotesOnly || finished > 1) return null
-  const [key, effect] =
-    finished === 1
-      ? [
-          formatAcceleratorForDisplay(shortcut, 'darwin'),
-          'shows and hides this window',
-        ]
-      : state.text.trim() !== ''
-        ? [finishKeys(), 'finishes the line']
-        : ['', '']
-  if (!key) return null
+  if (view !== 'note' || isNotesOnly) return null
+  if (hasOpenLine(state.text))
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="shrink-0 text-xs"
+        disabled={state.exitPending}
+        onClick={onFinishLine}
+      >
+        Finish line
+        <kbd
+          className={cn(
+            'font-sans font-normal text-muted-foreground',
+            // Once the key was used, a narrow window needs the room for the words at the left.
+            finished > 0 && 'max-[400px]:hidden',
+          )}
+        >
+          {finishKeys()}
+        </kbd>
+      </Button>
+    )
+  if (finished === 0 || finished > 3 || !shortcut) return null
   return (
     <p className="min-w-0 pr-3 text-right leading-4 text-muted-foreground">
-      <kbd className="font-sans font-medium text-foreground">{key}</kbd>{' '}
-      {effect}
+      <kbd className="font-sans font-medium text-foreground">
+        {formatAcceleratorForDisplay(shortcut, 'darwin')}
+      </kbd>{' '}
+      shows and hides this window
     </p>
   )
 }
@@ -293,7 +325,7 @@ export function NativeHeaderActions(props: FooterProps) {
         aria-expanded={view === 'details'}
         aria-controls="completion-details"
         aria-label={attention ? `${attention} Open details` : 'Details'}
-        title={attention}
+        title={attention ?? 'Finished lines, Undo and export'}
         onClick={onDetails}
       >
         {attention && (
@@ -445,6 +477,8 @@ function saveCopy(
   const file = workspace.categories.find(
     (category) => category.id === workspace.selectedCategoryId,
   )?.file
+  // Nothing was written yet, so nothing is saved; a new person can know where it will be.
+  if (!file && state.text === '') return 'Your writing stays on this Mac'
   if (!file) return 'Saved on this Mac'
   const name = file.path.split('/').at(-1)
   return workspace.draft.revision === file.savedRevision

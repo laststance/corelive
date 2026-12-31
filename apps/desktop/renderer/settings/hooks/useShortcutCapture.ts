@@ -30,6 +30,8 @@ interface UseShortcutCaptureOptions {
    * substituted), or `undefined` when no desktop bridge is present.
    */
   persist: (accelerator: string) => Promise<boolean | undefined>
+  /** Says why these keys must not become the shortcut, before anything is saved; null when they may. */
+  refuse?: (accelerator: string) => string | null
   /** Surface (or clear, with `null`) an error in the consumer's own error slot. */
   onError: (message: string | null) => void
 }
@@ -64,6 +66,7 @@ interface UseShortcutCapture {
  */
 export function useShortcutCapture({
   persist,
+  refuse,
   onError,
 }: UseShortcutCaptureOptions): UseShortcutCapture {
   const [shortcut, setShortcut] = useState('')
@@ -79,8 +82,10 @@ export function useShortcutCapture({
   const capture = async (accelerator: string): Promise<void> => {
     // The capture box commits on key-press (no blur), so the optimistic update +
     // registration + rollback all run here.
+    const refusal = refuse?.(accelerator) ?? null
+    onError(refusal)
+    if (refusal !== null) return
     setShortcut(accelerator)
-    onError(null)
     try {
       const ok = await persist(accelerator)
       if (ok === undefined) {

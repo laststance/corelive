@@ -170,6 +170,8 @@ export class WindowManager {
    * Prevents the blur→hide handler from closing the window mid-resize.
    */
   private settingsWindowIsResizing: boolean
+  /** The writer follows steps in another app, see {@link keepSettingsOpen}. */
+  private settingsStaysOpen = false
 
   /**
    * Creates a new WindowManager instance.
@@ -1550,10 +1552,14 @@ export class WindowManager {
     // Auto-hide on blur (popover behavior). Skip while the user is dragging a
     // resize handle — the window losing focus mid-resize should not close it.
     this.settingsWindow.on('blur', () => {
-      if (this.settingsWindowIsResizing) return
+      if (this.settingsWindowIsResizing || this.settingsStaysOpen) return
       if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
         this.settingsWindow.hide()
       }
+    })
+    // Someone who came back from another app is done there, so the next click outside hides it again.
+    this.settingsWindow.on('focus', () => {
+      this.settingsStaysOpen = false
     })
 
     // Cleanup on close
@@ -1569,6 +1575,7 @@ export class WindowManager {
         this.settingsPersistDebounceTimer = null
       }
       this.settingsWindowIsResizing = false
+      this.settingsStaysOpen = false
       this.settingsNeedsReload = false
       this.settingsWindow = null
     })
@@ -1582,6 +1589,17 @@ export class WindowManager {
     this.applyVisibleOnAllWorkspaces(this.settingsWindow, true)
 
     return this.settingsWindow
+  }
+
+  /**
+   * Leaves Settings on the screen while the writer does something in another app.
+   *
+   * Settings hides at every click outside. "Show extension folder" calls this, because the steps
+   * after it are done in Chrome. The next time Settings has the focus, it hides as before.
+   * @example windowManager.keepSettingsOpen()
+   */
+  keepSettingsOpen(): void {
+    this.settingsStaysOpen = true
   }
 
   /**

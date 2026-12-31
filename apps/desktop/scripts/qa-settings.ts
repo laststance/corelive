@@ -168,7 +168,7 @@ if (!spec) {
       show: async () => {},
       getOpacity: async () => 1,
       setOpacity: async (value) => value,
-      getShortcut: async () => '',
+      getShortcut: async () => 'Alt+Space',
       setShortcut: async () => true,
       getShortcutSecondary: async () => '',
       setShortcutSecondary: async () => true,

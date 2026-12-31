@@ -7,44 +7,29 @@ import type {
   LocalCategory,
   OfflineCompletion,
   OfflineEditorSnapshot,
-  OfflineWorkspace,
-  WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
-import {
-  createCategoryHierarchy,
-  getCategoryPath,
-} from '@corelive/live-editor/categoryHierarchy'
 import { toLocalDayKey } from '@corelive/live-editor/day'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { shiftIsoDate } from '@corelive/live-editor/shiftIsoDate'
 import { Button } from '@corelive/live-editor/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@corelive/live-editor/ui/dialog'
 import { ChevronDown } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { lineClock } from './clock'
 import type { DurableEditorStore } from './editor/DurableEditorStore'
 import { finishKeys } from './editor/isApplePlatform'
+import { FinishedLineRow } from './FinishedLineRow'
 import { ActionMessage, type ActionFeedback } from './NativeFooter'
+import {
+  completionTime,
+  nameCategory,
+  RepairDialog,
+  type RecoveryCopy,
+  type Repair,
+} from './RepairDialog'
 import { useLocalDay } from './year/useLocalDay'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
-type RecoveryCopy = OfflineWorkspace['recoveryCopies'][number]
-type Repair =
-  | { kind: 'category'; source: LocalCategory }
-  | { kind: 'time' | 'conflict'; completion: OfflineCompletion }
-  | {
-      kind: 'move'
-      completion: OfflineCompletion
-      /** The dashboard refused the category it had, so the one it is in now can be chosen too. */
-      isRefused?: true
-    }
-  | { kind: 'recovery'; copy: RecoveryCopy }
 type Pages = {
   details: OfflineDetailsPage
   undo: OfflineUndoPage
@@ -62,32 +47,6 @@ const failureCopy = {
     'It was changed here and on CoreLive Dashboard. Choose the version to keep.',
   dependency: 'An earlier change has to arrive first. Retry the sync.',
 } as const
-
-/** Writes a moment as "December 31, 2026, 21:33".
- * @param timezone - The zone that was recorded with the line. It is named when this Mac has another one.
- * @example completionTime(Date.UTC(2026, 11, 31, 12, 33), 'Asia/Tokyo') // => 'December 31, 2026, 21:33'
- */
-function completionTime(timestamp: number, timezone?: string): string {
-  const { timeZone: here } = Intl.DateTimeFormat().resolvedOptions()
-  const zone = timezone ?? here
-  try {
-    const day = formatCalendarDay(toLocalDayKey(new Date(timestamp), zone))
-    const time = `${day}, ${lineClock(zone).format(timestamp)}`
-    return zone === here ? time : `${time} (${zone})`
-  } catch {
-    return new Date(timestamp).toISOString()
-  }
-}
-
-/** Names a category with its parent, so two that are called the same can be told apart.
- * @example nameCategory(categories, id) // => 'Reading / Books'
- */
-function nameCategory(categories: LocalCategory[], id: string): string {
-  const category = categories.find((entry) => entry.id === id)
-  return category
-    ? getCategoryPath(category, categories)
-    : `Removed category ${id}`
-}
 
 /** The first row that each list of Details shows. */
 type Offsets = Record<keyof Pages, number>
@@ -215,7 +174,7 @@ export function NativeDetails({
   feedback: ActionFeedback | null
   onDismiss: () => void
   onClose: () => void
-  onUndo: (completion: OfflineCompletion) => Promise<void>
+  onUndo: (completion: { id: string }) => Promise<void>
   onSelect: (categoryId: string) => Promise<void>
   onFeedback: (text: string) => void
 }) {
@@ -509,7 +468,7 @@ function FinishedLines({
   page: OfflineUndoPage
   categories: LocalCategory[]
   busy: boolean
-  onUndo: (completion: OfflineCompletion) => Promise<void>
+  onUndo: (completion: { id: string }) => Promise<void>
   onMove: (completion: OfflineCompletion) => void
 } & Pagination) {
   const { today, timezone } = useLocalDay()
@@ -548,50 +507,15 @@ function FinishedLines({
           </h4>
           <ul>
             {completions.map((completion) => (
-              <li
+              <FinishedLineRow
                 key={completion.id}
-                className="border-t border-border pb-1 pt-2.5"
-              >
-                <p
-                  id={`line-${completion.id}`}
-                  className="wrap-anywhere whitespace-pre-wrap leading-5"
-                >
-                  {completion.title}
-                </p>
-                <div className="flex flex-wrap items-center justify-between gap-x-3">
-                  <p className="wrap-anywhere text-xs text-muted-foreground">
-                    <time
-                      dateTime={new Date(completion.completedAt).toISOString()}
-                      className="font-mono tabular-nums"
-                    >
-                      {clock.format(completion.completedAt)}
-                    </time>{' '}
-                    · {nameCategory(categories, completion.categoryId)}
-                  </p>
-                  <div className="-mr-2.5 ml-auto flex">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs"
-                      aria-describedby={`line-${completion.id}`}
-                      disabled={busy}
-                      onClick={() => void onUndo(completion)}
-                    >
-                      Undo
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-xs"
-                      aria-describedby={`line-${completion.id}`}
-                      disabled={busy}
-                      onClick={() => onMove(completion)}
-                    >
-                      Change category
-                    </Button>
-                  </div>
-                </div>
-              </li>
+                line={completion}
+                clock={clock}
+                categories={categories}
+                busy={busy}
+                onUndo={onUndo}
+                onMove={onMove}
+              />
             ))}
           </ul>
         </div>
@@ -843,177 +767,6 @@ function ExportWriting({
   )
 }
 
-/** Confirms category, time or version changes before invoking one durable command; alternate writing remains preserved.
- * @example <RepairDialog repair={repair} main={main} store={store} onClose={close} onFeedback={announce} />
- */
-function RepairDialog({
-  repair,
-  main,
-  store,
-  onClose,
-  restoreFocus,
-  onFeedback,
-}: {
-  repair: Repair
-  main: ReadySnapshot
-  store: DurableEditorStore
-  onClose: (saved: boolean) => void
-  restoreFocus: () => void
-  onFeedback: (text: string) => void
-}) {
-  /** The category this repair moves something out of, which is no destination either. */
-  const sourceId =
-    repair.kind === 'category'
-      ? repair.source.id
-      : repair.kind === 'move' && !repair.isRefused
-        ? repair.completion.categoryId
-        : null
-  // Migration placeholders are hidden from the editor, so they are never a destination.
-  const destinations = createCategoryHierarchy(
-    main.workspace.categories.filter(
-      (category) => !category.removed && !category.historical,
-    ),
-  ).ordered.filter((category) => category.id !== sourceId)
-  const suggestion =
-    repair.kind === 'category'
-      ? main.workspace.categoryMoves[repair.source.id]
-      : repair.kind === 'recovery'
-        ? repair.copy.categoryId
-        : repair.kind === 'move'
-          ? repair.completion.categoryId
-          : undefined
-  const [destination, setDestination] = useState(
-    destinations.find((category) => category.id === suggestion)?.id ??
-      destinations[0]?.id ??
-      '',
-  )
-  // A category that was chosen can be deleted meanwhile. Only the writer chooses another one.
-  const shownDestination =
-    destinations.find((category) => category.id === destination)?.id ?? ''
-  const [time, setTime] = useState(() => {
-    if (repair.kind !== 'time') return ''
-    const date = new Date(Math.min(repair.completion.completedAt, Date.now()))
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 16)
-  })
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-  /** Whether the writing itself is not saved; a plain refusal puts nothing at risk. */
-  const [isUnsaved, setIsUnsaved] = useState(false)
-  const submit = async (choice?: 'server' | 'local'): Promise<void> => {
-    if (pending) return
-    const command = repairCommand(repair, shownDestination, time, choice)
-    if (!command) {
-      setError('Choose a valid date and time that is not in the future.')
-      return
-    }
-    setPending(true)
-    setError('')
-    setIsUnsaved(false)
-    try {
-      if (await store.command(command)) {
-        onFeedback(
-          main.sync.state === 'local-only'
-            ? 'Change saved on this Mac.'
-            : 'Change saved on this Mac. CoreLive Dashboard gets it with the next sync.',
-        )
-        onClose(true)
-      } else {
-        const { error: reason, save } = store.getSnapshot()
-        setIsUnsaved(reason === null || save === 'failed')
-        setError(
-          reason ?? 'Could not save this change. Retry or copy your writing.',
-        )
-      }
-    } catch {
-      setIsUnsaved(true)
-      setError('Could not save this change. Retry or copy your writing.')
-    } finally {
-      setPending(false)
-    }
-  }
-  /** Closes the dialog without a change; the refusal it showed does not belong to the editor. */
-  const cancel = (): void => {
-    store.dismissRefusal()
-    onClose(false)
-  }
-  const title =
-    repair.kind === 'move' && repair.isRefused
-      ? 'Choose category'
-      : repairTitles[repair.kind]
-  const categoryName = (id: string): string =>
-    nameCategory(main.workspace.categories, id)
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !pending) cancel()
-      }}
-    >
-      <DialogContent
-        showCloseButton={false}
-        className="max-h-[calc(100dvh-1rem)] gap-3 overflow-y-auto p-4"
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          restoreFocus()
-        }}
-        onEscapeKeyDown={(event) => {
-          event.stopPropagation()
-          if (pending) event.preventDefault()
-        }}
-        onPointerDownOutside={(event) => {
-          if (pending) event.preventDefault()
-        }}
-      >
-        <DialogTitle>{title}</DialogTitle>
-        <RepairDescription repair={repair} categoryName={categoryName} />
-        <RepairFields
-          repair={repair}
-          destinations={destinations}
-          destination={shownDestination}
-          setDestination={setDestination}
-          time={time}
-          setTime={setTime}
-          pending={pending}
-          categoryName={categoryName}
-        />
-        {error && (
-          <div role="alert" className="space-y-1">
-            <p className="text-sm">{error}</p>
-            {isUnsaved && (
-              <Button
-                className="offline-action"
-                variant="outline"
-                onClick={() =>
-                  void store
-                    .copyWriting()
-                    .then((copied) =>
-                      setError(
-                        copied
-                          ? 'Writing copied. You can retry this change or cancel.'
-                          : 'Could not copy writing. Please try again.',
-                      ),
-                    )
-                }
-              >
-                Copy writing
-              </Button>
-            )}
-          </div>
-        )}
-        <RepairActions
-          repair={repair}
-          pending={pending}
-          destination={shownDestination}
-          submit={submit}
-          onClose={cancel}
-        />
-      </DialogContent>
-    </Dialog>
-  )
-}
-
 /** Offers the repair matching a definite server rejection; uncertain deliveries remain immutable.
  * @example <PendingActions {...props} />
  */
@@ -1138,277 +891,3 @@ function RemovedCategories({
     </section>
   )
 }
-
-/** Converts confirmed inputs into a typed command, rejecting invalid times before IPC.
- * @example const command = repairCommand(repair, destination, time, choice)
- */
-function repairCommand(
-  repair: Repair,
-  destination: string,
-  time: string,
-  choice?: 'server' | 'local',
-): WorkspaceCommand | null {
-  const commandId = crypto.randomUUID()
-  if (repair.kind === 'category')
-    return {
-      type: 'moveCategory',
-      commandId,
-      sourceId: repair.source.id,
-      destinationId: destination,
-    }
-  else if (repair.kind === 'recovery')
-    return {
-      type: 'restoreRecovery',
-      commandId,
-      copyId: repair.copy.id,
-      destinationId: destination,
-    }
-  else if (repair.kind === 'move')
-    return {
-      type: 'moveCompletion',
-      commandId,
-      completionId: repair.completion.id,
-      categoryId: destination,
-    }
-  else if (repair.kind === 'conflict')
-    return {
-      type: 'resolveConflict',
-      commandId,
-      completionId: repair.completion.id,
-      choice: choice ?? 'server',
-      expectedLocalRevision: repair.completion.revision,
-      expectedRemoteRevision: repair.completion.remote?.revision ?? 0,
-      expectedRemoteCategoryId: repair.completion.remote?.categoryId,
-    }
-  else {
-    const completedAt = new Date(time).getTime()
-    if (
-      !Number.isFinite(completedAt) ||
-      completedAt < 0 ||
-      completedAt > Date.now()
-    ) {
-      return null
-    }
-    return {
-      type: 'correctTime',
-      commandId,
-      completionId: repair.completion.id,
-      completedAt,
-    }
-  }
-}
-
-/** Shows destination inputs, original timestamps or the two compared versions for one repair.
- * @example <RepairFields {...props} />
- */
-function RepairFields({
-  repair,
-  destinations,
-  destination,
-  setDestination,
-  time,
-  setTime,
-  pending,
-  categoryName,
-}: {
-  repair: Repair
-  destinations: LocalCategory[]
-  destination: string
-  setDestination: (value: string) => void
-  time: string
-  setTime: (value: string) => void
-  pending: boolean
-  categoryName: (id: string) => string
-}) {
-  return (
-    <>
-      {' '}
-      {(repair.kind === 'category' ||
-        repair.kind === 'recovery' ||
-        repair.kind === 'move') && (
-        <label className="block text-sm">
-          {/* Room for the list's focus ring, which stands 4 px outside. */}
-          <span className="mb-1.5 block">Destination category</span>
-          {destinations.length > 0 && (
-            <select
-              className="offline-field"
-              value={destination}
-              disabled={pending}
-              onChange={(event) => setDestination(event.target.value)}
-            >
-              {destination === '' && destinations.length > 0 && (
-                <option value="">Choose a category</option>
-              )}
-              {destinations.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {categoryName(category.id)}
-                </option>
-              ))}
-            </select>
-          )}
-          {!destinations.length && (
-            <span className="text-muted-foreground">
-              There is no other category yet. Make one with the menu at the top
-              left, or in Settings ▸ Categories.
-            </span>
-          )}
-        </label>
-      )}
-      {repair.kind === 'time' && (
-        <div className="space-y-3 text-sm">
-          <p>
-            Original:{' '}
-            {completionTime(
-              repair.completion.originalCompletedAt,
-              repair.completion.timezone,
-            )}
-          </p>
-          <p>Recorded time zone: {repair.completion.timezone}</p>
-          <label className="block space-y-1">
-            Corrected time ({Intl.DateTimeFormat().resolvedOptions().timeZone}
-            )
-            <input
-              type="datetime-local"
-              className="offline-field"
-              value={time}
-              disabled={pending}
-              onChange={(event) => setTime(event.target.value)}
-            />
-          </label>
-        </div>
-      )}
-      {repair.kind === 'conflict' && (
-        <div className="space-y-3 text-sm">
-          <section className="space-y-1 border-t border-border pt-2">
-            <h3 className="font-medium">On this Mac</h3>
-            <p className="whitespace-pre-wrap break-words">
-              {repair.completion.title}
-            </p>
-            <p>
-              {categoryName(repair.completion.categoryId)} ·{' '}
-              {completionTime(
-                repair.completion.completedAt,
-                repair.completion.timezone,
-              )}
-            </p>
-          </section>
-          <section className="space-y-1 border-t border-border pt-2">
-            <h3 className="font-medium">On CoreLive Dashboard</h3>
-            <p className="whitespace-pre-wrap break-words">
-              {repair.completion.remote?.title}
-            </p>
-            {repair.completion.remote && (
-              <p>
-                {categoryName(repair.completion.remote.categoryId)} ·{' '}
-                {completionTime(repair.completion.remote.completedAt)}
-                {repair.completion.remote.cancelled ? ' · Cancelled' : ''}
-              </p>
-            )}
-          </section>
-        </div>
-      )}
-    </>
-  )
-}
-
-/** Presents deliberate confirmation choices and blocks duplicate clicks during a durable commit.
- * @example <RepairActions {...props} />
- */
-function RepairActions({
-  repair,
-  pending,
-  destination,
-  submit,
-  onClose,
-}: {
-  repair: Repair
-  pending: boolean
-  destination: string
-  submit: (choice?: 'server' | 'local') => Promise<void>
-  onClose: () => void
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {repair.kind === 'conflict' ? (
-        <>
-          <Button
-            className="offline-action"
-            disabled={pending}
-            onClick={() => void submit('server')}
-          >
-            Keep the Dashboard version
-          </Button>
-          <Button
-            className="offline-action"
-            variant="outline"
-            disabled={pending}
-            onClick={() => void submit('local')}
-          >
-            {repair.completion.remote?.cancelled
-              ? 'Restore writing'
-              : 'Keep the version on this Mac'}
-          </Button>
-        </>
-      ) : (
-        <Button
-          className="offline-action"
-          disabled={
-            pending ||
-            ((repair.kind === 'category' ||
-              repair.kind === 'recovery' ||
-              repair.kind === 'move') &&
-              !destination)
-          }
-          onClick={() => void submit()}
-        >
-          {pending
-            ? 'Saving…'
-            : repair.kind === 'move' && !repair.isRefused
-              ? 'Move'
-              : 'Confirm'}
-        </Button>
-      )}
-      <Button
-        className="offline-action"
-        variant="outline"
-        disabled={pending}
-        onClick={onClose}
-      >
-        Cancel
-      </Button>
-    </div>
-  )
-}
-
-/** Explains preservation and the consequence of the currently confirmed repair.
- * @example <RepairDescription repair={repair} categoryName={categoryName} />
- */
-function RepairDescription({
-  repair,
-  categoryName,
-}: {
-  repair: Repair
-  categoryName: (id: string) => string
-}) {
-  return (
-    // A web address has no space to break at.
-    <DialogDescription className="wrap-anywhere min-w-0">
-      {repair.kind === 'category'
-        ? `Move writing from ${categoryName(repair.source.id)}. Existing writing in the destination will be kept.`
-        : repair.kind === 'time'
-          ? 'Review the original time before confirming a correction. The original timestamp stays in the record.'
-          : repair.kind === 'recovery'
-            ? 'Append this copy to a saved category. Existing writing will be kept.'
-            : repair.kind === 'move'
-              ? `${repair.isRefused ? 'Choose the category for' : 'Move'} “${repair.completion.title}”${repair.isRefused ? '' : ' to another category'}. Its time and your notes stay as they are.`
-              : 'Choose the version to keep. The other text stays in Recovery copies.'}
-    </DialogDescription>
-  )
-}
-const repairTitles = {
-  category: 'Move writing',
-  time: 'Correct time',
-  move: 'Change category',
-  recovery: 'Restore writing',
-  conflict: 'Compare versions',
-} as const

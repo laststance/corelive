@@ -135,6 +135,8 @@ export class DurableEditorStore {
   private notice: CompletionNotice | null = null
   /** The completion that was the last thing the writer did here; the next letter forgets it. */
   private lastFinishedId: string | null = null
+  /** The row whose finish was just taken back with Command+Z, for Shift+Command+Z. */
+  private lastReopenedRowId: string | null = null
   private exitRequestId: string | null = null
   /** The note that the last accepted command wrote; {@link undo} reads it. */
   private writtenCategoryId: string | null = null
@@ -241,6 +243,7 @@ export class DurableEditorStore {
     )
       return
     this.lastFinishedId = null
+    this.lastReopenedRowId = null
     const change = editDraftRows(buffer.rows, text, range, ++buffer.version)
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
@@ -443,6 +446,7 @@ export class DurableEditorStore {
         // Letters typed while the answer was on its way are what Command+Z has to take back first.
         if (result && this.current === buffer && version === buffer.version)
           this.lastFinishedId = completionId
+        this.lastReopenedRowId = null
         if (
           result &&
           this.current === buffer &&
@@ -476,16 +480,30 @@ export class DurableEditorStore {
 
   /** Finds the line that Command+Z takes back, or null when the writer has done something else since.
    * It works longer than the Undo button is shown, and only in the note that holds the line.
-   * @example const completion = store.lastFinishedLine()
+   * @example const completion = store.takeLastFinish()
    */
-  lastFinishedLine(): OfflineCompletion | null {
+  takeLastFinish(): OfflineCompletion | null {
     if (this.main.phase !== 'ready' || !this.lastFinishedId) return null
-    return (
-      this.main.workspace.recentUndo.find(
-        ({ id, categoryId }) =>
-          id === this.lastFinishedId && categoryId === this.current?.categoryId,
-      ) ?? null
+    const completion = this.main.workspace.recentUndo.find(
+      ({ id, categoryId }) =>
+        id === this.lastFinishedId && categoryId === this.current?.categoryId,
     )
+    if (!completion) return null
+    this.lastFinishedId = null
+    this.lastReopenedRowId = completion.lineId
+    return completion
+  }
+
+  /** Finishes the line again that Command+Z took back; Shift+Command+Z asks for it.
+   * @returns Whether there was such a line, so that the browser does not redo typing as well.
+   * @example if (store.finishAgain()) event.preventDefault()
+   */
+  finishAgain(): boolean {
+    const rows = this.current?.rows ?? []
+    const index = rows.findIndex(({ id }) => id === this.lastReopenedRowId)
+    if (index < 0) return false
+    void this.completeAt(lineStartOffset(rowsText(rows), index))
+    return true
   }
 
   /** Flushes writing before selection, Undo or a repair changes its durable rows/references.
@@ -1008,6 +1026,11 @@ export class DurableEditorStore {
         item.categoryId === workspace.selectedCategoryId,
     )
     if (!buffer) {
+      const { selectedCategoryId, draft } = workspace
+      // Writing goes on at the end of a list of lines. A text in a category for notes opens at its start, as files do.
+      const caret = this.isForNotes(selectedCategoryId)
+        ? 0
+        : rowsText(draft.rows).length
       buffer = {
         ownerId: workspace.ownerId,
         generation,
@@ -1017,7 +1040,7 @@ export class DurableEditorStore {
         version: 0,
         acknowledged: 0,
         edits: [],
-        selection: { ...EMPTY_SELECTION },
+        selection: { start: caret, end: caret, direction: 'none' },
         selectionInputVersion: 0,
         composing: false,
         error: null,

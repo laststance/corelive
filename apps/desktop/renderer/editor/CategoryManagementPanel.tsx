@@ -4,7 +4,7 @@ import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useId, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 
 import {
   DEFAULT_CATEGORY_DESCRIPTION,
@@ -125,7 +125,10 @@ export function CategoryManagementPanel({
     notesOnly,
   })
   const [destinationId, setDestinationId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; isName: boolean } | null>(
+    null,
+  )
+  const nameField = useRef<HTMLInputElement>(null)
   /**
    * Kinds of change without an answer. The store may still deliver such a command later, so the
    * next save sends that field again, even when the writer went back to the old value.
@@ -134,6 +137,11 @@ export function CategoryManagementPanel({
     ReadonlySet<WorkspaceCommand['type']>
   >(new Set())
   const [busy, setBusy] = useState(false)
+  /** The form replaces the button that opened it, so it takes the focus once. */
+  const openWithFocus = useCallback((field: HTMLInputElement | null) => {
+    nameField.current = field
+    focusOnMount(field)
+  }, [])
   const live = categories.filter((category) => !category.removed)
   const roots = live.filter(
     (category) => category.parentId === null && category.id !== target?.id,
@@ -157,7 +165,12 @@ export function CategoryManagementPanel({
     { reason, detail }: { reason: string; detail?: string },
   ): void => {
     const typedName = ('name' in command && command.name) || name
-    setError(categoryRefusalCopy(reason, typedName, detail))
+    // A detail names another category, so then the typed name is not the one to change.
+    const isName =
+      detail === undefined &&
+      (reason === 'name-taken-local' || reason === 'invalid-name')
+    setError({ text: categoryRefusalCopy(reason, typedName, detail), isName })
+    if (isName) nameField.current?.focus()
   }
 
   /** Sends commands one after another and closes the form after the last one.
@@ -303,7 +316,7 @@ export function CategoryManagementPanel({
 
   return (
     <form
-      aria-label={mode.kind === 'create' ? 'Create category' : 'Edit category'}
+      aria-label={mode.kind === 'create' ? 'New category' : 'Edit category'}
       className="flex flex-col gap-2 p-3 text-sm"
       onSubmit={(event) => {
         event.preventDefault()
@@ -318,14 +331,26 @@ export function CategoryManagementPanel({
         <>
           <label htmlFor={`${formId}-name`}>Name</label>
           <input
-            ref={focusOnMount}
+            ref={openWithFocus}
             id={`${formId}-name`}
             value={name}
             maxLength={NAME_LIMIT}
             onChange={(event) => setName(event.target.value)}
-            aria-invalid={error !== null}
-            className="border-control-border h-9 rounded-md border bg-background px-2"
+            aria-invalid={error?.isName === true}
+            aria-describedby={
+              error?.isName ? `${formId}-name-error` : undefined
+            }
+            className="border-control-border aria-invalid:border-destructive h-9 rounded-md border bg-background px-2"
           />
+          {error?.isName && (
+            <p
+              id={`${formId}-name-error`}
+              role="alert"
+              className="text-destructive"
+            >
+              {error.text}
+            </p>
+          )}
         </>
       )}
       <label htmlFor={`${formId}-color`}>Color</label>
@@ -341,7 +366,7 @@ export function CategoryManagementPanel({
         >
           {CATEGORY_COLORS.map((option) => (
             <option key={option} value={option}>
-              {option}
+              {`${option[0]?.toUpperCase()}${option.slice(1)}`}
             </option>
           ))}
         </select>
@@ -382,9 +407,9 @@ export function CategoryManagementPanel({
           </span>
         </span>
       </label>
-      {error && (
+      {error && !(error.isName && !isDefault) && (
         <p role="alert" className="text-destructive">
-          {error}
+          {error.text}
         </p>
       )}
       <div className="flex gap-2">

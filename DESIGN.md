@@ -270,11 +270,13 @@ This is the center of the app, and it is the window: no border and no box. The c
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window.
 
-One line of text stands below the note, 40px high at all times. It says what is saved, and has room for one action: **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. Until the second finished line, it names the one key that is needed next.
+One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first lines, it names the key that brings the window back.
+
+A finished line is closed. Someone who goes on typing at its end gets a new line.
 
 ### Settings
 
-Each section has groups with a heading and at most 5 controls. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row.
+Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row.
 
 ### The heatmap
 
@@ -310,7 +312,7 @@ Motion shows what changed and then stops. Today Ember, an optional cell above th
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
 - The heatmap says "2 things done — good day". A day without a completion is a "rest day". Your year says "2 finished lines".
-- The first screen says "Write one thing. ⌘ return keeps it." In the app, a key has the name that is printed on it.
+- The first screen says "Write one thing. ⌘ return finishes it." In the app, a key has the name that is printed on it.
 - A line that is done is a **finished line**: not a keep, a completion, or a task.
 - An error says what happened, what is safe, and what to press.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.

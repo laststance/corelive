@@ -169,6 +169,7 @@ function mountEditor(
     previewRecovery: async () => ({
       workspace: snapshot.workspace,
       savedAt: 0,
+      notes: [],
     }),
     recover: async () => false,
     subscribe: (listener) => {
@@ -481,7 +482,9 @@ test('two categories with the same name are told apart in Details, in its list a
   )
 
   // Assert
-  expect(screen.getByText(/· Reading \/ Books$/)).toBeInTheDocument()
+  expect(
+    screen.getByText('Reading / Books', { ignore: 'option' }),
+  ).toBeInTheDocument()
   const list = screen.getByRole('combobox', { name: 'Destination category' })
   expect(
     within(list)
@@ -1076,7 +1079,7 @@ test('revealing the editor leaves an open category form and its text alone', asy
   const user = userEvent.setup()
   const fixture = mountEditor()
   await user.click(await screen.findByRole('combobox', { name: /category/i }))
-  await user.click(await screen.findByRole('option', { name: /create/i }))
+  await user.click(await screen.findByRole('option', { name: /new category/i }))
   const name = await screen.findByRole('textbox', { name: /name/i })
   await user.type(name, 'Garden')
 

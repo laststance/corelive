@@ -13,7 +13,11 @@ import {
 import { Slider } from '@corelive/live-editor/ui/slider'
 import { Switch } from '@corelive/live-editor/ui/switch'
 import { Ellipsis } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
+
+import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
+
+import { finishKeys } from './isApplePlatform'
 
 /** The window settings that LiveEditor can change by itself, from `useEditorWindowSettings`. */
 interface EditorWindowSettings {
@@ -32,21 +36,37 @@ interface EditorWindowSettings {
  * {@link SharedEditorSurface} shows it at the right end of the header.
  * @param windowSettings - The values that main confirmed, and their change handlers.
  * @param error - Why the last change did not hold; it stands under the controls.
+ * @param shortcut - The accelerator that brings LiveEditor back, or an empty string.
  * @param onOpenSettings - Shows the Settings window.
- * @example <WindowOptions windowSettings={windowSettings} error={null} onOpenSettings={openSettings} />
+ * @example <WindowOptions windowSettings={windowSettings} error={null} shortcut="Alt+Space" onOpenSettings={openSettings} />
  */
 export function WindowOptions({
   windowSettings,
   error,
+  shortcut,
   onOpenSettings,
 }: {
   windowSettings: EditorWindowSettings
   error: string | null
+  shortcut: string
   onOpenSettings: () => void
 }) {
   const id = useId()
   const [isOpen, setIsOpen] = useState(false)
   const { opacity } = windowSettings
+  const keys = [
+    ['Finish the line', finishKeys()],
+    ['Take it back', '⌘Z'],
+    ['Your year', '⌘Y'],
+    ...(shortcut
+      ? [
+          [
+            'Show and hide LiveEditor',
+            formatAcceleratorForDisplay(shortcut, 'darwin'),
+          ] as const,
+        ]
+      : []),
+  ] as const
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
@@ -98,6 +118,17 @@ export function WindowOptions({
             {error}
           </p>
         )}
+        <dl
+          aria-label="Keys"
+          className="grid grid-cols-[1fr_auto] gap-y-1.5 border-t border-border pt-3 text-xs text-muted-foreground"
+        >
+          {keys.map(([what, key]) => (
+            <Fragment key={what}>
+              <dt>{what}</dt>
+              <dd className="text-right text-foreground">{key}</dd>
+            </Fragment>
+          ))}
+        </dl>
         <div className="-mx-2 -mb-2 border-t border-border pt-2">
           <Button
             variant="ghost"
@@ -108,7 +139,9 @@ export function WindowOptions({
             }}
           >
             Settings…
-            <kbd className="font-sans text-muted-foreground">⌘ ,</kbd>
+            <kbd className="font-sans text-xs font-normal text-muted-foreground">
+              ⌘,
+            </kbd>
           </Button>
         </div>
       </PopoverContent>

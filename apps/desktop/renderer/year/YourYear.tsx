@@ -3,8 +3,6 @@ import type {
   LocalCategory,
   OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
-import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
-import { cn } from '@corelive/live-editor/cn'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { shiftIsoDate } from '@corelive/live-editor/shiftIsoDate'
 import { Button } from '@corelive/live-editor/ui/button'
@@ -20,12 +18,14 @@ import {
 import { lineClock } from '../clock'
 import type { DurableEditorStore } from '../editor/DurableEditorStore'
 import { finishKeys } from '../editor/isApplePlatform'
+import { FinishedLineRow } from '../FinishedLineRow'
 import { ActionMessage, type ActionFeedback } from '../NativeFooter'
+import { RepairDialog } from '../RepairDialog'
 
 import { useFinishedDay, useFinishedYear } from './useFinishedLines'
 import { useLocalDay } from './useLocalDay'
 import { countLines, YearGrid, YearLegend } from './YearGrid'
-import { firstDayOfYear, isNarrow } from './yearLayout'
+import { firstDayOfYear } from './yearLayout'
 
 /** The width of an element, measured before the first paint and after each change.
  * @returns 0 until it is measured.
@@ -47,6 +47,8 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width
 }
 
+type DayLine = FinishedDay['lines'][number]
+
 /**
  * Shows each day of the last 365 with the lines that were finished on this Mac, without an account.
  *
@@ -62,15 +64,22 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
 export function YourYear({
   store,
   main,
+  busy,
+  onUndo,
   onClose,
   onWrite,
   error,
   feedback,
   onDismiss,
   onSelect,
+  onFeedback,
 }: {
   store: DurableEditorStore
   main: Extract<OfflineEditorSnapshot, { phase: 'ready' }>
+  /** A command is running. */
+  busy: boolean
+  onUndo: (line: { id: string }) => Promise<void>
+  onFeedback: (text: string) => void
   onClose: () => void
   onWrite: () => void
   error: string | null
@@ -79,6 +88,8 @@ export function YourYear({
   onSelect: (categoryId: string) => Promise<void>
 }) {
   const { today, timezone } = useLocalDay()
+  /** The line that gets another category. */
+  const [moving, setMoving] = useState<DayLine | null>(null)
   /** Null follows today, also over midnight. */
   const [chosenDay, setChosenDay] = useState<string | null>(null)
   const firstDay = firstDayOfYear(today)
@@ -276,7 +287,9 @@ export function YourYear({
                     lines={day.value.lines}
                     timezone={timezone}
                     categories={main.workspace.categories}
-                    isNarrow={isNarrow(width)}
+                    busy={busy}
+                    onUndo={onUndo}
+                    onMove={setMoving}
                     emptyText={
                       day.value.isArchiveUnreadable
                         ? 'No lines could be read for this day.'
@@ -296,6 +309,23 @@ export function YourYear({
           )}
         </div>
       </section>
+      {moving?.title && (
+        <RepairDialog
+          repair={{
+            kind: 'move',
+            completion: {
+              id: moving.id,
+              title: moving.title,
+              categoryId: moving.categoryId ?? '',
+            },
+          }}
+          main={main}
+          store={store}
+          onClose={() => setMoving(null)}
+          restoreFocus={() => (dayTitle.current ?? title.current)?.focus()}
+          onFeedback={onFeedback}
+        />
+      )}
       {(error || feedback) && (
         <div
           ref={(message) => {
@@ -416,21 +446,22 @@ function DayHeader({
   )
 }
 
-/** Lists the lines of a day with their time and their category today.
+/** Lists the lines of a day, with the buttons that {@link NativeDetails} has for each.
  * @param emptyText - What stands here on a day without lines.
- * @example <DayLines lines={lines} timezone="Asia/Tokyo" categories={categories} isNarrow={false} emptyText="A rest day." />
+ * @example <DayLines lines={lines} timezone="Asia/Tokyo" categories={categories} busy={false} onUndo={undo} onMove={move} emptyText="A rest day." />
  */
 function DayLines({
   lines,
   timezone,
-  categories,
-  isNarrow: hasCategoryBelow,
   emptyText,
+  ...rowProps
 }: {
-  lines: FinishedDay['lines']
+  lines: DayLine[]
   timezone: string
   categories: LocalCategory[]
-  isNarrow: boolean
+  busy: boolean
+  onUndo: (line: DayLine) => Promise<void>
+  onMove: (line: DayLine) => void
   emptyText: string
 }) {
   if (lines.length === 0)
@@ -442,47 +473,14 @@ function DayLines({
   const clock = lineClock(timezone)
   return (
     <ul>
-      {lines.map(({ id, title, completedAt, categoryId }) => {
-        const category = categories.find((each) => each.id === categoryId)
-        return (
-          <li
-            key={id}
-            className="flex gap-3 border-t border-border py-2 first:border-t-0"
-          >
-            <time
-              dateTime={new Date(completedAt).toISOString()}
-              className="type-data shrink-0 leading-5 text-muted-foreground"
-            >
-              {clock.format(completedAt)}
-            </time>
-            <div
-              className={cn(
-                'flex min-w-0 flex-1 justify-between gap-x-3',
-                hasCategoryBelow && 'flex-col',
-              )}
-            >
-              <p
-                className={cn(
-                  'wrap-anywhere min-w-0 whitespace-pre-wrap leading-5',
-                  title === null && 'text-muted-foreground',
-                )}
-              >
-                {title ?? 'The text of this line is on CoreLive Dashboard.'}
-              </p>
-              {category && (
-                <p
-                  className={cn(
-                    'wrap-anywhere shrink-0 text-xs leading-5 text-muted-foreground',
-                    !hasCategoryBelow && 'max-w-1/3 text-right',
-                  )}
-                >
-                  {getCategoryPath(category, categories)}
-                </p>
-              )}
-            </div>
-          </li>
-        )
-      })}
+      {lines.map((line) => (
+        <FinishedLineRow
+          key={line.id}
+          line={line}
+          clock={clock}
+          {...rowProps}
+        />
+      ))}
     </ul>
   )
 }

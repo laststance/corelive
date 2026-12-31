@@ -404,9 +404,28 @@ export function AccountSection({
       <div className="space-y-3">
         <SignOutNotes ui={ui} onClearAgain={() => void clearAgain()} />
         {ui.kind === 'flush-failed' && (
-          <p role="alert" className="type-small text-destructive">
-            Not saved — retry or copy your writing
-          </p>
+          <div role="alert" className="space-y-2">
+            <p className="text-destructive">
+              You are still signed in, because LiveEditor could not save your
+              writing. Try again, or copy it in LiveEditor first.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void confirmSignOut()}
+              >
+                Try again
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void api.liveEditor.show()}
+              >
+                Open LiveEditor
+              </Button>
+            </div>
+          </div>
         )}
         {ui.kind === 'offline' && (
           <p role="alert" className="type-small text-muted-foreground">
@@ -416,8 +435,7 @@ export function AccountSection({
         )}
         {account.signIn === 'unreachable' && (
           <p role="alert" className="type-small text-muted-foreground">
-            Couldn&apos;t reach the sign-in page. Your writing is saved on this
-            Mac.
+            Could not reach the sign-in page. Your writing is saved on this Mac.
           </p>
         )}
         {body}
@@ -462,7 +480,7 @@ function SignOutNotes({
   return (
     <div role="status" className="space-y-2">
       <p className="type-small text-muted-foreground">
-        Signed out. Some sign-in data couldn&apos;t be cleared from this Mac.
+        Signed out. Some sign-in data could not be cleared from this Mac.
       </p>
       <Button
         variant="outline"

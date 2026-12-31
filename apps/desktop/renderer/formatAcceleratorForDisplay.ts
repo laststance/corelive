@@ -59,8 +59,14 @@ export function formatAcceleratorForDisplay(
           (MAC_MODIFIER_DISPLAY_ORDER[right] ?? Number.MAX_SAFE_INTEGER),
       )
       .map((modifier) => MAC_MODIFIER_GLYPHS[modifier] ?? modifier)
-    const keyGlyphs = keys.map((key) => MAC_KEY_GLYPHS[key] ?? key)
-    return [...orderedModifierGlyphs, ...keyGlyphs].join('')
+    const signs = orderedModifierGlyphs.join('')
+    // A key with a word on it stands apart from the signs, as in "⌥ space"; a letter does not, as in "⌘S".
+    const words = keys.map(
+      (key) =>
+        MAC_KEY_GLYPHS[key] ??
+        (/^.$|^F\d+$/.test(key) ? key : ` ${key.toLowerCase()}`),
+    )
+    return `${signs}${words.join('')}`.trim()
   }
 
   // Other platforms: ASCII labels joined with '+'.

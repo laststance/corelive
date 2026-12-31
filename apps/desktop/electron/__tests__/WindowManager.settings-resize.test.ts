@@ -519,6 +519,29 @@ describe('createSettingsWindow — closed event cleanup', () => {
   })
 })
 
+// Value: protects=reading the steps for Chrome while doing them there; fails_when=Settings hides at the first click in another app, or never again; no_claim=what macOS does with the windows.
+test('Settings stays while the writer follows steps in another app, and hides again after they came back', () => {
+  // Arrange
+  const windowManager = new WindowManager(SERVER_URL)
+  windowManager.createSettingsWindow()
+  const captured = capturedWindows[0]
+  if (!captured) throw new Error('Expected a settings window to be created')
+
+  // Act
+  windowManager.keepSettingsOpen()
+  fireEvent(captured, 'blur')
+
+  // Assert
+  expect(captured.win.hide).not.toHaveBeenCalled()
+
+  // Act
+  fireEvent(captured, 'focus')
+  fireEvent(captured, 'blur')
+
+  // Assert
+  expect(captured.win.hide).toHaveBeenCalledTimes(1)
+})
+
 describe('resetSettingsPopoverSize', () => {
   test('writes default dimensions to config', () => {
     // Arrange

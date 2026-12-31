@@ -44,6 +44,7 @@ interface SharedEditorSurfaceProps {
     | 'onCut'
     | 'onDrop'
     | 'onBeforeInput'
+    | 'onClick'
     | 'onChange'
     | 'onKeyDown'
     | 'onCompositionStart'
@@ -113,7 +114,7 @@ export function SharedEditorSurface({
     isLiveEditorConfigReady && activeCategoryId === null && categoryCount > 0
   // Ordered by honesty about the disabled field: say why it is not ready before
   // inviting anyone to type into it. A network round trip is long enough that
-  // "⌘ return keeps it" over a dead textarea reads as a broken editor.
+  // "⌘ return finishes it" over a dead textarea reads as a broken editor.
   const placeholder = getNotePlaceholder(
     isCategoryListPending,
     needsCategoryPick,
@@ -187,7 +188,7 @@ function getNotePlaceholder(
       ? 'Write freely.'
       : `Write freely. ${finishKeys()} starts a new line.`
   if (isCoarsePointer) return "Write one thing. Tap Keep when it's done."
-  return `Write one thing. ${finishKeys()} keeps it.`
+  return `Write one thing. ${finishKeys()} finishes it.`
 }
 
 /** The one row of controls: what is open at the left, where to go at the right.

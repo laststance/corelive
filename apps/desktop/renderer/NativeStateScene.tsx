@@ -6,6 +6,8 @@ import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-w
 import { Button } from '@corelive/live-editor/ui/button'
 import { useState } from 'react'
 
+import { nameCategory } from './RepairDialog'
+
 /** Explains startup and preserved-file recovery.
  * The opening phase is a neutral loading state; recovery previews come from main's validated capability.
  * @example <NativeStateScene snapshot={snapshot} host={host} close={close} />
@@ -123,6 +125,14 @@ export function NativeStateScene({
   )
 }
 
+/** Brings the preview into sight and gives it the focus when it opens.
+ * @example <section ref={showPreview} tabIndex={-1} />
+ */
+function showPreview(section: HTMLElement | null): void {
+  section?.scrollIntoView({ block: 'start' })
+  section?.focus({ preventScroll: true })
+}
+
 /** Shows the validated recovery copy and its file age before a deliberate restore.
  * @example <RecoveryPreview {...props} />
  */
@@ -141,13 +151,13 @@ function RecoveryPreview({
   run: (operation: () => Promise<unknown>, success?: string) => Promise<void>
   onCancel: () => void
 }) {
-  const categories = preview.workspace.categories.filter(
-    (category) => !category.removed,
-  )
   return (
     <section
+      // It stands below the button that opened it, and a low window ends there.
+      ref={showPreview}
+      tabIndex={-1}
       aria-label="Recovery copy preview"
-      className="space-y-3 border-t border-border pt-3"
+      className="space-y-3 border-t border-border pt-3 outline-none"
     >
       <p>
         Written on{' '}
@@ -158,25 +168,32 @@ function RecoveryPreview({
             hourCycle: 'h23',
           })}
         </time>
-        .{' '}
-        {categories.length > 1 &&
-          `It holds the notes of ${categories.length} categories: ${categories.map(({ name }) => name).join(', ')}.`}
+        . Newer changes may be missing.
       </p>
-      <h2 className="font-medium">
-        {
-          categories.find(
-            (category) => category.id === preview.workspace.selectedCategoryId,
-          )?.name
-        }
-      </h2>
-      <pre className="wrap-anywhere max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border p-3 font-sans leading-5">
-        {preview.workspace.draft.rows.map((row) => row.text).join('\n') ||
-          'No writing in this category.'}
-      </pre>
+      <ul className="max-h-52 divide-y overflow-y-auto rounded-md border border-border px-3">
+        {preview.notes.map(({ categoryId, lineCount, firstLines }) => (
+          <li key={categoryId} className="space-y-0.5 py-2.5">
+            <p className="flex justify-between gap-3 font-medium">
+              <span className="wrap-anywhere">
+                {nameCategory(preview.workspace.categories, categoryId)}
+              </span>
+              <span className="type-small shrink-0 text-muted-foreground">
+                {lineCount === 0
+                  ? 'Empty'
+                  : `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}`}
+              </span>
+            </p>
+            {firstLines.map((line, index) => (
+              <p key={index} className="truncate text-muted-foreground">
+                {line}
+              </p>
+            ))}
+          </li>
+        ))}
+      </ul>
       <p>
-        {categories.length > 1 && 'This copy brings back all categories. '}
-        Newer changes may be missing. The files that did not open stay on this
-        Mac.
+        This copy brings back all of it. The files that did not open stay on
+        this Mac.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -206,6 +223,6 @@ const stateCopy = {
   recovery: {
     title: 'Your writing needs recovery',
     description:
-      'CoreLive could not open the file with your notes. Nothing was deleted or changed. Look at the recovery copy, or export your files first.',
+      'CoreLive could not open the file with your notes. Nothing was deleted or changed. Look at the recovery copy, or export your files first. They are in the folder CoreLive/offline in Application Support.',
   },
 } as const
