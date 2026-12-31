@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 
 import { cn } from '@/lib/utils'
 
@@ -16,7 +17,7 @@ import { CORELIVE_SENTENCE } from '../sentence'
 import { formatReleaseDay } from './formatRelease'
 import { InstallSteps } from './InstallSteps'
 import { getReleaseForPage, type MacRelease } from './latestMacRelease'
-import { ALL_RELEASES_URL, REPOSITORY_URL } from './releasesUrl'
+import { ALL_RELEASES_URL } from './releasesUrl'
 
 export const metadata: Metadata = {
   title: 'Download for Mac',
@@ -44,7 +45,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           id: 'which-mac',
           question: 'Which Mac does it need?',
           answer:
-            'A Mac with an M1 chip or later and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not. The same window shows the version of macOS.',
+            'A Mac with Apple silicon and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not. The same window shows the version of macOS.',
         },
         {
           question: 'Who has checked it?',
@@ -61,10 +62,10 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
               <a href="#which-mac" className={TEXT_LINK_CLASS}>
                 which Mac it needs
               </a>
-              . For anything else,{' '}
-              <a href={`${REPOSITORY_URL}/issues`} className={TEXT_LINK_CLASS}>
-                report the problem
-              </a>
+              . For anything else, see{' '}
+              <Link href="/help/does-not-open" className={TEXT_LINK_CLASS}>
+                what to do when CoreLive does not open
+              </Link>
               .
             </>
           ),

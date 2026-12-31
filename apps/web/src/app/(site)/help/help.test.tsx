@@ -1,0 +1,1043 @@
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { usePathname } from 'next/navigation'
+import type * as Navigation from 'next/navigation'
+import type { ReactElement } from 'react'
+import { renderToString } from 'react-dom/server'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
+
+import NotFound from '../../not-found'
+import SiteLayout from '../layout'
+
+import ArticlePage, {
+  generateMetadata as describeArticle,
+  generateStaticParams as listArticles,
+} from './(pages)/[slug]/page'
+import HelpPagesLayout from './(pages)/layout'
+import ReferencePage, {
+  generateMetadata as describeReference,
+  generateStaticParams as listReferences,
+} from './(pages)/reference/[slug]/page'
+import AgentToolsPage from './(pages)/reference/agent-tools/page'
+import KeysPage from './(pages)/reference/keys/page'
+import { ARTICLES, helpAddresses, nameOfPage, TOPICS } from './_content'
+import HelpPage from './page'
+import { GET as getSearchData } from './search.json/route'
+
+vi.mock('../download/latestMacRelease', () => ({
+  getReleaseForPage: async () => null,
+}))
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof Navigation>()),
+  usePathname: vi.fn(() => '/help'),
+}))
+
+const visitArticle = async (slug: string): Promise<ReactElement> =>
+  ArticlePage({ params: Promise.resolve({ slug }) })
+
+const visitReference = async (slug: string): Promise<ReactElement> =>
+  ReferencePage({ params: Promise.resolve({ slug }) })
+
+/** Shows a page of the help at its address, with everything around it. */
+function show(address: string, page: ReactElement): void {
+  vi.mocked(usePathname).mockReturnValue(address)
+  render(
+    <SiteLayout>
+      <HelpPagesLayout>{page}</HelpPagesLayout>
+    </SiteLayout>,
+  )
+}
+
+/** Tells whether the filter left a row. */
+const isVisible = (element: HTMLElement): boolean =>
+  element.closest('[hidden]') === null
+
+afterEach(() => {
+  cleanup()
+  // The filter writes its word into the address.
+  window.history.replaceState(null, '', '/')
+  vi.restoreAllMocks()
+})
+
+test('the start page says what CoreLive is, and leads to the first line in three steps', async () => {
+  // Act
+  render(<SiteLayout>{await HelpPage()}</SiteLayout>)
+
+  // Assert
+  expect(screen.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible()
+  expect(
+    screen.getByText(
+      'CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account.',
+    ),
+  ).toBeVisible()
+  const firstLine = screen.getByRole('region', { name: 'Your first line' })
+  expect(
+    within(firstLine)
+      .getAllByRole('listitem')
+      .map((step) => step.querySelector('p')?.textContent),
+  ).toEqual([
+    'Open CoreLive. If you do not have it yet, download it.',
+    'Write one thing, for example: Water the plants.',
+    'Press ⌘command return. CoreLive puts a check mark in front, and the line stays.',
+  ])
+})
+
+test('the start page has a link to every question and to every list of names', async () => {
+  // Act
+  render(<SiteLayout>{await HelpPage()}</SiteLayout>)
+
+  // Assert
+  const links = within(screen.getByRole('main'))
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href'))
+  const pages = helpAddresses().filter(
+    (address) => address !== '/help' && !address.includes('#'),
+  )
+  expect(pages).toHaveLength(50)
+  expect(links).toEqual(expect.arrayContaining(pages))
+})
+
+test('a visitor of any public page finds the help in the header and in the footer', () => {
+  // Act
+  render(
+    <SiteLayout>
+      <p>Any page</p>
+    </SiteLayout>,
+  )
+
+  // Assert
+  const [inHeader, inFooter] = screen.getAllByRole('link', { name: 'Help' })
+  expect(
+    within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Help',
+    }),
+  ).toBe(inHeader)
+  expect(inHeader).toHaveAttribute('href', '/help')
+  expect(inFooter).toHaveAttribute('href', '/help')
+})
+
+test('an article gives the answer in one sentence, then the steps, and then the way on', async () => {
+  // Act
+  show('/help/undo', await visitArticle('undo'))
+
+  // Assert
+  expect(
+    screen.getByRole('heading', {
+      level: 1,
+      name: 'How do I bring a finished line back?',
+    }),
+  ).toBeVisible()
+  expect(screen.getByText(/There is no time limit\./).textContent).toBe(
+    'Press ⌘command Z right after you finish it, or Undo below the note. Later, Undo is beside the line in Details. There is no time limit.',
+  )
+  const article = screen.getByRole('article')
+  expect(within(article).getAllByRole('listitem')[0]).toHaveTextContent(
+    'Press Details at the top of the window.',
+  )
+  // One picture for light and one for dark; the style sheet shows one of them.
+  expect(
+    within(article).getAllByRole('img', { name: /^Details with two finished/ }),
+  ).toHaveLength(2)
+  const further = within(article).getByRole('region', { name: 'Also useful' })
+  expect(
+    within(further).getByRole('link', { name: 'How do I finish a line?' }),
+  ).toHaveAttribute('href', '/help/finish-a-line')
+  expect(
+    within(further).getByRole('link', {
+      name: 'Undo, in LiveEditor',
+    }),
+  ).toHaveAttribute(
+    'href',
+    '/help/reference/live-editor#around-your-writing-undo',
+  )
+})
+
+// Value: protects=every article; fails_when=one cannot be drawn, has no answer, or has no way on; no_claim=whether
+// the answers are right.
+test.each(ARTICLES.map(({ slug, question }) => [slug, question]))(
+  'the article %s opens with its question',
+  async (slug, question) => {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(
+      screen.getByRole('heading', { level: 1, name: question }),
+    ).toBeVisible()
+    const article = screen.getByRole('article')
+    // Steps to follow, or titles of which one fits.
+    expect(
+      within(article).queryAllByRole('listitem').length +
+        within(article).getAllByRole('heading', { level: 2 }).length,
+    ).toBeGreaterThan(3)
+    expect(
+      within(
+        within(article).getByRole('region', { name: 'Also useful' }),
+      ).getAllByRole('link').length,
+    ).toBeGreaterThan(0)
+  },
+)
+
+test('the list of pages marks the page that is open, and the first link jumps past it', async () => {
+  // Act
+  show('/help/undo', await visitArticle('undo'))
+
+  // Assert
+  const [beside] = screen.getAllByRole('navigation', { name: 'Help pages' })
+  const current = within(beside!).getByRole('link', {
+    name: 'How do I bring a finished line back?',
+  })
+  expect(current).toHaveAttribute('aria-current', 'page')
+  expect(beside!.querySelectorAll('[aria-current]')).toHaveLength(1)
+  const skip = screen.getByRole('link', { name: 'Skip to the text' })
+  expect(document.querySelector(skip.getAttribute('href')!)).toContainElement(
+    screen.getByRole('article'),
+  )
+})
+
+// Value: protects=what a person wrote on the new Mac before; fails_when=the steps replace that folder again;
+// no_claim=whether CoreLive can bring both together, which it cannot.
+test('moving to a new Mac keeps the folder that is there already', async () => {
+  // Act
+  show('/help/new-mac', await visitArticle('new-mac'))
+
+  // Assert
+  const part = screen.getByRole('region', { name: 'On the new Mac' })
+  expect(
+    within(part)
+      .getAllByRole('listitem')
+      .map((step) => step.textContent)
+      .slice(2, 4),
+  ).toEqual([
+    '3Rename the folder offline there to offline-old. What you wrote on this Mac stays in it, but CoreLive does not show it.',
+    '4Drag the folder offline from the old Mac into the folder CoreLive, beside offline-old.',
+  ])
+  expect(part).not.toHaveTextContent('Replace')
+})
+
+test('every article with steps says what to do when they do not work', async () => {
+  // Arrange
+  const withSteps = ARTICLES.filter(({ steps }) => steps)
+  expect(withSteps.length).toBeGreaterThan(20)
+
+  for (const { slug } of withSteps) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(
+      screen.queryByText('If not:') ??
+        screen.queryByText(/^Does it still not work\?/),
+      slug,
+    ).toBeVisible()
+    cleanup()
+  }
+})
+
+test('a person reads the steps before the picture, whatever its size', async () => {
+  // Act
+  show('/help/daily-lines', await visitArticle('daily-lines'))
+  const [wide] = screen.getAllByRole('img', {
+    name: /^Daily lines in Settings/,
+  })
+  const step = screen.getByText(/^Write one line in each row/)
+
+  // Assert
+  expect(
+    step.compareDocumentPosition(wide!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  cleanup()
+
+  // Act: this one is beside the steps on a wide screen
+  show('/help/undo', await visitArticle('undo'))
+  const [small] = screen.getAllByRole('img', { name: /^Details with two/ })
+
+  // Assert
+  expect(
+    screen.getByText(/^Find the line under/).compareDocumentPosition(small!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+})
+
+test('a small picture opens at its own size over the page, and Escape goes back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/undo', await visitArticle('undo'))
+  const [link] = screen.getAllByRole('link', { name: 'Open it in full size' })
+
+  // Act
+  await user.click(link!)
+
+  // Assert
+  const dialog = screen.getByRole('dialog', {
+    name: 'Every finished line has its own Undo.',
+  })
+  expect(within(dialog).getAllByRole('img')[0]).toHaveAttribute('width', '360')
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await waitFor(() => expect(link).toHaveFocus())
+})
+
+test('an article leads to the ones before and after it, but a problem does not', async () => {
+  // Act
+  show('/help/first-line', await visitArticle('first-line'))
+
+  // Assert
+  expect(screen.getByText('Previous:').parentElement).toHaveTextContent(
+    'Previous: How do I install CoreLive?',
+  )
+  expect(screen.getByText('Next:').parentElement).toHaveTextContent(
+    'Next: How do I finish a line?',
+  )
+  cleanup()
+
+  // Act
+  show('/help/window-is-gone', await visitArticle('window-is-gone'))
+
+  // Assert
+  expect(screen.queryByText('Next:')).toBeNull()
+})
+
+test('an article that names a place in Settings says how to open Settings', async () => {
+  // Act: this one has no step for it
+  show('/help/window-is-gone', await visitArticle('window-is-gone'))
+
+  // Assert
+  expect(screen.getByText(/^To open Settings, press/)).toBeVisible()
+  cleanup()
+
+  // Act: the first step of this one says it already
+  show('/help/sound', await visitArticle('sound'))
+
+  // Assert
+  expect(screen.queryByText(/^To open Settings, press/)).toBeNull()
+})
+
+test('a part of an article has a link that a person can send', async () => {
+  // Act
+  show(
+    '/help/change-a-finished-line',
+    await visitArticle('change-a-finished-line'),
+  )
+
+  // Assert
+  expect(
+    screen.getByRole('link', { name: 'Link to Change its words' }),
+  ).toHaveAttribute('href', '#change-its-words')
+  expect(document.getElementById('change-its-words')).toHaveTextContent(
+    'Change its words',
+  )
+})
+
+test('an article with many cases begins with links to them', async () => {
+  // Act
+  show('/help/does-not-open', await visitArticle('does-not-open'))
+
+  // Assert
+  const list = screen.getByRole('navigation', { name: 'What fits' })
+  const [first] = within(list).getAllByRole('link')
+  expect(first).toHaveTextContent('Nothing happens when you open it')
+  expect(
+    document.querySelector(first!.getAttribute('href')!),
+  ).toHaveTextContent('Nothing happens when you open it')
+})
+
+test('a warning stands before the steps that need it', async () => {
+  // Act
+  show('/help/new-mac', await visitArticle('new-mac'))
+
+  // Assert
+  const warning = screen.getByRole('region', { name: 'Before you start' })
+  expect(warning).toHaveTextContent(
+    /The folder from the old Mac takes the place of the one on the new Mac/,
+  )
+  expect(
+    warning.compareDocumentPosition(
+      screen.getByRole('heading', { name: 'On the old Mac' }),
+    ),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+})
+
+test('answers that do not follow each other have titles and no numbers', async () => {
+  // Act
+  show('/help/chrome-does-not-add', await visitArticle('chrome-does-not-add'))
+
+  // Assert
+  expect(
+    screen.getByRole('heading', { level: 2, name: '“Open a web page first.”' }),
+  ).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'Steps' })).toBeNull()
+})
+
+test('a key stands there with its sign and with the word that is printed on it', async () => {
+  // Act
+  show('/help/finish-a-line', await visitArticle('finish-a-line'))
+
+  // Assert
+  const steps = screen.getByRole('region', { name: 'Steps' })
+  expect(
+    [...steps.querySelectorAll('kbd')].map((key) => key.textContent),
+  ).toEqual(['⌘command', 'return'])
+})
+
+test('the article about reports is where every other page leads, and does not lead to itself', async () => {
+  // Act
+  show('/help/undo', await visitArticle('undo'))
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'Tell us' })).toHaveAttribute(
+    'href',
+    '/help/report-a-problem',
+  )
+  cleanup()
+
+  // Act
+  show('/help/report-a-problem', await visitArticle('report-a-problem'))
+
+  // Assert
+  expect(screen.queryByRole('link', { name: 'Tell us' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'the list' })).toHaveAttribute(
+    'href',
+    'https://github.com/laststance/corelive/issues',
+  )
+})
+
+test('the settings page explains each setting with its choices and its first value', async () => {
+  // Act
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+
+  // Assert
+  const row = document.getElementById('liveeditor-font')!
+  expect(within(row).getByText('Font')).toBeVisible()
+  expect(row).toHaveTextContent('Choices: Monospace, Sans-serif, Serif')
+  expect(row).toHaveTextContent('Default: Sans-serif')
+  const [parts] = screen.getAllByRole('navigation', { name: 'On this page' })
+  const target = within(parts!)
+    .getByRole('link', { name: /^Shortcuts & sound/ })
+    .getAttribute('href')!
+  expect(document.querySelector(target)).toHaveTextContent('Shortcuts & sound')
+})
+
+test('the menu page shows the keys beside the items', async () => {
+  // Act
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Assert
+  const row = document.getElementById('file-save-to-file')!
+  expect(
+    [...row.querySelectorAll('kbd')].map((key) => key.textContent),
+  ).toEqual(['⌘command', 'S'])
+})
+
+test('the tool page has an example request for each tool, and says which ones only read', () => {
+  // Act
+  show('/help/reference/agent-tools', AgentToolsPage())
+
+  // Assert
+  expect(
+    screen.getByText(
+      / 18 of them only read\. CoreLive does not ask before an agent uses one\.$/,
+    ),
+  ).toBeVisible()
+  const read = document.getElementById('read_draft')!
+  expect(read).toHaveTextContent('Only reads')
+  expect(read).toHaveTextContent('“What is in my current note?”')
+  expect(document.getElementById('sign_out')).not.toHaveTextContent(
+    'Only reads',
+  )
+  expect(document.getElementById('edit_draft')).toHaveTextContent(
+    'Careful: CoreLive keeps no copy of the old text.',
+  )
+  expect(screen.getAllByText('Example:')).toHaveLength(102)
+})
+
+test('the page of keys starts with the key that finishes a line', () => {
+  // Act
+  show('/help/reference/keys', KeysPage())
+
+  // Assert
+  const first = screen.getAllByRole('definition')[0]!
+  expect(first).toHaveTextContent(
+    'Finishes the line you are in, or all lines that you selected.',
+  )
+  expect(first.previousElementSibling).toHaveTextContent('⌘command')
+})
+
+test('an address without a page gives the 404 page with a search and a way back', async () => {
+  // Act / Assert
+  await expect(visitArticle('nothing')).rejects.toThrow(
+    'NEXT_HTTP_ERROR_FALLBACK;404',
+  )
+  await expect(visitReference('nothing')).rejects.toThrow(
+    'NEXT_HTTP_ERROR_FALLBACK;404',
+  )
+  vi.mocked(usePathname).mockReturnValue('/help/nothing')
+  render(<NotFound />)
+  expect(
+    screen.getByRole('heading', { name: 'There is no page at this address' }),
+  ).toBeVisible()
+  expect(screen.getByText('/help/nothing')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Search the help' })).toBeVisible()
+  expect(screen.getByRole('link', { name: 'All questions' })).toHaveAttribute(
+    'href',
+    '/help',
+  )
+  cleanup()
+
+  // Act / Assert: another address has nothing to do with the help
+  vi.mocked(usePathname).mockReturnValue('/helpful')
+  render(<NotFound />)
+  expect(screen.queryByRole('button', { name: 'Search the help' })).toBeNull()
+})
+
+test('an address with a space is a search for its words', () => {
+  // Arrange
+  vi.mocked(usePathname).mockReturnValue('/help/xyz%20abc')
+
+  // Act
+  render(<NotFound />)
+
+  // Assert
+  expect(
+    screen.getByRole('button', { name: 'Search for “xyz abc”' }),
+  ).toBeVisible()
+})
+
+test('the 404 page searches for the words of an address that looks like no page', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const asked = vi.fn()
+  window.addEventListener('corelive-help-search', asked)
+  onTestFinished(() =>
+    window.removeEventListener('corelive-help-search', asked),
+  )
+  vi.mocked(usePathname).mockReturnValue('/help/shortcuts')
+  render(<NotFound />)
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Search for “shortcuts”' }),
+  )
+
+  // Assert
+  expect((asked.mock.calls[0] as [CustomEvent])[0].detail).toBe('shortcuts')
+})
+
+test('search engines get the question, the answer and one address for each page', async () => {
+  // Act
+  const article = await describeArticle({
+    params: Promise.resolve({ slug: 'finish-a-line' }),
+  })
+  const reference = await describeReference({
+    params: Promise.resolve({ slug: 'menus' }),
+  })
+
+  // Assert
+  expect(article).toEqual({
+    title: 'How do I finish a line?',
+    description: 'Click in the line, and press ⌘ return.',
+    alternates: { canonical: '/help/finish-a-line' },
+  })
+  expect(reference.alternates).toEqual({
+    canonical: '/help/reference/menus',
+  })
+  expect(
+    await describeArticle({ params: Promise.resolve({ slug: 'nothing' }) }),
+  ).toEqual({})
+  expect(
+    await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
+  ).toEqual({})
+  expect(listArticles()).toHaveLength(44)
+  expect(listReferences()).toEqual([
+    { slug: 'mac-settings' },
+    { slug: 'live-editor' },
+    { slug: 'menus' },
+    { slug: 'dashboard' },
+  ])
+})
+
+// Value: protects=results that lead somewhere; fails_when=a result has an address without a page or a row;
+// no_claim=nothing beyond protects.
+test('every result of the search leads to a page or a row that exists', async () => {
+  // Act
+  const entries = (await getSearchData().json()) as {
+    href: string
+    title: string
+    detail: string
+  }[]
+
+  // Assert
+  // 44 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(449)
+  expect(entries).toContainEqual(
+    expect.objectContaining({
+      href: '/help/reference/mac-settings#liveeditor-keep-on-top',
+      title: 'Keep on top',
+      detail: 'Keeps LiveEditor above the windows of other apps.',
+    }),
+  )
+  expect(entries).toContainEqual(
+    expect.objectContaining({
+      href: '/help/reference/agent-tools#read_draft',
+      title: 'Read a note',
+    }),
+  )
+  const addresses = new Set(helpAddresses())
+  expect(
+    entries.map(({ href }) => href).filter((href) => !addresses.has(href)),
+  ).toEqual([])
+})
+
+test('a link to a row says the name of the row and of its page', () => {
+  // Act / Assert
+  expect(nameOfPage('reference/mac-settings#appearance-palette')).toBe(
+    'Palette, in Settings',
+  )
+  expect(nameOfPage('reference/agent-tools#read_draft')).toBe(
+    'Read a note, in Tools for AI agents',
+  )
+  expect(nameOfPage('reference/keys#while-you-write-starts-a-new-line')).toBe(
+    'Starts a new line, in All keys',
+  )
+})
+
+test('a link to a page or a row that is gone is found before a visitor finds it', () => {
+  // Act / Assert
+  expect(() => nameOfPage('reference/gone')).toThrow(
+    'The help has no page reference/gone.',
+  )
+  expect(() => nameOfPage('mac-settings')).toThrow(
+    'The help has no page mac-settings.',
+  )
+  expect(() => nameOfPage('reference/menus#gone')).toThrow(
+    'The help has no row reference/menus#gone.',
+  )
+})
+
+// Value: protects=finding one of 102 rows; fails_when=the filter hides a row that fits, leaves an empty part, or does
+// not say that nothing fits; no_claim=nothing beyond protects.
+test('the filter of a long page leaves the rows with the word, and Show all brings the rest back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/agent-tools', AgentToolsPage())
+  const field = screen.getByRole('searchbox', { name: 'Filter 102 tools' })
+
+  // Act
+  await user.type(field, 'skill tree')
+
+  // Assert
+  expect(document.getElementById('open_skill_tree')).toBeVisible()
+  expect(document.getElementById('read_draft')).not.toBeVisible()
+  expect(
+    screen.queryByRole('heading', { level: 2, name: 'Write in a note' }),
+  ).toBeNull()
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'kanban')
+
+  // Assert
+  expect(screen.getByText('Nothing on this page has “kanban”.')).toBeVisible()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Show all' }))
+
+  // Assert
+  expect(document.getElementById('read_draft')).toBeVisible()
+  expect(field).toHaveFocus()
+})
+
+test('the header marks the part of the website that a visitor is in', async () => {
+  // Act
+  show('/help/undo', await visitArticle('undo'))
+
+  // Assert
+  const main = screen.getByRole('navigation', { name: 'Main' })
+  expect(within(main).getByRole('link', { name: 'Help' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  )
+  expect(
+    within(main).getByRole('link', { name: 'Download' }),
+  ).not.toHaveAttribute('aria-current')
+})
+
+test('the command for an agent can be copied with one press', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/ai-agents', await visitArticle('ai-agents'))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Copy the command' }))
+
+  // Assert
+  expect(await navigator.clipboard.readText()).toBe(
+    '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+  )
+  expect(screen.getByText('Copied.')).toBeVisible()
+})
+
+test('both articles about agents name every state that Settings can show', async () => {
+  for (const slug of ['ai-agents', 'agent-does-not-connect']) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    const text = document.getElementById('help-text')!.textContent
+    for (const state of [
+      '“Connected”',
+      '“Not connected”',
+      '“Not installed”',
+      '“Connected to another copy of CoreLive”',
+      '“has something else under the name corelive”',
+      '“did not say whether it is connected”',
+      '“CoreLive cannot read”',
+    ])
+      expect(text).toContain(state)
+    expect(text).toContain('These pages are for CoreLive 0.34.0 and later.')
+    cleanup()
+  }
+})
+
+// Value: protects=readers with an older Safari; fails_when=a reference page needs a function that Safari has only
+// since 17.4; no_claim=other functions that an old browser lacks.
+test('a reference page opens in a browser without checkVisibility', async () => {
+  // Arrange
+  const original = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    'checkVisibility',
+  )
+  Reflect.deleteProperty(Element.prototype, 'checkVisibility')
+  onTestFinished(() => {
+    if (original)
+      Object.defineProperty(Element.prototype, 'checkVisibility', original)
+  })
+
+  // Act
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Assert
+  expect(screen.getByRole('heading', { level: 1, name: 'Menus' })).toBeVisible()
+})
+
+test('a link to a row that the filter hides shows all rows again', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+  const field = screen.getByRole('searchbox')
+  await user.type(field, 'sound')
+  const row = document.getElementById('daily-lines-daily-lines')!
+  expect(row).not.toBeVisible()
+
+  // Act
+  window.location.hash = '#daily-lines-daily-lines'
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+
+  // Assert
+  await waitFor(() => expect(row).toBeVisible())
+  expect(row).toHaveFocus()
+  expect(field).toHaveValue('')
+})
+
+test('the list of parts only has the parts that the filter leaves', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+
+  // Act
+  await user.type(screen.getByRole('searchbox'), 'preview')
+
+  // Assert
+  const [parts] = screen.getAllByRole('navigation', { name: 'On this page' })
+  expect(
+    within(parts!)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Shortcuts & sound1'])
+})
+
+test('the filter of the keys knows "cmd" and any order of the keys', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/keys', KeysPage())
+  const field = screen.getByRole('searchbox')
+
+  // Act
+  await user.type(field, 'cmd shift s')
+
+  // Assert
+  expect(screen.getAllByRole('definition').filter(isVisible)).toHaveLength(1)
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'command return')
+
+  // Assert
+  expect(
+    screen
+      .getAllByRole('definition')
+      .filter(isVisible)
+      .map((row) => row.textContent),
+  ).toContain('Finishes the line you are in, or all lines that you selected.')
+})
+
+test('the 404 page offers the page whose address looks most like the wrong one', () => {
+  // Arrange
+  vi.mocked(usePathname).mockReturnValue('/help/daily-line')
+
+  // Act
+  render(<NotFound />)
+
+  // Assert
+  expect(
+    screen.getByRole('link', {
+      name: 'How do I get the same lines every day?',
+    }),
+  ).toHaveAttribute('href', '/help/daily-lines')
+  cleanup()
+
+  // Act
+  vi.mocked(usePathname).mockReturnValue('/help/reference/key')
+  render(<NotFound />)
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'All keys' })).toHaveAttribute(
+    'href',
+    '/help/reference/keys',
+  )
+  cleanup()
+
+  // Act: a typing mistake in one of two words
+  vi.mocked(usePathname).mockReturnValue('/help/reference/setings')
+  render(<NotFound />)
+
+  // Assert
+  expect(screen.getByText(/Did you look for/)).toHaveTextContent('Settings')
+  cleanup()
+
+  // Act: one word of a longer address says nothing about what a person wanted
+  vi.mocked(usePathname).mockReturnValue('/help/nothing')
+  render(<NotFound />)
+
+  // Assert
+  expect(screen.queryByText(/Did you look for/)).toBeNull()
+  cleanup()
+
+  // Act
+  vi.mocked(usePathname).mockReturnValue('/xyz')
+  render(<NotFound />)
+
+  // Assert
+  expect(screen.queryByText(/Did you look for/)).toBeNull()
+})
+
+// Value: protects=a person who is stuck; fails_when=an article about a problem does not say how to know that it is
+// over; no_claim=whether that sign is right.
+test('every article about a problem says when it worked, and where to go when it did not', async () => {
+  // Arrange
+  const problems = TOPICS.find(({ title }) => title === 'Fix a problem')!
+  expect(problems.articles.length).toBeGreaterThan(9)
+
+  for (const { slug } of problems.articles) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(screen.getByText('It worked when:')).toBeVisible()
+    if (slug !== 'report-a-problem')
+      expect(screen.getByText(/^Does it still not work\?/)).toBeVisible()
+    cleanup()
+  }
+})
+
+// Value: protects=a person who opens a link that somebody sent, or reloads; fails_when=the rows are all back and the
+// word is gone; no_claim=nothing about the history of the browser.
+test('the word of the filter is in the address, and a page that opens with one shows only its rows', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  window.history.replaceState(null, '', '/help/reference/menus?filter=zoom')
+  show('/help/reference/menus', await visitReference('menus'))
+  const field = screen.getByRole('searchbox')
+
+  // Assert
+  expect(field).toHaveValue('zoom')
+  expect(document.getElementById('view-zoom-in')).toBeVisible()
+  expect(document.getElementById('edit-undo')).not.toBeVisible()
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'undo')
+
+  // Assert
+  expect(window.location.search).toBe('?filter=undo')
+  expect(document.getElementById('edit-undo')).toBeVisible()
+
+  // Act
+  await user.clear(field)
+
+  // Assert
+  expect(window.location.search).toBe('')
+})
+
+test('a link with a word for the filter and a row that it hides shows the row', async () => {
+  // Arrange
+  window.history.replaceState(
+    null,
+    '',
+    '/help/reference/menus?filter=zoom#edit-undo',
+  )
+
+  // Act
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Assert
+  expect(document.getElementById('edit-undo')).toBeVisible()
+  expect(screen.getByRole('searchbox')).toHaveValue('')
+})
+
+test('an address that no browser can read still opens the list with its filter', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/help/reference/menus?filter=zoom#%')
+
+  // Act
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Assert
+  expect(screen.getByRole('searchbox')).toHaveValue('zoom')
+  expect(document.getElementById('edit-undo')).not.toBeVisible()
+})
+
+test('the back button brings the word of the filter back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  window.history.replaceState(null, '', '/help/reference/menus?filter=zoom')
+  show('/help/reference/menus', await visitReference('menus'))
+  await user.clear(screen.getByRole('searchbox'))
+
+  // Act: the browser goes back to the entry with the word
+  window.history.replaceState(null, '', '/help/reference/menus?filter=zoom')
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+
+  // Assert
+  expect(screen.getByRole('searchbox')).toHaveValue('zoom')
+  expect(document.getElementById('edit-undo')).not.toBeVisible()
+})
+
+test('a button of the filter keeps the word that a person typed', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  show('/help/reference/agent-tools', AgentToolsPage())
+  const field = screen.getByRole('searchbox')
+  await user.type(field, 'Careful note')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Tools that only read' }))
+
+  // Assert
+  expect(field).toHaveValue('Careful note Only reads')
+
+  // Act: the other button takes its place, and a second press takes it away
+  await user.click(
+    screen.getByRole('button', { name: 'Tools to be careful with' }),
+  )
+  expect(field).toHaveValue('Careful note Careful')
+  await user.click(
+    screen.getByRole('button', { name: 'Tools to be careful with' }),
+  )
+
+  // Assert
+  expect(field).toHaveValue('Careful note')
+})
+
+test('a word in a row counts before the title of its part', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+  const field = screen.getByRole('searchbox')
+
+  // Act
+  await user.type(field, 'sound')
+
+  // Assert: the part is called "Shortcuts & sound"
+  expect(document.getElementById('shortcuts-sound-which-sound')).toBeVisible()
+  expect(
+    document.getElementById('shortcuts-sound-second-shortcut'),
+  ).not.toBeVisible()
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'every section')
+
+  // Assert: no row has these words, only the title "In every section"
+  expect(
+    document.getElementById('in-every-section-the-list-of-sections'),
+  ).toBeVisible()
+})
+
+test('a row leads to the article that explains it in steps', async () => {
+  // Act
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+
+  // Assert
+  const row = document.getElementById('daily-lines-daily-lines')!
+  expect(
+    within(row).getByRole('link', {
+      name: 'How do I get the same lines every day?',
+    }),
+  ).toHaveAttribute('href', '/help/daily-lines')
+})
+
+test('without scripts, the 404 page guesses nothing, because the server does not know the address', () => {
+  // Arrange
+  vi.mocked(usePathname).mockReturnValue('/_not-found')
+
+  // Act
+  const html = renderToString(<NotFound />)
+
+  // Assert
+  expect(html).toContain('There is no page at this address')
+  expect(html).not.toContain('Did you look for')
+})
+
+test('when nothing fits on a page, the word goes on into the search of the whole help', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => getSearchData()),
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Act
+  await user.type(screen.getByRole('searchbox'), 'uninstall')
+  await user.click(
+    screen.getByRole('button', { name: 'Search the whole help' }),
+  )
+
+  // Assert
+  expect(await screen.findByRole('combobox')).toHaveValue('uninstall')
+  expect(
+    await screen.findByRole('option', { name: /How do I remove CoreLive\?/ }),
+  ).toBeVisible()
+})

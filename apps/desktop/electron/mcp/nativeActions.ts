@@ -1,5 +1,6 @@
 import {
   DEFAULT_SHORTCUT_OPEN_SOUND_SELECTION,
+  DOCUMENTATION_URL,
   SHORTCUT_OPEN_SOUND_CUES,
   isShortcutOpenSoundSelection,
 } from '@corelive/desktop-contract/constants'
@@ -8,6 +9,7 @@ import type { BrowserWindow } from 'electron'
 
 import type { AutoUpdater } from '../AutoUpdater'
 import type { ConfigManager } from '../ConfigManager'
+import { WEBSITE_URL } from '../constants'
 import type { MenuManager } from '../MenuManager'
 import {
   isLocalEditorDocument,
@@ -390,10 +392,8 @@ export async function runNativeAction(
       menu().showKeyboardShortcuts(dialogHost(deps))
       return { status: 'opened' }
     },
-    open_documentation: async () =>
-      openLink('https://github.com/laststance/corelive#readme'),
-    open_project_page: async () =>
-      openLink('https://github.com/laststance/corelive'),
+    open_documentation: async () => openLink(DOCUMENTATION_URL),
+    open_project_page: async () => openLink(WEBSITE_URL),
     open_issue_tracker: async () =>
       openLink('https://github.com/laststance/corelive/issues'),
     quit_corelive: async () => {
@@ -438,7 +438,7 @@ function dialogHost(deps: NativeActionContext): BrowserWindow {
 }
 
 /** Opens one of the project links offered by the Mac Help menu.
- * @example await openLink('https://github.com/laststance/corelive')
+ * @example await openLink(DOCUMENTATION_URL)
  */
 async function openLink(url: string) {
   await shell.openExternal(url)

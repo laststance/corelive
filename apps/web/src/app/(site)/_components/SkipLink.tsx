@@ -1,0 +1,25 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
+
+/** The address part of the text on a help page, which stands behind a long list of links. */
+export const TEXT_ID = 'help-text'
+
+/**
+ * The first stop of the keyboard on every public page: a way past the links before the text.
+ *
+ * It can be seen only while it has the focus. On a page of the help it also goes past the list of
+ * all help pages.
+ * @example <SkipLink />
+ */
+export function SkipLink() {
+  const isBesideList = (usePathname() ?? '').startsWith('/help/')
+  return (
+    <a
+      href={isBesideList ? `#${TEXT_ID}` : '#content'}
+      className="focus:not-sr-only! focus:fixed! focus:px-4! focus:py-2! sr-only z-50 rounded-md bg-primary text-sm font-medium text-primary-foreground focus:left-4 focus:top-4"
+    >
+      Skip to the text
+    </a>
+  )
+}

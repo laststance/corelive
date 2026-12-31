@@ -13,6 +13,8 @@ import path from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
+import { installChromeStandIn } from './chromeStandIn.mjs'
+
 const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const require = createRequire(path.join(desktop, '../../package.json'))
 const { chromium } = require('playwright-core')
@@ -112,26 +114,10 @@ try {
       deviceScaleFactor: 2,
       colorScheme,
     })
-    await popupContext.addInitScript((readPage) => {
-      const categories = [
-        { id: '1', path: 'General', isDefault: true },
-        { id: '2', path: 'Reading', isDefault: false },
-      ]
-      Object.defineProperty(window, 'chrome', {
-        value: {
-          tabs: { query: async () => [readPage] },
-          runtime: {
-            sendNativeMessage: async () => ({ ok: true, categories }),
-          },
-          storage: {
-            local: {
-              get: async () => ({ lastCategoryId: '2' }),
-              set: async () => {},
-            },
-          },
-        },
-      })
-    }, READ_PAGE)
+    await popupContext.addInitScript(installChromeStandIn, {
+      page: READ_PAGE,
+      category: 'Reading',
+    })
     const popupPage = await popupContext.newPage()
     await popupPage.goto(popup.url)
     await popupPage.getByRole('button', { name: 'Add to finished' }).waitFor()

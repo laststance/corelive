@@ -1,0 +1,461 @@
+'use client'
+
+import { Search } from 'lucide-react'
+import { Fragment, useMemo, useRef, useState, type MouseEvent } from 'react'
+
+import { Button } from '@/components/ui/button'
+import {
+  Command,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { cn } from '@/lib/utils'
+
+import { TEXT_LINK_CLASS } from '../../_components/textLink'
+import { findHelp, reasonFor, type SearchResult } from '../_content/findHelp'
+import type { SearchEntry } from '../_content/searchHelp'
+
+import { Keys } from './Keys'
+import { OPEN_SEARCH_EVENT } from './openHelpSearch'
+
+const INDEX_URL = '/help/search.json'
+const QUESTIONS_URL = '/help#questions'
+
+/** What stands in the list before a person types: the questions of a first day. */
+const FIRST_QUESTIONS = [
+  '/help/first-line',
+  '/help/undo',
+  '/help/open-from-any-app',
+  '/help/where-is-my-writing',
+  '/help/window-is-gone',
+]
+
+const NOTHING: SearchResult = {
+  groups: [],
+  isClose: false,
+  total: 0,
+  words: [],
+}
+
+/** On a Mac, Control and K delete the rest of a line in every text field. */
+const isSearchKey = (event: KeyboardEvent): boolean =>
+  event.key.toLowerCase() === 'k' &&
+  (/mac|iphone|ipad/i.test(navigator.platform) ? event.metaKey : event.ctrlKey)
+
+type Index =
+  | { state: 'none' | 'loading' | 'failed' }
+  | { state: 'ready'; entries: SearchEntry[] }
+
+const LAST_WORD_KEY = 'corelive-help-search'
+
+/** The word of the last search in this tab; empty when the browser keeps nothing. */
+function readLastWord(): string {
+  try {
+    return sessionStorage.getItem(LAST_WORD_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function keepLastWord(word: string): void {
+  try {
+    sessionStorage.setItem(LAST_WORD_KEY, word)
+  } catch {
+    // Without a storage, the next search starts empty.
+  }
+}
+
+/** Tells whether a click asks for a new tab or window, which the browser opens itself. */
+const isForAnotherTab = ({ metaKey, ctrlKey, shiftKey }: MouseEvent): boolean =>
+  metaKey || ctrlKey || shiftKey
+
+/** Tells whether an address leads to a place on the open page. */
+const isOnThisPage = (href: string): boolean =>
+  href.split('#')[0] === window.location.pathname
+
+/** Makes the typed words bold inside a result.
+ * @example <Marked text="Daily lines" words={['daily']} />
+ */
+function Marked({ text, words }: { text: string; words: string[] }) {
+  if (words.length === 0) return text
+  const pattern = new RegExp(
+    // Only the beginning of a word was compared.
+    `(?<![\\p{L}\\p{N}])(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`,
+    'iu',
+  )
+  return text.split(pattern).map((part, index) =>
+    // `split` puts every match at an odd place. The parts of one text never move, so the place is a safe key.
+    index % 2 === 1 ? (
+      <mark key={index} className="bg-transparent font-semibold text-inherit">
+        {part}
+      </mark>
+    ) : (
+      <Fragment key={index}>{part}</Fragment>
+    ),
+  )
+}
+
+/**
+ * Searches the help: questions, settings, menu items, buttons and agent tools.
+ *
+ * The start page and the frame of all other help pages show it once. ⌘K opens it from everywhere on
+ * the page. No single letter does, because people who speak to their computer would open it by
+ * accident (WCAG 2.1.4). The data loads when the search opens for the first time.
+ * @param className - Size of the button that looks like a field.
+ * @example <HelpSearch className="h-12 max-w-xl" />
+ */
+export function HelpSearch({ className }: { className?: string }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [index, setIndex] = useState<Index>({ state: 'none' })
+  /** The result that Enter opens; a new query starts at the first one again. */
+  const [chosen, setChosen] = useState('')
+  /** The click asks for a new tab, which the browser opens itself. */
+  const isForNewTab = useRef(false)
+  /** The address of the chosen result, until the browser opens it. */
+  const leavingFor = useRef<string | null>(null)
+  /** What had the focus before, also when ⌘K opened the search from a link. */
+  const opener = useRef<Element | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  /** A press on a touch screen is a visit, a focus and a click. Only the first one loads. */
+  const isLoading = useRef(false)
+
+  const load = async (): Promise<void> => {
+    if (isLoading.current || index.state === 'ready') return
+    isLoading.current = true
+    setIndex({ state: 'loading' })
+    try {
+      const answer = await fetch(INDEX_URL)
+      if (!answer.ok)
+        throw new Error(`The search data has status ${answer.status}`)
+      setIndex({
+        state: 'ready',
+        entries: (await answer.json()) as SearchEntry[],
+      })
+    } catch {
+      setIndex({ state: 'failed' })
+    } finally {
+      isLoading.current = false
+    }
+  }
+  const open = (word = readLastWord()): void => {
+    const { activeElement } = document
+    // Safari gives a button no focus when it is clicked.
+    opener.current =
+      activeElement === document.body ? button.current : activeElement
+    setIsOpen(true)
+    setQuery(word)
+    void load()
+  }
+
+  /** The next search starts with the same word, already selected, so that typing replaces it. */
+  const close = (): void => {
+    keepLastWord(query)
+    setIsOpen(false)
+    setChosen('')
+  }
+
+  useCycleEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!isSearchKey(event)) return
+      event.preventDefault()
+      if (isOpen) close()
+      else open()
+    }
+    const onOpenSearch = (event: Event): void => {
+      if (event instanceof CustomEvent) open(String(event.detail))
+    }
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener(OPEN_SEARCH_EVENT, onOpenSearch)
+    return (): void => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener(OPEN_SEARCH_EVENT, onOpenSearch)
+    }
+  })
+
+  const { groups, isClose, total, words } = useMemo((): SearchResult => {
+    if (index.state !== 'ready') return NOTHING
+    if (query.trim()) return findHelp(index.entries, query)
+    return {
+      ...NOTHING,
+      groups: [
+        {
+          group: 'Try one of these',
+          entries: FIRST_QUESTIONS.flatMap(
+            (href) => index.entries.find((entry) => entry.href === href) ?? [],
+          ),
+        },
+      ],
+    }
+  }, [index, query])
+  const count = groups.reduce((sum, { entries }) => sum + entries.length, 0)
+  const first = groups[0]?.entries[0]?.href ?? ''
+
+  useCycleEffect(() => {
+    // cmdk names the result before the last change, so a screen reader would say another one than Enter opens.
+    const chosenResult = panel.current?.querySelector(
+      '[cmdk-item][aria-selected="true"]',
+    )
+    const field = panel.current?.querySelector('input')
+    if (chosenResult?.id)
+      field?.setAttribute('aria-activedescendant', chosenResult.id)
+    else field?.removeAttribute('aria-activedescendant')
+  })
+
+  /** The browser itself opens the address, so that a row on this or another page gets the focus. */
+  const leaveFor = (href: string): void => {
+    leavingFor.current = href
+    close()
+    // A row of this page can only take the focus after the dialog has let it go.
+    if (!isOnThisPage(href)) window.location.assign(href)
+  }
+
+  return (
+    <>
+      <Button
+        ref={button}
+        variant="outline"
+        aria-keyshortcuts="Meta+K Control+K"
+        onClick={() => open()}
+        // A moment before the press, so that the first letter already finds something.
+        onPointerEnter={() => void load()}
+        onFocus={() => void load()}
+        className={cn(
+          'noscript:hidden h-10 w-full justify-start gap-2 px-3 font-normal text-muted-foreground',
+          className,
+        )}
+      >
+        <Search aria-hidden="true" />
+        Search the help
+        <span aria-hidden="true" className="pointer-coarse:hidden ml-auto">
+          ⌘K
+        </span>
+      </Button>
+      <Dialog open={isOpen} onOpenChange={(next) => (next ? open() : close())}>
+        <DialogContent
+          ref={panel}
+          showCloseButton={false}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            const field = panel.current?.querySelector('input')
+            field?.focus()
+            // Typing replaces the word of the last search, and only now: later it is the person's own.
+            field?.select()
+          }}
+          onEscapeKeyDown={(event) => {
+            // Escape in an open conversion, for example of Japanese, belongs to the conversion.
+            if (event.isComposing) event.preventDefault()
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const href = leavingFor.current
+            leavingFor.current = null
+            // The place that opens takes the focus, not the button behind the dialog.
+            if (href !== null && isOnThisPage(href)) {
+              const isSameRow = href.endsWith(window.location.hash || '#')
+              window.location.assign(href)
+              // The same address again is no change for the browser, and the filter may hide the row.
+              if (isSameRow)
+                window.dispatchEvent(new HashChangeEvent('hashchange'))
+            } else if (href === null && opener.current instanceof HTMLElement)
+              opener.current.focus()
+          }}
+          className="top-[10vh] flex max-h-[80vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0 sm:max-w-2xl"
+        >
+          <DialogTitle className="sr-only">Search the help</DialogTitle>
+          <DialogDescription className="sr-only">
+            Type a word. The arrow keys choose a result, and Enter opens it.
+          </DialogDescription>
+          <Command
+            label="Search the help"
+            shouldFilter={false}
+            loop
+            value={chosen || first}
+            onValueChange={setChosen}
+            // cmdk opens a result with every Enter, also with one on a button or a link.
+            onKeyDownCapture={(event) => {
+              if (
+                event.key === 'Enter' &&
+                !(event.target instanceof HTMLInputElement)
+              )
+                event.stopPropagation()
+            }}
+            className="**:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4 h-auto min-h-0 flex-1"
+          >
+            <div className="**:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:border-b-0 flex items-center border-b">
+              <CommandInput
+                value={query}
+                onValueChange={(next) => {
+                  setQuery(next)
+                  setChosen('')
+                }}
+                placeholder="What are you looking for?"
+                className="text-base"
+              />
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mr-2 sm:hidden"
+                onClick={close}
+              >
+                Close
+              </Button>
+            </div>
+            {isClose && (
+              <p className="px-5 pt-3 text-muted-foreground">
+                {words.length === 1
+                  ? 'Nothing has this word. This is close:'
+                  : 'Nothing has all of these words. This is close:'}
+              </p>
+            )}
+            <CommandList
+              className={cn(
+                'max-h-none min-h-0 flex-1 scroll-py-2 p-2',
+                count === 0 && 'hidden',
+              )}
+            >
+              {groups.map(({ group, entries }) => (
+                <CommandGroup
+                  key={group}
+                  heading={group}
+                  className="**:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2 p-0 pb-2"
+                >
+                  {entries.map(({ href, title, ...entry }) => (
+                    <CommandItem
+                      key={href}
+                      value={href}
+                      onSelect={() => {
+                        if (!isForNewTab.current) leaveFor(href)
+                        isForNewTab.current = false
+                      }}
+                      className="group/result flex-col items-start gap-0.5 px-3 py-2"
+                      asChild
+                    >
+                      {/* A real link, so that ⌘ and a click open it in a new tab. */}
+                      <a
+                        href={href}
+                        tabIndex={-1}
+                        onClick={(event) => {
+                          isForNewTab.current = isForAnotherTab(event)
+                          if (!isForNewTab.current) event.preventDefault()
+                        }}
+                      >
+                        <span className="type-body text-foreground">
+                          <Marked text={title} words={words} />
+                        </span>
+                        <span className="type-small line-clamp-2 text-muted-foreground group-data-[selected=true]/result:text-foreground">
+                          <Marked
+                            text={reasonFor({ href, title, ...entry }, words)}
+                            words={words}
+                          />
+                        </span>
+                      </a>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              ))}
+            </CommandList>
+            {/* Links and buttons stand outside the list, which may only hold results. */}
+            {/* Only a slow connection gets to see this. */}
+            {index.state === 'loading' && (
+              <p className="fade-in animate-in fill-mode-both min-h-40 p-5 text-muted-foreground delay-500">
+                Loading the search…
+              </p>
+            )}
+            {index.state === 'failed' && (
+              <div role="alert" className="flex flex-col items-start gap-3 p-5">
+                <p>
+                  The search could not load. Check your connection, or go to{' '}
+                  <a
+                    href={QUESTIONS_URL}
+                    onClick={(event) => {
+                      if (isForAnotherTab(event)) return
+                      event.preventDefault()
+                      leaveFor(QUESTIONS_URL)
+                    }}
+                    className={TEXT_LINK_CLASS}
+                  >
+                    all questions
+                  </a>
+                  .
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    // This button goes away now, and the field is where a person goes on.
+                    panel.current?.querySelector('input')?.focus()
+                    void load()
+                  }}
+                >
+                  Try again
+                </Button>
+              </div>
+            )}
+            {index.state === 'ready' && count === 0 && (
+              <div className="min-h-40 space-y-2 p-5">
+                <p>
+                  Nothing for “{query.trim()}”. Try another word, or look
+                  through{' '}
+                  <a
+                    href={QUESTIONS_URL}
+                    onClick={(event) => {
+                      if (isForAnotherTab(event)) return
+                      event.preventDefault()
+                      leaveFor(QUESTIONS_URL)
+                    }}
+                    className={TEXT_LINK_CLASS}
+                  >
+                    all questions
+                  </a>
+                  .
+                </p>
+                <p className="text-muted-foreground">
+                  Is something missing here?{' '}
+                  <a href="/help/report-a-problem" className={TEXT_LINK_CLASS}>
+                    Tell us
+                  </a>
+                  .
+                </p>
+              </div>
+            )}
+            <div className="type-small flex items-center gap-4 border-t px-4 py-3 text-muted-foreground">
+              <p
+                className={cn(
+                  'pointer-coarse:hidden flex items-center gap-4',
+                  count === 0 && 'invisible',
+                )}
+              >
+                <span>
+                  <Keys>↑</Keys> <Keys>↓</Keys> choose
+                </span>
+                <span>
+                  <Keys>Enter</Keys> open
+                </span>
+                <span>
+                  <Keys>esc</Keys> close
+                </span>
+              </p>
+              <p role="status" className="ml-auto tabular-nums">
+                {index.state === 'ready' && query.trim()
+                  ? count < total
+                    ? `The best ${count} of ${total} results`
+                    : `${count} ${count === 1 ? 'result' : 'results'}`
+                  : ''}
+              </p>
+            </div>
+          </Command>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
