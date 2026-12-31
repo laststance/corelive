@@ -30,8 +30,18 @@ import {
   getUnassignedPoolPage,
   removeSkill,
   renameSkill,
+  restoreSkill,
+  startFromCategories,
+  clearStartedSkills,
   unassignTask,
 } from './procedures/skillTree'
+import {
+  listUnsortedLines,
+  moveAssignments,
+  sortByCategory,
+  sortLines,
+  takeOut,
+} from './procedures/skillTreeLines'
 
 export const router = {
   account: {
@@ -72,6 +82,14 @@ export const router = {
     addSkill,
     renameSkill,
     removeSkill,
+    restoreSkill,
+    startFromCategories,
+    clearStartedSkills,
+    listUnsortedLines,
+    sortLines,
+    sortByCategory,
+    takeOut,
+    moveAssignments,
   },
 }
 

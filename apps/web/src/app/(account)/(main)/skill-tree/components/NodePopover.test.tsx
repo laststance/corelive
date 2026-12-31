@@ -22,7 +22,7 @@ test('only a saved task whose source still exists can be taken off its skill', (
       <button>APIs</button>
     </NodePopover>,
   )
-  const list = screen.getByRole('list', { name: 'Assigned tasks' })
+  const list = screen.getByRole('list', { name: 'Finished lines in APIs' })
   expect(within(list).getByText('Fix auth bug')).toBeVisible()
   expect(within(list).getByText('Write tests')).toBeVisible()
 
@@ -56,7 +56,7 @@ test('sixty tasks with deleted sources are all listed and counted, without remov
 
   // Assert
   const dialog = screen.getByRole('dialog', { name: 'Git' })
-  expect(within(dialog).getByText('60 tasks assigned')).toBeVisible()
+  expect(within(dialog).getByText('60 finished lines')).toBeVisible()
   expect(within(dialog).getAllByRole('listitem')).toHaveLength(60)
   // No button per task, and a skill with tasks cannot be removed.
   expect(
@@ -83,6 +83,6 @@ test('a skill without tasks says so instead of showing an empty list', () => {
   )
 
   // Assert
-  expect(screen.getByText('No tasks assigned yet')).toBeVisible()
+  expect(screen.getByText('No finished line yet')).toBeVisible()
   expect(screen.queryByRole('list')).toBeNull()
 })

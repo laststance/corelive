@@ -46,17 +46,46 @@ const KEYS = [
     keys: ['/'],
     action: 'Search your finished lines, on the Dashboard',
     isSingle: true,
+    isAboutDays: true,
+  },
+  {
+    keys: ['↑', '↓'],
+    action: 'Go from line to line in a list',
+    isAboutSkills: true,
+  },
+  {
+    keys: ['Shift'],
+    action: 'Hold it to check all lines in between',
+    isAboutSkills: true,
+  },
+  {
+    keys: ['⌘', 'Enter'],
+    action: 'Add the checked lines to the skill',
+    isAboutSkills: true,
   },
   { keys: ['?'], action: 'Open Help', isSingle: true },
   { keys: ['⌘', 'B'], action: 'Show or hide the sidebar' },
-  { keys: ['←', '→', '↑', '↓'], action: 'Move between days on the heatmap' },
-  { keys: ['Home', 'End'], action: 'First and last day on the heatmap' },
-  { keys: ['Enter'], action: 'Open the day' },
-  { keys: ['←', '→'], action: 'Go to the day before or after, in an open day' },
+  {
+    keys: ['←', '→', '↑', '↓'],
+    action: 'Move between days on the heatmap',
+    isAboutDays: true,
+  },
+  {
+    keys: ['Home', 'End'],
+    action: 'First and last day on the heatmap',
+    isAboutDays: true,
+  },
+  { keys: ['Enter'], action: 'Open the day', isAboutDays: true },
+  {
+    keys: ['←', '→'],
+    action: 'Go to the day before or after, in an open day',
+    isAboutDays: true,
+  },
   {
     keys: ['K', 'J'],
     action: 'The same with letters',
     isSingle: true,
+    isAboutDays: true,
   },
   { keys: ['Esc'], action: 'Close what is open' },
 ] as const
@@ -81,13 +110,19 @@ export function HelpTopic({
 
 /** Lists the keys, and marks the ones that are turned off.
  * {@link PageHelp} shows it.
- * @example <KeyList />
+ * @param about - Without days, their keys are left out.
+ * @example <KeyList about="days" />
  */
-function KeyList() {
+function KeyList({ about }: { about: 'days' | 'skills' }) {
   const areSingleKeysOn = useSingleKeysOn()
   return (
     <dl className="divide-y">
-      {KEYS.map(({ keys, action, ...rest }) => (
+      {KEYS.filter(
+        (entry) =>
+          !(about === 'days'
+            ? 'isAboutSkills' in entry
+            : 'isAboutDays' in entry),
+      ).map(({ keys, action, ...rest }) => (
         <div
           key={action}
           className="flex min-h-9 items-center justify-between gap-4 py-1.5 text-sm"
@@ -113,10 +148,17 @@ function KeyList() {
  * The Help button of a signed-in page, its dialog, and the `?` key.
  *
  * {@link PageHeader} renders it, so help is one press away on every page.
+ * @param about - What the page shows. Without days, the colors and keys of the heatmap are left out.
  * @param children - Questions about the page that is open; they come first.
  * @example <PageHelp />
  */
-export function PageHelp({ children }: { children?: ReactNode }) {
+export function PageHelp({
+  about = 'days',
+  children,
+}: {
+  about?: 'days' | 'skills'
+  children?: ReactNode
+}) {
   const [isOpen, setIsOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
   const keysRef = useRef<HTMLHeadingElement>(null)
@@ -180,24 +222,26 @@ export function PageHelp({ children }: { children?: ReactNode }) {
               Open Details in CoreLive for Mac. Undo and Change category are
               there, and this page follows by itself.
             </HelpTopic>
-            <HelpTopic question="What do the colors mean?">
-              <p>The number of finished lines on a day, and nothing else:</p>
-              <ul className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                {DAY_LEVELS.map(({ count, name }, level) => (
-                  <li key={name} className="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="size-3.5 rounded-[3px] border"
-                      style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
-                    />
-                    <span className="w-8 font-mono text-xs tabular-nums text-foreground">
-                      {count}
-                    </span>
-                    {name}
-                  </li>
-                ))}
-              </ul>
-            </HelpTopic>
+            {about === 'days' ? (
+              <HelpTopic question="What do the colors mean?">
+                <p>The number of finished lines on a day, and nothing else:</p>
+                <ul className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                  {DAY_LEVELS.map(({ count, name }, level) => (
+                    <li key={name} className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="size-3.5 rounded-[3px] border"
+                        style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
+                      />
+                      <span className="w-8 font-mono text-xs tabular-nums text-foreground">
+                        {count}
+                      </span>
+                      {name}
+                    </li>
+                  ))}
+                </ul>
+              </HelpTopic>
+            ) : null}
             {/* A phone has no keys; a tablet with a keyboard is no touch screen first. */}
             {isTouch ? null : (
               <section className="space-y-1.5">
@@ -208,7 +252,7 @@ export function PageHelp({ children }: { children?: ReactNode }) {
                 >
                   Keys
                 </h3>
-                <KeyList />
+                <KeyList about={about} />
               </section>
             )}
             <HelpTopic question="Is something missing or broken?">

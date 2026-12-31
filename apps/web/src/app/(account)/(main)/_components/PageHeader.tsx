@@ -17,6 +17,8 @@ interface PageHeaderProps {
   isWide?: boolean
   /** Questions about this page, which Help answers first. */
   help?: ReactNode
+  /** What the page shows, so Help explains its colors and keys and not the ones of the heatmap. */
+  helpAbout?: 'days' | 'skills'
 }
 
 /**
@@ -28,7 +30,13 @@ interface PageHeaderProps {
  * @example
  * <PageHeader title="Dashboard" actions={<JournalSearchButton />} />
  */
-export function PageHeader({ title, actions, isWide, help }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  actions,
+  isWide,
+  help,
+  helpAbout,
+}: PageHeaderProps) {
   const { isMobile, state } = useSidebar()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const isSidebarClosed = isMobile || state === 'collapsed'
@@ -61,7 +69,7 @@ export function PageHeader({ title, actions, isWide, help }: PageHeaderProps) {
         <h1 className="type-h2 min-w-0 truncate font-semibold">{title}</h1>
         <div className="no-drag ml-auto flex shrink-0 items-center gap-1 sm:-mr-2">
           {actions}
-          <PageHelp>{help}</PageHelp>
+          <PageHelp about={helpAbout}>{help}</PageHelp>
         </div>
       </div>
     </header>

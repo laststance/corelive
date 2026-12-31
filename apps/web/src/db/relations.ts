@@ -11,10 +11,12 @@ import { relations } from 'drizzle-orm'
 
 import {
   categoryTable,
+  completedTable,
   nodeAssignmentTable,
   nodeEdgeTable,
   skillNodeTable,
   skillTreeTable,
+  todoTable,
 } from './schema'
 
 export const skillTreeRelations = relations(skillTreeTable, ({ many }) => ({
@@ -46,6 +48,14 @@ export const nodeAssignmentRelations = relations(
     node: one(skillNodeTable, {
       fields: [nodeAssignmentTable.nodeId],
       references: [skillNodeTable.id],
+    }),
+    todo: one(todoTable, {
+      fields: [nodeAssignmentTable.todoId],
+      references: [todoTable.id],
+    }),
+    completed: one(completedTable, {
+      fields: [nodeAssignmentTable.completedId],
+      references: [completedTable.id],
     }),
   }),
 )
