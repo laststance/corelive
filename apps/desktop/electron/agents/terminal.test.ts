@@ -114,17 +114,23 @@ test('only a program in a full path counts as an installed command', async () =>
 // Value: protects=the command that a person pastes into Terminal; fails_when=the shell reads another word than the one that was meant; no_claim=none beyond protects.
 test('a pasted command keeps every word as it is', () => {
   // Arrange
-  const words = ['/usr/bin/printf', '%s|', '--', `/It's "my" $HOME/a b`, 'x']
+  const words = ['mcp', 'add', '--', `/It's "my" $HOME/a b`, 'x']
+  const print = [process.execPath, '-p', 'process.argv.slice(1).join("|")']
 
   // Act
   const line = toShellLine(words)
-  const read = execFileSync('/bin/sh', ['-c', line], {
-    encoding: 'utf8',
-  })
+  // Node keeps the first "--" for itself.
+  const read = execFileSync(
+    '/bin/sh',
+    ['-c', toShellLine([...print, '--', ...words])],
+    {
+      encoding: 'utf8',
+    },
+  )
 
   // Assert
-  expect(line).toBe(`/usr/bin/printf '%s|' -- '/It'\\''s "my" $HOME/a b' x`)
-  expect(read).toBe(`--|/It's "my" $HOME/a b|x|`)
+  expect(line).toBe(`mcp add -- '/It'\\''s "my" $HOME/a b' x`)
+  expect(read).toBe(`mcp|add|--|/It's "my" $HOME/a b|x\n`)
 })
 
 // Value: protects=a look at agents when one command is no real program; fails_when=the call rejects, because then the whole list fails; no_claim=none beyond protects.
