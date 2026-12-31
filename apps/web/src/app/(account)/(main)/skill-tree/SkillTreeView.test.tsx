@@ -2290,3 +2290,54 @@ test('after leaving the page, everything added by category can still be taken ba
   expect(server.sortedLines).toEqual([{ lineId: 202, nodeId: 2, moves: 1 }])
   expect(screen.queryByRole('button', { name: 'Undo add all' })).toBeNull()
 })
+
+// Value: protects=a wrong skill is corrected without checking every line again; fails_when=the undo of an add leaves the lines unchecked; no_claim=lines that somebody checks meanwhile.
+test('after the undo of an add the same lines are checked again', async () => {
+  // Arrange
+  const { user, panel } = await openPanelWithLines()
+  await user.click(within(panel).getByRole('checkbox', { name: 'Bake bread' }))
+  await user.click(within(panel).getByRole('checkbox', { name: 'Call Mika' }))
+  await user.click(within(panel).getByRole('combobox', { name: 'Skill' }))
+  await user.click(screen.getByRole('option', { name: 'Git' }))
+  await user.click(
+    within(panel).getByRole('button', { name: 'Add 2 finished lines' }),
+  )
+  await screen.findByText('2 finished lines added to Git.')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(
+    await screen.findByText('2 finished lines taken out of Git.'),
+  ).toBeVisible()
+  expect(
+    within(panel).getByRole('checkbox', { name: 'Bake bread' }),
+  ).toBeChecked()
+  expect(
+    within(panel).getByRole('button', { name: 'Add 2 finished lines' }),
+  ).toBeVisible()
+})
+
+// Value: protects=a line that is gone is not offered as checked; fails_when=an undo checks every line of the add, also the one that somebody undid on the Mac; no_claim=the words of the notice.
+test('the undo of an add checks only the lines that it took out', async () => {
+  // Arrange
+  const { user, panel } = await openPanelWithLines()
+  await user.click(within(panel).getByRole('checkbox', { name: 'Bake bread' }))
+  await user.click(within(panel).getByRole('checkbox', { name: 'Call Mika' }))
+  await user.click(within(panel).getByRole('combobox', { name: 'Skill' }))
+  await user.click(screen.getByRole('option', { name: 'Git' }))
+  await user.click(
+    within(panel).getByRole('button', { name: 'Add 2 finished lines' }),
+  )
+  await screen.findByText('2 finished lines added to Git.')
+  server.sortedLines = server.sortedLines.slice(0, 1)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(
+    await within(panel).findByRole('button', { name: 'Add 1 finished line' }),
+  ).toBeVisible()
+})

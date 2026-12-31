@@ -67,6 +67,23 @@ test('on a phone "Write a line in CoreLive" opens nothing and says where lines a
   ).toHaveTextContent('Lines are written on a Mac')
 })
 
+test('without a connected Mac it says how a line gets here', async () => {
+  // Arrange: the page cannot know whether this Mac is connected, so it tells everybody.
+  openOn(MAC)
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Write a line in CoreLive' }),
+  )
+
+  // Assert
+  expect(
+    screen.getByRole('dialog', { name: 'Write a line in CoreLive' }),
+  ).toHaveTextContent(
+    'The line shows up here when this Mac is connected: Settings ▸ Account in CoreLive.',
+  )
+})
+
 test('the space bar presses the button too', async () => {
   // Arrange
   openOn(MAC)

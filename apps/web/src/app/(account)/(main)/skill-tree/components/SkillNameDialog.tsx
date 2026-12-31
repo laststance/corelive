@@ -221,6 +221,11 @@ export function SkillNameDialog({
                 : 'There is no other skill that it can go into.'}
             </p>
           ) : null}
+          {mode !== 'move' && name.length >= SKILL_NAME_MAX_LENGTH ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              A name has up to {SKILL_NAME_MAX_LENGTH} characters.
+            </p>
+          ) : null}
           {error === '' ? null : (
             <p id={errorId} role="alert" className="text-sm text-destructive">
               {error}

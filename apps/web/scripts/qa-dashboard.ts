@@ -87,6 +87,7 @@ const server = await createServer({
       '@clerk/nextjs': resolve(directory, 'clerk.ts'),
       'next/navigation': resolve(directory, 'navigation.ts'),
       'next/link': resolve(directory, 'link.tsx'),
+      'next/image': resolve(directory, 'image.tsx'),
     },
   },
   oxc: { jsx: { runtime: 'automatic' } },

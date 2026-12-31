@@ -29,8 +29,14 @@ const PAGE_TITLES: Record<string, string> = {
  */
 export default function MainError(props: PageFailureProps) {
   const pathname = usePathname()
-  const { titleRef, isConnectionLost, isTrying, hasFailedAgain, tryAgain } =
-    usePageFailure(props)
+  const {
+    titleRef,
+    isConnectionLost,
+    isServerError,
+    isTrying,
+    hasFailedAgain,
+    tryAgain,
+  } = usePageFailure(props)
 
   return (
     <div ref={titleRef}>
@@ -43,6 +49,7 @@ export default function MainError(props: PageFailureProps) {
           <PageFailureText
             hasFailedAgain={hasFailedAgain}
             isConnectionLost={isConnectionLost}
+            isServerError={isServerError}
           />
         </div>
         <div className="flex flex-wrap gap-2">
