@@ -5,10 +5,9 @@ import { FieldMirror, type FieldTextProps } from './FieldMirror'
 import { splitFinishedLine } from './liveEditorUtils'
 import { readCodeBlocks } from './markdownRuns'
 
-/** Hairline strike drawn over a finished title only; the token keeps every theme correct. */
+/** Strike drawn over a finished title only; the token keeps every theme correct. */
 const FINISHED_TITLE_STRIKE_STYLE: React.CSSProperties = {
   textDecorationLine: 'line-through',
-  textDecorationThickness: '1px',
   textDecorationColor: 'var(--muted-foreground)',
 }
 
@@ -25,10 +24,13 @@ const FINISHED_TITLE_STRIKE_STYLE: React.CSSProperties = {
  */
 export function FinishedLineStrikes({
   isMarkdown,
+  strikeWidthPx = 1,
   ...props
 }: FieldTextProps & {
   /** A category for notes, where a code block shows its text as it is. */
   isMarkdown: boolean
+  /** The start page shows larger text, where the hairline of the app would be hard to see. */
+  strikeWidthPx?: number
 }) {
   return (
     <FieldMirror {...props} data-finished-line-strikes>
@@ -38,7 +40,10 @@ export function FinishedLineStrikes({
           <span
             key={index}
             data-finished-title
-            style={FINISHED_TITLE_STRIKE_STYLE}
+            style={{
+              ...FINISHED_TITLE_STRIKE_STYLE,
+              textDecorationThickness: `${strikeWidthPx}px`,
+            }}
           >
             {run.text}
           </span>

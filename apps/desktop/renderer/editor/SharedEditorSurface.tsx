@@ -5,17 +5,17 @@ import {
   LIVE_EDITOR_NOTE_LINES_PER_CAP,
 } from '@corelive/desktop-contract/live-editor-constants'
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
+import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
+import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
 import { Button } from '@corelive/live-editor/ui/button'
 import { X } from 'lucide-react'
 import type * as React from 'react'
 import { useId } from 'react'
 
 import { FinishedLineChecks } from './FinishedLineChecks'
-import { FinishedLineStrikes } from './FinishedLineStrikes'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { finishKeys } from './isApplePlatform'
-import { COMPLETED_TITLE_MAX_LENGTH } from './liveEditorUtils'
 import { MarkdownHighlights } from './MarkdownHighlights'
 
 const NOTE_MAX_LENGTH =

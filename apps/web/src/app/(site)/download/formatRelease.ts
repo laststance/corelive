@@ -1,23 +1,20 @@
 import type { MacRelease } from './latestMacRelease'
 
-/** Said before the press, because an Intel Mac downloads the whole file and then cannot open it. */
-const REQUIREMENTS =
-  'Needs a Mac with an M1 chip or later and macOS 13 or later. It does not run on Intel Macs.'
-
 const RELEASE_DAY = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'long',
   timeZone: 'UTC',
 })
 
 /**
- * Writes the line below a download button.
+ * Writes which file a download button gives.
  * @param release - The newest release, or null when it is unknown.
- * @returns What the file is and which Mac can open it.
- * @example describeDownload(null) // => 'Needs a Mac with an M1 chip or later …'
+ * @returns Version and size, or null when there is nothing true to say.
+ * @example describeDownload(release) // => 'Version 0.33.0, 128 MB'
  */
-export function describeDownload(release: MacRelease | null): string {
-  if (!release) return REQUIREMENTS
-  return `Version ${release.version}, ${formatFileSize(release.size)}. ${REQUIREMENTS}`
+export function describeDownload(release: MacRelease | null): string | null {
+  return release
+    ? `Version ${release.version}, ${formatFileSize(release.size)}`
+    : null
 }
 
 /** Writes a size as Finder does, with 1 MB as a million bytes. @example formatFileSize(126421549) // => '126 MB' */

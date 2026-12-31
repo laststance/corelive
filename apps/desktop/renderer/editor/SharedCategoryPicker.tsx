@@ -6,6 +6,7 @@ import {
   searchCategoryHierarchy,
 } from '@corelive/live-editor/categoryHierarchy'
 import { cn } from '@corelive/live-editor/cn'
+import { isEditorComposing } from '@corelive/live-editor/keep-line'
 import { Button } from '@corelive/live-editor/ui/button'
 import {
   Command,
@@ -27,7 +28,6 @@ import {
   type CategoryPanelMode,
 } from './CategoryManagementPanel'
 import { ColorDot } from './ColorDot'
-import { isEditorComposing } from './editorInput'
 import { focusOnMount } from './focusOnMount'
 
 export interface PickerCategory {

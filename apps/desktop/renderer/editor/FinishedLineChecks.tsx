@@ -1,8 +1,10 @@
 'use client'
+import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
+import {
+  FieldMirror,
+  type FieldTextProps,
+} from '@corelive/live-editor/field-mirror'
 import { useSyncExternalStore, type ReactNode } from 'react'
-
-import { FieldMirror, type FieldTextProps } from './FieldMirror'
-import { splitFinishedLine } from './liveEditorUtils'
 
 /** Tells a layer that the caret moved; typing moves it too.
  * @example const stop = subscribeToCaret(() => render())

@@ -1,6 +1,7 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
+import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import {
   useCallback,
@@ -19,7 +20,7 @@ import type {
   DurableEditorStore,
   DurableEditorSnapshot,
 } from './editor/DurableEditorStore'
-import { getKeepLineIntent, useEditorInput } from './editor/editorInput'
+import { useEditorInput } from './editor/editorInput'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'

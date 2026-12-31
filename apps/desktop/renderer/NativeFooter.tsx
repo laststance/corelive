@@ -3,6 +3,7 @@ import type {
   OfflineEditorSnapshot,
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
 import { AlertCircle, CalendarDays, Undo2, X } from 'lucide-react'
@@ -13,7 +14,6 @@ import type {
   DurableEditorStore,
 } from './editor/DurableEditorStore'
 import { finishKeys } from './editor/isApplePlatform'
-import { splitFinishedLine } from './editor/liveEditorUtils'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 
 export type ActionFeedback = {

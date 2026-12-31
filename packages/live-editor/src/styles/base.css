@@ -232,3 +232,12 @@
     min-inline-size: 24px;
   }
 }
+
+/* The focus ring is a shadow, and Windows and macOS drop every shadow when they replace the colors
+   of a page for more contrast. A real outline takes its place there. */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+  }
+}

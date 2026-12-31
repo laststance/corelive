@@ -10,6 +10,11 @@ import type {
   OfflineEditorSnapshot,
   WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import {
+  lineStartOffset,
+  normalizeCompletedTitle,
+} from '@corelive/live-editor/checkbox-lines'
+import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
 import type { CategoryCommandOutcome } from './categoryCopy'
 import {
@@ -19,9 +24,8 @@ import {
   remapEditorSelection,
   type DraftEdit,
 } from './draftEdits'
-import { getKeepLineIntent, type EditorSelection } from './editorInput'
+import type { EditorSelection } from './editorInput'
 import { isRefusedBySchema } from './isRefusedBySchema'
-import { lineStartOffset, normalizeCompletedTitle } from './liveEditorUtils'
 import type { TextEditRange } from './rowIdentity'
 
 type Buffer = {

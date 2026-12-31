@@ -1,14 +1,21 @@
-import { ArrowRight, FileArchive, Folder } from 'lucide-react'
+import { ArrowRight, Folder, HardDrive } from 'lucide-react'
 import type { Metadata } from 'next'
 import Image from 'next/image'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
 
+import { AnswerGroups, type AnswerGroup } from '../_components/AnswerGroups'
 import appIcon from '../_components/app-icon.png'
+import { AppPicture } from '../_components/AppPicture'
+import { ClosingDownload } from '../_components/ClosingDownload'
+import { CodeLine } from '../_components/CodeLine'
 import { DownloadButton } from '../_components/DownloadButton'
+import { Key } from '../_components/Key'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
+import editorDark from '../_landing/pictures/live-editor-dark.webp'
+import editorLight from '../_landing/pictures/live-editor-light.webp'
 import { CORELIVE_SENTENCE } from '../sentence'
 
 import {
@@ -17,7 +24,7 @@ import {
   formatReleaseDay,
 } from './formatRelease'
 import { getReleaseForPage, type MacRelease } from './latestMacRelease'
-import { ALL_RELEASES_URL } from './releasesUrl'
+import { ALL_RELEASES_URL, REPOSITORY_URL } from './releasesUrl'
 
 export const metadata: Metadata = {
   title: 'Download for Mac',
@@ -28,6 +35,15 @@ export const metadata: Metadata = {
 
 /** Keeps a key and its symbol on one line. */
 const NO_BREAK_SPACE = '\u00A0'
+
+/** The three steps in one line. The address always gives the newest file. */
+const INSTALL_COMMAND = [
+  'curl -fL -o /tmp/CoreLive.dmg https://corelive.app/download/mac',
+  'hdiutil attach -quiet -nobrowse -mountpoint /tmp/CoreLive /tmp/CoreLive.dmg',
+  'ditto /tmp/CoreLive/CoreLive.app /Applications/CoreLive.app',
+  'hdiutil detach -quiet /tmp/CoreLive',
+  'open /Applications/CoreLive.app',
+].join(' && ')
 
 /** One of the three things a new person does between the download and the first line. */
 function InstallStep({
@@ -42,7 +58,7 @@ function InstallStep({
   return (
     <li className="flex flex-col gap-4">
       {/* The text says the same, so a screen reader skips the picture. */}
-      <div aria-hidden="true" className="flex items-center lg:h-40">
+      <div aria-hidden="true" className="flex items-center lg:h-28">
         {picture}
       </div>
       <div>
@@ -59,7 +75,7 @@ function InstallStep({
 function FilePicture({ release }: { release: MacRelease | null }) {
   return (
     <div className="flex w-full max-w-80 items-center gap-3 rounded-lg border px-4 py-3">
-      <FileArchive className="size-8 shrink-0 stroke-1 text-muted-foreground" />
+      <HardDrive className="size-8 shrink-0 stroke-1 text-muted-foreground" />
       <div className="min-w-0">
         {/* Without the version there is no true name to show. */}
         <p className="type-data truncate">
@@ -96,51 +112,147 @@ function DragPicture() {
   )
 }
 
-/** LiveEditor right after the first line was finished. */
-function FirstLinePicture() {
+/** A finished line, and the two keys that finish it. */
+function FinishPicture() {
   return (
-    <div className="flex h-40 w-full max-w-80 flex-col gap-2 rounded-xl border bg-background p-2.5 shadow-sm">
-      <p className="type-small px-1 font-medium">General</p>
-      <p className="flex-1 rounded-lg border p-2.5">
+    <div className="flex flex-col items-start gap-4">
+      <p className="text-2xl">
         - [x]{' '}
-        <span className="line-through decoration-muted-foreground decoration-1">
-          Water the plants
-        </span>
+        <s className="decoration-muted-foreground decoration-2">Call Ada</s>
       </p>
-      <p className="px-1 text-xs text-muted-foreground">Saved on this Mac</p>
+      <p className="flex gap-1.5">
+        <Key sign="⌘">command</Key>
+        <Key>return</Key>
+      </p>
     </div>
   )
 }
 
-/** One answer that a careful person looks for before opening an app from the internet. */
-function Fact({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1 border-t py-5 md:grid-cols-[16rem_1fr] md:gap-8">
-      <dt className="type-body font-medium">{term}</dt>
-      <dd className="type-body max-w-[65ch] text-pretty text-muted-foreground">
-        {children}
-      </dd>
-    </div>
-  )
+/** What a careful person asks before opening an app from the internet, and after it. */
+function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
+  return [
+    {
+      title: 'Before you install',
+      answers: [
+        {
+          id: 'which-mac',
+          question: 'Which Mac does it need?',
+          answer:
+            'A Mac with an M1 chip or later and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not. The same window shows the version of macOS.',
+        },
+        {
+          question: 'Who has checked it?',
+          answer:
+            'The app is signed with an Apple Developer ID, and Apple has checked it for harmful software. That check is called notarization.',
+        },
+        {
+          question: 'What if it does not open?',
+          answer: (
+            <>
+              Open CoreLive from the Applications folder and not from the window
+              of the downloaded file. When macOS says that the file is damaged,
+              delete it and download it again. When macOS says that this Mac or
+              its version is not supported, see{' '}
+              <a href="#which-mac" className={TEXT_LINK_CLASS}>
+                which Mac it needs
+              </a>
+              . For anything else,{' '}
+              <a href={`${REPOSITORY_URL}/issues`} className={TEXT_LINK_CLASS}>
+                report the problem
+              </a>
+              .
+            </>
+          ),
+        },
+      ],
+    },
+    {
+      title: 'Your writing',
+      answers: [
+        {
+          question: 'Where is it?',
+          answer:
+            'On your Mac. You can write without an account and without a connection. If you connect CoreLive Dashboard, your finished lines go to your account with their times, also the earlier ones, and so do the names and colors of your categories. The text of your notes and files stays on the Mac.',
+        },
+        {
+          question: 'What stays when I remove the app?',
+          answer: (
+            <>
+              Drag CoreLive from Applications to the Trash. Your writing stays
+              in this folder until you delete it.
+              <CodeLine label="Copy the folder">
+                ~/Library/Application Support/CoreLive
+              </CodeLine>
+            </>
+          ),
+        },
+      ],
+    },
+    {
+      title: 'Versions',
+      answers: [
+        {
+          question: 'How do updates work?',
+          answer:
+            'CoreLive looks for a new version by itself and asks before it downloads one.',
+        },
+        {
+          question: 'Which version is this?',
+          answer: (
+            <>
+              {release
+                ? `${release.version}, released on ${formatReleaseDay(release.releasedAt)}. `
+                : 'The newest version could not be looked up just now. '}
+              <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
+                All versions
+              </a>
+            </>
+          ),
+        },
+        {
+          question: 'Can I install it with Terminal?',
+          answer: (
+            <>
+              Yes. This line downloads the newest version, copies it to
+              Applications, and opens it.
+              <CodeLine label="Copy the command">{INSTALL_COMMAND}</CodeLine>
+            </>
+          ),
+        },
+      ],
+    },
+  ]
 }
 
 /** Everything between the wish to try CoreLive and the first finished line. */
 export default async function DownloadPage() {
   const release = await getReleaseForPage()
+  const version = describeDownload(release)
   return (
-    <div className={cn(SITE_WIDTH_CLASS, 'py-16 md:py-24')}>
-      <h1 className="type-hero text-balance">CoreLive for Mac</h1>
-      <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
-        {CORELIVE_SENTENCE} It is free, and you need no account.
-      </p>
-      <div className="mt-8 min-h-24">
-        <DownloadButton details={describeDownload(release)} />
+    <div className={cn(SITE_WIDTH_CLASS, 'pb-12 pt-16 md:pb-16 md:pt-24')}>
+      <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_480px]">
+        <div>
+          <h1 className="type-hero text-balance">CoreLive for Mac</h1>
+          <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
+            {CORELIVE_SENTENCE}
+          </p>
+          <div className="mt-8">
+            <DownloadButton version={version} />
+          </div>
+        </div>
+        <AppPicture
+          light={editorLight}
+          dark={editorDark}
+          width={480}
+          height={340}
+          alt="LiveEditor with three finished lines, Send the invoice, Pay the rent and Fix the lamp, and the open line Call Ada about Friday. Below it stands Saved on this Mac."
+        />
       </div>
 
-      <h2 className="type-h2 mt-16 md:mt-24">
-        From the file to the first line
+      <h2 className="type-h1 mt-20 text-balance md:mt-28">
+        Install it in three steps
       </h2>
-      <ol className="mt-6 grid gap-8 lg:grid-cols-3 lg:gap-6">
+      <ol className="mt-10 grid gap-8 lg:grid-cols-3 lg:gap-6">
         <InstallStep
           title="1. Open the file"
           text="Most browsers put it into the Downloads folder. A window with two icons opens."
@@ -153,42 +265,20 @@ export default async function DownloadPage() {
         />
         <InstallStep
           title={`3. Write a line and press ⌘${NO_BREAK_SPACE}Enter`}
-          text="The window opens ready to write. Hold ⌘ (Command) and press Enter. CoreLive marks the line as finished, and it stays where you wrote it."
-          picture={<FirstLinePicture />}
+          text="The window opens ready to write. Hold ⌘ (Command) and press Return, the Enter key of a Mac. The line is finished and stays where you wrote it. Press ⌥ (Option) and Space to bring the window back from any app."
+          picture={<FinishPicture />}
         />
       </ol>
 
-      <h2 className="type-h2 mt-16 md:mt-24">Good to know</h2>
-      <dl className="mt-6 border-b">
-        <Fact term="Which Mac it needs">
-          A Mac with an M1 chip or later and macOS 13 or later. To look it up,
-          choose About This Mac in the Apple menu. When a line there says Chip
-          and Apple, CoreLive runs. When it says Processor and Intel, it does
-          not.
-        </Fact>
-        <Fact term="Where your writing is">
-          On your Mac. You can write without an account and without a
-          connection. If you connect CoreLive Dashboard, the text, time, and
-          category of each finished line go to your account. Notes and files
-          stay on the Mac.
-        </Fact>
-        <Fact term="How it is checked">
-          The app is signed, and Apple has checked it for harmful software. That
-          check is called notarization.
-        </Fact>
-        <Fact term="Updates">
-          CoreLive looks for a new version by itself and asks before it installs
-          one.
-        </Fact>
-        <Fact term="This version">
-          {release
-            ? `${release.version}, released on ${formatReleaseDay(release.releasedAt)}. `
-            : 'The newest version could not be looked up just now. '}
-          <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
-            All versions
-          </a>
-        </Fact>
-      </dl>
+      <h2
+        id="questions"
+        className="type-h1 mt-20 scroll-mt-8 text-balance md:mt-28"
+      >
+        Questions
+      </h2>
+      <AnswerGroups groups={getAnswers(release)} />
+
+      <ClosingDownload version={version} />
     </div>
   )
 }
