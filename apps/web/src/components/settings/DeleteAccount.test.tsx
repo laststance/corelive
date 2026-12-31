@@ -314,3 +314,35 @@ test('a full browser storage loses no draft that is only in this browser', async
   expect(kept.get('corelive.local-note.v1')).toBe('An old draft')
   expect(signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' })
 })
+
+test('the kept lines make room for the mark of the deleted account in a full storage', async () => {
+  // Arrange: the storage takes something new only after the kept lines are gone
+  const user = await openDialog()
+  const lines = 'REACT_QUERY_OFFLINE_CACHE'
+  const kept = new Map([
+    ['corelive.local-note.v1', 'An old draft'],
+    [lines, 'Water the plants'],
+  ])
+  vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
+    length: 0,
+    clear: () => kept.clear(),
+    key: () => null,
+    getItem: (key) => kept.get(key) ?? null,
+    removeItem: (key) => void kept.delete(key),
+    setItem: (key, value) => {
+      if (key !== lines && kept.get(lines))
+        throw new DOMException('full', 'QuotaExceededError')
+      kept.set(key, value)
+    },
+  })
+
+  // Act
+  await user.keyboard('delete{Enter}')
+  vi.restoreAllMocks()
+
+  // Assert
+  expect([...kept.keys()]).toEqual([
+    'corelive.local-note.v1',
+    'corelive-deleted-account.user_ada',
+  ])
+})
