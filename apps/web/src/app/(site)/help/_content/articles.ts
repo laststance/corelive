@@ -666,7 +666,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               '“Your login shell did not answer” or “CoreLive could not look for agents”',
-            text: 'Your Mac did not say in time which programs it has. Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more. When it stands below an agent, you can also run the command there in Terminal.',
+            text: 'Your Mac did not say in time which programs it has. Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more. When it stands below an agent, nothing was changed. Press the button of the agent again. After **Connect**, you can also run the command there in Terminal. When **Disconnect** never works, open the settings file of the agent, look at the entry `corelive`, and delete it when it starts CoreLive.',
           },
           {
             title: 'The agent is not in the list, such as Cursor',
@@ -1269,7 +1269,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Take the connection away',
-            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it. Devin CLI can use CoreLive as long as Claude Code is connected, so disconnect both.',
+            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it. Devin CLI can use CoreLive as long as Claude Code is connected, so disconnect both. When it says that your login shell did not answer, nothing was changed. [This is what you can do](/help/agent-does-not-connect).',
           },
           {
             title: 'Any other agent',
@@ -1616,7 +1616,7 @@ export const TOPICS: readonly Topic[] = [
           'If you want a file with your writing, [make a copy](/help/copy-of-my-writing) before you remove CoreLive.',
         steps: [
           'In **Settings ▸ Application**, turn off **Start at login** and **Chrome extension**.',
-          'If you connected an AI agent, press **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, delete the entry `corelive` in its settings file.',
+          'If you connected an AI agent, press **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, and when **Disconnect** does not work, open the settings file of the agent, look at the entry `corelive`, and delete it when it starts CoreLive.',
           'Quit CoreLive with [[⌘Q]].',
           'In Finder, open the Applications folder, and drag CoreLive to the Trash.',
         ],

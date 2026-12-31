@@ -51,7 +51,7 @@ export interface AgentChange {
   failure: {
     /** `shell-silent`: a variable can move the settings of this agent, and the login shell did not say whether it does. */
     reason: 'timeout' | 'refused' | 'shell-silent'
-    /** The same change for Terminal. */
-    command: string
+    /** The same change for Terminal; null when it would remove an entry that nobody has looked at. */
+    command: string | null
   } | null
 }

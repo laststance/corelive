@@ -338,7 +338,7 @@ export function createAgentConnections({
     if (terminal.isSilent && agent.settings.variable) {
       const steps = stepsFrom(before)
       // Only "Connect again" says that something with this name is replaced.
-      const isReplacing = isWanted && before.connection.state === 'other'
+      const isReplacing = before.connection.state === 'other'
       return {
         agent: toRow(agent, before.connection),
         failure:
@@ -346,8 +346,11 @@ export function createAgentConnections({
             ? null
             : {
                 reason: 'shell-silent',
-                // The other folder may have no entry to remove, which must not stop the second step.
-                command: toCommand(isReplacing ? steps : steps.slice(-1), '; '),
+                // The entry in the other folder can be one that the person made, so Disconnect names no command.
+                // For "Connect again" it may have none to remove, which must not stop the second step.
+                command: isWanted
+                  ? toCommand(isReplacing ? steps : steps.slice(-1), '; ')
+                  : null,
               },
       }
     }

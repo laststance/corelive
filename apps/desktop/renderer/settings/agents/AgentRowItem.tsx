@@ -78,7 +78,11 @@ function explain(name: string, failure: NonNullable<Press['failure']>): string {
   return {
     timeout: `${name} did not answer in time. Try again, or run this command in Terminal:`,
     refused: `${name} did not make the change. Run this command in Terminal to see why:`,
-    'shell-silent': `Your login shell did not answer, so CoreLive does not know where ${name} keeps its settings. Try again, or run this command in Terminal:`,
+    'shell-silent': `Your login shell did not answer, so CoreLive does not know where ${name} keeps its settings. ${
+      failure.command === null
+        ? 'Nothing was changed. Please try again.'
+        : 'Try again, or run this command in Terminal:'
+    }`,
   }[failure.reason]
 }
 
@@ -218,7 +222,7 @@ export function AgentRowItem({
           <p role="alert" className="type-small leading-5 text-destructive">
             {explain(name, failure)}
           </p>
-          {failure !== 'unknown' && (
+          {failure !== 'unknown' && failure.command !== null && (
             <CopyText label={`Copy the command for ${name}`}>
               {failure.command}
             </CopyText>

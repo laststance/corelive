@@ -1066,7 +1066,7 @@ test.each([
 
     // Act: the person runs the command in their Terminal
     const { failure } = await agents.change('claude', true)
-    const terminal = spawnSync('/bin/sh', ['-c', failure!.command], {
+    const terminal = spawnSync('/bin/sh', ['-c', failure!.command!], {
       env: {
         HOME: home,
         ...(entries === 2 ? { CLAUDE_CONFIG_DIR: join(home, 'mine') } : {}),
