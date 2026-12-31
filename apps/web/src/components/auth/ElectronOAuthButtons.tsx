@@ -8,12 +8,14 @@ import { useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { log } from '@/lib/logger'
+import { cn } from '@/lib/utils'
 
 import {
   BROWSER_DID_NOT_OPEN,
   describeSignInError,
   NOT_CANCELLED,
 } from './describeSignInError'
+import { SignInHelp } from './SignInHelp'
 
 /** By then the browser is in front, and the window says what to do there. */
 const BROWSER_OPENS_WITHIN_MS = 2_000
@@ -22,7 +24,10 @@ const BROWSER_OPENS_WITHIN_MS = 2_000
 const SIGN_IN_ENDS_AFTER_MS = 10 * 60_000
 
 /** Where the sign-in is, as far as this window can know. */
-type SignInStep =
+/** The name of each step, for the title around the buttons. */
+export type SignInStep = SignInState['name']
+
+type SignInState =
   | { name: 'idle' }
   | { name: 'opening' }
   | { name: 'waiting' }
@@ -35,14 +40,24 @@ type SignInStep =
  * as a `corelive://` link, Clerk reports the person, and the window closes. A closed tab reports nothing,
  * so after two seconds the window offers to open the browser again. {@link LoginShell} renders it.
  * @returns The button, and a line that says what happens or what went wrong.
- * @example <ElectronOAuthButtons />
+ * @param onStepChange - Told about each step, so that the title of the window can follow it.
+ * @example <ElectronOAuthButtons onStepChange={setStep} />
  */
-export const ElectronOAuthButtons = function ElectronOAuthButtons() {
-  const [step, setStep] = useState<SignInStep>({ name: 'idle' })
+export const ElectronOAuthButtons = function ElectronOAuthButtons({
+  onStepChange,
+}: {
+  onStepChange?: (step: SignInStep) => void
+}) {
+  const [step, setStep] = useState<SignInState>({ name: 'idle' })
   const retryRef = useRef<HTMLButtonElement>(null)
   const attemptRef = useRef(0)
   const { user } = useUser()
   const stepName = user ? 'idle' : step.name
+  const isStillOpen = step.name === 'failed' && step.reason === NOT_CANCELLED
+  useCycleEffect(() => {
+    // A sign-in that is still open has not failed.
+    onStepChange?.(isStillOpen ? 'waiting' : stepName)
+  }, [stepName, isStillOpen])
 
   useCycleEffect(() => {
     if (!isElectronEnvironment()) return
@@ -132,9 +147,9 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons() {
     return (
       <div className="space-y-3">
         <p role="status" className="text-pretty text-sm">
-          <span className="font-medium">Finish in your browser.</span> This
-          window closes when you are signed in. The sign-in stays open for ten
-          minutes.
+          {/* The title of the window says it too, but nobody reads that out. */}
+          <span className="sr-only">Finish in your browser.</span> This window
+          closes when you are signed in. The sign-in stays open for ten minutes.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -155,12 +170,30 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons() {
             Cancel
           </Button>
         </div>
+        <div className="type-small pt-2 text-muted-foreground">
+          <SignInHelp topic="window" />
+        </div>
       </div>
     )
 
   const isOpening = stepName === 'opening'
+  const hasFailed = step.name === 'failed' && !user
   return (
     <div className="space-y-2">
+      {hasFailed ? (
+        <p
+          role="alert"
+          className={cn(
+            'mb-6 text-pretty text-sm',
+            // Waiting on is no mistake.
+            step.reason === NOT_CANCELLED
+              ? 'text-muted-foreground'
+              : 'text-destructive',
+          )}
+        >
+          {describeSignInError(step.reason)}
+        </p>
+      ) : null}
       <Button
         type="button"
         autoFocus
@@ -176,14 +209,14 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons() {
         )}
         {isOpening ? 'Opening browser…' : 'Continue in your browser'}
       </Button>
-      {step.name === 'failed' && !user ? (
-        <p role="alert" className="type-small text-pretty text-destructive">
-          {describeSignInError(step.reason)}
-        </p>
+      {hasFailed ? (
+        <div className="type-small pt-2 text-muted-foreground">
+          <SignInHelp topic="window" />
+        </div>
       ) : (
         <p className="type-small text-pretty text-muted-foreground">
-          It opens Google. With a password instead, sign in at corelive.app in
-          your browser first, then press this button.
+          It opens Google, for a new account too. To use a password, sign in at
+          corelive.app in your browser first.
         </p>
       )}
     </div>

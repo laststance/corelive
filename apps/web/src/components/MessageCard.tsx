@@ -1,4 +1,7 @@
+import Image from 'next/image'
 import type { ReactNode } from 'react'
+
+import appIcon from '@/app/(site)/_components/app-icon.png'
 
 /**
  * One message on an otherwise empty page: what happened, what is still there, and what to press.
@@ -32,7 +35,14 @@ export function MessageCard({
     // The top stays where it is when an answer below opens.
     <main className="flex min-h-svh items-start justify-center bg-background p-4 pt-[max(1rem,22svh)]">
       <div className="w-full max-w-md rounded-xl border bg-card p-6 text-card-foreground sm:p-8">
-        <p className="type-small mb-4 font-medium text-muted-foreground">
+        <p className="type-small mb-4 flex items-center gap-2 font-medium text-muted-foreground">
+          <Image
+            src={appIcon}
+            alt=""
+            width={20}
+            height={20}
+            className="ring-foreground/10 rounded-[5px] ring-1"
+          />
           {product}
         </p>
         <h1

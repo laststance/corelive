@@ -1,3 +1,5 @@
+'use client'
+
 import { ChevronRight } from 'lucide-react'
 
 import { REPORT_URL } from '@/lib/constants/help'
@@ -5,8 +7,8 @@ import { REPORT_URL } from '@/lib/constants/help'
 const LINK_CLASS =
   'rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
-/** Where a person needs help: one of the two forms, or a page that the Mac app opened in the browser. */
-type HelpTopicName = 'sign-in' | 'sign-up' | 'browser'
+/** Where a person needs help: one of the two forms, a page that the Mac app opened in the browser, or the window of the Mac app. */
+type HelpTopicName = 'sign-in' | 'sign-up' | 'browser' | 'window'
 
 const BLOCKED = {
   question: 'The form does not appear.',
@@ -25,12 +27,12 @@ const ANSWERS: Record<
   { title: string; items: { question: string; answer: string }[] }
 > = {
   'sign-in': {
-    title: 'Trouble signing in?',
+    title: 'Forgot your password, or trouble signing in?',
     items: [
       {
         question: 'I forgot my password.',
         answer:
-          'Type the address or the username and press Continue. The next page has “Forgot password?”. An account made with Google has no password: use Continue with Google.',
+          'Press “Forgot password?”. It stands beside the password, after your address and Continue. An account made with Google has no password: use Continue with Google.',
       },
       {
         question: 'I forgot which address I used.',
@@ -42,7 +44,7 @@ const ANSWERS: Record<
     ],
   },
   'sign-up': {
-    title: 'Questions before you start?',
+    title: 'Questions about the account?',
     items: [
       {
         question: 'Do I need an account?',
@@ -52,10 +54,34 @@ const ANSWERS: Record<
       {
         question: 'What happens to my account later?',
         answer:
-          'In Settings you can download every finished line as text, and change the address and the password.',
+          'In Settings you can download every finished line as text, change the address and the password, and delete the account.',
       },
-      BLOCKED,
       NO_CODE,
+    ],
+  },
+  window: {
+    title: 'Trouble signing in?',
+    items: [
+      {
+        question: 'The browser does not open.',
+        answer:
+          'Open your browser yourself, then press the button again. macOS uses the browser that is set in System Settings ▸ Desktop & Dock.',
+      },
+      {
+        question: 'My account has a password and not Google.',
+        answer:
+          'Sign in at corelive.app in your browser first. Then press the button here.',
+      },
+      {
+        question: 'The browser took the wrong account.',
+        answer:
+          'Log out at corelive.app in the browser. Then press the button here again.',
+      },
+      {
+        question: 'Do I need an account?',
+        answer:
+          'No. Close this window and go on writing. The account shows your finished lines in the browser too.',
+      },
     ],
   },
   browser: {
@@ -89,7 +115,14 @@ const ANSWERS: Record<
 export function SignInHelp({ topic }: { topic: HelpTopicName }) {
   const { title, items } = ANSWERS[topic]
   return (
-    <details className="group">
+    <details
+      className="group scroll-mt-4"
+      onToggle={({ currentTarget }) => {
+        // The window of the Mac app is low, so an opened answer would stand below its edge.
+        if (currentTarget.open && topic === 'window')
+          void currentTarget.scrollIntoView({ block: 'start' })
+      }}
+    >
       <summary
         className={`pointer-coarse:min-h-11 inline-flex cursor-pointer list-none items-center gap-1 ${LINK_CLASS} [&::-webkit-details-marker]:hidden`}
       >
@@ -106,22 +139,25 @@ export function SignInHelp({ topic }: { topic: HelpTopicName }) {
             <dd>{answer}</dd>
           </div>
         ))}
-        <div>
-          <dt className="font-medium text-foreground">Something else?</dt>
-          <dd>
-            <a
-              href={REPORT_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={LINK_CLASS}
-            >
-              Write to us on GitHub
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            . Leave out your password and your address, because everybody can
-            read it.
-          </dd>
-        </div>
+        {/* The window of the Mac app opens no links. */}
+        {topic === 'window' ? null : (
+          <div>
+            <dt className="font-medium text-foreground">Something else?</dt>
+            <dd>
+              <a
+                href={REPORT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center ${LINK_CLASS}`}
+              >
+                Write to us on GitHub
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              . Leave out your password and your address, because everybody can
+              read it.
+            </dd>
+          </div>
+        )}
       </dl>
     </details>
   )

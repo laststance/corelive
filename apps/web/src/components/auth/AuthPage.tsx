@@ -1,13 +1,17 @@
 'use client'
 
 import { SignIn, SignUp, useUser } from '@clerk/nextjs'
-import { useState, type ReactNode } from 'react'
-import { match } from 'ts-pattern'
+import { useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { match, P } from 'ts-pattern'
+import { z } from 'zod'
 
+import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
-import { useFormCare } from '@/hooks/useFormCare'
+import { useFormCare, type FormTrouble } from '@/hooks/useFormCare'
 import { resolvePostLoginPath } from '@/lib/resolvePostLoginPath'
+import { cn } from '@/lib/utils'
 
 import type { AuthFlow } from './authFlow'
 import { AuthFrame } from './AuthFrame'
@@ -16,7 +20,15 @@ import { ElectronLoginForm, useIsElectron } from './ElectronLoginForm'
 import { ElectronSignUpForm } from './ElectronSignUpForm'
 import { NeedsStorage } from './NeedsStorage'
 
-type TypedNames = { emailAddress?: string; username?: string }
+const TypedNamesSchema = z.object({
+  emailAddress: z.string().optional(),
+  username: z.string().optional(),
+})
+type TypedNames = z.infer<typeof TypedNamesSchema>
+const KeptNamesSchema = z.object({
+  names: TypedNamesSchema,
+  until: z.number(),
+})
 
 /**
  * What the link from one form to the other takes along. The next form empties it at once, and so do
@@ -24,8 +36,15 @@ type TypedNames = { emailAddress?: string; username?: string }
  * must never wait here for the next person at a shared computer.
  */
 let handedOver: { names: TypedNames; until: number } = { names: {}, until: 0 }
+/** What stood in each form when somebody left it by its link, for the way back. Typing in the other form ends it. */
+let leftBehind: Partial<Record<AuthFlow, typeof handedOver>> = {}
+
+/** Where the names wait while this page loads again. The page empties it as soon as it is back. */
+const RELOAD_KEY = 'corelive.typed-names'
 /** Longer than the change from one form to the other takes. */
 const HANDED_OVER_FOR_MS = 5_000
+/** Longer than a page takes on a slow connection. After that it may be somebody else. */
+const KEPT_FOR_MS = 60_000
 
 /** Reads the address or the username that is typed right now. A password is never read.
  * @example readTypedNames(form) // => { emailAddress: 'hana@example.com' }
@@ -40,6 +59,42 @@ function readTypedNames(form: HTMLElement): TypedNames {
     username: read('username') || (either.includes('@') ? '' : either),
   }
   return Object.fromEntries(Object.entries(names).filter(([, name]) => name))
+}
+
+/**
+ * Loads the page again after a request that got stuck, and keeps the typed names for the new form.
+ * @param form - The form that is on screen; its password is left out.
+ * @example reloadWithNames(form)
+ */
+function reloadWithNames(form: HTMLElement | null): void {
+  try {
+    if (form)
+      window.sessionStorage.setItem(
+        RELOAD_KEY,
+        JSON.stringify({
+          names: readTypedNames(form),
+          until: Date.now() + KEPT_FOR_MS,
+        }),
+      )
+  } catch {
+    // Without storage the names have to be typed again.
+  }
+  window.location.reload()
+}
+
+/** Takes the names that {@link reloadWithNames} has kept, so that they wait for nobody else.
+ * @example takeKeptNames() // => { names: { username: 'hana_k' }, until: 1798765200000 }
+ */
+function takeKeptNames(): typeof handedOver | null {
+  try {
+    const kept: unknown = JSON.parse(
+      window.sessionStorage.getItem(RELOAD_KEY) ?? 'null',
+    )
+    window.sessionStorage.removeItem(RELOAD_KEY)
+    return KeptNamesSchema.parse(kept)
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -70,8 +125,19 @@ export function AuthPage({ flow }: { flow: AuthFlow }) {
 function AuthForm({ flow }: { flow: AuthFlow }): ReactNode {
   const isElectron = useIsElectron()
   const { user, isLoaded } = useUser()
-  const [isUnanswered, setIsUnanswered] = useState(false)
-  const formRef = useFormCare(setIsUnanswered)
+  const [report, setReport] = useState<{
+    trouble: FormTrouble
+    place: Element | null
+  } | null>(null)
+  const [hint, setHint] = useState('')
+  const formRef = useFormCare(
+    (trouble, place) => setReport(trouble === null ? null : { trouble, place }),
+    setHint,
+  )
+  // Clerk's form comes later, after its script. Without a form, for a person who is signed in, nothing stays.
+  useInitialEffect(() => {
+    handedOver = takeKeptNames() ?? handedOver
+  })
 
   useCycleEffect(() => {
     if (isLoaded && user) {
@@ -81,32 +147,29 @@ function AuthForm({ flow }: { flow: AuthFlow }): ReactNode {
     }
   }, [user, isLoaded])
 
+  const reload = (): void => reloadWithNames(formRef.current)
+
   return (
-    <div className={FORM_HEIGHT[flow]}>
-      {isUnanswered ? (
-        <p
-          role="alert"
-          className="type-small mb-6 rounded-md border border-destructive p-3 text-destructive"
-        >
-          There was no answer. Check your connection, then press the button
-          again. What you typed is still there.
-        </p>
-      ) : null}
+    // A form that cannot load needs no room; its help would stand below the screen.
+    <div
+      className={cn(FORM_HEIGHT[flow], 'has-[[data-auth-unavailable]]:min-h-0')}
+    >
       <div
         ref={formRef}
         onInput={() => {
           handedOver = { names: {}, until: 0 }
+          leftBehind = {}
         }}
         onClickCapture={({ target, currentTarget }) => {
           // Clerk's link to the other form.
           if (
             target instanceof Element &&
             target.closest('.cl-footerActionLink')
-          )
-            handedOver = {
-              names: readTypedNames(currentTarget),
-              until: Date.now() + HANDED_OVER_FOR_MS,
-            }
+          ) {
+            const names = readTypedNames(currentTarget)
+            handedOver = { names, until: Date.now() + HANDED_OVER_FOR_MS }
+            leftBehind[flow] = { names, until: Date.now() + KEPT_FOR_MS }
+          }
         }}
       >
         {match({ isElectron, isWaiting: !isLoaded || Boolean(user) })
@@ -118,14 +181,97 @@ function AuthForm({ flow }: { flow: AuthFlow }): ReactNode {
             <ClerkForm flow={flow} />
           ))}
       </div>
+      {/* The red sentence below a field is drawn by a style, so this one is read out. */}
+      <p aria-live="polite" className="sr-only">
+        {hint}
+      </p>
+      {match(report)
+        .with(null, () => null)
+        .with({ place: P.nonNullable }, ({ trouble, place }) =>
+          createPortal(
+            <FormTroubleText trouble={trouble} onReload={reload} />,
+            place,
+          ),
+        )
+        .otherwise(({ trouble }) => (
+          <FormTroubleText trouble={trouble} onReload={reload} />
+        ))}
+    </div>
+  )
+}
+
+/**
+ * Says right below the pressed button that no answer came, and which button to press again.
+ * {@link AuthForm} shows it after {@link useFormCare} has waited long enough.
+ * @param onReload - Loads the page again, for a form that is locked.
+ * @example <FormTroubleText trouble="google" onReload={reload} />
+ */
+function FormTroubleText({
+  trouble,
+  onReload,
+}: {
+  trouble: FormTrouble
+  onReload: () => void
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  // On a phone the keyboard leaves little room, and the text can stand below it.
+  useInitialEffect(() => {
+    // New browsers answer with a promise, which must not become the clean-up of this effect.
+    void ref.current?.scrollIntoView({ block: 'nearest' })
+  })
+  return (
+    <div
+      ref={ref}
+      // Waiting is no failure yet, so it does not interrupt what a screen reader says.
+      role={trouble === 'slow' ? 'status' : 'alert'}
+      className={cn(
+        // Clerk's form has a wide gap below its button.
+        'type-small scroll-mb-4 space-y-2 text-pretty text-left [form_&]:-mt-5',
+        trouble === 'slow' ? 'text-muted-foreground' : 'text-destructive',
+      )}
+    >
+      <p>
+        {match(trouble)
+          .with(
+            'slow',
+            () =>
+              'This takes longer than usual. You can wait, or reload the page. Names stay in the form, a password does not.',
+          )
+          .with(
+            'stuck',
+            () => 'There was no answer. Reload the page, then try again.',
+          )
+          .with(
+            'google',
+            () =>
+              'There was no answer. Check your connection, then press “Continue with Google” again.',
+          )
+          .with(
+            'form',
+            () =>
+              'There was no answer. Check your connection, then press Continue again. What you typed is still there.',
+          )
+          .exhaustive()}
+      </p>
+      {trouble === 'slow' || trouble === 'stuck' ? (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="text-foreground"
+          onClick={onReload}
+        >
+          Reload the page
+        </Button>
+      ) : null}
     </div>
   )
 }
 
 /** Room of each form, so that nothing below it moves when the form arrives. */
 const FORM_HEIGHT: Record<AuthFlow, string> = {
-  'sign-in': 'min-h-[27.25rem] pointer-coarse:min-h-[30.375rem]',
-  'sign-up': 'min-h-[38.25rem] pointer-coarse:min-h-[42.25rem]',
+  'sign-in': 'min-h-[27.5rem] pointer-coarse:min-h-[30.5rem]',
+  'sign-up': 'min-h-[42.25rem] pointer-coarse:min-h-[46.25rem]',
 }
 
 /** Finds the query with `redirect_url`. Clerk's link from one form to the other puts it behind the `#`.
@@ -148,13 +294,18 @@ function ClerkForm({ flow }: { flow: AuthFlow }) {
   const [nextPath] = useState(() =>
     resolvePostLoginPath(readAuthQuery(), window.location.origin),
   )
-  const [names] = useState(() =>
-    Date.now() < handedOver.until && Object.keys(handedOver.names).length > 0
-      ? { initialValues: handedOver.names }
-      : {},
-  )
+  const [names] = useState(() => {
+    const now = Date.now()
+    const left = leftBehind[flow]
+    const typed = {
+      ...(now < handedOver.until ? handedOver.names : {}),
+      ...(left && now < left.until ? left.names : {}),
+    }
+    return Object.keys(typed).length > 0 ? { initialValues: typed } : {}
+  })
   useInitialEffect(() => {
     handedOver = { names: {}, until: 0 }
+    delete leftBehind[flow]
   })
   return flow === 'sign-in' ? (
     <SignIn forceRedirectUrl={nextPath} {...names} />
