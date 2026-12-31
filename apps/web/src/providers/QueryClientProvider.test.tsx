@@ -20,7 +20,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { PERSISTED_QUERY_STORAGE_KEY } from '@/lib/constants/query'
 import { createQueryClient } from '@/lib/query/createQueryClient'
 
-const authState = vi.hoisted(() => ({ isLoaded: true, isSignedIn: true }))
+/** What Clerk says: nothing until it has loaded, then the account or null. */
+const authState = vi.hoisted(
+  (): { isLoaded: boolean; userId: string | null | undefined } => ({
+    isLoaded: true,
+    userId: 'user_1',
+  }),
+)
 vi.mock('@clerk/nextjs', () => ({ useAuth: () => authState }))
 
 import { QueryClientProvider } from './QueryClientProvider'
@@ -101,7 +107,8 @@ afterEach(async () => {
   vi.clearAllTimers()
   vi.useRealTimers()
   localStorage.clear()
-  authState.isSignedIn = true
+  authState.isLoaded = true
+  authState.userId = 'user_1'
   vi.restoreAllMocks()
 })
 
@@ -157,7 +164,7 @@ describe('QueryClientProvider persistence', () => {
       localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)!,
     )
     expect(persisted).toMatchObject({
-      buster: 'orpc-v2-completion-count',
+      buster: 'orpc-v2-completion-count:user_1',
       clientState: {
         queries: [
           {
@@ -198,7 +205,7 @@ describe('QueryClientProvider persistence', () => {
     })
     await persister.persistClient({
       timestamp: Date.now(),
-      buster: 'orpc-v2-completion-count',
+      buster: 'orpc-v2-completion-count:user_1',
       clientState: dehydrate(seedClient),
     })
     await waitFor(() =>
@@ -233,7 +240,7 @@ describe('QueryClientProvider persistence', () => {
       PERSISTED_QUERY_STORAGE_KEY,
       JSON.stringify({
         timestamp: Date.now() - 6 * 86_400_000,
-        buster: 'orpc-v2-completion-count',
+        buster: 'orpc-v2-completion-count:user_1',
         clientState: state,
       }),
     )
@@ -255,7 +262,7 @@ describe('QueryClientProvider persistence', () => {
       PERSISTED_QUERY_STORAGE_KEY,
       JSON.stringify({
         timestamp: Date.now() - 604_800_001,
-        buster: 'orpc-v2-completion-count',
+        buster: 'orpc-v2-completion-count:user_1',
         clientState: state,
       }),
     )
@@ -331,7 +338,7 @@ describe('QueryClientProvider persistence', () => {
     )
 
     // Act
-    authState.isSignedIn = false
+    authState.userId = null
     view.rerender(
       <QueryClientProvider>
         <PendingWrite write={async () => pendingWrite} capture={capture} />
@@ -351,22 +358,137 @@ describe('QueryClientProvider persistence', () => {
     )
     expect(currentClient.getQueryData(queryKey)).toBeUndefined()
     expect(screen.getByText('Empty session')).toBeVisible()
-    // The old generation may flush an empty snapshot, but it must never persist its late account result.
+    // Neither the late result nor a write that waited for its second comes back.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000)
     })
-    const persisted = localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)
-    expect(persisted).not.toContain('Old account result')
-    if (persisted !== null) {
-      expect(JSON.parse(persisted)).toMatchObject({
-        buster: 'orpc-v2-completion-count',
-        clientState: { queries: [], mutations: [] },
-      })
-    }
+    expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
     expect(currentClient.getQueryData(queryKey)).toBeUndefined()
     expect(screen.getByText('Empty session')).toBeVisible()
     expect(localStorage.getItem(LOCAL_NOTE_STORAGE_KEY)).toBe(
       '{"0":"Preserved draft"}',
     )
+  })
+
+  /** Puts queries into the storage as an earlier visit of one account left them.
+   * @example keepFor('user_1', 'Saved journal')
+   */
+  function keepFor(accountId: string, title: string): void {
+    const client = createQueryClient()
+    clients.add(client)
+    client.setQueryData(queryKey, { title, savedAt })
+    localStorage.setItem(
+      PERSISTED_QUERY_STORAGE_KEY,
+      JSON.stringify({
+        timestamp: Date.now(),
+        buster: `orpc-v2-completion-count:${accountId}`,
+        clientState: dehydrate(client),
+      }),
+    )
+  }
+  const page = (
+    fetchJournal: () => Promise<{ savedAt: Date; title: string }>,
+  ) => (
+    <QueryClientProvider>
+      <RestoredJournal fetchJournal={fetchJournal} />
+    </QueryClientProvider>
+  )
+
+  // Value: protects=the queries of one person on a shared computer; fails_when=the next account sees or keeps them; no_claim=how Clerk ends a session.
+  test('queries that another account kept are neither shown nor left in the storage', async () => {
+    // Arrange — the first person reads, and closes the tab without a sign-out.
+    const first = render(page(async () => ({ title: 'First person', savedAt })))
+    expect(await screen.findByText(/^First person/)).toBeVisible()
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toContain(
+      'First person',
+    )
+    first.unmount()
+    authState.userId = 'user_2'
+    const { promise, resolve } = Promise.withResolvers<{
+      savedAt: Date
+      title: string
+    }>()
+
+    // Act
+    render(page(async () => promise))
+
+    // Assert
+    expect(await screen.findByText('Empty')).toBeVisible()
+    expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
+    await act(async () => resolve({ title: 'Second person', savedAt }))
+    expect(await screen.findByText(/^Second person/)).toBeVisible()
+  })
+
+  // Value: protects=the same as above, before Clerk has loaded; fails_when=kept queries show while nobody knows whose they are; no_claim=none beyond protects.
+  test('kept queries wait until Clerk has named the account', async () => {
+    // Arrange
+    keepFor('user_1', 'Saved journal')
+    authState.isLoaded = false
+    authState.userId = undefined
+    const fetchJournal = vi.fn(async () => ({ title: 'New', savedAt }))
+    const view = render(page(fetchJournal))
+    await act(async () => vi.advanceTimersByTimeAsync(3000))
+    expect(screen.getByText('Restoring')).toBeVisible()
+
+    // Act
+    authState.isLoaded = true
+    authState.userId = 'user_1'
+    view.rerender(page(fetchJournal))
+
+    // Assert
+    expect(await screen.findByText(/^Saved journal/)).toBeVisible()
+    expect(fetchJournal).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=a session that ended while no tab was open; fails_when=its queries stay on the computer; no_claim=none beyond protects.
+  test('kept queries are deleted when a page opens signed out', async () => {
+    // Arrange
+    keepFor('user_1', 'Saved journal')
+    authState.userId = null
+
+    // Act
+    render(<QueryClientProvider>Log in</QueryClientProvider>)
+
+    // Assert
+    expect(screen.getByText('Log in')).toBeVisible()
+    expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
+  })
+
+  // Value: protects=a tab in which the account changes without a sign-out between; fails_when=the new account gets the client of the old one, or a late write puts the old queries back; no_claim=none beyond protects.
+  test('another account in the same tab starts with an empty cache', async () => {
+    // Arrange
+    const fetchJournal = vi.fn(async () => ({
+      title: `Journal of ${authState.userId}`,
+      savedAt,
+    }))
+    const view = render(page(fetchJournal))
+    expect(await screen.findByText(/^Journal of user_1/)).toBeVisible()
+
+    // Act
+    authState.userId = 'user_2'
+    view.rerender(page(fetchJournal))
+
+    // Assert
+    expect(await screen.findByText(/^Journal of user_2/)).toBeVisible()
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    const kept = localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)
+    expect(kept).toContain('Journal of user_2')
+    expect(kept).not.toContain('Journal of user_1')
+  })
+
+  // Value: protects=every page in a browser that denies its storage; fails_when=the provider throws and nothing renders; no_claim=whether Clerk can sign in there.
+  test('without storage the page renders and reads from the server', async () => {
+    // Arrange
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('The operation is insecure.', 'SecurityError')
+    })
+
+    // Act
+    render(page(async () => ({ title: 'From the server', savedAt })))
+
+    // Assert
+    expect(await screen.findByText(/^From the server/)).toBeVisible()
+    vi.restoreAllMocks()
   })
 })

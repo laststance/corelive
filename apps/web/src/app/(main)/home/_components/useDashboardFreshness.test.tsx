@@ -161,6 +161,34 @@ describe('useDashboardFreshness', () => {
     expect(client.getQueryState(journalKey)?.isInvalidated).toBe(true)
   })
 
+  // Value: protects=a journal that could not be read once; fails_when=the next refresh sees no change and leaves the old entries until a reload; no_claim=a journal that is not on the screen.
+  test('reads an open journal again after it failed, and then leaves it alone', async () => {
+    // Arrange
+    const client = mountFreshness()
+    const heatmapKey = orpc.completed.heatmap.key()
+    const journalKey = orpc.completed.journal.key()
+    client.setQueryData(heatmapKey, { total: 1 })
+    client.setQueryData(journalKey, { page: 'old' })
+    const readJournal = vi
+      .fn(async () => ({ page: 'new' }))
+      .mockRejectedValueOnce(new Error('Network error'))
+    const readHeatmap = vi.fn(async () => ({ total: 2 }))
+    const stops = [
+      new QueryObserver(client, { queryKey: heatmapKey, queryFn: readHeatmap }),
+      new QueryObserver(client, { queryKey: journalKey, queryFn: readJournal }),
+    ].map((observer) => observer.subscribe(() => undefined))
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 4))
+
+    // Assert
+    expect(readHeatmap).toHaveBeenCalledTimes(4)
+    expect(client.getQueryData(journalKey)).toEqual({ page: 'new' })
+    expect(readJournal).toHaveBeenCalledTimes(2)
+    for (const stop of stops) stop()
+    client.clear()
+  })
+
   test('does not refresh while the document is hidden', async () => {
     // Arrange
     setVisibility('hidden')

@@ -16,12 +16,11 @@ vi.mock('@/lib/orpc/electron-auth-provider', () => ({
     return <>{children}</>
   },
 }))
-vi.mock('@/providers/DashboardAppearanceProvider', () => ({
-  DashboardAppearanceProvider: ({ children }: { children: ReactNode }) => {
-    state.mounted('appearance')
-    return <>{children}</>
-  },
-}))
+// Its file brings the RPC client, which only the dashboard uses.
+vi.mock('@/providers/DashboardAppearanceProvider', () => {
+  state.mounted('appearance file')
+  return { DashboardAppearanceProvider: () => null }
+})
 vi.mock('@/providers/QueryClientProvider', () => ({
   QueryClientProvider: ({ children }: { children: ReactNode }) => (
     <>{children}</>
@@ -66,7 +65,7 @@ describe('broker route isolation', () => {
 
     // Assert
     expect(screen.getByText('Home page')).toBeVisible()
-    expect(state.mounted.mock.calls).toEqual([['appearance'], ['auth']])
+    expect(state.mounted.mock.calls).toEqual([['auth']])
   })
 
   test.each(['/login-shell', '/oauth/callback', '/login'])(

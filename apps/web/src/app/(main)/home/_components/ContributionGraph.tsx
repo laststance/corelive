@@ -28,6 +28,7 @@ import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import { buildDateSyncUrl } from '@/lib/buildDateSyncUrl'
 import { calcMonthlyMaxDates } from '@/lib/calcMonthlyMaxDates'
 import { HEATMAP_TOP_PAD_PX } from '@/lib/constants/heatmap'
+import { HOME_HEATMAP_DAYS } from '@/lib/constants/home'
 import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import {
@@ -255,8 +256,11 @@ export const ContributionGraph = function ContributionGraph({
     }
   }, [selectedDate])
 
-  const endDate = new Date(`${throughDate ?? today}T00:00:00`)
-  const startDate = getAlignedHeatmapStartDate(endDate)
+  const lastDay = throughDate ?? today
+  // The server counts these days, the last one included.
+  const firstDay = shiftIsoDate(lastDay, 1 - HOME_HEATMAP_DAYS)
+  const endDate = new Date(`${lastDay}T00:00:00`)
+  const startDate = getWeekStart(firstDay)
 
   const weekCount = getHeatmapWeekCount(startDate, endDate)
 
@@ -266,11 +270,6 @@ export const ContributionGraph = function ContributionGraph({
     heatmapLayout.width > containerWidth &&
     !isAtOldestDay
 
-  const lastDay = throughDate ?? today
-  const firstDay = shiftIsoDate(
-    lastDay,
-    -differenceInCalendarDays(endDate, startDate),
-  )
   // A focused day can leave the grid when the year rolls forward at midnight.
   const tabStopDay =
     focusedDay !== null && focusedDay >= firstDay && focusedDay <= lastDay
@@ -330,6 +329,8 @@ export const ContributionGraph = function ContributionGraph({
     data: HeatmapRectValue,
   ) => {
     const dateKey = toIsoDateKey(data.date)
+    // Nobody asked the server about the days that only fill the first week. Without an element the library draws a cell.
+    if (dateKey < firstDay) return <g />
     const dayData = dataByDate.get(dateKey)
     function handleSelect(): void {
       if (dateKey) setSelectedDate(dateKey)
@@ -676,25 +677,15 @@ export function calculateHeatmapLayout(
 }
 
 /**
- * Returns the Sunday-aligned starting point for the trailing one-year heatmap.
- * @param endDate - Last visible date in the heatmap
- * @returns
- * - A normalized date exactly one year back
- * - Shifted to the previous Sunday so week columns stay aligned
- * @example
- * getAlignedHeatmapStartDate(new Date('2026-04-08T00:00:00')) // => Sunday-aligned date near 2025-04-08
+ * Finds the Sunday that starts the first week column of the heatmap.
+ * @param firstDay - Oldest day in the grid.
+ * @returns That day's Sunday, at local midnight.
+ * @example getWeekStart('2025-12-31') // => Sunday, December 28, 2025
  */
-function getAlignedHeatmapStartDate(endDate: Date): Date {
-  const startDate = new Date(endDate)
-  startDate.setFullYear(startDate.getFullYear() - 1)
-  const dayOfWeek = startDate.getDay()
-
-  if (dayOfWeek === 0) {
-    return startDate
-  }
-
-  startDate.setDate(startDate.getDate() - dayOfWeek)
-  return startDate
+function getWeekStart(firstDay: string): Date {
+  const sunday = new Date(`${firstDay}T00:00:00`)
+  sunday.setDate(sunday.getDate() - sunday.getDay())
+  return sunday
 }
 
 /**

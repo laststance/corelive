@@ -253,7 +253,10 @@ describeIfDb('prefetchHomeBootstrap', () => {
     )
     expect(
       queryClient.getQueryData(getHomeHeatmapQueryKey('Asia/Tokyo')),
-    ).toEqual(expectedBootstrap.heatmap)
+    ).toEqual({
+      ...expectedBootstrap.heatmap,
+      contentHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+    })
 
     const journalCache = queryClient.getQueryData(getHomeJournalQueryKey()) as {
       pageParams: number[]

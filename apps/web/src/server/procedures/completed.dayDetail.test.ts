@@ -15,7 +15,7 @@ import {
 } from '@/db/schema'
 
 import { listCategories } from './category'
-import { getDayDetail } from './completed'
+import { getDayDetail, getHeatmap } from './completed'
 import { describeIfDb } from './describeIfDb'
 
 /**
@@ -216,5 +216,41 @@ describeIfDb('completed.getDayDetail local-day bucketing (L3)', () => {
       'late-night gym',
     ])
     expect(onUtcDay.count).toBe(0)
+  })
+
+  // Value: protects=an open Home that shows a time or title corrected on the Mac; fails_when=the heatmap answers the same as before, so the journal is not read again; no_claim=that the browser asks again (useDashboardFreshness.test.tsx).
+  test('the heatmap differs after a time or a title was corrected within one day', async () => {
+    // Arrange
+    const clerkId = freshClerkId()
+    const today = new Date()
+    today.setUTCHours(0, 0, 0, 0)
+    await seedCompletionAt(clerkId, 'Read a book', today)
+    const read = async () =>
+      call(getHeatmap, { days: 365, timezone: 'UTC' }, authContext(clerkId))
+    const before = await read()
+    const unchanged = await read()
+    const user = requireRow(
+      await db.select().from(userTable).where(eq(userTable.clerkId, clerkId)),
+      'user.select',
+    )
+    const own = eq(completedTable.userId, user.id)
+
+    // Act
+    await db
+      .update(completedTable)
+      .set({ completedAt: new Date(today.getTime() + 1) })
+      .where(own)
+    const afterTime = await read()
+    await db.update(completedTable).set({ title: 'Read two books' }).where(own)
+    const afterTitle = await read()
+
+    // Assert
+    expect(before.total).toBe(1)
+    expect(unchanged).toEqual(before)
+    expect(afterTime.data).toEqual(before.data)
+    expect(
+      new Set([before, afterTime, afterTitle].map((view) => view.contentHash))
+        .size,
+    ).toBe(3)
   })
 })

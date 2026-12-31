@@ -1,7 +1,12 @@
 import { ORPCError } from '@orpc/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -170,7 +175,10 @@ beforeEach(() => {
   }
   toastError.mockClear()
 })
-afterEach(cleanup)
+afterEach(() => {
+  onlineManager.setOnline(true)
+  cleanup()
+})
 
 /** Renders the page and waits for its skills. */
 async function openPage() {
@@ -594,4 +602,104 @@ test('without skills the page says what to do, and checked tasks cannot be assig
   expect(screen.getByText('No skills yet.')).toBeVisible()
   await user.click(within(panel).getByRole('button', { name: 'Assign 1 task' }))
   expect(server.received).toEqual([])
+})
+
+// Value: protects=closing the dialog and knowing what happened without a connection; fails_when=the name waits for a connection, with Cancel off and no word about it; no_claim=how the browser notices that it is offline.
+test('without a connection a new name is not sent, the dialog says so and can be closed', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  onlineManager.setOnline(false)
+  server.refuse = () => {
+    throw new TypeError('Failed to fetch')
+  }
+
+  // Act
+  await user.keyboard('Git{Enter}')
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    "Couldn't confirm that change. Check your skills, then try again.",
+  )
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+// Value: protects=noticing that a skill was not removed; fails_when=the press does nothing and says nothing; no_claim=none beyond protects.
+test('without a connection "Remove" says that it could not be confirmed', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: /^Git,/ }))
+  server.assigned.push({ id: 101, nodeId: 1, todoId: 101 })
+  onlineManager.setOnline(false)
+  server.refuse = () => {
+    throw new TypeError('Failed to fetch')
+  }
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledExactlyOnceWith(
+      "Couldn't confirm that change. Check your skills, then try again.",
+    ),
+  )
+})
+
+// Value: protects=leaving a dialog whose answer never comes; fails_when=Escape is ignored, the late answer closes the next dialog, or its refusal is lost; no_claim=how long a browser waits.
+test('a dialog can be closed while it saves, and its late refusal leaves the next one open', async () => {
+  // Arrange
+  const user = await openPage()
+  const { promise, resolve: answer } = Promise.withResolvers<void>()
+  server.beforeSkillAnswer = promise
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  await user.keyboard('Git{Enter}')
+
+  // Act
+  await user.keyboard('{Escape}')
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  await user.keyboard('Cooking')
+  answer()
+
+  // Assert
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledExactlyOnceWith(
+      'There\'s already a skill called "Git".',
+    ),
+  )
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Cooking')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+// Value: protects=a name that is half typed; fails_when=coming back to the window selects it all, so the next key deletes it; no_claim=when a browser sends the focus event.
+test('a half typed name keeps the caret when the window gets the focus again', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  const field = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' })
+  await user.keyboard('Cook')
+
+  // Act
+  fireEvent.focus(field)
+  await user.keyboard('ing')
+
+  // Assert
+  expect(field).toHaveValue('Cooking')
+})
+
+// Value: protects=correcting a refused name with the keyboard; fails_when=the focus stays on the page after the button went off; no_claim=that Chrome drops the focus of a button that goes off, which browser QA covers.
+test('after a refused name the field has the focus', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  await user.keyboard('git')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+  await screen.findByRole('alert')
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
 })

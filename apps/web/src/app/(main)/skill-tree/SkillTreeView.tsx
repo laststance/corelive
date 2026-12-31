@@ -137,9 +137,11 @@ export const SkillTreeView = function SkillTreeView() {
 
   /** After every answer: another tab can have sorted tasks, and a refused change means an old list. */
   const changeOptions = {
+    // Without a connection it fails at once; waiting for one would say nothing.
+    networkMode: 'always',
     onSuccess: showChangedTree,
     onSettled: () => void refreshAssignments(),
-  }
+  } as const
   const addMutation = useMutation(
     orpc.skillTree.addSkill.mutationOptions(changeOptions),
   )

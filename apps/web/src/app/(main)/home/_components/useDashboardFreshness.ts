@@ -57,7 +57,8 @@ export function useDashboardFreshness(
 }
 
 /**
- * Re-reads Home's single-request views, then the completed journal only when they changed.
+ * Re-reads Home's single-request views, then the completed journal only when they changed or an
+ * open journal is still out of date, which is what a failed read leaves.
  *
  * Invalidating an active infinite query refetches every page it has loaded, so
  * a journal scrolled deep into history would cost one request per page on
@@ -89,12 +90,18 @@ async function refreshDashboardViews(queryClient: QueryClient): Promise<void> {
     .catch(() => undefined)
 
   await refresh
+  const journalKey = orpc.completed.journal.key()
+  const isJournalOutOfDate = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: journalKey, type: 'active' })
+    .some(({ state }) => state.isInvalidated)
   // Unchanged heatmap and categories mean no completion moved: skip the per-page journal refetch.
-  if (readDashboardChangeSignature(queryClient) === signatureBeforeRefresh)
+  if (
+    !isJournalOutOfDate &&
+    readDashboardChangeSignature(queryClient) === signatureBeforeRefresh
+  )
     return
-  await queryClient.invalidateQueries({
-    queryKey: orpc.completed.journal.key(),
-  })
+  await queryClient.invalidateQueries({ queryKey: journalKey })
 }
 
 /**

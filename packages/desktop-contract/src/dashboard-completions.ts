@@ -66,9 +66,14 @@ const HeatmapDaySchema = z.object({
 /**
  * Response schema for the heatmap endpoint.
  * @example
- * { data: [...], streaks: { current: 12, longest: 28 }, total: 89, throughDate: "2026-03-24" }
+ * { data: [...], streaks: { current: 12, longest: 28 }, total: 89, throughDate: "2026-03-24", contentHash: "9f86d0…" }
  */
 export const HeatmapResponseSchema = z.object({
+  /**
+   * Differs when a completion in the window has another title, time or category than before.
+   * The counts alone hide a time that was corrected within one day. Older servers do not send it.
+   */
+  contentHash: z.string().optional(),
   data: z.array(HeatmapDaySchema),
   throughDate: z.string(),
   streaks: z.object({

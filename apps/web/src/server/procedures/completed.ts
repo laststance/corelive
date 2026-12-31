@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+
 import { JOURNAL_SEARCH_LINE_BREAKS } from '@corelive/desktop-contract/journal-search'
 import { ORPCError } from '@orpc/server'
 import { sql } from 'drizzle-orm'
@@ -41,9 +43,10 @@ import { fetchCompletedEntries } from '../utils/completedAggregation'
  * - streaks: Current and longest consecutive-day streaks
  * - total: Total completed tasks within the displayed local-day window
  * - throughDate: Inclusive local end date of the snapshot
+ * - contentHash: Changes with every title, time or category in the window, also when no count does
  * @example
  * getHeatmap({ days: 365, timezone: 'Asia/Tokyo' })
- * // => { data: [{ date: "2026-03-24", count: 5, categories: [...] }], streaks: { current: 3, longest: 12 }, total: 89, throughDate: "2026-03-24" }
+ * // => { data: [{ date: "2026-03-24", count: 5, categories: [...] }], streaks: { current: 3, longest: 12 }, total: 89, throughDate: "2026-03-24", contentHash: "9f86d0…" }
  */
 export const getHeatmap = authMiddleware
   .input(HeatmapInputSchema)
@@ -91,10 +94,15 @@ export const getHeatmap = authMiddleware
       // over-fetched buffer day is discarded here so `total` and the cells
       // reflect exactly what is rendered.
       let totalInWindow = 0
+      const contentHash = createHash('sha256')
       for (const entry of entries) {
         const dateKey = toLocalDayKey(entry.completedAt, zone)
         if (dateKey < startLocalKey || dateKey > todayLocalKey) continue
         totalInWindow++
+        const { source, id, title, completedAt, category } = entry
+        contentHash.update(
+          `${JSON.stringify([source, id, title, completedAt.getTime(), category.id])}\n`,
+        )
         if (!dayMap.has(dateKey)) {
           dayMap.set(dateKey, { count: 0, categories: new Map() })
         }
@@ -135,6 +143,7 @@ export const getHeatmap = authMiddleware
         streaks,
         total: totalInWindow,
         throughDate: todayLocalKey,
+        contentHash: contentHash.digest('hex'),
       }
     } catch (error) {
       log.error('Error in getHeatmap:', error)

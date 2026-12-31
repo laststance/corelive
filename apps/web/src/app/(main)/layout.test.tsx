@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 
 import { ThemeProvider } from '@/providers/ThemeProvider'
@@ -18,6 +19,14 @@ vi.mock('@/components/AppSidebar', () => ({
   ),
 }))
 
+// The account's theme needs Clerk and the server.
+vi.mock('@/providers/DashboardAppearanceProvider', () => ({
+  DashboardAppearanceProvider: ({ children }: { children: ReactNode }) => (
+    <div data-account-theme>{children}</div>
+  ),
+  useDashboardThemeWriter: () => undefined,
+}))
+
 test('Settings shows one page title inside the shared main area', () => {
   // Arrange / Act
   render(
@@ -33,6 +42,10 @@ test('Settings shows one page title inside the shared main area', () => {
     screen.getByRole('heading', { level: 1, name: 'Settings' }),
   ).toBeVisible()
   expect(screen.getAllByRole('main')).toHaveLength(1)
+  // The theme that the account saved reaches the whole screen.
+  expect(document.querySelector('[data-account-theme]')).toContainElement(
+    screen.getByRole('main'),
+  )
   expect(screen.getByRole('main')).toContainElement(
     screen.getByRole('heading', { level: 1, name: 'Settings' }),
   )
