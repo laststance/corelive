@@ -199,20 +199,28 @@ export function NativeDetails({
     heading.current?.focus()
   }, [])
   useEffect(() => {
-    const undoneBy =
-      feedback === seenFeedback.current ? undefined : feedback?.undoneBy
+    const lastFeedback = seenFeedback.current
     seenFeedback.current = feedback
+    const undoneBy = feedback === lastFeedback ? undefined : feedback?.undoneBy
+    const focused = document.activeElement
+    const isFocusLost = focused === document.body
     // The pressed button is off while its command runs, which drops the focus, and after Undo it goes
     // away with its row. Someone who went on to another control keeps their place, and so does the
-    // Undo button in the header. An open dialog keeps the focus and shows its own error.
-    const focused = document.activeElement
-    const takesFocus =
-      repair === null &&
-      (focused === document.body
-        ? undoneBy !== undefined || error !== null
-        : focused === undoneBy && pane.current?.contains(focused) === true)
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- the message to focus exists only after this render
-    if (takesFocus) messageSlot.current?.focus()
+    // Undo button in the header.
+    const isAtUndo =
+      isFocusLost ||
+      (focused === undoneBy && pane.current?.contains(focused) === true)
+    const hasMessage = undoneBy !== undefined ? isAtUndo : isFocusLost && error
+    // A message can also go away with its focused button; from the title Escape still closes Details.
+    const isMessageGone = isFocusLost && lastFeedback && !feedback
+    const messageOrTitle = hasMessage
+      ? messageSlot.current
+      : isMessageGone
+        ? heading.current
+        : null
+    // An open dialog keeps the focus and shows its own error.
+    const target = repair === null ? messageOrTitle : null
+    target?.focus({ preventScroll: true })
   }, [feedback, error, repair])
   const categoryName = (id: string): string => nameCategory(categories, id)
   /** Shows the page that a press of Next or Previous loads.
@@ -563,11 +571,7 @@ export function NativeDetails({
           <ActionMessage
             error={error}
             feedback={feedback}
-            onDismiss={() => {
-              onDismiss()
-              // The pressed button goes away; from the title Escape still closes Details.
-              heading.current?.focus({ preventScroll: true })
-            }}
+            onDismiss={onDismiss}
             onSelect={onSelect}
           />
         </div>

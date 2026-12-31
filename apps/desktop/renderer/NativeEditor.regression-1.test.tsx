@@ -706,12 +706,16 @@ test('beginning another action puts away the result of the last one', async () =
   expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
 })
 
-// Value: protects=knowing that the writing was copied, also when saving fails again meanwhile; fails_when=the failed save puts away "Copied"; no_claim=none beyond protects.
+// Value: protects=knowing that the writing was copied, also when saving fails again meanwhile; fails_when=the failed save puts away "Copied"; no_claim=that both texts fit above the footer, which was measured in the built app because happy-dom has no layout.
 test('a save that fails again leaves "Copied" where it is', async () => {
   // Arrange
   const user = userEvent.setup()
   const fixture = mountEditor()
-  fixture.host.command = async () => ({ ok: false, reason: 'storage-failed' })
+  const command = vi.fn<typeof fixture.host.command>(async () => ({
+    ok: false,
+    reason: 'storage-failed',
+  }))
+  fixture.host.command = command
   const field = await screen.findByRole('textbox', { name: 'Write one thing' })
   await user.type(field, ' and more')
   await user.click(
@@ -719,13 +723,108 @@ test('a save that fails again leaves "Copied" where it is', async () => {
   )
   await user.click(await screen.findByRole('button', { name: 'Copy writing' }))
   const copied = await screen.findByText('Copied')
+  const triesBefore = command.mock.calls.length
 
   // Act
   await user.click(screen.getByRole('button', { name: /^Retry/ }))
 
   // Assert
+  await waitFor(() =>
+    expect(command.mock.calls.length).toBeGreaterThan(triesBefore),
+  )
   expect(await screen.findByTitle(/^Could not save/)).toBeVisible()
   expect(copied).toBeVisible()
+})
+
+// Value: protects=the keyboard when a short message goes away by itself; fails_when=the focus falls on the page, where Escape does not close Details; no_claim=none beyond protects.
+test('after "Copied" goes away with its focused button, Escape still closes Details', async () => {
+  // Arrange — the writing was saved in the end, so no error is left either.
+  const fixture = mountEditor()
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  fixture.host.command = async () => ({ ok: false, reason: 'storage-failed' })
+  const field = await screen.findByRole('textbox', { name: 'Write one thing' })
+  fireEvent.change(field, { target: { value: 'Saved writing and more' } })
+  fireEvent.click(
+    await screen.findByRole('button', { name: /^Not saved on this Mac/ }),
+  )
+  const copy = await screen.findByRole('button', { name: 'Copy writing' })
+  const retry = screen.getByRole('button', { name: /^Retry/ })
+  vi.useFakeTimers()
+  fireEvent.click(copy)
+  await act(async () => undefined)
+  fixture.host.command = async (_generation, command) => {
+    const draft = {
+      revision: 1,
+      rows: command.type === 'save' ? command.rows : [],
+    }
+    return {
+      ok: true,
+      generation: 1,
+      revision: 1,
+      workspace: { ...snapshot.workspace, draft },
+      writtenDraft: {
+        categoryId: '00000000-0000-4000-8000-0000000000a1',
+        draft,
+      },
+    }
+  }
+  fireEvent.click(retry)
+  await act(async () => vi.advanceTimersByTimeAsync(500))
+  expect(screen.queryByTitle(/^Could not save/)).toBeNull()
+  screen.getByRole('button', { name: 'Dismiss message' }).focus()
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(2000))
+
+  // Assert
+  expect(screen.queryByText('Copied')).toBeNull()
+  expect(
+    screen.getByRole('heading', { name: 'Completion details' }),
+  ).toHaveFocus()
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(field).toBeVisible()
+})
+
+// Value: protects=knowing that the writing was copied while an Undo runs; fails_when=the Undo that fails later puts away "Copied"; no_claim=none beyond protects.
+test('a slow Undo that fails leaves a newer result where it is', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  fixture.host.recoveryCopies = async () => ({
+    total: 1,
+    copies: [
+      {
+        id: '00000000-0000-4000-8000-0000000000e1',
+        categoryId: '00000000-0000-4000-8000-0000000000b3',
+        text: 'An earlier note',
+        reason: 'conflict',
+        createdAt: Date.UTC(2026, 9, 22),
+      },
+    ],
+  })
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  fixture.host.command = async () => {
+    await promise
+    return { ok: false, reason: 'invalid-row' }
+  }
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Copy preserved writing' }),
+  )
+  await screen.findByText('Preserved writing copied.')
+
+  // Act
+  answer()
+
+  // Assert
+  expect(await screen.findByTitle(/^Could not save/)).toBeVisible()
+  expect(screen.getByText('Preserved writing copied.')).toBeVisible()
 })
 
 // Value: protects=finding the note that got the line back; fails_when=the result names a category as it was called before the answer; no_claim=none beyond protects.

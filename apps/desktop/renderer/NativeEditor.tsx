@@ -200,8 +200,8 @@ function PreparedEditor({
     const pressedButton = document.activeElement
     const noteId = await store.undo(completion.id)
     if (noteId === null) {
-      // An earlier "Restored to …" beside the error would read as one result.
-      setFeedback(null)
+      // An earlier "Restored to …" beside the error would read as one result. A newer one stays.
+      setFeedback((current) => (current === feedback ? null : current))
       return
     }
     // A category can get another name while the answer is on its way.
