@@ -1,12 +1,14 @@
 @source inline(
-  'type-hero type-h1 type-h2 type-h3 type-body type-small type-caption type-data'
+  'type-hero type-h1 type-h2 type-h3 type-lead type-body type-small type-caption type-data'
 );
 
-/* DESIGN.md's eight typography tiers use the stock Tailwind font stacks. */
+/* DESIGN.md's nine typography tiers use the stock Tailwind font stacks. */
 @utility type-hero {
   font-family: var(--font-sans);
   font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.05;
   font-weight: 600;
+  letter-spacing: -0.025em;
 }
 @utility type-h1 {
   font-family: var(--font-sans);
@@ -22,6 +24,12 @@
   font-family: var(--font-sans);
   font-size: 18px;
   font-weight: 600;
+}
+@utility type-lead {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.55;
+  font-weight: 400;
 }
 @utility type-body {
   font-family: var(--font-sans);

@@ -445,7 +445,7 @@ function CompletedTodosContent({
               >
                 <Download aria-hidden="true" />
                 Get CoreLive for Mac
-                <span className="sr-only">(opens GitHub in a new tab)</span>
+                <span className="sr-only">(opens in a new tab)</span>
               </a>
             </Button>
           </>

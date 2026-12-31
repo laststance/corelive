@@ -1,9 +1,6 @@
 /**
- * Where a visitor downloads CoreLive Desktop for Apple Silicon.
+ * Where a visitor downloads CoreLive for Mac: our own page with the button and the first steps.
  *
- * Web deployments can precede a desktop release, so this points at the GitHub
- * releases page where visitors can find the published DMG. Used by
- * {@link AppSidebar}, {@link CompletedTodos}, and {@link ContributionGraph}.
+ * {@link AppSidebar}, {@link CompletedTodos}, and {@link ContributionGraph} link to it.
  */
-export const MAC_DOWNLOAD_URL =
-  'https://github.com/laststance/corelive/releases/latest'
+export const MAC_DOWNLOAD_URL = '/download'

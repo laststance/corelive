@@ -1,6 +1,6 @@
 # CoreLive
 
-CoreLive is a small text editor for Mac. You write a line and press `⌘ Enter`. The line is finished, and it is kept with its day.
+CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.
 
 You need no account and no connection. A heatmap shows a year of finished lines when you connect CoreLive Dashboard.
 
@@ -17,7 +17,7 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 ## Write and finish lines
 
 - `⌘ Enter` finishes the line with the caret. The line stays in the note with a strike.
-- **Details** lists what you finished. **Undo** there has no time limit, and **Change category** moves a finished task.
+- **Details** lists the lines you finished. **Undo** there has no time limit, and **Change category** moves a finished line.
 - The category menu above the note holds your categories. A category can have categories inside it, on two levels.
 - Mark a category **For notes** to write freely. `⌘ Enter` starts a new line there, and Markdown is highlighted.
 - **Settings ▸ LiveEditor ▸ Daily lines** adds the same lines to a note once a day.
@@ -34,7 +34,7 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 3. In Chrome, open `chrome://extensions`, and turn on **Developer mode**.
 4. Drop the folder on the page.
 
-Press the CoreLive button in the toolbar, or `⌥⇧K`, to add the page to your finished tasks.
+Press the CoreLive button in the toolbar, or `⌥⇧K`, to add the page to your finished lines.
 
 ## Connect an AI agent
 
@@ -70,7 +70,7 @@ To check the connection, ask your agent: "Read my current note, add 'Send the in
 
 Your writing is on your Mac, in `~/Library/Application Support/CoreLive/offline/`. To move to a new Mac, copy that whole folder. Time Machine and Migration Assistant copy it too.
 
-[CoreLive Dashboard](https://corelive.app/) is optional. When you sign in and connect a Mac, the titles, times, and categories of finished tasks go to your account. Your notes and files stay on the Mac.
+[CoreLive Dashboard](https://corelive.app/home) is optional. When you sign in and connect a Mac, the text, times, and categories of finished lines go to your account. Your notes and files stay on the Mac.
 
 ## Develop
 

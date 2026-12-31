@@ -16,7 +16,7 @@ The first readers of the public pages are people who tried a to-do list or an is
 
 ## Product Purpose
 
-CoreLive is a small text editor for Mac. You write a line and press Command+Enter. The line is finished, and it is kept with its day. A heatmap shows a year of finished lines.
+CoreLive is a small text editor for Mac. You write a line and press Command+Enter. The line is finished, and it is kept with its day. CoreLive Dashboard shows a year of finished lines as a heatmap.
 
 The owner's words for the feeling it should give: 「些細でも経験値、今日自分頑張ったなと自分を肯定できる感覚」. In English: even something small counts, and I can say that I did well today.
 
@@ -38,9 +38,17 @@ A comparison by models does not replace the judgment of people. This table does 
 
 ## Positioning
 
-The finished lines are the product. CoreLive leaves a finished line where you wrote it, keeps the time you finished it, and gives it back by day, by category, and by year.
+The field is called **done notepad**. A done notepad is a place to write freely, where one key finishes a line and the finished line stays with its day.
 
-Open: the name of the field.
+The sentence for the website, the help, and the README is:
+
+> CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.
+
+The research of 2026-12-31 compared 5 large products and the nearest small ones. Obsidian with a free plugin can do all of it after setup. Tasks.txt has the same key, but it moves finished tasks away the next day. No product was found that does the following without setup and without an account: free text, one key, the line stays, a dated record, and a view of the year.
+
+CoreLive has a gap here too. The heatmap of the year needs an account today. The gap closes when CoreLive for Mac shows the year itself. Do not write that only CoreLive can do something before that.
+
+Nobody has checked the name for trademarks.
 
 ## Operating Context
 
