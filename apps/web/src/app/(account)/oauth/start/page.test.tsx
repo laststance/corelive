@@ -126,7 +126,7 @@ describe('OAuthStartPage', () => {
 
       // Assert
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'This sign-in link is not complete. Go back to CoreLive and press “Continue in your browser” again.',
+        'This sign-in link is not complete. Go back to CoreLive and open the browser from there again.',
       )
       expect(mockAuthenticateWithRedirect).not.toHaveBeenCalled()
     },

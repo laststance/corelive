@@ -38,7 +38,7 @@ type StartStatus = 'loading' | 'starting' | 'choosing' | 'error'
 
 /** The link of the Mac app carries everything; without it only the app can start again. */
 const INCOMPLETE_LINK =
-  'This sign-in link is not complete. Go back to CoreLive and press “Continue in your browser” again.'
+  'This sign-in link is not complete. Go back to CoreLive and open the browser from there again.'
 
 /** Browser callback route that hosts Clerk's redirect callback component. */
 const OAUTH_CALLBACK_ROUTE = '/oauth/sso-callback'
