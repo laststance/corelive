@@ -1,7 +1,7 @@
 import type { DemoNote } from './demoNote'
 
 /** The note at one moment, with the place where the visitor was writing. */
-export interface NoteStep {
+interface NoteStep {
   note: DemoNote
   caret: number
 }
