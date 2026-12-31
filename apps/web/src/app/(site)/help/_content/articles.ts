@@ -561,7 +561,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'You signed in with another account',
-            text: 'A Mac stays with the first account that you connect it with, and sends nothing to another one. Press **Sign out** in **Settings ▸ Account**, and log out of CoreLive Dashboard in your browser too. Then sign in with the first one.',
+            text: 'A Mac stays with the first account that you connect it with, and sends nothing to another one. Press **Sign out** in **Settings ▸ Account**, and sign out of CoreLive Dashboard in your browser too. Then sign in with the first one.',
           },
           {
             title: 'Settings ▸ Account says “1 change needs a look”',

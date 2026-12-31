@@ -12,6 +12,10 @@ afterEach(() => vi.restoreAllMocks())
 test.each([
   ['Failed to fetch', 'The connection was lost while it loaded.'],
   ['Loading chunk 12 failed', 'The connection was lost while it loaded.'],
+  [
+    'Failed to load chunk /_next/static/chunks/a.js',
+    'The connection was lost while it loaded.',
+  ],
   ['items is not iterable', 'Something went wrong while it loaded.'],
 ])('a page that failed with "%s" says: %s', (message, sentence) => {
   // Act
@@ -29,7 +33,7 @@ test('the browser tab names the failure and not the page that is gone', () => {
   render(<RouteError error={new Error('broken')} retry={vi.fn()} />)
 
   // Assert
-  expect(document.title).toBe('This page could not open | CoreLive Dashboard')
+  expect(document.title).toBe('This page could not open | CoreLive')
 })
 
 // Value: protects=a page whose script did not arrive can come back; fails_when="Try again" draws the same missing script again, which the browser remembers as failed; no_claim=the new document itself.
@@ -57,4 +61,19 @@ test('"Try again" loads the page anew after a lost script, and not without a con
 
   // Assert: the page comes back by itself.
   expect(reload).toHaveBeenCalledTimes(1)
+})
+
+test('a failure of the server is not blamed on the connection', () => {
+  // Act
+  render(
+    <RouteError
+      error={Object.assign(new Error('Server'), { digest: '1234567' })}
+      retry={vi.fn()}
+    />,
+  )
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'CoreLive had a problem. It is not your connection.',
+  )
 })

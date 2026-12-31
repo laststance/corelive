@@ -3,11 +3,12 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRef, useState, useTransition } from 'react'
+import { match } from 'ts-pattern'
 
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
-import { REPORT_URL } from '@/lib/constants/help'
+import { createReportUrl } from '@/lib/createReportUrl'
 import { log } from '@/lib/logger'
 
 /** What an error file of Next.js receives. */
@@ -30,7 +31,10 @@ let lastTry: { message: string; at: number } | null = null
  * @returns A ref for the element around the title, what is known about the cause, and the state of "Try again".
  * @example const { titleRef, hasFailedAgain, isTrying, tryAgain } = usePageFailure({ error, retry })
  */
-export function usePageFailure({ error, retry }: PageFailureProps) {
+export function usePageFailure(
+  { error, retry }: PageFailureProps,
+  product: 'CoreLive' | 'CoreLive Dashboard' = 'CoreLive Dashboard',
+) {
   const titleRef = useRef<HTMLDivElement>(null)
   const [isTrying, startTrying] = useTransition()
   const [hasFailedAgain] = useState(
@@ -44,7 +48,7 @@ export function usePageFailure({ error, retry }: PageFailureProps) {
   }, [error])
   // The page that had the focus is gone. Its successor starts at the title, and the text below announces itself.
   useInitialEffect(() => {
-    document.title = 'This page could not open | CoreLive Dashboard'
+    document.title = `This page could not open | ${product}`
     titleRef.current
       ?.querySelector<HTMLElement>('[data-message-title]')
       ?.focus()
@@ -61,6 +65,8 @@ export function usePageFailure({ error, retry }: PageFailureProps) {
   return {
     titleRef,
     isConnectionLost,
+    // Only the server gives an error its code.
+    isServerError: error.digest !== undefined,
     isTrying,
     hasFailedAgain,
     tryAgain: (): void => {
@@ -84,37 +90,53 @@ function isConnectionError(error: Error): boolean {
   return (
     (typeof navigator !== 'undefined' && !navigator.onLine) ||
     error.name === 'ChunkLoadError' ||
-    /failed to fetch|load failed|networkerror|loading chunk/i.test(
+    /failed to fetch|load failed|networkerror|loading chunk|\bload chunk/i.test(
       error.message,
     )
   )
 }
 
 /** What a failed page says; it promises nothing about a change that was on its way.
- * @example <PageFailureText hasFailedAgain={false} isConnectionLost={false} />
+ * @example <PageFailureText hasFailedAgain={false} isConnectionLost={false} isServerError />
  */
 export function PageFailureText({
   hasFailedAgain,
   isConnectionLost,
+  isServerError = false,
+  hasLines = true,
 }: {
   hasFailedAgain: boolean
   isConnectionLost: boolean
+  /** Whether the server failed; then it is certain that the connection works. */
+  isServerError?: boolean
+  /** Whether the page can hold changes of finished lines. */
+  hasLines?: boolean
 }) {
   return (
     <div role="alert" className="space-y-2">
       <p>
-        {isConnectionLost
-          ? 'The connection was lost while it loaded. Check your connection, then try again.'
-          : 'Something went wrong while it loaded.'}
+        {match({ isConnectionLost, isServerError })
+          .with(
+            { isConnectionLost: true },
+            () =>
+              'The connection was lost while it loaded. Check your connection, then try again.',
+          )
+          .with(
+            { isServerError: true },
+            () => 'CoreLive had a problem. It is not your connection.',
+          )
+          .otherwise(() => 'Something went wrong while it loaded.')}
         {hasFailedAgain ? ' It failed again.' : null}
         {hasFailedAgain && !isConnectionLost
           ? ' The other pages may still work.'
           : null}
       </p>
-      <p>
-        A failed page does not delete finished lines. If you just changed
-        something, check it when the page is back.
-      </p>
+      {hasLines ? (
+        <p>
+          A failed page does not delete finished lines. If you just changed
+          something, check it when the page is back.
+        </p>
+      ) : null}
     </div>
   )
 }
@@ -161,15 +183,18 @@ export function PageFailureActions({
  * @example <PageFailureNote digest="1234567" />
  */
 export function PageFailureNote({ digest }: { digest?: string }) {
-  const report = new URL(REPORT_URL)
-  report.searchParams.set('title', 'A page could not open')
-  if (digest) report.searchParams.set('body', `Code: ${digest}`)
+  const pathname = usePathname()
+  const [failedAt] = useState(() => new Date().toISOString())
 
   return (
     <p>
       Does it keep failing?{' '}
       <Link
-        href={report.href}
+        href={createReportUrl('A page could not open', {
+          Page: pathname,
+          Time: failedAt,
+          Code: digest,
+        })}
         target="_blank"
         rel="noopener noreferrer"
         className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -177,6 +202,7 @@ export function PageFailureNote({ digest }: { digest?: string }) {
         Report it on GitHub
         <span className="sr-only"> (opens in a new tab)</span>
       </Link>
+      , where everybody can read it
       {digest ? (
         <>
           . Code: <code className="select-all font-mono">{digest}</code>

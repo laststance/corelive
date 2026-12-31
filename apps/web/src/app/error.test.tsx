@@ -20,6 +20,8 @@ vi.mock('next/link', () => ({
   ),
 }))
 
+vi.mock('next/navigation', () => ({ usePathname: () => '/login' }))
+
 describe('RouteError (route-level error boundary)', () => {
   beforeEach(() => {
     // Keep test output clean; the boundary logs the real error on mount.
@@ -122,6 +124,7 @@ describe('RouteError (route-level error boundary)', () => {
 
   test('gives a report the code that the log of the server has', () => {
     // Arrange / Act
+    vi.setSystemTime(new Date('2027-01-01T09:00:00.000Z'))
     render(
       <RouteError
         error={Object.assign(new Error('Server'), { digest: '1234567' })}
@@ -137,7 +140,11 @@ describe('RouteError (route-level error boundary)', () => {
       }),
     ).toHaveAttribute(
       'href',
-      'https://github.com/laststance/corelive/issues/new?title=A+page+could+not+open&body=Code%3A+1234567',
+      `https://github.com/laststance/corelive/issues/new?${new URLSearchParams({
+        title: 'A page could not open',
+        body: 'Page: /login\nTime: 2027-01-01T09:00:00.000Z\nCode: 1234567\n\nWhat I did before:',
+      }).toString()}`,
     )
+    vi.useRealTimers()
   })
 })
