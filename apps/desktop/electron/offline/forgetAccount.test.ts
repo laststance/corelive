@@ -416,6 +416,30 @@ test('a category that was deleted in CoreLive Dashboard keeps its note, and its 
   expect(categories.find(({ id }) => id === WORK)?.removed).toBe(true)
 })
 
+// Value: protects=the choice of the person who moved the note of such a category; fails_when=an old line goes where the deleted account wanted it; no_claim=none beyond protects.
+test('a line that never went anywhere follows its note, when the person moved that after the deletion', async () => {
+  // Arrange: the account moved Work into Home, and the person then moved the note into General
+  const unsent = line({ title: 'Finished offline', categoryId: WORK })
+  const { service } = await createMac((workspace, archive) => {
+    archive.completions = { [unsent.id]: unsent }
+    workspace.categories = workspace.categories.filter(({ id }) => id !== WORK)
+    delete workspace.drafts[WORK]
+    delete workspace.binding!.serverCategoryIds[WORK]
+    delete workspace.binding!.base[WORK]
+    workspace.binding!.deletionReceipts = { [WORK]: HOME }
+    workspace.categoryMoves = { [WORK]: GENERAL }
+  })
+
+  // Act
+  await service.forgetAccount('user_deleted')
+  const operations = await upload(service)
+
+  // Assert
+  expect(
+    operations.map(({ title, categoryId }) => [title, categoryId]),
+  ).toEqual([['Finished offline', 71]])
+})
+
 // Value: protects=the lines after a crash between the two writes; fails_when=the second press refuses, loses a line or sends one twice; no_claim=a crash inside one write, which AtomicWorkspaceFile covers.
 test('a crash after the first write is repaired by the next press', async () => {
   // Arrange

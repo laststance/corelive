@@ -565,7 +565,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Settings ▸ Account says that the account was deleted',
-            text: 'Your finished lines are still on this Mac. Press **Sign in** there, sign in with another account, and press **Connect this Mac**. Then a copy of all of them goes to that account.',
+            text: 'Your finished lines are still on this Mac. Press **Sign in** there, sign in with another account, and press **Connect this Mac**. Then a copy of every line that has its text here goes to that account.',
           },
           {
             title: 'Settings ▸ Account says “1 change needs a look”',

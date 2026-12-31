@@ -173,8 +173,8 @@ export class OfflineEditorController {
     const now = Date.now()
     if (!accountId || now < this.nextDeletionCheck) return
     this.nextDeletionCheck = now + NOT_DELETED_MS
-    // Without an answer the next pass asks again, and after a "yes" the next account has its own question.
-    if ((await this.learnDeletion(accountId)) !== false)
+    // Without an answer the next pass asks again.
+    if ((await this.learnDeletion(accountId)) === null)
       this.nextDeletionCheck = 0
   }
 
@@ -732,8 +732,9 @@ export class OfflineEditorController {
       return true
     })
     if (!accepted) return false
-    // Nothing is there before the first pass is through.
+    // Nothing is there before the first pass is through, and an answer about another account says nothing here.
     this.loopStatus = 'syncing'
+    this.nextDeletionCheck = 0
     this.loop.wake()
     this.publishSync()
     return true

@@ -1746,13 +1746,12 @@ describe('a Mac whose account was deleted', () => {
 
   // Value: protects=a person who deletes the second account too; fails_when=the answer about the first one silences the question about the second for an hour; no_claim=none beyond protects.
   test('asks about the new account as soon as that one does not work', async () => {
-    // Arrange
+    // Arrange: a first "no" about account-a, which is deleted a moment later
     const fixture = await createOrphan(true)
+    fixture.wasDeleted.mockResolvedValueOnce(false)
     fixture.transport.bootstrap.mockRejectedValue(new Error('fetch failed'))
     await fixture.controller.initialize()
-    await waitForState(() =>
-      expect(fixture.controller.accountStatus().state).toBe('account-deleted'),
-    )
+    await waitForState(() => expect(fixture.wasDeleted).toHaveBeenCalledOnce())
     await fixture.controller.authenticated('account-b')
 
     // Act
@@ -1761,6 +1760,7 @@ describe('a Mac whose account was deleted', () => {
     // Assert
     await waitForState(() =>
       expect(fixture.wasDeleted.mock.calls).toEqual([
+        ['account-a'],
         ['account-a'],
         ['account-b'],
       ]),

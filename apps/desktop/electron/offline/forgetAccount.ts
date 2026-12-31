@@ -9,11 +9,16 @@
 import type {
   OfflineCompletion,
   OfflineWorkspace,
+  RetiredCompletion,
   WorkspaceArchive,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
 import type { CategoryContext } from './categoryState'
-import { categoryThatTookOver, openCategory } from './effectiveCategory'
+import {
+  categoryThatTookOver,
+  openCategory,
+  settledCategory,
+} from './effectiveCategory'
 import { fromRetired } from './retiredCompletion'
 
 type Lines = Pick<WorkspaceArchive, 'completions' | 'retiredCompletions'>
@@ -36,15 +41,21 @@ function asNeverSent(
       rows.map((row) => [row.completionId, row.id] as const),
     ),
   )
-  /** The next account knows only the categories that are left, also for a line that never went anywhere. */
-  const categoryToday = (id: string): string =>
-    openCategory(state, categoryThatTookOver(state, id))
+  /**
+   * Finds the category of a line among the ones that are left, which are all that the next account gets.
+   * A line that never went anywhere follows its note first, and the deletion there only when the note is still here.
+   */
+  const categoryToday = (line: OfflineCompletion | RetiredCompletion): string =>
+    openCategory(
+      state,
+      categoryThatTookOver(state, settledCategory(state, line)),
+    )
   const completions: Record<string, OfflineCompletion> = {}
   const retiredCompletions = { ...lines.retiredCompletions }
   for (const [id, line] of Object.entries(lines.completions))
     completions[id] = {
       ...line,
-      categoryId: categoryToday(line.categoryId),
+      categoryId: categoryToday(line),
       remote: null,
     }
   for (const [id, line] of Object.entries(retiredCompletions)) {
@@ -57,7 +68,7 @@ function asNeverSent(
         id,
         line,
         rowId ?? nextId(),
-        categoryToday(line.categoryId ?? line.originalCategoryId),
+        categoryToday(line),
         rowId !== undefined,
       ),
       remote: null,
