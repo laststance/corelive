@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { SITE_WIDTH_CLASS } from '../../_components/siteWidth'
 import { HelpNavigation } from '../_components/HelpNavigation'
 import { HelpSearch } from '../_components/HelpSearch'
-import { REFERENCE_SUMMARIES, TOPICS } from '../_content'
+import { LOOK_IT_UP, REFERENCE_SUMMARIES, TOPICS } from '../_content'
 
 const HELP_TEXT_ID = 'help-text'
 
@@ -18,7 +18,7 @@ const NAVIGATION = [
     })),
   })),
   {
-    title: 'Look it up',
+    title: LOOK_IT_UP,
     links: REFERENCE_SUMMARIES.map(({ slug, title }) => ({
       href: `/help/reference/${slug}`,
       label: title,
@@ -38,7 +38,7 @@ export default function HelpPagesLayout({ children }: { children: ReactNode }) {
       {/* Many links stand before the text, so the first Tab offers a way past them. */}
       <a
         href={`#${HELP_TEXT_ID}`}
-        className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+        className="focus:not-sr-only! focus:fixed! focus:px-4! focus:py-2! sr-only z-50 rounded-md bg-primary text-sm font-medium text-primary-foreground focus:left-4 focus:top-4"
       >
         Skip to the text
       </a>

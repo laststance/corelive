@@ -16,23 +16,45 @@ const entry = (
 })
 
 const titlesFor = (query: string): string[] =>
-  findHelp(listSearchEntries(), query).flatMap(({ entries }) =>
+  findHelp(listSearchEntries(), query).groups.flatMap(({ entries }) =>
     entries.map(({ title }) => title),
   )
 
 // Value: protects=people who use their own words; fails_when=a common word for a setting, a menu item or a tool
 // finds nothing or something else first; no_claim=words that nobody here thought of.
 test.each([
-  ['always on top', 'Keep on top'],
+  ['always on top', 'How do I keep the window where I need it?'],
   ['recurring', 'How do I get the same lines every day?'],
-  ['backup', 'How do I make a copy of my writing?'],
+  ['backup', 'How do I make a copy of all my writing?'],
+  ['back up', 'How do I make a copy of all my writing?'],
   ['hotkey', 'How do I open CoreLive from any app?'],
   ['dock', 'How do I hide the CoreLive icon?'],
-  ['daily lines', 'Daily lines'],
+  ['daily lines', 'How do I get the same lines every day?'],
+  ['settings', 'Settings'],
+  ['undo', 'How do I bring a finished line back?'],
   ['⌘O', 'Open File…'],
+  ['cmd z', 'Undo'],
+  ['command enter', 'Why does ⌘ Enter only start a new line?'],
+  ['⌘k', '⌘K: Opens the search.'],
   ['set_editor_opacity', 'Change how solid the window is'],
   ['mcp', 'How do I connect an AI agent?'],
   ["can't chrome", 'Why can’t Chrome add the page?'],
+  ['Open a web page first.', 'Why can’t Chrome add the page?'],
+  ['how do I delete a category', 'How do I sort lines into categories?'],
+  ['how to delete a line', 'Can finished lines leave my note?'],
+  ['where are my notes', 'Where is my writing?'],
+  ['is my data private', 'Where is my writing?'],
+  ['lost my text', 'What does “Not saved” mean?'],
+  ['fonts', 'How do I change the colors and the text?'],
+  ['catagory', 'How do I sort lines into categories?'],
+  ['launch at startup', 'How do I hide the CoreLive icon?'],
+  ['uninstall', 'How do I remove CoreLive?'],
+  ['price', 'Does CoreLive cost anything?'],
+  ['windows', 'What do I need to run CoreLive?'],
+  ['iphone', 'What do I need to run CoreLive?'],
+  ['delete account', 'What happens when I sign out?'],
+  ['support', 'How do I report a problem?'],
+  ['language', 'What do I need to run CoreLive?'],
 ])('a person who types "%s" sees "%s" first', (query, title) => {
   // Act
   const titles = titlesFor(query)
@@ -62,7 +84,7 @@ test('a word inside another word is no result', () => {
   const found = findHelp(entries, 'on')
 
   // Assert
-  expect(found).toEqual([{ group: 'Settings', entries: [entries[1]] }])
+  expect(found.groups).toEqual([{ group: 'Settings', entries: [entries[1]] }])
 })
 
 test('a question stands above a setting with the same words, and a tool stands below', () => {
@@ -77,7 +99,7 @@ test('a question stands above a setting with the same words, and a tool stands b
   const found = findHelp(entries, 'sound')
 
   // Assert
-  expect(found.map(({ group }) => group)).toEqual([
+  expect(found.groups.map(({ group }) => group)).toEqual([
     'Questions',
     'Settings',
     'Tools for AI agents',
@@ -89,6 +111,24 @@ test('an empty search and a word that is nowhere give no results', () => {
   const entries = listSearchEntries()
 
   // Act / Assert
-  expect(findHelp(entries, '  ')).toEqual([])
-  expect(findHelp(entries, 'kanban')).toEqual([])
+  expect(findHelp(entries, '  ').groups).toEqual([])
+  expect(findHelp(entries, 'kanban').groups).toEqual([])
+})
+
+test('when no entry has every word, the closest ones come back and say so', () => {
+  // Arrange
+  const entries = [
+    entry('Export writing', 'Settings'),
+    entry('Preview', 'Settings'),
+  ]
+
+  // Act
+  const found = findHelp(entries, 'export calendar')
+
+  // Assert
+  expect(found).toEqual({
+    groups: [{ group: 'Settings', entries: [entries[0]] }],
+    isClose: true,
+    words: ['export', 'calendar'],
+  })
 })

@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
 import { join } from 'node:path'
 
+import ts from '@typescript/typescript6'
 import type { MenuItemConstructorOptions } from 'electron'
 
 /** The global that carries built menus out of the stand-in. */
@@ -44,17 +45,48 @@ function itemsOf(
   menu: string,
   template: MenuItemConstructorOptions[],
 ): MenuItem[] {
-  return template.flatMap(({ label, accelerator, submenu }) =>
-    label === undefined
-      ? []
-      : [
-          { menu, name: label, accelerator: String(accelerator ?? '') },
-          // A menu inside a menu has items of its own.
-          ...(Array.isArray(submenu) && submenu.length > 0
-            ? itemsOf(`${menu} > ${label}`, submenu)
-            : []),
-        ],
-  )
+  return template.flatMap(({ label, role, type, accelerator, submenu }) => {
+    if (type === 'separator') return []
+    // macOS shows a name of its own for a role, and only a label tells which one.
+    const name = label ?? `the item with the role ${role}, which has no label`
+    return [
+      { menu, name, accelerator: String(accelerator ?? '') },
+      // A menu inside a menu has items of its own.
+      ...(Array.isArray(submenu) && submenu.length > 0
+        ? itemsOf(`${menu} > ${name}`, submenu)
+        : []),
+    ]
+  })
+}
+
+/**
+ * Reads every label from the source of the two menu files.
+ *
+ * {@link readMenus} builds the menus in one state. This also finds an item that only another state has.
+ * @param electronDirectory - The folder with the code of the main process.
+ * @example readMenuLabels('/repo/apps/desktop/electron') // => ['New Task', 'Open File…', …]
+ */
+export function readMenuLabels(electronDirectory: string): string[] {
+  const labels: string[] = []
+  const textsIn = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) labels.push(node.text)
+    ts.forEachChild(node, textsIn)
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isPropertyAssignment(node) && node.name.getText() === 'label')
+      textsIn(node.initializer)
+    else ts.forEachChild(node, visit)
+  }
+  for (const file of MENU_FILES)
+    visit(
+      ts.createSourceFile(
+        file,
+        readFileSync(join(electronDirectory, file), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true,
+      ),
+    )
+  return [...new Set(labels)]
 }
 
 /**
@@ -68,7 +100,7 @@ export function findUnreadMenus(electronDirectory: string): string[] {
     .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file))
     .filter((file) => !MENU_FILES.includes(file))
     .filter((file) =>
-      /\bMenu\.buildFromTemplate\(|\bnew Menu\(/.test(
+      /\bbuildFromTemplate\b|\bnew (Menu|MenuItem)\(/.test(
         readFileSync(join(electronDirectory, file), 'utf8'),
       ),
     )
@@ -104,8 +136,10 @@ export async function readMenus(): Promise<{
 
   const menuBar = new MenuManager()
     .buildMenuTemplate()
-    .flatMap(({ label, submenu }) =>
-      itemsOf(label ?? '', Array.isArray(submenu) ? submenu : []),
+    .flatMap((menu) =>
+      menu.label !== undefined && Array.isArray(menu.submenu)
+        ? itemsOf(menu.label, menu.submenu)
+        : itemsOf('Menu bar', [menu]),
     )
 
   const iconMenu = new SystemTrayManager({} as never)

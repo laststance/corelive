@@ -6,81 +6,203 @@ interface SearchGroup {
   entries: SearchEntry[]
 }
 
+/** What {@link findHelp} found. */
+export interface SearchResult {
+  groups: SearchGroup[]
+  /** No entry has all of the words, so these only have some of them. */
+  isClose: boolean
+  /** The words that say something about the subject, to be marked in the results. */
+  words: string[]
+}
+
 /** More results would not be read; a longer word finds the right one faster. */
 const RESULTS_IN_GROUP = 6
 
 /** Which groups stand higher or lower than their words alone would put them. */
 const GROUP_WEIGHT: Readonly<Record<string, number>> = {
-  Questions: 2,
+  // They explain more than a row of a list.
+  Questions: 2.5,
+  // Most people look for a setting with the same words.
   'Tools for AI agents': 0.5,
 }
 
-/** Brings text into the form that is compared: small letters, and "cant" for "can't" and "can’t". */
+/** Words of a question that say nothing about its subject. They help to sort, and nothing has to have them. */
+const SMALL_WORDS = new Set(
+  'a an and are can cant do does for from get have how i if in is it its me my not of or the there this to use what when where which why will with you your'.split(
+    ' ',
+  ),
+)
+
+/** What people write for the signs on the keys of a Mac. */
+const KEY_NAMES: readonly [RegExp, string][] = [
+  [/\b(command|cmd)\b[\s+-]*/g, '⌘'],
+  [/\b(option|opt|alt)\b[\s+-]*/g, '⌥'],
+  [/\bshift\b[\s+-]*/g, '⇧'],
+  [/\b(control|ctrl)\b[\s+-]*/g, '⌃'],
+]
+
+/** Brings text into the form that is compared: small letters, "cant" for "can’t", and "⌘enter" for "⌘ Enter". */
 const comparable = (text: string): string =>
-  text.toLowerCase().replace(/['’]/g, '')
+  text
+    .toLowerCase()
+    .replace(/['’]/g, '')
+    .replace(/([⌘⌥⇧⌃])\s+/g, '$1')
 
-/** Splits what a person typed into words. @example wordsOf(' Always on top ') // => ['always', 'on', 'top'] */
-export function wordsOf(query: string): string[] {
-  return comparable(query).split(/\s+/).filter(Boolean)
-}
-
-/** Tells whether a text has a word that begins with what a person typed. */
-const hasWord = (text: string, word: string): boolean =>
-  comparable(text)
-    .split(/[^\p{L}\p{N}⌘⌥⇧⌃]+/u)
-    .some((part) => part.startsWith(word))
-
-/** How well one word fits an entry; 0 means that the entry does not have it. */
-function scoreOf(
-  word: string,
-  { title, detail, keys = '', words = '' }: SearchEntry,
-): number {
-  if (comparable(title) === word || comparable(keys) === word) return 100
-  if (comparable(title).startsWith(word)) return 60
-  if (hasWord(title, word)) return 40
-  if (hasWord(words, word) || comparable(` ${words}`).includes(` ${word}`))
-    return 15
-  return hasWord(detail, word) ? 5 : 0
-}
-
-/**
- * Finds the entries that have every word a person typed.
- *
- * Questions stand above the other groups when both fit, because they explain more. Agent tools
- * stand below, because most people look for a setting with the same words.
- * @param entries - Everything that can be found.
- * @param query - What the person typed.
- * @returns Groups with the best fit first. A word in a title counts more than one in a text.
- * @example findHelp(entries, 'daily') // => [{ group: 'Questions', entries: […] }, …]
+/** Splits a text into the words that are compared.
+ * @example wordsOf(' Always on top? ') // => ['always', 'on', 'top']
  */
-export function findHelp(
-  entries: readonly SearchEntry[],
-  query: string,
-): SearchGroup[] {
-  const words = wordsOf(query)
-  if (words.length === 0) return []
+export function wordsOf(text: string): string[] {
+  return comparable(text)
+    .split(/[^\p{L}\p{N}⌘⌥⇧⌃,/+_-]+/u)
+    .map((word) => word.replace(/^[,/+_-]+|(?<![⌘⌥⇧⌃])[,/+_-]+$/g, ''))
+    .filter(Boolean)
+}
+
+/** Tells whether two words are the same except for one letter: a wrong, a missing, an extra or two swapped ones. */
+function isAlmost(word: string, typed: string): boolean {
+  if (Math.abs(word.length - typed.length) > 1) return false
+  let start = 0
+  while (start < word.length && word[start] === typed[start]) start += 1
+  const left = word.slice(start)
+  const right = typed.slice(start)
+  return (
+    left.slice(1) === right.slice(1) ||
+    left.slice(1) === right ||
+    left === right.slice(1) ||
+    (left[0] === right[1] &&
+      left[1] === right[0] &&
+      left.slice(2) === right.slice(2))
+  )
+}
+
+/** Short words have too many neighbors for a guess. */
+const LETTERS_FOR_A_GUESS = 5
+
+/** How well a typed word fits one word of the help, from 0 to 1. */
+function fitOf(word: string, typed: string): number {
+  if (word === typed) return 1
+  if (word.startsWith(typed)) return 0.8
+  // "fonts" finds "font".
+  if (word.length > 2 && `${word}s` === typed) return 0.8
+  return typed.length >= LETTERS_FOR_A_GUESS && isAlmost(word, typed) ? 0.3 : 0
+}
+
+/** An entry with its words, split once and not for every letter that a person types. */
+interface Prepared {
+  entry: SearchEntry
+  title: string
+  keys: string
+  titleWords: string[]
+  otherWords: string[]
+  detailWords: string[]
+}
+
+const prepared = new WeakMap<SearchEntry, Prepared>()
+
+function prepare(entry: SearchEntry): Prepared {
+  const known = prepared.get(entry)
+  if (known) return known
+  const { title, detail, keys = '', words = '', more = '' } = entry
+  const made: Prepared = {
+    entry,
+    title: comparable(title),
+    keys: comparable(keys),
+    titleWords: wordsOf(title),
+    otherWords: wordsOf(words),
+    detailWords: wordsOf(`${detail} ${more}`),
+  }
+  prepared.set(entry, made)
+  return made
+}
+
+/** How well a typed word fits an entry; 0 means that the entry does not have it. */
+function scoreOf(typed: string, entry: Prepared): number {
+  if (entry.title === typed || entry.keys === typed) return 100
+  const best = (words: string[]): number =>
+    Math.max(0, ...words.map((word) => fitOf(word, typed)))
+  // The list of other words begins with the best one, so a later one counts a little less.
+  const other = Math.max(
+    0,
+    ...entry.otherWords.map(
+      (word, index) => fitOf(word, typed) * Math.max(45 - index / 2, 30),
+    ),
+  )
+  return Math.max(
+    best(entry.titleWords) * 50,
+    other,
+    best(entry.detailWords) * 5,
+  )
+}
+
+/** Finds entries for one spelling of what a person typed. */
+function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
+  const typed = wordsOf(query)
+  const subject = typed.filter((word) => !SMALL_WORDS.has(word))
+  // "how do I" alone is no subject, so every word counts then.
+  const needed = subject.length > 0 ? subject : typed
+  if (needed.length === 0) return { groups: [], isClose: false, words: [] }
   const whole = comparable(query.trim())
-  const found = entries
-    .map((entry) => {
-      const scores = words.map((word) => scoreOf(word, entry))
-      const isWhole =
-        words.length > 1 && comparable(entry.title).includes(whole)
-      return {
-        entry,
-        score: scores.includes(0)
-          ? 0
-          : scores.reduce((sum, score) => sum + score, isWhole ? 50 : 0) *
-            (GROUP_WEIGHT[entry.group] ?? 1),
-      }
-    })
-    .filter(({ score }) => score > 0)
+  const scored = entries.map((entry) => {
+    const ready = prepare(entry)
+    const scores = needed.map((word) => scoreOf(word, ready))
+    // Only these small words tell two questions apart, such as "where are my notes".
+    const small = typed.filter(
+      (word) =>
+        /^(my|when|where|why)$/.test(word) && ready.titleWords.includes(word),
+    ).length
+    const isWhole = typed.length > 1 && ready.title.includes(whole)
+    return {
+      entry,
+      found: scores.filter((score) => score > 0).length,
+      score:
+        (scores.reduce((sum, score) => sum + score, isWhole ? 50 : 0) +
+          small * 6) *
+        (GROUP_WEIGHT[entry.group] ?? 1),
+    }
+  })
+  const most = Math.max(...scored.map(({ found }) => found))
+  const results = scored
+    .filter(({ found }) => found > 0 && found === most)
     .sort((left, right) => right.score - left.score)
 
   const groups = new Map<string, SearchEntry[]>()
-  for (const { entry } of found) {
+  for (const { entry } of results) {
     const group = groups.get(entry.group) ?? []
     if (group.length < RESULTS_IN_GROUP) group.push(entry)
     groups.set(entry.group, group)
   }
-  return [...groups].map(([group, members]) => ({ group, entries: members }))
+  return {
+    groups: [...groups].map(([group, members]) => ({
+      group,
+      entries: members,
+    })),
+    isClose: results.length > 0 && most < needed.length,
+    words: needed,
+  }
+}
+
+/**
+ * Finds the entries for what a person typed: words, a whole question, or keys such as "cmd z".
+ *
+ * An entry needs every word that says something about the subject. When none has them all, the ones
+ * with the most words come back, and `isClose` says so.
+ * @param entries - Everything that can be found.
+ * @param query - What the person typed.
+ * @returns Groups with the best fit first. A word in a title counts more than one in a text.
+ * @example findHelp(entries, 'how do I delete a category').groups[0]?.group // => 'Questions'
+ */
+export function findHelp(
+  entries: readonly SearchEntry[],
+  query: string,
+): SearchResult {
+  const withSigns = KEY_NAMES.reduce(
+    (text, [name, sign]) => text.replace(name, sign),
+    query.toLowerCase(),
+  )
+  if (withSigns !== query.toLowerCase()) {
+    const byKey = findBy(entries, withSigns)
+    // "command" is also a word of its own.
+    if (byKey.groups.length > 0 && !byKey.isClose) return byKey
+  }
+  return findBy(entries, query)
 }

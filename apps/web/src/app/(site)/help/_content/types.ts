@@ -14,28 +14,47 @@
  * - `[text](/help/undo)` a link. The script checks that the page exists.
  */
 
+/** Something to paste, with a button that copies it. */
+interface Copyable {
+  /** For which program it is, when there are several. */
+  label?: string
+  text: string
+}
+
+/** One thing to do. */
+export type Step = string | { text: string; copy: readonly Copyable[] }
+
+/** One of several answers. The order does not matter, so it has a title and no number. */
+export interface Way {
+  /** When this one fits, with marks. */
+  title: string
+  text?: string
+  steps?: readonly Step[]
+}
+
 /** One article. It answers one question. */
 export interface Article {
   slug: string
-  /** A short name for lists of pages. */
+  /** What a person does, in a few words of the question. Lists of pages show it. */
   label: string
   /** The question, as a person would ask it. It is the title of the page. */
   question: string
   /** The answer in one sentence. */
   answer: string
-  /** What to do, in order. */
-  steps?: readonly string[]
-  /** What there is to choose or to look at, when the order does not matter. */
-  points?: readonly string[]
-  /** What else a person should know, after the steps. */
+  /** What a person has to know before the first step, such as what gets lost. */
+  before?: string
+  /** What the steps are for, when the answer alone was already enough for most people. */
+  stepsTitle?: string
+  /** What to do, in order. The numbers in the picture are the numbers of the steps. */
+  steps?: readonly Step[]
+  ways?: readonly Way[]
+  /** What else is good to know, after the steps. */
   notes?: readonly string[]
-  /** Something to copy, such as a command. */
-  code?: readonly { label: string; text: string }[]
   picture?: PictureName
   /** Slugs of articles, or `reference/…` with an optional `#anchor`. */
   related: readonly string[]
   /** Other words that people search for. */
-  words?: string
+  words: string
 }
 
 /** Articles that belong together. */
@@ -48,17 +67,26 @@ export interface Topic {
 export type PictureName =
   | 'attention'
   | 'categories'
+  | 'chrome'
+  | 'dashboard'
   | 'details'
+  | 'export'
+  | 'file'
   | 'finished-line'
   | 'first-line'
+  | 'live-editor'
   | 'notes'
   | 'recovery'
   | 'settings-account'
   | 'settings-appearance'
   | 'settings-application'
+  | 'settings-clear'
   | 'settings-daily-lines'
   | 'settings-shortcuts'
+  | 'settings-sign-out'
+  | 'settings-sound'
   | 'settings-updates'
+  | 'settings-window'
 
 /** One name on a screen, and what it does. */
 export interface ReferenceEntry {
@@ -69,8 +97,12 @@ export interface ReferenceEntry {
   covers?: readonly string[]
   /** Other names that the same control has in other states. */
   also?: readonly string[]
+  /** The number of this part in the picture of the page. */
+  mark?: number
   /** What a person can choose. */
   choices?: readonly string[]
+  /** `choices` only has the words that ask for a choice, so the page does not show them. */
+  isOnlyPrompt?: true
   /** The value on a new Mac. */
   starts?: string
   /** Keys as a Mac writes them, for example `⇧⌘S`. */
@@ -94,6 +126,7 @@ export interface ReferencePage {
   title: string
   /** What the page lists, in one sentence. */
   text: string
+  picture?: PictureName
   /** How to call one entry of the page, for the count at the top. */
   unit: readonly [one: string, many: string]
   groups: readonly ReferenceGroup[]
@@ -110,6 +143,8 @@ export interface AgentTool {
   ask: string
   /** The tool changes nothing. The script compares it with the code. */
   onlyReads?: true
+  /** What cannot be taken back. */
+  careful?: string
 }
 
 export interface AgentToolGroup {

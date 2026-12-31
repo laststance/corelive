@@ -36,6 +36,7 @@ export const DASHBOARD: ReferencePage = {
           name: 'Your name',
           covers: ['Account'],
           text: 'Opens the menu.',
+          fromData: ['AppSidebar.tsx: user?.firstName'],
         },
         {
           name: 'Change theme',
@@ -55,6 +56,12 @@ export const DASHBOARD: ReferencePage = {
       title: 'The list on the left',
       entries: [
         {
+          name: 'The button beside the title',
+          covers: ['Toggle Sidebar'],
+          text: 'Hides the list, or shows it again. [[⌘B]] does the same.',
+          words: 'sidebar',
+        },
+        {
           name: 'Skip to content',
           text: 'Appears when you press [[tab]] once. It jumps past the list.',
         },
@@ -72,7 +79,7 @@ export const DASHBOARD: ReferencePage = {
           name: 'A category in the list',
           covers: [],
           text: 'Shows the finished lines of that category, with those of the categories inside it.',
-          fromData: ['category.name'],
+          fromData: ['Category.tsx: category.name'],
         },
         {
           name: '+',
@@ -97,7 +104,8 @@ export const DASHBOARD: ReferencePage = {
           name: 'Parent category',
           text: 'Puts the category inside another one. There are two levels.',
           choices: ['None — main category'],
-          fromData: ['category.name'],
+          isOnlyPrompt: true,
+          fromData: ['CategoryManageDialog.tsx: category.name'],
         },
         {
           name: 'Category color',
@@ -114,11 +122,13 @@ export const DASHBOARD: ReferencePage = {
           text: 'Makes the category.',
         },
         {
-          name: 'Add subcategory to',
+          name: '+ beside a category',
+          covers: ['Add subcategory to'],
           text: 'Makes a category inside this one.',
         },
         {
-          name: 'Rename',
+          name: 'The pencil',
+          covers: ['Rename'],
           text: 'Changes the name, the color and the place of a category. General only gets another color.',
           also: ['Recolor'],
         },
@@ -128,13 +138,16 @@ export const DASHBOARD: ReferencePage = {
           text: 'Saves the name and the color.',
         },
         {
-          name: 'Delete',
+          name: 'The bin',
+          covers: ['Delete'],
           text: 'Deletes a category. First you choose where its finished lines go.',
         },
         {
           name: 'Move entries to',
           text: 'The category that gets the finished lines.',
-          fromData: ['getCategoryPath(candidate, categories)'],
+          fromData: [
+            'CategoryManageDialog.tsx: getCategoryPath(candidate, categories)',
+          ],
         },
       ],
     },
@@ -146,38 +159,63 @@ export const DASHBOARD: ReferencePage = {
           text: 'Shows how many lines you finished this year, on how many days, and your largest categories. The button is there in December.',
         },
         {
-          name: 'Activity period',
+          name: 'A day of the heatmap',
+          covers: [],
+          text: 'Opens the day with its finished lines. Point at it to see how many there are.',
+          fromData: [
+            'ContributionGraph.tsx: CALENDAR_DAY_FORMATS[style].format(new Date(`${isoDate}T00:00:00Z`))',
+          ],
+        },
+        {
+          name: '7 days, 30 days',
+          covers: ['Activity period'],
           text: 'How many days the chart below your year shows.',
           choices: ['7 days', '30 days'],
           starts: '7 days',
+        },
+        {
+          name: 'A bar of the chart',
+          covers: [],
+          text: 'Opens that day.',
+          fromData: ['DailyCompletionsChart.tsx: Bar'],
         },
         {
           name: 'Rest day',
           text: 'A day without a finished line in the chart. Click it to open the day.',
         },
         {
-          name: 'Day to view',
+          name: 'The list of days',
+          covers: ['Day to view'],
           text: 'Chooses a day of the chart without the mouse.',
-          fromData: ['formatCalendarDay(date)'],
+          fromData: [
+            'ActivityDaySelector.tsx: CALENDAR_DAY_FORMATS[style].format(new Date(`${isoDate}T00:00:00Z`))',
+          ],
         },
         { name: 'View day', text: 'Opens the chosen day.' },
         {
           name: 'A category with its number',
           covers: [],
           text: 'Shows how the number is made up from the categories inside it.',
-          fromData: ['category.name'],
+          fromData: ['CategoryTotalChip.tsx: category.name'],
         },
         {
-          name: 'Save as image',
+          name: 'The picture button',
+          covers: ['Save as image'],
           text: 'Saves the open day as a picture.',
         },
         {
-          name: 'Previous day',
+          name: 'The arrow to the left',
+          covers: ['Previous day'],
           text: 'Opens the day before. [[K]] does the same.',
         },
-        { name: 'Next day', text: 'Opens the day after. [[J]] does the same.' },
         {
-          name: 'Dismiss the Sunday recap until next week',
+          name: 'The arrow to the right',
+          covers: ['Next day'],
+          text: 'Opens the day after. [[J]] does the same.',
+        },
+        {
+          name: '✕ on the Sunday recap',
+          covers: ['Dismiss the Sunday recap until next week'],
           text: 'Closes the short summary that appears on Sundays.',
         },
       ],
@@ -186,12 +224,14 @@ export const DASHBOARD: ReferencePage = {
       title: 'Completion journal',
       entries: [
         {
-          name: 'Search completed tasks',
+          name: 'The search field',
+          covers: ['Search completed tasks'],
           text: 'Finds finished lines by a word in them.',
         },
         { name: 'Search', text: 'Starts the search.' },
         {
-          name: 'Filter wins by completion period',
+          name: 'All, This week, This month',
+          covers: ['Filter wins by completion period'],
           text: 'Shows only the finished lines of a period.',
           choices: ['All', 'This week', 'This month'],
           starts: 'All',
@@ -203,16 +243,28 @@ export const DASHBOARD: ReferencePage = {
           also: ['This year', 'Last 30 days', 'Custom range'],
         },
         {
-          name: 'Back to period choices',
+          name: 'The arrow in the calendar',
+          covers: ['Back to period choices'],
           text: 'Leaves the calendar of a custom range.',
+        },
+        {
+          name: 'The calendar',
+          covers: [],
+          text: 'Click the first day, and then the last one. The arrows at its top go to another month.',
+          fromData: ['CompletedDateRangePicker.tsx: Calendar'],
+          words: 'previous next month custom range',
         },
         { name: 'Apply range', text: 'Uses the two days you chose.' },
         {
-          name: 'Filter wins by category',
+          name: 'All categories',
+          covers: ['Filter wins by category'],
           text: 'Shows only the finished lines of a category.',
           choices: ['All categories'],
+          isOnlyPrompt: true,
           starts: 'All categories',
-          fromData: ['hierarchy.paths.get(category.id) ?? category.name'],
+          fromData: [
+            'CompletedTodosFilters.tsx: hierarchy.paths.get(category.id)',
+          ],
         },
         {
           name: 'Include subcategories',
@@ -234,7 +286,7 @@ export const DASHBOARD: ReferencePage = {
           name: 'A skill',
           covers: [],
           text: 'Opens its tasks. A skill gets warmer when it has more of them.',
-          fromData: ['node.name'],
+          fromData: ['SkillNodeCircle.tsx: n.name'],
         },
         { name: 'Add skill', text: 'Makes a new skill.' },
         { name: 'Remove', text: 'Removes a skill that has no tasks.' },
@@ -248,19 +300,20 @@ export const DASHBOARD: ReferencePage = {
           also: ['unassigned task'],
         },
         {
-          name: 'Search unassigned tasks',
+          name: 'The search field in the list',
+          covers: ['Search unassigned tasks'],
           text: 'Finds a task in that list.',
         },
         {
           name: 'Assign to',
           text: 'The skill for the tasks you marked.',
-          fromData: ['name'],
+          fromData: ['UnassignedTasksPanel.tsx: name'],
         },
         {
           name: 'A task in the list',
           covers: ['Drag onto a skill'],
           text: 'Mark it, or drag it onto a skill.',
-          fromData: ['task.text'],
+          fromData: ['UnassignedTaskRow.tsx: todoTextById.get(id)'],
         },
         {
           name: 'Assign tasks',
@@ -268,7 +321,8 @@ export const DASHBOARD: ReferencePage = {
           also: ['Assign', 'Assign task'],
         },
         {
-          name: 'Close unassigned tasks',
+          name: '✕ on the list',
+          covers: ['Close unassigned tasks'],
           text: 'Closes the list.',
         },
       ],
@@ -292,6 +346,14 @@ export const DASHBOARD: ReferencePage = {
             'Retry loading more',
           ],
           text: 'Loads again what could not be loaded.',
+        },
+        {
+          name: 'Try again',
+          text: 'Appears when a page could not be shown. It draws the page again.',
+        },
+        {
+          name: 'Start page',
+          text: 'Leaves a page that could not be shown.',
         },
       ],
     },

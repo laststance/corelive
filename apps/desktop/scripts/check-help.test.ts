@@ -170,6 +170,55 @@ test.each([
     problems: ['dashboard: the help does not have “Invite a friend”.'],
   },
   {
+    title: 'a menu item that only one state shows',
+    file: 'apps/desktop/electron/SystemTrayManager.ts',
+    from: "        {\n          label: 'Settings',",
+    to: "        ...(this.isQuitting ? [{ label: 'Quitting' }] : []),\n        {\n          label: 'Settings',",
+    problems: [
+      'menus: the help does not have “Quitting”, which stands in the source of a menu.',
+    ],
+  },
+  {
+    title: 'a menu item that only has a role',
+    file: 'apps/desktop/electron/MenuManager.ts',
+    from: "{ label: 'Paste', accelerator",
+    to: "{ role: 'pasteAndMatchStyle' },\n        { label: 'Paste', accelerator",
+    problems: [
+      'menus: the help does not have Edit > the item with the role pasteAndMatchStyle, which has no label.',
+    ],
+  },
+  {
+    title: 'another button in a question of macOS',
+    file: 'apps/desktop/electron/offline/NoteFiles.ts',
+    from: "buttons: ['Load the File', 'Keep My Text']",
+    to: "buttons: ['Load the File', 'Compare', 'Keep My Text']",
+    problems: ['No text of the help says “Compare”'],
+  },
+  {
+    title: 'another button of the Chrome extension',
+    file: 'apps/desktop/chrome-extension/popup.html',
+    from: '<button id="submit"',
+    to: '<button>Add as note</button><button id="submit"',
+    problems: ['No text of the help says “Add as note”'],
+  },
+  {
+    title: 'another key in the Dashboard',
+    file: 'apps/web/src/hooks/useKeyboardNav.ts',
+    from: "event.key === 'j'",
+    to: "event.key === 'x'",
+    problems: [
+      'keys: the help does not have X, which a window listens for.',
+      'keys: no window listens for J any more.',
+    ],
+  },
+  {
+    title: 'a control that no window seems to draw',
+    file: 'apps/desktop/renderer/settings/TodayEmberSetting.tsx',
+    from: 'export function TodayEmberSetting',
+    to: 'export const forgotten = { row: () => <button>Lost</button> }\n\nexport function TodayEmberSetting',
+    problems: ['This control belongs to no window that this script reads.'],
+  },
+  {
     title: 'a new agent tool',
     file: 'apps/desktop/electron/mcp/tools.ts',
     from: '  append_unfinished_task: tool(',
@@ -295,6 +344,34 @@ test('help that calls a tool harmless when it changes something fails the check'
   ])
 })
 
+// Value: protects=buttons whose name ends with three dots; fails_when=such a button counts as one that is only at work;
+// no_claim=nothing beyond protects.
+test('a button at work needs no entry, and a button that asks for more does', () => {
+  // Arrange
+  const page: ReferencePage = {
+    slug: 'window',
+    title: 'Window',
+    text: '',
+    unit: ['button', 'buttons'],
+    groups: [{ title: 'All', entries: [{ name: 'Save', text: '' }] }],
+  }
+
+  // Act
+  const problems = compareWindow(page, [
+    {
+      kind: 'action',
+      names: ['Save', 'Saving…', 'Save as…'],
+      unread: null,
+      at: 'Window.tsx:1',
+    },
+  ])
+
+  // Assert
+  expect(problems.map(({ text }) => text)).toEqual([
+    'window: the help does not have “Save as…”.',
+  ])
+})
+
 test.each([
   ['Shift+CmdOrCtrl+S', '⇧⌘S'],
   ['Ctrl+Command+F', '⌃⌘F'],
@@ -302,6 +379,7 @@ test.each([
   ['CmdOrCtrl+-', '⌘-'],
   ['', ''],
 ])('the key %s is written as a Mac shows it', (accelerator, keys) => {
+  // Act / Assert
   expect(macKeys(accelerator)).toBe(keys)
 })
 
@@ -363,6 +441,115 @@ test('reads a name that another component gives, from every place that uses it',
   expect(namesIn(controls)).toEqual([['First', 'Last']])
 })
 
+// Value: protects=controls that the code draws in a roundabout way; fails_when=one of these forms hides a button;
+// no_claim=forms that nobody listed here. A control that no window reaches fails the command anyway.
+test.each([
+  {
+    title: 'a function that makes tags',
+    source:
+      'const row = () => <button>Hidden</button>\nexport function Window() { return <>{row()}</> }',
+  },
+  {
+    title: 'a constant with tags',
+    source:
+      'const row = <button>Hidden</button>\nexport function Window() { return <>{row}</> }',
+  },
+  {
+    title: 'a component inside memo',
+    source:
+      'function Inner() { return <button>Hidden</button> }\nconst Row = memo(Inner)\nexport function Window() { return <Row /> }',
+  },
+  {
+    title: 'a class',
+    source:
+      'class Row extends Component { render() { return <button>Hidden</button> } }\nexport function Window() { return <Row /> }',
+  },
+  {
+    title: 'another name for a component',
+    source:
+      'function Inner({ label }) { return <button>{label}</button> }\nconst Row = Inner\nexport function Window() { return <Row label="Hidden" /> }',
+  },
+  {
+    title: 'a list of properties',
+    source:
+      "function Row({ label }) { return <button>{label}</button> }\nconst ROW = { label: 'Hidden' }\nexport function Window() { return <Row {...ROW} /> }",
+  },
+  {
+    title: 'a value that a property has when nobody gives one',
+    source:
+      "function Row({ label = 'Hidden' }) { return <button>{label}</button> }\nexport function Window() { return <Row /> }",
+  },
+  {
+    title: 'an element with the role of a button',
+    source:
+      'export function Window() { return <div role="button" onPointerDown={() => {}}>Hidden</div> }',
+  },
+  {
+    title: 'an element that reacts to a click',
+    source:
+      'export function Window() { return <li onClick={() => {}}>Hidden</li> }',
+  },
+  {
+    title: 'texts that are put together',
+    source:
+      "export function Window() { return <button>{'Hid' + 'den'}</button> }",
+  },
+  {
+    title: 'a name only for screen readers',
+    source:
+      'export function Window() { return <button><i /><span className="sr-only">Hidden</span></button> }',
+  },
+])('finds a button in $title', async ({ source }) => {
+  // Act
+  const controls = await readControls(source)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([['Hidden']])
+})
+
+test('a readable name does not hide another one that cannot be read', async () => {
+  // Act
+  const controls = await readControls(`
+    function Row({ label }) { return <button>{label}</button> }
+    export function Window({ names }) {
+      return <><Row label="First" /><Row label={names.get('second')} /></>
+    }
+  `)
+
+  // Assert
+  expect(controls).toEqual([
+    {
+      kind: 'action',
+      names: ['First'],
+      unread: "Window.tsx: names.get('second')",
+      at: 'Window.tsx:2',
+    },
+  ])
+})
+
+test('the title of a setting names one field, and a second field beside it keeps its own name', async () => {
+  // Act
+  const controls = await readControls(`
+    export function Window() {
+      return <div><h3 className="settings-label">Daily lines</h3><textarea /><input type="time" aria-label="Time of day" /></div>
+    }
+  `)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([['Daily lines'], ['Time of day']])
+})
+
+test('the same function can stand twice in one text', async () => {
+  // Act
+  const controls = await readControls(`
+    const label = () => 'Save'
+    export function Window() { return <button>{\`\${label()} and \${label()}\`}</button> }
+  `)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([['Save and Save']])
+})
+
 test('reads the choices of a list from the constant behind it', async () => {
   // Act
   const controls = await readControls(`
@@ -407,7 +594,7 @@ test('a name that only exists while the app runs needs an entry that says so', a
               name: 'A category',
               covers: [],
               text: '',
-              fromData: ['category.name'],
+              fromData: ['Window.tsx: category.name'],
             },
           ],
         },
@@ -417,7 +604,10 @@ test('a name that only exists while the app runs needs an entry that says so', a
   )
 
   // Assert
-  expect(controls[0]).toMatchObject({ names: [], unread: 'category.name' })
+  expect(controls[0]).toMatchObject({
+    names: [],
+    unread: 'Window.tsx: category.name',
+  })
   expect(without).toHaveLength(1)
   expect(without[0]!.at).toBe('Window.tsx:1')
   expect(answered).toEqual([])
@@ -460,6 +650,7 @@ test('an article without a question, without a related page or with a dead one f
         question: 'Undo a line',
         answer: '',
         related: [],
+        words: '',
       },
       {
         slug: 'redo',
@@ -467,6 +658,7 @@ test('an article without a question, without a related page or with a dead one f
         question: 'How do I redo?',
         answer: '',
         related: ['gone'],
+        words: '',
       },
     ],
     new Set(['/help/undo', '/help/redo']),

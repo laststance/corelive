@@ -10,41 +10,55 @@ import type { ReferencePage } from '../types'
 export const LIVE_EDITOR: ReferencePage = {
   slug: 'live-editor',
   title: 'LiveEditor',
+  picture: 'live-editor',
   text: 'LiveEditor is the window you write in. Some of these buttons appear only when they are needed.',
   unit: ['button or field', 'buttons and fields'],
   groups: [
     {
       title: 'Around your writing',
+      text: 'The numbers are those in the picture.',
       entries: [
         {
-          name: 'The note',
-          covers: ['Write one thing'],
-          text: 'The place for your writing. [[⌘ Enter]] finishes the line you are in.',
-        },
-        {
           name: 'Details',
+          mark: 1,
           text: 'Opens the list of your finished lines. The name changes when something needs you: **Attention** for a decision or a sign-in, **Not saved** when your writing could not be saved.',
           also: ['Attention', 'Not saved', 'Saving'],
         },
         {
           name: 'The arrow beside Details',
+          mark: 2,
           covers: ['Undo last completion'],
           text: `Puts the line you just finished back. The arrow stays for ${DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000} seconds, and Settings can change that.`,
         },
         {
           name: 'Follow Spaces',
+          mark: 3,
           text: 'Shows LiveEditor on every desktop of your Mac.',
           starts: 'Off',
         },
         {
+          name: '✕',
+          mark: 4,
+          covers: ['Close LiveEditor'],
+          text: 'Hides LiveEditor. Your writing is saved first, and CoreLive keeps running.',
+        },
+        {
+          name: 'The name of the category',
+          mark: 5,
+          covers: ['Writing category'],
+          text: 'Opens the menu.',
+        },
+        {
           name: 'Opacity',
+          mark: 6,
           text: `How solid the window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%.`,
           starts: '95%',
         },
         {
-          name: '✕',
-          covers: ['Close LiveEditor'],
-          text: 'Hides LiveEditor. Your writing is saved first, and CoreLive keeps running.',
+          name: 'The note',
+          mark: 7,
+          covers: ['Write one thing'],
+          text: 'The place for your writing. [[⌘ Enter]] finishes the line you are in.',
         },
         {
           name: 'Keep line',
@@ -57,11 +71,6 @@ export const LIVE_EDITOR: ReferencePage = {
       text: 'It opens from the name of the category above your writing.',
       entries: [
         {
-          name: 'The name of the category',
-          covers: ['Writing category'],
-          text: 'Opens the menu.',
-        },
-        {
           name: 'Search categories',
           text: 'Finds a category by its name. The arrow keys and [[Enter]] choose one.',
         },
@@ -70,14 +79,13 @@ export const LIVE_EDITOR: ReferencePage = {
           text: 'Shows the note of that category.',
           covers: [],
           fromData: [
-            'state.query.trim() || category.id === activeCategoryId ? hierarchy.paths.get(category.id) : category.name',
+            'SharedCategoryPicker.tsx: hierarchy.paths.get(category.id)',
           ],
         },
         { name: 'Create category…', text: 'Opens an empty form.' },
         {
           name: 'Manage categories…',
           text: 'Lists all categories. Click one to change or delete it.',
-          fromData: ['hierarchy.paths.get(category.id) ?? category.name'],
         },
         { name: 'Back', text: 'Goes back to the menu.' },
       ],
@@ -99,8 +107,9 @@ export const LIVE_EDITOR: ReferencePage = {
           name: 'Inside',
           text: 'Puts the category inside another one. There are two levels.',
           choices: ['Top level'],
+          isOnlyPrompt: true,
           starts: 'Top level',
-          fromData: ['category.name'],
+          fromData: ['CategoryManagementPanel.tsx: category.name'],
         },
         {
           name: 'For notes',
@@ -113,7 +122,8 @@ export const LIVE_EDITOR: ReferencePage = {
           name: 'Move its writing to, then delete',
           text: 'The category that gets the writing and the finished lines of the one you delete.',
           choices: ['Choose a category'],
-          fromData: ['paths.get(category.id)'],
+          isOnlyPrompt: true,
+          fromData: ['CategoryManagementPanel.tsx: paths.get(category.id)'],
         },
         {
           name: 'Delete category',
@@ -189,7 +199,8 @@ export const LIVE_EDITOR: ReferencePage = {
           name: 'Destination category',
           text: 'The category that gets the line or the writing.',
           choices: ['Choose a category'],
-          fromData: ['categoryName(category.id)'],
+          isOnlyPrompt: true,
+          fromData: ['NativeDetails.tsx: categoryName(category.id)'],
         },
         { name: 'Correct time', text: 'Opens a field for the right time.' },
         {

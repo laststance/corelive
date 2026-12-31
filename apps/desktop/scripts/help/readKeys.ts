@@ -1,0 +1,101 @@
+/**
+ * Finds the keys that the windows listen for, from their source.
+ *
+ * Menus and shortcuts have their own readers. This one finds comparisons such as `event.key === 'k'`.
+ * With ⌘ or not is read from the same condition, such as `event.key === 'b' && event.metaKey`.
+ *
+ * @module readKeys
+ */
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import ts from '@typescript/typescript6'
+
+/** Files that handle keys for the whole window or page. */
+const FOLDERS = [
+  'apps/desktop/renderer',
+  'apps/web/src/app/(main)',
+  'apps/web/src/components',
+  'apps/web/src/hooks',
+  'packages/live-editor/src',
+]
+
+/** `KeyJ` and `j` are the same key. */
+const nameOfKey = (value: string): string =>
+  value
+    .replace(/^Key(?=[A-Z]$)/, '')
+    .replace(/^[a-z]$/, (key) => key.toUpperCase())
+
+/** Tells whether an expression reads the key of a keyboard event. */
+const isKeyOf = (node: ts.Expression): boolean =>
+  /(^|\.)(key|code)(\.toLowerCase\(\))?$/.test(node.getText())
+
+/** Tells whether the condition around a comparison also asks for ⌘. */
+function needsCommand(comparison: ts.Node): boolean {
+  let condition = comparison
+  while (
+    ts.isBinaryExpression(condition.parent) ||
+    ts.isParenthesizedExpression(condition.parent)
+  )
+    condition = condition.parent
+  return /\bmetaKey\b/.test(condition.getText())
+}
+
+/**
+ * Lists the keys that the code compares with, and the files that do it.
+ * @param repository - The root folder.
+ * @returns For each key, as `K` or `⌘Enter`, the files relative to the repository.
+ * @example readKeys('/repo').get('K') // => ['apps/web/src/hooks/useKeyboardNav.ts']
+ */
+export function readKeys(repository: string): Map<string, string[]> {
+  const keys = new Map<string, string[]>()
+  for (const folder of FOLDERS)
+    for (const path of readdirSync(join(repository, folder), {
+      recursive: true,
+      encoding: 'utf8',
+    })) {
+      if (!/\.tsx?$/.test(path) || /\.test\.|__tests__/.test(path)) continue
+      const source = ts.createSourceFile(
+        path,
+        readFileSync(join(repository, folder, path), 'utf8'),
+        ts.ScriptTarget.Latest,
+        true,
+      )
+      const constants = new Map<string, string>()
+      const add = (node: ts.Node, comparison?: ts.Node): void => {
+        const value = ts.isStringLiteralLike(node)
+          ? node.text
+          : constants.get(node.getText())
+        if (value === undefined) return
+        const key = nameOfKey(value)
+        // Errors have a `code` and the browser's storage has a `key`. Those are no keys of a keyboard.
+        if (!/^([A-Z]([a-z]\w*)?| )$/.test(key)) return
+        const pressed = comparison && needsCommand(comparison) ? `⌘${key}` : key
+        const files = keys.get(pressed) ?? []
+        const file = join(folder, path)
+        if (!files.includes(file)) keys.set(pressed, [...files, file])
+      }
+      const visit = (node: ts.Node): void => {
+        if (
+          ts.isVariableDeclaration(node) &&
+          node.initializer &&
+          ts.isStringLiteralLike(node.initializer)
+        )
+          constants.set(node.name.getText(), node.initializer.text)
+        if (ts.isBinaryExpression(node) && isKeyOf(node.left))
+          add(node.right, node)
+        // A table such as `{ ArrowUp: -1 }`, which the code looks the key up in.
+        if (
+          ts.isPropertyAssignment(node) &&
+          /^Arrow[A-Z]/.test(node.name.getText())
+        )
+          add(ts.factory.createStringLiteral(node.name.getText()))
+        if (ts.isSwitchStatement(node) && isKeyOf(node.expression))
+          for (const clause of node.caseBlock.clauses)
+            if (ts.isCaseClause(clause)) add(clause.expression)
+        ts.forEachChild(node, visit)
+      }
+      visit(source)
+    }
+  return keys
+}

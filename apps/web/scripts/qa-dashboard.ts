@@ -19,7 +19,7 @@ Usage: pnpm qa:dashboard [--help]
 
 Views (select with ?view=<name> on the printed URL):
   home        Dashboard and category sidebar against an in-page fake oRPC router (default)
-              Add &activity=empty for an empty account or &activity=retry for one failed heatmap request.
+              Add &activity=empty for an empty account, &activity=year for a full year, or &activity=retry for one failed heatmap request.
   appearance  The Dashboard Appearance settings (/settings) with a synthetic account shared across browser sessions
 
 Stdout: one JSON line {"url","pid","views"} once the server listens. Diagnostics go to stderr.

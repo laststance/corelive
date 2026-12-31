@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Fragment } from 'react'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import { parseInline } from '../_content/parseInline'
@@ -33,9 +34,9 @@ export function InlineText({ text }: { text: string }) {
         return (
           <code
             key={key}
-            className="wrap-anywhere rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.875em] text-foreground"
+            className="break-words rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.875em] text-foreground"
           >
-            {piece.text}
+            <BreakablePath path={piece.text} />
           </code>
         )
       case 'link':
@@ -53,4 +54,17 @@ export function InlineText({ text }: { text: string }) {
         return piece.text
     }
   })
+}
+
+/** A path that can go on in the next line after a slash, but not after its first one. Copied, it is still the same path.
+ * @example <BreakablePath path="~/Library/Application Support/CoreLive/" />
+ */
+export function BreakablePath({ path }: { path: string }) {
+  return path.split(/(?<=[\w.~]\/)/).map((part, index) => (
+    // The parts of one path never move, so the place is a safe key.
+    <Fragment key={index}>
+      {part}
+      <wbr />
+    </Fragment>
+  ))
 }

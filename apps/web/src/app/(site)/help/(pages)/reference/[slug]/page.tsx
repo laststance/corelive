@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
+import { HelpPicture } from '../../../_components/HelpPicture'
 import { InlineText } from '../../../_components/InlineText'
 import { Keys } from '../../../_components/Keys'
 import {
@@ -9,14 +10,18 @@ import {
   ReferenceRows,
   RowNote,
 } from '../../../_components/ReferenceFrame'
+import { StepNumber } from '../../../_components/Steps'
 import { REFERENCE_SUMMARIES } from '../../../_content'
-import { anchorFor } from '../../../_content/anchors'
+import { anchorOf } from '../../../_content/anchors'
 import { plainText } from '../../../_content/parseInline'
 import { REFERENCE_PAGES } from '../../../_content/reference'
 
 interface ReferencePageProps {
   params: Promise<{ slug: string }>
 }
+
+/** An address without a page gets the page of `not-found.tsx`, which needs no script. */
+export const dynamicParams = false
 
 /** Every reference page is made once, with the website. */
 export function generateStaticParams(): { slug: string }[] {
@@ -50,6 +55,13 @@ export default async function ReferencePage({ params }: ReferencePageProps) {
       title={page.title}
       text={page.text}
       count={summary.count}
+      intro={
+        page.picture && (
+          <div className="mt-8">
+            <HelpPicture name={page.picture} />
+          </div>
+        )
+      }
       sections={page.groups.map(({ title, entries }) => ({
         title,
         count: entries.length,
@@ -57,31 +69,39 @@ export default async function ReferencePage({ params }: ReferencePageProps) {
     >
       {page.groups.map(({ title, text, entries }) => (
         <ReferenceRows key={title} title={title} text={text}>
-          {entries.map(
-            ({ name, text: explanation, keys, choices, starts, also }) => (
-              <ReferenceRow
-                key={name}
-                id={anchorFor(title, name)}
-                name={
-                  <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                    {name}
-                    {keys && <Keys>{keys}</Keys>}
-                  </span>
-                }
-              >
-                <p>
-                  <InlineText text={explanation} />
-                </p>
-                {choices && (
-                  <RowNote term="Choices">{choices.join(', ')}</RowNote>
-                )}
-                {starts && <RowNote term="At first">{starts}</RowNote>}
-                {also && (
-                  <RowNote term="It can also say">{also.join(', ')}</RowNote>
-                )}
-              </ReferenceRow>
-            ),
-          )}
+          {entries.map((entry) => (
+            <ReferenceRow
+              key={entry.name}
+              id={anchorOf(title, entry)}
+              find={[entry.words, ...(entry.covers ?? [])].join(' ')}
+              name={
+                <span className="flex items-start gap-x-3">
+                  {entry.mark && <StepNumber>{entry.mark}</StepNumber>}
+                  <span>{entry.name}</span>
+                  {entry.keys && (
+                    <span className="ml-auto">
+                      <Keys>{entry.keys}</Keys>
+                    </span>
+                  )}
+                </span>
+              }
+            >
+              <p>
+                <InlineText text={entry.text} />
+              </p>
+              {entry.choices && !entry.isOnlyPrompt && (
+                <RowNote term="Choices">{entry.choices.join(', ')}</RowNote>
+              )}
+              {entry.starts && (
+                <RowNote term="At first">{entry.starts}</RowNote>
+              )}
+              {entry.also && (
+                <RowNote term="It can also say">
+                  {entry.also.join(', ')}
+                </RowNote>
+              )}
+            </ReferenceRow>
+          ))}
         </ReferenceRows>
       ))}
     </ReferenceFrame>

@@ -32,7 +32,8 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'edit_draft',
         title: 'Change a note',
-        text: 'Saves a new version of a note. CoreLive keeps no copy of the old one. When you typed something meanwhile, the agent has to read the note again first.',
+        text: 'Saves a new version of a note. When you typed something meanwhile, the agent has to read the note again first.',
+        careful: 'CoreLive keeps no copy of the old text.',
         ask: 'Sort the lines in my note by topic.',
       },
     ],
@@ -148,6 +149,8 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'delete_category',
         title: 'Delete a category',
         text: 'Moves its writing and its finished lines to a category you choose, and then deletes it.',
+        careful:
+          'You cannot get the category back. Its writing and its finished lines move first.',
         ask: 'Delete Old project and move everything to Work.',
       },
       {
@@ -475,6 +478,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'recover_workspace',
         title: 'Open CoreLive with that copy',
         text: 'Uses the copy for all categories. The original files stay on your Mac.',
+        careful: 'What you wrote after the copy may be missing.',
         ask: 'Use the recovery copy.',
       },
       {
@@ -661,6 +665,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'restart_to_update',
         title: 'Restart with the new version',
         text: 'Saves your writing, and then restarts.',
+        careful: 'CoreLive closes for a moment.',
         ask: 'Restart CoreLive and install the update.',
       },
       {
@@ -697,6 +702,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'quit_corelive',
         title: 'Quit CoreLive',
         text: 'Saves your writing first.',
+        careful: 'CoreLive closes.',
         ask: 'Quit CoreLive.',
       },
     ],

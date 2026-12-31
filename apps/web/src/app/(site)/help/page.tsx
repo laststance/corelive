@@ -10,7 +10,8 @@ import { CORELIVE_SENTENCE } from '../sentence'
 import { HelpPicture } from './_components/HelpPicture'
 import { HelpSearch } from './_components/HelpSearch'
 import { InlineText } from './_components/InlineText'
-import { REFERENCE_SUMMARIES, TOPICS } from './_content'
+import { StepNumber } from './_components/Steps'
+import { LOOK_IT_UP, REFERENCE_SUMMARIES, TOPICS } from './_content'
 
 export const metadata: Metadata = {
   title: 'Help',
@@ -20,13 +21,14 @@ export const metadata: Metadata = {
 
 /** What a new person does, in the words of the article about the first line. */
 const FIRST_STEPS = [
-  'Open CoreLive.',
+  'Open CoreLive. If you do not have it yet, [download it](/download).',
   'Write one thing, for example: Water the plants.',
   'Press [[⌘ Enter]]. The line is finished, and it stays.',
 ]
 
+/** Thirty links with a strong line below them would be a wall, so the line is as quiet as a border. */
 const QUESTION_LINK_CLASS =
-  'inline-block py-1 underline-offset-4 outline-none rounded-sm text-pretty hover:underline focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-2.5'
+  'inline-block py-1 underline decoration-border underline-offset-4 outline-none rounded-sm text-pretty hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-2.5'
 
 /** Start of the help: the search, the first line, all questions, and the lists of names. */
 export default function HelpPage() {
@@ -50,27 +52,22 @@ export default function HelpPage() {
           </h2>
           <ol className="mt-6 max-w-[45ch] space-y-5">
             {FIRST_STEPS.map((step, index) => (
-              <li key={step} className="grid grid-cols-[2rem_minmax(0,1fr)]">
-                <span
-                  aria-hidden="true"
-                  className="type-data leading-7 text-muted-foreground"
-                >
-                  {index + 1}
-                </span>
-                <p className="type-lead leading-7">
+              <li key={step} className="grid grid-cols-[2.25rem_minmax(0,1fr)]">
+                <StepNumber>{index + 1}</StepNumber>
+                <p className="type-lead text-pretty leading-7">
                   <InlineText text={step} />
                 </p>
               </li>
             ))}
           </ol>
-          <p className="mt-6 max-w-[45ch] text-pretty pl-8 text-muted-foreground">
+          <p className="mt-6 max-w-[45ch] text-pretty pl-9 text-muted-foreground">
             You need no account.{' '}
             <Link href="/help/first-line" className={TEXT_LINK_CLASS}>
               More about the first line
             </Link>
           </p>
         </div>
-        <HelpPicture name="first-line" isFirst />
+        <HelpPicture name="first-line" />
       </section>
 
       <section
@@ -104,7 +101,7 @@ export default function HelpPage() {
 
       <section aria-labelledby="look-it-up" className="mt-6 border-t pt-10">
         <h2 id="look-it-up" className="type-h2">
-          Look it up
+          {LOOK_IT_UP}
         </h2>
         <p className="mt-2 max-w-[60ch] text-pretty text-muted-foreground">
           Every setting, menu item, button and key, with what it does.

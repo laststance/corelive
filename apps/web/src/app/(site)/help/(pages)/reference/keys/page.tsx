@@ -7,7 +7,10 @@ import {
   ReferenceRow,
   ReferenceRows,
 } from '../../../_components/ReferenceFrame'
+import { SignNames } from '../../../_components/SignNames'
 import { REFERENCE_SUMMARIES } from '../../../_content'
+import { anchorFor } from '../../../_content/anchors'
+import { plainText } from '../../../_content/parseInline'
 import { KEY_GROUPS } from '../../../_content/reference/keys'
 
 export const metadata: Metadata = {
@@ -27,6 +30,7 @@ export default function KeysPage() {
       title={title}
       text="Start with [[⌘ Enter]]. It is the only key you need."
       count={count}
+      intro={<SignNames />}
       sections={KEY_GROUPS.map((group) => ({
         title: group.title,
         count: group.entries.length,
@@ -36,9 +40,16 @@ export default function KeysPage() {
         <ReferenceRows key={group.title} title={group.title} text={group.text}>
           {group.entries.map(({ keys, text }) => (
             <ReferenceRow
-              key={`${keys} ${text}`}
+              key={text}
+              id={anchorFor(group.title, plainText(text))}
               isNarrow
-              name={<Keys>{keys}</Keys>}
+              name={
+                <span className="flex flex-wrap gap-1.5">
+                  {keys.map((key) => (
+                    <Keys key={key}>{key}</Keys>
+                  ))}
+                </span>
+              }
             >
               <p>
                 <InlineText text={text} />

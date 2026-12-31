@@ -2,13 +2,18 @@ import { MENUS } from './menus'
 
 /** One key, and what it does. */
 interface KeyEntry {
-  keys: string
+  /** Several entries are several keys, and each one works. */
+  keys: readonly string[]
   text: string
 }
 
 interface KeyGroup {
   title: string
   text?: string
+  /** The windows listen for these keys themselves, so `check-help.ts` looks for them in their code. */
+  isFromWindows?: true
+  /** The rows of the menus already have these keys, so the search does not need them twice. */
+  isFromMenus?: true
   entries: readonly KeyEntry[]
 }
 
@@ -26,13 +31,23 @@ export const OWN_KEYS = {
 export const KEY_GROUPS: readonly KeyGroup[] = [
   {
     title: 'While you write',
+    isFromWindows: true,
     entries: [
-      { keys: '⌘ Enter', text: 'Finishes the line you are in.' },
-      { keys: 'Enter', text: 'Starts a new line.' },
+      { keys: ['⌘ Enter'], text: 'Finishes the line you are in.' },
+      { keys: ['Enter'], text: 'Starts a new line.' },
       {
-        keys: 'esc',
+        keys: ['esc'],
         text: 'Closes **Details**, a menu or a small window, and goes back to where you were.',
       },
+    ],
+  },
+  {
+    title: 'In a box for a shortcut',
+    isFromWindows: true,
+    text: 'The boxes are in **Settings ▸ Shortcuts & Sound**. Click one first.',
+    entries: [
+      { keys: ['delete'], text: 'Turns the shortcut off.' },
+      { keys: ['esc'], text: 'Keeps the shortcut as it was.' },
     ],
   },
   {
@@ -40,59 +55,66 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     text: 'You can choose other keys in **Settings ▸ Shortcuts & Sound**.',
     entries: [
       {
-        keys: OWN_KEYS.toggleLiveEditor,
+        keys: [OWN_KEYS.toggleLiveEditor],
         text: 'Shows LiveEditor, or hides it. These are the keys of a new Mac.',
       },
     ],
   },
   {
     title: 'In a CoreLive window',
+    isFromMenus: true,
     entries: [
-      { keys: OWN_KEYS.newTask, text: 'Opens LiveEditor.' },
+      { keys: [OWN_KEYS.newTask], text: 'Opens LiveEditor.' },
       ...MENUS.groups
         // The keys for text are the same in every app and stand below.
         .filter(({ title }) => title !== 'Edit')
         .flatMap(({ entries }) => entries)
-        .flatMap(({ keys, text }) => (keys ? [{ keys, text }] : [])),
+        .flatMap(({ keys, text }) => (keys ? [{ keys: [keys], text }] : [])),
     ],
   },
   {
     title: 'For text',
+    isFromMenus: true,
     entries: MENUS.groups
       .filter(({ title }) => title === 'Edit')
       .flatMap(({ entries }) => entries)
-      .flatMap(({ keys, text }) => (keys ? [{ keys, text }] : [])),
+      .flatMap(({ keys, text }) => (keys ? [{ keys: [keys], text }] : [])),
   },
   {
     title: 'In Chrome',
     entries: [
       {
-        keys: OWN_KEYS.chrome,
+        keys: [OWN_KEYS.chrome],
         text: 'Opens the CoreLive extension on the page you read.',
       },
     ],
   },
   {
     title: 'In CoreLive Dashboard',
+    isFromWindows: true,
     entries: [
       {
-        keys: '← →',
+        keys: ['←', '→'],
         text: 'Goes to the week before or after, in the heatmap.',
       },
-      { keys: '↑ ↓', text: 'Goes to the day before or after, in the heatmap.' },
       {
-        keys: 'Home End',
+        keys: ['↑', '↓'],
+        text: 'Goes to the day before or after, in the heatmap.',
+      },
+      {
+        keys: ['Home', 'End'],
         text: 'Goes to the first or the last day of the heatmap.',
       },
-      { keys: 'Enter', text: 'Opens the day.' },
+      { keys: ['Enter', 'Space'], text: 'Opens the day.' },
       {
-        keys: 'J K',
+        keys: ['J', 'K'],
         text: 'Goes to the next or the previous day, in an open day.',
       },
+      { keys: ['⌘B'], text: 'Hides the list on the left, or shows it again.' },
     ],
   },
   {
     title: 'In this help',
-    entries: [{ keys: '⌘K', text: 'Opens the search.' }],
+    entries: [{ keys: ['⌘K'], text: 'Opens the search.' }],
   },
 ]

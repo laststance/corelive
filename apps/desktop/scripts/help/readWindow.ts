@@ -1,17 +1,21 @@
 /**
  * Reads the names that a person can see on the controls of a window, from its source.
  *
- * It starts at the component that draws the window and follows every component that it draws. For
- * each switch, field, choice and button it works out the visible name. Because it reads the source
- * and not a screen, it also finds the controls that only appear in rare states.
+ * It starts at the component that draws the window and follows every component, function and
+ * constant with tags that it mentions. For each switch, field, choice and button it works out the
+ * visible name. Because it reads the source and not a screen, it also finds the controls that only
+ * appear in rare states.
  *
- * A name that it cannot work out is returned as `unread`, and `check-help.ts` then fails. Silence
- * would turn a new kind of control into a gap that nobody notices.
+ * Silence would turn a new kind of control into a gap that nobody notices. So a name that it cannot
+ * work out comes back as `unread`, a part without a rule as `unknownParts`, and a control that no
+ * window reaches from {@link WindowReader.findUnreached}. `check-help.ts` fails for each of them.
+ *
+ * It does not see where on a page a control stands, and not what happens after a press.
  *
  * @module readWindow
  */
-import { existsSync, readFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import ts from '@typescript/typescript6'
@@ -29,6 +33,29 @@ const HTML_KINDS: Readonly<Record<string, Kind>> = {
   option: 'choice',
 }
 
+/** What an element without a tag of its own becomes through its `role`. */
+const ROLE_KINDS: Readonly<Record<string, Kind>> = {
+  button: 'action',
+  checkbox: 'field',
+  combobox: 'field',
+  link: 'action',
+  menuitem: 'action',
+  menuitemcheckbox: 'action',
+  menuitemradio: 'choice',
+  option: 'choice',
+  radio: 'choice',
+  searchbox: 'field',
+  slider: 'field',
+  spinbutton: 'field',
+  switch: 'field',
+  tab: 'action',
+  textbox: 'field',
+}
+
+/** What makes any element react to a press. Keys alone only move the focus inside a list. */
+const PRESS_HANDLER =
+  /^on(Click|DoubleClick|Pointer(Down|Up)|Mouse(Down|Up)|Touch(Start|End))$/
+
 /**
  * The parts from the `ui` folders and from packages that react to a person.
  * Any other part from there has to match {@link PASSIVE_PARTS}, or the check asks for a decision.
@@ -37,6 +64,8 @@ const PART_KINDS: Readonly<Record<string, Kind>> = {
   AlertDialogAction: 'action',
   AlertDialogCancel: 'action',
   Button: 'action',
+  // It draws the arrows and the days itself, so an entry has to answer for it.
+  Calendar: 'action',
   Checkbox: 'field',
   CommandInput: 'field',
   CommandItem: 'action',
@@ -58,20 +87,23 @@ const PART_KINDS: Readonly<Record<string, Kind>> = {
   ToggleGroupItem: 'choice',
 }
 
-/** Parts that only hold, show or lay out other things. A trigger draws the button inside it. */
+/** Parts that only hold, show or lay out other things. With `asChild`, a trigger draws the button inside it. */
 const PASSIVE_PARTS =
-  /^(AlertDialog|Avatar|Badge|Calendar|Card|Chart|Command|Dialog|DropdownMenu|Popover|Select|Sidebar|Tooltip)(Provider|Root|Portal|Trigger|Content|Header|Footer|Title|Description|Label|Separator|Group|GroupLabel|GroupContent|RadioGroup|Sub|SubContent|Menu|MenuItem|MenuSub|MenuBadge|Inset|Image|Fallback|Value|List|Container|TooltipContent|Tooltip)?$|^(Label|Progress|Skeleton|Separator)$/
+  /^(AlertDialog|Avatar|Badge|Card|Chart|Command|Dialog|DropdownMenu|Popover|Select|Sidebar|Tooltip)(Provider|Root|Portal|Trigger|Content|Header|Footer|Title|Description|Label|Separator|Group|GroupLabel|GroupContent|RadioGroup|Sub|SubContent|Menu|MenuItem|MenuSub|MenuBadge|Inset|Image|Fallback|Value|List|Container|TooltipContent|Tooltip)?$|^(Label|Progress|Skeleton|Separator)$/
 
 /** Packages whose components draw no control with a name of its own. */
 const PASSIVE_PACKAGES =
   /^(react|recharts|lucide-react|next\/image|next-themes|@clerk\/nextjs|@dnd-kit\/react|@uiw\/react-heat-map|@tanstack\/)/
+
+/** Tags without an import that draw no control: they come from a hook, a property or React itself. */
+const PASSIVE_LOCAL_TAG = /(^|\.)(\w*Icon|\w*Provider|Fragment)$/
 
 /** One control, or one choice of a control. */
 export interface Control {
   kind: Exclude<Kind, 'passive'>
   /** Every name it can show; empty when none could be read. */
   names: string[]
-  /** The expression of a name that is only known while the app runs, such as a category. */
+  /** `File.tsx: expression` of a name that is only known while the app runs, such as a category. */
   unread: string | null
   /** `file:line`, relative to the repository. */
   at: string
@@ -84,13 +116,28 @@ interface WindowNames {
   unknownParts: string[]
 }
 
-/** What an expression can be while the app runs. `isWhole` is false when a part stayed unknown. */
-interface Values {
-  values: unknown[]
-  isWhole: boolean
+/** A value that the source does not tell. It stays in the list of values, so that it cannot get lost. */
+class Gap {
+  constructor(readonly expression: string) {}
 }
 
-const UNKNOWN: Values = { values: [], isWhole: false }
+/** Text with a {@link Gap} in it, such as `Edit ${name}`. */
+class PartialText {
+  constructor(
+    readonly text: string,
+    readonly gap: Gap,
+  ) {}
+}
+
+/** Every value that an expression can have while the app runs. An empty list means that nothing is there. */
+type Values = unknown[]
+
+/** The key under which an object keeps a spread that cannot be read. */
+const SPREAD = Symbol('spread')
+
+const gapOf = (node: ts.Node): Values => [
+  new Gap(node.getText().replace(/\s+/g, ' ')),
+]
 
 /** A component whose source is read, with the place it comes from. */
 interface Component {
@@ -104,24 +151,37 @@ interface SourceFile {
   node: ts.SourceFile
 }
 
+/** Puts texts behind each other, in every combination. */
 const joined = (parts: Values[]): Values =>
   parts.reduce<Values>(
-    (all, part) => ({
-      values: all.values.flatMap((left) =>
-        // An unknown part is left out: "Edit" stays readable in `Edit ${name}`.
-        part.values.length > 0
-          ? part.values.map((right) => `${String(left)}${String(right)}`)
-          : [left],
+    (all, part) =>
+      all.flatMap((left) =>
+        part.length === 0
+          ? [left]
+          : withoutStandIns(part).map((right) => {
+              const text = `${readableText(left)}${readableText(right)}`
+              const gap = gapIn(left) ?? gapIn(right)
+              return gap ? new PartialText(text, gap) : text
+            }),
       ),
-      isWhole: all.isWhole && part.isWhole,
-    }),
-    { values: [''], isWhole: true },
+    [''],
   )
 
-const either = (...all: Values[]): Values => ({
-  values: all.flatMap(({ values }) => values),
-  isWhole: all.every(({ isWhole }) => isWhole),
-})
+/** Leaves out what stands in for missing data, such as `Task #7` in `name ?? `Task #${id}``. */
+const withoutStandIns = (values: Values): Values =>
+  values.some((value) => value instanceof Gap)
+    ? values.filter((value) => !(value instanceof PartialText))
+    : values
+
+const readableText = (value: unknown): string =>
+  value instanceof PartialText
+    ? value.text
+    : value instanceof Gap
+      ? ''
+      : String(value)
+
+const gapIn = (value: unknown): Gap | null =>
+  value instanceof Gap ? value : value instanceof PartialText ? value.gap : null
 
 /** Brings text from the source into the form that a person reads. */
 const clean = (text: string): string =>
@@ -143,9 +203,8 @@ export class WindowReader {
   /** Every use of a component, so that a name given from outside can be looked up. */
   private readonly uses = new Map<string, ts.JsxOpeningLikeElement[]>()
   private readonly fileOf = new Map<ts.SourceFile, SourceFile>()
-  /** Functions that are being read, so that one that calls itself ends. */
-  private readonly calls = new Set<ts.Node>()
-
+  /** Every control that a window has, over all calls of {@link read}. */
+  private readonly reached = new Set<ts.Node>()
   /** @param repository - The root folder; tests pass a copy with changes. */
   constructor(private readonly repository: string) {}
 
@@ -163,18 +222,65 @@ export class WindowReader {
     const controls: Control[] = []
     for (const { file, element, kind } of found) {
       const { names, unread } = await this.nameOf(element, kind)
-      const line = file.node.getLineAndCharacterOfPosition(element.getStart())
+      // A shared part gets its name where it is used. Only a name of its own counts here.
+      if (isPart(file) && names.length === 0) continue
       controls.push({
         kind,
         names,
-        unread,
-        at: `${file.path.slice(this.repository.length + 1)}:${line.line + 1}`,
+        unread:
+          unread === null || isPart(file)
+            ? null
+            : `${basename(file.path)}: ${unread}`,
+        at: this.placeOf(file, element),
       })
     }
     return { controls, unknownParts: [...unknownParts].sort() }
   }
 
-  /** Walks from the roots through every component that is drawn, and gathers the controls. */
+  /**
+   * Finds controls that {@link read} did not come to, such as a component that nothing seems to draw.
+   * @param folders - Folders with windows, relative to the repository.
+   * @returns `file:line` of each control; empty when every one belongs to a window.
+   * @example reader.findUnreached(['apps/desktop/renderer']) // => []
+   */
+  findUnreached(folders: readonly string[]): string[] {
+    const unreached: string[] = []
+    for (const folder of folders)
+      for (const path of readdirSync(join(this.repository, folder), {
+        recursive: true,
+        encoding: 'utf8',
+      })) {
+        if (!path.endsWith('.tsx') || /\.test\.|__tests__/.test(path)) continue
+        const file = this.load(join(this.repository, folder, path))!
+        if (isPart(file)) continue
+        const visit = (node: ts.Node): void => {
+          const isControl =
+            ts.isJsxOpeningLikeElement(node) &&
+            typeof this.kindOf(file, node) === 'string' &&
+            this.kindOf(file, node) !== 'passive'
+          const isMade =
+            ts.isCallExpression(node) &&
+            /^(React\.)?createElement$/.test(node.expression.getText())
+          // `toast('Saved', { action: { label: 'Undo' } })` draws a button too.
+          const isInToast =
+            ts.isPropertyAssignment(node) &&
+            node.name.getText() === 'action' &&
+            /\blabel\b/.test(node.initializer.getText())
+          if ((isControl || isMade || isInToast) && !this.reached.has(node))
+            unreached.push(this.placeOf(file, node))
+          ts.forEachChild(node, visit)
+        }
+        visit(file.node)
+      }
+    return unreached
+  }
+
+  private placeOf(file: SourceFile, node: ts.Node): string {
+    const { line } = file.node.getLineAndCharacterOfPosition(node.getStart())
+    return `${file.path.slice(this.repository.length + 1)}:${line + 1}`
+  }
+
+  /** Walks from the roots through everything that is drawn, and gathers the controls. */
   private collect(roots: readonly string[], unknownParts: Set<string>) {
     const found: {
       file: SourceFile
@@ -196,20 +302,35 @@ export class WindowReader {
       if (seen.has(body)) continue
       seen.add(body)
       const visit = (node: ts.Node): void => {
+        if (ts.isTypeNode(node)) return
         if (ts.isJsxOpeningLikeElement(node)) {
-          const tag = node.tagName.getText()
           const kind = this.kindOf(file, node)
-          if (kind === null) unknownParts.add(`${tag} in ${file.path}`)
-          else if (typeof kind === 'object') {
+          if (kind === null) {
+            if (!isPart(file))
+              unknownParts.add(
+                `${node.tagName.getText()} in ${file.path.slice(this.repository.length + 1)}`,
+              )
+          } else if (typeof kind === 'object') {
             queue.push(...kind)
             for (const { body: used } of kind)
               this.uses.set(this.keyOf(used), [
                 ...(this.uses.get(this.keyOf(used)) ?? []),
                 node,
               ])
-          } else if (kind !== 'passive')
-            found.push({ file, element: node, kind })
-        }
+          } else {
+            queue.push(...this.partBehind(file, node))
+            if (kind !== 'passive') {
+              found.push({ file, element: node, kind })
+              this.reached.add(node)
+            }
+          }
+        } else if (ts.isIdentifier(node))
+          // A function, a constant or a component in a property can draw something too.
+          queue.push(
+            ...(this.drawnBy(file, node.text) ?? []).filter((drawn) =>
+              hasTags(drawn.body),
+            ),
+          )
         ts.forEachChild(node, visit)
       }
       visit(body)
@@ -217,38 +338,135 @@ export class WindowReader {
     return found
   }
 
+  /** The source of a part from a `ui` folder. It can draw a button of its own, such as `Close`. */
+  private partBehind(
+    file: SourceFile,
+    element: ts.JsxOpeningLikeElement,
+  ): Component[] {
+    const origin = this.importOf(file, element.tagName.getText())
+    const target = origin && this.resolveImport(file, origin.specifier)
+    return target ? (this.exported(target, origin.name) ?? []) : []
+  }
+
+  /** Finds what a name in a file stands for: something of this file, or an import from this app. */
+  private drawnBy(file: SourceFile, name: string): Component[] | null {
+    const own = this.componentIn(file, name)
+    if (own) return own
+    const origin = this.importOf(file, name)
+    const target = origin && this.resolveImport(file, origin.specifier)
+    return target && !isPart(target) ? this.exported(target, origin.name) : null
+  }
+
   /** Tells what a tag is.
    * @returns
    * - a kind: a control, or something passive
    * - components: the parts of this app that it draws, to be read next
-   * - null: a part from a `ui` folder or a package without a rule
+   * - null: something without a rule
    */
   private kindOf(
     file: SourceFile,
     element: ts.JsxOpeningLikeElement,
+    tag = element.tagName.getText(),
   ): Kind | Component[] | null {
-    const tag = element.tagName.getText()
-    if (/^[a-z]/.test(tag))
-      return (
-        HTML_KINDS[tag] ??
-        (this.attribute(element, 'onClick') ? 'action' : 'passive')
-      )
-    const own = this.componentIn(file, tag)
-    if (own) return own
-    const origin = this.importOf(file, tag)
-    // A value from a property or a hook, such as an icon.
-    if (!origin) return 'passive'
-    const target = this.resolveImport(file, origin.specifier)
-    // A `ui` folder holds parts in files like `button.tsx`, and components like `ThemeSelector.tsx`.
-    if (
-      target === null ||
-      /\/(components|src)\/ui\/[a-z-]+\.tsx$/.test(target.path)
-    ) {
-      if (PART_KINDS[tag]) return PART_KINDS[tag]
-      if (PASSIVE_PACKAGES.test(origin.specifier)) return 'passive'
-      return PASSIVE_PARTS.test(tag) ? 'passive' : null
+    const reacts = element.attributes.properties.some(
+      (property) =>
+        ts.isJsxAttribute(property) &&
+        PRESS_HANDLER.test(property.name.getText()),
+    )
+    if (/^[a-z]\w*$/.test(tag)) {
+      if (HTML_KINDS[tag]) return HTML_KINDS[tag]
+      const roles = this.literalsOf(element, 'role')
+      const byRole = roles.map((role) => ROLE_KINDS[role]).find(Boolean)
+      return byRole ?? (reacts ? 'action' : 'passive')
     }
-    return this.componentIn(target, origin.name) ?? this.exportsOf(target)
+    const own = this.componentIn(file, tag)
+    if (own) {
+      const [{ body }] = own as [Component]
+      const held = unwrap(body)
+      // Another name for a component, as in `const Row = NativeSwitchRow`.
+      if (ts.isIdentifier(held)) return this.kindOf(file, element, held.text)
+      const isContext =
+        ts.isCallExpression(held) && /createContext/.test(held.getText())
+      return own.some((part) => this.drawsSomething(part)) || isContext
+        ? own
+        : null
+    }
+    const origin = this.importOf(file, tag)
+    if (!origin) return PASSIVE_LOCAL_TAG.test(tag) ? 'passive' : null
+    const target = this.resolveImport(file, origin.specifier)
+    if (target === null || isPart(target)) {
+      if (PART_KINDS[tag]) return PART_KINDS[tag]
+      const isPassive =
+        PASSIVE_PARTS.test(tag) ||
+        // Clerk also has whole buttons and forms.
+        (PASSIVE_PACKAGES.test(origin.specifier) &&
+          !/(Button|SignIn|SignUp|UserProfile)$/.test(tag))
+      if (!isPassive) return null
+      const isOwnButton =
+        /Trigger$/.test(tag) &&
+        !/^(Sidebar|Select)Trigger$/.test(tag) &&
+        !this.hasAttribute(element, 'asChild')
+      return reacts || isOwnButton ? 'action' : 'passive'
+    }
+    return this.exported(target, origin.name)
+  }
+
+  /** Tells whether a component has tags, or mentions something that has. */
+  private drawsSomething({ file, body }: Component): boolean {
+    if (hasTags(body)) return true
+    const mentions = (node: ts.Node): boolean =>
+      (ts.isIdentifier(node) &&
+        node.text !== 'undefined' &&
+        (this.componentIn(file, node.text) !== null ||
+          this.drawnBy(file, node.text) !== null) &&
+        node.parent !== body.parent) ||
+      (ts.forEachChild(node, (child) => mentions(child) || undefined) ?? false)
+    return mentions(body)
+  }
+
+  /** The texts that an attribute can have, also when a spread brings it. */
+  private literalsOf(
+    element: ts.JsxOpeningLikeElement,
+    name: string,
+  ): string[] {
+    const texts: string[] = []
+    const visit = (node: ts.Node): void => {
+      if (ts.isStringLiteralLike(node)) texts.push(node.text)
+      ts.forEachChild(node, visit)
+    }
+    for (const property of element.attributes.properties)
+      if (ts.isJsxAttribute(property)) {
+        if (property.name.getText() === name && property.initializer)
+          visit(property.initializer)
+      } else if (ts.isIdentifier(property.expression)) {
+        const held = this.objectBehind(property.expression)
+        for (const member of held?.properties ?? [])
+          if (
+            ts.isPropertyAssignment(member) &&
+            member.name.getText().replace(/['"]/g, '') === name
+          )
+            visit(member.initializer)
+      }
+    return texts
+  }
+
+  /** The object that a constant holds or that its function returns, as in `const cellProps = { … }`. */
+  private objectBehind(name: ts.Identifier): ts.ObjectLiteralExpression | null {
+    for (let scope: ts.Node = name; scope.parent; scope = scope.parent) {
+      if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue
+      const held = constantIn(scope, name.text)?.initializer
+      if (!held) continue
+      const inside = unwrap(held)
+      if (ts.isObjectLiteralExpression(inside)) return inside
+      let found: ts.ObjectLiteralExpression | null = null
+      const visit = (node: ts.Node): void => {
+        if (!found && ts.isObjectLiteralExpression(node)) found = node
+        else ts.forEachChild(node, visit)
+      }
+      visit(inside)
+      return found
+    }
+    return null
   }
 
   /** Works out the names of one control. */
@@ -266,70 +484,37 @@ export class WindowReader {
       ...['aria-label', 'title', 'placeholder'].map(
         (name) => async () => this.attributeValues(element, name),
       ),
+      // `<span className="sr-only">Close</span>` in a button with only a picture.
+      ...(kind === 'field' ? [] : [async () => this.textOf(element, true)]),
     ]
     const spoken = await this.attributeValues(element, 'aria-label')
     let unread: string | null = null
     for (const [index, source] of sources.entries()) {
-      const { values, isWhole } = await source()
+      const values = withoutStandIns(await source())
+      const gaps = values.map(gapIn).filter((gap) => gap !== null)
       // A button that shows a value, such as the keys of a shortcut, has its name for screen readers.
       if (
         kind === 'action' &&
         index === 0 &&
-        !isWhole &&
-        spoken.values.length > 0
+        gaps.length > 0 &&
+        spoken.some((value) => hasLetters(readableText(value)))
       )
         continue
-      const names = [...new Set(values.map((value) => clean(String(value))))]
-        .filter(hasLetters)
-        .filter((name) => isWhole || isName(name))
-      if (names.length > 0) return { names, unread: null }
-      // Remember where the name would have come from, so that the help can answer for it.
-      unread ??= this.dynamicTextOf(element, label)
+      const texts = values.map((value) => ({
+        name: clean(readableText(value)),
+        gap: gapIn(value),
+      }))
+      const isReadable = ({ name, gap }: { name: string; gap: Gap | null }) =>
+        hasLetters(name) && (gap === null || isName(name))
+      const names = [
+        ...new Set(texts.filter(isReadable).map(({ name }) => name)),
+      ]
+      // One readable name does not answer for another one that cannot be read.
+      const lost = texts.find((text) => text.gap && !isReadable(text))?.gap
+      if (names.length > 0) return { names, unread: lost?.expression ?? null }
+      unread ??= lost?.expression ?? null
     }
-    return { names: [], unread: unread ?? element.getText() }
-  }
-
-  /** The expression that gives a control its name while the app runs. */
-  private dynamicTextOf(
-    element: ts.JsxOpeningLikeElement,
-    label: ts.JsxElement | null,
-  ): string | null {
-    const expressionIn = (node: ts.Node): string | null => {
-      if (ts.isJsxAttributes(node)) return null
-      if (ts.isJsxExpression(node) && node.expression) {
-        const held = ts.isIdentifier(node.expression)
-          ? this.tagsHeldBy(node.expression)
-          : null
-        if (held) return expressionIn(held)
-        // Tags inside a condition: the name is in one of them.
-        if (hasTags(node.expression))
-          return ts.forEachChild(node.expression, expressionIn) ?? null
-        return node.expression.getText().replace(/\s+/g, ' ')
-      }
-      return ts.forEachChild(node, expressionIn) ?? null
-    }
-    const own = ts.isJsxElement(element.parent)
-      ? element.parent.children.map(expressionIn).find((text) => text !== null)
-      : null
-    const inLabel = label?.children
-      .map(expressionIn)
-      .find((text) => text !== null)
-    const ariaLabel = this.attribute(element, 'aria-label')
-    return (
-      own ?? inLabel ?? ariaLabel?.getText().replace(/^\{|\}$/g, '') ?? null
-    )
-  }
-
-  /** The tags that a constant holds, as in `const content = <span>…</span>`. */
-  private tagsHeldBy(name: ts.Identifier): ts.Node | null {
-    for (let scope: ts.Node = name; scope.parent; scope = scope.parent) {
-      const declaration = ts.isBlock(scope)
-        ? constantIn(scope, name.text)
-        : null
-      const held = declaration?.initializer && unwrap(declaration.initializer)
-      if (held && (ts.isJsxElement(held) || ts.isJsxFragment(held))) return held
-    }
-    return null
+    return { names: [], unread: unread ?? element.tagName.getText() }
   }
 
   /** The label that belongs to a control: around it, or linked to it by its id. */
@@ -356,7 +541,10 @@ export class WindowReader {
     )
   }
 
-  /** The title of the setting that a control belongs to: the closest one in the blocks around it. */
+  /**
+   * The title of the setting that a control belongs to: the closest one in the blocks around it.
+   * It names only the first field of its block. A second field needs a name of its own.
+   */
   private settingTitle(
     element: ts.JsxOpeningLikeElement,
   ): ts.JsxElement | null {
@@ -368,7 +556,14 @@ export class WindowReader {
             '',
         ),
       )
-      if (title) return title
+      if (!title) continue
+      const file = this.fileOf.get(element.getSourceFile())!
+      const firstField = (within: ts.Node): ts.Node | undefined =>
+        ts.isJsxOpeningLikeElement(within) &&
+        this.kindOf(file, within) === 'field'
+          ? within
+          : ts.forEachChild(within, firstField)
+      return firstField(node) === element ? title : null
     }
     return null
   }
@@ -384,25 +579,31 @@ export class WindowReader {
     )
   }
 
-  /** Reads the text inside an element, without pictures and without text only for screen readers. */
-  private async textOf(element: ts.JsxOpeningLikeElement): Promise<Values> {
-    return ts.isJsxElement(element.parent)
-      ? joined(await this.textParts(element.parent.children))
-      : UNKNOWN
+  /** Reads the text inside an element, without pictures. Text only for screen readers has to be asked for. */
+  private async textOf(
+    element: ts.JsxOpeningLikeElement,
+    withHidden = false,
+  ): Promise<Values> {
+    return isAround(element)
+      ? joined(await this.textParts(element.parent.children, withHidden))
+      : []
   }
 
   /** Reads the first piece of text of a label; the explanation below it is not its name. */
   private async firstTextOf(label: ts.JsxElement): Promise<Values> {
     const parts = await this.textParts(label.children)
     return (
-      parts.find(({ values }) =>
-        values.some((value) => hasLetters(String(value))),
-      ) ?? UNKNOWN
+      parts.find((values) =>
+        values.some(
+          (value) => value instanceof Gap || hasLetters(readableText(value)),
+        ),
+      ) ?? []
     )
   }
 
   private async textParts(
     children: readonly ts.JsxChild[] | ts.NodeArray<ts.JsxChild>,
+    withHidden = false,
   ): Promise<Values[]> {
     const parts: Values[] = []
     for (const child of children) {
@@ -411,19 +612,23 @@ export class WindowReader {
         const text = child.text.replace(/\s*\n\s*/g, (gap, at: number) =>
           at === 0 || at + gap.length === child.text.length ? '' : ' ',
         )
-        if (text) parts.push({ values: [text], isWhole: true })
+        if (text) parts.push([text])
       } else if (ts.isJsxExpression(child)) {
         if (child.expression) parts.push(await this.shownBy(child.expression))
       } else if (ts.isJsxElement(child)) {
         const { openingElement } = child
+        // The choices of a list inside its label are no part of the label.
+        if (HTML_KINDS[openingElement.tagName.getText()] === 'field') continue
         const isHidden =
-          this.attribute(openingElement, 'aria-hidden') !== undefined ||
-          /\bsr-only\b/.test(
-            this.attribute(openingElement, 'className')?.getText() ?? '',
-          )
-        if (!isHidden) parts.push(...(await this.textParts(child.children)))
+          this.hasAttribute(openingElement, 'aria-hidden') ||
+          (!withHidden &&
+            /\bsr-only\b/.test(
+              this.attribute(openingElement, 'className')?.getText() ?? '',
+            ))
+        if (!isHidden)
+          parts.push(...(await this.textParts(child.children, withHidden)))
       } else if (ts.isJsxFragment(child))
-        parts.push(...(await this.textParts(child.children)))
+        parts.push(...(await this.textParts(child.children, withHidden)))
     }
     return parts
   }
@@ -433,25 +638,32 @@ export class WindowReader {
     if (ts.isParenthesizedExpression(expression))
       return this.shownBy(expression.expression)
     if (ts.isConditionalExpression(expression))
-      return either(
-        await this.shownBy(expression.whenTrue),
-        await this.shownBy(expression.whenFalse),
-      )
+      return [
+        ...(await this.shownBy(expression.whenTrue)),
+        ...(await this.shownBy(expression.whenFalse)),
+      ]
     if (
       ts.isBinaryExpression(expression) &&
       expression.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken
     )
       // Without the condition nothing stands there.
-      return either(
-        { values: [''], isWhole: true },
-        await this.shownBy(expression.right),
-      )
+      return ['', ...(await this.shownBy(expression.right))]
     if (ts.isJsxElement(expression) || ts.isJsxFragment(expression))
       return joined(await this.textParts([expression]))
-    if (ts.isJsxSelfClosingElement(expression)) return UNKNOWN
-    if (expression.kind === ts.SyntaxKind.NullKeyword)
-      return { values: [''], isWhole: true }
+    // A picture, or a component whose text belongs to itself.
+    if (ts.isJsxSelfClosingElement(expression)) return ['']
+    if (expression.kind === ts.SyntaxKind.NullKeyword) return ['']
     return this.valuesOf(expression)
+  }
+
+  private hasAttribute(
+    element: ts.JsxOpeningLikeElement,
+    name: string,
+  ): boolean {
+    return element.attributes.properties.some(
+      (property) =>
+        ts.isJsxAttribute(property) && property.name.getText() === name,
+    )
   }
 
   private attribute(
@@ -467,150 +679,204 @@ export class WindowReader {
   private async attributeValues(
     element: ts.JsxOpeningLikeElement,
     name: string,
+    reading: Reading = new Set(),
   ): Promise<Values> {
     const value = this.attribute(element, name)
-    if (!value) return UNKNOWN
-    if (ts.isStringLiteral(value))
-      return { values: [value.text], isWhole: true }
-    if (!ts.isJsxExpression(value) || !value.expression) return UNKNOWN
+    if (!value) {
+      const given: Values = []
+      for (const property of element.attributes.properties)
+        // `<Row {...row} />` can bring the name with it.
+        if (ts.isJsxSpreadAttribute(property))
+          given.push(
+            ...propertyOf(
+              await this.valuesOf(property.expression, reading),
+              name,
+            ),
+          )
+      return given
+    }
+    if (ts.isStringLiteral(value)) return [value.text]
+    if (!ts.isJsxExpression(value) || !value.expression) return gapOf(value)
     // `${name}: 3 entries` starts with data, so what is left is no name.
-    const isDataFirst = (expression: ts.Expression): boolean =>
+    const { expression } = value
+    if (
       ts.isTemplateExpression(expression) &&
       !hasLetters(expression.head.text) &&
       !ts.isConditionalExpression(expression.templateSpans[0]!.expression)
-    if (isDataFirst(value.expression)) return UNKNOWN
-    const { values, isWhole } = await this.valuesOf(value.expression)
+    )
+      return gapOf(expression)
     // `Writing category: ${name}` says the name of the control, and then its value.
-    return {
-      values: values.map((text) => String(text).split(': ')[0]),
-      isWhole,
-    }
+    return (await this.valuesOf(expression, reading)).map((text) =>
+      typeof text === 'string'
+        ? text.split(': ')[0]
+        : text instanceof PartialText
+          ? new PartialText(text.text.split(': ')[0]!, text.gap)
+          : text,
+    )
   }
 
-  /** Works out every value that an expression can have, as far as the source tells. */
-  private async valuesOf(node: ts.Expression): Promise<Values> {
+  /**
+   * Works out every value that an expression can have, as far as the source tells.
+   * @param reading - The functions on the way here, so that one that calls itself ends.
+   */
+  private async valuesOf(
+    node: ts.Expression,
+    reading: Reading = new Set(),
+  ): Promise<Values> {
+    const read = async (inside: ts.Expression): Promise<Values> =>
+      this.valuesOf(inside, reading)
     if (
       ts.isStringLiteral(node) ||
       ts.isNoSubstitutionTemplateLiteral(node) ||
       ts.isNumericLiteral(node)
     )
-      return { values: [node.text], isWhole: true }
+      return [node.text]
     if (
       ts.isParenthesizedExpression(node) ||
       ts.isAsExpression(node) ||
       ts.isSatisfiesExpression(node) ||
       ts.isNonNullExpression(node)
     )
-      return this.valuesOf(node.expression)
-    if (ts.isTemplateExpression(node))
-      return joined([
-        { values: [node.head.text], isWhole: true },
-        ...(
-          await Promise.all(
-            node.templateSpans.map(async ({ expression, literal }) => [
-              await this.valuesOf(expression),
-              { values: [literal.text], isWhole: true },
-            ]),
-          )
-        ).flat(),
-      ])
+      return read(node.expression)
+    if (ts.isTemplateExpression(node)) {
+      const parts: Values[] = [[node.head.text]]
+      for (const { expression, literal } of node.templateSpans)
+        parts.push(await read(expression), [literal.text])
+      return joined(parts)
+    }
     if (ts.isConditionalExpression(node))
-      return either(
-        await this.valuesOf(node.whenTrue),
-        await this.valuesOf(node.whenFalse),
-      )
+      return [...(await read(node.whenTrue)), ...(await read(node.whenFalse))]
     if (ts.isBinaryExpression(node)) {
       const { kind } = node.operatorToken
       if (kind === ts.SyntaxKind.AmpersandAmpersandToken)
-        return this.valuesOf(node.right)
+        return read(node.right)
       if (
         kind === ts.SyntaxKind.QuestionQuestionToken ||
         kind === ts.SyntaxKind.BarBarToken
       )
-        return either(
-          await this.valuesOf(node.left),
-          await this.valuesOf(node.right),
-        )
-      return UNKNOWN
+        return [...(await read(node.left)), ...(await read(node.right))]
+      if (kind === ts.SyntaxKind.PlusToken)
+        return joined([await read(node.left), await read(node.right)])
+      return gapOf(node)
     }
+    // Neither shows anything.
+    if (
+      node.kind === ts.SyntaxKind.NullKeyword ||
+      (ts.isIdentifier(node) && node.text === 'undefined')
+    )
+      return []
+    if (hasTags(node) && !ts.isCallExpression(node)) return this.shownBy(node)
     if (ts.isArrayLiteralExpression(node)) {
-      const items = await Promise.all(
-        node.elements.map(async (item) => this.valuesOf(item)),
-      )
-      return {
-        values: [items.flatMap(({ values }) => values)],
-        isWhole: items.every(({ isWhole }) => isWhole),
-      }
+      const items: Values = []
+      for (const item of node.elements)
+        items.push(
+          ...(ts.isSpreadElement(item)
+            ? itemsIn(await read(item.expression))
+            : await read(item)),
+        )
+      return [items]
     }
-    if (ts.isObjectLiteralExpression(node)) {
-      const entries: [string, unknown[]][] = []
-      for (const property of node.properties) {
-        const value = ts.isPropertyAssignment(property)
-          ? property.initializer
-          : ts.isShorthandPropertyAssignment(property)
-            ? property.name
-            : null
-        if (value)
-          entries.push([
-            property.name!.getText().replace(/^['"]|['"]$/g, ''),
-            (await this.valuesOf(value)).values,
-          ])
-      }
-      // An object made for each item of a list has one value for each item.
-      const count = Math.max(1, ...entries.map(([, values]) => values.length))
-      return {
-        values: Array.from({ length: count }, (_, index) =>
-          Object.fromEntries(
-            entries.map(([key, values]) => [key, values[index] ?? values[0]]),
-          ),
-        ),
-        isWhole: true,
-      }
-    }
+    if (ts.isObjectLiteralExpression(node))
+      return this.valuesOfObject(node, read)
     if (ts.isPropertyAccessExpression(node))
-      return propertyOf(await this.valuesOf(node.expression), node.name.text)
+      return propertyOf(await read(node.expression), node.name.text, node)
     if (ts.isElementAccessExpression(node)) {
-      const table = await this.valuesOf(node.expression)
-      const { values: keys } = await this.valuesOf(node.argumentExpression)
-      // With an unknown key, it can be any value of the table.
-      const all = table.values.flatMap((value) =>
-        Object.values(Object(value) as object),
+      const table = await read(node.expression)
+      const keys = (await read(node.argumentExpression)).filter(
+        (key) => gapIn(key) === null,
       )
-      return keys.length > 0
-        ? either(...keys.map((key) => propertyOf(table, String(key))))
-        : { values: all, isWhole: all.length > 0 }
+      if (keys.length > 0)
+        return keys.flatMap((key) => propertyOf(table, String(key), node))
+      // With an unknown key, it can be any value of the table.
+      return table.flatMap((value) =>
+        value instanceof Gap ? gapOf(node) : Object.values(Object(value)),
+      )
     }
-    if (ts.isCallExpression(node)) return this.valuesOfCall(node)
-    if (ts.isIdentifier(node)) return this.valuesOfName(node)
-    return UNKNOWN
+    if (ts.isCallExpression(node)) return this.valuesOfCall(node, reading)
+    if (ts.isIdentifier(node)) return this.valuesOfName(node, reading)
+    return gapOf(node)
   }
 
-  /** Reads what a function of this repository can return, and what `map` makes of a list. */
-  private async valuesOfCall(call: ts.CallExpression): Promise<Values> {
-    const [made] = call.arguments
-    if (
-      ts.isPropertyAccessExpression(call.expression) &&
-      call.expression.name.text === 'map' &&
-      made &&
-      ts.isArrowFunction(made) &&
-      !ts.isBlock(made.body)
-    ) {
-      const { values, isWhole } = await this.valuesOf(made.body)
-      return { values: [values], isWhole }
+  /** Reads an object. One that is made for each item of a list has one value for each item. */
+  private async valuesOfObject(
+    node: ts.ObjectLiteralExpression,
+    read: (inside: ts.Expression) => Promise<Values>,
+  ): Promise<Values> {
+    const members: [string | symbol, Values][] = []
+    for (const property of node.properties) {
+      if (ts.isSpreadAssignment(property)) {
+        const [held] = await read(property.expression)
+        if (typeof held === 'object' && held !== null && !gapIn(held))
+          members.push(
+            ...Object.entries(held).map(([key, value]): [string, Values] => [
+              key,
+              [value],
+            ]),
+          )
+        else members.push([SPREAD, gapOf(property.expression)])
+        continue
+      }
+      const value = ts.isPropertyAssignment(property)
+        ? property.initializer
+        : ts.isShorthandPropertyAssignment(property)
+          ? property.name
+          : null
+      if (value)
+        members.push([
+          property.name.getText().replace(/^['"]|['"]$/g, ''),
+          ts.isArrowFunction(value) || ts.isFunctionExpression(value)
+            ? gapOf(value)
+            : await read(value),
+        ])
     }
-    if (!ts.isIdentifier(call.expression)) return UNKNOWN
+    const count = Math.max(1, ...members.map(([, values]) => values.length))
+    return Array.from({ length: count }, (_, index) =>
+      Object.fromEntries(
+        members
+          .filter(([, values]) => values.length > 0)
+          .map(([key, values]) => [key, values[index] ?? values[0]]),
+      ),
+    )
+  }
+
+  /** Reads what a function of this repository can return, and what the methods of a list make of it. */
+  private async valuesOfCall(
+    call: ts.CallExpression,
+    reading: Reading,
+  ): Promise<Values> {
+    const [made] = call.arguments
+    if (ts.isPropertyAccessExpression(call.expression)) {
+      const { expression: list, name } = call.expression
+      if (name.text === 'filter' || name.text === 'toSorted')
+        return this.valuesOf(list, reading)
+      if (
+        /^(map|flatMap)$/.test(name.text) &&
+        made &&
+        ts.isArrowFunction(made)
+      ) {
+        const items: Values = []
+        for (const result of returnsOf(made))
+          items.push(...(await this.valuesOf(result, reading)))
+        return [name.text === 'flatMap' ? items.flat() : items]
+      }
+      if (list.getText() === 'Object' && name.text === 'values' && made)
+        return [
+          (await this.valuesOf(made, reading)).flatMap((value) =>
+            value instanceof Gap ? [value] : Object.values(Object(value)),
+          ),
+        ]
+      return gapOf(call)
+    }
+    if (!ts.isIdentifier(call.expression)) return gapOf(call)
     const file = this.fileOf.get(call.getSourceFile())!
     const target = this.functionNamed(file, call.expression.text)
-    if (!target || this.calls.has(target)) return UNKNOWN
-    this.calls.add(target)
-    try {
-      const results = await Promise.all(
-        returnsOf(target).map(async (result) => this.valuesOf(result)),
-      )
-      return results.length > 0 ? either(...results) : UNKNOWN
-    } finally {
-      this.calls.delete(target)
-    }
+    if (!target || reading.has(target)) return gapOf(call)
+    // Only the way to here counts: the same function can stand twice in one text.
+    const onTheWay = new Set([...reading, target])
+    const results: Values = []
+    for (const result of returnsOf(target))
+      results.push(...(await this.valuesOf(result, onTheWay)))
+    return results.length > 0 ? results : gapOf(call)
   }
 
   /** Finds a function by its name, in this file or where the file imports it from. */
@@ -638,7 +904,10 @@ export class WindowReader {
   }
 
   /** Follows a name to its constant, its import, its list, or the places that give it from outside. */
-  private async valuesOfName(name: ts.Identifier): Promise<Values> {
+  private async valuesOfName(
+    name: ts.Identifier,
+    reading: Reading,
+  ): Promise<Values> {
     const file = this.fileOf.get(name.getSourceFile())!
     for (
       let scope: ts.Node | undefined = name;
@@ -649,26 +918,34 @@ export class WindowReader {
         const parameter = scope.parameters.find((candidate) =>
           declares(candidate.name, name.text),
         )
-        if (parameter) return this.valuesOfParameter(scope, parameter, name)
+        if (parameter)
+          return this.valuesOfParameter(scope, parameter, name, reading)
       }
       if (ts.isBlock(scope) || ts.isSourceFile(scope)) {
         const declaration = constantIn(scope, name.text)
-        if (declaration?.initializer) {
-          const whole = await this.valuesOf(declaration.initializer)
+        if (declaration?.initializer && !reading.has(declaration)) {
+          const whole = await this.valuesOf(
+            declaration.initializer,
+            new Set([...reading, declaration]),
+          )
           const property = propertyFor(declaration.name, name.text)
-          return property === null ? whole : propertyOf(whole, property)
+          if (property !== null) return propertyOf(whole, property, name)
+          return ts.isIdentifier(declaration.name) ? whole : gapOf(name)
         }
-        if (declaration) return UNKNOWN
+        if (declaration) return gapOf(name)
       }
     }
     const origin = this.importOf(file, name.text)
-    return origin ? this.exportedValue(file, origin) : UNKNOWN
+    return origin
+      ? ((await this.exportedValue(file, origin, reading)) ?? gapOf(name))
+      : gapOf(name)
   }
 
   private async valuesOfParameter(
     scope: ts.SignatureDeclaration,
     parameter: ts.ParameterDeclaration,
     name: ts.Identifier,
+    reading: Reading,
   ): Promise<Values> {
     const property = propertyFor(parameter.name, name.text)
     const call = scope.parent
@@ -676,73 +953,71 @@ export class WindowReader {
     if (
       ts.isCallExpression(call) &&
       ts.isPropertyAccessExpression(call.expression) &&
-      call.expression.name.text === 'map' &&
+      /^(map|flatMap)$/.test(call.expression.name.text) &&
       scope.parameters[0] === parameter
     ) {
-      const { values, isWhole } = await this.valuesOf(
-        call.expression.expression,
+      const items = itemsIn(
+        await this.valuesOf(call.expression.expression, reading),
       )
-      const items = {
-        values: values.filter((value) => Array.isArray(value)).flat(),
-        isWhole,
-      }
-      return property === null ? items : propertyOf(items, property)
+      if (property !== null) return propertyOf(items, property, name)
+      return ts.isIdentifier(parameter.name) ? items : gapOf(name)
     }
-    if (property === null) return UNKNOWN
+    if (property === null) return gapOf(name)
     // A property of a component: ask every place that draws it.
     const uses = this.uses.get(this.keyOf(scope)) ?? []
-    const given = await Promise.all(
-      uses.map(async (use) =>
-        property === 'children'
-          ? this.textOf(use)
-          : this.attributeValues(use, property),
-      ),
-    )
-    return given.length > 0 ? either(...given) : UNKNOWN
+    if (uses.length === 0 || reading.has(parameter)) return gapOf(name)
+    const onTheWay = new Set([...reading, parameter])
+    const given: Values = []
+    for (const use of uses) {
+      const values =
+        property === 'children' && isAround(use)
+          ? joined(await this.textParts(use.parent.children))
+          : await this.attributeValues(use, property, onTheWay)
+      if (values.length > 0) given.push(...values)
+      else {
+        const first = defaultFor(parameter.name, name.text)
+        if (first) given.push(...(await this.valuesOf(first, onTheWay)))
+      }
+    }
+    return given
   }
 
   /** Reads an imported constant: from the source inside an app, by loading it from a shared package. */
   private async exportedValue(
     file: SourceFile,
     { specifier, name }: { specifier: string; name: string },
-  ): Promise<Values> {
+    reading: Reading,
+  ): Promise<Values | null> {
     const target = this.resolveImport(file, specifier)
-    if (!target) return UNKNOWN
+    if (!target) return null
     // The shared packages hold plain values that can be loaded without an app.
     if (/\/packages\/[a-z-]+\/src\/.*\.ts$/.test(target.path)) {
       const module = (await import(pathToFileURL(target.path).href)) as object
       const value = Reflect.get(module, name) as unknown
-      return value === undefined ? UNKNOWN : { values: [value], isWhole: true }
+      return value === undefined ? null : [value]
     }
     const constant = constantIn(target.node, name)
-    if (constant?.initializer) return this.valuesOf(constant.initializer)
-    for (const statement of target.node.statements)
-      if (
-        ts.isExportDeclaration(statement) &&
-        statement.moduleSpecifier &&
-        ts.isStringLiteral(statement.moduleSpecifier)
-      ) {
-        const passed =
-          statement.exportClause && ts.isNamedExports(statement.exportClause)
-            ? statement.exportClause.elements.find(
-                (element) => element.name.text === name,
-              )
-            : undefined
-        // `export *` passes everything on; a list passes only what it names.
-        if (statement.exportClause && !passed) continue
-        const value = await this.exportedValue(target, {
-          specifier: statement.moduleSpecifier.text,
-          name: (passed?.propertyName ?? passed?.name)?.text ?? name,
-        })
-        if (value.values.length > 0) return value
-      }
-    return UNKNOWN
+    if (constant?.initializer)
+      return this.valuesOf(constant.initializer, reading)
+    for (const { from, name: inside } of passedOn(target, name)) {
+      const value = await this.exportedValue(
+        target,
+        { specifier: from, name: inside },
+        reading,
+      )
+      if (value) return value
+    }
+    return null
   }
 
-  /** Finds a component that a file declares under a name. */
+  /** Finds a function, class or constant that a file declares under a name. */
   private componentIn(file: SourceFile, name: string): Component[] | null {
     for (const statement of file.node.statements) {
-      if (ts.isFunctionDeclaration(statement) && statement.name?.text === name)
+      if (
+        (ts.isFunctionDeclaration(statement) ||
+          ts.isClassDeclaration(statement)) &&
+        statement.name?.text === name
+      )
         return [{ file, name, body: statement }]
       if (ts.isVariableStatement(statement))
         for (const declaration of statement.declarationList.declarations)
@@ -753,6 +1028,38 @@ export class WindowReader {
               ...loaded.flatMap((target) => this.exportsOf(target)),
             ]
           }
+    }
+    return null
+  }
+
+  /** Finds what a file offers under a name, also when it only passes it on. */
+  private exported(file: SourceFile, name: string): Component[] | null {
+    for (const statement of file.node.statements) {
+      const isDefault =
+        name === 'default' &&
+        (ts.isExportAssignment(statement) ||
+          (ts.isFunctionDeclaration(statement) &&
+            statement.modifiers?.some(
+              ({ kind }) => kind === ts.SyntaxKind.DefaultKeyword,
+            )))
+      if (!isDefault) continue
+      if (!ts.isExportAssignment(statement))
+        return [{ file, name, body: statement }]
+      const held = unwrap(statement.expression)
+      return ts.isIdentifier(held)
+        ? this.drawnBy(file, held.text)
+        : [{ file, name, body: held }]
+    }
+    const own = this.componentIn(file, name)
+    if (own) return own
+    for (const { from, name: inside } of passedOn(file, name)) {
+      const target = from === '' ? file : this.resolveImport(file, from)
+      const found =
+        target &&
+        (from === ''
+          ? this.drawnBy(file, inside)
+          : this.exported(target, inside))
+      if (found) return found
     }
     return null
   }
@@ -777,30 +1084,34 @@ export class WindowReader {
     return files
   }
 
+  /** Everything with a capital letter that a file offers. Hooks and helpers draw nothing by themselves. */
   private exportsOf(file: SourceFile): Component[] {
-    return file.node.statements.flatMap((statement): Component[] => {
-      const names = ts.isFunctionDeclaration(statement)
-        ? [statement.name?.text]
-        : ts.isVariableStatement(statement)
-          ? statement.declarationList.declarations.map(({ name }) =>
-              name.getText(),
-            )
-          : ts.isExportAssignment(statement)
-            ? [statement.expression.getText()]
-            : []
-      const isExported =
-        ts.isExportAssignment(statement) ||
-        (ts.canHaveModifiers(statement) &&
-          ts
-            .getModifiers(statement)
-            ?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword))
-      return isExported
-        ? names
-            // Components start with a capital letter; hooks and helpers draw nothing by themselves.
-            .filter((name): name is string => /^[A-Z]/.test(name ?? ''))
-            .flatMap((name) => this.componentIn(file, name) ?? [])
+    const names = file.node.statements.flatMap((statement): string[] => {
+      if (ts.isExportAssignment(statement)) return ['default']
+      if (ts.isExportDeclaration(statement))
+        return statement.exportClause &&
+          ts.isNamedExports(statement.exportClause)
+          ? statement.exportClause.elements.map(({ name }) => name.text)
+          : []
+      const modifiers = ts.canHaveModifiers(statement)
+        ? (ts.getModifiers(statement) ?? []).map(({ kind }) => kind)
+        : []
+      if (!modifiers.includes(ts.SyntaxKind.ExportKeyword)) return []
+      if (modifiers.includes(ts.SyntaxKind.DefaultKeyword)) return ['default']
+      if (
+        ts.isFunctionDeclaration(statement) ||
+        ts.isClassDeclaration(statement)
+      )
+        return [statement.name?.text ?? '']
+      return ts.isVariableStatement(statement)
+        ? statement.declarationList.declarations.map(({ name }) =>
+            name.getText(),
+          )
         : []
     })
+    return names
+      .filter((name) => /^([A-Z]|default$)/.test(name))
+      .flatMap((name) => this.exported(file, name) ?? [])
   }
 
   private keyOf(node: ts.Node): string {
@@ -889,6 +1200,48 @@ export class WindowReader {
   }
 }
 
+/** Tells whether a tag has children, as `<b>…</b>` and not as `<b />`. */
+const isAround = (
+  element: ts.JsxOpeningLikeElement,
+): element is ts.JsxOpeningElement & { parent: ts.JsxElement } =>
+  ts.isJsxOpeningElement(element)
+
+/** The functions, constants and parameters on the way to a value. */
+type Reading = ReadonlySet<ts.Node>
+
+/** A `ui` folder holds parts in files like `button.tsx`, and components like `ThemeSelector.tsx`. */
+const isPart = ({ path }: SourceFile): boolean =>
+  /\/(components|src)\/ui\/[a-z-]+\.tsx$/.test(path)
+
+/** The items of every list among the values. */
+const itemsIn = (lists: Values): Values =>
+  lists.flatMap((list) => (Array.isArray(list) ? (list as Values) : [list]))
+
+/** Lists where a file gets a name from that it passes on.
+ * @returns For each candidate the file, with an empty text for this file itself, and the name there.
+ * @example passedOn(file, 'Row') // => [{ from: './Row', name: 'NativeRow' }]
+ */
+function passedOn(
+  file: SourceFile,
+  name: string,
+): { from: string; name: string }[] {
+  return file.node.statements.flatMap((statement) => {
+    if (!ts.isExportDeclaration(statement)) return []
+    const from =
+      statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)
+        ? statement.moduleSpecifier.text
+        : ''
+    if (!statement.exportClause) return [{ from, name }]
+    if (!ts.isNamedExports(statement.exportClause)) return []
+    return statement.exportClause.elements
+      .filter((element) => element.name.text === name)
+      .map((element) => ({
+        from,
+        name: (element.propertyName ?? element.name).text,
+      }))
+  })
+}
+
 /** Takes the brackets and type notes off an expression, and the declaration off a function. */
 function unwrap(node: ts.Node): ts.Node {
   return ts.isParenthesizedExpression(node) ||
@@ -929,16 +1282,35 @@ function hasTags(node: ts.Node): boolean {
   )
 }
 
-/** Reads one property of every value that is an object. */
-function propertyOf({ values, isWhole }: Values, property: string): Values {
-  const inside = values
-    .filter(
-      (value) =>
-        typeof value === 'object' && value !== null && !Array.isArray(value),
-    )
-    .map((value) => Reflect.get(value as object, property) as unknown)
-    .filter((value) => value !== undefined)
-  return { values: inside, isWhole: isWhole && inside.length > 0 }
+/** Reads one property of every value that is an object.
+ * @param node - The expression, for the message when a value is not known.
+ */
+function propertyOf(values: Values, property: string, node?: ts.Node): Values {
+  return values.flatMap((value): Values => {
+    if (value instanceof Gap)
+      return node ? gapOf(node) : [new Gap(`${value.expression}.${property}`)]
+    if (typeof value !== 'object' || value === null || Array.isArray(value))
+      return []
+    if (property in value) {
+      const inside: unknown = Reflect.get(value, property)
+      return inside === undefined ? [] : [inside]
+    }
+    // The property can be in a part of the object that is not known.
+    return SPREAD in value ? [Reflect.get<object, symbol>(value, SPREAD)] : []
+  })
+}
+
+/** The value that a pattern gives a name when nobody passes one.
+ * @example defaultFor(pattern, 'label') // => the expression 'Save' in `{ label = 'Save' }`
+ */
+function defaultFor(
+  pattern: ts.BindingName,
+  name: string,
+): ts.Expression | null {
+  return ts.isObjectBindingPattern(pattern)
+    ? (pattern.elements.find((candidate) => candidate.name.getText() === name)
+        ?.initializer ?? null)
+    : null
 }
 
 /** The property that a pattern takes a name from; null when the name is the whole value.

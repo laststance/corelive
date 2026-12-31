@@ -53,11 +53,14 @@ test('with the keyboard alone, a person opens the search, finds Daily lines and 
   expect(field).toHaveFocus()
   await user.keyboard('daily lines')
   const options = await screen.findAllByRole('option')
-  expect(options[0]).toHaveTextContent('Daily lines')
+  expect(options[0]).toHaveTextContent('How do I get the same lines every day?')
   expect(options[0]).toHaveAttribute('aria-selected', 'true')
   await user.keyboard('{ArrowDown}')
+  expect(options[1]).toHaveTextContent('Daily lines')
   expect(options[1]).toHaveAttribute('aria-selected', 'true')
-  await user.keyboard('{ArrowUp}{Enter}')
+  // A screen reader says the result that Enter opens.
+  expect(field).toHaveAttribute('aria-activedescendant', options[1]!.id)
+  await user.keyboard('{Enter}')
 
   // Assert
   expect(assign).toHaveBeenCalledExactlyOnceWith(
@@ -82,7 +85,7 @@ test('a result on the same page opens after the dialog is gone', async () => {
   // Act
   await user.keyboard('{Meta>}k{/Meta}')
   await screen.findAllByRole('option')
-  await user.keyboard('daily lines{Enter}')
+  await user.keyboard('daily lines{ArrowDown}{Enter}')
 
   // Assert
   await waitFor(() =>
@@ -152,7 +155,7 @@ test('a word without results keeps the text and shows two ways on', async () => 
   )
   expect(screen.getByRole('link', { name: 'Tell us' })).toHaveAttribute(
     'href',
-    'https://github.com/laststance/corelive/issues',
+    '/help/report-a-problem',
   )
 })
 
@@ -207,7 +210,7 @@ test('Escape closes the search, gives the focus back and forgets the word', asyn
 
 // Value: protects=the place of a person who uses the keyboard; fails_when=⌘K in the open search takes its own field
 // for the place to return to, or a way out keeps the old word; no_claim=nothing beyond protects.
-test('⌘K in the open search does not lose the way back, and Close forgets the word too', async () => {
+test('a second ⌘K closes the search and goes back, and Close forgets the word too', async () => {
   // Arrange
   const user = userEvent.setup()
   serve(Response.json(listSearchEntries()))
@@ -224,14 +227,61 @@ test('⌘K in the open search does not lose the way back, and Close forgets the 
   await user.keyboard('{Meta>}k{/Meta}')
   await screen.findAllByRole('option')
   await user.keyboard('undo{Meta>}k{/Meta}')
-  await user.click(screen.getByRole('button', { name: 'Close' }))
 
   // Assert
   await waitFor(() => expect(link).toHaveFocus())
+  expect(screen.queryByRole('dialog')).toBeNull()
 
   // Act
+  await user.keyboard('{Meta>}k{/Meta}undo')
+  await user.click(screen.getByRole('button', { name: 'Close' }))
   await user.keyboard('{Meta>}k{/Meta}')
 
   // Assert
   expect(screen.getByRole('combobox')).toHaveValue('')
+})
+
+// Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or
+// does nothing; no_claim=nothing beyond protects.
+test('Enter on a button of the search presses that button and opens no result', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(new TypeError('Failed to fetch'), Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  const again = await screen.findByRole('button', { name: 'Try again' })
+  again.focus()
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(await screen.findAllByRole('option')).toHaveLength(5)
+
+  // Act
+  screen.getByRole('button', { name: 'Close' }).focus()
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(assign).not.toHaveBeenCalled()
+})
+
+test('⌘ and a click leave a result to the browser, which opens a new tab', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  const [result] = await screen.findAllByRole('option')
+  await user.keyboard('{Meta>}')
+  await user.click(result!)
+  await user.keyboard('{/Meta}')
+
+  // Assert
+  expect(result).toHaveAttribute('href', '/help/first-line')
+  expect(assign).not.toHaveBeenCalled()
+  expect(screen.getByRole('dialog')).toBeVisible()
 })

@@ -31,6 +31,34 @@ const sessions = [
   [88, 1, 'Start a sketchbook'],
 ] as const
 
+/** What a person writes down again and again, for a year that looks like one. */
+const YEAR_TITLES = [
+  'Water the plants',
+  'Read one chapter',
+  'Walk in the park',
+  'Answer the letters',
+  'Practice the piano',
+  'Cook something new',
+] as const
+
+/**
+ * Makes finished lines for a whole year, the same ones each time.
+ * @returns Days ago, category and title, as in `sessions`. Some days are rest days.
+ */
+function makeYear(): [number, number, string][] {
+  return Array.from({ length: 365 }, (_, daysAgo) => {
+    // Two waves that do not fit into each other: busy weeks, quiet weeks, and days without a line.
+    const wave = Math.sin(daysAgo / 9) * 2 + Math.sin(daysAgo * 2.4) * 2.2
+    return Array.from({ length: Math.max(0, Math.round(wave + 1.2)) }).map(
+      (_line, index): [number, number, string] => [
+        daysAgo,
+        (daysAgo + index) % 3 === 0 ? 2 : 1,
+        YEAR_TITLES[(daysAgo + index) % YEAR_TITLES.length]!,
+      ],
+    )
+  }).flat()
+}
+
 type DatedCompletion = Omit<DayDetailTask, 'category'> & {
   categoryId: number
 }
@@ -50,7 +78,12 @@ export function createActivityFixture(
   const seedToday = toLocalDayKey(seededAt, browserZone)
   const mode = parameters.get('activity')
   let failNextHeatmap = mode === 'retry'
-  const records = mode === 'empty' || parameters.has('delete') ? [] : sessions
+  const records =
+    mode === 'empty' || parameters.has('delete')
+      ? []
+      : mode === 'year'
+        ? makeYear()
+        : sessions
   const datedEntries = records.map<DatedCompletion>(
     ([daysAgo, categoryId, title], index) => {
       const date = shiftIsoDate(seedToday, -daysAgo)

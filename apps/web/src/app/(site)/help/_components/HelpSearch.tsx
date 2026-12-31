@@ -21,7 +21,7 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
-import { findHelp, wordsOf } from '../_content/findHelp'
+import { findHelp, type SearchResult } from '../_content/findHelp'
 import type { SearchEntry } from '../_content/searchHelp'
 
 import { Keys } from './Keys'
@@ -36,6 +36,8 @@ const FIRST_QUESTIONS = [
   '/help/where-is-my-writing',
   '/help/window-is-gone',
 ]
+
+const NOTHING: SearchResult = { groups: [], isClose: false, words: [] }
 
 type Index =
   | { state: 'none' | 'loading' | 'failed' }
@@ -78,12 +80,20 @@ export function HelpSearch({ className }: { className?: string }) {
   const [index, setIndex] = useState<Index>({ state: 'none' })
   /** The result that Enter opens; a new query starts at the first one again. */
   const [chosen, setChosen] = useState('')
+  /** The click asks for a new tab, which the browser opens itself. */
+  const isForNewTab = useRef(false)
   /** The address of the chosen result, until the browser opens it. */
   const leavingFor = useRef<string | null>(null)
   /** What had the focus before, also when ⌘K opened the search from a link. */
   const opener = useRef<Element | null>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  /** A press on a touch screen is a visit, a focus and a click. Only the first one loads. */
+  const isLoading = useRef(false)
 
   const load = async (): Promise<void> => {
+    if (isLoading.current || index.state === 'ready') return
+    isLoading.current = true
     setIndex({ state: 'loading' })
     try {
       const answer = await fetch(INDEX_URL)
@@ -95,14 +105,17 @@ export function HelpSearch({ className }: { className?: string }) {
       })
     } catch {
       setIndex({ state: 'failed' })
+    } finally {
+      isLoading.current = false
     }
   }
   const open = (): void => {
-    // ⌘K in the open search must not make its own field the place to return to.
-    if (isOpen) return
-    opener.current = document.activeElement
+    const { activeElement } = document
+    // Safari gives a button no focus when it is clicked.
+    opener.current =
+      activeElement === document.body ? button.current : activeElement
     setIsOpen(true)
-    if (index.state === 'none' || index.state === 'failed') void load()
+    void load()
   }
 
   /** Every way out forgets the word, so that the next search starts empty. */
@@ -117,27 +130,41 @@ export function HelpSearch({ className }: { className?: string }) {
       if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey))
         return
       event.preventDefault()
-      open()
+      if (isOpen) close()
+      else open()
     }
     window.addEventListener('keydown', onKeyDown)
     return (): void => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const words = wordsOf(query)
-  const groups = useMemo(() => {
-    if (index.state !== 'ready') return []
+  const { groups, isClose, words } = useMemo((): SearchResult => {
+    if (index.state !== 'ready') return NOTHING
     if (query.trim()) return findHelp(index.entries, query)
-    return [
-      {
-        group: 'Try one of these',
-        entries: FIRST_QUESTIONS.flatMap(
-          (href) => index.entries.find((entry) => entry.href === href) ?? [],
-        ),
-      },
-    ]
+    return {
+      ...NOTHING,
+      groups: [
+        {
+          group: 'Try one of these',
+          entries: FIRST_QUESTIONS.flatMap(
+            (href) => index.entries.find((entry) => entry.href === href) ?? [],
+          ),
+        },
+      ],
+    }
   }, [index, query])
   const count = groups.reduce((sum, { entries }) => sum + entries.length, 0)
   const first = groups[0]?.entries[0]?.href ?? ''
+
+  useCycleEffect(() => {
+    // cmdk names the result before the last change, so a screen reader would say another one than Enter opens.
+    const chosenResult = panel.current?.querySelector(
+      '[cmdk-item][aria-selected="true"]',
+    )
+    const field = panel.current?.querySelector('input')
+    if (chosenResult?.id)
+      field?.setAttribute('aria-activedescendant', chosenResult.id)
+    else field?.removeAttribute('aria-activedescendant')
+  })
 
   /** The browser itself opens the address, so that a row on this or another page gets the focus. */
   const leaveFor = (href: string): void => {
@@ -151,12 +178,13 @@ export function HelpSearch({ className }: { className?: string }) {
   return (
     <>
       <Button
+        ref={button}
         variant="outline"
         aria-keyshortcuts="Meta+K Control+K"
         onClick={open}
         // A moment before the press, so that the first letter already finds something.
-        onPointerEnter={() => void (index.state === 'none' && load())}
-        onFocus={() => void (index.state === 'none' && load())}
+        onPointerEnter={() => void load()}
+        onFocus={() => void load()}
         className={cn(
           'noscript:hidden h-10 w-full justify-start gap-2 px-3 font-normal text-muted-foreground',
           className,
@@ -170,6 +198,7 @@ export function HelpSearch({ className }: { className?: string }) {
       </Button>
       <Dialog open={isOpen} onOpenChange={(next) => (next ? open() : close())}>
         <DialogContent
+          ref={panel}
           showCloseButton={false}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
@@ -181,7 +210,7 @@ export function HelpSearch({ className }: { className?: string }) {
             else if (href === null && opener.current instanceof HTMLElement)
               opener.current.focus()
           }}
-          className="top-[10vh] max-h-[80vh] translate-y-0 gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0 sm:max-w-2xl"
+          className="top-[10vh] flex max-h-[80vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0 sm:max-w-2xl"
         >
           <DialogTitle className="sr-only">Search the help</DialogTitle>
           <DialogDescription className="sr-only">
@@ -193,7 +222,15 @@ export function HelpSearch({ className }: { className?: string }) {
             loop
             value={chosen || first}
             onValueChange={setChosen}
-            className="**:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4 min-h-0"
+            // cmdk opens a result with every Enter, also with one on a button or a link.
+            onKeyDownCapture={(event) => {
+              if (
+                event.key === 'Enter' &&
+                !(event.target instanceof HTMLInputElement)
+              )
+                event.stopPropagation()
+            }}
+            className="**:data-[slot=command-input-wrapper]:h-14 **:data-[slot=command-input-wrapper]:gap-3 **:data-[slot=command-input-wrapper]:px-4 h-auto min-h-0 flex-1"
           >
             <div className="**:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:border-b-0 flex items-center border-b">
               <CommandInput
@@ -202,7 +239,7 @@ export function HelpSearch({ className }: { className?: string }) {
                   setQuery(next)
                   setChosen('')
                 }}
-                placeholder="Search questions, settings, keys and tools"
+                placeholder="What are you looking for?"
                 className="text-base"
               />
               <Button
@@ -214,7 +251,17 @@ export function HelpSearch({ className }: { className?: string }) {
                 Close
               </Button>
             </div>
-            <CommandList className="max-h-none min-h-40 flex-1 scroll-py-2 p-2">
+            {isClose && (
+              <p className="px-5 pt-3 text-muted-foreground">
+                Nothing has all of these words. This is close:
+              </p>
+            )}
+            <CommandList
+              className={cn(
+                'max-h-none min-h-0 flex-1 scroll-py-2 p-2',
+                count === 0 && 'hidden',
+              )}
+            >
               {groups.map(({ group, entries }) => (
                 <CommandGroup
                   key={group}
@@ -225,82 +272,102 @@ export function HelpSearch({ className }: { className?: string }) {
                     <CommandItem
                       key={href}
                       value={href}
-                      onSelect={() => leaveFor(href)}
-                      className="flex-col items-start gap-0.5 px-3 py-2"
+                      onSelect={() => {
+                        if (!isForNewTab.current) leaveFor(href)
+                        isForNewTab.current = false
+                      }}
+                      className="group/result flex-col items-start gap-0.5 px-3 py-2"
+                      asChild
                     >
-                      <span className="type-body text-foreground">
-                        <Marked text={title} words={words} />
-                      </span>
-                      <span className="type-small line-clamp-2 text-muted-foreground">
-                        <Marked text={detail} words={words} />
-                      </span>
+                      {/* A real link, so that ⌘ and a click open it in a new tab. */}
+                      <a
+                        href={href}
+                        tabIndex={-1}
+                        onClick={(event) => {
+                          isForNewTab.current =
+                            event.metaKey || event.ctrlKey || event.shiftKey
+                          if (!isForNewTab.current) event.preventDefault()
+                        }}
+                      >
+                        <span className="type-body text-foreground">
+                          <Marked text={title} words={words} />
+                        </span>
+                        <span className="type-small line-clamp-2 text-muted-foreground group-data-[selected=true]/result:text-foreground">
+                          <Marked text={detail} words={words} />
+                        </span>
+                      </a>
                     </CommandItem>
                   ))}
                 </CommandGroup>
               ))}
-              {/* Only a slow connection gets to see this. */}
-              {index.state === 'loading' && (
-                <p className="fade-in animate-in fill-mode-both p-4 text-muted-foreground delay-500">
-                  Loading the search…
-                </p>
-              )}
-              {index.state === 'failed' && (
-                <div
-                  role="alert"
-                  className="flex flex-col items-start gap-3 p-4"
-                >
-                  <p>
-                    The search could not load. Check your connection, or go to{' '}
-                    <a href="/help#questions" className={TEXT_LINK_CLASS}>
-                      all questions
-                    </a>
-                    .
-                  </p>
-                  <Button variant="outline" onClick={() => void load()}>
-                    Try again
-                  </Button>
-                </div>
-              )}
-              {index.state === 'ready' && count === 0 && (
-                <div className="space-y-2 p-4">
-                  <p>
-                    Nothing for “{query.trim()}”. Try another word, or look
-                    through{' '}
-                    <a href="/help#questions" className={TEXT_LINK_CLASS}>
-                      all questions
-                    </a>
-                    .
-                  </p>
-                  <p className="text-muted-foreground">
-                    Is something missing here?{' '}
-                    <a
-                      href="https://github.com/laststance/corelive/issues"
-                      className={TEXT_LINK_CLASS}
-                    >
-                      Tell us
-                    </a>
-                    .
-                  </p>
-                </div>
-              )}
             </CommandList>
-            <p className="type-small pointer-coarse:hidden flex items-center gap-4 border-t px-4 py-3 text-muted-foreground">
-              <span>
-                <Keys>↑</Keys> <Keys>↓</Keys> choose
-              </span>
-              <span>
-                <Keys>Enter</Keys> open
-              </span>
-              <span>
-                <Keys>esc</Keys> close
-              </span>
-            </p>
+            {/* Links and buttons stand outside the list, which may only hold results. */}
+            {/* Only a slow connection gets to see this. */}
+            {index.state === 'loading' && (
+              <p className="fade-in animate-in fill-mode-both min-h-40 p-5 text-muted-foreground delay-500">
+                Loading the search…
+              </p>
+            )}
+            {index.state === 'failed' && (
+              <div role="alert" className="flex flex-col items-start gap-3 p-5">
+                <p>
+                  The search could not load. Check your connection, or go to{' '}
+                  <a
+                    href="/help#questions"
+                    onClick={close}
+                    className={TEXT_LINK_CLASS}
+                  >
+                    all questions
+                  </a>
+                  .
+                </p>
+                <Button variant="outline" onClick={() => void load()}>
+                  Try again
+                </Button>
+              </div>
+            )}
+            {index.state === 'ready' && count === 0 && (
+              <div className="min-h-40 space-y-2 p-5">
+                <p>
+                  Nothing for “{query.trim()}”. Try another word, or look
+                  through{' '}
+                  <a
+                    href="/help#questions"
+                    onClick={close}
+                    className={TEXT_LINK_CLASS}
+                  >
+                    all questions
+                  </a>
+                  .
+                </p>
+                <p className="text-muted-foreground">
+                  Is something missing here?{' '}
+                  <a href="/help/report-a-problem" className={TEXT_LINK_CLASS}>
+                    Tell us
+                  </a>
+                  .
+                </p>
+              </div>
+            )}
+            <div className="type-small flex items-center gap-4 border-t px-4 py-3 text-muted-foreground">
+              <p className="pointer-coarse:hidden flex items-center gap-4">
+                <span>
+                  <Keys>↑</Keys> <Keys>↓</Keys> choose
+                </span>
+                <span>
+                  <Keys>Enter</Keys> open
+                </span>
+                <span>
+                  <Keys>esc</Keys> close
+                </span>
+              </p>
+              <p role="status" className="ml-auto tabular-nums">
+                {index.state === 'ready' && query.trim()
+                  ? `${count} ${count === 1 ? 'result' : 'results'}`
+                  : ''}
+              </p>
+            </div>
           </Command>
-          <p role="status" className="sr-only">
-            {index.state === 'ready' && query.trim()
-              ? `${count} ${count === 1 ? 'result' : 'results'}`
-              : ''}
-          </p>
         </DialogContent>
       </Dialog>
     </>

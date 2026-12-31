@@ -1,16 +1,48 @@
-import { anchorFor } from './anchors'
+import { anchorFor, anchorOf } from './anchors'
 import { TOPICS } from './articles'
+import { plainText } from './parseInline'
 import { REFERENCE_PAGES } from './reference'
 import { AGENT_TOOLS } from './reference/agentTools'
 import { KEY_GROUPS } from './reference/keys'
-import type { AgentTool, Article, ReferencePage } from './types'
+import type { AgentTool, Article, ReferencePage, Step } from './types'
 
 export { TOPICS }
+
+/** The topic of all reference pages. */
+export const LOOK_IT_UP = 'Look it up'
 
 /** All articles in one list, in the order of the start page. */
 export const ARTICLES: readonly Article[] = TOPICS.flatMap(
   ({ articles }) => articles,
 )
+
+/**
+ * Lists every text of an article, with its marks.
+ *
+ * The page looks for signs such as ⌘ in them, and `check-help.ts` checks the names in them.
+ * @example textsOf(article) // => ['Press **Details**, …', …]
+ */
+export function textsOf({
+  answer,
+  before,
+  steps = [],
+  ways = [],
+  notes = [],
+}: Article): string[] {
+  const inSteps = (list: readonly Step[]): string[] =>
+    list.map((step) => (typeof step === 'string' ? step : step.text))
+  return [
+    answer,
+    ...(before ? [before] : []),
+    ...inSteps(steps),
+    ...ways.flatMap(({ title, text, steps: inside = [] }) => [
+      title,
+      ...(text ? [text] : []),
+      ...inSteps(inside),
+    ]),
+    ...notes,
+  ]
+}
 
 /** One reference page, as the lists of pages show it. */
 interface ReferenceSummary {
@@ -71,10 +103,10 @@ export function nameOfPage(target: string): string {
     })),
     ...REFERENCE_PAGES.flatMap(({ slug: owner, groups }) =>
       groups.flatMap(({ title, entries }) =>
-        entries.map(({ name }) => ({
+        entries.map((entry) => ({
           page: owner,
-          name,
-          id: anchorFor(title, name),
+          name: entry.name,
+          id: anchorOf(title, entry),
         })),
       ),
     ),
@@ -98,10 +130,16 @@ export function helpAddresses(): string[] {
     ...REFERENCE_PAGES.flatMap(({ slug, groups }) =>
       groups.flatMap(({ title, entries }) =>
         entries.map(
-          ({ name }) => `/help/reference/${slug}#${anchorFor(title, name)}`,
+          (entry) => `/help/reference/${slug}#${anchorOf(title, entry)}`,
         ),
       ),
     ),
     ...AGENT_TOOL_LIST.map(({ name }) => `/help/reference/agent-tools#${name}`),
+    ...KEY_GROUPS.flatMap(({ title, entries }) =>
+      entries.map(
+        ({ text }) =>
+          `/help/reference/keys#${anchorFor(title, plainText(text))}`,
+      ),
+    ),
   ]
 }

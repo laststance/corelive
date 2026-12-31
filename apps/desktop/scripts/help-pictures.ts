@@ -1,18 +1,22 @@
 /**
  * Makes the pictures of the help from the real windows of the app.
  *
- * It starts the headless fixtures of LiveEditor and Settings, uses them as a person would, and
- * saves each window in light and in dark. Run it again after a change of these windows:
+ * It starts the headless fixtures of LiveEditor, Settings and CoreLive Dashboard, and the small
+ * window of the Chrome extension. It uses them as a person would, draws the numbers of the steps on
+ * them, and saves each one in light and in dark. Run it again after a change of these windows:
  * `pnpm electron:build:ts && pnpm help:pictures`. A name as argument makes only that picture.
  *
  * @module help-pictures
  */
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 import sharp from 'sharp'
 
@@ -39,14 +43,19 @@ type Step =
 
 interface Picture {
   /** The fixture that `qa:offline-editor` or `qa:settings` offers. */
-  window: 'local-only' | 'recovery' | 'settings'
+  window: 'local-only' | 'recovery' | 'settings' | 'dashboard' | 'chrome'
   /** The state of Settings, as `qa-fixture-states.ts` names it. */
   state?: string
   /** Without one, the width of the Settings window; LiveEditor works at that width too. */
   width?: number
   height: number
   steps: Step[]
+  /** The number of each step of the article, with the name of what it is about. `text:` puts it above the words, where the control has no room. */
+  marks?: Readonly<Record<number, string>>
 }
+
+/** The menu at the top of Settings, by its name for screen readers. */
+const SECTION = 'Current settings section'
 
 const finish = (line: string): Step[] => [
   { type: line },
@@ -85,6 +94,26 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       { type: 'Plan the weekend' },
     ],
   },
+  'live-editor': {
+    window: 'local-only',
+    width: 480,
+    height: 300,
+    steps: [
+      { type: 'Call the dentist' },
+      { press: 'Enter' },
+      ...finish('Water the plants'),
+      { type: 'Plan the weekend' },
+    ],
+    marks: {
+      1: 'Details',
+      2: 'Undo last completion',
+      3: 'text:Follow Spaces',
+      4: 'Close LiveEditor',
+      5: 'Writing category',
+      6: 'text:Opacity',
+      7: 'Write one thing',
+    },
+  },
   details: {
     window: 'local-only',
     height: 420,
@@ -95,6 +124,18 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       { click: 'Details' },
       { show: 'Recent completions', below: 12 },
     ],
+    marks: { 1: 'Details', 2: 'Recent completions', 3: 'Undo' },
+  },
+  export: {
+    window: 'local-only',
+    height: 380,
+    steps: [
+      ...finish('Water the plants'),
+      { type: 'Plan the weekend' },
+      { click: 'Details' },
+      { show: 'Export writing', below: 150 },
+    ],
+    marks: { 1: 'Details', 2: 'Export writing' },
   },
   categories: {
     window: 'local-only',
@@ -105,6 +146,7 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       ...makeCategory('Reading'),
       ...makeCategory('Garden'),
     ],
+    marks: { 1: 'Writing category', 2: 'Create category…' },
   },
   notes: {
     window: 'local-only',
@@ -125,6 +167,21 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       { type: 'Pack `boots` and a map.' },
     ],
   },
+  file: {
+    window: 'local-only',
+    height: 320,
+    steps: [
+      {
+        control: {
+          openFile: { name: 'Packing.md', text: '# Packing\n\n- Boots\n- Map' },
+        },
+      },
+      { click: 'Write one thing' },
+      { press: 'Meta+ArrowDown' },
+      { press: 'Enter' },
+      { type: '- Rain jacket' },
+    ],
+  },
   attention: {
     window: 'local-only',
     height: 440,
@@ -134,17 +191,58 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       { type: ' tonight' },
       { click: 'Not saved' },
     ],
+    marks: { 1: 'Not saved', 2: 'Retry', 3: 'Copy writing' },
   },
-  recovery: { window: 'recovery', height: 380, steps: [] },
-  'settings-application': { window: 'settings', height: 380, steps: [] },
-  'settings-daily-lines': {
+  recovery: {
+    window: 'recovery',
+    height: 380,
+    steps: [],
+    marks: { 1: 'Export files', 2: 'Preview recovery copy' },
+  },
+  chrome: {
+    window: 'chrome',
+    width: 340,
+    height: 330,
+    steps: [],
+    marks: { 6: 'Add to finished' },
+  },
+  dashboard: {
+    window: 'dashboard',
+    width: 1120,
+    height: 620,
+    // In December, the year in review opens by itself.
+    steps: [{ press: 'Escape' }],
+  },
+  'settings-application': {
     window: 'settings',
     height: 380,
+    steps: [],
+    marks: { 1: SECTION, 2: 'Hide App Icon', 3: 'Show in Menu Bar' },
+  },
+  'settings-window': {
+    window: 'settings',
+    height: 400,
+    steps: [{ choose: 'LiveEditor' }, { show: 'Keep on top', below: 80 }],
+  },
+  'settings-clear': {
+    window: 'settings',
+    height: 420,
+    steps: [
+      { choose: 'LiveEditor' },
+      { click: 'Clear finished lines' },
+      { show: 'Clear finished lines', below: 90 },
+    ],
+    marks: { 1: SECTION, 2: 'Clear finished lines', 3: 'text:Clear delay' },
+  },
+  'settings-daily-lines': {
+    window: 'settings',
+    height: 480,
     steps: [
       { choose: 'LiveEditor' },
       { fill: 'Daily lines', with: 'Stretch for ten minutes\nRead one page' },
       { show: 'Daily lines', below: 72 },
     ],
+    marks: { 1: SECTION, 2: 'Daily lines', 3: 'Add to', 4: 'Save' },
   },
   'settings-appearance': {
     window: 'settings',
@@ -155,6 +253,16 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
     window: 'settings',
     height: 380,
     steps: [{ choose: 'Shortcuts & Sound' }],
+    marks: { 1: SECTION, 2: 'Toggle shortcut' },
+  },
+  'settings-sound': {
+    window: 'settings',
+    height: 380,
+    steps: [
+      { choose: 'Shortcuts & Sound' },
+      { show: 'Shortcut opening sound', below: 80 },
+    ],
+    marks: { 1: SECTION, 2: 'Opening sound', 3: 'Preview' },
   },
   'settings-updates': {
     window: 'settings',
@@ -163,9 +271,17 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
   },
   'settings-account': {
     window: 'settings',
-    state: 'account-attached',
-    height: 240,
+    state: 'connect-confirm',
+    height: 380,
     steps: [],
+    marks: { 1: SECTION, 3: 'Connect this Mac' },
+  },
+  'settings-sign-out': {
+    window: 'settings',
+    state: 'signout-confirm',
+    height: 260,
+    steps: [],
+    marks: { 2: 'Sign out' },
   },
 }
 
@@ -174,7 +290,7 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
  * `INPUT` is replaced by the picture, its address and the files to write.
  */
 const BROWSER_SCRIPT = `async (page) => {
-  const { url, width, height, steps, files } = INPUT;
+  const { url, width, height, steps, marks, files } = INPUT;
   const browser = page.context().browser();
   for (const colorScheme of ['light', 'dark']) {
     const context = await browser.newContext({
@@ -183,20 +299,38 @@ const BROWSER_SCRIPT = `async (page) => {
       reducedMotion: 'reduce',
       viewport: { width, height },
     });
+    // The window of the extension asks Chrome for the open page and CoreLive for the categories.
+    await context.addInitScript(() => {
+      window.chrome = {
+        tabs: { query: async () => [{ title: 'How to repot a fern', url: 'https://example.com/ferns' }] },
+        runtime: {
+          sendNativeMessage: async () => ({
+            ok: true,
+            categories: [
+              { id: '1', path: 'General', isDefault: true },
+              { id: '2', path: 'Garden', isDefault: false },
+            ],
+          }),
+        },
+        storage: { local: { get: async () => ({ lastCategoryId: '2' }), set: async () => {} } },
+      };
+    });
     const view = await context.newPage();
     await view.goto(url[colorScheme]);
     await view.locator('textarea, select, h1').first().waitFor();
     await view.waitForTimeout(500);
-    const named = (name) => view
-      .getByRole('button', { name })
-      .or(view.getByRole('combobox', { name }))
-      .or(view.getByRole('option', { name }))
-      .or(view.getByRole('textbox', { name }))
-      .first();
+    const named = (name, exact = false) => view
+      .getByRole('button', { name, exact })
+      .or(view.getByRole('combobox', { name, exact }))
+      .or(view.getByRole('option', { name, exact }))
+      .or(view.getByRole('textbox', { name, exact }))
+      .or(view.getByRole('switch', { name, exact }))
+      .or(view.getByRole('checkbox', { name, exact }))
+      .or(view.getByRole('slider', { name, exact }));
     for (const step of steps) {
       if (step.type) await view.keyboard.type(step.type);
       else if (step.press) await view.keyboard.press(step.press);
-      else if (step.click) await named(step.click).click();
+      else if (step.click) await named(step.click).first().click();
       else if (step.fill) await view.getByRole('textbox', { name: step.fill }).fill(step.with);
       else if (step.choose) {
         const box = view.getByRole('checkbox', { name: step.choose });
@@ -219,6 +353,45 @@ const BROWSER_SCRIPT = `async (page) => {
       await view.waitForTimeout(350);
     }
     await view.waitForTimeout(900);
+    const badges = [];
+    for (const [number, name] of Object.entries(marks)) {
+      const words = name.replace('text:', '');
+      // "Undo" is also in the name of the arrow beside Details, and in rows that are scrolled away.
+      const seen = async (matches) => {
+        for (const match of await matches.all())
+          if (await match.evaluate((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            const top = document.elementFromPoint(x + width / 2, y + height / 2);
+            return top !== null && (element.contains(top) || top.contains(element));
+          })) return match;
+        return null;
+      };
+      const control = words === name
+        ? (await seen(named(words, true))) ?? (await seen(named(words)))
+        : null;
+      const isControl = control !== null;
+      const target = control ?? view.getByText(words, { exact: true }).first();
+      const box = await target.boundingBox();
+      if (!box) throw new Error('Nothing to mark for ' + name);
+      badges.push({ number, box, isControl, isAbove: words !== name });
+    }
+    await view.evaluate(({ badges, isDark }) => {
+      const size = 20;
+      for (const { number, box, isControl, isAbove } of badges) {
+        const badge = document.createElement('div');
+        badge.textContent = number;
+        // On the edge of a large control. Beside a small one and beside a text, so that nothing is covered.
+        const isLarge = isControl && box.width > 60;
+        const left = isAbove ? box.x - 12 : isLarge ? box.x - size / 2 : box.x - size - 3;
+        const middle = box.y + box.height / 2 - size / 2;
+        const top = isAbove ? box.y - 14 : isLarge && box.height > 80 ? box.y - size / 2 : middle;
+        badge.style.cssText = 'position:fixed;z-index:2147483647;display:flex;align-items:center;justify-content:center;'
+          + 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;font:600 12px/1 -apple-system,system-ui,sans-serif;'
+          + 'left:' + Math.max(2, left) + 'px;top:' + top + 'px;'
+          + (isDark ? 'background:#fafafa;color:#0a0a0a;box-shadow:0 0 0 2px #0a0a0a' : 'background:#0a0a0a;color:#fafafa;box-shadow:0 0 0 2px #ffffff');
+        document.body.append(badge);
+      }
+    }, { badges, isDark: colorScheme === 'dark' });
     await view.screenshot({ path: files[colorScheme], caret: 'hide' });
     await context.close();
   }
@@ -246,36 +419,71 @@ async function startFixture(
   throw new Error(`${args.join(' ')} did not start.`)
 }
 
-/** Runs a command of the headless browser and returns what it says. */
-function browser(...args: string[]): string {
-  const { stdout, stderr, status } = spawnSync(
-    process.execPath,
-    [join(repository, 'scripts/qa-browser.mjs'), ...args],
-    { encoding: 'utf8' },
-  )
-  if (status !== 0) throw new Error(`${stdout}\n${stderr}`)
+/** Runs a command of the headless browser and returns what it says.
+ * @throws When the command fails, with everything that it said.
+ */
+async function browser(...args: string[]): Promise<string> {
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    join(repository, 'scripts/qa-browser.mjs'),
+    ...args,
+  ])
   return stdout
+}
+
+/** Offers the built Chrome extension at an address, because a page from a file may load no modules. */
+async function serveExtension(): Promise<{ url: string; close: () => void }> {
+  const folder = join(repository, 'apps/desktop/dist-electron/chrome-extension')
+  const types: Readonly<Record<string, string>> = {
+    'popup.html': 'text/html',
+    'popup.css': 'text/css',
+    'popup.js': 'text/javascript',
+  }
+  const server = createServer((request, response) => {
+    const file = request.url?.slice(1) ?? ''
+    const type = types[file]
+    if (!type) return void response.writeHead(404).end()
+    void readFile(join(folder, file)).then(
+      (content) =>
+        response.writeHead(200, { 'content-type': type }).end(content),
+      () => response.writeHead(404).end(),
+    )
+  })
+  await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready))
+  const { port } = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${port}/popup.html`,
+    close: () => server.close(),
+  }
 }
 
 /** Makes one picture in both color schemes. Each scheme gets a fixture of its own, with an empty note. */
 async function makePicture(
   name: PictureName,
-  { window, state = 'application', width = WIDTH, height, steps }: Picture,
+  {
+    window,
+    state = 'application',
+    width = WIDTH,
+    height,
+    steps,
+    marks = {},
+  }: Picture,
   folder: string,
 ): Promise<void> {
-  const args =
-    window === 'settings'
-      ? ['scripts/qa-settings.ts']
-      : ['scripts/qa-offline-editor.ts', '--fixture', window]
   const started: ChildProcess[] = []
+  const extension = window === 'chrome' ? await serveExtension() : null
   try {
-    const addresses = await Promise.all([
-      startFixture(args, started),
-      startFixture(args, started),
-    ])
-    const [light, dark] = addresses.map((url) =>
-      window === 'settings' ? `${url}/?state=${state}` : url,
-    )
+    const open = async (): Promise<string> => {
+      if (extension) return extension.url
+      if (window === 'settings')
+        return `${await startFixture(['scripts/qa-settings.ts'], started)}/?state=${state}`
+      if (window === 'dashboard')
+        return `${await startFixture(['../web/scripts/qa-dashboard.ts'], started)}/?view=home&activity=year`
+      return startFixture(
+        ['scripts/qa-offline-editor.ts', '--fixture', window],
+        started,
+      )
+    }
+    const [light, dark] = await Promise.all([open(), open()])
     const files = {
       light: join(folder, `${name}-light.png`),
       dark: join(folder, `${name}-dark.png`),
@@ -285,9 +493,13 @@ async function makePicture(
       width,
       height,
       steps,
+      marks,
       files,
     })
-    const said = browser('run-code', BROWSER_SCRIPT.replace('INPUT', input))
+    const said = await browser(
+      'run-code',
+      BROWSER_SCRIPT.replace('INPUT', () => input),
+    )
     if (!said.includes('PICTURE_READY') || said.includes('### Error'))
       throw new Error(`${name}: ${said}`)
     for (const file of Object.values(files))
@@ -296,18 +508,19 @@ async function makePicture(
         .toFile(join(PICTURES, `${file.slice(folder.length + 1, -4)}.webp`))
     process.stdout.write(`${name}\n`)
   } finally {
+    extension?.close()
     for (const fixture of started) fixture.kill('SIGTERM')
   }
 }
 
 const only = process.argv[2]
 const folder = await mkdtemp(join(tmpdir(), 'corelive-pictures-'))
-browser('open', 'about:blank')
+await browser('open', 'about:blank')
 try {
   for (const [name, picture] of Object.entries(PICTURE_STEPS))
     if (!only || name === only)
       await makePicture(name as PictureName, picture, folder)
 } finally {
-  browser('close')
+  await browser('close')
   await rm(folder, { recursive: true, force: true })
 }

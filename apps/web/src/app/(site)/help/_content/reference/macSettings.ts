@@ -128,12 +128,12 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Clear delay',
           text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**, and it is never longer than **Completion feedback duration**.`,
-          starts: `${DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS} ms`,
+          starts: `${seconds(DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS)} seconds`,
         },
         {
           name: 'Completion feedback duration',
           text: `How long the Undo button stays at the top of the window after you finish a line, from ${seconds(LIVE_EDITOR_TOAST_DURATION_MIN_MS)} to ${seconds(LIVE_EDITOR_TOAST_DURATION_MAX_MS)} seconds. In Details you can undo at any time.`,
-          starts: `${DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS} ms`,
+          starts: `${seconds(DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS)} seconds`,
         },
         {
           name: 'Window opacity',
@@ -162,7 +162,7 @@ export const MAC_SETTINGS: ReferencePage = {
           name: 'Add to',
           text: 'The category whose note gets the daily lines.',
           starts: 'General',
-          fromData: ['paths.get(category.id)'],
+          fromData: ['DailyLinesSetting.tsx: paths.get(category.id)'],
         },
         {
           name: 'Save',
@@ -241,8 +241,9 @@ export const MAC_SETTINGS: ReferencePage = {
           name: 'Inside',
           text: 'Puts the category inside another one. A category that holds others stays at the top level.',
           choices: ['Top level'],
+          isOnlyPrompt: true,
           starts: 'Top level',
-          fromData: ['category.name'],
+          fromData: ['CategoryManagementPanel.tsx: category.name'],
         },
         {
           name: 'For notes',
@@ -254,7 +255,8 @@ export const MAC_SETTINGS: ReferencePage = {
           name: 'Move its writing to, then delete',
           text: 'The category that gets the writing and the finished lines of the one you delete.',
           choices: ['Choose a category'],
-          fromData: ['paths.get(category.id)'],
+          isOnlyPrompt: true,
+          fromData: ['CategoryManagementPanel.tsx: paths.get(category.id)'],
         },
         {
           name: 'Delete category',

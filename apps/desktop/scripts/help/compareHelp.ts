@@ -63,9 +63,9 @@ const namesOf = ({ name, covers, also }: ReferenceEntry): string[] => [
   ...(also ?? []),
 ]
 
-/** A name such as `Saving…` only says that the same button is at work. */
+/** A name such as `Saving…` only says that the same button is at work. `Open…` is a name of its own. */
 const isBusyName = (name: string, names: readonly string[]): boolean =>
-  name.endsWith('…') && names.some((other) => !other.endsWith('…'))
+  /^\w+ing\b.*…$/.test(name) && names.some((other) => !other.endsWith('…'))
 
 const once = (texts: string[]): string[] => [...new Set(texts)]
 
@@ -86,16 +86,17 @@ export function compareWindow(
   const fromData = new Set(entries.flatMap((entry) => entry.fromData ?? []))
 
   const missing = controls.flatMap(({ kind, names, unread, at }): Problem[] => {
-    if (unread !== null)
-      return fromData.has(unread)
+    // A control can have a name that is known and another one that is not.
+    const unanswered =
+      unread === null || fromData.has(unread)
         ? []
         : [
             {
-              text: `${page.slug}: this name is not in the source: ${unread}. When it is the person's own data, add the expression to \`fromData\` of an entry.`,
+              text: `${page.slug}: this name is not in the source: ${unread}. When it is the person's own data, add this text to \`fromData\` of an entry.`,
               at,
             },
           ]
-    return names
+    const unwritten = names
       .filter((name) => !isBusyName(name, names))
       .filter(
         (name) =>
@@ -105,6 +106,7 @@ export function compareWindow(
         text: `${page.slug}: the help does not have ${kind === 'choice' ? 'the choice ' : ''}“${name}”.`,
         at,
       }))
+    return [...unanswered, ...unwritten]
   })
 
   const existing = new Set(controls.flatMap(({ names }) => names))

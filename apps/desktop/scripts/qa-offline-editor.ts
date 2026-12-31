@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -366,6 +366,10 @@ async function createEditorFixture(
       theme: z.string().max(80).optional(),
       settings: UserSettingsPatchSchema.optional(),
       syncNow: z.boolean().optional(),
+      openFile: z
+        .object({ name: z.string().max(80), text: z.string().max(10_000) })
+        .strict()
+        .optional(),
     })
     .strict()
   async function control(input: z.infer<typeof controlSchema>) {
@@ -407,6 +411,29 @@ async function createEditorFixture(
         expectedRevision: view.preferences.revision,
         patch: UserSettingsPatchSchema.parse(input.settings ?? {}),
         ...(input.theme ? { theme: String(input.theme) } : {}),
+      })
+    }
+    if (input.openFile) {
+      // What File > Open File… does after macOS gave it a file; nothing is read from this computer.
+      const categoryId = randomUUID()
+      await worker.call('command', {
+        type: 'fileOpened',
+        commandId: randomUUID(),
+        categoryId,
+        name: input.openFile.name.replace(/\.\w+$/, ''),
+        text: input.openFile.text,
+        file: {
+          path: `/Users/writer/Documents/${input.openFile.name}`,
+          hash: createHash('sha256').update(input.openFile.text).digest('hex'),
+          crlf: false,
+          bom: false,
+        },
+        unlinkedCategoryIds: [],
+      })
+      await worker.call('command', {
+        type: 'select',
+        commandId: randomUUID(),
+        categoryId,
       })
     }
     if (input.syncNow) {

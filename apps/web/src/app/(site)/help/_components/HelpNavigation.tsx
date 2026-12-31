@@ -8,6 +8,9 @@ import { useRef } from 'react'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
 
+/** The room below the last link, as `pb-12` gives it. */
+const LIST_END_PX = 48
+
 /** One list of links with its title. */
 interface NavigationGroup {
   title: string
@@ -22,8 +25,8 @@ function NavigationLinks({
   pathname: string
 }) {
   return groups.map(({ title, links }) => (
-    <div key={title} className="space-y-1">
-      <h2 className="px-3 text-sm font-semibold">{title}</h2>
+    <div key={title} data-topic className="space-y-1">
+      <h2 className="text-balance px-3 text-sm font-semibold">{title}</h2>
       <ul>
         {links.map(({ href, label }) => {
           const isCurrent = pathname === href
@@ -64,13 +67,30 @@ export function HelpNavigation({
   const list = useRef<HTMLElement>(null)
 
   useCycleEffect(() => {
-    const current = list.current?.querySelector('[aria-current]')
-    if (!list.current || !current) return
+    const { current: shownList } = list
+    const current = shownList?.querySelector('[aria-current]')
+    if (!shownList || !current) return
     // Only the list moves: `scrollIntoView` would move the page too.
-    const shown = list.current.getBoundingClientRect()
-    const { top, bottom } = current.getBoundingClientRect()
-    if (top < shown.top || bottom > Math.min(shown.bottom, window.innerHeight))
-      list.current.scrollTop += top - shown.top - window.innerHeight / 3
+    const start = shownList.getBoundingClientRect().top - shownList.scrollTop
+    const height = Math.min(
+      shownList.clientHeight,
+      window.innerHeight - shownList.getBoundingClientRect().top,
+    )
+    const end = current.getBoundingClientRect().bottom - start
+    const isShown =
+      end <= shownList.scrollTop + height &&
+      end - current.clientHeight >= shownList.scrollTop
+    if (isShown) return
+    // A title of a topic comes first, so no line at the top is cut in half.
+    const titles = [...shownList.querySelectorAll('[data-topic]')].map(
+      (topic) => topic.getBoundingClientRect().top - start,
+    )
+    const top = titles.find((title) => title >= end - height) ?? 0
+    // The last topics need some room below them to get that far up.
+    const missing = top + shownList.clientHeight - shownList.scrollHeight
+    if (missing > 0)
+      shownList.style.paddingBottom = `${LIST_END_PX + missing}px`
+    shownList.scrollTop = top
   }, [pathname])
 
   return (

@@ -1,9 +1,12 @@
 /**
  * Fails when the help on the website and the app differ.
  *
- * It reads the menus, the agent tools and the controls of every window from the code, and compares
- * them with the help in `apps/web/src/app/(site)/help/_content`, in both directions. A new setting,
- * menu item, button or tool without help is an error, and so is help for one that is gone.
+ * It reads the menus, the agent tools, the keys and the controls of every window from the code, and
+ * compares them with the help in `apps/web/src/app/(site)/help/_content`, in both directions. A new
+ * setting, menu item, button or tool without help is an error, and so is help for one that is gone.
+ *
+ * It does not compare what the help says about a name: neither the first value of a setting, nor the
+ * section it stands in, nor whether an explanation is right.
  *
  * `pnpm check:help` starts it. `pnpm validate` and the Lint workflow run it for every change.
  *
@@ -17,6 +20,7 @@ import {
   AGENT_TOOL_LIST,
   ARTICLES,
   helpAddresses,
+  textsOf,
 } from '../../web/src/app/(site)/help/_content'
 import { REFERENCE_PAGES } from '../../web/src/app/(site)/help/_content/reference'
 import { AGENT_TOOLS } from '../../web/src/app/(site)/help/_content/reference/agentTools'
@@ -39,7 +43,8 @@ import {
   macKeys,
   type Problem,
 } from './help/compareHelp'
-import { findUnreadMenus, readMenus } from './help/readMenus'
+import { readKeys } from './help/readKeys'
+import { findUnreadMenus, readMenuLabels, readMenus } from './help/readMenus'
 import { readTexts } from './help/readTexts'
 import { WindowReader } from './help/readWindow'
 
@@ -47,6 +52,37 @@ import { WindowReader } from './help/readWindow'
 const PAGE_OF_DOCUMENT: Readonly<Record<string, ReferencePage>> = {
   'index.html': LIVE_EDITOR,
   'settings.html': MAC_SETTINGS,
+}
+
+/** Where the windows and pages of {@link checkHelp} have their controls. Each one has to belong to one of them. */
+const FOLDERS_WITH_CONTROLS = [
+  'apps/desktop/renderer',
+  'apps/web/src/app/(main)',
+  'apps/web/src/components',
+  'packages/live-editor/src',
+]
+
+/** Files with controls that no page of the help lists, each with the reason. */
+const OUTSIDE_THE_HELP: readonly { path: RegExp; because: string }[] = [
+  {
+    path: /^apps\/web\/src\/components\/(auth|login-shell)\//,
+    because: 'Signing in is no part of a window that the help lists.',
+  },
+]
+
+/** What a dialog of macOS says when there is nothing to decide. */
+const PLAIN_ANSWERS = ['OK', 'Cancel', 'Close']
+
+/** The keys of a keyboard as the help writes them. */
+const KEY_SIGNS: Readonly<Record<string, string>> = {
+  ' ': 'Space',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  ArrowUp: '↑',
+  Backspace: 'delete',
+  Delete: 'delete',
+  Escape: 'esc',
 }
 
 /** What one part of the app has, for the summary. */
@@ -66,7 +102,7 @@ function readDocuments(
   repository: string,
 ): { document: string; script: string }[] {
   const folder = join(repository, 'apps/desktop/renderer')
-  return readdirSync(folder)
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.html'))
     .map((document) => {
       const source = /<script[^>]+src="([^"]+)"/.exec(
@@ -80,12 +116,17 @@ function readDocuments(
     })
 }
 
-/** Finds the pages of the Dashboard, with the frame around them. */
+/** Finds the pages of the Dashboard, with everything that Next.js draws around or instead of them. */
 function readDashboardPages(repository: string): string[] {
   const folder = join(repository, 'apps/web/src/app/(main)')
   return readdirSync(folder, { recursive: true, encoding: 'utf8' })
-    .filter((file) => /(^|\/)(page|layout)\.tsx$/.test(file))
+    .filter((file) =>
+      /(^|\/)(page|layout|template|error|loading|not-found|default)\.tsx$/.test(
+        file,
+      ),
+    )
     .map((file) => relative(repository, join(folder, file)))
+    .concat('apps/web/src/app/error.tsx')
 }
 
 /**
@@ -136,6 +177,16 @@ async function checkHelp(repository: string): Promise<HelpReport> {
       })
   }
 
+  problems.push(
+    ...reader
+      .findUnreached(FOLDERS_WITH_CONTROLS)
+      .filter((at) => !OUTSIDE_THE_HELP.some(({ path }) => path.test(at)))
+      .map((at) => ({
+        text: 'This control belongs to no window that this script reads.',
+        at,
+      })),
+  )
+
   const { menuBar, menuBarIcon, tools, firstKeys } = await readMenus()
   const items = [
     ...menuBar,
@@ -152,16 +203,27 @@ async function checkHelp(repository: string): Promise<HelpReport> {
       }),
     ),
     ...compareMenus(MENUS, items),
+    ...readMenuLabels(join(repository, 'apps/desktop/electron'))
+      .filter((label) => !namesInPage(MENUS).includes(label))
+      .map((label) => ({
+        text: `menus: the help does not have “${label}”, which stands in the source of a menu.`,
+      })),
     ...compareTools(AGENT_TOOLS, tools),
     ...compareKeys({ ...firstKeys, chrome: readChromeKey(repository) }),
+    ...compareHandledKeys(readKeys(repository)),
+    ...(await compareAnswers(repository, reader)),
   )
   counts.push(
     { part: MENUS.title, count: items.length },
     { part: 'Tools for AI agents', count: tools.size },
   )
 
-  const addresses = new Set(helpAddresses())
+  const allAddresses = helpAddresses()
+  const addresses = new Set(allAddresses)
   problems.push(
+    ...allAddresses
+      .filter((address, index) => allAddresses.indexOf(address) !== index)
+      .map((address) => ({ text: `Two rows have the address ${address}.` })),
     ...checkArticles(ARTICLES, addresses),
     ...checkWords(textsOfTheHelp(), {
       names,
@@ -200,6 +262,86 @@ function compareKeys(keys: Record<keyof typeof OWN_KEYS, string>): Problem[] {
   })
 }
 
+/** Compares the keys that the windows listen for with the page of all keys. */
+function compareHandledKeys(keys: ReadonlyMap<string, string[]>): Problem[] {
+  // The help puts a space before a word, as in "⌘ Enter".
+  const keysIn = (groups: typeof KEY_GROUPS): string[] =>
+    groups
+      .flatMap(({ entries }) => entries.flatMap((entry) => entry.keys))
+      .map((key) => key.replace(' ', ''))
+  const written = keysIn(KEY_GROUPS)
+  const handled = [...keys.keys()].map((key) => KEY_SIGNS[key] ?? key)
+  const missing = [...keys].flatMap(([key, files]) => {
+    const sign = KEY_SIGNS[key] ?? key
+    return written.includes(sign)
+      ? []
+      : [
+          {
+            text: `keys: the help does not have ${sign}, which a window listens for.`,
+            at: files[0],
+          },
+        ]
+  })
+  // The keys of all other groups come from the menus, the settings and Chrome.
+  const gone = keysIn(KEY_GROUPS.filter(({ isFromWindows }) => isFromWindows))
+    .filter((key) => !handled.includes(key))
+    .map((key) => ({ text: `keys: no window listens for ${key} any more.` }))
+  return [...missing, ...gone]
+}
+
+/**
+ * Finds buttons outside the listed windows that no text of the help explains: those of the dialogs
+ * that macOS draws, of the window for signing in, and of the Chrome extension.
+ */
+async function compareAnswers(
+  repository: string,
+  reader: WindowReader,
+): Promise<Problem[]> {
+  const electron = join(repository, 'apps/desktop/electron')
+  const answers: { name: string; at: string }[] = []
+  for (const file of readdirSync(electron, {
+    recursive: true,
+    encoding: 'utf8',
+  }))
+    if (/\.ts$/.test(file) && !/\.test\.|__tests__/.test(file))
+      for (const [, list = ''] of readFileSync(
+        join(electron, file),
+        'utf8',
+      ).matchAll(/\bbuttons: \[([^\]]*)\]/g))
+        for (const [, name = ''] of list.matchAll(/'([^']+)'/g))
+          answers.push({ name, at: `apps/desktop/electron/${file}` })
+
+  const extension = 'apps/desktop/chrome-extension/popup.html'
+  for (const [, name = ''] of readFileSync(
+    join(repository, extension),
+    'utf8',
+  ).matchAll(/<(?:label|button)[^>]*>([^<]+)</g))
+    answers.push({ name, at: extension })
+
+  const signIn = 'apps/web/src/app/login-shell/page.tsx'
+  for (const { names, at } of (await reader.read([signIn])).controls)
+    answers.push(...names.map((name) => ({ name, at })))
+
+  const said = textsOfTheHelp().map(({ text }) => text)
+  return answers
+    .filter(
+      ({ name }, index) =>
+        !PLAIN_ANSWERS.includes(name) &&
+        !/^\w+ing\b.*…$/.test(name) &&
+        answers.findIndex((answer) => answer.name === name) === index,
+    )
+    .filter(
+      ({ name }) =>
+        !said.some(
+          (text) => text.includes(`“${name}”`) || text.includes(`**${name}**`),
+        ),
+    )
+    .map(({ name, at }) => ({
+      text: `No text of the help says “${name}”, which is a button outside the listed windows.`,
+      at,
+    }))
+}
+
 /** The names that texts of the help may use: controls, choices, and the titles of menus. */
 function namesInPage(page: ReferencePage): string[] {
   return page.groups.flatMap(({ title, entries }) => [
@@ -216,12 +358,8 @@ function namesInPage(page: ReferencePage): string[] {
 /** Every text of the help with marks in it, with the page it stands on. */
 function textsOfTheHelp(): { page: string; text: string }[] {
   return [
-    ...ARTICLES.flatMap(
-      ({ slug, answer, steps = [], points = [], notes = [] }) =>
-        [answer, ...steps, ...points, ...notes].map((text) => ({
-          page: slug,
-          text,
-        })),
+    ...ARTICLES.flatMap((article) =>
+      textsOf(article).map((text) => ({ page: article.slug, text })),
     ),
     ...REFERENCE_PAGES.flatMap(({ slug, text, groups }) =>
       [
@@ -239,7 +377,10 @@ function textsOfTheHelp(): { page: string; text: string }[] {
       })),
     ),
     ...AGENT_TOOLS.map(({ text = '' }) => ({ page: 'agent-tools', text })),
-    ...AGENT_TOOL_LIST.map(({ text }) => ({ page: 'agent-tools', text })),
+    ...AGENT_TOOL_LIST.flatMap(({ text, careful = '' }) => [
+      { page: 'agent-tools', text },
+      { page: 'agent-tools', text: careful },
+    ]),
   ]
 }
 
