@@ -186,7 +186,7 @@ if (!spec) {
     },
     liveEditor: {
       show: async () => {},
-      getOpacity: async () => 1,
+      getOpacity: async () => 0.95,
       setOpacity: async (value) => value,
       getShortcut: async () => 'Alt+Space',
       setShortcut: async () => true,

@@ -162,7 +162,7 @@ const PICTURES: Readonly<
   'finished-line': {
     light: finishedLineLight,
     dark: finishedLineDark,
-    alt: 'LiveEditor with three lines. The first one, Water the plants, has a check mark and is crossed out. Below the note, it says that the line is finished, with the button Undo.',
+    alt: 'LiveEditor with two lines. The second one, Water the plants, has a check mark and is crossed out. Below the note, it says that the line is finished, with the button Undo.',
     says: 'The finished line stays where you wrote it.',
   },
   'first-line': {

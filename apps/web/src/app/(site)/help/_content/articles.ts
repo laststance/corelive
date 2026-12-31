@@ -70,7 +70,7 @@ export const TOPICS: readonly Topic[] = [
           '**Finish the line** below the note does the same as the keys.',
           'To see when you finished what, press **Your year** at the top of the window.',
           'Every time counts. When you do the same thing again tomorrow, write it and finish it again.',
-          'Nothing happens on an empty line, or on a line that is finished already.',
+          'On an empty line right below an open one, [[⌘ Enter]] finishes the line above.',
           'The list of finished lines keeps the first 255 characters of a line. The note keeps all of them.',
         ],
         picture: 'finished-line',
@@ -99,7 +99,8 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
           'When a line is only in the wrong category, press **Change category** instead. Its time stays.',
-          '**Finish again** or [[⇧⌘Z]] takes the undo back, and the line has its old time.',
+          'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or **Finish again** in **Details**. The line has its old time.',
+          'When **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
         ],
         picture: 'details',
         explains: [
@@ -200,7 +201,7 @@ export const TOPICS: readonly Topic[] = [
         worked: 'You see a cell for each of the last 365 days.',
         stuck: 'When a line is missing there, [look here](/help/line-is-gone).',
         notes: [
-          'Each line there has **Undo** and **Change category**, as in **Details**.',
+          'Each line there has **Undo**, as in **Details**. With a second category, it has **Change category** too.',
           'It needs no account. It shows the lines you finished on this Mac. [CoreLive Dashboard](/help/dashboard) shows those of all Macs that you connect.',
           'Pages from Chrome and lines from an AI agent count too. A line that you undo does not.',
           'After a click on a cell, the arrow keys go from day to day and from week to week. The button with the calendar opens any day of the year.',
@@ -408,7 +409,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Open the menu at the top left, and choose **Manage categories…** there.',
               'Click the category, and turn off **For notes**.',
-              'Press **Save**.',
+              'Press **Save**, and close the menu with [[esc]].',
             ],
           },
         ],
@@ -485,8 +486,8 @@ export const TOPICS: readonly Topic[] = [
             text: 'This Mac is not connected. Press **Sign in**, and then **Connect this Mac**. [These are the steps](/help/account). A Mac that was connected before connects again by itself.',
           },
           {
-            title: 'The button **Details** has a sign with an exclamation mark',
-            text: 'Press it. When “Your session ended” is there, press **Sign in**. When a line needs your decision, you see the reason below it, and a button that helps.',
+            title: '**Details** says that a line needs your decision',
+            text: 'You see the reason below the line, and a button that helps. When “Your session ended” is there, press **Sign in**. In a wide window, the button **Details** has an exclamation mark for both.',
           },
           {
             title: 'Settings ▸ Account says that lines wait',
@@ -578,7 +579,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '“CoreLive is not in your Applications folder yet”',
-            text: 'Quit CoreLive, drag it to the Applications folder in Finder, and open it there. Then connect the agent.',
+            text: 'Press **Move to Applications**. CoreLive moves there, and opens again. Then connect the agent.',
           },
           {
             title:
@@ -652,8 +653,8 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Click the name of the category at the top left. If you have made none yet, it is General.',
           'Choose **New category…**, and give it a name and a color.',
-          'Press **Create**, and press [[esc]] to close the menu.',
-          'Click in the empty note, and write.',
+          'Press **Create**. The menu closes, and the empty note is open.',
+          'Write.',
         ],
         worked: 'The name at the top left is the one of your new category.',
         stuck:
@@ -689,7 +690,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'A category that you have already',
-            text: 'Choose **Manage categories…** in the same menu, and click the category. Turn on **For notes**, and press **Save**.',
+            text: 'Choose **Manage categories…** in the same menu, and click the category. Turn on **For notes**, press **Save**, and close the menu with [[esc]].',
           },
           {
             title: 'Headings, bold words and links',
@@ -1057,8 +1058,8 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When the notes are not there, quit CoreLive. Rename the folder `offline` in the folder `CoreLive` to `offline-empty`, because CoreLive may have made it new. Then put the folder from the old Mac in again. Its name has to be `offline`.',
         notes: [
-          'Fonts, colors and Daily lines come along. The shortcuts and what is under **Application** in Settings are in another file, so set them again.',
-          'If you use an account, press **Sign in** below the note on the new Mac.',
+          'Fonts, colors and Daily lines come along. These are in another file, so set them again: all of **Application** and **Shortcuts & sound**, and in **LiveEditor** the four settings for the window.',
+          'If you use an account, open **Details** on the new Mac, and press **Sign in**.',
         ],
         related: ['where-is-my-writing', 'account', 'copy-of-my-writing'],
         words:
@@ -1076,7 +1077,8 @@ export const TOPICS: readonly Topic[] = [
           'Add the CoreLive extension once. Then press its button on a page you read, and the page is a finished line.',
         stepsTitle: 'Add the extension once',
         steps: [
-          'In CoreLive, open **Settings ▸ Application**, and open **How to add it to Chrome**.',
+          'In CoreLive, open **Settings ▸ Application**. When you see **Move to Applications** there, press it first.',
+          'Open **How to add it to Chrome**.',
           'Press **Show extension folder**. Finder shows the folder.',
           {
             text: 'Paste this into the address bar of Chrome.',
@@ -1120,6 +1122,7 @@ export const TOPICS: readonly Topic[] = [
           'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust, and [copy your writing](/help/copy-of-my-writing) first.',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **AI agents** on the left. If you do not see it, your CoreLive is older. Use the command at the end of this page then.',
+          'When you see **Move to Applications** there, press it first.',
           'Press **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
           {
             text: 'Start a new session in the agent, and ask it something.',
@@ -1295,7 +1298,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When you see a sign-in page, sign in with the same account as in CoreLive. When a line is missing, [look here](/help/missing-in-dashboard).',
         notes: [
-          'Each cell of the heatmap is one day. **Earlier year** shows the 365 days before. **Your year** in LiveEditor [shows the same for this Mac](/help/your-year), without an account.',
+          'Each cell of the heatmap is one day. When you have older lines, **Earlier year** shows the 365 days before. **Your year** in LiveEditor [shows the same for this Mac](/help/your-year), without an account.',
           'The **Journal** lists all finished lines. You can search it, or choose a period and a category.',
           '**Download as text** in its Settings saves all of your finished lines in one file.',
           '**Skill Tree** holds only tasks from the old web to-do list. Lines from CoreLive for Mac are in the journal.',
@@ -1438,7 +1441,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'CoreLive looks for a new version by itself, and asks before it downloads one.',
         steps: [
-          'Choose **CoreLive ▸ Check for Updates...**, or press **Check for updates** in **Settings ▸ Updates**.',
+          'Press **Check for updates** in **Settings ▸ Updates**. It also says when you have the newest version.',
           'When a new version is there, press **Download Now**.',
           'When the download is done, press **Restart Now**. CoreLive saves your writing first.',
         ],
@@ -1446,6 +1449,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When the update does not work, quit CoreLive with [[⌘Q]], [download it](/download), and put it into the Applications folder again. When Finder asks, choose __Replace__. Your writing stays on your Mac.',
         notes: [
+          '**CoreLive ▸ Check for Updates...** does the same, but it says nothing when there is no new version.',
           '**Settings ▸ Updates** shows the version you have. In an older CoreLive, **CoreLive ▸ About CoreLive** does.',
           'With **Later** before the download, CoreLive asks again. With **Later** after it, the new version is installed when you quit CoreLive.',
         ],

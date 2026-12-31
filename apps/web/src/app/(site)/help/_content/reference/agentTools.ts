@@ -313,13 +313,13 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'preview_shortcut_sound',
         title: 'Play an opening sound',
         text: 'Plays a sound on your Mac without choosing it.',
-        ask: 'Let me hear Walnut desk thock.',
+        ask: 'Let me hear Wooden desk.',
       },
       {
         name: 'set_shortcut_sound',
         title: 'Choose the opening sound',
         text: 'Chooses one of the ten sounds, or another one each time.',
-        ask: 'Use Soft double thock as the opening sound.',
+        ask: 'Use Soft, two taps as the opening sound.',
       },
       {
         name: 'set_dock_icon_hidden',
@@ -458,8 +458,8 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
     tools: [
       {
         name: 'list_recovery_copies',
-        title: 'List preserved writing',
-        text: 'Reads the copies of notes that **Details** shows under “Preserved writing”.',
+        title: 'List the recovery copies',
+        text: 'Reads the copies of notes that **Details** shows under “Recovery copies”.',
         ask: 'Did CoreLive keep copies of my notes?',
         onlyReads: true,
       },
@@ -570,7 +570,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'toggle_developer_tools',
         title: 'Open or close the developer tools',
-        text: 'For people who work on CoreLive.',
+        text: 'For people who work on CoreLive. In the app that you download, nothing opens.',
         ask: 'Open the developer tools of LiveEditor.',
       },
       {

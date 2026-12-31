@@ -69,6 +69,10 @@ const isBusyName = (name: string, names: readonly string[]): boolean =>
 
 const once = (texts: string[]): string[] => [...new Set(texts)]
 
+/** `Daily lines (not saved)` is the choice Daily lines while something is not saved. */
+const withoutState = (choice: string): string =>
+  choice.replace(/ \([^)]+\)$/, '')
+
 /**
  * Compares the page of a window with the controls that its source has.
  * @param page - The reference page.
@@ -101,8 +105,7 @@ export function compareWindow(
       .filter(
         (name) =>
           !written.has(name) &&
-          // `Daily lines (not saved)` is the choice Daily lines with its state.
-          !(kind === 'choice' && choices.has(name.replace(/ \([^)]+\)$/, ''))),
+          !(kind === 'choice' && choices.has(withoutState(name))),
       )
       .map((name) => ({
         text: `${page.slug}: the help does not have ${kind === 'choice' ? 'the choice ' : ''}“${name}”.`,
@@ -111,7 +114,11 @@ export function compareWindow(
     return [...unanswered, ...unwritten]
   })
 
-  const existing = new Set(controls.flatMap(({ names }) => names))
+  const existing = new Set(
+    controls.flatMap(({ kind, names }) =>
+      kind === 'choice' ? [...names, ...names.map(withoutState)] : names,
+    ),
+  )
   const existingData = new Set(controls.map(({ unread }) => unread))
   const gone = [
     ...[...written, ...choices]

@@ -143,7 +143,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     entries: [
       {
         keys: ['←', '→'],
-        text: 'Goes to the week before or after, in the heatmap.',
+        text: 'Goes to the week before or after in the heatmap, and to the day before or after in an open day.',
       },
       {
         keys: ['↑', '↓'],
@@ -160,7 +160,10 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       },
       { keys: ['esc'], text: 'Closes a form, a list or an open day.' },
       { keys: ['⌘B'], text: 'Hides the list on the left, or shows it again.' },
-      { keys: ['/'], text: 'Goes to the search of the journal.' },
+      {
+        keys: ['/'],
+        text: 'Goes to the search of the journal, on the page Dashboard.',
+      },
       { keys: ['?'], text: 'Opens **Help**, with the list of these keys.' },
     ],
   },

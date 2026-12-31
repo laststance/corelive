@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -14,7 +15,6 @@ import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import NotFound from '../../not-found'
 import SiteLayout from '../layout'
-import { CORELIVE_SENTENCE } from '../sentence'
 
 import ArticlePage, {
   generateMetadata as describeArticle,
@@ -76,7 +76,11 @@ test('the start page says what CoreLive is, and leads to the first line in three
 
   // Assert
   expect(screen.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible()
-  expect(screen.getByText(CORELIVE_SENTENCE)).toBeVisible()
+  expect(
+    screen.getByText(
+      'CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.',
+    ),
+  ).toBeVisible()
   const firstLine = screen.getByRole('region', { name: 'Your first line' })
   expect(
     within(firstLine)
@@ -85,7 +89,7 @@ test('the start page says what CoreLive is, and leads to the first line in three
   ).toEqual([
     'Open CoreLive. If you do not have it yet, download it.',
     'Write one thing, for example: Water the plants.',
-    'Press ⌘command return. CoreLive writes - [x] in front, the usual sign for done, and the line stays.',
+    'Press ⌘command return. CoreLive puts a check mark in front, and the line stays.',
   ])
 })
 
@@ -769,6 +773,36 @@ test('a link with a word for the filter and a row that it hides shows the row', 
   // Assert
   expect(document.getElementById('edit-undo')).toBeVisible()
   expect(screen.getByRole('searchbox')).toHaveValue('')
+})
+
+test('an address that no browser can read still opens the list with its filter', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/help/reference/menus?filter=zoom#%')
+
+  // Act
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Assert
+  expect(screen.getByRole('searchbox')).toHaveValue('zoom')
+  expect(document.getElementById('edit-undo')).not.toBeVisible()
+})
+
+test('the back button brings the word of the filter back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  window.history.replaceState(null, '', '/help/reference/menus?filter=zoom')
+  show('/help/reference/menus', await visitReference('menus'))
+  await user.clear(screen.getByRole('searchbox'))
+
+  // Act: the browser goes back to the entry with the word
+  window.history.replaceState(null, '', '/help/reference/menus?filter=zoom')
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+
+  // Assert
+  expect(screen.getByRole('searchbox')).toHaveValue('zoom')
+  expect(document.getElementById('edit-undo')).not.toBeVisible()
 })
 
 test('a word in a row counts before the title of its part', async () => {

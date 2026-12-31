@@ -68,12 +68,12 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Chrome extension',
           words: 'browser web page',
-          text: 'Lets the CoreLive extension in Chrome add the page you read to your finished lines.',
+          text: 'Lets the CoreLive extension in Chrome add the page you read to your finished lines. CoreLive has to be in the Applications folder.',
           starts: 'Off',
         },
         {
           name: 'How to add it to Chrome',
-          text: 'Opens the steps for the extension.',
+          text: 'Opens the steps for the extension. It is there when CoreLive is in the Applications folder.',
         },
         {
           name: 'Show extension folder',
@@ -112,7 +112,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Text color',
-          text: 'The color of your writing. These follow the theme.',
+          text: 'The color of your writing. These follow the theme. Accent is there with each palette except Default.',
           choices: labelsOf(LIVE_EDITOR_TEXT_COLOR_PRESETS),
           starts: 'Default',
         },
@@ -150,7 +150,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Show save and sync status',
-          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says whether finished lines wait to be sent. When it is off, CoreLive still saves, and still tells you about a problem.',
+          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says whether finished lines wait to be sent. When it is off, the line below the note is gone with its buttons, and **Undo** is a small arrow at the top. CoreLive still saves, and still tells you about a problem.',
           starts: 'On',
         },
         {
@@ -160,7 +160,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Reset',
-          text: 'Appears beside the value of a slider after you moved it. It brings back the first value.',
+          text: 'Appears beside the value of a slider. It brings back the first value. For **Window opacity**, it sets 100%.',
         },
       ],
     },
@@ -242,7 +242,7 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Sound when LiveEditor opens',
           words: 'mute silent audio noise',
-          text: 'Plays a short sound when a shortcut brings LiveEditor to the front.',
+          text: 'Plays a short sound when a shortcut shows or hides LiveEditor.',
           starts: 'On',
         },
         {

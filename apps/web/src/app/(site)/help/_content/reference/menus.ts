@@ -93,7 +93,7 @@ export const MENUS: ReferencePage = {
         {
           name: 'Toggle Developer Tools',
           keys: '⌥⌘I',
-          text: 'Opens tools for people who work on CoreLive.',
+          text: 'Opens tools for people who work on CoreLive. In the app that you download, nothing opens.',
         },
         {
           name: 'Actual Size',

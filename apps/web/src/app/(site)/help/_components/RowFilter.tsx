@@ -56,6 +56,36 @@ function markFound(
   CSS.highlights.set(FOUND_MARK, new Highlight(...ranges))
 }
 
+/** Finds the row or the part of the list that the address leads to.
+ * @returns Nothing for an address without one, and for one that no browser can read, such as `#%`.
+ */
+function rowInAddress(list: HTMLElement): HTMLElement | null {
+  try {
+    const target = document.getElementById(
+      decodeURIComponent(window.location.hash.slice(1)),
+    )
+    return list.contains(target) ? target : null
+  } catch {
+    return null
+  }
+}
+
+/** Reads the word of the filter from the address. When it would hide the row of the same address, the row counts more.
+ * @example wordInAddress(list) // => 'sound', for `?filter=sound`
+ */
+function wordInAddress(list: HTMLElement): string {
+  const word =
+    new URLSearchParams(window.location.search).get(FILTER_PARAMETER) ?? ''
+  const row = rowInAddress(list)
+  const isHidden =
+    row?.dataset.row !== undefined &&
+    !fits(
+      `${row.dataset.row} ${row.textContent}`,
+      spellingsOf(word).map(wordsOf),
+    )
+  return isHidden ? '' : word
+}
+
 /**
  * A field above the rows of a reference page that hides the ones without the typed words.
  *
@@ -125,24 +155,7 @@ export function RowFilter({
   }, [query, setCounts])
 
   // The first draw is the one of the server, which knows no word. After that the address has it.
-  useInitialEffect(() => {
-    const word = new URLSearchParams(window.location.search).get(
-      FILTER_PARAMETER,
-    )
-    if (!word) return
-    const spellings = spellingsOf(word).map(wordsOf)
-    const target = document.getElementById(
-      decodeURIComponent(window.location.hash.slice(1)),
-    )
-    // The link leads to a row as well. When the word would hide it, the row counts more.
-    if (
-      target?.dataset.row !== undefined &&
-      list.current?.contains(target) &&
-      !fits(`${target.dataset.row} ${target.textContent}`, spellings)
-    )
-      return
-    setQuery(word)
-  })
+  useInitialEffect(() => setQuery(wordInAddress(list.current!)))
 
   useUpdateEffect(() => {
     const address = new URL(window.location.href)
@@ -152,17 +165,24 @@ export function RowFilter({
   }, [query])
 
   useCycleEffect(() => {
-    const onHashChange = (): void => {
-      const id = decodeURIComponent(window.location.hash.slice(1))
-      const target = document.getElementById(id)
+    const showRowOfAddress = (): void => {
+      const row = rowInAddress(list.current!)
       // The browser cannot go to a hidden row, so all rows come back first.
-      if (!target?.closest('[hidden]') || !list.current?.contains(target))
-        return
-      wanted.current = target
+      if (!row?.closest('[hidden]')) return
+      wanted.current = row
       setQuery('')
     }
-    window.addEventListener('hashchange', onHashChange)
-    return (): void => window.removeEventListener('hashchange', onHashChange)
+    /** Back can lead to an address with another word, which the field has to show. */
+    const followAddress = (): void => {
+      showRowOfAddress()
+      if (!wanted.current) setQuery(wordInAddress(list.current!))
+    }
+    window.addEventListener('hashchange', showRowOfAddress)
+    window.addEventListener('popstate', followAddress)
+    return (): void => {
+      window.removeEventListener('hashchange', showRowOfAddress)
+      window.removeEventListener('popstate', followAddress)
+    }
   }, [])
 
   const clear = (): void => {

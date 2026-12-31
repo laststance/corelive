@@ -16,6 +16,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import ts from '@typescript/typescript6'
+
 import {
   AGENT_TOOL_LIST,
   ARTICLES,
@@ -351,6 +353,24 @@ interface Answer {
   at: string
 }
 
+/** Reads the buttons of the dialogs in one file. An old name in a comment is no button.
+ * @example buttonsIn("showMessageBox({ buttons: ['Later'] })") // => ['Later']
+ */
+function buttonsIn(source: string): string[] {
+  const names: string[] = []
+  const visit = (node: ts.Node, isInList: boolean): void => {
+    if (isInList && ts.isStringLiteralLike(node)) names.push(node.text)
+    const isList =
+      ts.isPropertyAssignment(node) && node.name.getText() === 'buttons'
+    ts.forEachChild(node, (child) => visit(child, isInList || isList))
+  }
+  visit(
+    ts.createSourceFile('dialog.ts', source, ts.ScriptTarget.Latest, true),
+    false,
+  )
+  return names
+}
+
 /**
  * Reads the buttons outside the listed windows: those of the dialogs that macOS draws, of the window
  * for signing in, and of the Chrome extension.
@@ -366,12 +386,8 @@ async function readAnswers(
     encoding: 'utf8',
   }))
     if (/\.ts$/.test(file) && !/\.test\.|__tests__/.test(file))
-      for (const [, list = ''] of readFileSync(join(electron, file), 'utf8')
-        // An example in a comment is no button.
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .matchAll(/\bbuttons: \[([^\]]*)\]/g))
-        for (const [, , name = ''] of list.matchAll(/(['"])(.*?)\1/g))
-          answers.push({ name, at: `apps/desktop/electron/${file}` })
+      for (const name of buttonsIn(readFileSync(join(electron, file), 'utf8')))
+        answers.push({ name, at: `apps/desktop/electron/${file}` })
 
   const extension = 'apps/desktop/chrome-extension/popup.html'
   for (const [, name = ''] of readFileSync(

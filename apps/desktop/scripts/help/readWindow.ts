@@ -1024,12 +1024,14 @@ export class WindowReader {
     if (ts.isPropertyAccessExpression(call.expression)) {
       const { expression: list, name } = call.expression
       if (name.text === 'toUpperCase' || name.text === 'slice') {
-        const from = Number(made?.getText() ?? 0)
+        const ends = call.arguments.map((end) => Number(end.getText()))
+        // A place that only the running app knows makes a name that nobody can read here.
+        if (ends.some(Number.isNaN)) return gapOf(call)
         return (await this.valuesOf(list, reading)).map((value) =>
           typeof value !== 'string'
             ? value
             : name.text === 'slice'
-              ? value.slice(from)
+              ? value.slice(...ends)
               : value.toUpperCase(),
         )
       }

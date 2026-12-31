@@ -317,7 +317,7 @@ test('a new window of the Mac app without a help page fails the command', () => 
 
 // Value: protects=the questions that CoreLive asks in a window of macOS; fails_when=a comment with the old name of a
 // button hides that the button has another name now; no_claim=the text of the question.
-test('a renamed button in a question of macOS fails the command, also when a comment has the old name', () => {
+test('a renamed button in a question of macOS fails the command, also when comments have the old name', () => {
   // Arrange
   const copy = copyRepository()
   const updater = join(copy, 'apps/desktop/electron/AutoUpdater.ts')
@@ -325,7 +325,10 @@ test('a renamed button in a question of macOS fails the command, also when a com
   expect(source).toContain('* const { response } = await')
   writeFileSync(
     updater,
-    source.replace(/^(\s+buttons: \[.*)'Later'/gm, "$1'Remind me'"),
+    source.replace(
+      /^(\s+buttons: \[.*)'Later'/gm,
+      "// buttons: ['Later']\n$1'Remind me'",
+    ),
   )
 
   // Act
@@ -818,6 +821,21 @@ test('reads a name that begins with a capital letter only on the screen', async 
 
   // Assert
   expect(namesIn(controls)).toEqual([['Color'], ['Blue', 'Green']])
+})
+
+test('a name cut at a place that only the running app knows is reported, not guessed', async () => {
+  // Act
+  const controls = await readControls(`
+    export function Window({ length }) {
+      return <><button>{'Save all lines'.slice(0, 4)}</button><button>{'Save all lines'.slice(0, length)}</button></>
+    }
+  `)
+
+  // Assert
+  expect(controls.map(({ names, unread }) => [names, unread])).toEqual([
+    [['Save'], null],
+    [[], "Window.tsx: 'Save all lines'.slice(0, length)"],
+  ])
 })
 
 // Value: protects=a new setting next to a documented one; fails_when=the new one takes the title of its neighbor, so

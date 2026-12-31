@@ -111,7 +111,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Earlier year',
-          text: 'Shows the 365 days before these.',
+          text: 'Shows the 365 days before these. The button is there when you have lines that are older.',
         },
         {
           name: 'Later year',
@@ -119,7 +119,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Year in review',
-          text: 'Shows how many lines you finished this year, on how many days, and your largest categories. The button is there in December and in January.',
+          text: 'Shows how many lines you finished in the year, on how many days, and your largest categories. The button is there in December, and in January for the year before.',
         },
         {
           name: 'Open that day',
@@ -188,7 +188,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Show the lines in the image',
-          text: 'Puts the words of your lines on the picture. Without it, the picture has only the numbers.',
+          text: 'Puts the words of your first six lines on the picture. Without it, the picture has the day, the number of lines, and the name of a category that has more than half of them.',
           starts: 'Off',
         },
       ],
@@ -209,7 +209,7 @@ export const DASHBOARD: ReferencePage = {
           starts: 'All',
         },
         {
-          name: 'More',
+          name: 'Other period',
           covers: ['Choose another period, current'],
           also: ['This year', 'Last 30 days', 'Custom range'],
           text: 'More periods. The button then shows the chosen one.',
@@ -253,7 +253,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Show all in',
-          text: 'Appears when you came from a day or a period of one category. It shows all lines of that category.',
+          text: 'Appears when you chose a category together with a period or a word. It shows all lines of that category.',
         },
         {
           name: 'Open this day',
@@ -264,7 +264,10 @@ export const DASHBOARD: ReferencePage = {
     {
       title: 'Categories',
       entries: [
-        { name: 'New category', text: 'Opens an empty form.' },
+        {
+          name: 'New category',
+          text: 'Opens an empty form on a phone. On a computer, the form is there already.',
+        },
         {
           name: 'Name',
           covers: ['Name', 'Category name'],
@@ -329,7 +332,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Undo',
-          text: 'Brings back the theme from before your last choice.',
+          text: 'Brings back the theme that you had before your first choice here.',
         },
         {
           name: 'Manage account',

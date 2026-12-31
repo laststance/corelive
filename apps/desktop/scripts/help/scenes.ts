@@ -63,10 +63,10 @@ export const PICTURE_SCENES: Readonly<
     window: 'local-only',
     height: 260,
     steps: [
-      ...finish('Water the plants'),
       { type: 'Call the dentist' },
       { press: 'Enter' },
-      { type: 'Plan the weekend' },
+      { type: 'Water the plants' },
+      { press: 'Meta+Enter' },
     ],
   },
   'first-line': {
@@ -271,9 +271,9 @@ export const PICTURE_SCENES: Readonly<
     height: 560,
     steps: [{ click: 'How to add it to Chrome' }],
     marks: {
-      1: 'How to add it to Chrome',
-      2: 'Show extension folder',
-      6: 'Chrome extension',
+      2: 'How to add it to Chrome',
+      3: 'Show extension folder',
+      7: 'Chrome extension',
     },
   },
   'settings-application': {
@@ -314,7 +314,7 @@ export const PICTURE_SCENES: Readonly<
     state: 'agents-found',
     height: 460,
     steps: [],
-    marks: { 1: 'AI agents', 2: 'Connect Codex' },
+    marks: { 1: 'AI agents', 3: 'Connect Codex' },
   },
   'settings-appearance': {
     window: 'settings',

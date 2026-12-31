@@ -64,6 +64,8 @@ const comparable = (text: string): string =>
     .replace(/['’]/g, '')
     // The sign that CoreLive writes in front of a finished line.
     .replace(/(?:-\s*)?\[x?\s*\]/g, ' checkmark ')
+    // In "⌘+⇧+S" the plus only joins the keys. In "⌘+" it is the key.
+    .replace(/([⌘⌥⇧⌃])\s*\+\s*(?=\S)/g, '$1')
     .replace(/([⌘⌥⇧⌃])\s+/g, '$1')
     .replace(/([⌘⌥⇧⌃])return\b/g, '$1enter')
     .replace(/[⌘⌥⇧⌃]{2,}/g, (signs) =>

@@ -38,6 +38,8 @@ test.each([
   ['⌘k', '⌘K: Opens the search.'],
   ['cmd shift s', 'Save to File As…'],
   ['⌘⇧S', 'Save to File As…'],
+  ['⌘+⇧+S', 'Save to File As…'],
+  ['⌘+', 'Zoom In'],
   ['cmd +', 'Zoom In'],
   ['cmd -', 'Zoom Out'],
   ['cmd+z', 'Undo'],
@@ -109,7 +111,12 @@ test('a word inside another word is no result', () => {
   const found = findHelp(entries, 'on')
 
   // Assert
-  expect(found.groups).toEqual([{ group: 'Settings', entries: [entries[1]] }])
+  expect(
+    found.groups.map(({ group, entries: rows }) => [
+      group,
+      rows.map(({ title }) => title),
+    ]),
+  ).toEqual([['Settings', ['Keep on top']]])
 })
 
 test('a question stands above a setting with the same words, and a tool stands below', () => {

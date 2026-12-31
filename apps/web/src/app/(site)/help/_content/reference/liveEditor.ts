@@ -34,7 +34,7 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'Your year',
           mark: 3,
-          text: 'Shows each of the last 365 days with the lines you finished on this Mac. [[⌘Y]] does the same.',
+          text: 'Shows each of the last 365 days with the lines you finished on this Mac. [[⌘Y]] does the same. In a narrow window, the button is a small calendar.',
         },
         {
           name: '⋯',
@@ -68,7 +68,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Finish again',
-          text: 'Appears after an undo. The line is finished again, with its old time.',
+          text: 'Appears after an undo in **Details** or **Your year**. The line is finished again, with its old time. In the note, [[⇧⌘Z]] does the same.',
           words: 'redo',
         },
         {
