@@ -66,6 +66,8 @@ interface SharedEditorSurfaceProps {
   /** The selected category is for notes: no completion hint and no "Keep line" button. */
   isNotesOnly?: boolean
   handleKeepLineClick: () => void
+  /** The tooltip of the close button, when a key brings the window back. */
+  closeHint?: string | undefined
   closeWindow: () => void
 }
 
@@ -94,6 +96,7 @@ export function SharedEditorSurface({
   isNotesOnly = false,
   handleKeepLineClick,
   closeWindow,
+  closeHint,
 }: SharedEditorSurfaceProps) {
   const isCoarsePointer = useCoarsePointer()
   const noteInputId = useId()
@@ -124,6 +127,7 @@ export function SharedEditorSurface({
         nativeHeader={nativeHeader}
         windowOptions={windowOptions}
         closeWindow={closeWindow}
+        closeHint={closeHint}
       />
       {/* Unmount the count observer when disabled, so Ember makes no background reads. */}
       {ember && <div className="shrink-0 px-5 pt-4">{ember}</div>}
@@ -192,9 +196,14 @@ function EditorHeader({
   nativeHeader,
   windowOptions,
   closeWindow,
+  closeHint = 'Close LiveEditor',
 }: Pick<
   SharedEditorSurfaceProps,
-  'categoryPicker' | 'nativeHeader' | 'windowOptions' | 'closeWindow'
+  | 'categoryPicker'
+  | 'nativeHeader'
+  | 'windowOptions'
+  | 'closeWindow'
+  | 'closeHint'
 >) {
   return (
     <header
@@ -216,7 +225,7 @@ function EditorHeader({
           size="icon"
           onClick={closeWindow}
           aria-label="Close LiveEditor"
-          title="Close LiveEditor"
+          title={closeHint}
         >
           <X aria-hidden="true" />
         </Button>

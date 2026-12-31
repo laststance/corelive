@@ -21,7 +21,7 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 - The category menu at the top left holds your categories. A category can have categories inside it, on two levels.
 - Mark a category **For notes** to write freely. `⌘ Enter` starts a new line there, and Markdown is highlighted.
 - **Settings ▸ Daily lines** adds the same lines to a note once a day.
-- **Settings ▸ Shortcuts & Sound** sets a key that opens LiveEditor from any app.
+- **Settings ▸ Shortcuts & sound** sets a key that opens LiveEditor from any app.
 - **⋯** at the top right shows LiveEditor on all desktops, changes its opacity, and opens Settings.
 - **Your year** (`⌘Y`) has one cell for each of the last 365 days, warmer with more finished lines. Choose a day to read its lines with their time and category. It shows the lines of this Mac.
 

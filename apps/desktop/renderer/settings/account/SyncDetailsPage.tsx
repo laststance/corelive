@@ -149,14 +149,14 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
   return (
     <div
       ref={containerRef}
-      className="mx-auto max-w-2xl space-y-8 px-4 pb-10"
+      className="mx-auto max-w-2xl space-y-8 px-4 pb-10 min-[520px]:px-6"
       onKeyDown={(event) => {
         // An open form in a row takes Escape for itself.
         if (event.key === 'Escape' && !event.defaultPrevented) onBack()
       }}
     >
       {/* DA13: stays visible while the page scrolls. */}
-      <div className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2">
+      <div className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2 min-[520px]:-mx-6">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <span aria-hidden="true">←</span> Back to Settings
         </Button>

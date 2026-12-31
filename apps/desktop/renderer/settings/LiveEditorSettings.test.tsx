@@ -110,7 +110,7 @@ function renderSplitSettings(): void {
       {(controls) => (
         <>
           <section aria-label="LiveEditor">{controls.opacity}</section>
-          <section aria-label="Shortcuts & Sound">{controls.shortcuts}</section>
+          <section aria-label="Shortcuts & sound">{controls.shortcuts}</section>
           <section aria-label="Application">{controls.config}</section>
         </>
       )}
@@ -253,7 +253,7 @@ describe('LiveEditorSettings', () => {
     // accepted binding rather than keeping the rejected ⌘3.
     expect(
       await within(
-        screen.getByRole('region', { name: 'Shortcuts & Sound' }),
+        screen.getByRole('region', { name: 'Shortcuts & sound' }),
       ).findByRole('alert'),
     ).toHaveTextContent("That combo's already in use — try another.")
     expect(
@@ -397,7 +397,7 @@ describe('LiveEditorSettings', () => {
     ).toBeNull()
     expect(
       within(
-        screen.getByRole('region', { name: 'Shortcuts & Sound' }),
+        screen.getByRole('region', { name: 'Shortcuts & sound' }),
       ).queryByRole('alert'),
     ).toBeNull()
   })
@@ -418,7 +418,7 @@ describe('LiveEditorSettings', () => {
     expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
     expect(
       within(
-        screen.getByRole('region', { name: 'Shortcuts & Sound' }),
+        screen.getByRole('region', { name: 'Shortcuts & sound' }),
       ).queryByRole('alert'),
     ).toBeNull()
   })

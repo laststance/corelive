@@ -160,8 +160,10 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
 
   return (
     <>
-      {view === 'sync-details' && <SyncDetailsPage onBack={showSettings} />}
       <SettingsNavigation
+        cover={
+          view === 'sync-details' && <SyncDetailsPage onBack={showSettings} />
+        }
         section={view === 'sync-details' ? null : view}
         onSelect={setView}
         unsaved={isDailyLinesChanged ? 'Daily lines' : null}
@@ -183,7 +185,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   <NativeSwitchRow
                     id="show-in-menu-bar"
                     label="Show in menu bar"
-                    description="An icon at the top of the screen opens LiveEditor and Settings."
+                    description="Puts an icon at the top of the screen."
                     defaultValue
                     load={loadShowInMenuBar}
                     save={saveShowInMenuBar}
@@ -254,7 +256,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     </ol>
                   </details>
                 </SettingsGroup>
-                <SettingsGroup title="This Settings window">
+                <SettingsGroup title="Settings window and file">
                   <SettingRow
                     id="settings-window-size"
                     label="Size"
@@ -270,18 +272,36 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                       id="settings-window-size"
                       variant="outline"
                       size="sm"
-                      aria-label="Restore default size"
+                      aria-label="Reset size"
                       aria-describedby="settings-window-size-description"
                       disabled={isResettingPopoverSize}
                       onClick={handleResetPopoverSize}
                     >
-                      Restore default size
+                      Reset size
+                    </Button>
+                  </SettingRow>
+                  {config}
+                </SettingsGroup>
+                <SettingsGroup title="Help">
+                  <SettingRow
+                    id="documentation"
+                    label="Documentation"
+                    description="How CoreLive works, and how an AI agent on this Mac can read and write your notes."
+                  >
+                    <Button
+                      id="documentation"
+                      variant="outline"
+                      size="sm"
+                      aria-label="Open documentation"
+                      aria-describedby="documentation-description"
+                      onClick={() =>
+                        void window.settingsAPI?.settings.openDocumentation()
+                      }
+                    >
+                      Open
                     </Button>
                   </SettingRow>
                 </SettingsGroup>
-                {config && (
-                  <SettingsGroup title="For developers">{config}</SettingsGroup>
-                )}
               </SettingsSection>
 
               <SettingsSection label="LiveEditor">
@@ -335,7 +355,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   device="this Mac"
                 />
               </SettingsSection>
-              <SettingsSection label="Shortcuts & Sound">
+              <SettingsSection label="Shortcuts & sound">
                 <SettingsGroup title="Show and hide LiveEditor">
                   {shortcuts}
                   {!hasShortcut && (

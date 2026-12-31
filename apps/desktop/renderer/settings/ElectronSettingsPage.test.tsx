@@ -32,7 +32,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
     'Finished lines',
     'Daily lines',
     'Appearance',
-    'Shortcuts & Sound',
+    'Shortcuts & sound',
     'Categories',
     'Updates',
     'Account',
@@ -179,13 +179,13 @@ test('saves Show Today Ember to the device workspace', async () => {
   await waitFor(() => expect(fake.stored.settings.showTodayEmber).toBe(true))
 })
 
-test('calls resetPopoverSize through the preload when Restore default size is pressed', async () => {
+test('calls resetPopoverSize through the preload when Reset size is pressed', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Restore default size' }))
+  await user.click(screen.getByRole('button', { name: 'Reset size' }))
 
   // Assert
   await waitFor(() =>
@@ -388,15 +388,15 @@ test('opens again at the section that was open when it was hidden', async () => 
   const menu = screen.getByRole('combobox', {
     name: 'Current settings section',
   })
-  await user.selectOptions(menu, 'Shortcuts & Sound')
+  await user.selectOptions(menu, 'Shortcuts & sound')
 
   // Act
   act(() => fake.hideWindow())
 
   // Assert
-  expect(menu).toHaveValue('Shortcuts & Sound')
+  expect(menu).toHaveValue('Shortcuts & sound')
   expect(
-    screen.getByRole('region', { name: 'Shortcuts & Sound' }),
+    screen.getByRole('region', { name: 'Shortcuts & sound' }),
   ).toBeVisible()
 })
 
@@ -625,7 +625,7 @@ test('without a shortcut, Settings names the icon that is left, and then the App
     user.click(screen.getByRole('button', { name }))
 
   // Act / Assert
-  await show('Shortcuts & Sound')
+  await show('Shortcuts & sound')
   expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
     'No shortcut is set. Open LiveEditor from the Dock.',
   )
@@ -633,7 +633,7 @@ test('without a shortcut, Settings names the icon that is left, and then the App
   // Act / Assert
   await show('Application')
   await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
-  await show('Shortcuts & Sound')
+  await show('Shortcuts & sound')
   expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
     'No shortcut is set. Open LiveEditor from its icon in the menu bar.',
   )
@@ -695,4 +695,44 @@ test('the sections are one stop for Tab, and the arrow keys move between them', 
       .getAllByRole('button')
       .filter((each) => each.closest('nav') && each.tabIndex === 0),
   ).toEqual([liveEditor])
+})
+
+// Value: protects=finding help from the app; fails_when=the button does nothing; no_claim=the page it leads to.
+test('Settings leads to the documentation', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Open documentation' }))
+
+  // Assert
+  expect(fake.api.settings.openDocumentation).toHaveBeenCalledOnce()
+})
+
+// Value: protects=knowing where you are in Sync details; fails_when=the sections go away with it, or another section cannot be opened from there; no_claim=a narrow window, which has only the way back.
+test('Sync details keeps the list of sections with Account marked, and another section opens from there', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Account' }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Sync details' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Sync details' }),
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Account' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Updates' }))
+
+  // Assert
+  expect(screen.queryByRole('heading', { name: 'Sync details' })).toBeNull()
+  expect(screen.getByRole('region', { name: 'Updates' })).toBeVisible()
 })

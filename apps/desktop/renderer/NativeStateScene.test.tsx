@@ -6,7 +6,7 @@ import type {
 } from '@corelive/desktop-contract/offline-editor-api'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { NativeStateScene } from './NativeStateScene'
 
@@ -115,4 +115,42 @@ test('the preview of a recovery copy names its notes, its finished lines and its
   expect(shown).toHaveTextContent('Written on December 30, 2026 at 21:05')
   expect(shown).toHaveTextContent('General1 linePay the rent')
   expect(shown).toHaveTextContent('Finished lines12Newest: Water the plants')
+})
+
+// Value: protects=files that did not open; fails_when=the filled button leads to a copy that brings nothing back; no_claim=what makes a copy empty.
+test('an empty recovery copy says so, and the files come first', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const showFiles = vi.fn(async () => undefined)
+  const preview = {
+    savedAt: 0,
+    workspace: { categories: [{ id: 'a', name: 'General', parentId: null }] },
+    notes: [{ categoryId: 'a', lineCount: 0, firstLines: [] }],
+    finishedLines: { count: 0, newest: null },
+  } as unknown as OfflineRecoveryPreview
+  render(
+    <NativeStateScene
+      snapshot={{ phase: 'recovery', generation: 1, canRecover: true }}
+      host={{ ...host, showFiles, previewRecovery: async () => preview }}
+      close={async () => undefined}
+    />,
+  )
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Preview recovery copy' }),
+  )
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'This copy is empty. Export your files before you use it.',
+    ),
+  ).toBeVisible()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Show in Finder' }))
+
+  // Assert
+  expect(showFiles).toHaveBeenCalledOnce()
 })

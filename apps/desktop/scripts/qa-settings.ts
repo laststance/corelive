@@ -155,6 +155,7 @@ if (!spec) {
       getChromeExtension: async () => false,
       setChromeExtension: async () => true,
       showChromeExtensionFolder: async () => true,
+      openDocumentation: async () => undefined,
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () => false,

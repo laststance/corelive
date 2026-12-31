@@ -127,9 +127,9 @@ export function DailyLinesSetting({
         id={`${formId}-hint`}
         className="type-small leading-5 text-muted-foreground"
       >
-        CoreLive writes these lines into the note once a day, and for the first
-        time when you press Save. Put each one in a row of its own. A line that
-        is still open is not added twice.
+        CoreLive adds these lines to a note once a day, from the moment you save
+        them. Write one line per row. A line that is still open is not added
+        twice. An empty list turns this off.
       </p>
       <textarea
         aria-label="Daily lines"
@@ -138,9 +138,10 @@ export function DailyLinesSetting({
         value={text}
         // Saving resets the form to the saved list, so nothing may be typed meanwhile.
         disabled={isSaving}
+        placeholder={'Take the vitamins\nPlan the day'}
         spellCheck={false}
         onChange={(event) => edit({ text: event.target.value })}
-        className="border-control-border block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm"
+        className="border-control-border block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
       />
       {/* The list has a row of its own: a category shows with its parent, which needs the width. */}
       <div className="space-y-1">

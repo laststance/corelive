@@ -94,6 +94,10 @@ export function SharedCategoryPicker({
     /** `manage` lists categories to edit; the others are the inline forms. */
     panel: CategoryPanelMode | 'manage' | null
   }>({ open: false, query: '', panel: null })
+  /** What became of a deleted category, above the list that it is missing from. */
+  const [notice, setNotice] = useState<string | null>(null)
+  /** The menu closes because a new category was made, so the focus is in its note and does not go back to the button. */
+  const isCreated = useRef(false)
   const hierarchy = useMemo(
     () => createCategoryHierarchy(categories),
     [categories],
@@ -128,14 +132,16 @@ export function SharedCategoryPicker({
     <>
       <Popover
         open={state.open}
-        onOpenChange={(open) =>
+        onOpenChange={(open) => {
+          setNotice(null)
+          isCreated.current = false
           setState((current) => ({
             ...current,
             open,
             query: open ? '' : current.query,
-            panel: open ? current.panel : null,
+            panel: null,
           }))
-        }
+        }}
       >
         <PopoverTrigger asChild>
           <Button
@@ -170,6 +176,12 @@ export function SharedCategoryPicker({
         <PopoverContent
           align="start"
           collisionPadding={8}
+          onCloseAutoFocus={(event) => {
+            if (!isCreated.current) return
+            isCreated.current = false
+            event.preventDefault()
+            setState((current) => ({ ...current, panel: null }))
+          }}
           onEscapeKeyDown={(event) => {
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
@@ -247,10 +259,15 @@ export function SharedCategoryPicker({
               onSaved={
                 state.panel.kind === 'create'
                   ? (): void => {
-                      setState({ open: false, query: '', panel: null })
+                      isCreated.current = true
+                      // The form stays while the menu fades out: the list would take the focus from the note.
+                      setState((current) => ({ ...current, open: false }))
                       onCreated?.()
                     }
-                  : closePanel
+                  : (message): void => {
+                      setNotice(message ?? null)
+                      closePanel()
+                    }
               }
             />
           ) : (
@@ -259,6 +276,11 @@ export function SharedCategoryPicker({
               shouldFilter={false}
               className="h-auto max-h-[min(24rem,var(--radix-popover-content-available-height))] min-h-0"
             >
+              {notice && (
+                <p role="status" className="px-3 pt-3 text-xs">
+                  {notice}
+                </p>
+              )}
               <CommandInput
                 // Also after a form, whose button went away with it.
                 ref={focusOnMount}

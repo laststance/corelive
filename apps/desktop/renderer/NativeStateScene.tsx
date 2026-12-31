@@ -53,6 +53,10 @@ export function NativeStateScene({
     }
   }
   const title = stateCopy[snapshot.phase].title
+  const isCopyEmpty =
+    preview !== null &&
+    preview.finishedLines.count === 0 &&
+    preview.notes.every(({ lineCount }) => lineCount === 0)
   return (
     <main className="flex h-dvh min-w-0 flex-col gap-4 overflow-y-auto px-5 py-3 font-sans text-sm">
       <div
@@ -91,7 +95,8 @@ export function NativeStateScene({
         {snapshot.phase === 'recovery' && (
           <>
             <Button
-              variant="outline"
+              // An empty copy brings nothing back, so the files come first.
+              variant={isCopyEmpty ? 'default' : 'outline'}
               disabled={busy}
               onClick={() =>
                 void run(
@@ -101,6 +106,13 @@ export function NativeStateScene({
               }
             >
               Export files
+            </Button>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run(async () => host.showFiles())}
+            >
+              Show in Finder
             </Button>
             {snapshot.canRecover && (
               <Button
@@ -122,6 +134,7 @@ export function NativeStateScene({
       {preview && (
         <RecoveryPreview
           preview={preview}
+          isEmpty={isCopyEmpty}
           busy={busy}
           host={host}
           generation={snapshot.generation}
@@ -147,6 +160,7 @@ function showPreview(section: HTMLElement | null): void {
  */
 function RecoveryPreview({
   preview,
+  isEmpty,
   busy,
   host,
   generation,
@@ -154,6 +168,8 @@ function RecoveryPreview({
   onCancel,
 }: {
   preview: OfflineRecoveryPreview
+  /** Nothing would come back with this copy. */
+  isEmpty: boolean
   busy: boolean
   host: OfflineEditorAPI
   generation: number
@@ -215,11 +231,13 @@ function RecoveryPreview({
         </li>
       </ul>
       <p>
-        This copy brings back these notes and finished lines. The files that did
-        not open stay on this Mac.
+        {isEmpty
+          ? 'This copy is empty. Export your files before you use it.'
+          : 'This copy brings back these notes and finished lines. The files that did not open stay on this Mac.'}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
+          variant={isEmpty ? 'outline' : 'default'}
           disabled={busy}
           onClick={() =>
             void run(
@@ -246,6 +264,6 @@ const stateCopy = {
   recovery: {
     title: 'Your writing needs recovery',
     description:
-      'CoreLive could not open the file with your notes. Nothing was deleted or changed. Look at the recovery copy, or export your files first. They are in the folder CoreLive/offline in Application Support.',
+      'CoreLive could not open the file with your notes. Nothing was deleted or changed. Look at the recovery copy, or export your files first.',
   },
 } as const

@@ -58,7 +58,7 @@ const CUSTOM_COLOR_CHOICE = 'custom'
 const CUSTOM_COLOR_START = '#757575'
 /** What a new person has. */
 const DEFAULT_SETTINGS = UserSettingsStateSchema.parse({})
-/** The three settings that "Restore default text" brings back. */
+/** The three settings that "Reset text" brings back. */
 const DEFAULT_TEXT = {
   liveEditorFontFamily: DEFAULT_SETTINGS.liveEditorFontFamily,
   liveEditorFontSize: DEFAULT_SETTINGS.liveEditorFontSize,
@@ -249,7 +249,7 @@ export function EditorTextSettings(): ReactElement {
           size="sm"
           onClick={() => updateSettings(DEFAULT_TEXT)}
         >
-          Restore default text
+          Reset text
         </Button>
       )}
     </>

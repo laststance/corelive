@@ -12,6 +12,7 @@ import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type {
   DurableEditorSnapshot,
   DurableEditorStore,
+  UndoneLine,
 } from './editor/DurableEditorStore'
 import { finishKeys } from './editor/isApplePlatform'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
@@ -24,6 +25,8 @@ export type ActionFeedback = {
   expiresAt?: number
   /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
   undoneBy?: Element | null
+  /** Takes an Undo back, so that a line of an earlier day does not lose its time. */
+  onFinishAgain?: () => void
   /** Something the writer asked for did not happen, so the header asks for a look into Details. */
   isProblem?: true
 }
@@ -57,7 +60,7 @@ type FooterProps = {
   feedback: ActionFeedback | null
   onDismiss: () => void
   onSelect: (id: string) => Promise<void>
-  onUndo: (completion: { id: string }) => Promise<void>
+  onUndo: (completion: UndoneLine) => Promise<void>
   run: (
     operation: () => Promise<unknown>,
     outcome?: ActionOutcome,
@@ -121,16 +124,54 @@ export function NativeFooter(props: FooterProps) {
   )
 }
 
-/** Picks what the line below the note says; the first case that applies wins.
- * @returns The message, a quieter second line, and what stands at the right.
- * @example describeStatus(props) // => { text: 'Finished. It stays with today.', actions: <Button>Undo</Button> }
- */
-function describeStatus(props: FooterProps): {
+/** The message below the note, a quieter second line, and what stands at the right. */
+interface Status {
   text: string
   detail?: string
   isFailure?: true
   actions?: ReactNode
-} {
+}
+
+/** Says that a line was just finished, with Undo beside it, while Undo is offered.
+ * @returns The status, or null when something else is more useful now.
+ * @example describeFinish(props) // => { text: 'Finished. It stays with today.', actions: <Button>Undo</Button> }
+ */
+function describeFinish(props: FooterProps): Status | null {
+  const { state, main, store, view } = props
+  // Details has Undo beside each line.
+  const completion = view === 'details' ? undefined : justFinished(props)
+  if (!completion) return null
+  const isFirstTime = countFinished(main) <= 1
+  // Somebody who types their second line needs the key again, and Command+Z still takes the first one back.
+  if (
+    isFirstTime &&
+    !store.isLastFinish(completion.id) &&
+    hasOpenLine(state.text)
+  )
+    return null
+  return {
+    text: 'Finished. It stays with today.',
+    ...(isFirstTime ? { detail: 'Type the next one.' } : {}),
+    actions: (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-xs"
+        aria-label="Undo the last finished line"
+        disabled={state.busy}
+        onClick={() => void props.onUndo(completion)}
+      >
+        <Undo2 aria-hidden="true" />
+        Undo
+      </Button>
+    ),
+  }
+}
+
+/** Picks what the line below the note says; the first case that applies wins.
+ * @example describeStatus(props) // => { text: 'Saved on this Mac', actions: <NextStep {...props} /> }
+ */
+function describeStatus(props: FooterProps): Status {
   const { state, main, store, view } = props
   // A view over the note shows its results by itself, below its list.
   const feedback =
@@ -152,40 +193,17 @@ function describeStatus(props: FooterProps): {
       text: state.error,
       actions: <DismissButton onDismiss={() => store.dismissRefusal()} />,
     }
-  // Details has Undo beside each line.
-  const completion = view === 'details' ? undefined : justFinished(props)
-  const isFirstTime = countFinished(main) <= 1
-  // Somebody who types their second line needs the key again, and Command+Z still takes the first one back.
-  const needsKeyAgain =
-    isFirstTime &&
-    completion !== undefined &&
-    !store.isLastFinish(completion.id) &&
-    hasOpenLine(state.text)
-  if (completion && !needsKeyAgain)
-    return {
-      text: 'Finished. It stays with today.',
-      ...(isFirstTime ? { detail: 'Type the next one.' } : {}),
-      actions: (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-xs"
-          aria-label="Undo the last finished line"
-          disabled={state.busy}
-          onClick={() => void props.onUndo(completion)}
-        >
-          <Undo2 aria-hidden="true" />
-          Undo
-        </Button>
-      ),
-    }
+  const finish = describeFinish(props)
+  if (finish) return finish
   const sync = syncCopy(main.sync)
   return {
     text: saveCopy(state, main.workspace),
     // A device that was never attached (or deliberately signed out) shows only the save line.
-    ...(sync ? { detail: sync } : {}),
+    // Details says it above its lists.
+    ...(sync && view !== 'details' ? { detail: sync } : {}),
     actions:
-      main.sync.state === 'sign-in-to-sync' ? (
+      // An open line comes first. The sign on Details still leads to the login.
+      main.sync.state === 'sign-in-to-sync' && !canFinish(props) ? (
         view !== 'details' && <SignInButton {...props} />
       ) : (
         <NextStep {...props} />
@@ -211,6 +229,17 @@ function hasOpenLine(text: string): boolean {
     .some((row) => row.trim() !== '' && splitFinishedLine(row) === null)
 }
 
+/** Tells whether the line below the note has a line to finish.
+ * @example canFinish({ view: 'note', isNotesOnly: false, state }) // => true
+ */
+function canFinish({
+  view,
+  isNotesOnly,
+  state,
+}: Pick<FooterProps, 'view' | 'isNotesOnly' | 'state'>): boolean {
+  return view === 'note' && !isNotesOnly && hasOpenLine(state.text)
+}
+
 /** Offers what comes next in the note: to finish a line, by pointer or with the key it names.
  *
  * After the first line it leads to Your year, and after the next two it says how to get this window
@@ -228,7 +257,7 @@ function NextStep({
 }: FooterProps) {
   const finished = countFinished(main)
   if (view !== 'note' || isNotesOnly) return null
-  if (hasOpenLine(state.text))
+  if (canFinish({ view, isNotesOnly, state }))
     return (
       <Button
         variant="ghost"
@@ -367,18 +396,16 @@ export function NativeHeaderActions(props: FooterProps) {
       >
         {attention && (
           <AlertCircle
-            className={failed ? 'text-destructive' : undefined}
+            // A narrow window needs the room for the name of the category; the line below the note has the words.
+            className={cn('max-[439px]:hidden', failed && 'text-destructive')}
             aria-hidden="true"
           />
         )}
-        {/* In a narrow window the sign is enough: the line below the note has the words. */}
-        <span className={attention && 'max-[439px]:hidden'}>
-          {failed || props.retrying
-            ? state.busy || props.retrying
-              ? 'Saving'
-              : 'Not saved'
-            : 'Details'}
-        </span>
+        {failed || props.retrying
+          ? state.busy || props.retrying
+            ? 'Saving'
+            : 'Not saved'
+          : 'Details'}
       </Button>
       <Button
         ref={yearButton}
@@ -605,6 +632,16 @@ function FeedbackActions({
           onClick={() => void onSelect(feedback.categoryId!)}
         >
           View
+        </Button>
+      )}
+      {feedback.onFinishAgain && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-xs"
+          onClick={feedback.onFinishAgain}
+        >
+          Finish again
         </Button>
       )}
       <DismissButton onDismiss={onDismiss} />

@@ -37,11 +37,11 @@ type EmberCopy = {
  * @param count - Today's count, `undefined` while resolving, `null` when unreachable.
  * @returns
  * - resolving: "Today", unlit, no sub-line
- * - unreachable: "Can't reach your keeps right now", unlit, no sub-line
- * - 0: "Nothing kept yet today" + "Your day starts here.", unlit
- * - 1 / N: "1 thing kept today" / "N things kept today" + the gathering line, lit
+ * - unreachable: "Can't reach your finished lines right now", unlit, no sub-line
+ * - 0: "Nothing finished yet today" + "Your day starts here.", unlit
+ * - 1 / N: "1 finished line today" / "N finished lines today" + the gathering line, lit
  * @example
- * resolveEmberCopy(0) // => { headline: 'Nothing kept yet today', subline: 'Your day starts here.', lit: false }
+ * resolveEmberCopy(0) // => { headline: 'Nothing finished yet today', subline: 'Your day starts here.', lit: false }
  */
 function resolveEmberCopy(count: TodayKeepsCount): EmberCopy {
   if (count === undefined) {
@@ -49,14 +49,14 @@ function resolveEmberCopy(count: TodayKeepsCount): EmberCopy {
   }
   if (count === null) {
     return {
-      headline: "Can't reach your keeps right now",
+      headline: "Can't reach your finished lines right now",
       subline: null,
       lit: false,
     }
   }
   if (count === 0) {
     return {
-      headline: 'Nothing kept yet today',
+      headline: 'Nothing finished yet today',
       subline: 'Your day starts here.',
       lit: false,
     }
@@ -64,8 +64,8 @@ function resolveEmberCopy(count: TodayKeepsCount): EmberCopy {
   return {
     headline: (
       <>
-        <span className="font-mono tabular-nums">{count}</span>{' '}
-        {count === 1 ? 'thing' : 'things'} kept today
+        <span className="font-mono tabular-nums">{count}</span> finished{' '}
+        {count === 1 ? 'line' : 'lines'} today
       </>
     ),
     subline: "Finished lines gather here. They don't disappear.",
@@ -74,7 +74,7 @@ function resolveEmberCopy(count: TodayKeepsCount): EmberCopy {
 }
 
 /**
- * Shows today's keeps for {@link LiveEditorTodayEmber}, sweeping on increments and snapping back on Undo.
+ * Shows today's finished lines for {@link LiveEditorTodayEmber}, sweeping on increments and snapping back on Undo.
  * @param props - {@link TodayEmberProps}
  * @returns A polite live region: the cell (decorative) and the headline / sub-line.
  * @example

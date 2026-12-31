@@ -16,7 +16,10 @@ import {
 } from 'react'
 
 import { lineClock } from '../clock'
-import type { DurableEditorStore } from '../editor/DurableEditorStore'
+import type {
+  DurableEditorStore,
+  UndoneLine,
+} from '../editor/DurableEditorStore'
 import { finishKeys } from '../editor/isApplePlatform'
 import { FinishedLineRow } from '../FinishedLineRow'
 import { ActionMessage, type ActionFeedback } from '../NativeFooter'
@@ -49,6 +52,9 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
 
 type DayLine = FinishedDay['lines'][number]
 
+/** Under this height the grid alone fills the window. */
+const LOW_WINDOW_PX = 560
+
 /**
  * Shows each day of the last 365 with the lines that were finished on this Mac, without an account.
  *
@@ -78,7 +84,7 @@ export function YourYear({
   main: Extract<OfflineEditorSnapshot, { phase: 'ready' }>
   /** A command is running. */
   busy: boolean
-  onUndo: (line: { id: string }) => Promise<void>
+  onUndo: (line: UndoneLine) => Promise<void>
   onFeedback: (text: string) => void
   onClose: () => void
   onWrite: () => void
@@ -115,8 +121,9 @@ export function YourYear({
   /** Where the keyboard was last in this view. */
   const lastFocused = useRef<HTMLElement | null>(null)
   const daySection = useRef<HTMLElement>(null)
-  /** A cell was clicked, and the first line of its day has to come into sight when it is there. */
-  const isRevealing = useRef(false)
+  /** The first line of the day has to come into sight when it is there: after a click on a cell, and in a
+   * low window from the start, because the last weeks and their lines stand below its edge. */
+  const isRevealing = useRef(window.innerHeight < LOW_WINDOW_PX)
   const content = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const dayTitle = useRef<HTMLHeadingElement>(null)

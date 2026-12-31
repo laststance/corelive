@@ -30,6 +30,9 @@ export const AUTH_PATHNAMES: readonly string[] = [
   SIGN_UP_PATHNAME,
 ]
 
+/** Where Help ▸ Documentation and Settings ▸ Application ▸ Documentation lead. */
+export const DOCUMENTATION_URL = 'https://github.com/laststance/corelive#readme'
+
 /**
  * Chromium net error for an intentionally cancelled load (`net::ERR_ABORTED`).
  * It fires during the normal `/panel` → `/login` redirect chain, so the startup

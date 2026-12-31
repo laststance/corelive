@@ -81,8 +81,10 @@ interface CategoryManagementPanelProps {
   onCommand: (command: WorkspaceCommand) => Promise<CategoryCommandOutcome>
   /** Closes the form, also after a successful save when there is no {@link onSaved}. */
   onDone: () => void
-  /** The last change was saved. */
-  onSaved?: () => void
+  /** The last change was saved.
+   * @param message - What became of a deleted category, which nobody can see in the list.
+   */
+  onSaved?: (message?: string) => void
 }
 
 /**
@@ -101,7 +103,7 @@ export function CategoryManagementPanel({
   categories,
   onCommand,
   onDone,
-  onSaved = onDone,
+  onSaved = (): void => onDone(),
 }: CategoryManagementPanelProps) {
   /** The id of the category that Create makes, the same one for every try. */
   const [newId] = useState(() => crypto.randomUUID())
@@ -184,7 +186,10 @@ export function CategoryManagementPanel({
   /** Sends commands one after another and closes the form after the last one.
    * @example await send(editsSince(target.id, shown))
    */
-  const send = async (commands: WorkspaceCommand[]): Promise<void> => {
+  const send = async (
+    commands: WorkspaceCommand[],
+    message?: string,
+  ): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
@@ -208,7 +213,7 @@ export function CategoryManagementPanel({
         if (command.type === 'categoryCreate') setIsCreated(true)
         setShown((current) => ({ ...current, ...fieldsOf(command) }))
       }
-      onSaved()
+      onSaved(message)
     } finally {
       setBusy(false)
     }
@@ -301,14 +306,17 @@ export function CategoryManagementPanel({
 
   const remove = (): void => {
     if (!target || !destination) return
-    void send([
-      {
-        type: 'categoryDelete',
-        commandId: crypto.randomUUID(),
-        categoryId: target.id,
-        destinationId: destination.id,
-      },
-    ])
+    void send(
+      [
+        {
+          type: 'categoryDelete',
+          commandId: crypto.randomUUID(),
+          categoryId: target.id,
+          destinationId: destination.id,
+        },
+      ],
+      `“${target.name}” was deleted. Its writing is in ${paths.get(destination.id) ?? destination.name}.`,
+    )
   }
 
   // Deleted in another window, by an agent, or by a press here whose answer was lost.
@@ -452,6 +460,7 @@ export function CategoryManagementPanel({
             type="button"
             size="sm"
             variant="outline"
+            className="text-destructive hover:text-destructive"
             disabled={busy || !destination}
             onClick={remove}
           >

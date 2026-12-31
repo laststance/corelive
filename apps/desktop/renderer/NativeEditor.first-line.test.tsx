@@ -138,6 +138,7 @@ async function openEditor({
     yearDay: async (_generation, query) => worker.call('finishedDay', query),
     signIn: vi.fn(async () => undefined),
     openSettings: vi.fn(async () => undefined),
+    showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],
       history: [],
@@ -687,4 +688,134 @@ test('"Settings…" that does not open says so beside the button', async () => {
   expect(await within(options).findByRole('alert')).toHaveTextContent(
     'Could not open Settings. Your writing is saved. Please try again.',
   )
+})
+
+// Value: protects=the first try of somebody who presses Return after a line by habit; fails_when=Command+Enter on the empty row answers that there is no line; no_claim=an empty note, see the test above about a key that did nothing.
+test('Command+Enter on the empty row below a line finishes that line', async () => {
+  // Arrange
+  const { user, note } = await openEditor()
+
+  // Act
+  await user.keyboard('Pay the rent{Enter}{Meta>}{Enter}{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent\n'))
+})
+
+// Value: protects=the day that a line belongs to; fails_when=an Undo that was a mistake moves a line of an earlier day to today; no_claim=what CoreLive Dashboard does with it.
+test('"Finish again" after Undo in Details gives a line back its old time', async () => {
+  // Arrange
+  const { user, host, note, command } = await openEditor()
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  const finish = command.mock.calls.find(([, { type }]) => type === 'complete')
+  const completedAt =
+    finish?.[1].type === 'complete' ? finish[1].completedAt : undefined
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  await user.click(await within(details).findByRole('button', { name: 'Undo' }))
+  await screen.findByText('Restored to General.')
+  expect(note).toHaveValue('Pay the rent')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Finish again' }))
+
+  // Assert
+  expect(
+    await screen.findByText('Finished again, with its old time.'),
+  ).toBeVisible()
+  expect(note).toHaveValue('- [x] Pay the rent')
+  const { completions } = await host.undoHistory(0, 0, 20, '')
+  expect(completions.map((line) => line.completedAt)).toEqual([completedAt])
+})
+
+// Value: protects=the same for a line of another category; fails_when=only lines of the open note can be finished again; no_claim=none beyond protects.
+test('"Finish again" also works for a line of a category that is not open', async () => {
+  // Arrange
+  const { user, host, note } = await openEditor({ notes: { 2: 'Read' } })
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: /Category 2/ }))
+  await waitFor(() => expect(note).toHaveValue('Read'))
+  act(() => note.focus())
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Read'))
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: /General/ }))
+  await waitFor(() => expect(note).toHaveValue(''))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  await user.click(await within(details).findByRole('button', { name: 'Undo' }))
+  await screen.findByText('Restored to Category 2.')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Finish again' }))
+
+  // Assert
+  expect(
+    await screen.findByText('Finished again, with its old time.'),
+  ).toBeVisible()
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(1)
+})
+
+// Value: protects=finishing by pointer while the session is over; fails_when="Sign in" stands in the place of the button; no_claim=the login window.
+test('with an ended session, an open line still has its button, and Details leads to the login', async () => {
+  // Arrange
+  const { user, line } = await openEditor({
+    sync: {
+      state: 'sign-in-to-sync',
+      waitingCount: 0,
+      lastSyncedAt: null,
+      boundEmail: 'owner@example.com',
+    },
+  })
+  expect(within(line()).getByRole('button', { name: 'Sign in' })).toBeVisible()
+
+  // Act
+  await user.keyboard('Pay the rent')
+
+  // Assert
+  expect(
+    within(line()).getByRole('button', { name: /^Finish the line/ }),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Your session ended. Open details' }),
+  ).toBeVisible()
+})
+
+// Value: protects=getting the window back; fails_when=somebody closes it and was never told how; no_claim=that the key works, see ShortcutManager.
+test('the close button names the key that brings the window back', async () => {
+  // Arrange / Act
+  await openEditor()
+
+  // Assert
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: 'Close LiveEditor' }),
+    ).toHaveAttribute('title', 'Close LiveEditor. ⌥ space brings it back.'),
+  )
+})
+
+// Value: protects=knowing where writing went; fails_when=a deleted category goes away without a word; no_claim=the move itself, which the storage worker covers.
+test('after a category is deleted, the menu says where its writing is', async () => {
+  // Arrange
+  const { user } = await openEditor({ notes: { 2: 'Read' } })
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(
+    await screen.findByRole('option', { name: /Manage categories/ }),
+  )
+  await user.click(await screen.findByRole('button', { name: 'Category 2' }))
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: /Move/ }),
+    'General',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Delete category' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      '“Category 2” was deleted. Its writing is in General.',
+    ),
+  ).toBeVisible()
 })

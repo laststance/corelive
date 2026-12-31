@@ -1,6 +1,7 @@
 import type { SignOutResult } from '@corelive/desktop-contract/offline-account'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
+import { ChevronRight } from 'lucide-react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { useSettingsSectionVisible } from '../SettingsNavigation'
@@ -442,10 +443,11 @@ export function AccountSection({
         <Button
           variant="link"
           size="sm"
-          className="h-auto p-0 text-muted-foreground"
+          className="h-auto gap-1 p-0 has-[>svg]:px-0"
           onClick={onOpenSyncDetails}
         >
           {lookCount > 0 ? needsALookLabel(lookCount) : 'Sync details'}
+          <ChevronRight aria-hidden="true" />
         </Button>
       </div>
     </SettingsSection>

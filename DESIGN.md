@@ -274,7 +274,7 @@ One row of controls stands above the note. The category is at the left. **Detail
 
 One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back.
 
-A finished line is closed. Someone who goes on typing at its end gets a new line.
+A finished line is closed. Someone who goes on typing at its end gets a new line. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
 
 ### Settings
 

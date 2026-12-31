@@ -66,7 +66,7 @@ function leaveFinishedLine(
   return true
 }
 
-/** Finds the line that "Finish the line" means: the one with the caret, else the nearest open one above, else below.
+/** Finds the line that somebody means who asks to finish one: that with the caret, else the nearest open one above, else below.
  * @returns A place inside that line, or null when no line is open.
  * @example nearestOpenLine('Water the plants\n', 17) // => 16
  */
@@ -93,7 +93,8 @@ export function useEditorInput(options: {
   ref: RefObject<HTMLTextAreaElement | null>
   value: string
   onChange: (text: string, editRange?: TextEditRange) => void
-  onKeep: (textarea: HTMLTextAreaElement) => void
+  /** @param caret - A place in the line that is meant; it can be another one than that of the caret. */
+  onKeep: (textarea: HTMLTextAreaElement, caret: number) => void
   /** Command+Z was pressed. Answers whether it took back a finish; else the browser undoes typing. */
   onUndoFinish?: () => boolean
   /** Shift+Command+Z was pressed. Answers whether it finished a line again. */
@@ -123,11 +124,12 @@ export function useEditorInput(options: {
   const handleKeepLineClick = (): void => {
     const textarea = options.ref.current
     if (!textarea) return
-    const caret = nearestOpenLine(textarea.value, textarea.selectionStart)
+    const { value, selectionStart } = textarea
     // The button says that a line can be finished, so it must not answer that there is none at the caret.
-    if (caret !== null && textarea.selectionStart === textarea.selectionEnd)
-      textarea.setSelectionRange(caret, caret)
-    options.onKeep(textarea)
+    options.onKeep(
+      textarea,
+      nearestOpenLine(value, selectionStart) ?? selectionStart,
+    )
     textarea.focus()
   }
   return {
@@ -211,7 +213,14 @@ export function useEditorInput(options: {
           event.currentTarget.focus()
           return
         }
-        options.onKeep(event.currentTarget)
+        const { value, selectionStart } = event.currentTarget
+        // Many people press Return after a line by habit. The empty row it leaves means the line above.
+        const isBlank = rowAt(value, selectionStart).row.trim() === ''
+        options.onKeep(
+          event.currentTarget,
+          (isBlank ? nearestOpenLine(value, selectionStart) : null) ??
+            selectionStart,
+        )
       },
     },
   }

@@ -19,6 +19,7 @@ import { getDraftInputLimit } from './editor/draftInputLimit'
 import type {
   DurableEditorStore,
   DurableEditorSnapshot,
+  UndoneLine,
 } from './editor/DurableEditorStore'
 import { useEditorInput } from './editor/editorInput'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
@@ -27,6 +28,7 @@ import { TodayEmber } from './editor/TodayEmber'
 import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
 import { WindowOptions } from './editor/WindowOptions'
+import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 import { NativeDetails } from './NativeDetails'
 import {
   NativeFooter,
@@ -227,7 +229,7 @@ function PreparedEditor({
     value: state.text,
     isNotesOnly,
     onChange: (text, range) => store.edit(text, range),
-    onKeep: (field) => {
+    onKeep: (field, caret) => {
       if (state.exitPending) return
       const { value, selectionStart: start, selectionEnd: end } = field
       // A key that does nothing without a word looks broken.
@@ -245,11 +247,11 @@ function PreparedEditor({
         })
         return
       }
-      const intent = getKeepLineIntent(value, start)
+      const intent = getKeepLineIntent(value, caret)
       if (!intent) answer('Write a line first.')
       else if (intent.kind === 'checked' && !settings.liveEditorClearOnComplete)
         answer('This line is finished already.')
-      void store.completeAt(start)
+      void store.completeAt(caret)
     },
     onUndoFinish: () => {
       const completion = store.takeLastFinish()
@@ -258,7 +260,7 @@ function PreparedEditor({
       return true
     },
     onRedoFinish: () => {
-      const isRedone = store.finishAgain()
+      const isRedone = store.redoFinish()
       if (isRedone) setFeedback(null)
       return isRedone
     },
@@ -303,7 +305,21 @@ function PreparedEditor({
     [store, onView],
   )
 
-  const undo = async (completion: { id: string }): Promise<void> => {
+  const finishAgain = async (
+    line: UndoneLine,
+    noteId: string,
+  ): Promise<void> => {
+    const isFinished = await store.finishAgain(line, noteId)
+    setFeedback({
+      text: isFinished
+        ? 'Finished again, with its old time.'
+        : 'Could not finish it again. Its text is safe in your note.',
+      origin: view,
+      undoneBy: document.activeElement,
+    })
+  }
+
+  const undo = async (completion: UndoneLine): Promise<void> => {
     const pressedButton = document.activeElement
     const noteId = await store.undo(completion.id)
     if (noteId === null) {
@@ -328,7 +344,9 @@ function PreparedEditor({
       // Beside the note, a message only stays for a moment: the save status has its place there.
       ...(isInNote
         ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
-        : {}),
+        : note && !note.notesOnly
+          ? { onFinishAgain: () => void finishAgain(completion, noteId) }
+          : {}),
       undoneBy: pressedButton,
     })
     // The pressed button goes away with its message, and the writer goes on in the note. Someone who went on
@@ -455,11 +473,7 @@ function PreparedEditor({
           unlistedActiveCategoryName={selectedPlaceholderName}
           onCategoryValueChange={(value) => void select(value)}
           onCategoryCommand={async (command) => store.categoryCommand(command)}
-          onCreated={() => {
-            onView('note')
-            // The menu gives the focus back to its button first.
-            requestAnimationFrame(() => textarea.current?.focus())
-          }}
+          onCreated={showNote}
         />
       }
       ember={
@@ -517,6 +531,11 @@ function PreparedEditor({
       isNoteFieldDisabled={state.exitPending}
       handleKeepLineClick={input.handleKeepLineClick}
       closeWindow={() => void run(async () => api.window.close())}
+      closeHint={
+        windowSettings.shortcut
+          ? `Close LiveEditor. ${formatAcceleratorForDisplay(windowSettings.shortcut, 'darwin')} brings it back.`
+          : undefined
+      }
     />
   )
 }

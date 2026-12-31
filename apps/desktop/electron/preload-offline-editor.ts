@@ -39,6 +39,7 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
         typedInvoke('offline-editor-year-day', generation, query),
       signIn: async () => typedInvoke('offline-editor-sign-in'),
       openSettings: async () => typedInvoke('offline-editor-open-settings'),
+      showFiles: async () => typedInvoke('offline-editor-show-files'),
       syncDetails: async (generation) =>
         typedInvoke('offline-editor-sync-details', generation),
       copyWriting: async (generation, text) =>

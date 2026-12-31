@@ -7,6 +7,7 @@
  * @module electron/MenuManager
  */
 
+import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 
@@ -318,7 +319,7 @@ export class MenuManager {
       {
         label: 'Documentation',
         click: (): void => {
-          shell.openExternal('https://github.com/laststance/corelive#readme')
+          shell.openExternal(DOCUMENTATION_URL)
         },
       },
       {
@@ -520,7 +521,7 @@ Copyright © 2025 CoreLive`,
     const shortcuts = [
       ...this.listShortcuts(),
       '',
-      'You can change the keys for LiveEditor in Settings → Shortcuts & Sound.',
+      'You can change the keys for LiveEditor in Settings → Shortcuts & sound.',
     ]
 
     this.showMenuMessageBox(

@@ -402,6 +402,8 @@ export interface IPCChannels extends OfflineIPCChannels {
     response: boolean
   }
   /** Whether Chrome may start CoreLive's helper for the CoreLive extension. */
+  /** Opens the documentation in the default browser. */
+  'settings:openDocumentation': { request: void; response: void }
   'settings:getChromeExtension': {
     request: void
     response: boolean

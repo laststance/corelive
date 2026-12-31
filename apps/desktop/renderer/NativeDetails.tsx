@@ -16,7 +16,10 @@ import { ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { lineClock } from './clock'
-import type { DurableEditorStore } from './editor/DurableEditorStore'
+import type {
+  DurableEditorStore,
+  UndoneLine,
+} from './editor/DurableEditorStore'
 import { finishKeys } from './editor/isApplePlatform'
 import { FinishedLineRow } from './FinishedLineRow'
 import { ActionMessage, type ActionFeedback } from './NativeFooter'
@@ -179,7 +182,7 @@ export function NativeDetails({
   feedback: ActionFeedback | null
   onDismiss: () => void
   onClose: () => void
-  onUndo: (completion: { id: string }) => Promise<void>
+  onUndo: (completion: UndoneLine) => Promise<void>
   onSelect: (categoryId: string) => Promise<void>
   onFeedback: (text: string) => void
 }) {
@@ -482,7 +485,7 @@ function FinishedLines({
   page: OfflineUndoPage
   categories: LocalCategory[]
   busy: boolean
-  onUndo: (completion: { id: string }) => Promise<void>
+  onUndo: (completion: UndoneLine) => Promise<void>
   onMove: (completion: OfflineCompletion) => void
   /** What the page was read for; empty for all lines. */
   search: string

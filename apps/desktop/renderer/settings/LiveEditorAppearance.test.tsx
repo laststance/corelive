@@ -142,7 +142,7 @@ describe('LiveEditorAppearance — editor presentation', () => {
   })
 
   // Value: protects=a way back after trying things; fails_when=one of the three stays changed, or the button is there with nothing to restore; no_claim=none beyond protects.
-  test('"Restore default text" brings back font, size and color, and then goes away', async () => {
+  test('"Reset text" brings back font, size and color, and then goes away', async () => {
     // Arrange
     const { saved, user } = await renderLiveEditorAppearance({
       liveEditorFontFamily: 'serif',
@@ -151,9 +151,7 @@ describe('LiveEditorAppearance — editor presentation', () => {
     })
 
     // Act
-    await user.click(
-      screen.getByRole('button', { name: 'Restore default text' }),
-    )
+    await user.click(screen.getByRole('button', { name: 'Reset text' }))
 
     // Assert
     await waitFor(() =>
@@ -163,9 +161,7 @@ describe('LiveEditorAppearance — editor presentation', () => {
         liveEditorTextColor: 'var(--foreground)',
       }),
     )
-    expect(
-      screen.queryByRole('button', { name: 'Restore default text' }),
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Reset text' })).toBeNull()
   })
 
   // Value: protects=a way back after moving a slider; fails_when=the time stays, or the button is there with nothing to reset; no_claim=none beyond protects.

@@ -437,9 +437,11 @@ function previewNotes(
 function previewFinishedLines(
   state: OfflineWorkspace,
 ): OfflineRecoveryPreview['finishedLines'] {
-  const finished = Object.values(state.completions).filter(
-    ({ cancelled, restored }) => !cancelled && !restored,
-  )
+  const finished = [
+    ...Object.values(state.completions).filter(({ restored }) => !restored),
+    // Lines that CoreLive Dashboard has already; some of them have no words here.
+    ...Object.values(state.retiredCompletions),
+  ].filter(({ cancelled }) => !cancelled)
   const newest = finished.reduce<(typeof finished)[number] | null>(
     (last, each) =>
       last === null || each.completedAt > last.completedAt ? each : last,

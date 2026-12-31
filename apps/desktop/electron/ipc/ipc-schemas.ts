@@ -167,6 +167,7 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
   'settings:getLoginItemSettings': z.tuple([]),
   // Reset Settings popover to default size + re-anchor to tray; no arguments.
   'settings:resetPopoverSize': z.tuple([]),
+  'settings:openDocumentation': z.tuple([]),
   'settings:getChromeExtension': z.tuple([]),
   'settings:setChromeExtension': z.tuple([z.boolean()]),
   'settings:showChromeExtensionFolder': z.tuple([]),

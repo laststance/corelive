@@ -1,5 +1,7 @@
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
-import { useState } from 'react'
+import { Button } from '@corelive/live-editor/ui/button'
+import { X } from 'lucide-react'
+import { useRef, useState } from 'react'
 
 /** How long the typing has to rest before the lines are read, because each read goes over the whole history. */
 const SEARCH_REST_MS = 250
@@ -17,27 +19,46 @@ export function SearchLines({
   onSearch: (text: string) => void
 }) {
   const [text, setText] = useState('')
+  const field = useRef<HTMLInputElement>(null)
   useCycleEffect(() => {
     const timer = setTimeout(() => onSearch(text.trim()), SEARCH_REST_MS)
     return (): void => clearTimeout(timer)
   }, [text, onSearch])
   return (
-    <input
-      type="search"
-      aria-label="Search finished lines"
-      placeholder="Search finished lines"
-      value={text}
-      maxLength={255}
-      spellCheck={false}
-      onChange={(event) => setText(event.target.value)}
-      onKeyDown={(event) => {
-        // The first Escape empties the field; only the next one closes Details.
-        if (event.key !== 'Escape' || text === '') return
-        event.preventDefault()
-        event.stopPropagation()
-        setText('')
-      }}
-      className="border-control-border pointer-coarse:h-11 block h-9 w-full rounded-md border bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
-    />
+    <div className="relative">
+      <input
+        ref={field}
+        type="search"
+        aria-label="Search finished lines"
+        placeholder="Search finished lines"
+        value={text}
+        maxLength={255}
+        spellCheck={false}
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          // The first Escape empties the field; only the next one closes Details.
+          if (event.key !== 'Escape' || text === '') return
+          event.preventDefault()
+          event.stopPropagation()
+          setText('')
+        }}
+        className="border-control-border pointer-coarse:h-11 block h-9 w-full rounded-md border bg-background pl-3 pr-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+      />
+      {text !== '' && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Clear search"
+          title="Clear search"
+          className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
+          onClick={() => {
+            setText('')
+            field.current?.focus()
+          }}
+        >
+          <X aria-hidden="true" />
+        </Button>
+      )}
+    </div>
   )
 }

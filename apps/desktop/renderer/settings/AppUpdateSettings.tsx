@@ -111,6 +111,12 @@ export const AppUpdateSettings = function AppUpdateSettings({
             ? formatUpdaterStatus(updaterStatus.message)
             : null
 
+  const hasFailed =
+    !isChecking &&
+    (actionError !== null ||
+      updaterStatus.message === 'Error in auto-updater' ||
+      updaterStatus.message === 'Failed to download update')
+
   // Clear an old action error only when native update work advances, not on identical polls.
   useUpdateEffect(() => {
     if (updaterStatus.isChecking || downloadProgress || updateDownloaded) {
@@ -261,9 +267,12 @@ export const AppUpdateSettings = function AppUpdateSettings({
 
       {statusMessage ? (
         <p
-          className="text-sm text-muted-foreground"
-          role="status"
-          aria-live="polite"
+          className={
+            hasFailed
+              ? 'text-sm text-destructive'
+              : 'text-sm text-muted-foreground'
+          }
+          role={hasFailed ? 'alert' : 'status'}
         >
           {statusMessage}
         </p>

@@ -23,6 +23,8 @@ import { useSettings } from './SettingsProvider'
 export function OfflineCategoryManagement() {
   const { snapshot, sendCategoryCommand } = useSettings()
   const [mode, setMode] = useState<CategoryPanelMode | null>(null)
+  /** What became of a deleted category. */
+  const [message, setMessage] = useState<string | null>(null)
   const list = useRef<HTMLUListElement>(null)
   if (snapshot.phase !== 'ready')
     return (
@@ -42,21 +44,29 @@ export function OfflineCategoryManagement() {
   ])
   // One key per edited category (and one for create) remounts the form, so switching rows never keeps a stale draft.
   const panelKey = mode?.kind === 'edit' ? mode.categoryId : 'create'
+  const close = (result?: string): void => {
+    setMode(null)
+    setMessage(result ?? null)
+    // The form goes away with its button, and the button that opened it can be new.
+    requestAnimationFrame(() => list.current?.focus())
+  }
   const form = mode && (
     <CategoryManagementPanel
       key={panelKey}
       mode={mode}
       categories={live}
       onCommand={sendCategoryCommand}
-      onDone={() => {
-        setMode(null)
-        // The form goes away with its button, and the button that opened it can be new.
-        requestAnimationFrame(() => list.current?.focus())
-      }}
+      onDone={() => close()}
+      onSaved={close}
     />
   )
   return (
     <div className="space-y-3">
+      {message && (
+        <p role="status" className="type-small leading-5">
+          {message}
+        </p>
+      )}
       <ul
         ref={list}
         tabIndex={-1}

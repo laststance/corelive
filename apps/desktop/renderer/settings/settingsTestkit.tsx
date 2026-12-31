@@ -192,6 +192,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       getChromeExtension: vi.fn(async () => false),
       setChromeExtension: vi.fn(async () => true),
       showChromeExtensionFolder: vi.fn(async () => true),
+      openDocumentation: vi.fn(async () => undefined),
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: vi.fn(async () => false),

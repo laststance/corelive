@@ -47,8 +47,6 @@ const SHORTCUT_OPEN_SOUND_PREVIEW_ERROR =
 const SHORTCUT_OPEN_SOUND_SHUFFLE_LABEL = 'Shuffle all'
 const SHORTCUT_OPEN_SOUND_SHUFFLE_DESCRIPTION =
   'Plays one of ten sounds, and not the same one twice in a row.'
-/** One sound has a name that says little, so the button beside it tells more than words. */
-const SHORTCUT_OPEN_SOUND_CUE_DESCRIPTION = 'Press Preview to hear it.'
 
 type ShortcutOpeningSoundSettingState = {
   errorMessage: string | null
@@ -348,7 +346,9 @@ export const ShortcutOpeningSoundSetting =
       ? 'Turn on “Sound when LiveEditor opens” to choose one.'
       : settingState.selection === DEFAULT_SHORTCUT_OPEN_SOUND_SELECTION
         ? SHORTCUT_OPEN_SOUND_SHUFFLE_DESCRIPTION
-        : SHORTCUT_OPEN_SOUND_CUE_DESCRIPTION
+        : SHORTCUT_OPEN_SOUND_CUES.find(
+            (cue) => cue.id === settingState.selection,
+          )?.description
 
     // Keep Electron-only configuration out of SSR and ordinary browser settings.
     if (!isAvailable) return null

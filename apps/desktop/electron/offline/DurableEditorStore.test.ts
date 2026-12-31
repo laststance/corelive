@@ -133,6 +133,7 @@ async function createFixture(
     yearDay: async (_generation, query) => worker.call('finishedDay', query),
     signIn: async () => undefined,
     openSettings: async () => undefined,
+    showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],
       history: [],

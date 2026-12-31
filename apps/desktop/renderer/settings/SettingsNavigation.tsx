@@ -25,7 +25,7 @@ const sections = [
   { name: 'Finished lines', icon: ListChecks },
   { name: 'Daily lines', icon: ListPlus },
   { name: 'Appearance', icon: Palette },
-  { name: 'Shortcuts & Sound', icon: BellRing },
+  { name: 'Shortcuts & sound', icon: BellRing },
   { name: 'Categories', icon: Folder },
   { name: 'Updates', icon: Download },
   { name: 'Account', icon: CircleUserRound },
@@ -75,24 +75,29 @@ export function useSettingsSectionVisible(name: SettingsSectionName): boolean {
  *
  * From 520px on, all sections stand at the left. A narrower window has a menu at the top instead.
  * Both change the same section, so nothing is lost when the window changes its size. Children stay
- * mounted. A null section means Sync details covers those controls.
+ * mounted. A null section means that {@link cover} stands in the place of those controls.
  *
  * @example
  * <SettingsNavigation section={section} onSelect={setSection}>{controls}</SettingsNavigation>
  */
 export function SettingsNavigation({
   children,
+  cover,
   section,
   onSelect,
   unsaved = null,
 }: {
   children: ReactNode
+  /** Sync details, which stands in the place of the controls while no section is selected. */
+  cover?: ReactNode
   section: SettingsSectionName | null
   onSelect: (section: SettingsSectionName) => void
   /** A section whose changes still wait for Save. */
   unsaved?: SettingsSectionName | null
 }) {
-  const selected = sections.find(({ name }) => name === section) ?? sections[0]
+  // Sync details belongs to Account and leads back there.
+  const current = section ?? 'Account'
+  const selected = sections.find(({ name }) => name === current) ?? sections[0]
   const Icon = selected.icon
   const select = (name: SettingsSectionName): void => {
     onSelect(name)
@@ -118,14 +123,13 @@ export function SettingsNavigation({
   }
   return (
     <CurrentSection value={section}>
-      <div
-        hidden={section === null}
-        className="min-[520px]:grid min-[520px]:grid-cols-[192px_minmax(0,1fr)]"
-      >
+      <div className="min-[520px]:grid min-[520px]:grid-cols-[192px_minmax(0,1fr)]">
         <nav
           aria-label="Settings sections"
+          data-covered={section === null || undefined}
           onKeyDown={moveWithArrows}
-          className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background px-4 py-2 text-sm font-medium min-[520px]:h-dvh min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2"
+          // A narrow window has only the menu here, and Sync details its own way back.
+          className="data-covered:max-[519px]:hidden sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background px-4 py-2 text-sm font-medium min-[520px]:h-dvh min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2"
         >
           <h1 className="font-semibold min-[520px]:px-2.5 min-[520px]:py-2">
             Settings
@@ -134,8 +138,8 @@ export function SettingsNavigation({
             <Button
               key={name}
               variant="ghost"
-              aria-current={name === section ? 'page' : undefined}
-              tabIndex={name === section ? 0 : -1}
+              aria-current={name === current ? 'page' : undefined}
+              tabIndex={name === current ? 0 : -1}
               className="justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
               onClick={() => select(name)}
             >
@@ -151,7 +155,10 @@ export function SettingsNavigation({
               )}
             </Button>
           ))}
-          <label className="relative inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden">
+          <label
+            hidden={section === null}
+            className="relative inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden"
+          >
             <Icon
               aria-hidden="true"
               className="pointer-events-none absolute left-2.5 size-4"
@@ -177,7 +184,11 @@ export function SettingsNavigation({
             />
           </label>
         </nav>
-        <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-5 min-[520px]:px-6">
+        {cover && <div className="min-w-0">{cover}</div>}
+        <div
+          hidden={section === null}
+          className="mx-auto w-full max-w-2xl px-4 pb-10 pt-5 min-[520px]:px-6"
+        >
           {children}
         </div>
       </div>
