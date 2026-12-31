@@ -50,12 +50,14 @@ const { skillWrites } = vi.hoisted(() => {
     nodes: server.skills.map((skill) => ({ ...skill, assignments: [] })),
   })
   const write =
-    <Input,>(change: (input: Input) => void) =>
+    <Input extends object>(change: (input: Input) => void) =>
     (options: object) => ({
       ...options,
       mutationFn: async (input: Input) => {
-        if (input && typeof input === 'object' && !('name' in input))
-          server.removals.push((input as { nodeId: number }).nodeId)
+        // Only a removal names a skill and nothing else.
+        const { nodeId, name } = input as { nodeId?: number; name?: string }
+        if (nodeId !== undefined && name === undefined)
+          server.removals.push(nodeId)
         await server.beforeSkillAnswer
         change(input)
         const made = answer()
