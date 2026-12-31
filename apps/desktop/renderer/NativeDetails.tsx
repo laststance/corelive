@@ -30,7 +30,13 @@ type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
 type RecoveryCopy = OfflineWorkspace['recoveryCopies'][number]
 type Repair =
   | { kind: 'category'; source: LocalCategory }
-  | { kind: 'time' | 'conflict' | 'move'; completion: OfflineCompletion }
+  | { kind: 'time' | 'conflict'; completion: OfflineCompletion }
+  | {
+      kind: 'move'
+      completion: OfflineCompletion
+      /** The dashboard refused the category it had, so the one it is in now can be chosen too. */
+      isRefused?: true
+    }
   | { kind: 'recovery'; copy: RecoveryCopy }
 type Pages = {
   details: OfflineDetailsPage
@@ -614,7 +620,7 @@ function RepairDialog({
   const sourceId =
     repair.kind === 'category'
       ? repair.source.id
-      : repair.kind === 'move'
+      : repair.kind === 'move' && !repair.isRefused
         ? repair.completion.categoryId
         : null
   // Migration placeholders are hidden from the editor, so they are never a destination.
@@ -628,7 +634,9 @@ function RepairDialog({
       ? main.workspace.categoryMoves[repair.source.id]
       : repair.kind === 'recovery'
         ? repair.copy.categoryId
-        : undefined
+        : repair.kind === 'move'
+          ? repair.completion.categoryId
+          : undefined
   const [destination, setDestination] = useState(
     destinations.find((category) => category.id === suggestion)?.id ??
       destinations[0]?.id ??
@@ -643,6 +651,8 @@ function RepairDialog({
   })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  /** Whether the writing itself is not saved; a plain refusal puts nothing at risk. */
+  const [isUnsaved, setIsUnsaved] = useState(false)
   const submit = async (choice?: 'server' | 'local'): Promise<void> => {
     if (pending) return
     const command = repairCommand(repair, destination, time, choice)
@@ -652,24 +662,31 @@ function RepairDialog({
     }
     setPending(true)
     setError('')
+    setIsUnsaved(false)
     try {
       if (await store.command(command)) {
         onFeedback(
           'Change saved on this Mac. Completion updates will sync when connected.',
         )
         onClose(true)
-      } else
+      } else {
+        const { error: reason, save } = store.getSnapshot()
+        setIsUnsaved(reason === null || save === 'failed')
         setError(
-          store.getSnapshot().error ??
-            'Could not save this change. Retry or copy your writing.',
+          reason ?? 'Could not save this change. Retry or copy your writing.',
         )
+      }
     } catch {
+      setIsUnsaved(true)
       setError('Could not save this change. Retry or copy your writing.')
     } finally {
       setPending(false)
     }
   }
-  const title = repairTitles[repair.kind]
+  const title =
+    repair.kind === 'move' && repair.isRefused
+      ? 'Choose category'
+      : repairTitles[repair.kind]
   const categoryName = (id: string): string =>
     nameCategory(main.workspace.categories, id)
   return (
@@ -708,24 +725,26 @@ function RepairDialog({
         />
         {error && (
           <div role="alert" className="space-y-1">
-            <p>{error}</p>
-            <Button
-              className="offline-action"
-              variant="outline"
-              onClick={() =>
-                void store
-                  .copyWriting()
-                  .then((copied) =>
-                    setError(
-                      copied
-                        ? 'Writing copied. You can retry this change or cancel.'
-                        : 'Could not copy writing. Please try again.',
-                    ),
-                  )
-              }
-            >
-              Copy writing
-            </Button>
+            <p className="text-sm">{error}</p>
+            {isUnsaved && (
+              <Button
+                className="offline-action"
+                variant="outline"
+                onClick={() =>
+                  void store
+                    .copyWriting()
+                    .then((copied) =>
+                      setError(
+                        copied
+                          ? 'Writing copied. You can retry this change or cancel.'
+                          : 'Could not copy writing. Please try again.',
+                      ),
+                    )
+                }
+              >
+                Copy writing
+              </Button>
+            )}
           </div>
         )}
         <RepairActions
@@ -774,7 +793,13 @@ function PendingActions({
             const source = categories.find(
               (category) => category.id === completion.categoryId,
             )
-            if (source) onRepair({ kind: 'category', source })
+            // A category that is still in use keeps its other writing: only this task moves.
+            if (source)
+              onRepair(
+                source.removed
+                  ? { kind: 'category', source }
+                  : { kind: 'move', completion, isRefused: true },
+              )
           }}
         >
           Choose category
@@ -1117,7 +1142,11 @@ function RepairActions({
           }
           onClick={() => void submit()}
         >
-          {pending ? 'Saving…' : repair.kind === 'move' ? 'Move' : 'Confirm'}
+          {pending
+            ? 'Saving…'
+            : repair.kind === 'move' && !repair.isRefused
+              ? 'Move'
+              : 'Confirm'}
         </Button>
       )}
       <Button
@@ -1152,7 +1181,7 @@ function RepairDescription({
           : repair.kind === 'recovery'
             ? 'Append this copy to a saved category. Existing writing will be kept.'
             : repair.kind === 'move'
-              ? `Move “${repair.completion.title}” to another category. Its time and your notes stay as they are.`
+              ? `${repair.isRefused ? 'Choose the category for' : 'Move'} “${repair.completion.title}”${repair.isRefused ? '' : ' to another category'}. Its time and your notes stay as they are.`
               : 'Choose the version to keep. The alternate writing remains available in Preserved writing.'}
     </DialogDescription>
   )

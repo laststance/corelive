@@ -837,3 +837,110 @@ test('only downgrade markers with recorded ownership can recover a missing title
     { completionId: uuid(42), title: 'Recovered title', categoryId },
   ])
 })
+
+// Value: protects=the category an agent reads for a task that another Mac moved; fails_when=this Mac's older place hides the dashboard's; no_claim=the merge of both lists.
+test('a task whose category the dashboard deleted is not a move that waits here', () => {
+  // Arrange \u2014 the dashboard deleted "Work" into "General"; the writer moved its note into "Garden".
+  const workspace = buildDeviceWorkspace({
+    boundAccountId: accountId,
+    categoryNames: ['General', 'Work', 'Garden'],
+  })
+  workspace.binding!.deletionReceipts = { [categoryUuid(2)]: categoryUuid(1) }
+  workspace.categoryMoves = { [categoryUuid(2)]: categoryUuid(3) }
+  workspace.retiredCompletions = {
+    [uuid(50)]: {
+      completedAt: at,
+      originalCompletedAt: at,
+      originalCategoryId: categoryUuid(2),
+      categoryId: categoryUuid(2),
+      timezone: 'UTC',
+      cancelled: false,
+      revision: 1,
+      remoteRevision: 1,
+      title: 'Send the invoice',
+      rawText: 'Send the invoice',
+    },
+  }
+
+  // Act
+  const { rows } = deviceCompletionHistory(workspace, null, {
+    from: at - 1,
+    before: at + 1,
+  })
+
+  // Assert
+  expect(rows).toMatchObject([
+    { categoryId: categoryUuid(1), categoryMovePending: false },
+  ])
+})
+
+test('a task the dashboard moved, and this Mac moved on, waits for that second move', () => {
+  // Arrange — the dashboard deleted "Work" into "Home"; this Mac deleted "Home" into "Garden" and has not synced.
+  const workspace = buildDeviceWorkspace({
+    boundAccountId: accountId,
+    categoryNames: ['General', 'Work', 'Home', 'Garden'],
+  })
+  workspace.binding!.deletionReceipts = { [categoryUuid(2)]: categoryUuid(3) }
+  workspace.categoryMoves = {
+    [categoryUuid(2)]: categoryUuid(1),
+    [categoryUuid(3)]: categoryUuid(4),
+  }
+  workspace.retiredCompletions = {
+    [uuid(51)]: {
+      completedAt: at,
+      originalCompletedAt: at,
+      originalCategoryId: categoryUuid(2),
+      categoryId: categoryUuid(2),
+      timezone: 'UTC',
+      cancelled: false,
+      revision: 1,
+      remoteRevision: 1,
+      title: 'Send the invoice',
+      rawText: 'Send the invoice',
+    },
+  }
+
+  // Act
+  const { rows } = deviceCompletionHistory(workspace, null, {
+    from: at - 1,
+    before: at + 1,
+  })
+
+  // Assert
+  expect(rows).toMatchObject([
+    { categoryId: categoryUuid(4), categoryMovePending: true },
+  ])
+})
+
+test('a task between two categories that were deleted into each other is named by the default one', () => {
+  // Arrange — this Mac deleted "Work" into "Home"; the dashboard deleted "Home" into "Work" before the sync.
+  const workspace = buildDeviceWorkspace({
+    boundAccountId: accountId,
+    categoryNames: ['General', 'Work', 'Home'],
+  })
+  workspace.binding!.deletionReceipts = { [categoryUuid(3)]: categoryUuid(2) }
+  workspace.categoryMoves = { [categoryUuid(2)]: categoryUuid(3) }
+  workspace.retiredCompletions = {
+    [uuid(52)]: {
+      completedAt: at,
+      originalCompletedAt: at,
+      originalCategoryId: categoryUuid(2),
+      categoryId: categoryUuid(2),
+      timezone: 'UTC',
+      cancelled: false,
+      revision: 1,
+      remoteRevision: 1,
+      title: 'Send the invoice',
+      rawText: 'Send the invoice',
+    },
+  }
+
+  // Act
+  const { rows } = deviceCompletionHistory(workspace, null, {
+    from: at - 1,
+    before: at + 1,
+  })
+
+  // Assert
+  expect(rows).toMatchObject([{ categoryId: categoryUuid(1) }])
+})

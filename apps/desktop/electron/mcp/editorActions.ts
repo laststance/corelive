@@ -33,6 +33,8 @@ const nextSteps: Record<string, string> = {
   'category-unavailable': 'List categories and confirm the intended target.',
   'revision-conflict':
     'Read the current revision and preserve intervening edits before saving.',
+  'conflict-open':
+    'Read both versions with list_pending_records and choose one with resolve_completion_conflict first.',
   'command-conflict':
     'Inspect the original operation. A separate request requires a fresh operation ID.',
   'account-changed':
@@ -134,7 +136,16 @@ async function runEditorAction(
       revision = outcome.writtenDraft.draft.revision
     if (intent.type === 'preferences')
       revision = outcome.workspace.preferences.revision
-    return { ...result, status: 'saved', revision }
+    // A repeated request can belong to another category than the one that is selected now.
+    const recorded =
+      intent.type === 'recordCompletedTask' &&
+      outcome.workspace.recentUndo.find(({ id }) => id === intent.completionId)
+    return {
+      ...result,
+      ...(recorded ? { categoryId: recorded.categoryId } : {}),
+      status: 'saved',
+      revision,
+    }
   }
   const actions: McpActions = {
     export_workspace: async () => ({
@@ -221,6 +232,11 @@ async function runEditorAction(
           type: 'save',
           requireActiveCategory: true,
           ...args,
+          // The editor joins rows with a line feed; a carriage return would shift every place after it.
+          rows: args.rows.map((row) => ({
+            ...row,
+            text: row.text.replaceAll('\r', ''),
+          })),
           categoryId: requireCategory(args.categoryId),
         },
         { categoryId: args.categoryId, baseRevision: args.baseRevision },
@@ -241,14 +257,14 @@ async function runEditorAction(
       )
     },
     record_completed_task: async (args) => {
-      const categoryId = requireCategory(
-        args.categoryId ?? workspace.selectedCategoryId,
-      )
+      // The workspace checks the category itself: a repeated request must succeed also after it is gone.
+      const categoryId = args.categoryId ?? workspace.selectedCategoryId
       const completionId = args.completionId ?? randomUUID()
       return command(
         {
           type: 'recordCompletedTask',
           categoryId,
+          isDefaultCategory: args.categoryId === undefined,
           completionId,
           title: args.title,
           completedAt: args.completedAt
@@ -256,7 +272,10 @@ async function runEditorAction(
             : Date.now(),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
-        { completionId, categoryId },
+        // An older one is not in the answer of the workspace, so its category stays unnamed.
+        args.completionId && args.categoryId === undefined
+          ? { completionId }
+          : { completionId, categoryId },
       )
     },
     undo_completion: async (args) => command({ type: 'undo', ...args }, args),

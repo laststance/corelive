@@ -786,6 +786,97 @@ test('after "Copied" goes away with its focused button, Escape still closes Deta
   expect(field).toBeVisible()
 })
 
+// Value: protects=the other writing of a category that took over a deleted one; fails_when="Choose category" for one task moves the whole category, or leaves out the one the task is in now; no_claim=the refusal in the workspace, which WorkspaceArchive covers.
+test('"Choose category" for a task in a category that is still in use moves only that task', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const [completion] = (await fixture.host.undoHistory(1, 0, 20)).completions
+  fixture.host.details = async () => ({
+    total: 1,
+    records: [
+      {
+        completion: completion!,
+        entry: {
+          state: 'blocked',
+          failure: 'category-removed',
+          operation: {
+            operationId: '00000000-0000-4000-8000-0000000000f1',
+            completionId: '00000000-0000-4000-8000-0000000000d1',
+            deviceId: '00000000-0000-4000-8000-0000000000f2',
+            revision: 1,
+            expectedRemoteRevision: 0,
+            kind: 'create',
+            title: 'How trees grow https://example.com/trees',
+            completedAt: Date.UTC(2026, 9, 22),
+            originalCompletedAt: Date.UTC(2026, 9, 22),
+            timezone: 'Asia/Tokyo',
+            categoryId: '00000000-0000-4000-8000-0000000000b3',
+          },
+        },
+      },
+    ],
+  })
+  const sent = vi.fn(fixture.host.command)
+  fixture.host.command = sent
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Choose category' }),
+  )
+  expect(screen.getByRole('dialog', { name: 'Choose category' })).toBeVisible()
+  await user.click(await screen.findByRole('button', { name: 'Confirm' }))
+
+  // Assert — the category that took over is offered first, and it alone goes with the task.
+  await waitFor(() =>
+    expect(sent.mock.calls.map(([, command]) => command)).toMatchObject([
+      {
+        type: 'moveCompletion',
+        categoryId: '00000000-0000-4000-8000-0000000000b3',
+      },
+    ]),
+  )
+})
+
+// Value: protects=knowing whether the writing is safe; fails_when=a refusal offers "Copy writing" as if it were not saved, or a failed save does not; no_claim=what the workspace refuses.
+test.each([
+  {
+    reason: 'conflict-open',
+    message: 'This record changed on the server. Compare both versions first.',
+    copies: 0,
+  },
+  {
+    reason: 'storage-failed',
+    message: 'Could not save writing on this Mac. Retry or copy your writing.',
+    copies: 1,
+  },
+])(
+  'the category dialog offers "Copy writing" only when saving failed: $reason',
+  async ({ reason, message, copies }) => {
+    // Arrange
+    const user = userEvent.setup()
+    const fixture = mountEditor()
+    await showTwoBooks(fixture)
+    fixture.host.command = async () => ({ ok: false, reason })
+    await user.click(await screen.findByRole('button', { name: 'Details' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Change category' }),
+    )
+
+    // Act
+    await user.click(await screen.findByRole('button', { name: 'Move' }))
+
+    // Assert
+    const dialog = screen.getByRole('dialog', { name: 'Change category' })
+    expect(await within(dialog).findByText(message)).toBeVisible()
+    expect(
+      within(dialog).queryAllByRole('button', { name: 'Copy writing' }),
+    ).toHaveLength(copies)
+  },
+)
+
 // Value: protects=the keyboard after a command that shows no result; fails_when=its button, which is off while it runs, leaves the focus on the page, where Escape does not close Details; no_claim=that Chrome drops the focus of a button that goes off, which was seen in the built app.
 test('after "Retry sync" the focus is back on its button, also when an error went away', async () => {
   // Arrange

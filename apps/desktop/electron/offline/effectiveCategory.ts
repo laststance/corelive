@@ -1,4 +1,8 @@
-import type { OfflineWorkspace } from '@corelive/desktop-contract/offline-workspace-v2'
+import type {
+  OfflineCompletion,
+  OfflineWorkspace,
+  RetiredCompletion,
+} from '@corelive/desktop-contract/offline-workspace-v2'
 
 import { WorkspaceCommandError } from './WorkspaceCommandError'
 
@@ -18,4 +22,57 @@ export function effectiveCategory(
     current = state.categoryMoves[current]!
   }
   return current
+}
+
+/**
+ * Finds the category that a record outside the live completions has today.
+ *
+ * Deleting a category rewrites live completions only, so an older record can still name it.
+ * @param state - The workspace with the categories that were deleted into others.
+ * @param record - A retired or archived completion.
+ * @returns The id of the category that holds it now.
+ * @example settledCategory(state, retired) // => the category that took over
+ */
+export function settledCategory(
+  state: OfflineWorkspace,
+  record: OfflineCompletion | RetiredCompletion,
+): string {
+  const categoryId = record.categoryId ?? record.originalCategoryId
+  // The dashboard never had this one, so its upload follows the note's writing and not the dashboard's deletion.
+  if ('remote' in record && !record.remote)
+    return effectiveCategory(state, categoryId)
+  return categoryThatTookOver(state, categoryId)
+}
+
+/**
+ * Follows the deletions of a category on this Mac and on the dashboard to where its tasks are now.
+ *
+ * A deletion on the dashboard leaves the category here while its note has writing; `deletionReceipts`
+ * then names the destination, which can have been deleted later itself.
+ * @param state - The workspace with the deleted categories.
+ * @param categoryId - The category a task was in.
+ * @returns
+ * - The last destination, or the same id when it was not deleted
+ * - The default category when two were deleted into each other
+ * @example categoryThatTookOver(state, known.categoryId)
+ */
+export function categoryThatTookOver(
+  state: OfflineWorkspace,
+  categoryId: string,
+): string {
+  const receipts = state.binding?.deletionReceipts ?? {}
+  const visited = new Set<string>()
+  let current = categoryId
+  // The dashboard's own deletion comes first: the writer can have moved the note's writing elsewhere since.
+  let next = receipts[current] ?? state.categoryMoves[current]
+  while (next !== undefined && !visited.has(current)) {
+    visited.add(current)
+    current = next
+    next = receipts[current] ?? state.categoryMoves[current]
+  }
+  // This Mac and the dashboard deleted two categories into each other, so neither is left.
+  const isCircle = next !== undefined
+  return isCircle
+    ? (state.categories.find((category) => category.isDefault)?.id ?? current)
+    : current
 }

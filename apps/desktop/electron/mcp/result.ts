@@ -46,6 +46,8 @@ const messages: Readonly<Record<string, string>> = {
     'The requested category is unavailable in this workspace.',
   'revision-conflict':
     'The draft changed after the supplied revision was read.',
+  'conflict-open':
+    'This record changed on the server. Both versions have to be compared first.',
   'command-conflict':
     'This operation ID already belongs to a different request.',
   'result-unknown': 'CoreLive could not confirm the original task addition.',

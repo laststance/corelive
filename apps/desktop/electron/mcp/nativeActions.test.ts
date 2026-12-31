@@ -72,7 +72,11 @@ test.each([
       },
     }
     const context = {
-      windows: { getLiveEditorWindow: () => window, closeLiveEditor },
+      windows: {
+        getLiveEditorWindow: () => window,
+        isLiveEditorDialogOpen: () => false,
+        closeLiveEditor,
+      },
     } as unknown as NativeActionContext
     const runtime = {
       controller: { getSnapshot: () => ({ generation: 1 }) },
@@ -653,4 +657,52 @@ test('show_keyboard_shortcuts hosts its dialog on a visible window', async () =>
   // Assert
   await expect(opened).resolves.toEqual({ status: 'opened' })
   expect(showKeyboardShortcuts).toHaveBeenCalledWith(settingsWindow)
+})
+
+// Value: protects=an agent that hides LiveEditor while a dialog is open; fails_when=it is told that writing is not saved, which no retry can change; no_claim=the dialog itself.
+test('hiding LiveEditor with an open dialog names the dialog', async () => {
+  // Arrange
+  const context = {
+    windows: {
+      isLiveEditorDialogOpen: () => true,
+      hideLiveEditor: async () => false,
+    },
+  } as unknown as NativeActionContext
+
+  // Act
+  const hide = runNativeAction(context, {} as EditorRuntime, {
+    name: 'hide_live_editor',
+    args: {},
+  })
+
+  // Assert
+  await expect(hide).rejects.toMatchObject({ code: 'operation-refused' })
+})
+
+test('closing the LiveEditor window with an open dialog names the dialog too', async () => {
+  // Arrange
+  const closeLiveEditor = vi.fn(async () => false)
+  const context = {
+    windows: {
+      isLiveEditorDialogOpen: () => true,
+      closeLiveEditor,
+      getLiveEditorWindow: () => ({
+        isDestroyed: () => false,
+        webContents: {
+          isDestroyed: () => false,
+          getURL: () => 'corelive-editor://app/index.html',
+        },
+      }),
+    },
+  } as unknown as NativeActionContext
+
+  // Act
+  const close = runNativeAction(context, {} as EditorRuntime, {
+    name: 'close_window',
+    args: { window: 'editor' },
+  })
+
+  // Assert
+  await expect(close).rejects.toMatchObject({ code: 'operation-refused' })
+  expect(closeLiveEditor).not.toHaveBeenCalled()
 })

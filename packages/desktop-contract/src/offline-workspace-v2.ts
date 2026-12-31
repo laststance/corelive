@@ -86,14 +86,21 @@ export const DAILY_LINES_MAX = 30
 /** The longest single daily line, the same as a completion title. */
 export const DAILY_LINE_MAX_LENGTH = 255
 
-const dailyLineList = z
-  .array(z.string().trim().min(1).max(DAILY_LINE_MAX_LENGTH))
+/** What a new list may hold. A stored one is only measured, so an older line cannot keep the notes from opening. */
+const newDailyLines = z
+  .array(
+    // Kept as written, with the spaces before it; a note's row has no line break.
+    z
+      .string()
+      .max(DAILY_LINE_MAX_LENGTH)
+      .regex(/^(?=.*\S)[^\r\n]*$/),
+  )
   .max(DAILY_LINES_MAX)
 
 /** Lines that CoreLive adds to one category's note once a day. They stay on this Mac. */
 export const DailyLinesSchema = z.object({
   categoryId: identity.nullable(),
-  lines: dailyLineList,
+  lines: z.array(z.string()),
   /** Local day of the last addition, so a restart or a second run adds nothing. */
   lastAddedDay: z
     .string()
@@ -150,6 +157,8 @@ export const RetiredCompletionSchema = z.object({
   categoryId: identity.optional(),
   timezone: z.string(),
   cancelled: z.boolean(),
+  /** Undone on this Mac, not canceled by the dashboard; files from before this mark do not say. */
+  restored: z.boolean().optional(),
   revision,
   remoteRevision: revision,
   title: z.string().min(1).max(255).optional(),
@@ -502,6 +511,8 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
   commandIdentity.extend({
     type: z.literal('recordCompletedTask'),
     categoryId: identity,
+    /** The caller named no category, so a repeated request can carry another one. */
+    isDefaultCategory: z.boolean().optional(),
     completionId: identity,
     title: z
       .string()
@@ -582,6 +593,8 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     name: z.string().max(255),
     text: z.string(),
     file: NoteFileSchema.omit({ savedRevision: true }),
+    /** Removed categories that still have this file, under any of its names. */
+    unlinkedCategoryIds: z.array(identity),
   }),
   commandIdentity.extend({
     type: z.literal('fileLoaded'),
@@ -599,7 +612,7 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
   commandIdentity.extend({
     type: z.literal('dailyLinesSet'),
     categoryId: identity,
-    lines: dailyLineList,
+    lines: newDailyLines,
   }),
   commandIdentity.extend({
     type: z.literal('categoryDelete'),

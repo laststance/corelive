@@ -211,7 +211,7 @@ test('only the current local main frame can read writing; another window, child 
 // Value: protects=a page can never choose a path that main reads or writes; fails_when=a file command from the
 // window reaches the workspace; no_claim=none beyond protects.
 test.each([
-  ['fileOpened', { name: 'Plan', text: 'First' }],
+  ['fileOpened', { name: 'Plan', text: 'First', unlinkedCategoryIds: [] }],
   ['fileLoaded', { text: 'First' }],
   ['fileSaved', { unlinkedCategoryIds: [] }],
 ])('the window cannot send %s, which names a file', async (type, extra) => {
@@ -392,6 +392,64 @@ test('a Settings request for a previous generation is rejected before it reaches
     ),
   ).rejects.toThrow('Account changed')
   expect(fixture.controller.command).not.toHaveBeenCalled()
+})
+
+// Value: protects=private notes and file names; fails_when=a command from Settings or its snapshot answers with the text of a note or the place of a file; no_claim=none beyond protects.
+test('Settings gets neither the text of a note nor the place of a file', async () => {
+  // Arrange
+  const fixture = createFixture()
+  const { workspace } = fixture.controller.getSnapshot() as Extract<
+    OfflineEditorSnapshot,
+    { phase: 'ready' }
+  >
+  workspace.categories = [
+    {
+      id: categoryUuid(1),
+      name: 'Plans',
+      color: 'blue',
+      parentId: null,
+      isDefault: true,
+      removed: false,
+      historical: false,
+      notesOnly: true,
+      file: {
+        path: '/Users/me/PRIVATE PLAN.md',
+        hash: 'a'.repeat(64),
+        crlf: false,
+        bom: false,
+        savedRevision: 0,
+      },
+      fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
+    },
+  ]
+
+  // Main answers its own callers with the whole workspace and the draft it wrote.
+  fixture.controller.command.mockResolvedValueOnce({
+    ok: true,
+    generation: 1,
+    revision: 1,
+    workspace,
+    writtenDraft: { categoryId: categoryUuid(1), draft: workspace.draft },
+  } as never)
+
+  // Act
+  const answers = [
+    await fixture.handler('settings-window-snapshot')(fixture.settingsEvent),
+    await fixture.handler('settings-window-category-command')(
+      fixture.settingsEvent,
+      1,
+      {
+        type: 'categoryRename',
+        commandId: randomUUID(),
+        categoryId: categoryUuid(1),
+        name: 'Reading',
+      },
+    ),
+  ]
+
+  // Assert
+  expect(answers).toMatchObject([{ phase: 'ready' }, { ok: true }])
+  expect(JSON.stringify(answers)).not.toContain('PRIVATE')
 })
 
 test('Settings category commands reach the workspace with the current generation', async () => {

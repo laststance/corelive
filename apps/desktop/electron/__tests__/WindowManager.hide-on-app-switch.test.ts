@@ -67,13 +67,14 @@ vi.mock('../logger', () => ({
  * @param saved - Config values that are already on disk.
  * @example const { windowManager } = openEditor({ 'liveEditor.hideOnAppSwitch': true })
  */
-function openEditor(saved: Record<string, unknown> = {}) {
+function openEditor(saved: Record<string, unknown> = {}, canSave = true) {
   const store = { ...saved }
   const configManager = {
     get: (key: string, fallback?: unknown) => store[key] ?? fallback,
+    // Like the real one, it changes its memory also when the file cannot be written.
     set: (key: string, value: unknown) => {
       store[key] = value
-      return true
+      return canSave
     },
     getSection: () => ({}),
   } as unknown as ConfigManager
@@ -394,4 +395,20 @@ test('opening Settings from the menu bar does not bring LiveEditor back over it'
 
   // Assert
   expect(didRestore).toBe(false)
+})
+
+// Value: protects=a switch in Settings that went back; fails_when=LiveEditor follows the value that could not be saved; no_claim=none beyond protects.
+test('a choice that could not be saved does not count at the next app switch', async () => {
+  // Arrange
+  const { windowManager } = openEditor(
+    { 'liveEditor.hideOnAppSwitch': true },
+    false,
+  )
+
+  // Act
+  const change = windowManager.setLiveEditorHideOnAppSwitch(false)
+
+  // Assert
+  expect(change).toEqual({ enabled: false, persisted: false })
+  expect(windowManager.getLiveEditorHideOnAppSwitch()).toBe(true)
 })

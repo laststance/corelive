@@ -51,7 +51,8 @@ export function DailyLinesSetting() {
     const lines = uniqueTaskLines(
       text
         .split('\n')
-        .map((line) => line.trim())
+        // The spaces before a line belong to it, like in an indented list.
+        .map((line) => line.trimEnd())
         .filter((line) => line !== ''),
     )
     if (

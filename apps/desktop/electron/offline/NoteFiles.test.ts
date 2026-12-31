@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import {
   chmod,
+  link,
   lstat,
   mkdir,
   mkdtemp,
@@ -35,8 +36,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { AtomicWorkspaceFile } from './AtomicWorkspaceFile'
 import { buildDeviceWorkspace, categoryUuid } from './deviceWorkspaceFixture'
 import { NoteFiles } from './NoteFiles'
+import { replaceFile } from './replaceFile'
 import { workspaceView } from './workspace-worker-protocol'
 import { WorkspaceService } from './WorkspaceService'
+
+// The real one, except where a test answers for another app that is faster.
+vi.mock(import('./replaceFile'), { spy: true })
 
 const general = categoryUuid(1)
 const directories: string[] = []
@@ -879,4 +884,286 @@ test('a second request while a dialog is open is dropped', async () => {
 
   // Assert
   expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
+})
+
+test('a file that another app saves while the question is open brings the question again', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  const path = app.path('plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  await writeFile(path, 'Their first change')
+  app.type('My plan, longer')
+  app.dialogs.showMessageBox.mockImplementationOnce(async (options) => {
+    await writeFile(path, 'Their second change')
+    return { response: options.buttons!.indexOf('Replace the File') }
+  })
+  app.press('Cancel')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(await readFile(path, 'utf8')).toBe('Their second change')
+  expect(app.messages()).toEqual([
+    '“plan.md” was changed by another app.',
+    '“plan.md” was changed by another app.',
+  ])
+})
+
+test('quitting waits until the file is written and its note remembers it', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  app.chooseToSave(app.path('plan.md'))
+  const order: string[] = []
+  let quitting: Promise<unknown> = Promise.resolve()
+  app.whileWriting(async () => {
+    quitting = app.noteFiles.whenWritten().then(() => order.push('quit'))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    order.push('written')
+  })
+
+  // Act
+  await app.noteFiles.save()
+  await quitting
+
+  // Assert
+  expect(order).toEqual(['written', 'quit'])
+  expect(app.shown()).toMatchObject({ file: 'plan.md', isInFile: true })
+})
+
+test('opening the file of a category that was removed on the Dashboard gives the file one note', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  await app.select(categoryUuid(2))
+  app.type('Work plan')
+  app.chooseToSave(app.path('work.md'))
+  await app.noteFiles.save()
+  await app.removeOnDashboard(categoryUuid(2))
+  app.chooseToOpen(app.path('work.md'))
+
+  // Act
+  await app.noteFiles.open()
+
+  // Assert
+  expect(app.files()).toEqual({ General: null, Work: null, work: 'work.md' })
+})
+
+test('the second name of a file shows the note the file already has', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  app.chooseToSave(app.path('plan.md'))
+  await app.noteFiles.save()
+  await link(app.path('plan.md'), app.path('same.md'))
+  app.chooseToOpen(app.path('same.md'))
+
+  // Act
+  await app.noteFiles.open()
+
+  // Assert
+  expect(app.categoryNames()).toEqual(['General', 'Work'])
+  expect(app.shown()).toMatchObject({ name: 'General', text: 'My plan' })
+})
+
+test('a note that grew past the limit for new files opens again from its own file', async () => {
+  // Arrange — two notes of 30,000 characters became one.
+  const app = await startApp('a'.repeat(60_000))
+  app.chooseToSave(app.path('long.md'))
+  await app.noteFiles.save()
+  await app.select(categoryUuid(2))
+  app.chooseToOpen(app.path('long.md'))
+
+  // Act
+  await app.noteFiles.open()
+
+  // Assert
+  expect(app.messages()).toEqual([])
+  expect(app.shown()).toMatchObject({ name: 'General', file: 'long.md' })
+})
+
+test('a carriage return alone in a CRLF file makes its line ends LF', async () => {
+  // Arrange
+  const app = await startApp()
+  await writeFile(app.path('mixed.txt'), 'one\r\ntwo\rthree')
+  app.chooseToOpen(app.path('mixed.txt'))
+  await app.noteFiles.open()
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(await readFile(app.path('mixed.txt'), 'utf8')).toBe('one\ntwo\nthree')
+})
+
+test('a link to a folder that is gone brings the Save dialog', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  await mkdir(app.path('drive'))
+  await writeFile(app.path('drive/plan.md'), '')
+  await symlink(app.path('drive/plan.md'), app.path('plan.md'))
+  app.chooseToSave(app.path('plan.md'))
+  await app.noteFiles.save()
+  await rm(app.path('drive'), { recursive: true })
+  app.chooseToSave(app.path('copy.md'))
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.messages()).toEqual([])
+  expect(await readFile(app.path('copy.md'), 'utf8')).toBe('My plan')
+})
+
+test('Save to File As… offers the kind of the file first', async () => {
+  // Arrange
+  const app = await startApp()
+  await writeFile(app.path('plan.txt'), 'My plan')
+  app.chooseToOpen(app.path('plan.txt'))
+  await app.noteFiles.open()
+  app.chooseToSave(app.path('copy.txt'))
+
+  // Act
+  await app.noteFiles.saveAs()
+
+  // Assert
+  expect(app.dialogs.showSaveDialog.mock.calls[0]![0].filters[0]).toEqual({
+    name: 'Plain Text',
+    extensions: ['txt'],
+  })
+})
+
+test('a note of blank lines is kept when its file is loaded', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  app.chooseToSave(app.path('plan.md'))
+  await app.noteFiles.save()
+  await writeFile(app.path('plan.md'), 'Their plan')
+  app.type('\t\n\n')
+  app.press('Load the File')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(await app.preserved()).toEqual(['\t\n\n'])
+})
+
+test('quitting also waits for a save that is still comparing the file', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  const path = app.path('plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('My plan, longer')
+
+  // Act \u2014 Command+S, and Command+Q at once.
+  const saving = app.noteFiles.save()
+  await app.noteFiles.whenWritten()
+  const atQuit = await readFile(path, 'utf8')
+  await saving
+
+  // Assert
+  expect(atQuit).toBe('My plan, longer')
+  expect(app.shown()).toMatchObject({ isInFile: true })
+})
+
+test('an open dialog does not keep CoreLive from quitting', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  let answer = (): void => undefined
+  const isAsked = new Promise<void>((asked) => {
+    app.dialogs.showSaveDialog.mockImplementationOnce(async () => {
+      asked()
+      await new Promise<void>((resolve) => (answer = resolve))
+      return { canceled: true, filePath: '' }
+    })
+  })
+  const saving = app.noteFiles.save()
+  await isAsked
+
+  // Act
+  await app.noteFiles.whenWritten()
+
+  // Assert \u2014 it came back while the dialog was still open.
+  expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
+  answer()
+  await saving
+})
+
+test('a removed category gives its file up also when it is opened through a link', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  await app.select(categoryUuid(2))
+  app.type('Work plan')
+  app.chooseToSave(app.path('work.md'))
+  await app.noteFiles.save()
+  await app.removeOnDashboard(categoryUuid(2))
+  await symlink(app.path('work.md'), app.path('shortcut.md'))
+  app.chooseToOpen(app.path('shortcut.md'))
+
+  // Act
+  await app.noteFiles.open()
+
+  // Assert
+  expect(app.files()).toEqual({
+    General: null,
+    Work: null,
+    shortcut: 'shortcut.md',
+  })
+})
+
+test('a file too large for a note that changes twice brings the question twice', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  const path = app.path('plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  await truncate(path, 70 * 1024 * 1024)
+  app.type('My plan, longer')
+  app.dialogs.showMessageBox.mockImplementationOnce(async (options) => {
+    await truncate(path, 71 * 1024 * 1024)
+    return { response: options.buttons!.indexOf('Replace the File') }
+  })
+  app.press('Cancel')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect((await stat(path)).size).toBe(71 * 1024 * 1024)
+  expect(app.messages()).toHaveLength(2)
+})
+
+test('an empty file with two names has one note', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  await writeFile(app.path('empty.md'), '')
+  await link(app.path('empty.md'), app.path('same.md'))
+  app.chooseToOpen(app.path('empty.md'))
+  await app.noteFiles.open()
+  app.chooseToOpen(app.path('same.md'))
+
+  // Act
+  await app.noteFiles.open()
+
+  // Assert
+  expect(app.categoryNames()).toEqual(['General', 'Work', 'empty'])
+})
+
+test('Save to File As… writes to the chosen file also when another app just swapped it', async () => {
+  // Arrange — the note has a file of its own already.
+  const app = await startApp('My plan')
+  app.chooseToSave(app.path('plan.md'))
+  await app.noteFiles.save()
+  app.type('My plan, longer')
+  app.chooseToSave(app.path('copy.md'))
+  vi.mocked(replaceFile).mockResolvedValueOnce(false)
+
+  // Act
+  await app.noteFiles.saveAs()
+
+  // Assert
+  expect(await readFile(app.path('copy.md'), 'utf8')).toBe('My plan, longer')
+  expect(await readFile(app.path('plan.md'), 'utf8')).toBe('My plan')
+  expect(app.shown()).toMatchObject({ file: 'copy.md', isInFile: true })
 })

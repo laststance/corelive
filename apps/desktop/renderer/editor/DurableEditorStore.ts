@@ -751,7 +751,9 @@ export class DurableEditorStore {
           ? 'This completion is not on this Mac any more. Your writing is still saved.'
           : reason === 'account-changed'
             ? 'The active account changed.'
-            : 'Could not save writing on this Mac. Retry or copy your writing.',
+            : reason === 'conflict-open'
+              ? 'This record changed on the server. Compare both versions first.'
+              : 'Could not save writing on this Mac. Retry or copy your writing.',
       storageFailure || command.type === 'save',
     )
   }

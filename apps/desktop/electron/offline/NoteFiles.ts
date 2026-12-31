@@ -8,8 +8,9 @@
  * @module NoteFiles
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { readFile, realpath, stat, writeFile } from 'node:fs/promises'
-import { basename, dirname, join, parse } from 'node:path'
+import { readFile, realpath, stat } from 'node:fs/promises'
+import { basename, join, parse } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import type {
   NoteFile,
@@ -21,12 +22,15 @@ import type { BrowserWindow, Dialog, MessageBoxOptions } from 'electron'
 import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
 
 import type { OfflineEditorController } from './OfflineEditorController'
+import { replaceFile } from './replaceFile'
 
 const TEXT_FILTERS = [
   { name: 'Text', extensions: ['md', 'markdown', 'txt', 'text'] },
   { name: 'All Files', extensions: ['*'] },
 ]
 const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf])
+/** How long quitting waits for a file, the same as for the editor's own writing. */
+const QUIT_WAIT_LIMIT_MS = 15_000
 /** The longest note, in JavaScript string length. */
 const NOTE_LIMIT = getDraftInputLimit({ revision: 0, rows: [] })
 /** UTF-8 needs at most three bytes per UTF-16 unit; CRLF line ends and the mark come on top. */
@@ -80,7 +84,8 @@ function decodeText(
   return {
     text: raw.replace(/\r\n?/g, '\n'),
     format: {
-      crlf: raw.includes('\r\n') && !/(?:^|[^\r])\n/.test(raw),
+      // Only when every line ends so; a CR or an LF alone makes it a mixed file.
+      crlf: raw.includes('\r\n') && !/(?:^|[^\r])\n|\r(?!\n)/.test(raw),
       bom: bytes.subarray(0, UTF8_BOM.length).equals(UTF8_BOM),
     },
   }
@@ -115,15 +120,41 @@ function hashOf(bytes: Buffer): string {
  * @example if ((await hashOnDisk(file.path)) !== file.hash) ask()
  */
 async function hashOnDisk(path: string): Promise<string> {
-  if ((await stat(path)).size > COMPARE_SIZE_LIMIT) return ''
+  const { size, mtimeMs } = await stat(path)
+  // No note can have written it, so only another change has to be noticed.
+  if (size > COMPARE_SIZE_LIMIT) return `large:${size}:${mtimeMs}`
   return hashOf(await readFile(path))
 }
 
-/** Follows symbolic links, so two paths of one file are equal. A file that does not exist keeps its path.
- * @example (await realPathOf(link)) === (await realPathOf(target)) // => true
+/** Tells whether two paths are one file, also through a symbolic link or a second name (hard link).
+ * A file that does not exist is its path.
+ * @example (await identityOf(link)) === (await identityOf(target)) // => true
  */
-async function realPathOf(path: string): Promise<string> {
-  return realpath(path).catch(() => path)
+async function identityOf(path: string): Promise<string> {
+  try {
+    const { dev, ino, nlink, size } = await stat(path, { bigint: true })
+    // FAT drives give all empty files the same number; they know no second names.
+    return size === 0n && nlink === 1n ? await realpath(path) : `${dev}:${ino}`
+  } catch {
+    return path
+  }
+}
+
+/** Orders the formats of the Save dialog. macOS takes the first one, and would change a `.txt` name to `.md`.
+ * @param path - The file the note has now, or nothing for a new one.
+ * @example saveFilters('/Users/me/plan.txt')[0] // => { name: 'Plain Text', extensions: ['txt'] }
+ */
+function saveFilters(path?: string): { name: string; extensions: string[] }[] {
+  const extension = path === undefined ? 'md' : parse(path).ext.slice(1)
+  const formats = [
+    { name: 'Markdown', extensions: ['md'] },
+    { name: 'Plain Text', extensions: ['txt'] },
+  ]
+  const known = formats.find(({ extensions }) => extensions.includes(extension))
+  const all = { name: 'All Files', extensions: ['*'] }
+  return known
+    ? [known, ...formats.filter((format) => format !== known), all]
+    : [all, ...formats]
 }
 
 /** Whether a file system error says that nothing is at the path.
@@ -137,6 +168,14 @@ function isMissing(error: unknown): boolean {
   )
 }
 
+/** Says that nothing is there; a file that cannot be read stays an error.
+ * @example await hashOnDisk(path).catch(nullIfMissing)
+ */
+function nullIfMissing(error: unknown): null {
+  if (isMissing(error)) return null
+  throw error
+}
+
 /** Opens and saves the files that notes are linked to, one request at a time. */
 export class NoteFiles {
   /** A second Command+S while a dialog is open must not start another one. */
@@ -145,6 +184,8 @@ export class NoteFiles {
   private isSaving = false
   /** Notes whose Command+S was pressed again during a save; their files need the newer text too. */
   private readonly repeated = new Set<string>()
+  /** A dialog waits for the writer, so nothing is being written. */
+  private isDialogOpen = false
 
   constructor(private readonly deps: NoteFilesDeps) {}
 
@@ -168,12 +209,19 @@ export class NoteFiles {
       })
       const path = chosen?.filePaths[0]
       if (!chosen || chosen.canceled || path === undefined) return
-      const opened = await this.readText(path)
-      if (!opened) return
-      const [linked] = await this.categoriesLinkedTo(path, note.categories)
+      const all = await this.categoriesLinkedTo(path, note.categories, {
+        withRemoved: true,
+      })
+      const linked = all.find((category) => !category.removed)
+      // Nothing to read, and a note that grew past the limit for new files opens again.
+      const isAsSaved =
+        linked?.file &&
+        (await hashOnDisk(path).catch(() => null)) === linked.file.hash
+      const opened = isAsSaved ? null : await this.readText(path)
+      if (!isAsSaved && !opened) return
       if (linked?.file)
         await this.openLinked(note, linked.id, linked.file, opened)
-      else
+      else if (opened)
         await this.send(note.generation, {
           type: 'fileOpened',
           commandId: randomUUID(),
@@ -181,6 +229,8 @@ export class NoteFiles {
           name: parse(path).name,
           text: opened.text,
           file: opened.file,
+          // One that was removed on the Dashboard can still have this file; one file has one note.
+          unlinkedCategoryIds: all.map((category) => category.id),
         })
       this.deps.showEditor()
     })
@@ -240,9 +290,6 @@ export class NoteFiles {
       // A file that cannot be compared must not be overwritten blindly.
       if (!isMissing(error)) return this.reportUnsaved(file.path, error)
     }
-    // A deleted file is written again, unless its folder is gone too.
-    if (onDisk === null && !(await stat(dirname(file.path)).catch(() => null)))
-      return this.writeAs(note)
     const isChangedElsewhere =
       onDisk !== null &&
       onDisk !== file.hash &&
@@ -272,7 +319,7 @@ export class NoteFiles {
         return false
       }
     }
-    return this.write(note, file.path, file)
+    return this.write(note, file.path, file, { compared: onDisk })
   }
 
   /**
@@ -284,20 +331,21 @@ export class NoteFiles {
   }
 
   /** Shows the category a file already belongs to, with the newest text the writer wants.
+   * @param opened - What the file holds, or null when that is what CoreLive wrote.
    * @example await this.openLinked(note, linked.id, linked.file, opened)
    */
   private async openLinked(
     note: SavedNote,
     categoryId: string,
     linkedFile: NoteFile,
-    opened: { text: string; file: Omit<NoteFile, 'savedRevision'> },
+    opened: { text: string; file: Omit<NoteFile, 'savedRevision'> } | null,
   ): Promise<void> {
     const select: WorkspaceCommand = {
       type: 'select',
       commandId: randomUUID(),
       categoryId,
     }
-    if (opened.file.hash === linkedFile.hash) {
+    if (!opened || opened.file.hash === linkedFile.hash) {
       await this.send(note.generation, select)
       return
     }
@@ -347,11 +395,7 @@ export class NoteFiles {
             // A slash or colon would change the folder or be refused by the Finder.
             `${name.replace(/[/:]/g, '-')}.md`,
           ),
-        filters: [
-          { name: 'Markdown', extensions: ['md'] },
-          { name: 'Plain Text', extensions: ['txt'] },
-          { name: 'All Files', extensions: ['*'] },
-        ],
+        filters: saveFilters(file?.path),
       }
       return window
         ? this.deps.dialogs.showSaveDialog(window, options)
@@ -361,7 +405,7 @@ export class NoteFiles {
     // The same file keeps its line ends and mark, also when it is chosen through a symbolic link.
     const isSameFile =
       file !== null &&
-      (await realPathOf(file.path)) === (await realPathOf(chosen.filePath))
+      (await identityOf(file.path)) === (await identityOf(chosen.filePath))
     return this.write(
       note,
       chosen.filePath,
@@ -370,25 +414,55 @@ export class NoteFiles {
   }
 
   /** Writes a note's exact text and links it to the file, or says why it could not.
+   * @param options.compared - The content the note was compared with (null: no file); without it the
+   * writer has chosen the file in the Save dialog, which asks by itself.
    * @returns Whether both are done.
-   * @example const isWritten = await this.write(note, file.path, file)
+   * @example const isWritten = await this.write(note, file.path, file, { compared: onDisk })
    */
   private async write(
     note: SavedNote,
     path: string,
-    { crlf, bom }: FileFormat,
+    format: FileFormat,
+    { compared }: { compared?: string | null } = {},
   ): Promise<boolean> {
-    const bytes = encodeText(note.text, { crlf, bom })
     try {
-      // Into the existing file, so its permissions, Finder tags and symbolic link stay.
-      await writeFile(path, bytes)
+      const outcome = await this.replaceAndLink(note, path, format, compared)
+      // Another app saved in the meantime. The writer decides, unless they just chose this file.
+      if (outcome === 'changed')
+        return await (compared === undefined
+          ? this.write(note, path, format)
+          : this.writeLinked(note))
+      return outcome === 'saved' || (await this.reportForgotten())
     } catch (error) {
+      // The linked file is gone with its folder.
+      if (compared !== undefined && isMissing(error)) return this.writeAs(note)
       return this.reportUnsaved(path, error)
     }
+  }
+
+  /** Writes the file and links the note to it, without a dialog.
+   * @returns What came of it; a file that cannot be written throws.
+   * @example await this.replaceAndLink(note, path, format, onDisk) // => 'saved'
+   */
+  private async replaceAndLink(
+    note: SavedNote,
+    path: string,
+    { crlf, bom }: FileFormat,
+    compared: string | null | undefined,
+  ): Promise<'saved' | 'changed' | 'forgotten'> {
+    const bytes = encodeText(note.text, { crlf, bom })
     const others = await this.categoriesLinkedTo(path, note.categories, {
       withRemoved: true,
     })
-    return this.send(note.generation, {
+    const isReplaced = await replaceFile(
+      path,
+      bytes,
+      async () =>
+        compared === undefined ||
+        (await hashOnDisk(path).catch(nullIfMissing)) === compared,
+    )
+    if (!isReplaced) return 'changed'
+    const result = await this.deps.controller.command(note.generation, {
       type: 'fileSaved',
       commandId: randomUUID(),
       categoryId: note.category.id,
@@ -403,6 +477,17 @@ export class NoteFiles {
         .map((category) => category.id)
         .filter((id) => id !== note.category.id),
     })
+    return result.ok ? 'saved' : 'forgotten'
+  }
+
+  /** Waits until a save that was asked for is in its file and remembered; `main.ts` calls it before quitting.
+   * An open dialog ends the wait, because its answer is the writer's. So does a volume that does not answer.
+   * @example await noteFiles.whenWritten()
+   */
+  async whenWritten(): Promise<void> {
+    const deadline = Date.now() + QUIT_WAIT_LIMIT_MS
+    while (this.isSaving && !this.isDialogOpen && Date.now() < deadline)
+      await delay(20)
   }
 
   /** Says why a file could not be written; the note and its link stay as they were.
@@ -457,7 +542,7 @@ export class NoteFiles {
     }
   }
 
-  /** Finds the categories linked to the same file, also through a symbolic link.
+  /** Finds the categories linked to the same file, also through a symbolic link or a second name.
    * @param withRemoved - Also those that were removed on the Dashboard.
    * @example const [linked] = await this.categoriesLinkedTo(path, categories)
    */
@@ -466,14 +551,14 @@ export class NoteFiles {
     categories: SavedNote['categories'],
     { withRemoved = false } = {},
   ): Promise<SavedNote['categories']> {
-    const target = await realPathOf(path)
+    const target = await identityOf(path)
     const matches = await Promise.all(
       categories.map(
         async (category) =>
           (withRemoved || !category.removed) &&
           !category.historical &&
           category.file !== null &&
-          (await realPathOf(category.file.path)) === target,
+          (await identityOf(category.file.path)) === target,
       ),
     )
     return categories.filter((_, index) => matches[index])
@@ -520,14 +605,21 @@ export class NoteFiles {
     command: WorkspaceCommand,
   ): Promise<boolean> {
     const result = await this.deps.controller.command(generation, command)
-    if (!result.ok)
-      await this.choose({
-        type: 'error',
-        message: 'CoreLive could not remember this file.',
-        detail: 'Your writing is still in CoreLive. Try again.',
-        buttons: ['OK'],
-      })
-    return result.ok
+    return result.ok || this.reportForgotten()
+  }
+
+  /** Tells the writer that the link between a note and its file could not be stored.
+   * @returns False, because the change is not stored.
+   * @example return this.reportForgotten()
+   */
+  private async reportForgotten(): Promise<false> {
+    await this.choose({
+      type: 'error',
+      message: 'CoreLive could not remember this file.',
+      detail: 'Your writing is still in CoreLive. Try again.',
+      buttons: ['OK'],
+    })
+    return false
   }
 
   /** Shows a message and returns the pressed button's position; a message that nobody answered counts as Cancel.
@@ -560,9 +652,11 @@ export class NoteFiles {
     }
     // Quitting ends the dialog first and destroys the window later, so its answer can arrive in between.
     owner?.once('close', noteClosing)
-    const answer = await show(owner).finally(() =>
-      owner?.removeListener('close', noteClosing),
-    )
+    this.isDialogOpen = true
+    const answer = await show(owner).finally(() => {
+      this.isDialogOpen = false
+      owner?.removeListener('close', noteClosing)
+    })
     // Hiding or closing the window ends its dialog, and Electron reports that like a pressed Save.
     const isGone =
       owner && (isClosing || owner.isDestroyed() || !owner.isVisible())

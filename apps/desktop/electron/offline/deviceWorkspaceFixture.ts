@@ -32,6 +32,8 @@ interface DeviceWorkspaceFixtureInput {
   displayEmail?: string | null
   /** Category names by position; when set, its length is the category count. */
   categoryNames?: string[]
+  /** Categories (1-based) that the Dashboard removed while their writing is still here. */
+  removedCategories?: readonly number[]
   /** Settings overrides applied over the schema defaults. */
   settings?: Partial<ReturnType<typeof UserSettingsStateSchema.parse>>
 }
@@ -57,7 +59,7 @@ export function buildDeviceWorkspace(
       color: 'blue',
       isDefault: index === 0,
       parentId: null,
-      removed: false,
+      removed: input.removedCategories?.includes(index + 1) ?? false,
       historical: false,
       notesOnly: false,
       file: null,

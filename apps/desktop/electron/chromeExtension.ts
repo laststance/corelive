@@ -17,15 +17,11 @@ import {
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import { z } from 'zod'
-
 import { log } from './logger'
 import { CHROME_EXTENSION_ORIGIN } from './mcp/protocol'
 
 /** The name the extension asks Chrome for. */
 const HOST_NAME = 'com.corelive.app'
-
-const HostFileSchema = z.object({ path: z.string() })
 
 /** What {@link createChromeExtension} needs from the running app. */
 interface ChromeExtensionOptions {
@@ -47,7 +43,8 @@ interface ChromeExtensionOptions {
  * @returns
  * - `isOn`: whether Chrome's file for CoreLive exists
  * - `set`: writes or deletes that file; false when it could not
- * - `repair`: writes the file again when it names a helper elsewhere, after the app was moved
+ * - `repair`: writes the file again when it is not what this app writes, for example after the app was moved.
+ *   An edit by hand does not turn the connection off; the switch in Settings does
  * - `showFolder`: shows the extension's files in Finder; false in a development run
  * @example
  * const chrome = createChromeExtension({ resources: process.resourcesPath, home: homedir(), isPackaged: true, reveal })
@@ -67,19 +64,21 @@ export function createChromeExtension({
     `${HOST_NAME}.json`,
   )
 
+  const host = {
+    name: HOST_NAME,
+    description: 'CoreLive for Mac',
+    path: helper,
+    type: 'stdio',
+    allowed_origins: [CHROME_EXTENSION_ORIGIN],
+  }
+  const hostFile = `${JSON.stringify(host, null, 2)}\n`
+
   const write = async (): Promise<void> => {
     await mkdir(dirname(file), { recursive: true })
-    const host = {
-      name: HOST_NAME,
-      description: 'CoreLive for Mac',
-      path: helper,
-      type: 'stdio',
-      allowed_origins: [CHROME_EXTENSION_ORIGIN],
-    }
     // Chrome may read at any moment, so it finds the old file or the new one, never half of one.
     const draft = `${file}.${randomUUID()}.tmp`
     try {
-      await writeFile(draft, `${JSON.stringify(host, null, 2)}\n`)
+      await writeFile(draft, hostFile)
       await rename(draft, file)
     } finally {
       await rm(draft, { force: true })
@@ -103,7 +102,8 @@ export function createChromeExtension({
         () => false,
       ),
     set: async (enabled: boolean): Promise<boolean> => {
-      if (!isPackaged) return false
+      // A copy with a data folder of its own must not take over the installed app's connection.
+      if (!isPackaged || hasOwnDataFolder) return false
       try {
         await inOrder(async () =>
           enabled ? write() : rm(file, { force: true }),
@@ -120,12 +120,8 @@ export function createChromeExtension({
         const saved = await readFile(file, 'utf8').catch(() => null)
         // Turned off, so there is nothing to repair.
         if (saved === null) return
-        try {
-          if (HostFileSchema.parse(JSON.parse(saved)).path === helper) return
-        } catch {
-          // An unreadable file is written again like one with an old path.
-        }
-        await write()
+        // Another place of the app, an older version, or an edit by hand: written again.
+        if (saved !== hostFile) await write()
       }).catch((error: unknown) =>
         log.error('Could not repair the connection with Chrome:', error),
       )

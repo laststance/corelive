@@ -694,13 +694,19 @@ try {
     { categoryId: temp, title: 'QA temp task', operationId: randomUUID() },
     'writes into the removable category',
   )
-  const moved = await ok(
+  await refused(
     'move_removed_category_writing',
     { sourceId: temp, destinationId: child },
-    'moves writing out of a category',
+    'category-unavailable',
+    'leaves a category that is in use alone',
+  )
+  const moved = await ok(
+    'delete_category',
+    { categoryId: temp, destinationId: child },
+    'moves the writing of a deleted category',
   )
   check(
-    'move_removed_category_writing',
+    'delete_category',
     'writing lands in the destination',
     moved.status === 'saved',
   )
@@ -843,6 +849,7 @@ try {
       choice: 'local',
       expectedLocalRevision: 0,
       expectedRemoteRevision: 0,
+      expectedRemoteCategoryId: child,
     },
     undefined,
     'rejects a conflict that does not exist',

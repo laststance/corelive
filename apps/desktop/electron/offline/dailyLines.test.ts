@@ -324,3 +324,34 @@ test('a list for a category that does not exist is refused', async () => {
     reason: 'category-unavailable',
   })
 })
+
+// Value: protects=the daily lines after the Mac's clock was wrong once; fails_when=nothing is added until the wrong date comes; no_claim=none beyond protects.
+test('one start with a clock a month ahead does not stop the lines of the next days', async () => {
+  // Arrange
+  const workspace = await openWorkspace()
+  await workspace.save(['Run'])
+  workspace.clock.now += 30 * DAY
+  await workspace.service.addDailyLines()
+  await workspace.finish('Run')
+  workspace.clock.now -= 29 * DAY
+
+  // Act
+  await workspace.service.addDailyLines()
+
+  // Assert
+  expect(await workspace.note()).toEqual(['- [x] Run', 'Run'])
+})
+
+// Value: protects=a daily line that is written with spaces before it; fails_when=CoreLive cuts them or takes a line break; no_claim=the form, which splits its text at line breaks.
+test('a daily line is added as it was written, and one with a line break is refused', async () => {
+  // Arrange
+  const workspace = await openWorkspace()
+
+  // Act
+  await workspace.save(['Plan', '  - [ ] Read the plan'])
+
+  // Assert
+  expect(await workspace.note()).toEqual(['Plan', '  - [ ] Read the plan'])
+  await expect(workspace.save(['Plan\nRun'])).rejects.toThrow()
+  await expect(workspace.save(['   '])).rejects.toThrow()
+})

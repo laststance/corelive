@@ -5,7 +5,10 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
 import { pathOf, serverToLocalMap } from '../offline/categoryState'
-import { effectiveCategory } from '../offline/effectiveCategory'
+import {
+  categoryThatTookOver,
+  settledCategory,
+} from '../offline/effectiveCategory'
 
 export interface DeviceHistoryRow {
   id: string
@@ -33,6 +36,7 @@ export interface DeviceHistory {
 }
 
 /** Checks a resolved category chain for a move the account has yet to confirm.
+ * A category that the dashboard deleted itself is no such move; the next one after it can be.
  * @example const pending = isCategoryMovePending(state, sourceId, destinationId)
  */
 function isCategoryMovePending(
@@ -40,10 +44,21 @@ function isCategoryMovePending(
   sourceId: string,
   destinationId: string,
 ): boolean {
+  const receipts = state.binding?.deletionReceipts ?? {}
+  const visited = new Set<string>()
   let current: string | undefined = sourceId
-  while (current !== undefined && current !== destinationId) {
-    if (state.binding?.serverCategoryIds[current] !== undefined) return true
-    current = state.categoryMoves[current]
+  while (
+    current !== undefined &&
+    current !== destinationId &&
+    !visited.has(current)
+  ) {
+    visited.add(current)
+    if (
+      receipts[current] === undefined &&
+      state.binding?.serverCategoryIds[current] !== undefined
+    )
+      return true
+    current = receipts[current] ?? state.categoryMoves[current]
   }
   return false
 }
@@ -70,6 +85,7 @@ export function deviceCompletionHistory(
     localId: string | null,
     boundIdentity: boolean,
     pending: boolean,
+    record?: Parameters<typeof settledCategory>[1],
   ): void => {
     if (seen.has(id)) return
     seen.add(id)
@@ -77,7 +93,9 @@ export function deviceCompletionHistory(
       if (pending && boundIdentity) suppressedIds.push(id)
       return
     }
-    const categoryId = localId && effectiveCategory(state, localId)
+    const categoryId = record
+      ? settledCategory(state, record)
+      : localId && categoryThatTookOver(state, localId)
     rows.push({
       id,
       title: title ?? null,
@@ -103,6 +121,7 @@ export function deviceCompletionHistory(
         row.categoryId ?? row.originalCategoryId,
         true,
         row.revision > row.remoteRevision,
+        row,
       )
     for (const row of Object.values(source.completions))
       collect(
@@ -113,6 +132,7 @@ export function deviceCompletionHistory(
         row.categoryId,
         true,
         row.revision > (row.remote?.revision ?? 0),
+        row,
       )
   }
   // Older downgrade imports preserved a timestamp but could lose the source of a category.
