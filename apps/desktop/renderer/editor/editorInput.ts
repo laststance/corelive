@@ -23,7 +23,10 @@ export interface EditorSelection {
 /** Finds the row that holds the caret, with where it starts.
  * @example rowAt('One\nTwo', 5) // => { row: 'Two', start: 4 }
  */
-function rowAt(text: string, caret: number): { row: string; start: number } {
+export function rowAt(
+  text: string,
+  caret: number,
+): { row: string; start: number } {
   const start = caret === 0 ? 0 : text.lastIndexOf('\n', caret - 1) + 1
   const end = text.indexOf('\n', caret)
   return { row: text.slice(start, end < 0 ? undefined : end), start }

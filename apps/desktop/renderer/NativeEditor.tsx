@@ -319,8 +319,11 @@ function PreparedEditor({
         : {}),
       undoneBy: pressedButton,
     })
-    // The pressed button goes away with its message, and the writer goes on in the note.
-    if (isInNote) textarea.current?.focus()
+    // The pressed button goes away with its message, and the writer goes on in the note. Someone who went on
+    // to another control meanwhile stays there.
+    const focused = document.activeElement
+    if (isInNote && (focused === pressedButton || focused === document.body))
+      textarea.current?.focus()
   }
   const closeDetails = (): void => {
     onView('note')

@@ -6,6 +6,8 @@ import {
 } from '@corelive/live-editor/field-mirror'
 import { useSyncExternalStore, type ReactNode } from 'react'
 
+import { rowAt } from './editorInput'
+
 /** Tells a layer that the caret moved; typing moves it too.
  * @example const stop = subscribeToCaret(() => render())
  */
@@ -14,12 +16,19 @@ function subscribeToCaret(onChange: () => void): () => void {
   return (): void => document.removeEventListener('selectionchange', onChange)
 }
 
-/** Reads where the caret of the note is, or -1 while something else has the focus.
- * @example readCaret() // => 14
+/** Finds the finished line whose `- [x] ` holds the caret.
+ * It answers with one number for all other places, so a moving caret does not draw the marks again.
+ * @returns Where that line starts in the note, or -1.
+ * @example readMarkAtCaret() // => 0 with the caret behind the bracket of "- [x] Ship it"
  */
-function readCaret(): number {
+function readMarkAtCaret(): number {
   const field = document.activeElement
-  return field instanceof HTMLTextAreaElement ? field.selectionStart : -1
+  if (!(field instanceof HTMLTextAreaElement)) return -1
+  const { value, selectionStart: caret } = field
+  const { row, start } = rowAt(value, caret)
+  const indent = row.length - row.trimStart().length
+  const markEnd = splitFinishedLine(row)?.prefix.length ?? 0
+  return caret > start + indent && caret < start + markEnd ? start : -1
 }
 
 /**
@@ -33,7 +42,7 @@ function readCaret(): number {
  * @example <FinishedLineChecks text="- [x] Ship it" paddingClassName="p-3" fontClassName="font-sans" fontStyle={style} />
  */
 export function FinishedLineChecks(props: FieldTextProps) {
-  const caret = useSyncExternalStore(subscribeToCaret, readCaret)
+  const openMark = useSyncExternalStore(subscribeToCaret, readMarkAtCaret)
   const runs: ReactNode[] = []
   let plainText = ''
   let offset = 0
@@ -42,11 +51,7 @@ export function FinishedLineChecks(props: FieldTextProps) {
     const start = offset
     offset += row.length + 1
     const indent = row.length - row.trimStart().length
-    const isInside =
-      finished !== null &&
-      caret > start + indent &&
-      caret < start + finished.prefix.length
-    if (!finished || isInside) {
+    if (!finished || start === openMark) {
       plainText += `${row}\n`
       continue
     }
