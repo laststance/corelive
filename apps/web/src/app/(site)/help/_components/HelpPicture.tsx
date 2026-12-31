@@ -183,12 +183,12 @@ const PICTURES: Readonly<
     light: folderOfAppsLight,
     dark: folderOfAppsDark,
     alt: 'A drawing of the folder Application Support in Finder. The folder CoreLive is one of many in it.',
-    says: 'A drawing. Each app has a folder of its own here.',
+    says: 'A drawing. Other apps have folders here too.',
   },
   'settings-sync-details': {
     light: settingsSyncDetailsLight,
     dark: settingsSyncDetailsDark,
-    alt: 'Sync details in Settings with one row for each change that needs a look, and a button in each row.',
+    alt: 'Sync details in Settings. Below Needs a look stands a category with another color on this Mac than on CoreLive Dashboard, and one with another name, each with two buttons.',
     says: 'Each row says what happened.',
   },
   'sign-in-window': {

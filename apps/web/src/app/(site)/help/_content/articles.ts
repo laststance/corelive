@@ -169,12 +169,12 @@ export const TOPICS: readonly Topic[] = [
         worked: 'The line is in its note again, and it is open.',
         stuck: [
           {
-            sign: 'The line is not in **Details**?',
-            text: 'Click **Your year**, and click the day. The lines there have the same buttons.',
+            sign: 'You do not see the line?',
+            text: 'Click **Next** below the list, or click **Your year** and then the day. If it is in neither: [Where did my line go?](/help/line-is-gone)',
           },
           {
-            sign: 'It is not there either?',
-            text: '[Where did my line go?](/help/line-is-gone)',
+            sign: 'The line has no **Undo**?',
+            text: 'Its text is only on CoreLive Dashboard, and CoreLive says so beside it.',
           },
         ],
         stepsTitle: 'Bring back a line from earlier',
@@ -670,7 +670,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'CoreLive could not open the file with your notes. The file is still on your Mac, and nothing was deleted.',
         before:
-          'Click **Export files** before you use a copy. The dark button of the window is step 3, not step 1.',
+          'Click **Export files** before you use a copy. **Preview recovery copy** stands first in the window, but it is step 3.',
         steps: [
           'Click **Retry**. It tries to open the original files once more, and changes nothing in them.',
           'If the message stays, click **Export files**, and save the file. Now you have everything as it is. If that does not work, click **Show in Finder**, and copy the folder `offline` to another place.',
@@ -746,7 +746,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Settings ▸ Account says “1 change needs a look”',
-            text: 'A category of this Mac did not reach your account, and the lines in it wait for that. Click “1 change needs a look”. You see what happened to it, with a button that helps.',
+            text: 'A change to a category did not reach your account. If the category is new, its lines wait for it. Click “1 change needs a look”. You see what happened, and most changes have a button there.',
             picture: 'settings-sync-details',
           },
           {
@@ -961,14 +961,14 @@ export const TOPICS: readonly Topic[] = [
         worked: 'The name at the top left is the one of your new category.',
         stuck: [
           {
-            sign: 'The old name is still there?',
-            text: 'Open the menu again, and choose your new category in the list.',
+            sign: 'The form is still open?',
+            text: 'Read the message in it. The name may be taken already, or longer than 30 characters.',
           },
         ],
         ways: [
           {
             title: 'Move a line',
-            text: 'A finished line: click **Details**, and **Change category** beside it. Its words stay in the old note. An open line: cut it with [[⌘X]], open the other note, and paste it there with [[⌘V]].',
+            text: 'A finished line: click **Details**, and **Change category** beside it. Its words stay in the old note. An open line: select it, cut it with [[⌘X]], open the other note, and paste it there with [[⌘V]].',
           },
           {
             title: 'Rename a category',
@@ -980,7 +980,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Put one category into another',
-            text: 'Open the form of the inner one with **Manage categories…**, or make a new one. Under **Inside**, choose the outer one, such as Home for Garden. There are two levels.',
+            text: 'Open the form of the inner one with **Manage categories…**, or make a new one. Under **Inside**, choose the outer one, such as Home for Garden, and click **Save** or **Create**. There are two levels. General, and a category with others in it, cannot go into another one.',
           },
         ],
         picture: 'categories',
@@ -1231,7 +1231,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Go back to the first look',
-            text: 'Choose **Default** under **Palette**, and then **System** under **Mode**. For your writing, click **Reset text** in **Settings ▸ LiveEditor**.',
+            text: 'Choose **Default** under **Palette**, and then **System** under **Mode**. For your writing, click **Reset text** in **Settings ▸ LiveEditor**. If you do not see it, your text has its first look already.',
           },
         ],
         worked:
@@ -1443,7 +1443,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'bring-writing-back',
         question: 'How do I bring my writing back from a copy?',
         answer:
-          'Choose the copy that you have. None of these ways deletes what is in CoreLive now. Without any copy, a text that you deleted cannot come back.',
+          'Choose the copy that you have. None of these ways deletes what is in CoreLive now. [[⌘Z]] helps only right after you delete a text. Later, you need a copy.',
         ways: [
           {
             title: 'It was a finished line',
@@ -1482,7 +1482,7 @@ export const TOPICS: readonly Topic[] = [
             text: 'CoreLive cannot open this file as notes. A text editor shows you the text in it. A file from **Export files** has the same name, but you cannot read the text in it. Keep that one, because it holds the files as they are.',
             steps: [
               'In Finder, hold [[⌃]], and click the file. Choose __Open With__, and then __TextEdit__.',
-              'Search for a word of your text. Your lines stand between quotation marks, with other signs for programs around them.',
+              'Search for a word of your text. Your lines stand between quotation marks, with other signs for programs around them. If a line has a quotation mark in it, there is a `\\` in front of that.',
               'Copy the line without those signs, and paste it into your note.',
             ],
             worked: 'The line is in your note again.',
@@ -1808,12 +1808,13 @@ export const TOPICS: readonly Topic[] = [
             text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
             copy: [{ what: 'the folder of Cursor', text: '~/.cursor/' }],
           },
-          'If the file `mcp.json` is there, make a copy of it first, so that you can go back to it. Then open it in Cursor. If it is not there, make a new text file in Cursor, and save it in this folder with this name.',
+          'If the file `mcp.json` is there, make a copy of it first, so that you can go back to it. Then open it in Cursor. If it is not there, make a new text file in Cursor, and save it with this name. In the window for saving, press command, shift and G together, and paste `~/.cursor/`.',
           {
             text: 'Paste one of these two texts.',
             copy: [
               {
-                label: 'The file is new or empty: put this into it.',
+                label:
+                  'The file is new or empty, or has only `"mcpServers": {}` in it: put this in place of all that is in it.',
                 what: 'the whole file for Cursor',
                 text: JSON.stringify(
                   { mcpServers: { corelive: AGENT_ENTRY } },
@@ -1872,7 +1873,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             sign: 'The sign-in does not work?',
-            text: '**Trouble signing in?** below the form has answers.',
+            text: 'In the window of CoreLive, click **Trouble signing in?** below the buttons.',
           },
           {
             sign: 'Only one line is missing?',
@@ -1961,7 +1962,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Take lines out, or move them',
-            text: 'Click the skill, and tick the lines. Then click **Take out** or **Move to…**.',
+            text: 'Click the skill, and tick the lines first. Then click **Take out** or **Move to…**. Both buttons also say how many lines you ticked.',
           },
         ],
         worked:

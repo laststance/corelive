@@ -546,7 +546,8 @@ export const PICTURE_SCENES: Readonly<
   'settings-sync-details': {
     window: 'settings',
     state: 'sync-details-rows',
-    height: 560,
+    // The rows below are for tests: a real Mac shows them among the changes that are done.
+    height: 446,
     steps: [{ blur: true }],
   },
   'settings-sign-out': {
