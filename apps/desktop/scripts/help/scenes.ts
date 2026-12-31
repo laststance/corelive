@@ -111,7 +111,7 @@ export const PICTURE_SCENES: Readonly<
       ...finish('Water the plants'),
       { type: 'Call the dentist' },
     ],
-    marks: { 4: 'Move to Applications' },
+    marks: { 5: 'Move to Applications' },
   },
   year: {
     window: 'year',
@@ -345,7 +345,7 @@ export const PICTURE_SCENES: Readonly<
     state: 'agents-found',
     height: 460,
     steps: [],
-    marks: { 1: 'AI agents', 3: 'Connect Codex' },
+    marks: { 2: 'AI agents', 4: 'Connect Codex' },
   },
   'settings-agent-states': {
     window: 'settings',

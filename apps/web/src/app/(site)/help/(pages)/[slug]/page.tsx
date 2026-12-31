@@ -12,7 +12,13 @@ import { InlineText } from '../../_components/InlineText'
 import { PartBar, PartList, type Part } from '../../_components/PartList'
 import { ReportMissing } from '../../_components/ReportMissing'
 import { Steps, StepText } from '../../_components/Steps'
-import { ARTICLES, nameOfPage, PROBLEM_TOPIC, TOPICS } from '../../_content'
+import {
+  ARTICLES,
+  nameOfPage,
+  PROBLEM_TOPIC,
+  textsOf,
+  TOPICS,
+} from '../../_content'
 import { anchorFor } from '../../_content/anchors'
 import { plainText } from '../../_content/parseInline'
 import { withSettingsHint } from '../../_content/settingsHint'
@@ -78,6 +84,14 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   const parts = partsOf(article)
   const isLong = parts.length > 0
+  // A page that the text leads to already is not useful a second time, unless there is no other one.
+  const texts = textsOf(written).join('\n')
+  const others = article.related.filter(
+    (target) =>
+      !texts.includes(`](/help/${target})`) &&
+      !texts.includes(`](/help/${target}#`),
+  )
+  const further = others.length > 0 ? others : article.related
 
   return (
     // The list of a long article is beside all of it, as on the pages that list names.
@@ -122,7 +136,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             Also useful
           </h2>
           <ul className="type-body mt-2 flex flex-wrap gap-x-8">
-            {article.related.map((target) => (
+            {further.map((target) => (
               <li key={target}>
                 {/* An address with a row in it is for the browser, which gives that row the focus. */}
                 {target.includes('#') ? (
@@ -171,7 +185,7 @@ const isAboutCases = ({ steps, ways = [] }: Article): boolean =>
 
 /**
  * Lists the parts of a long article for {@link PartList}: its steps, its ways, and what is good to know.
- * @returns Nothing for an article with two parts or less, and for one with a picture beside its steps, where the list has no room.
+ * @returns Nothing for a short article, and for one with a picture beside its steps, where the list has no room.
  */
 function partsOf(article: Article): Part[] {
   const { stepsTitle, steps, ways = [], notes, picture } = article
@@ -188,7 +202,8 @@ function partsOf(article: Article): Part[] {
       ? [{ title: 'Good to know', id: 'good-to-know' }]
       : []),
   ]
-  return parts.length > 2 ? parts : []
+  const hasLongPart = ways.some((way) => (way.steps?.length ?? 0) > 1)
+  return parts.length > 3 || (hasLongPart && parts.length > 2) ? parts : []
 }
 
 /** The picture, the steps and everything that belongs to them. */

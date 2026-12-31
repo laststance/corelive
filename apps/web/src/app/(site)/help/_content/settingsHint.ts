@@ -7,7 +7,7 @@ const NAMES_SETTINGS = /(?<!System )Settings ▸/
 const SETTINGS_KEYS = '[[⌘,]]'
 
 /** Below a text, as `types.ts` explains the line break. `check-help.ts` checks the keys in it. */
-export const SETTINGS_HINT = `\nTo open Settings, press ${SETTINGS_KEYS} in CoreLive.`
+export const SETTINGS_HINT = `\nTo open Settings, press ${SETTINGS_KEYS} in CoreLive, or choose **Settings…** in the ⋯ menu.`
 
 const isAboutSettings = (value: unknown): boolean =>
   NAMES_SETTINGS.test(JSON.stringify(value ?? ''))

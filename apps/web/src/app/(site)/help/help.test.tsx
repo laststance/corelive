@@ -362,10 +362,10 @@ test('an article that only names System Settings does not explain the Settings o
   }
 })
 
-// Value: protects=a person on a long article, who wants another part of it; fails_when=an article with three parts or
-// more has no list, the list leaves a part out, or a link in it leads to another part; no_claim=where the list stands
+// Value: protects=a person on a long article, who wants another part of it; fails_when=a long article
+// has no list, the list leaves a part out, or a link in it leads to another part; no_claim=where the list stands
 // on a screen.
-test('every article with three parts or more has a list that leads to each of them', async () => {
+test('every long article has a list that leads to each of them', async () => {
   // Arrange: one with a picture beside its steps has no room for a list
   const long = {
     'agent-does-not-connect': 'What fits',
@@ -375,7 +375,6 @@ test('every article with three parts or more has a list that leads to each of th
     chrome: 'On this page',
     'chrome-does-not-add': 'What fits',
     'does-not-open': 'What fits',
-    'dock-and-menu-bar': 'What fits',
     'find-a-line': 'What fits',
     'keep-the-window': 'What fits',
     'line-is-gone': 'What fits',
@@ -384,10 +383,7 @@ test('every article with three parts or more has a list that leads to each of th
     'older-notes': 'On this page',
     remove: 'On this page',
     'report-a-problem': 'On this page',
-    'shortcut-does-nothing': 'On this page',
     'skill-tree': 'On this page',
-    sound: 'On this page',
-    'theme-and-text': 'What fits',
     'what-it-leaves-out': 'What fits',
     'window-is-gone': 'What fits',
   }
@@ -420,6 +416,20 @@ test('every article with three parts or more has a list that leads to each of th
     cleanup()
   }
   expect(found).toEqual(long)
+})
+
+// Value: protects=a person at the end of a page, who looks for the next one; fails_when="Also useful" repeats a link
+// that the text has already; no_claim=Previous and Next, which can name one of them too.
+test('"Also useful" has no page that the article leads to already', async () => {
+  // Act: its text leads to two of its three related pages
+  show('/help/ai-agents', await visitArticle('ai-agents'))
+
+  // Assert
+  expect(
+    within(screen.getByRole('region', { name: 'Also useful' }))
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href')),
+  ).toEqual(['/help/where-is-my-writing'])
 })
 
 // Value: protects=a person on a phone in the middle of a long article; fails_when=nothing says which part this is, or
@@ -515,7 +525,7 @@ test('looking at older notes keeps the newest ones, and leads back to them at an
   expect(there).toHaveLength(6)
   expect(there[0]).toBe('1Quit CoreLive with ⌘command Q.')
   expect(there[2]).toBe(
-    '3Rename the folder offline to offline-newest. It holds all that you have now. If there is an offline-newest already, you did not finish the last time, so go back to your newest notes first.',
+    '3Rename the folder offline to newest notes. It holds all that you have now. If a folder newest notes is there already, you did not finish the last time, so go back to your newest notes first.',
   )
   expect(there[3]).toMatch(
     /hold ⌥option and drag it into this window instead\.$/,
@@ -524,11 +534,15 @@ test('looking at older notes keeps the newest ones, and leads back to them at an
     /^5If you use an account, take your Mac off the internet/,
   )
   expect(there[5]).toMatch(/^6Open CoreLive\./)
-  expect(stepsIn('Go back to your newest notes')).toEqual([
-    '1Quit CoreLive, and go to the same folder in Finder. If there is no offline-newest in it, your newest notes are in place already, and you are done.',
-    '2Rename offline to offline-older, or to another name if there is one already. If there is no offline, go on with the next step.',
-    '3Rename offline-newest to offline.',
-    '4Go online again, open CoreLive, and paste your text into a note.',
+  const back = stepsIn('Go back to your newest notes')
+  expect(back).toHaveLength(5)
+  expect(back[1]).toMatch(
+    /If no folder newest notes is there, your newest notes are in place already, and you are done\./,
+  )
+  expect(back.slice(2)).toEqual([
+    '3Rename offline to older notes, or to another name if there is one already. If there is no offline, go on with the next step.',
+    '4Rename newest notes to offline.',
+    '5Go online again, open CoreLive, and paste your text into a note.',
   ])
 })
 

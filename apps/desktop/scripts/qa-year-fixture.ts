@@ -12,8 +12,12 @@ import { AtomicWorkspaceFile } from '../electron/offline/AtomicWorkspaceFile'
 /** The categories of the `year` fixture. */
 export const YEAR_CATEGORY_NAMES = ['General', 'Work', 'Home', 'Reading']
 const DAYS = 365
+/** Between two lines of today. */
+const TODAY_STEP_MS = 23 * 60_000
+/** Stands for a line that names the month before its day, because no other month fits. */
+const INVOICE = 'Send the invoice'
 const LINES = [
-  'Send the invoice for November',
+  INVOICE,
   'Water the plants',
   'Answer the question about the printer',
   'Read chapter 4, and write down the two parts that were hard to understand',
@@ -41,6 +45,14 @@ function linesOn(daysAgo: number): number {
   return Math.floor(noise * season * (isWeekend ? 4 : 10))
 }
 
+/** Names the month before a day, in English.
+ * @example monthBefore(new Date(2027, 0, 1)) // => 'December'
+ */
+const monthBefore = (day: Date): string =>
+  new Date(day.getFullYear(), day.getMonth() - 1, 1).toLocaleDateString('en', {
+    month: 'long',
+  })
+
 /** Builds a line that was finished on this Mac and never left it.
  * @example finishedLine(0, 5) // => finished today
  */
@@ -55,9 +67,10 @@ function finishedLine(
   else {
     // Today's lines lie just behind now, so none is in the future, and right after midnight none is yesterday's.
     const midnight = new Date(at).setHours(0, 0, 0, 0)
-    at.setTime(Math.max(midnight, at.getTime() - (index + 1) * 60_000))
+    at.setTime(Math.max(midnight, at.getTime() - (index + 1) * TODAY_STEP_MS))
   }
-  const title = LINES[(daysAgo * 5 + index) % LINES.length]!
+  const line = LINES[(daysAgo * 5 + index) % LINES.length]!
+  const title = line === INVOICE ? `${line} for ${monthBefore(at)}` : line
   const category = (daysAgo + index) % YEAR_CATEGORY_NAMES.length
   const categoryId = `00000000-0000-4000-8000-${String(category + 1).padStart(12, '0')}`
   return {
