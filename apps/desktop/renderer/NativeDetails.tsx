@@ -651,6 +651,8 @@ function RepairDialog({
   })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  /** Whether the writing itself is not saved; a plain refusal puts nothing at risk. */
+  const [isUnsaved, setIsUnsaved] = useState(false)
   const submit = async (choice?: 'server' | 'local'): Promise<void> => {
     if (pending) return
     const command = repairCommand(repair, destination, time, choice)
@@ -660,24 +662,31 @@ function RepairDialog({
     }
     setPending(true)
     setError('')
+    setIsUnsaved(false)
     try {
       if (await store.command(command)) {
         onFeedback(
           'Change saved on this Mac. Completion updates will sync when connected.',
         )
         onClose(true)
-      } else
+      } else {
+        const { error: reason, save } = store.getSnapshot()
+        setIsUnsaved(reason === null || save === 'failed')
         setError(
-          store.getSnapshot().error ??
-            'Could not save this change. Retry or copy your writing.',
+          reason ?? 'Could not save this change. Retry or copy your writing.',
         )
+      }
     } catch {
+      setIsUnsaved(true)
       setError('Could not save this change. Retry or copy your writing.')
     } finally {
       setPending(false)
     }
   }
-  const title = repairTitles[repair.kind]
+  const title =
+    repair.kind === 'move' && repair.isRefused
+      ? 'Choose category'
+      : repairTitles[repair.kind]
   const categoryName = (id: string): string =>
     nameCategory(main.workspace.categories, id)
   return (
@@ -716,24 +725,26 @@ function RepairDialog({
         />
         {error && (
           <div role="alert" className="space-y-1">
-            <p>{error}</p>
-            <Button
-              className="offline-action"
-              variant="outline"
-              onClick={() =>
-                void store
-                  .copyWriting()
-                  .then((copied) =>
-                    setError(
-                      copied
-                        ? 'Writing copied. You can retry this change or cancel.'
-                        : 'Could not copy writing. Please try again.',
-                    ),
-                  )
-              }
-            >
-              Copy writing
-            </Button>
+            <p className="text-sm">{error}</p>
+            {isUnsaved && (
+              <Button
+                className="offline-action"
+                variant="outline"
+                onClick={() =>
+                  void store
+                    .copyWriting()
+                    .then((copied) =>
+                      setError(
+                        copied
+                          ? 'Writing copied. You can retry this change or cancel.'
+                          : 'Could not copy writing. Please try again.',
+                      ),
+                    )
+                }
+              >
+                Copy writing
+              </Button>
+            )}
           </div>
         )}
         <RepairActions
@@ -1131,7 +1142,11 @@ function RepairActions({
           }
           onClick={() => void submit()}
         >
-          {pending ? 'Saving…' : repair.kind === 'move' ? 'Move' : 'Confirm'}
+          {pending
+            ? 'Saving…'
+            : repair.kind === 'move' && !repair.isRefused
+              ? 'Move'
+              : 'Confirm'}
         </Button>
       )}
       <Button
