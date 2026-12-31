@@ -154,7 +154,7 @@ export const MENUS: ReferencePage = {
         },
         {
           name: 'Toggle LiveEditor',
-          text: 'Shows LiveEditor, or hides it. Your shortcut is beside it.',
+          text: 'Shows LiveEditor, or hides it. When you have a shortcut, it is beside it.',
         },
         { name: 'Settings', text: 'Opens Settings.' },
         { name: 'Quit', text: 'Saves your writing and quits CoreLive.' },

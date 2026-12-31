@@ -61,6 +61,7 @@ export const TOPICS: readonly Topic[] = [
           'Press [[⌘ Enter]]. The words are crossed out. CoreLive writes `- [x]` in front of it. That is the usual sign for done in a text file.',
         ],
         notes: [
+          'With **Clear finished lines** on, the line leaves the note instead. [This is how it works](/help/clear-finished-lines).',
           'To see when you finished what, press **Your year** at the top of the window.',
           'Every time counts. When you do the same thing again tomorrow, write it and finish it again.',
           'Nothing happens on an empty line, or on a line that is finished already.',
@@ -119,13 +120,14 @@ export const TOPICS: readonly Topic[] = [
             title: 'Other words',
             steps: [
               'Press **Details**, and **Undo** below the line. The line is open again in its note.',
+              'Press **Close** in **Details**. When the line went back into another note, press **View** instead.',
               'Change the words.',
               'Press [[⌘ Enter]]. The line now has the time of this moment.',
             ],
           },
           {
             title: 'Another time, or a line for yesterday',
-            text: 'CoreLive has no button for that. An [AI agent](/help/ai-agents) that you connected can do both, for example when you say: Add ‘Water the plants’ to yesterday.',
+            text: 'CoreLive has no button for that. An [AI agent](/help/ai-agents) that you connected can add a line for yesterday. It can change the time only for a line of the last two days that is not in your account yet.',
           },
         ],
         notes: [
@@ -150,11 +152,11 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'You know the day',
-            text: 'Press **Your year** at the top of the window, and click the day. [This is how Your year works](/help/your-year).',
+            text: 'Press **Your year** at the top of the window, and click the day. For a line that is older than a year, look in **Details**.',
           },
           {
             title: 'You know a word, and you have an account',
-            text: 'Open CoreLive Dashboard, and press **Journal** on the left. Type the word into **Search completed tasks**.',
+            text: 'Open CoreLive Dashboard, and press **Journal** on the left. Type the word into **Search completed tasks**, and press **Search**.',
           },
           {
             title: 'You know a word, and you have no account',
@@ -320,15 +322,15 @@ export const TOPICS: readonly Topic[] = [
         label: 'A line is gone from my note',
         question: 'Where did my line go?',
         answer:
-          'A finished line that is gone from your note is still in **Details** and in **Your year**.',
+          'A finished line that is gone from your note is still in **Details**, and for 365 days in **Your year**.',
         ways: [
+          {
+            title: 'You deleted it a moment ago',
+            text: 'Do this before anything else: click in the note, and press [[⌘Z]]. After you finish a line or open another category, it no longer works.',
+          },
           {
             title: 'It was finished',
             text: 'The switch **Clear finished lines** in **Settings ▸ LiveEditor** takes finished lines out of the note after a moment. Turn it off to keep them there. **Undo** in **Details** brings a line back.',
-          },
-          {
-            title: 'You deleted it a moment ago',
-            text: 'Click in the note, and press [[⌘Z]].',
           },
           {
             title: 'It is in another category',
@@ -396,7 +398,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         worked:
-          'You press [[⌘ Enter]], and the words of the line are crossed out.',
+          'You press [[⌘ Enter]], and the words of the line are crossed out. With **Clear finished lines** on, the line leaves the note.',
         picture: 'category-form',
         related: ['notes', 'finish-a-line', 'categories'],
         words: 'command return not working finish complete check off broken',
@@ -412,13 +414,13 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Press **Not saved** at the top of the window. It is the **Details** button, which says this as long as something is not saved.',
           'Press **Retry**.',
-          'If it still says **Not saved**, press **Copy writing**, and paste the text into another app.',
+          'If it still says **Not saved**, press **Copy writing**, and paste the text into another app. When you wrote in several categories, press **Copy unsaved categories** instead.',
           'Check in __System Settings ▸ General ▸ Storage__ that your Mac has free space, and press **Retry** again.',
         ],
         worked:
-          'The button says **Details** again, and the line below your writing says “Saved on this Mac”.',
+          'The button no longer says **Not saved**, and **Details** says “Saved on this Mac”.',
         notes: [
-          '**Copy unsaved categories** copies all notes that are not saved. When there are several, each has the name of its category.',
+          '**Copy writing** copies the open note. **Copy unsaved categories** copies all notes that are not saved, each with the name of its category.',
         ],
         picture: 'attention',
         explains: [
@@ -468,7 +470,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'You see **Sign in** in Settings ▸ Account',
-            text: 'This Mac is not connected. Press **Sign in**, and [connect this Mac](/help/account). A Mac that was connected before connects again by itself.',
+            text: 'This Mac is not connected. Press **Sign in**, and then **Connect this Mac**. [These are the steps](/help/account). A Mac that was connected before connects again by itself.',
           },
           {
             title: 'You see **Attention** in LiveEditor',
@@ -479,7 +481,8 @@ export const TOPICS: readonly Topic[] = [
             text: 'They go to your account when you are online. The page also says when CoreLive last checked.',
           },
         ],
-        worked: 'Settings ▸ Account says “Up to date”.',
+        worked:
+          'Settings ▸ Account says “Up to date”, or that your lines are on your Dashboard.',
         explains: [
           'live-editor#when-a-finished-line-needs-you-sign-in-to-sync-completions',
           'live-editor#when-a-finished-line-needs-you-retry-sync',
@@ -536,7 +539,7 @@ export const TOPICS: readonly Topic[] = [
         label: 'The agent finds no CoreLive',
         question: 'Why does my AI agent not find CoreLive?',
         answer:
-          'Open **Settings ▸ AI agents**. The line below the name of the agent says what is wrong.',
+          'Open **Settings ▸ AI agents**. The line below the name of the agent, or the one above the list, says what is wrong.',
         ways: [
           {
             title: '“Connected”',
@@ -544,11 +547,11 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '“Not connected”',
-            text: 'Press **Connect**. When the agent refuses or does not answer in time, CoreLive shows a command. Run it in Terminal, and you see the reason.',
+            text: 'Press **Connect**. When the agent refuses or does not answer in time, CoreLive shows a command. Press **Copy** beside it, and paste it in Terminal. There you see the reason.',
           },
           {
             title: '“Not installed”',
-            text: 'Press **Install page**, install the agent, and come back to Settings.',
+            text: 'CoreLive did not find the agent. If you do not have it, press **Install page**, and install it. Then open Settings again.',
           },
           {
             title:
@@ -557,15 +560,20 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '“did not say whether it is connected”',
-            text: 'Click another window, and come back to Settings. CoreLive then asks the agent again.',
+            text: 'Close Settings, open it again with [[⌘,]], and choose **AI agents**. CoreLive then asks the agent again.',
           },
           {
             title: '“CoreLive cannot read” and the name of a file',
-            text: 'The settings file of the agent has a mistake in it. Correct the file, and come back to Settings.',
+            text: 'The settings file of the agent has a mistake in it. Correct the file, and open Settings again.',
           },
           {
             title: '“CoreLive is not in your Applications folder yet”',
             text: 'Quit CoreLive, drag it to the Applications folder in Finder, and open it there. Then connect the agent.',
+          },
+          {
+            title:
+              '“Your login shell did not answer” or “CoreLive could not look for agents”',
+            text: 'Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more.',
           },
           {
             title: 'The agent is not in the list, such as Cursor',
@@ -642,7 +650,7 @@ export const TOPICS: readonly Topic[] = [
           '**Inside** puts a category into another one. There are two levels.',
           'To rename or delete a category, choose **Manage categories…** and click it. When you delete one, you choose which category gets its writing.',
           'General keeps its name, and it cannot be deleted.',
-          'When a category has another name or color in CoreLive Dashboard, press **Sync details** in **Settings ▸ Account**, and choose which one to keep.',
+          'When you change a category here and in CoreLive Dashboard at the same time, **Settings ▸ Account** says “1 change needs a look”. Press it, and choose which one to keep.',
         ],
         picture: 'categories',
         explains: [
@@ -1045,7 +1053,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Add the page you read',
-            text: 'Press the CoreLive button in the toolbar of Chrome, or [[⌥⇧K]]. Change the text under **Finished line** or the **Category** if you like, and press **Add to finished**. The page is in **Details** and in **Your year** with its title and address. It is not written into a note.',
+            text: 'Press the CoreLive button in the toolbar of Chrome, or [[⌥⇧K]]. If you do not see the button, click the puzzle piece in the toolbar first. Change the text under **Finished line** or the **Category** if you like, and press **Add to finished**. The page is in **Details** and in **Your year** with its title and address. It is not written into a note.',
             picture: 'chrome',
           },
         ],
@@ -1089,7 +1097,7 @@ export const TOPICS: readonly Topic[] = [
             terms: [
               {
                 name: '“Connected”',
-                text: 'The agent can use CoreLive in every new session.',
+                text: 'The agent can use CoreLive in every new session. Gemini CLI does so only in folders that you trust.',
               },
               {
                 name: '“Not connected”',
@@ -1097,7 +1105,7 @@ export const TOPICS: readonly Topic[] = [
               },
               {
                 name: '“Not installed”',
-                text: 'CoreLive did not find the agent on this Mac. **Install page** opens the page of its maker.',
+                text: 'CoreLive did not find the agent on this Mac. If you do not have it, **Install page** opens the page of its maker.',
               },
               {
                 name: '“Connected to another copy of CoreLive”',
@@ -1109,7 +1117,7 @@ export const TOPICS: readonly Topic[] = [
               },
               {
                 name: '“did not say whether it is connected”',
-                text: 'Click another window, and come back to Settings. CoreLive then asks the agent again.',
+                text: 'Close Settings, open it again with [[⌘,]], and choose **AI agents**. CoreLive then asks the agent again.',
               },
               {
                 name: '“CoreLive cannot read” and the name of a file',
@@ -1119,13 +1127,13 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Take the connection away',
-            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it.',
+            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it. Devin CLI can use CoreLive as long as Claude Code is connected, so disconnect both.',
           },
           {
             title: 'Any other agent',
             steps: [
               {
-                text: 'Add this command to your agent as an MCP server with the name `corelive`. It is also in Settings, below “Another agent”.',
+                text: 'Add this command to your agent as an MCP server with the name `corelive`. It is in Settings too, below “Another agent”. Copy it from there when CoreLive is in another Applications folder.',
                 copy: [{ what: 'the command', text: AGENT_COMMAND }],
               },
             ],
@@ -1134,7 +1142,7 @@ export const TOPICS: readonly Topic[] = [
             title: 'Cursor, when its file `mcp.json` is new or empty',
             steps: [
               {
-                text: 'Open the file `~/.cursor/mcp.json`, paste all of this, and restart Cursor.',
+                text: 'Open the file `~/.cursor/mcp.json`, or make it if it is not there. Paste all of this, and restart Cursor.',
                 copy: [
                   {
                     what: 'the whole file for Cursor',
@@ -1166,7 +1174,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           'The agent has to run on the same Mac. You need no account for your notes and finished lines.',
           `The [list of tools](/help/reference/agent-tools) shows the ${TOOL_COUNT} things that an agent can do, with an example for each.`,
-          'MCP is a common way for agents to use other programs. Most agents with a settings file take the same entry as Cursor.',
+          'MCP is a common way for agents to use other programs. Many agents with a settings file take the same entry as Cursor.',
         ],
         picture: 'settings-agents',
         explains: [
@@ -1198,7 +1206,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         notes: [
           'With **Not now**, nothing is sent.',
-          'CoreLive has no password of its own. You sign in with your Google account.',
+          'In CoreLive for Mac, you sign in with your Google account, so you type no password there.',
           'Without a connection you can go on writing. Finished lines wait on your Mac until you are online.',
         ],
         picture: 'settings-account',
@@ -1295,7 +1303,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'CoreLive Dashboard',
-            text: 'You sign in with a Google account. [This is what it adds](/help/dashboard).',
+            text: 'You need a free account for it. [This is what it adds](/help/dashboard).',
           },
         ],
         related: ['requirements', 'account', 'first-line'],
