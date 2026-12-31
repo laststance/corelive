@@ -230,7 +230,7 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Shortcut',
-          words: 'hotkey global keyboard open toggle show hide',
+          words: 'hotkey global keyboard open toggle show hide backspace',
           text: 'The keys that show and hide LiveEditor from any app. Click, then press the keys. [[esc]] cancels, and [[delete]] turns the shortcut off.',
           starts: '⌥ Space',
         },

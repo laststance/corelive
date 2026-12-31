@@ -94,7 +94,10 @@ async function perform(
   } else if ('clickLast' in step)
     await named(page, step.clickLast).last().click()
   else if ('fill' in step)
-    await page.getByRole('textbox', { name: step.fill }).fill(step.with)
+    await page
+      .getByRole('textbox', { name: step.fill })
+      .or(page.getByRole('searchbox', { name: step.fill }))
+      .fill(step.with)
   else if ('choose' in step) {
     const box = page.getByRole('checkbox', { name: step.choose })
     if ((await box.count()) > 0) await box.check()

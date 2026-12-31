@@ -38,6 +38,8 @@ import notesFormLight from '../_pictures/notes-form-light.webp'
 import notesLight from '../_pictures/notes-light.webp'
 import recoveryDark from '../_pictures/recovery-dark.webp'
 import recoveryLight from '../_pictures/recovery-light.webp'
+import searchLinesDark from '../_pictures/search-lines-dark.webp'
+import searchLinesLight from '../_pictures/search-lines-light.webp'
 import settingsAccountDark from '../_pictures/settings-account-dark.webp'
 import settingsAccountLight from '../_pictures/settings-account-light.webp'
 import settingsAgentsDark from '../_pictures/settings-agents-dark.webp'
@@ -253,6 +255,12 @@ const PICTURES: Readonly<
     dark: settingsUpdatesDark,
     alt: 'Updates in Settings with the version of CoreLive and the button Check for updates.',
     says: 'The version you have, and the button that looks for a new one.',
+  },
+  'search-lines': {
+    light: searchLinesLight,
+    dark: searchLinesDark,
+    alt: 'Details with the word plants in the field Search finished lines, and below it only the lines with this word.',
+    says: 'Details shows only the lines with your word.',
   },
   'settings-text': {
     light: settingsTextLight,

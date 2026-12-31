@@ -104,6 +104,7 @@ export type PictureName =
   | 'settings-sign-out'
   | 'settings-sound'
   | 'settings-updates'
+  | 'search-lines'
   | 'settings-text'
   | 'settings-window'
   | 'window-options'

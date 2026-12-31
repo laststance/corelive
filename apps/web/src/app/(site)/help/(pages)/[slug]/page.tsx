@@ -132,11 +132,10 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 /** The picture, the steps and everything that belongs to them. */
 function ArticleBody({ article }: { article: Article }) {
   const { stepsTitle, steps, ways, notes, picture } = article
-  const isWide = picture !== undefined && isWidePicture(picture)
-  const isBeside = picture !== undefined && !isWide
+  const isBeside = picture !== undefined && !isWidePicture(picture)
   return (
-    // A small picture is beside the steps, and on a phone before them. A wide one comes after them, so
-    // that it does not push the first step out of the window.
+    // A small picture is beside the steps. On a phone, and for a wide one, it comes after them, so that
+    // it does not push the first step out of the window.
     <div
       className={cn(
         'mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8',
@@ -144,11 +143,6 @@ function ArticleBody({ article }: { article: Article }) {
           'lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_420px]',
       )}
     >
-      {isBeside && (
-        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <HelpPicture name={picture} />
-        </div>
-      )}
       {steps && (
         <section
           aria-labelledby="steps"
@@ -160,7 +154,15 @@ function ArticleBody({ article }: { article: Article }) {
           <Steps steps={steps} />
         </section>
       )}
-      {isWide && <HelpPicture name={picture} />}
+      {picture && (
+        <div
+          className={cn(
+            isBeside && 'lg:col-start-2 lg:row-span-2 lg:row-start-1',
+          )}
+        >
+          <HelpPicture name={picture} />
+        </div>
+      )}
       <div className="max-w-[34rem] space-y-8 lg:col-start-1">
         {/* The sign belongs to the last step, wherever that is. */}
         {steps && <Signs article={article} />}

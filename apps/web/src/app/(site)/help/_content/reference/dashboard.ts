@@ -31,7 +31,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Skill Tree',
-          text: 'Opens the page with your skills. It holds only tasks from the old web to-do list.',
+          text: 'Opens the page that sorts your finished lines into skills.',
         },
         {
           name: 'A category in the list',
@@ -363,50 +363,124 @@ export const DASHBOARD: ReferencePage = {
     },
     {
       title: 'Skill Tree',
-      text: 'Skill Tree holds only tasks from the old web to-do list. Lines from CoreLive for Mac are in the journal.',
+      text: 'This page sorts your finished lines into skills.',
       entries: [
+        {
+          name: 'Make a skill for each category',
+          text: 'Appears while you have no skills. It makes one for every category.',
+        },
+        {
+          name: 'finished lines without a skill',
+          also: ['finished line without a skill'],
+          text: 'Opens the list of these lines. The button says how many there are.',
+        },
+        { name: 'Add skill', text: 'Makes a new skill.' },
+        {
+          name: 'Add all by category',
+          text: 'Puts each finished line without a skill into the skill with the name of its category. When there is none, the skill of the category above counts.',
+        },
+        {
+          name: 'Undo add all',
+          text: 'Takes the lines out of the skills again. It leaves lines alone that you moved since.',
+        },
         {
           name: 'A skill',
           covers: [],
-          text: 'Opens its tasks. A skill gets warmer when it has more of them.',
-          fromData: ['SkillNodeCircle.tsx: n.name'],
+          text: 'Opens its finished lines. Its color is stronger when it has more of them.',
+          fromData: [
+            'SkillNodeCircle.tsx: node.name',
+            'SkillMenu.tsx: skill.name',
+          ],
         },
-        { name: 'Add skill', text: 'Makes a new skill.' },
-        { name: 'Rename', text: 'Changes the name of a skill.' },
-        { name: 'Remove', text: 'Removes a skill that has no tasks.' },
+      ],
+    },
+    {
+      title: 'An open skill',
+      entries: [
         {
-          name: 'Unassign',
-          text: 'Takes a task out of the skill.',
+          name: 'A line in the skill',
+          covers: [],
+          text: 'Check it, and then press one of the buttons above.',
+          fromData: ['NodePopover.tsx: todoTextById.get(todoId)'],
         },
+        { name: 'Check all', text: 'Checks all lines of the skill.' },
+        { name: 'Uncheck all', text: 'Checks none of them.' },
         {
-          name: 'unassigned tasks',
-          text: 'Opens the list of tasks without a skill. The button shows how many there are.',
-          also: ['unassigned task'],
-        },
-        {
-          name: 'The search field in the list',
-          covers: ['Search unassigned tasks'],
-          text: 'Finds a task in that list.',
-        },
-        {
-          name: 'Assign to',
-          text: 'The skill for the tasks you marked.',
-          fromData: ['UnassignedTasksPanel.tsx: name'],
-        },
-        {
-          name: 'A task in the list',
-          covers: ['Drag onto a skill'],
-          text: 'Mark it, or drag it onto a skill.',
-          fromData: ['UnassignedTaskRow.tsx: todoTextById.get(id)'],
+          name: 'Move to…',
+          covers: ['Move to…', 'Move to another skill'],
+          text: 'Moves the checked lines to another skill. The small button beside a line moves only that one.',
         },
         {
-          name: 'Assign tasks',
-          text: 'Gives the marked tasks that skill.',
-          also: ['Assign', 'Assign task'],
+          name: 'New skill…',
+          text: 'Is at the end of the list of skills. The new skill gets the lines that you move.',
+        },
+        {
+          name: 'Take out',
+          covers: ['Take out', 'Take out of'],
+          text: 'Takes the checked lines out of the skill. They are not deleted.',
+        },
+        {
+          name: 'Add lines',
+          text: 'Opens the list of lines without a skill, with this skill chosen.',
+        },
+        { name: 'Rename', text: 'Changes the name of the skill.' },
+        { name: 'Move', text: 'Puts the skill inside another one.' },
+        {
+          name: 'Inside',
+          text: 'The skill that holds this one.',
+          choices: ['On its own'],
+          isOnlyPrompt: true,
+          fromData: ['SkillNameDialog.tsx: n.name'],
+        },
+        {
+          name: 'Remove',
+          covers: ['Remove', 'Remove skill'],
+          text: 'Removes the skill. Its lines have no skill again, and the skills inside it stand on their own.',
+        },
+      ],
+    },
+    {
+      title: 'Finished lines without a skill',
+      entries: [
+        {
+          name: 'The search field',
+          covers: ['Search finished lines without a skill'],
+          text: 'Finds a line by a word in it or by its category.',
+        },
+        {
+          name: 'A line in the list',
+          covers: [],
+          text: 'Check it, or drag it onto a skill with the mouse. Hold [[⇧]] to check all lines in between.',
+          fromData: ['UnassignedTaskRow.tsx: task.text'],
+        },
+        {
+          name: 'Uncheck',
+          text: 'Unchecks all lines. The button says how many are checked.',
+        },
+        {
+          name: 'Skill',
+          text: 'The skill that gets the checked lines.',
+          choices: ['New skill…'],
+          isOnlyPrompt: true,
+          fromData: ['UnassignedTasksPanel.tsx: skill.name'],
+        },
+        {
+          name: 'Add a skill first',
+          text: 'Appears while you have no skills. It makes one.',
+        },
+        {
+          name: 'Add finished lines',
+          covers: ['Add finished lines', 'Add finished line'],
+          text: 'Puts the checked lines into the skill.',
+        },
+        { name: 'Show more', text: 'Loads older lines.' },
+        {
+          name: 'Search again',
+          text: 'Appears when the search did not work.',
         },
         {
           name: '✕ on the list',
-          covers: ['Close unassigned tasks'],
+          covers: ['Close finished lines without a skill'],
           text: 'Closes the list.',
         },
       ],
@@ -414,7 +488,11 @@ export const DASHBOARD: ReferencePage = {
     {
       title: 'On every page',
       entries: [
-        { name: 'Cancel', text: 'Closes a form without a change.' },
+        {
+          name: 'Cancel',
+          also: ['Close'],
+          text: 'Closes a form without a change.',
+        },
         {
           name: 'Retry',
           covers: [
@@ -424,6 +502,7 @@ export const DASHBOARD: ReferencePage = {
             'Retry day details',
             'Retry journal',
             'Retry loading more',
+            'Retry Skill Tree',
             'Retry today',
           ],
           text: 'Loads again what could not be loaded.',

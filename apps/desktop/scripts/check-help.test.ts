@@ -823,6 +823,18 @@ test('reads a name that begins with a capital letter only on the screen', async 
   expect(namesIn(controls)).toEqual([['Color'], ['Blue', 'Green']])
 })
 
+test('reads every answer of a match as a name of the button', async () => {
+  // Act
+  const controls = await readControls(`
+    export function Window({ mode }) {
+      return <button>{match({ isNew: mode === 'add' }).with({ isNew: true }, () => 'Add').with({ isNew: false }, () => 'Change').otherwise(() => 'Save')}</button>
+    }
+  `)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([['Add', 'Change', 'Save']])
+})
+
 test('a name cut at a place that only the running app knows is reported, not guessed', async () => {
   // Act
   const controls = await readControls(`

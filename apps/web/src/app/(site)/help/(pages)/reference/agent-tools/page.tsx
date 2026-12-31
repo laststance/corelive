@@ -29,7 +29,7 @@ export default function AgentToolsPage() {
       count={`${AGENT_TOOL_LIST.length} tools`}
       suggestions={[
         { label: 'Tools that only read', word: 'Only reads' },
-        { label: 'Tools with a warning', word: 'Careful' },
+        { label: 'Tools to be careful with', word: 'Careful' },
       ]}
       sections={AGENT_TOOLS.map(({ title, tools }) => ({
         title,

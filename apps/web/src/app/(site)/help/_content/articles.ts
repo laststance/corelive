@@ -32,23 +32,28 @@ export const TOPICS: readonly Topic[] = [
         slug: 'install',
         question: 'How do I install CoreLive?',
         answer:
-          'Download it, open the file, and open CoreLive in the window that appears. You can write your first line at once.',
+          'Download it, drag it to the Applications folder, and open it there. You need no account.',
         steps: [
           '[Download CoreLive](/download), and open the file. It is in your Downloads folder.',
-          'A window appears with CoreLive in it. Open CoreLive there. When macOS asks, press __Open__.',
+          'A window opens with two icons. Drag CoreLive onto the Applications folder.',
+          'Open CoreLive in the Applications folder. When macOS asks, press __Open__.',
           'Write one thing, and press [[⌘ Enter]].',
-          'Press **Move to Applications** below the note. CoreLive moves there, and opens again with the same text.',
+        ],
+        ways: [
+          {
+            title: 'You opened CoreLive in that window already',
+            text: 'That works too. After your first finished line, press **Move to Applications** below the note. CoreLive moves there, and opens again with the same text.',
+            picture: 'move-to-applications',
+          },
         ],
         worked:
-          'CoreLive is in your Applications folder, with your line in it.',
+          'CoreLive is in your Applications folder, and your line is crossed out.',
         stuck:
-          'When a message appears: [What if CoreLive does not open?](/help/does-not-open) When the move does not work, quit CoreLive with [[⌘Q]], and drag it from the window to the Applications folder in Finder.',
+          'When a message appears: [What if CoreLive does not open?](/help/does-not-open)',
         notes: [
-          '**Start at login**, updates, the Chrome extension and AI agents need CoreLive in the Applications folder. When you look for an update before the move, CoreLive offers it too. With **Not Now**, everything stays as it is.',
-          'You can also drag CoreLive to the Applications folder first.',
+          '**Start at login**, updates, the Chrome extension and AI agents need CoreLive in the Applications folder.',
           'macOS can ask for the name and password of an administrator, when your account may not change that folder.',
         ],
-        picture: 'move-to-applications',
         explains: [
           'mac-settings#application-move-to-applications',
           'live-editor#around-your-writing-move-to-applications',
@@ -106,7 +111,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         related: ['undo', 'clear-finished-lines', 'enter-starts-a-new-line'],
         words:
-          'complete checkmark bracket brackets square done check off tick mark checkbox cross out strike task todo',
+          'enter return complete checkmark bracket brackets square done check off tick mark checkbox cross out strike task todo',
       },
       {
         slug: 'undo',
@@ -188,6 +193,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title: 'You know a word',
             text: 'Press **Details** at the top of the window. The field **Search finished lines** is there when you have more than 20 of them. It looks through all finished lines of this Mac.',
+            picture: 'search-lines',
           },
           {
             title: 'You know the day',
@@ -290,7 +296,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'It is open, but it does not react',
-            text: 'Open the Apple menu, and choose __Force Quit…__ there. Choose CoreLive, and press __Force Quit__. Then open it again. When it is not in that list, restart your Mac. What CoreLive saved is still there.',
+            text: 'Open the Apple menu, and choose __Force Quit…__ there. Choose CoreLive, and press __Force Quit__. Then open it again. When it is not in that list, restart your Mac. What CoreLive saved is still there. What it could not save is lost.',
           },
           {
             title:
@@ -393,7 +399,7 @@ export const TOPICS: readonly Topic[] = [
           'You see the line in its note, in **Details** or in **Your year**.',
         related: ['clear-finished-lines', 'undo', 'find-a-line'],
         words:
-          'lost my text restore recover deleted note disappeared gone lost missing deleted vanished empty line task note where cleared removed',
+          'get back lost my text restore recover deleted note disappeared gone lost missing deleted vanished empty line task note where cleared removed',
       },
       {
         slug: 'shortcut-does-nothing',
@@ -403,8 +409,8 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Choose other keys',
         steps: [
           'If it still does nothing, press [[⌘,]] in CoreLive, and choose **Shortcuts & sound** on the left.',
-          'Click the button beside **Shortcut**. When it says “Click to set”, the shortcut was off.',
-          'Press other keys, for example [[⇧]], [[⌥]] and [[Space]] together.',
+          'Press the button beside **Shortcut**. When it says “Click to set”, the shortcut was off.',
+          'Press other keys on your keyboard, for example [[⇧]], [[⌥]] and [[Space]] together.',
         ],
         ways: [
           {
@@ -540,7 +546,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Settings ▸ Account says “1 change needs a look”',
-            text: 'A change of a category did not reach your account, and lines in a new category wait for it. Press it. The page says what happened, and has a button when you can decide.',
+            text: 'A category of this Mac did not reach your account, and the lines in it wait for that. Press “1 change needs a look”. You see what happened, and what you can do.',
           },
           {
             title: 'Settings ▸ Account says that lines wait',
@@ -620,7 +626,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               '“Connected to another copy of CoreLive”, or “has something else under the name corelive”',
-            text: 'Press **Connect again**.',
+            text: 'Press **Connect again**. CoreLive then takes the place of the other entry with this name.',
           },
           {
             title: '“did not say whether it is connected”',
@@ -804,8 +810,8 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Use other keys',
         steps: [
           'Press [[⌘,]] in CoreLive, and choose **Shortcuts & sound** on the left.',
-          'Click the button beside **Shortcut**.',
-          'Press the new keys. [[esc]] cancels, and [[delete]] turns the shortcut off. Settings calls that key Backspace.',
+          'Press the button beside **Shortcut**.',
+          'Press the new keys on your keyboard. [[esc]] cancels, and [[delete]] turns the shortcut off. Settings calls that key Backspace.',
         ],
         worked:
           'You are in another app, press the keys, and the CoreLive window opens.',
@@ -893,6 +899,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When you do not find CoreLive any more: [Where did my window go?](/help/window-is-gone)',
         notes: [
+          'Try your shortcut before you hide both icons.',
           'Without both icons, CoreLive keeps running, and your shortcut still opens it.',
           '**Start at login** is in the same place. It opens CoreLive when you log in to your Mac.',
         ],
@@ -1164,7 +1171,8 @@ export const TOPICS: readonly Topic[] = [
             picture: 'chrome',
           },
         ],
-        worked: 'Chrome shows CoreLive on that page.',
+        worked:
+          'Chrome shows CoreLive on that page, and the switch in CoreLive is on.',
         stuck:
           'When CoreLive is not on that page, check that __Developer mode__ is on, and drag the whole folder `chrome-extension` onto the page again.',
         notes: [
@@ -1371,7 +1379,7 @@ export const TOPICS: readonly Topic[] = [
           'Each cell of the year is one day. When you have older lines, the arrow to the left above the year (**Earlier year**) shows the 365 days before. [Your year in CoreLive for Mac](/help/your-year) shows the same without an account.',
           'The **Journal** lists all finished lines. You can search it, or choose a period and a category.',
           '**Download as text** in its Settings saves all of your finished lines in one file.',
-          '**Skill Tree** holds only tasks from the old web to-do list. Lines from CoreLive for Mac are in the journal.',
+          '[Skill Tree](/help/skill-tree) shows your finished lines by skill.',
         ],
         picture: 'dashboard',
         explains: [
@@ -1381,6 +1389,44 @@ export const TOPICS: readonly Topic[] = [
         related: ['your-year', 'account', 'missing-in-dashboard'],
         words:
           'heatmap picture image share dashboard web browser online journal search skill tree heatmap several macs',
+      },
+      {
+        slug: 'skill-tree',
+        question: 'What is Skill Tree?',
+        answer:
+          'A page of CoreLive Dashboard that sorts your finished lines into skills, such as Cooking or English. Each skill shows how many lines it has.',
+        stepsTitle: 'Fill it',
+        steps: [
+          'Open [Skill Tree](/skill-tree) in CoreLive Dashboard.',
+          'If you have no skills yet, press **Make a skill for each category**, or make your own with **Add skill**.',
+          'Press **Add all by category**. Each finished line goes into the skill with the name of its category.',
+        ],
+        ways: [
+          {
+            title: 'Add single lines',
+            text: 'Press the button that says how many finished lines have no skill. Check the lines, choose a skill, and press **Add**. With a mouse, you can also drag a line onto a skill.',
+          },
+          {
+            title: 'Take lines out, or move them',
+            text: 'Press the skill, and check the lines. Then press **Take out** or **Move to…**.',
+          },
+        ],
+        worked:
+          'The number of a skill grows, and its circle has a stronger color.',
+        stuck:
+          'When a line stays without a skill, no skill has the name of its category. Make one with that name, or add the line by hand.',
+        notes: [
+          'A line in a skill stays in the journal and on your Mac as it is.',
+          'Right after a change, **Undo** takes it back.',
+          'When you remove a skill, its lines are not deleted. They have no skill again.',
+        ],
+        explains: [
+          'dashboard#the-list-on-the-left-skill-tree',
+          'dashboard#skill-tree-add-all-by-category',
+          'dashboard#skill-tree-make-a-skill-for-each-category',
+        ],
+        related: ['dashboard', 'categories', 'reference/dashboard'],
+        words: 'skills tree constellation level talent learn progress sort',
       },
       {
         slug: 'sign-out',
@@ -1452,6 +1498,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When your macOS is older than 13, open the Apple menu, choose __System Preferences…__, and then __Software Update__.',
         notes: [
+          'There is no CoreLive for a Mac with an Intel chip.',
           'There is no CoreLive for Windows, Linux, iPhone, iPad or Android. [CoreLive Dashboard](/help/dashboard) opens in any browser.',
           'CoreLive and this help are in English.',
         ],
@@ -1521,6 +1568,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           '**Settings ▸ Updates** shows the version you have. In an older CoreLive, **CoreLive ▸ About CoreLive** does.',
           '**CoreLive ▸ Check for Updates...** does the same, but it says nothing when there is no new version.',
+          'When CoreLive is not in the Applications folder yet, it first offers to move there, because it can update itself only there. With **Not Now**, everything stays as it is.',
           'When you press **Later**, CoreLive asks again another time. After the download, it installs the new version when you quit.',
         ],
         picture: 'settings-updates',

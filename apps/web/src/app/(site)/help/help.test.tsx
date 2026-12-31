@@ -101,7 +101,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(49)
+  expect(pages).toHaveLength(50)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -242,8 +242,8 @@ test('every article with steps says what to do when they do not work', async () 
   }
 })
 
-test('a wide picture stands after the steps, and a small one before them', async () => {
-  // Act: the text in Settings is too small for the column beside the steps
+test('a person reads the steps before the picture, whatever its size', async () => {
+  // Act
   show('/help/daily-lines', await visitArticle('daily-lines'))
   const [wide] = screen.getAllByRole('img', {
     name: /^Daily lines in Settings/,
@@ -256,14 +256,14 @@ test('a wide picture stands after the steps, and a small one before them', async
   ).toBeTruthy()
   cleanup()
 
-  // Act
+  // Act: this one is beside the steps on a wide screen
   show('/help/undo', await visitArticle('undo'))
   const [small] = screen.getAllByRole('img', { name: /^Details with two/ })
 
   // Assert
   expect(
     screen.getByText(/^Find the line under/).compareDocumentPosition(small!) &
-      Node.DOCUMENT_POSITION_PRECEDING,
+      Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
 })
 
@@ -531,7 +531,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(43)
+  expect(listArticles()).toHaveLength(44)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -551,8 +551,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 43 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(432)
+  // 44 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(449)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -918,9 +918,13 @@ test('a button of the filter keeps the word that a person typed', async () => {
   expect(field).toHaveValue('Careful note Only reads')
 
   // Act: the other button takes its place, and a second press takes it away
-  await user.click(screen.getByRole('button', { name: 'Tools with a warning' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Tools to be careful with' }),
+  )
   expect(field).toHaveValue('Careful note Careful')
-  await user.click(screen.getByRole('button', { name: 'Tools with a warning' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Tools to be careful with' }),
+  )
 
   // Assert
   expect(field).toHaveValue('Careful note')

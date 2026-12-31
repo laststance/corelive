@@ -281,6 +281,15 @@ export const PICTURE_SCENES: Readonly<
     height: 340,
     steps: [],
   },
+  'search-lines': {
+    window: 'year',
+    height: 420,
+    steps: [
+      { click: 'Details' },
+      { fill: 'Search finished lines', with: 'plants' },
+      { wait: 800 },
+    ],
+  },
   'settings-text': {
     window: 'settings',
     height: 460,

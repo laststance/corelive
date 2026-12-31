@@ -161,6 +161,10 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       { keys: ['esc'], text: 'Closes a form, a list or an open day.' },
       { keys: ['⌘B'], text: 'Hides the list on the left, or shows it again.' },
       {
+        keys: ['⌘ Enter'],
+        text: 'Adds the checked lines to the skill, in Skill Tree.',
+      },
+      {
         keys: ['/'],
         text: 'Goes to the search of the journal, on the page Dashboard.',
       },

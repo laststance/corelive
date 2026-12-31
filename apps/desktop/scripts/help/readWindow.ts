@@ -1037,6 +1037,18 @@ export class WindowReader {
       }
       if (name.text === 'filter' || name.text === 'toSorted')
         return this.valuesOf(list, reading)
+      // `match(state).with({ isNew: true }, () => 'Add').otherwise(() => 'Save')`: each answer is possible.
+      if (/^(with|otherwise)$/.test(name.text)) {
+        const answer = call.arguments.at(-1)
+        const earlier =
+          ts.isCallExpression(list) && list.expression.getText() !== 'match'
+            ? await this.valuesOfCall(list, reading)
+            : []
+        if (!answer || !ts.isArrowFunction(answer)) return gapOf(call)
+        for (const result of returnsOf(answer))
+          earlier.push(...(await this.valuesOf(result, reading)))
+        return earlier
+      }
       // Any item can be the one.
       if (name.text === 'find')
         return itemsIn(await this.valuesOf(list, reading))
