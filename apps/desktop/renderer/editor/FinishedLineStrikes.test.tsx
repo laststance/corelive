@@ -65,9 +65,11 @@ function renderSurface({
   text,
   strike,
   details,
+  isNotesOnly = false,
 }: {
   text: string
   strike: boolean
+  isNotesOnly?: boolean
   details?: React.ReactNode
 }) {
   return render(
@@ -91,6 +93,7 @@ function renderSurface({
       activeCategoryId="00000000-0000-4000-8000-0000000000a1"
       isNoteFieldDisabled={false}
       strikeFinishedLines={strike}
+      isNotesOnly={isNotesOnly}
       handleKeepLineClick={vi.fn()}
       closeWindow={vi.fn()}
     />,
@@ -118,6 +121,28 @@ describe('finished-line strikes on the desktop writing field', () => {
       '- [x] 10月の請求書の提出  \n- [ ] セルフコードレビュー\nLaravelの学習\n  - [x] DB構造の学習',
     )
   })
+
+  test.each([
+    { kind: 'for notes', isNotesOnly: true, struck: ['Run'] },
+    { kind: 'for tasks', isNotesOnly: false, struck: ['an example', 'Run'] },
+  ])(
+    'in a category $kind the finished lines are $struck',
+    ({ isNotesOnly, struck }) => {
+      // Arrange / Act — only a category for notes shows Markdown, so only there is this a code block.
+      const { container } = renderSurface({
+        text: '```\n- [x] an example\n```\n- [x] Run',
+        strike: true,
+        isNotesOnly,
+      })
+
+      // Assert
+      expect(
+        [...container.querySelectorAll('[data-finished-title]')].map(
+          (element) => element.textContent,
+        ),
+      ).toEqual(struck)
+    },
+  )
 
   test('a long note with no finished line adds no text to the strike layer', () => {
     // Arrange / Act — a newline-heavy paste must not become one DOM node per row.

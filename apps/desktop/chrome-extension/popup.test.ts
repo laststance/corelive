@@ -32,7 +32,7 @@ async function openPopup(
     title: 'How trees grow',
     url: 'https://example.com/trees?utm_source=mail',
   },
-  saved: Record<string, unknown> = {},
+  saved: Record<string, unknown> | Error = {},
 ) {
   // A second id would be a second completion, so a test that expects the first one fails.
   vi.spyOn(crypto, 'randomUUID')
@@ -54,7 +54,15 @@ async function openPopup(
     {
       tabs: { query: async () => [tab] },
       runtime: { sendNativeMessage: send },
-      storage: { local: { get: async () => saved, set: store } },
+      storage: {
+        local: {
+          get: async () => {
+            if (saved instanceof Error) throw saved
+            return saved
+          },
+          set: store,
+        },
+      },
     } as unknown as PopupChrome,
     close,
   )
@@ -326,4 +334,63 @@ test('on a page that is not a web page the popup asks for one', async () => {
   )
   expect(screen.getByRole('button', { name: 'Add to finished' })).toBeDisabled()
   expect(send).not.toHaveBeenCalled()
+})
+
+// Value: protects=one finished task for one page; fails_when=a second answer that does not know the page unlocks it, so a changed page is sent under the same id; no_claim=which codes the app sends.
+test.each([
+  { reason: 'app-unavailable', isLocked: true },
+  { reason: 'refused', isLocked: true },
+  { reason: 'category-unavailable', isLocked: false },
+])(
+  'after a lost answer, "$reason" leaves the title locked: $isLocked',
+  async ({ reason, isLocked }) => {
+    // Arrange
+    const { send, user } = await openPopup([
+      CATEGORIES,
+      { ok: false, reason: 'result-unknown' },
+      { ok: false, reason },
+      CATEGORIES,
+    ])
+    const button = screen.getByRole('button', { name: 'Add to finished' })
+    await user.click(button)
+    await waitFor(() => expect(button).toBeEnabled())
+
+    // Act
+    await user.click(button)
+
+    // Assert
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(send.mock.calls.length).toBeGreaterThanOrEqual(3)
+    expect(
+      screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Finished task',
+      }).readOnly,
+    ).toBe(isLocked)
+  },
+)
+
+test('a page counts as added also when Chrome cannot remember its category', async () => {
+  // Arrange
+  const { store, user } = await openPopup([
+    CATEGORIES,
+    { ok: true, path: 'Work' },
+  ])
+  store.mockRejectedValueOnce(new Error('QUOTA_BYTES quota exceeded'))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+
+  // Assert
+  expect(await screen.findByText('Added to Work.')).toBeVisible()
+})
+
+test('the popup offers the default category when Chrome cannot read the last one', async () => {
+  // Arrange / Act
+  await openPopup([CATEGORIES], undefined, new Error('Storage is broken'))
+
+  // Assert
+  expect(screen.getByRole('combobox', { name: 'Category' })).toHaveDisplayValue(
+    'Work',
+  )
+  expect(screen.getByRole('button', { name: 'Add to finished' })).toBeEnabled()
 })

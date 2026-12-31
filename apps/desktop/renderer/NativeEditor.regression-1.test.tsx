@@ -57,6 +57,8 @@ function mountEditor(
   selectPlaceholder = false,
 ) {
   const shown = new Set<Parameters<OfflineEditorAPI['onShown']>[0]>()
+  const fileOpened = new Set<() => void>()
+  const changed = new Set<Parameters<OfflineEditorAPI['subscribe']>[0]>()
   const flushes = new Set<Parameters<OfflineEditorAPI['onFlush']>[0]>()
   const snapshot: OfflineEditorSnapshot = {
     phase: 'ready',
@@ -166,7 +168,10 @@ function mountEditor(
       savedAt: 0,
     }),
     recover: async () => false,
-    subscribe: () => () => undefined,
+    subscribe: (listener) => {
+      changed.add(listener)
+      return () => changed.delete(listener)
+    },
     onFlush: (listener) => {
       flushes.add(listener)
       return () => flushes.delete(listener)
@@ -175,6 +180,10 @@ function mountEditor(
     onShown: (listener) => {
       shown.add(listener)
       return () => shown.delete(listener)
+    },
+    onFileOpened: (listener) => {
+      fileOpened.add(listener)
+      return () => fileOpened.delete(listener)
     },
   }
   const api: LiveEditorAPI = {
@@ -196,12 +205,20 @@ function mountEditor(
   render(<NativeEditor api={api} store={store} />)
   return {
     host,
+    api,
     store,
     flush: (requestId: string): void => {
       for (const listener of flushes) listener({ requestId, generation: 1 })
     },
     show: (requestId?: string): void => {
       for (const listener of shown) listener(requestId)
+    },
+    /** Sends a new state, as main does after every change. */
+    publish: (next: OfflineEditorSnapshot): void => {
+      for (const listener of changed) listener(next)
+    },
+    openFile: (): void => {
+      for (const listener of fileOpened) listener()
     },
   }
 }
@@ -546,8 +563,10 @@ test('the reason for a failed Undo stands below the lists', async () => {
   // Assert
   const lists = screen.getByRole('region', { name: 'Completion details' })
   // The tooltip tells the row from the header's text for screen readers.
-  const reason = await screen.findByTitle(/^Could not save/)
-  expect(reason).toHaveTextContent(/^Could not save/)
+  const reason = await screen.findByTitle(/^That change could not be applied/)
+  expect(reason).toHaveTextContent(
+    'That change could not be applied. Your writing is still saved.',
+  )
   expect(reason).toBeVisible()
   expect(lists).not.toContainElement(reason)
 })
@@ -586,7 +605,7 @@ test('after a failed Undo, Escape still closes Details', async () => {
 
   // Act
   answer()
-  await screen.findByTitle(/^Could not save/)
+  await screen.findByTitle(/^That change could not be applied/)
   await user.keyboard('{Escape}')
 
   // Assert
@@ -610,7 +629,9 @@ test('a failed Undo puts away the result of the Undo before', async () => {
   await user.click(screen.getByRole('button', { name: 'Undo' }))
 
   // Assert
-  expect(await screen.findByTitle(/^Could not save/)).toBeVisible()
+  expect(
+    await screen.findByTitle(/^That change could not be applied/),
+  ).toBeVisible()
   expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
 })
 
@@ -913,7 +934,7 @@ test('after "Retry sync" the focus is back on its button, also when an error wen
   fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByTitle(/^Could not save/)
+  await screen.findByTitle(/^That change could not be applied/)
   let answer = (): void => undefined
   const promise = new Promise<void>((resolve) => {
     answer = resolve
@@ -977,7 +998,9 @@ test('a slow Undo that fails leaves a newer result where it is', async () => {
   answer()
 
   // Assert
-  expect(await screen.findByTitle(/^Could not save/)).toBeVisible()
+  expect(
+    await screen.findByTitle(/^That change could not be applied/),
+  ).toBeVisible()
   expect(screen.getByText('Preserved writing copied.')).toBeVisible()
 })
 
@@ -1457,4 +1480,200 @@ test('Details for a waiting Mac points to offline category management instead of
   // Assert
   expect(await screen.findByText(/Categories work offline\./)).toBeVisible()
   expect(screen.queryByText(/Connect to manage categories/)).toBeNull()
+})
+
+// Value: protects=seeing the file that was just opened; fails_when=Details stays over its note, or closes whenever the window is shown again; no_claim=that main sends the event, which OfflineEditorIPC covers.
+test('Details closes for an opened file, and stays when LiveEditor is only shown again', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  const field = screen.getByRole('textbox', {
+    name: 'Write one thing',
+    hidden: true,
+  })
+  act(() => fixture.show())
+  expect(field).not.toBeVisible()
+
+  // Act
+  act(() => fixture.openFile())
+
+  // Assert
+  expect(field).toBeVisible()
+  await waitFor(() => expect(field).toHaveFocus())
+})
+
+// Value: protects=the list after an Undo of its only row; fails_when=the page stays behind the end and shows nothing; no_claim=the counts in main.
+test('a list that became shorter than its page shows the last page that has rows', async () => {
+  // Arrange — 21 finished tasks, the last one alone on the second page.
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const [first] = (await fixture.host.undoHistory(1, 0, 20)).completions
+  let total = 21
+  fixture.host.undoHistory = async (_generation, offset, limit) => ({
+    total,
+    completions: Array.from(
+      { length: Math.max(0, Math.min(limit, total - offset)) },
+      (_, index) => ({
+        ...first!,
+        id: `00000000-0000-4000-8000-0000000001${String(offset + index).padStart(2, '0')}`,
+        title: `Task ${offset + index + 1}`,
+      }),
+    ),
+  })
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  const pages = await screen.findByRole('navigation', { name: 'undo pages' })
+  await user.click(within(pages).getByRole('button', { name: 'Next' }))
+  expect(await screen.findByText('Task 21')).toBeVisible()
+
+  // Act — the workspace has one task less.
+  total = 20
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  act(() =>
+    fixture.publish({
+      ...snapshot,
+      workspace: {
+        ...snapshot.workspace,
+        revision: snapshot.workspace.revision + 1,
+        eligibleUndoCount: 20,
+      },
+    }),
+  )
+
+  // Assert
+  expect(await screen.findByText('Task 20')).toBeVisible()
+  expect(screen.queryByText('Task 21')).toBeNull()
+})
+
+// Value: protects=knowing that nothing is wrong with the writing; fails_when=a refusal says the opposite, or stays over the note after its dialog is closed; no_claim=when main refuses.
+test.each([
+  {
+    reason: 'record-unavailable',
+    message:
+      'This completion is not on this Mac any more. Your writing is still saved.',
+  },
+  {
+    reason: 'category-unavailable',
+    message: 'This category is not on this Mac any more. Choose another one.',
+  },
+])(
+  'the refusal $reason is told in its dialog and goes away with it',
+  async ({ reason, message }) => {
+    // Arrange
+    const user = userEvent.setup()
+    const fixture = mountEditor()
+    await showTwoBooks(fixture)
+    fixture.host.command = async () => ({ ok: false, reason })
+    await user.click(await screen.findByRole('button', { name: 'Details' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Change category' }),
+    )
+
+    // Act
+    await user.click(await screen.findByRole('button', { name: 'Move' }))
+    const dialog = screen.getByRole('dialog', { name: 'Change category' })
+    const told = await within(dialog).findByText(message)
+    expect(told).toBeVisible()
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    // Assert
+    expect(screen.queryAllByText(message)).toEqual([])
+  },
+)
+
+// Value: protects=writing that goes only where the writer chose; fails_when=a chosen category is deleted and another one takes its place without a word, or the deleted one is sent; no_claim=how the workspace follows a deleted category.
+test('a chosen destination that is deleted meanwhile has to be chosen again', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const sent = vi.fn(fixture.host.command)
+  fixture.host.command = sent
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Change category' }),
+  )
+  const list = screen.getByRole('combobox', { name: 'Destination category' })
+  await user.selectOptions(list, 'Work / Books')
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  const categories = snapshot.workspace.categories.filter(
+    ({ id }) => id !== '00000000-0000-4000-8000-0000000000b4',
+  )
+  act(() =>
+    fixture.publish({
+      ...snapshot,
+      workspace: {
+        ...snapshot.workspace,
+        revision: snapshot.workspace.revision + 1,
+        categories,
+      },
+    }),
+  )
+
+  // Act
+  const move = screen.getByRole('button', { name: 'Move' })
+  await user.click(move)
+
+  // Assert
+  expect(
+    screen.getByRole('combobox', { name: 'Destination category' }),
+  ).toHaveDisplayValue('Choose a category')
+  expect(move).toBeDisabled()
+  expect(sent).not.toHaveBeenCalled()
+})
+
+// Value: protects=noticing that a switch in the header did not hold; fails_when=its message is only in Details, which is closed; no_claim=why main refused.
+test('"Follow Spaces" that cannot be saved asks for a look into Details', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { api } = mountEditor()
+  api.spaces.setVisibleOnAllWorkspaces = async () => {
+    throw new Error('Could not save the setting')
+  }
+
+  // Act
+  await user.click(
+    await screen.findByRole('switch', {
+      name: 'Show LiveEditor on all Mac desktops',
+    }),
+  )
+
+  // Assert
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Something needs attention. Open details',
+    }),
+  )
+  expect(
+    await screen.findByTitle(
+      'Could not change Follow Spaces. Please try again.',
+    ),
+  ).toBeVisible()
+})
+
+test('a refusal goes away with its dialog when a file is opened', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  fixture.host.command = async () => ({
+    ok: false,
+    reason: 'record-unavailable',
+  })
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Change category' }),
+  )
+  await user.click(await screen.findByRole('button', { name: 'Move' }))
+  await screen.findAllByText(/not on this Mac any more/)
+
+  // Act
+  act(() => fixture.openFile())
+
+  // Assert
+  expect(screen.queryAllByText(/not on this Mac any more/)).toEqual([])
+  expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
 })

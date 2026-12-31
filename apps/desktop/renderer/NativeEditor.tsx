@@ -15,6 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import { flushSync } from 'react-dom'
 
 import { getDraftInputLimit } from './editor/draftInputLimit'
 import type {
@@ -113,7 +114,7 @@ function PreparedEditor({
   const [windowVersion, setWindowVersion] = useState(0)
   const getHost = useMemo(() => () => api, [api])
   const reportWindowError = useCallback(
-    (message: string): void => setFeedback({ text: message }),
+    (message: string): void => setFeedback({ text: message, isProblem: true }),
     [],
   )
   const refreshWindow = useCallback(
@@ -141,6 +142,17 @@ function PreparedEditor({
   })
   // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
   useEffect(() => store.host.onShown(onNativeShown), [store])
+  const onFileOpened = useEffectEvent(() => {
+    // Details would stay over the note of the file. A window that is only shown again keeps it.
+    flushSync(() => {
+      setDetails(false)
+      // Its dialog goes too, and with it the refusal that it showed.
+      store.dismissRefusal()
+    })
+    textarea.current?.focus()
+  })
+  // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
+  useEffect(() => store.host.onFileOpened(onFileOpened), [store])
   useLayoutEffect(() => {
     // Focus after the first render and after a matching flush release re-enables the DOM field.
     if (!state.exitPending) focusWriting()

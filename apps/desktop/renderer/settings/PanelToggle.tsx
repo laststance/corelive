@@ -21,6 +21,7 @@ import {
   usePanelSetting,
   type PanelSettingConfig,
 } from './hooks/usePanelSetting'
+import { showMessage } from './lib/showMessage'
 
 /**
  * LiveEditor keep-on-top pin (default OFF — a dump surface you summon, not one
@@ -98,18 +99,6 @@ interface PanelToggleProps {
   disabled?: boolean
   /** Optional note rendered under the row (e.g. a platform caveat). */
   note?: ReactNode
-}
-
-/**
- * Brings a message into view once, when it appears.
- *
- * React calls a ref again when it gets a new function, so this one stands outside of
- * {@link PanelToggle}: a later render must not pull back someone who scrolled on.
- * @param message - The element, or null when it goes away.
- * @example <p ref={showMessage}>Failed to update setting</p>
- */
-function showMessage(message: HTMLElement | null): void {
-  message?.scrollIntoView({ block: 'nearest' })
 }
 
 /**

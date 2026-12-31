@@ -506,6 +506,7 @@ test.each(['after', 'before', 'queued'] as const)(
       },
       onFlush: () => () => undefined,
       onShown: () => () => undefined,
+      onFileOpened: () => () => undefined,
       replyFlush: async () => true,
     }
     const store = new DurableEditorStore(host)

@@ -196,3 +196,27 @@ test('a very long line keeps its heading look, and its other marks are not searc
   expect(heading[0]).toMatchObject({ kind: 'heading' })
   expect(heading[0]?.text).toHaveLength(2002)
 })
+
+test.each([
+  '[Mercury](https://en.wikipedia.org/wiki/Mercury_(planet))',
+  '[docs](https://a.dev/x "The title")',
+  "[docs](https://a.dev/x_(y)_z 'The title')",
+])(
+  '%s is one link, with the parentheses and the title of its address',
+  (link) => {
+    expect(styled(`see ${link} (soon)`)).toEqual([['link', link]])
+  },
+)
+
+test('many open links on one line are read without a long wait', () => {
+  // Arrange
+  const line = '[a]((((((('.repeat(200)
+  const start = performance.now()
+
+  // Act
+  const runs = markdownRuns(line)
+
+  // Assert
+  expect(runs).toEqual([])
+  expect(performance.now() - start).toBeLessThan(200)
+})

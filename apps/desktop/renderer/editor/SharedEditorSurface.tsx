@@ -416,7 +416,9 @@ function EditorNoteField({
       {highlightMarkdown && (
         <MarkdownHighlights {...layerProps} color={liveEditorTextColor} />
       )}
-      {strikeFinishedLines && <FinishedLineStrikes {...layerProps} />}
+      {strikeFinishedLines && (
+        <FinishedLineStrikes {...layerProps} isMarkdown={highlightMarkdown} />
+      )}
     </div>
   )
 }

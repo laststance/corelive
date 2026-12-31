@@ -296,3 +296,49 @@ describe('MenuManager builds the application menu without a main window', () => 
     })
   })
 })
+
+// Value: protects=finding the keys that work; fails_when=the window leaves out a file command, names a key that does nothing or a key of another system, or keeps the old key after a change; no_claim=that macOS runs the menu's keys.
+test('the shortcuts window names the keys of the menu and the one chosen for LiveEditor', () => {
+  // Arrange
+  const keys: Record<string, string> = {
+    'shortcuts.toggleLiveEditor': 'Shift+Alt+Space',
+    'shortcuts.toggleLiveEditorSecondary': '',
+    'shortcuts.newTask': 'CommandOrControl+N',
+  }
+  const manager = new MenuManager()
+  manager.initialize(
+    {} as WindowManager,
+    {
+      get: (path: string, fallback: unknown) => keys[path] ?? fallback,
+    } as unknown as ConfigManager,
+  )
+
+  // Act
+  manager.showKeyboardShortcuts()
+
+  // Assert
+  const { detail } = vi.mocked(dialog.showMessageBox).mock
+    .lastCall![0] as unknown as { detail: string }
+  expect(detail.split('\n')).toEqual([
+    'Shift + Option + Space: Toggle LiveEditor',
+    'Command + N: New Task',
+    'Command + ,: Settings...',
+    'Command + H: Hide CoreLive',
+    'Command + Q: Quit CoreLive',
+    'Command + O: Open File…',
+    'Command + S: Save to File',
+    'Shift + Command + S: Save to File As…',
+    'Command + R: Reload',
+    'Command + Shift + R: Force Reload',
+    'Option + Command + I: Toggle Developer Tools',
+    'Command + 0: Actual Size',
+    'Command + Plus: Zoom In',
+    'Command + Minus: Zoom Out',
+    'Control + Command + F: Toggle Fullscreen',
+    'Command + M: Minimize',
+    'Command + W: Close',
+    'Command + /: Keyboard Shortcuts',
+    '',
+    'You can change the keys for LiveEditor in Settings → Shortcuts & Sound.',
+  ])
+})

@@ -7,7 +7,7 @@
  * lines reach the note, which dailyLines.test.ts covers.
  */
 import '@testing-library/jest-dom/vitest'
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
@@ -56,6 +56,25 @@ test('saving sends the typed lines without blank rows, for the chosen category',
   )
   expect(field).toHaveValue('Run\n  Read 10 pages')
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
+// Value: protects=the lines that were just saved; fails_when=the form goes back to the old lines under "Saved.", and the next save writes them over the new ones; no_claim=why the window could not read them.
+test('saved lines stay in the form when the window cannot read them back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+  })
+  const field = screen.getByRole('textbox', { name: 'Daily lines' })
+  await user.type(field, 'Run')
+  fake.api.snapshot.mockRejectedValue(new Error('The worker is starting again'))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(field).toHaveValue('Run')
 })
 
 // Value: protects=a daily line written with spaces before it; fails_when=the form cuts them before it saves; no_claim=what the note shows, which dailyLines covers.
@@ -191,5 +210,31 @@ test('emptying the field turns the daily lines off', async () => {
   expect(fake.api.categories.command).toHaveBeenCalledExactlyOnceWith(
     1,
     expect.objectContaining({ type: 'dailyLinesSet', lines: [] }),
+  )
+})
+
+// Value: protects=saving the list after its category was deleted; fails_when=the form shows one category and sends the deleted one, which is refused; no_claim=where main puts the lines.
+test('a chosen category that is deleted meanwhile gives way to the default one', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+  })
+  const list = screen.getByRole('combobox', { name: 'Add to' })
+  await user.selectOptions(list, 'Work')
+  await user.type(screen.getByRole('textbox', { name: 'Daily lines' }), 'Run')
+  await act(async () => fake.setCategories([GENERAL_CATEGORY]))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(list).toHaveValue('00000000-0000-4000-8000-000000000001')
+  expect(fake.api.categories.command).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({
+      type: 'dailyLinesSet',
+      categoryId: '00000000-0000-4000-8000-000000000001',
+    }),
   )
 })

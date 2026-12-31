@@ -1706,7 +1706,7 @@ describe('A finished task can move to another category', () => {
   })
 
   // Value: protects=a line that the writer keeps although the dashboard canceled its task; fails_when=it appears in the category's note while the finished line stays in the old one; no_claim=none beyond protects.
-  test('keeping this Mac\u2019s version puts the text back where its finished line is', async () => {
+  test('keeping this Mac’s version puts the text back where its finished line is', async () => {
     // Arrange — finished in "General", moved to "Work", then canceled on the dashboard.
     const { file, service } = await createFixture((workspace) => {
       inConflict(workspace)
@@ -1738,7 +1738,7 @@ describe('A finished task can move to another category', () => {
   })
 
   // Value: protects=today's number on this Mac; fails_when=an Undo of an older task makes it fall to this Mac's own count; no_claim=the dashboard's own number.
-  test('undoing a task from an earlier day leaves the account\u2019s number for today', async () => {
+  test('undoing a task from an earlier day leaves the account’s number for today', async () => {
     // Arrange — 12 tasks today in the account, none of them on this Mac.
     const { file, service } = await createFixture((workspace) => {
       connect(workspace)
@@ -2086,7 +2086,7 @@ describe('A finished task can move to another category', () => {
 
   // Value: protects=an Undo after the writer kept the dashboard's version; fails_when=the earlier Undo still counts, so the button does nothing; no_claim=how the conflict arose.
   test('a task that counts again after a choice can be undone again', async () => {
-    // Arrange \u2014 undone here while the dashboard changed it.
+    // Arrange — undone here while the dashboard changed it.
     const { file, service } = await createFixture((workspace) => {
       inConflict(workspace)
       Object.assign(workspace.completions[id]!, {
@@ -2248,7 +2248,7 @@ describe('A finished task can move to another category', () => {
       ]
     })
 
-    // Act \u2014 another app deleted the first line.
+    // Act — another app deleted the first line.
     await service.execute({
       type: 'fileLoaded',
       commandId: randomUUID(),
@@ -2423,8 +2423,8 @@ describe('A finished task can move to another category', () => {
   })
 
   // Value: protects=the line of a task that counts again after a choice; fails_when=it stays open in the note it was written in, or cannot be cleared; no_claim=how the conflict arose.
-  test('the line of an undone task is finished again when the dashboard\u2019s version is kept, also in another note', async () => {
-    // Arrange \u2014 written in "General", moved to "Work", undone, and meanwhile changed on the dashboard.
+  test('the line of an undone task is finished again when the dashboard’s version is kept, also in another note', async () => {
+    // Arrange — written in "General", moved to "Work", undone, and meanwhile changed on the dashboard.
     const lineId = randomUUID()
     const { file, service } = await createFixture((workspace) => {
       inConflict(workspace)

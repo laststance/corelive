@@ -840,7 +840,7 @@ test('only downgrade markers with recorded ownership can recover a missing title
 
 // Value: protects=the category an agent reads for a task that another Mac moved; fails_when=this Mac's older place hides the dashboard's; no_claim=the merge of both lists.
 test('a task whose category the dashboard deleted is not a move that waits here', () => {
-  // Arrange \u2014 the dashboard deleted "Work" into "General"; the writer moved its note into "Garden".
+  // Arrange — the dashboard deleted "Work" into "General"; the writer moved its note into "Garden".
   const workspace = buildDeviceWorkspace({
     boundAccountId: accountId,
     categoryNames: ['General', 'Work', 'Garden'],

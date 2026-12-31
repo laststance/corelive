@@ -100,6 +100,26 @@ test('keeps Start at Login at its previous value when main refuses the change', 
     expect(fake.api.settings.setStartAtLogin).toHaveBeenCalledWith(true),
   )
   expect(toggle).not.toBeChecked()
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Could not change this setting.',
+  )
+})
+
+test('a switch that main cannot change says so, and the next press takes the message away', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  fake.api.settings.setHideAppIcon.mockRejectedValueOnce(new Error('EACCES'))
+  const toggle = screen.getByRole('switch', { name: 'Hide App Icon' })
+  await user.click(toggle)
+  expect(await screen.findByRole('alert')).toBeVisible()
+
+  // Act
+  await user.click(toggle)
+
+  // Assert
+  await waitFor(() => expect(toggle).toBeChecked())
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 test('persists Show in Menu Bar through main so it survives a restart', async () => {

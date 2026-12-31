@@ -2,6 +2,7 @@
 
 import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
+import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useId, useState } from 'react'
 
@@ -21,6 +22,48 @@ interface ManagedCategory {
   notesOnly: boolean
   parentId: string | null
   removed?: boolean
+}
+
+type CategoryColor = (typeof CATEGORY_COLORS)[number]
+/** What the writer can choose in the form. */
+interface CategoryFields {
+  name: string
+  color: CategoryColor
+  parentId: string | null
+  notesOnly: boolean
+}
+type CreateCommand = Extract<WorkspaceCommand, { type: 'categoryCreate' }>
+
+/** What main accepts; the workspace then asks for 30 at most and says so. */
+const NAME_LIMIT = 255
+
+/** Reasons after which a command can have been saved all the same. */
+const UNANSWERED: ReadonlySet<string> = new Set([
+  'storage-failed',
+  'worker-unavailable',
+  'invalid-reply',
+])
+
+/** Reads the fields a saved command has set.
+ * @example fieldsOf({ type: 'categoryRename', name: 'Plans', commandId, categoryId }) // => { name: 'Plans' }
+ */
+function fieldsOf(command: WorkspaceCommand): Partial<CategoryFields> {
+  switch (command.type) {
+    case 'categoryCreate': {
+      const { name, color, parentId, notesOnly = false } = command
+      return { name, color, parentId, notesOnly }
+    }
+    case 'categoryRename':
+      return { name: command.name }
+    case 'categoryRecolor':
+      return { color: command.color }
+    case 'categoryReparent':
+      return { parentId: command.parentId }
+    case 'categorySetNotesOnly':
+      return { notesOnly: command.notesOnly }
+    default:
+      return {}
+  }
 }
 
 export type CategoryPanelMode =
@@ -52,23 +95,37 @@ export function CategoryManagementPanel({
   onCommand,
   onDone,
 }: CategoryManagementPanelProps) {
-  // Set once Create has made the category: a second try then edits it instead of creating another.
-  const [createdId, setCreatedId] = useState<string | null>(null)
-  const targetId = mode.kind === 'edit' ? mode.categoryId : createdId
+  /** The id of the category that Create makes, the same one for every try. */
+  const [newId] = useState(() => crypto.randomUUID())
+  /** A create whose answer never came. Only the same command again cannot make a second category. */
+  const [unanswered, setUnanswered] = useState<CreateCommand | null>(null)
+  // Set once Create has made the category: a second try then edits it.
+  const [isCreated, setIsCreated] = useState(false)
+  const targetId =
+    mode.kind === 'edit' ? mode.categoryId : isCreated ? newId : null
   const target = categories.find((category) => category.id === targetId)
   const formId = useId()
   const [name, setName] = useState(
-    mode.kind === 'create' ? mode.initialName : (target?.name ?? ''),
+    mode.kind === 'create'
+      ? mode.initialName.slice(0, NAME_LIMIT)
+      : (target?.name ?? ''),
   )
   const [color, setColor] = useState(target?.color ?? 'blue')
   const [parentId, setParentId] = useState<string | null>(
     target?.parentId ?? null,
   )
   const [notesOnly, setNotesOnly] = useState(target?.notesOnly ?? false)
+  /** What the form showed when it opened, or what it saved since. A field that differs is the writer's change. */
+  const [shown, setShown] = useState<CategoryFields>({
+    name,
+    color: color as CategoryColor,
+    parentId,
+    notesOnly,
+  })
   const [destinationId, setDestinationId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   /**
-   * Kinds of change that failed once. The store may still deliver such a command later, so the
+   * Kinds of change without an answer. The store may still deliver such a command later, so the
    * next save sends that field again, even when the writer went back to the old value.
    */
   const [unsettled, setUnsettled] = useState<
@@ -81,26 +138,52 @@ export function CategoryManagementPanel({
   )
   const isDefault = target?.isDefault === true
   const hasChildren = live.some((category) => category.parentId === target?.id)
-  const destinations = live.filter((category) => category.id !== target?.id)
+  const { ordered, paths } = createCategoryHierarchy(live)
+  const destinations = ordered.filter((category) => category.id !== target?.id)
+  // A category that was chosen can be deleted while the form is open. The lists do not show it any more.
+  const destination = destinations.find(({ id }) => id === destinationId)
+  const chosenParentId =
+    parentId === shown.parentId || roots.some(({ id }) => id === parentId)
+      ? parentId
+      : null
 
-  const send = async (
-    commands: WorkspaceCommand[],
-    typedName: string,
-  ): Promise<void> => {
+  /** Shows why a command was refused; the form stays open and keeps what was typed (DA8).
+   * @example explain(command, outcome)
+   */
+  const explain = (
+    command: WorkspaceCommand,
+    { reason, detail }: { reason: string; detail?: string },
+  ): void => {
+    const typedName = ('name' in command && command.name) || name
+    setError(categoryRefusalCopy(reason, typedName, detail))
+  }
+
+  /** Sends commands one after another and closes the form after the last one.
+   * @example await send(editsSince(target.id, shown))
+   */
+  const send = async (commands: WorkspaceCommand[]): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
       for (const command of commands) {
         const outcome = await onCommand(command)
+        const isUnanswered = !outcome.ok && UNANSWERED.has(outcome.reason)
+        // A refusal settles only its own command: one before it can still be without an answer.
+        if (outcome.ok || isUnanswered)
+          setUnsettled((current) => {
+            const next = new Set(current)
+            if (isUnanswered) next.add(command.type)
+            else next.delete(command.type)
+            return next
+          })
+        if (command.type === 'categoryCreate')
+          setUnanswered(isUnanswered ? command : null)
         if (!outcome.ok) {
-          setUnsettled((current) => new Set(current).add(command.type))
-          // Inline, form stays open, typed value kept (DA8).
-          setError(
-            categoryRefusalCopy(outcome.reason, typedName, outcome.detail),
-          )
+          explain(command, outcome)
           return
         }
-        if (command.type === 'categoryCreate') setCreatedId(command.categoryId)
+        if (command.type === 'categoryCreate') setIsCreated(true)
+        setShown((current) => ({ ...current, ...fieldsOf(command) }))
       }
       onDone()
     } finally {
@@ -108,82 +191,109 @@ export function CategoryManagementPanel({
     }
   }
 
-  const submit = (): void => {
-    const commandId = (): string => crypto.randomUUID()
+  /** Lists a command for each field that the writer changed. A field that they left alone keeps what others gave it.
+   * @param categoryId - The category to edit.
+   * @param before - The values the form showed or sent before.
+   * @example const commands = editsSince(target.id, shown)
+   */
+  const editsSince = (
+    categoryId: string,
+    before: CategoryFields,
+  ): WorkspaceCommand[] => {
+    const identity = (): { commandId: string; categoryId: string } => ({
+      commandId: crypto.randomUUID(),
+      categoryId,
+    })
     const commands: WorkspaceCommand[] = []
-    if (mode.kind === 'create' && createdId === null) {
-      const categoryId = crypto.randomUUID()
-      commands.push({
-        type: 'categoryCreate',
-        commandId: commandId(),
-        categoryId,
-        name,
-        color: color as (typeof CATEGORY_COLORS)[number],
-        parentId,
-      })
-      if (notesOnly)
-        commands.push({
-          type: 'categorySetNotesOnly',
-          commandId: commandId(),
-          categoryId,
-          notesOnly,
-        })
-      void send(commands, name)
-      return
-    }
-    if (!target) return
-    if (!isDefault && (name !== target.name || unsettled.has('categoryRename')))
-      commands.push({
-        type: 'categoryRename',
-        commandId: commandId(),
-        categoryId: target.id,
-        name,
-      })
-    if (color !== target.color || unsettled.has('categoryRecolor'))
+    if (!isDefault && (name !== before.name || unsettled.has('categoryRename')))
+      commands.push({ type: 'categoryRename', ...identity(), name })
+    if (color !== before.color || unsettled.has('categoryRecolor'))
       commands.push({
         type: 'categoryRecolor',
-        commandId: commandId(),
-        categoryId: target.id,
-        color: color as (typeof CATEGORY_COLORS)[number],
+        ...identity(),
+        color: color as CategoryColor,
       })
     if (
       !isDefault &&
-      (parentId !== target.parentId || unsettled.has('categoryReparent'))
+      (chosenParentId !== before.parentId || unsettled.has('categoryReparent'))
     )
       commands.push({
         type: 'categoryReparent',
-        commandId: commandId(),
-        categoryId: target.id,
-        parentId,
+        ...identity(),
+        parentId: chosenParentId,
       })
-    if (notesOnly !== target.notesOnly || unsettled.has('categorySetNotesOnly'))
-      commands.push({
-        type: 'categorySetNotesOnly',
-        commandId: commandId(),
-        categoryId: target.id,
-        notesOnly,
-      })
+    if (notesOnly !== before.notesOnly || unsettled.has('categorySetNotesOnly'))
+      commands.push({ type: 'categorySetNotesOnly', ...identity(), notesOnly })
+    return commands
+  }
+
+  /** Makes the category, or finds out what became of a first try without an answer.
+   * @example await create()
+   */
+  const create = async (): Promise<void> => {
+    const command: CreateCommand = {
+      type: 'categoryCreate',
+      commandId: crypto.randomUUID(),
+      categoryId: newId,
+      name,
+      color: color as CategoryColor,
+      parentId: chosenParentId,
+      notesOnly,
+    }
+    if (!unanswered) return send([command])
+    setBusy(true)
+    setError(null)
+    // The same command again cannot make a second category.
+    const outcome = await onCommand(unanswered)
+    if (outcome.ok) {
+      const made = { ...shown, ...fieldsOf(unanswered) }
+      setUnanswered(null)
+      setIsCreated(true)
+      setShown(made)
+      return send(editsSince(newId, made))
+    }
+    // It was never made, so what the form shows now counts.
+    if (!UNANSWERED.has(outcome.reason)) return send([command])
+    explain(unanswered, outcome)
+    setBusy(false)
+  }
+
+  const submit = (): void => {
+    if (mode.kind === 'create' && !isCreated) {
+      void create()
+      return
+    }
+    if (!target) return
+    const commands = editsSince(target.id, shown)
     if (!commands.length) {
       onDone()
       return
     }
-    void send(commands, name)
+    void send(commands)
   }
 
   const remove = (): void => {
-    if (!target || !destinationId) return
-    void send(
-      [
-        {
-          type: 'categoryDelete',
-          commandId: crypto.randomUUID(),
-          categoryId: target.id,
-          destinationId,
-        },
-      ],
-      target.name,
-    )
+    if (!target || !destination) return
+    void send([
+      {
+        type: 'categoryDelete',
+        commandId: crypto.randomUUID(),
+        categoryId: target.id,
+        destinationId: destination.id,
+      },
+    ])
   }
+
+  // Deleted in another window, by an agent, or by a press here whose answer was lost.
+  if (mode.kind === 'edit' && !target)
+    return (
+      <div className="flex flex-col items-start gap-2 p-3 text-sm">
+        <p role="status">This category is not on this Mac any more.</p>
+        <Button type="button" size="sm" variant="outline" onClick={onDone}>
+          Close
+        </Button>
+      </div>
+    )
 
   return (
     <form
@@ -204,6 +314,7 @@ export function CategoryManagementPanel({
           <input
             id={`${formId}-name`}
             value={name}
+            maxLength={NAME_LIMIT}
             onChange={(event) => setName(event.target.value)}
             aria-invalid={error !== null}
             className="border-control-border h-8 rounded-md border bg-background px-2"
@@ -228,7 +339,7 @@ export function CategoryManagementPanel({
           <label htmlFor={`${formId}-parent`}>Inside</label>
           <select
             id={`${formId}-parent`}
-            value={parentId ?? ''}
+            value={chosenParentId ?? ''}
             onChange={(event) => setParentId(event.target.value || null)}
             className="border-control-border h-8 rounded-md border bg-background px-2"
           >
@@ -280,14 +391,14 @@ export function CategoryManagementPanel({
           </label>
           <select
             id={`${formId}-destination`}
-            value={destinationId ?? ''}
+            value={destination?.id ?? ''}
             onChange={(event) => setDestinationId(event.target.value || null)}
             className="border-control-border h-8 rounded-md border bg-background px-2"
           >
             <option value="">Choose a category</option>
             {destinations.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.name}
+                {paths.get(category.id)}
               </option>
             ))}
           </select>
@@ -295,7 +406,7 @@ export function CategoryManagementPanel({
             type="button"
             size="sm"
             variant="outline"
-            disabled={busy || !destinationId}
+            disabled={busy || !destination}
             onClick={remove}
           >
             Delete category

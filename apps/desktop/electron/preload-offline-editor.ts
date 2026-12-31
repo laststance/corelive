@@ -42,6 +42,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
         subscribeToMain('offline-editor-changed', listener),
       onFlush: (listener) => subscribeToMain('offline-editor-flush', listener),
       onShown: (listener) => subscribeToMain('offline-editor-shown', listener),
+      onFileOpened: (listener) =>
+        subscribeToMain('offline-editor-file-opened', listener),
       replyFlush: async (request, saved) =>
         typedInvoke('offline-editor-flush-result', request, saved),
     },
