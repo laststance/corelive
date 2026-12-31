@@ -125,7 +125,7 @@ export interface ReferenceEntry {
 }
 
 /** Entries that stand together on the screen. */
-interface ReferenceGroup {
+export interface ReferenceGroup {
   title: string
   text?: string
   entries: readonly ReferenceEntry[]

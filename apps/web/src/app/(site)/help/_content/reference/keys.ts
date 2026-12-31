@@ -1,3 +1,5 @@
+import type { ReferenceGroup } from '../types'
+
 import { MENUS } from './menus'
 
 /** One key, and what it does. */
@@ -28,6 +30,12 @@ export const OWN_KEYS = {
   newTask: '⌘N',
   chrome: '⌥⇧K',
 } as const
+
+/** The keys in one menu; the filter also finds them by the name of the item. */
+const keysOfMenu = ({ entries }: ReferenceGroup): KeyEntry[] =>
+  entries.flatMap(({ name, keys, text }) =>
+    keys ? [{ keys: [keys], text, words: name }] : [],
+  )
 
 /** All keys of CoreLive. The keys of the menus come from the page of the menus. */
 export const KEY_GROUPS: readonly KeyGroup[] = [
@@ -90,10 +98,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       ...MENUS.groups
         // The keys for text are the same in every app and stand below.
         .filter(({ title }) => title !== 'Edit')
-        .flatMap(({ entries }) => entries)
-        .flatMap(({ name, keys, text }) =>
-          keys ? [{ keys: [keys], text, words: name }] : [],
-        ),
+        .flatMap(keysOfMenu),
     ],
   },
   {
@@ -101,10 +106,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     isFromMenus: true,
     entries: MENUS.groups
       .filter(({ title }) => title === 'Edit')
-      .flatMap(({ entries }) => entries)
-      .flatMap(({ name, keys, text }) =>
-        keys ? [{ keys: [keys], text, words: name }] : [],
-      ),
+      .flatMap(keysOfMenu),
   },
   {
     title: 'In Chrome',
