@@ -1,3 +1,5 @@
+import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
+
 import type { TextEditRange } from './rowIdentity'
 
 /** One change of the text of a note: what stood at a place before, and what stands there now. */
@@ -7,27 +9,8 @@ export interface TextChange {
   inserted: string
 }
 
-/** What Command+Z takes back as one step, oldest first in a list. A finished or an opened line is one too, in the store. */
-export interface HistoryStep {
-  noteId: string
-  /** Null when a later change has made the place unknown; only a step that does not need it stays then. */
-  change: TextChange | null
-}
-
-/** Letters that somebody typed or deleted, or a pasted text. */
-export interface TextStep extends HistoryStep {
-  kind: 'text'
-  change: TextChange
-  /** What the next letter has to be to belong to this step. */
-  run: 'insert' | 'delete' | null
-  /** The version of the note that this step began. */
-  version: number
-  /** The finished lines that it changed: the text that each one had before, by its completion. */
-  lines: Map<string, string>
-}
-
-/** More steps than anyone takes back one by one. */
-export const MOST_STEPS = 500
+/** What the next letter has to be to go on with a change: one more, one less, or neither. */
+export type ChangeRun = 'insert' | 'delete' | null
 
 /** Finds the one change between two texts. The place of the edit decides where letters repeat, as in "aaa".
  * @returns The change, or null for equal texts.
@@ -56,6 +39,44 @@ export function findChange(
   }
 }
 
+/** Finds the change between two states of a note by its rows, so that of two equal lines the right one is meant.
+ * @returns The change, or null for equal texts.
+ * @example findRowsChange([{ id: 'a', text: 'Tea' }], []) // => { start: 0, removed: 'Tea', inserted: '' }
+ */
+export function findRowsChange(
+  before: readonly DraftRow[],
+  after: readonly DraftRow[],
+): TextChange | null {
+  const isSame = (one?: DraftRow, two?: DraftRow): boolean =>
+    one !== undefined && one.id === two?.id && one.text === two.text
+  let top = 0
+  while (isSame(before[top], after[top])) top++
+  let below = 0
+  while (
+    below < before.length - top &&
+    below < after.length - top &&
+    isSame(before.at(-1 - below), after.at(-1 - below))
+  )
+    below++
+  // The line break belongs to the rows above it, or to the ones below when there are none above.
+  const textOf = (rows: readonly DraftRow[]): string =>
+    rows
+      .slice(top, rows.length - below)
+      .map(({ text }, index) =>
+        below > 0 ? `${text}\n` : top > 0 || index > 0 ? `\n${text}` : text,
+      )
+      .join('')
+  const change = findChange(textOf(before), textOf(after))
+  if (!change) return null
+  const above = before
+    .slice(0, top)
+    .reduce((sum, { text }) => sum + text.length + 1, 0)
+  return {
+    ...change,
+    start: change.start + (below === 0 && top > 0 ? above - 1 : above),
+  }
+}
+
 /** Turns a change around, for Command+Z.
  * @example reverseChange({ start: 3, removed: '', inserted: 's' }) // => { start: 3, removed: 's', inserted: '' }
  */
@@ -74,28 +95,57 @@ export function applyChange(
   { start, removed, inserted }: TextChange,
 ): string | null {
   const end = start + removed.length
-  return text.slice(start, end) === removed
+  return start <= text.length && text.slice(start, end) === removed
     ? text.slice(0, start) + inserted + text.slice(end)
     : null
 }
 
-/**
- * Lets a letter join the step before it, so that Command+Z takes back words and not single letters.
- *
- * Letters in one go, letters deleted in one go, and the parts of a Japanese word are one step. A line break and a
- * pasted text begin a new one. {@link DurableEditorStore.edit} asks for each change.
- * @param last - The newest step, or undefined.
- * @returns Whether the step has the change now; it is changed in place.
- * @example joinStep(step, { start: 4, removed: '', inserted: 's' }, false) // => true
+/** Puts two changes that touch each other together.
+ * @param second - Made in the text that the first one left.
+ * @returns One change for both, or null when they are apart.
+ * @example composeChanges({ start: 0, removed: '', inserted: 'Te' }, { start: 2, removed: '', inserted: 'a' })
  */
-export function joinStep(
-  last: TextStep,
-  { start, removed, inserted }: TextChange,
+export function composeChanges(
+  first: TextChange,
+  second: TextChange,
+): TextChange | null {
+  const firstEnd = first.start + first.inserted.length
+  const secondEnd = second.start + second.removed.length
+  if (second.start > firstEnd || secondEnd < first.start) return null
+  const above = second.removed.slice(0, Math.max(0, first.start - second.start))
+  const below =
+    secondEnd > firstEnd ? second.removed.slice(firstEnd - second.start) : ''
+  const head = first.inserted.slice(0, Math.max(0, second.start - first.start))
+  const tail =
+    secondEnd < firstEnd ? first.inserted.slice(secondEnd - first.start) : ''
+  const start = Math.min(first.start, second.start)
+  const change = findChange(
+    above + first.removed + below,
+    head + second.inserted + tail,
+  )
+  return change
+    ? { ...change, start: start + change.start }
+    : { start, removed: '', inserted: '' }
+}
+
+/**
+ * Lets a letter join the change before it, so that Command+Z takes back words and not single letters.
+ *
+ * Letters in one go, letters deleted in one go, and the parts of a Japanese word belong together. A line break and a
+ * pasted text do not. {@link NoteHistory.type} asks for each change.
+ * @param run - What the next letter has to be, from {@link runOf}.
+ * @returns Both as one change, or null when the letter begins a step of its own.
+ * @example joinChange(change, 'insert', { start: 4, removed: '', inserted: 's' }, false)
+ */
+export function joinChange(
+  change: TextChange,
+  run: ChangeRun,
+  next: TextChange,
   isComposing: boolean,
-): boolean {
-  const { change } = last
+): TextChange | null {
+  const { start, removed, inserted } = next
   const at = start - change.start
-  if (last.run === 'insert' && at >= 0 && !inserted.includes('\n')) {
+  if (run === 'insert' && at >= 0 && !inserted.includes('\n')) {
     const isNextLetter =
       at === change.inserted.length &&
       removed === '' &&
@@ -103,22 +153,21 @@ export function joinStep(
     // An input method also writes over the letters that it has written before.
     const isWordInTheMaking =
       isComposing && at + removed.length <= change.inserted.length
-    if (!isNextLetter && !isWordInTheMaking) return false
-    change.inserted =
-      change.inserted.slice(0, at) +
-      inserted +
-      change.inserted.slice(at + removed.length)
-    return true
+    if (!isNextLetter && !isWordInTheMaking) return null
+    return {
+      ...change,
+      inserted:
+        change.inserted.slice(0, at) +
+        inserted +
+        change.inserted.slice(at + removed.length),
+    }
   }
-  if (last.run !== 'delete' || inserted !== '') return false
-  if (start + removed.length === change.start) {
-    change.removed = removed + change.removed
-    change.start = start
-    return true
-  }
-  if (start !== change.start) return false
-  change.removed += removed
-  return true
+  if (run !== 'delete' || inserted !== '') return null
+  if (start + removed.length === change.start)
+    return { ...change, start, removed: removed + change.removed }
+  return start === change.start
+    ? { ...change, removed: change.removed + removed }
+    : null
 }
 
 /** Says what the next letter has to be to join a new step.
@@ -127,55 +176,7 @@ export function joinStep(
 export function runOf(
   { inserted }: TextChange,
   isComposing: boolean,
-): TextStep['run'] {
+): ChangeRun {
   if (inserted === '') return 'delete'
   return isComposing || [...inserted].length === 1 ? 'insert' : null
-}
-
-/**
- * Moves the places of steps after the text changed without a step of its own, such as a line from an agent.
- *
- * It goes from the newest step to the oldest, because each one stands in the text that the next one left. From a
- * step whose own letters were changed, no older text can be found any more.
- * @param steps - The steps of one side, the newest last. They are changed in place.
- * @param isUndone - The steps are taken back now, so their old text stands in the note.
- * @returns The change as it stands before all these steps, or null when that cannot be said.
- * @example followChange(past, 'note', { start: 0, removed: '', inserted: 'New\n' }, false)
- */
-export function followChange(
-  steps: HistoryStep[],
-  noteId: string,
-  { start: at, removed, inserted }: TextChange,
-  isUndone: boolean,
-): TextChange | null {
-  let start = at
-  for (let index = steps.length - 1; index >= 0; index--) {
-    const step = steps[index]!
-    if (step.noteId !== noteId) continue
-    const { change } = step
-    if (!change) {
-      forgetPlaces(steps.slice(0, index), noteId)
-      return null
-    }
-    const here = isUndone ? change.removed : change.inserted
-    const other = isUndone ? change.inserted : change.removed
-    if (start >= change.start + here.length) start += other.length - here.length
-    else if (start + removed.length <= change.start)
-      step.change = {
-        ...change,
-        start: change.start + inserted.length - removed.length,
-      }
-    else {
-      forgetPlaces(steps.slice(0, index + 1), noteId)
-      return null
-    }
-  }
-  return { start, removed, inserted }
-}
-
-/** Marks steps whose place in the text is not known any more, for {@link followChange}.
- * @example forgetPlaces(steps.slice(0, 3), 'note')
- */
-function forgetPlaces(steps: HistoryStep[], noteId: string): void {
-  for (const step of steps) if (step.noteId === noteId) step.change = null
 }

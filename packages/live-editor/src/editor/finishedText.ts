@@ -1,5 +1,6 @@
 import {
   markPlainLineCompleted,
+  normalizeCompletedTitle,
   parseCheckboxLine,
   setCheckboxStateAtLine,
 } from './liveEditorUtils'
@@ -17,17 +18,24 @@ export function checkedText(raw: string): string {
  * Finishing a line takes the spaces around its words away. They are only in the raw text, so they come back from
  * there, except where the writer has typed new ones. Asking again with the result changes nothing.
  * @param raw - What was written when the line was finished.
+ * @param title - The name of its record, which tells a box from words that only look like one.
  * @example openedText('- [x] Pay the rent', '  Pay teh rent') // => '  Pay the rent'
  * @example openedText('- [x] Pay the rent', '- [ ] Pay teh rent') // => '- [ ] Pay the rent'
  */
-export function openedText(row: string, raw: string): string {
-  if (row === checkedText(raw)) return raw
+export function openedText(
+  row: string,
+  raw: string,
+  title: string | null = null,
+): string {
+  const isWithoutBox = isPlain(raw, title)
+  // A box that is only words has no mark to compare.
+  const isAsWritten = isWithoutBox === !parseCheckboxLine(raw, 0)
+  if (isAsWritten && row === checkedText(raw)) return raw
   const markStart = row.indexOf('- [x] ')
   const indent = row.slice(0, markStart)
   const written = outerSpaces(row.slice(markStart + '- [x] '.length))
   const checkbox = parseCheckboxLine(raw, 0)
-  // The words of a plain line can look like a checkbox themselves, after a correction.
-  if (!checkbox || written.words === raw.trim()) {
+  if (!checkbox || isWithoutBox || written.words === raw.trim()) {
     const old = outerSpaces(raw)
     return (
       (indent + written.before || old.before) +
@@ -46,13 +54,40 @@ export function openedText(row: string, raw: string): string {
  * Spaces that the writer typed around them stay in the note alone, so that deleting them there is enough.
  * @param row - The finished row of the note.
  * @param raw - What was written when the line was finished.
+ * @param title - The name of its record until now.
  * @example correctedText('- [x]  Pay the rent', 'Pay teh rent') // => 'Pay the rent'
  */
-export function correctedText(row: string, raw: string): string {
+export function correctedText(
+  row: string,
+  raw: string,
+  title: string | null = null,
+): string {
   const words = parseCheckboxLine(row, 0)?.title
-  const indent = parseCheckboxLine(raw, 0)?.leadingWhitespace ?? ''
-  return words === undefined ? raw : openedText(`${indent}- [x] ${words}`, raw)
+  const box = isPlain(raw, title) ? null : parseCheckboxLine(raw, 0)
+  const indent = box?.leadingWhitespace ?? ''
+  return words === undefined
+    ? raw
+    : openedText(`${indent}- [x] ${words}`, raw, title)
 }
+
+/** Tells whether a finished row still has the words that its record was made of or corrected to.
+ * @param title - The name of the record.
+ * @example hasWordsOf('- [x] Pay the rent', 'Pay teh rent', 'Pay teh rent') // => false
+ */
+export function hasWordsOf(
+  row: string,
+  raw: string,
+  title: string | null = null,
+): boolean {
+  const box = isPlain(raw, title) ? null : parseCheckboxLine(raw, 0)
+  return parseCheckboxLine(row, 0)?.title === (box?.title ?? raw.trim())
+}
+
+/** Tells whether a line was written without a box. A correction can make its words look like one.
+ * @example isPlain('- [ ] Milk', '- [ ] Milk') // => true
+ */
+const isPlain = (raw: string, title: string | null): boolean =>
+  !parseCheckboxLine(raw, 0) || normalizeCompletedTitle(raw.trim()) === title
 
 /** Splits a text from the spaces around it.
  * @example outerSpaces('  Tea ') // => { before: '  ', words: 'Tea', after: ' ' }

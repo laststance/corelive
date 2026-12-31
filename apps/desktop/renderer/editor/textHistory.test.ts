@@ -1,37 +1,31 @@
 import { expect, test } from 'vitest'
 
+import { NoteHistory, type LineStep, type Step } from './noteHistory'
 import {
   applyChange,
+  composeChanges,
   findChange,
-  followChange,
-  joinStep,
+  findRowsChange,
   reverseChange,
   runOf,
-  type HistoryStep,
-  type TextStep,
 } from './textHistory'
 
-/** Types a list of texts one after the other and gives the steps of it. */
-function write(texts: string[], isComposing = false): TextStep[] {
-  const steps: TextStep[] = []
+/** Types a list of texts one after the other. */
+function write(texts: string[], isComposing = false): NoteHistory {
+  const history = new NoteHistory()
   for (const [index, text] of texts.slice(1).entries()) {
     const change = findChange(texts[index]!, text)!
-    const last = steps.at(-1)
-    if (last && joinStep(last, change, isComposing)) continue
-    steps.push({
-      kind: 'text',
-      noteId: 'note',
-      change,
-      run: runOf(change, isComposing),
-      version: index,
-      lines: new Map(),
+    history.type(change, [], runOf(change, isComposing), {
+      order: index + 1,
+      joinsAfter: 0,
+      isComposing,
     })
   }
-  return steps
+  return history
 }
 
 /** Takes all steps back, the newest first, and gives each text on the way. */
-function takeBack(text: string, steps: HistoryStep[]): (string | null)[] {
+function takeBack(text: string, steps: readonly Step[]): (string | null)[] {
   let now: string | null = text
   return [...steps].reverse().map(({ change }) => {
     now =
@@ -39,6 +33,14 @@ function takeBack(text: string, steps: HistoryStep[]): (string | null)[] {
     return now
   })
 }
+
+/** The step of a finished line. */
+const finish = (inserted: string, removed = ''): LineStep => ({
+  kind: 'finish',
+  change: { start: 0, removed, inserted },
+  order: 1,
+  line: { id: 'tea', title: 'Tea', completedAt: 0, noteId: 'note' },
+})
 
 // Value: protects=writing that somebody wants back; fails_when=a step takes back less or more than one go of typing; no_claim=the keys.
 test.each<[what: string, texts: string[], back: string[]]>([
@@ -52,13 +54,13 @@ test.each<[what: string, texts: string[], back: string[]]>([
   ['a pasted text and a letter', ['', 'Tea and', 'Tea and!'], ['Tea and', '']],
 ])('%s', (_what, texts, back) => {
   // Act / Assert
-  expect(takeBack(texts.at(-1)!, write(texts))).toEqual(back)
+  expect(takeBack(texts.at(-1)!, write(texts).past)).toEqual(back)
 })
 
 test('the parts of a Japanese word are one step', () => {
   // Act / Assert
   expect(
-    takeBack('買う', write(['', 'k', 'か', 'かう', '買う'], true)),
+    takeBack('買う', write(['', 'k', 'か', 'かう', '買う'], true).past),
   ).toEqual([''])
 })
 
@@ -71,6 +73,45 @@ test('the place of the edit decides which of two equal letters was typed', () =>
   })
 })
 
+// Value: protects=the place of every older step; fails_when=of two equal lines the wrong one counts as gone; no_claim=who took it away.
+test.each<[what: string, before: string, after: string, change: object]>([
+  ['the first of two equal lines', 'aA bA cB', 'bA cB', [0, 'A\n', '']],
+  ['the second of two equal lines', 'aA bA cB', 'aA cB', [2, 'A\n', '']],
+  ['the last line', 'aA bB', 'aA', [1, '\nB', '']],
+  ['the only line', 'aA', 'b', [0, 'A', '']],
+  ['a line that got a mark', 'aA bB', 'a-A bB', [0, '', '-']],
+  ['a line above', 'aA', 'bB aA', [0, '', 'B\n']],
+  ['a line below', 'aA', 'aA bB', [1, '', '\nB']],
+])('%s is found by its row', (_what, before, after, expected) => {
+  // Arrange: each word is a row, its first letter the id.
+  const rows = (text: string): { id: string; text: string }[] =>
+    text.split(' ').map((word) => ({ id: word[0]!, text: word.slice(1) }))
+
+  // Act
+  const change = findRowsChange(rows(before), rows(after))!
+
+  // Assert
+  expect([change.start, change.removed, change.inserted]).toEqual(expected)
+})
+
+// Value: protects=two changes that are told as one; fails_when=both together give another text than one after the other; no_claim=changes that are apart, which stay two.
+test.each([
+  ['Tea', 'Teas', 'Teams'],
+  ['Tea', '- [x] Tea', ''],
+  ['One\nTea\nTwo', 'One\n- [x] Tea\nTwo', 'One\nTwo'],
+  ['- [x] Tea', '- [x] ', 'Tea'],
+  ['abc', 'c', 'abc'],
+])('%j, %j and %j are one change', (first, second, third) => {
+  // Act
+  const both = composeChanges(
+    findChange(first, second)!,
+    findChange(second, third)!,
+  )!
+
+  // Assert
+  expect(applyChange(first, both)).toBe(third)
+})
+
 // Value: protects=the words of an agent or of a finished line from an old step; fails_when=a step writes into another place after the text moved; no_claim=who changed it.
 test.each<
   [what: string, before: string, after: string, back: (string | null)[]]
@@ -78,11 +119,11 @@ test.each<
   ['above', 'One\nTwo', 'New\nOne\nTwo', ['New\nOne', 'New\n']],
   ['below', 'One\nTwo', 'One\nTwo\nNew', ['One\nNew', '\nNew']],
   ['between', 'One\nTwo', 'One new\nTwo', ['One new', ' new']],
-  ['inside the newest step', 'One\nTwo', 'One\nTxo', [null, null]],
-  ['inside the first step', 'One\nTwo', 'Oxe\nTwo', ['Oxe', null]],
+  ['inside the newest step', 'One\nTwo', 'One\nTxo', []],
+  ['inside the first step', 'One\nTwo', 'Oxe\nTwo', ['Oxe']],
 ])('a change from outside %s', (_what, before, after, back) => {
   // Arrange
-  const steps = write([
+  const history = write([
     '',
     'O',
     'On',
@@ -94,27 +135,49 @@ test.each<
   ])
 
   // Act
-  followChange(steps, 'note', findChange(before, after)!, false)
+  history.follow(findChange(before, after)!)
 
-  // Assert
-  expect(takeBack(after, steps)).toEqual(back)
+  // Assert: typing whose place is gone is no step any more.
+  expect(takeBack(after, history.past)).toEqual(back)
 })
 
-test('steps that were taken back follow too, and those of another note do not', () => {
-  // Arrange: "Two" was taken back, so the note has "One".
-  const undone: HistoryStep[] = [
-    { noteId: 'note', change: { start: 3, removed: '', inserted: '\nTwo' } },
-  ]
-  const other: HistoryStep[] = [
-    { noteId: 'other', change: { start: 3, removed: '', inserted: 'x' } },
-  ]
-  const change = { start: 0, removed: '', inserted: 'New\n' }
+test('steps that were taken back follow a line above them too', () => {
+  // Arrange: "Two" and "One" were taken back, so the note is empty.
+  const history = write(['', 'One', 'One\nTwo'])
+  history.future.push(...history.past.splice(0).reverse())
 
   // Act
-  followChange(undone, 'note', change, true)
-  followChange(other, 'note', change, false)
+  history.follow({ start: 0, removed: '', inserted: 'New\n' })
 
   // Assert
-  expect(applyChange('New\nOne', undone[0]!.change!)).toBe('New\nOne\nTwo')
-  expect(other[0]!.change).toEqual({ start: 3, removed: '', inserted: 'x' })
+  const one = applyChange('New\n', history.future[1]!.change!)!
+  expect(one).toBe('New\nOne')
+  expect(applyChange(one, history.future[0]!.change!)).toBe('New\nOne\nTwo')
+})
+
+// Value: protects=what was deleted before a line cleared itself away; fails_when=the clearing cuts off everything older; no_claim=when main clears it.
+test('a finished line that clears away later belongs to its finish', () => {
+  // Arrange: a deleted paragraph, and "Tea" finished after it.
+  const history = write(['Old\nTea\nMilk', 'Tea\nMilk'])
+  history.add(finish('- [x] '))
+
+  // Act
+  history.follow({ start: 0, removed: '- [x] Tea\n', inserted: '' })
+
+  // Assert
+  expect(takeBack('Milk', history.past)).toEqual([
+    'Tea\nMilk',
+    'Old\nTea\nMilk',
+  ])
+})
+
+test('no side keeps more than 500 steps, whatever they are', () => {
+  // Arrange
+  const history = new NoteHistory()
+
+  // Act
+  for (let count = 0; count < 600; count++) history.add(finish('- [x] '))
+
+  // Assert
+  expect(history.past).toHaveLength(500)
 })

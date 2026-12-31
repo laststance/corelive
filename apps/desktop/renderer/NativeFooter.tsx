@@ -21,10 +21,10 @@ import {
 import type {
   DurableEditorSnapshot,
   DurableEditorStore,
-  UndoneLine,
 } from './editor/DurableEditorStore'
 import { canFinishAt } from './editor/editorInput'
 import { finishKeys } from './editor/isApplePlatform'
+import type { UndoneLine } from './editor/noteHistory'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 
 export type ActionFeedback = {

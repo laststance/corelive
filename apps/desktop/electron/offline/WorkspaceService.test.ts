@@ -2887,6 +2887,34 @@ describe('a finished line with corrected words', () => {
     expect(opened.drafts[category1]!.rows[0]!.text).toBe('  Pay the rents  ')
   })
 
+  // Value: protects=what was written at first; fails_when=a plain line whose words looked like a box for a while opens with a box; no_claim=a line that CoreLive Dashboard renamed meanwhile.
+  test('opens without a box when its words only looked like one for a while', async () => {
+    // Arrange
+    const fixture = await finishedLine()
+    let { state } = fixture
+    for (const text of ['- [x] - [ ] Pay the rent', '- [x] Pay the rent']) {
+      await saveRows(fixture.service, state, ([finished, later]) => [
+        { ...finished!, id: randomUUID(), text },
+        later!,
+      ])
+      state = await fixture.service.execute({
+        type: 'correctWords',
+        commandId: randomUUID(),
+        completionId: completionA,
+      })
+    }
+
+    // Act
+    const opened = await fixture.service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(opened.drafts[category1]!.rows[0]!.text).toBe('Pay the rent')
+  })
+
   test('opens without a space that was typed before its words and deleted again', async () => {
     // Arrange
     const fixture = await finishedLine()
@@ -2973,6 +3001,12 @@ describe('a finished line with corrected words', () => {
       choice: 'server',
       expectedRemoteRevision: 3,
       expectedLocalRevision: 1,
+    })
+    // LiveEditor still means to send the words that it had.
+    await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
     })
     await service.correctLeftLines()
 

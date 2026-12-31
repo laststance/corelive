@@ -35,6 +35,7 @@ import { toLocalDayKey } from '@corelive/live-editor/day'
 import {
   checkedText,
   correctedText,
+  hasWordsOf,
   openedText,
 } from '@corelive/live-editor/finished-text'
 import { readLineMark } from '@corelive/live-editor/line-marks'
@@ -495,7 +496,7 @@ export class WorkspaceService {
           stored?.retiredCompletions[completionId] ??
           stored?.completions[completionId]
         if (!record?.rawText || record.cancelled) continue
-        if (hasWordsOf(text, record.rawText)) continue
+        if (hasWordsOf(text, record.rawText, record.title ?? null)) continue
         await this.execute({
           type: 'correctWords',
           commandId: this.nextId(),
@@ -1782,13 +1783,10 @@ export class WorkspaceService {
     this.requireValidRows(state, command)
 
     const previous = new Map(draft.rows.map((row) => [row.id, row]))
-    // Where finished lines are cleared, new words in one are a new line, which can be finished too.
     // In a category for notes, "- [x] " is only text, and nothing of a note may leave the Mac.
-    const kept =
-      state.preferences.settings.liveEditorClearOnComplete ||
-      isForNotes(state, command.categoryId)
-        ? new Map<string, string>()
-        : keptRecords(state, draft.rows, command.rows)
+    const kept = isForNotes(state, command.categoryId)
+      ? new Map<string, string>()
+      : keptRecords(state, draft.rows, command.rows)
     this.followReplacedRows(state, draft, command)
 
     draft.rows = command.rows.map((row) => {
@@ -2059,7 +2057,7 @@ export class WorkspaceService {
     if (row?.completionId === completion.id) {
       // Somebody has deleted the words but not the check mark, so the record is the last place that has them.
       row.text = parseCheckboxLine(row.text, 0)?.title
-        ? openedText(row.text, completion.rawText)
+        ? openedText(row.text, completion.rawText, completion.title)
         : completion.rawText
       completion.lineId = row.id
       delete row.completionId
@@ -2513,9 +2511,13 @@ export class WorkspaceService {
       throw new WorkspaceCommandError('record-unavailable')
     this.requireNoConflict(state, completion)
     // It was only away for a while, and CoreLive Dashboard can have given its record another name.
-    if (hasWordsOf(row.text, completion.rawText)) return
+    if (hasWordsOf(row.text, completion.rawText, completion.title)) return
     const title = normalizeCompletedTitle(words.title)
-    completion.rawText = correctedText(row.text, completion.rawText)
+    completion.rawText = correctedText(
+      row.text,
+      completion.rawText,
+      completion.title,
+    )
     // It waited to be cleared before the writer chose to keep finished lines, and now it has new words.
     completion.clearAfter = null
     if (title === completion.title) return
@@ -2574,7 +2576,12 @@ export class WorkspaceService {
       const row = Object.values(state.drafts)
         .flatMap(({ rows }) => rows)
         .find(({ completionId }) => completionId === completion.id)
-      if (row) completion.rawText = correctedText(row.text, completion.rawText)
+      if (row)
+        completion.rawText = correctedText(
+          row.text,
+          completion.rawText,
+          completion.title,
+        )
     }
 
     if (command.choice === 'server' || remote.cancelled) {
@@ -2866,6 +2873,7 @@ function keptRecords(
   before: OfflineDraft['rows'],
   after: OfflineDraft['rows'],
 ): Map<string, string> {
+  const isClearing = state.preferences.settings.liveEditorClearOnComplete
   const named = after.filter(({ completionId }) => completionId)
   const records = new Map<string, string>()
   if (named.length === 0) return records
@@ -2882,6 +2890,16 @@ function keptRecords(
   for (const { id, text, completionId } of named) {
     if (!completionId || taken.has(completionId)) continue
     if (!readLineMark(text)?.isFinished) continue
+    // Where finished lines are cleared, new words in one are a new line, which can be finished too.
+    if (isClearing) {
+      const waiting = state.completions[completionId]
+      if (
+        !waiting ||
+        waiting.cleared ||
+        !hasWordsOf(text, waiting.rawText, waiting.title)
+      )
+        continue
+    }
     if (!gone.has(completionId)) {
       const record =
         state.completions[completionId] ??
@@ -2893,17 +2911,6 @@ function keptRecords(
     taken.add(completionId)
   }
   return records
-}
-
-/** Tells whether a finished row still has the words that its record was made of or corrected to.
- * @example hasWordsOf('- [x] Pay the rent', 'Pay teh rent') // => false
- */
-function hasWordsOf(row: string, raw: string | undefined): boolean {
-  return (
-    raw !== undefined &&
-    parseCheckboxLine(row, 0)?.title ===
-      (parseCheckboxLine(raw, 0)?.title ?? raw.trim())
-  )
 }
 
 /** Hashes command bytes and preserved migration inputs without storing credentials.

@@ -23,9 +23,9 @@ import { getDraftInputLimit } from './editor/draftInputLimit'
 import type {
   DurableEditorStore,
   DurableEditorSnapshot,
-  UndoneLine,
 } from './editor/DurableEditorStore'
 import { useEditorInput } from './editor/editorInput'
+import type { UndoneLine } from './editor/noteHistory'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
@@ -529,10 +529,13 @@ function PreparedEditor({
   /** Takes the last step of the note back, for Command+Z and Edit ▸ Undo. */
   const takeStepBack = (): void =>
     void store.inTurn(async () => {
-      const step = store.lastStep()
-      if (!step) return answerKey('There is nothing left to undo.')
-      if (step.kind === 'finish') return undo(step.line)
-      if (await store.takeBack(step)) setFeedback(null)
+      for (let step = store.lastStep(); step; step = store.lastStep()) {
+        if (step.kind === 'finish') return undo(step.line)
+        if (await store.takeBack(step)) return setFeedback(null)
+        // Typing whose place is gone is left out. A refusal of main says why by itself.
+        if (step.kind !== 'text') return
+      }
+      answerKey('There is nothing left to undo.')
     })
   /** Does it again, for Shift+Command+Z and Edit ▸ Redo. */
   const takeStepAgain = (): void =>
@@ -599,11 +602,16 @@ function PreparedEditor({
     const hasWords = rowAt(pressedText, rowStart).row.trim() !== '- [x]'
     const id = hasWords ? store.completionAt(rowStart) : null
     if (id) {
-      const line = await store.finishedLineAt(rowStart)
-      // Without its time the line opens all the same, but nothing can finish it again as it was.
-      const isOpen = line
-        ? await undo(line, true)
-        : await undo({ id, title: null, completedAt: Date.now() })
+      const found = store.finishedLineAt(rowStart)
+      let isOpen = false
+      // Command+Z right after the press waits for it.
+      await store.inTurn(async () => {
+        const line = await found
+        // Without its time the line opens all the same, but nothing can finish it again as it was.
+        isOpen = line
+          ? await undo(line, true)
+          : await undo({ id, title: null, completedAt: Date.now() })
+      })
       // Any other answer than "there is no record" stands below the note, and the line stays finished.
       if (isOpen || !store.isRecordGone()) return
       store.dismissRefusal()

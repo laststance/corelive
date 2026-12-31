@@ -24,11 +24,9 @@ import {
 } from 'react'
 
 import { lineClock } from './clock'
-import type {
-  DurableEditorStore,
-  UndoneLine,
-} from './editor/DurableEditorStore'
+import type { DurableEditorStore } from './editor/DurableEditorStore'
 import { finishKeys } from './editor/isApplePlatform'
+import type { UndoneLine } from './editor/noteHistory'
 import { FinishedLineRow } from './FinishedLineRow'
 import {
   ActionMessage,
