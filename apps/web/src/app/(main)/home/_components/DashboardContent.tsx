@@ -51,6 +51,10 @@ export const DashboardContent = function DashboardContent() {
               The words of your finished lines. To see one category or some
               weeks, use the lists beside the search field.
             </HelpTopic>
+            <HelpTopic question="What is Skill Tree?">
+              A page for the same finished lines, in groups that you name
+              yourself. One press sorts them by category.
+            </HelpTopic>
             <HelpTopic question="What is Year in review?">
               The sums of your year, in December and January. You can save them
               as an image.

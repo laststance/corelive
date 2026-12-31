@@ -314,6 +314,16 @@ Where 53 weeks have no room beside each other, they stand in bands below each ot
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
 
+### The Skill Tree
+
+A skill is one row: a circle, its name, and the number of its finished lines. The skills below another one hang on a branch from its circle. The groups fill the width in columns, one on a phone and three on a wide screen, so no skill is ever outside the screen.
+
+The circle has the color of the heatmap, because it counts the same lines: 0, 1–14, 15–29, 30–49, and 50 or more. The key below the tree says so. The steps have no names, and nothing happens when a skill reaches one.
+
+Skills start as a copy of the categories. The page says so in one sentence and invites a person to rename them to what they got better at.
+
+Every change says what it did, with Undo beside it, in the list where it was made, and on the page once that list is closed. The message takes the place of the sentence that stands there, so nothing moves. Adding all lines by category keeps its Undo after later changes. A skill counts the lines of the skills inside it too, like a category does in the sidebar. A line that leaves a skill goes back to the lines without one, and is never deleted.
+
 ### Charts
 
 Bars are neutral, so that only the days have warm color. The dot of a category keeps the color that a person chose for it.

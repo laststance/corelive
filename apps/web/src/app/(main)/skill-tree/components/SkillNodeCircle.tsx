@@ -1,6 +1,7 @@
 'use client'
 
 import { useDroppable } from '@dnd-kit/react'
+import { ChevronRight } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
 
@@ -15,65 +16,70 @@ import { getSkillWarmthColor } from '../lib/getSkillWarmthColor'
 import type { AssignedTask } from '../lib/listAssignedTasks'
 
 import { NodePopover } from './NodePopover'
+import type { MenuSkill } from './SkillMenu'
+import type { Notice } from './SkillNotice'
 
-/** A skill as the canvas draws it. */
 export interface CanvasNode {
   id: SkillNodeId
   name: SkillNodeName
-  /** Center, 0 to 1 across the canvas. */
+  /** Place in the stored tree, 0 to 1. The page lists skills in groups and does not read it. */
   x: NodeCoordinate
-  /** Center, 0 to 1 down the canvas. */
   y: NodeCoordinate
   taskCount: number
+  /** Lines of the skills below it; the row counts them too, like the sidebar does for categories. */
+  belowCount?: number
 }
 
 interface SkillNodeCircleProps {
   node: CanvasNode
-  /** Whether this skill's task list is showing. */
+  /** Whether the skill stands at the top of its group, which makes it larger. */
+  isTop?: boolean
+  /** Whether this skill's list is showing. */
   isOpen: boolean
   onOpenChange: (open: boolean) => void
-  /** Tasks for the list; only the open skill needs them. */
+  /** Lines for the list; only the open skill needs them. */
   assignedTasks: AssignedTask[]
   onUnassign: (todoId: TodoId) => void
   onRename: () => void
   onRemove: () => void
+  skills?: MenuSkill[]
+  onMove?: (tasks: AssignedTask[], nodeId: SkillNodeId) => void
+  onTakeOutMany?: (todoIds: TodoId[]) => void
+  onMoveSkill?: () => void
+  notice?: Notice | null
+  onAddLines?: () => void
 }
 
 /**
- * One skill: a circle that warms with its assigned tasks, its name, and its task list on click.
+ * One skill of the tree: a circle that gets a warmer color with every step, its name and its number.
  *
- * {@link ConstellationCanvas} places it in percent, so it never needs the window size. The 44px
- * button is also the drop target for a dragged task. The name sits on the page color because
- * connecting lines pass behind it.
- * @param node - The skill, its position and its task count.
- * @param isOpen - Whether the task list is showing.
- * @param onOpenChange - Opens or closes the task list.
- * @param assignedTasks - Tasks for the list.
- * @param onUnassign - Returns one task to the unassigned list.
- * @param onRename - Asks for another name.
- * @param onRemove - Removes the skill while it has no tasks.
+ * The whole row takes a dropped line and opens the list of the skill. {@link SkillTreeView} renders it
+ * into {@link SkillGroups}.
  * @example
- * <SkillNodeCircle node={node} isOpen={false} onOpenChange={setOpen} assignedTasks={[]} onUnassign={unassign} onRename={rename} onRemove={remove} />
+ * <SkillNodeCircle node={skill} isOpen={false} onOpenChange={setOpen} assignedTasks={[]} onUnassign={takeOut} onRename={rename} onRemove={remove} />
  */
 export function SkillNodeCircle({
   node,
+  isTop = false,
   isOpen,
   onOpenChange,
   assignedTasks,
   onUnassign,
   onRename,
   onRemove,
+  skills,
+  onMove,
+  onTakeOutMany,
+  onMoveSkill,
+  notice,
+  onAddLines,
 }: SkillNodeCircleProps) {
+  const count = node.taskCount + (node.belowCount ?? 0)
   // Todo ids share this registry, so both kinds carry a prefix.
   const { ref, isDropTarget } = useDroppable({ id: `node-${node.id}` })
 
   return (
-    <div
-      ref={ref}
-      data-node-id={node.id}
-      className="absolute size-11 -translate-x-1/2 -translate-y-1/2"
-      style={{ left: `${node.x * 100}%`, top: `${node.y * 100}%` }}
-    >
+    <div ref={ref} data-node-id={node.id} className="scroll-m-8">
       <NodePopover
         open={isOpen}
         onOpenChange={onOpenChange}
@@ -82,27 +88,60 @@ export function SkillNodeCircle({
         onUnassign={onUnassign}
         onRename={onRename}
         onRemove={onRemove}
+        skills={skills}
+        onMove={onMove}
+        onTakeOutMany={onTakeOutMany}
+        onMoveSkill={onMoveSkill}
+        notice={notice}
+        belowCount={node.belowCount}
+        onAddLines={onAddLines}
       >
         <button
           type="button"
-          aria-label={`${node.name}, ${describeAssignedCount(node.taskCount)}`}
-          className="group/node relative flex size-11 cursor-pointer items-center justify-center rounded-full outline-none"
+          aria-label={`${node.name}, ${describeAssignedCount(count)}`}
+          className={cn(
+            'pointer-coarse:min-h-11 flex min-h-10 w-full cursor-pointer items-start gap-3 rounded-md px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring motion-safe:transition-colors',
+            // The circle stays in the first line of a long name, where the branch meets it.
+            isTop ? 'pointer-coarse:py-1.5 py-1' : 'pointer-coarse:py-3 py-2.5',
+            isDropTarget
+              ? 'bg-accent text-accent-foreground ring-2 ring-primary'
+              : 'hover:bg-accent hover:text-accent-foreground data-[state=open]:bg-accent',
+          )}
         >
           <span
+            aria-hidden="true"
             className={cn(
-              'border-foreground/60 size-7 rounded-full border-2 group-focus-visible/node:outline-2 group-focus-visible/node:outline-offset-2 group-focus-visible/node:outline-ring motion-safe:transition-transform motion-safe:group-hover/node:scale-110 contrast-more:border-foreground',
-              isDropTarget &&
-                'ring-primary/30 border-primary ring-4 motion-safe:scale-125',
+              'border-foreground/60 shrink-0 rounded-full border-2 contrast-more:border-foreground',
+              isTop ? 'size-8' : 'mx-1 size-5',
             )}
-            style={{ backgroundColor: getSkillWarmthColor(node.taskCount) }}
+            style={{ backgroundColor: getSkillWarmthColor(count) }}
           />
-          {/* Five lines are the room above the next circle; the popover shows a longer name whole. */}
-          <span className="wrap-anywhere absolute left-1/2 top-9 line-clamp-5 w-max max-w-20 -translate-x-1/2 text-center text-xs leading-tight text-foreground">
-            {/* The background hugs each line, so a long name never covers its neighbor. */}
-            <span className="rounded-sm bg-background box-decoration-clone px-0.5">
-              {node.name}
-            </span>
+          <span
+            className={cn(
+              'wrap-anywhere min-w-0 flex-1',
+              isTop ? 'mt-1 text-base font-medium' : 'text-sm',
+            )}
+          >
+            {node.name}
           </span>
+          <span
+            aria-hidden="true"
+            className={cn(
+              'shrink-0 font-mono text-sm tabular-nums',
+              isTop && 'mt-1.5',
+              count === 0 && 'text-muted-foreground',
+            )}
+          >
+            {count.toLocaleString('en-US')}
+          </span>
+          {/* Shows that the row opens. */}
+          <ChevronRight
+            aria-hidden="true"
+            className={cn(
+              'size-4 shrink-0 text-muted-foreground',
+              isTop ? 'mt-2' : 'mt-0.5',
+            )}
+          />
         </button>
       </NodePopover>
     </div>

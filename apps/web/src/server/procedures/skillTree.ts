@@ -7,6 +7,7 @@ import {
   exists,
   gt,
   type SQL,
+  isNotNull,
   isNull,
   lt,
   notExists,
@@ -19,6 +20,7 @@ import { PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from '@/db/constants'
 import { isPgError } from '@/db/isPgError'
 import { requireRow } from '@/db/requireRow'
 import {
+  completedTable,
   nodeAssignmentTable,
   nodeEdgeTable,
   skillNodeTable,
@@ -43,11 +45,15 @@ import {
   NodeAssignmentSchema,
   RemoveSkillInputSchema,
   RenameSkillInputSchema,
+  RestoreSkillInputSchema,
   SkillTreeSchema,
   UnassignedPoolPageInputSchema,
   UnassignedPoolPageSchema,
   UnassignedPoolSchema,
+  type RemovedSkill,
 } from '../schemas/skillTree'
+
+import { assignSources, lockSources } from './skillTreeSources'
 
 const log = createModuleLogger('skillTree')
 
@@ -67,7 +73,8 @@ type RelationalQueryExecutor = Pick<typeof db, 'query'>
  *
  * The assignment filter surfaces orphaned rows (`todoId IS NULL`) as well as
  * assignments whose source todo is still completed — orphans are the frozen XP
- * receipts left behind when a user deletes a completed task.
+ * receipts left behind when a user deletes a completed task. A line from the Mac shows as long as the
+ * journal shows it.
  *
  * @param executor - {@link db} or a transaction handle.
  * @param treeCondition - `WHERE` predicate selecting the tree (by owner or by id).
@@ -75,11 +82,11 @@ type RelationalQueryExecutor = Pick<typeof db, 'query'>
  * @example
  * await findTreeWithRelations(db, eq(skillTreeTable.userId, 7))
  */
-function findTreeWithRelations(
+async function findTreeWithRelations(
   executor: RelationalQueryExecutor,
   treeCondition: SQL,
 ) {
-  return executor.query.skillTreeTable.findFirst({
+  const tree = await executor.query.skillTreeTable.findFirst({
     where: treeCondition,
     with: {
       nodes: {
@@ -88,7 +95,21 @@ function findTreeWithRelations(
           assignments: {
             where: (assignments) =>
               or(
-                isNull(assignments.todoId),
+                and(
+                  isNull(assignments.todoId),
+                  isNull(assignments.completedId),
+                ),
+                exists(
+                  db
+                    .select({ one: sql`1` })
+                    .from(completedTable)
+                    .where(
+                      and(
+                        eq(completedTable.id, assignments.completedId),
+                        eq(completedTable.archived, false),
+                      ),
+                    ),
+                ),
                 // Correlated on this assignment's todo, so Postgres probes the todo by primary key
                 // instead of first collecting every completed todo of every user.
                 exists(
@@ -104,6 +125,10 @@ function findTreeWithRelations(
                 ),
               ),
             orderBy: (assignments, { asc }) => [asc(assignments.id)],
+            with: {
+              todo: { columns: { completedAt: true, updatedAt: true } },
+              completed: { columns: { completedAt: true, createdAt: true } },
+            },
           },
         },
       },
@@ -112,6 +137,26 @@ function findTreeWithRelations(
       },
     },
   })
+  return (
+    tree && {
+      ...tree,
+      nodes: tree.nodes.map((node) => ({
+        ...node,
+        assignments: node.assignments.map(
+          ({ todo, completed, ...assignment }) => ({
+            ...assignment,
+            // The same moment that the journal shows.
+            completedAt:
+              completed?.completedAt ??
+              completed?.createdAt ??
+              todo?.completedAt ??
+              todo?.updatedAt ??
+              null,
+          }),
+        ),
+      })),
+    }
+  )
 }
 
 /** Reads a tree that this transaction has just written.
@@ -258,10 +303,10 @@ export const getMyTree = authMiddleware
     }
   })
 
-/** Shares the eligibility rules between the Dashboard and paged tool queries.
+/** Shares the eligibility rules between the Dashboard, paged tool queries and {@link sortByCategory}.
  * @example query.where(unassignedPoolFilter(userId))
  */
-function unassignedPoolFilter(userId: number) {
+export function unassignedPoolFilter(userId: number) {
   return and(
     eq(todoTable.userId, userId),
     eq(todoTable.completed, true),
@@ -352,6 +397,18 @@ export const getUnassignedPoolPage = authMiddleware
       })
     }
   })
+
+/**
+ * Matches assignments that can leave their skill, because their task or line still exists somewhere else.
+ * The others are the only trace of finished work, so nothing may delete them.
+ * @example tx.delete(nodeAssignmentTable).where(and(eq(nodeAssignmentTable.nodeId, 3), hasLiveSource()))
+ */
+export function hasLiveSource() {
+  return or(
+    isNotNull(nodeAssignmentTable.todoId),
+    isNotNull(nodeAssignmentTable.completedId),
+  )
+}
 
 /**
  * Assigns a completed Todo to a skill node. If the todo is already assigned
@@ -490,8 +547,8 @@ export const unassignTask = authMiddleware
 /**
  * Locks a person's tree until the transaction ends, and turns an old one into their own first.
  *
- * {@link getMyTree} calls it for a tree with the old fixed skills. {@link changeSkills} calls it
- * always: a page can still show an old tree from its cache, and a skill added there would go with
+ * {@link getMyTree} calls it for a tree with the old fixed skills. {@link changeSkills} and the
+ * procedures for finished lines call it always: a page can still show an old tree from its cache, and a skill added there would go with
  * the untouched ones at the next read.
  * @param tx - The transaction.
  * @param userId - The person's database ID.
@@ -500,7 +557,7 @@ export const unassignTask = authMiddleware
  * @throws `NOT_FOUND` for an account without a tree.
  * @example const tree = await lockTree(tx, context.user.id)
  */
-async function lockTree(
+export async function lockTree(
   tx: SkillTransaction,
   userId: number,
   changedSkillId?: number,
@@ -523,7 +580,9 @@ interface LockedTree {
   id: number
   skills: { id: number; name: string; x: number; y: number }[]
 }
-type SkillTransaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
+export type SkillTransaction = Parameters<
+  Parameters<typeof runTransaction>[0]
+>[0]
 
 /**
  * Changes the skills of the caller's tree in one transaction, one change per person at a time.
@@ -598,94 +657,309 @@ function refuseForeignSkill(tree: LockedTree, nodeId: number): void {
 }
 
 /**
+ * Puts a new skill into the first free place of a locked tree. {@link addSkill} and {@link restoreSkill}
+ * differ only in what they connect to it.
+ * @returns The id of the skill.
+ * @throws `CONFLICT` for a name that another skill has, and for a tree without room.
+ * @example const id = await insertSkill(tx, tree, 'Cooking')
+ */
+async function insertSkill(
+  tx: SkillTransaction,
+  tree: LockedTree,
+  name: string,
+): Promise<number> {
+  refuseTakenName(tree, name)
+  const place = findFreePlace(tree.skills)
+  if (!place)
+    throw new ORPCError('CONFLICT', {
+      message: `There's room for ${SKILL_LIMIT} skills. Remove one to add another.`,
+    })
+  const { id } = requireRow(
+    await tx
+      .insert(skillNodeTable)
+      .values({ skillTreeId: tree.id, name, ...place })
+      .returning({ id: skillNodeTable.id }),
+    'skillNode.insert',
+  )
+  return id
+}
+
+/** Refuses a parent that cannot hold a skill: one of another tree, or one that stands below another itself.
+ * Skills have one level below them, like categories.
+ * @throws `NOT_FOUND` or `CONFLICT`.
+ * @example await refuseParent(tx, tree, input.parentId)
+ */
+async function refuseParent(
+  tx: SkillTransaction,
+  tree: LockedTree,
+  parentId: number,
+): Promise<void> {
+  refuseForeignSkill(tree, parentId)
+  const [above] = await tx
+    .select({ id: nodeEdgeTable.id })
+    .from(nodeEdgeTable)
+    .where(eq(nodeEdgeTable.toNodeId, parentId))
+    .limit(1)
+  if (above)
+    throw new ORPCError('CONFLICT', {
+      message: 'A skill inside another one cannot hold skills itself.',
+    })
+}
+
+/**
  * Adds one skill in the first free place of the caller's tree.
  * @param input.name - Its name, not used by another skill of the tree.
+ * @param input.parentId - The skill it belongs to. A skill has one level below it, like a category.
  * @returns The whole tree.
  */
 export const addSkill = authMiddleware
   .input(AddSkillInputSchema)
   .output(SkillTreeSchema)
   .handler(async ({ input, context }) =>
-    changeSkills('addSkill', context.user.id, async (tx, tree) => {
-      refuseTakenName(tree, input.name)
-      const place = findFreePlace(tree.skills)
-      if (!place)
-        throw new ORPCError('CONFLICT', {
-          message: `There's room for ${SKILL_LIMIT} skills. Remove one to add another.`,
-        })
-      await tx
-        .insert(skillNodeTable)
-        .values({ skillTreeId: tree.id, name: input.name, ...place })
-    }),
+    changeSkills(
+      'addSkill',
+      context.user.id,
+      async (tx, tree) => {
+        if (input.parentId !== undefined)
+          await refuseParent(tx, tree, input.parentId)
+        const skillId = await insertSkill(tx, tree, input.name)
+        if (input.parentId !== undefined)
+          await tx.insert(nodeEdgeTable).values({
+            skillTreeId: tree.id,
+            fromNodeId: input.parentId,
+            toNodeId: skillId,
+          })
+      },
+      // An old tree is turned into the person's own first, and that keeps only skills it is told about.
+      input.parentId,
+    ),
   )
 
 /**
- * Renames one skill of the caller's tree; its tasks and its place stay.
- * @param input.nodeId - The skill.
- * @param input.name - Its new name.
+ * Brings a skill back that was just removed, with its place, the skills inside it, and what it held.
+ *
+ * The Undo of the Skill Tree page calls it. It is one transaction: a part of a group would look like the
+ * whole one. What got another place meanwhile stays there.
+ * @param input.name - The name; refused when another skill has it by now.
+ * @param input.parentId - The skill it stood in; it stands on its own when that one is gone too.
+ * @param input.insideIds - Skills that stood in it.
+ * @param input.completedIds - Finished lines that it held.
+ * @param input.todoIds - Old web tasks that it held.
  * @returns The whole tree.
+ */
+export const restoreSkill = authMiddleware
+  .input(RestoreSkillInputSchema)
+  .output(SkillTreeSchema)
+  .handler(async ({ input, context }) =>
+    changeSkills('restoreSkill', context.user.id, async (tx, tree) => {
+      const skillId = await insertSkill(tx, tree, input.name)
+      const edges = await tx
+        .select({
+          fromNodeId: nodeEdgeTable.fromNodeId,
+          toNodeId: nodeEdgeTable.toNodeId,
+        })
+        .from(nodeEdgeTable)
+        .where(eq(nodeEdgeTable.skillTreeId, tree.id))
+      const isKnown = (id: number): boolean =>
+        tree.skills.some((candidate) => candidate.id === id)
+      const standsAlone = (id: number): boolean =>
+        isKnown(id) && !edges.some(({ toNodeId }) => toNodeId === id)
+      const insideIds = input.insideIds.filter(
+        (id) =>
+          standsAlone(id) && !edges.some(({ fromNodeId }) => fromNodeId === id),
+      )
+      const newEdges = [
+        ...insideIds.map((id) => ({ fromNodeId: skillId, toNodeId: id })),
+        // One level below a skill: with skills inside, it cannot stand in another one.
+        ...(input.parentId !== null &&
+        insideIds.length === 0 &&
+        standsAlone(input.parentId)
+          ? [{ fromNodeId: input.parentId, toNodeId: skillId }]
+          : []),
+      ]
+      if (newEdges.length > 0)
+        await tx
+          .insert(nodeEdgeTable)
+          .values(newEdges.map((edge) => ({ ...edge, skillTreeId: tree.id })))
+
+      await assignSources(
+        tx,
+        skillId,
+        await lockSources(tx, context.user.id, input),
+      )
+    }),
+  )
+
+/** Finds the skill that another one stands in.
+ * @returns Its id, or null for a skill that stands on its own.
+ * @example await readParentId(tx, 4) // => 1
+ */
+async function readParentId(
+  tx: SkillTransaction,
+  nodeId: number,
+): Promise<number | null> {
+  const [edge] = await tx
+    .select({ parentId: nodeEdgeTable.fromNodeId })
+    .from(nodeEdgeTable)
+    .where(eq(nodeEdgeTable.toNodeId, nodeId))
+    .limit(1)
+  return edge?.parentId ?? null
+}
+
+/** Refuses the undo of a change that is not the last one any more, so it never takes back a newer one.
+ * @param isAsExpected - Whether the skill still is as the change left it.
+ * @throws `CONFLICT`.
+ * @example refuseLateUndo(skill.name === input.expected.name)
+ */
+function refuseLateUndo(isAsExpected: boolean): void {
+  if (!isAsExpected)
+    throw new ORPCError('CONFLICT', {
+      message: 'It was changed again since then, so it stays as it is.',
+    })
+}
+
+/**
+ * Renames one skill of the caller's tree, or moves it into another one. Its lines stay.
+ * @param input.nodeId - The skill.
+ * @param input.name - Its new name; without one, the name stays.
+ * @param input.parentId - The skill it stands in from now on, or null for none; without one, its place stays.
+ * @param input.expected - For an undo: the name or place that it takes back.
+ * @returns The whole tree.
+ * @throws `CONFLICT` for a name or a place that is not free, and for an undo that comes too late.
  */
 export const renameSkill = authMiddleware
   .input(RenameSkillInputSchema)
   .output(SkillTreeSchema)
-  .handler(async ({ input, context }) =>
+  .handler(async ({ input: { nodeId, name, parentId, expected }, context }) =>
     changeSkills(
       'renameSkill',
       context.user.id,
       async (tx, tree) => {
-        refuseForeignSkill(tree, input.nodeId)
-        refuseTakenName(tree, input.name, input.nodeId)
-        await tx
-          .update(skillNodeTable)
-          .set({ name: input.name })
-          .where(eq(skillNodeTable.id, input.nodeId))
+        refuseForeignSkill(tree, nodeId)
+        if (expected?.name !== undefined)
+          refuseLateUndo(
+            tree.skills.some(
+              (skill) => skill.id === nodeId && skill.name === expected.name,
+            ),
+          )
+        if (expected?.parentId !== undefined)
+          refuseLateUndo((await readParentId(tx, nodeId)) === expected.parentId)
+        if (name !== undefined) {
+          refuseTakenName(tree, name, nodeId)
+          await tx
+            .update(skillNodeTable)
+            .set({ name })
+            .where(eq(skillNodeTable.id, nodeId))
+        }
+        if (parentId === undefined) return
+        if (parentId !== null) {
+          const [inside] = await tx
+            .select({ id: nodeEdgeTable.id })
+            .from(nodeEdgeTable)
+            .where(eq(nodeEdgeTable.fromNodeId, nodeId))
+            .limit(1)
+          if (inside || parentId === nodeId)
+            throw new ORPCError('CONFLICT', {
+              message: 'A skill with skills inside cannot go into another one.',
+            })
+          await refuseParent(tx, tree, parentId)
+        }
+        await tx.delete(nodeEdgeTable).where(eq(nodeEdgeTable.toNodeId, nodeId))
+        if (parentId !== null)
+          await tx.insert(nodeEdgeTable).values({
+            skillTreeId: tree.id,
+            fromNodeId: parentId,
+            toNodeId: nodeId,
+          })
       },
-      input.nodeId,
+      nodeId,
     ),
   )
 
 /**
- * Removes one skill without tasks from the caller's tree. The others stay where they are.
+ * Removes one skill from the caller's tree. The others stay where they are.
+ *
+ * A skill that holds something is refused, unless the caller asks for its lines to go back to the ones
+ * without a skill. A task whose source is gone has no other place, so it always keeps its skill.
  * @param input.nodeId - The skill.
- * @returns The whole tree.
+ * @param input.takeOutLines - Whether its lines and tasks may leave it.
+ * @param input.onlyAsAdded - For the undo of adding it: refuses a skill that was changed since.
+ * @returns The whole tree, and in `removed` exactly what went away, for {@link restoreSkill}. The page can
+ *   be older than the skill.
  */
 export const removeSkill = authMiddleware
   .input(RemoveSkillInputSchema)
   .output(SkillTreeSchema)
-  .handler(async ({ input, context }) =>
-    changeSkills(
-      'removeSkill',
-      context.user.id,
-      async (tx, tree) => {
-        refuseForeignSkill(tree, input.nodeId)
-        // Waits for a task that is being assigned here, and makes the next one fail instead of vanish.
-        await tx
-          .select({ id: skillNodeTable.id })
-          .from(skillNodeTable)
-          .where(eq(skillNodeTable.id, input.nodeId))
-          .for('update')
-        const [task] = await tx
-          .select({ id: nodeAssignmentTable.id })
-          .from(nodeAssignmentTable)
-          .where(eq(nodeAssignmentTable.nodeId, input.nodeId))
-          .limit(1)
-        if (task)
-          throw new ORPCError('CONFLICT', {
-            message: 'Move its tasks to another skill first.',
-          })
-        // Lines first: their foreign keys do not cascade.
-        await tx
-          .delete(nodeEdgeTable)
-          .where(
-            or(
-              eq(nodeEdgeTable.fromNodeId, input.nodeId),
-              eq(nodeEdgeTable.toNodeId, input.nodeId),
-            ),
-          )
-        await tx
-          .delete(skillNodeTable)
-          .where(eq(skillNodeTable.id, input.nodeId))
-      },
-      input.nodeId,
-    ),
+  .handler(
+    async ({ input: { nodeId, takeOutLines, onlyAsAdded }, context }) => {
+      let removed: RemovedSkill | undefined
+      const changedTree = await changeSkills(
+        'removeSkill',
+        context.user.id,
+        async (tx, tree) => {
+          refuseForeignSkill(tree, nodeId)
+          // Waits for a task that is being assigned here, and makes the next one fail instead of vanish.
+          await tx
+            .select({ id: skillNodeTable.id })
+            .from(skillNodeTable)
+            .where(eq(skillNodeTable.id, nodeId))
+            .for('update')
+          const name = tree.skills.find(({ id }) => id === nodeId)?.name ?? ''
+          const parentId = await readParentId(tx, nodeId)
+          const inside = await tx
+            .select({ id: nodeEdgeTable.toNodeId })
+            .from(nodeEdgeTable)
+            .where(eq(nodeEdgeTable.fromNodeId, nodeId))
+          if (onlyAsAdded)
+            refuseLateUndo(
+              name === onlyAsAdded.name &&
+                parentId === onlyAsAdded.parentId &&
+                inside.length === 0,
+            )
+          const takenOut = takeOutLines
+            ? await tx
+                .delete(nodeAssignmentTable)
+                .where(
+                  and(eq(nodeAssignmentTable.nodeId, nodeId), hasLiveSource()),
+                )
+                .returning({
+                  completedId: nodeAssignmentTable.completedId,
+                  todoId: nodeAssignmentTable.todoId,
+                })
+            : []
+          const [task] = await tx
+            .select({ id: nodeAssignmentTable.id })
+            .from(nodeAssignmentTable)
+            .where(eq(nodeAssignmentTable.nodeId, nodeId))
+            .limit(1)
+          if (task)
+            throw new ORPCError('CONFLICT', {
+              message: 'Move its tasks to another skill first.',
+            })
+          // Lines first: their foreign keys do not cascade.
+          await tx
+            .delete(nodeEdgeTable)
+            .where(
+              or(
+                eq(nodeEdgeTable.fromNodeId, nodeId),
+                eq(nodeEdgeTable.toNodeId, nodeId),
+              ),
+            )
+          await tx.delete(skillNodeTable).where(eq(skillNodeTable.id, nodeId))
+          removed = {
+            name,
+            parentId,
+            insideIds: inside.map(({ id }) => id),
+            completedIds: takenOut
+              .map(({ completedId }) => completedId)
+              .filter((id) => id !== null),
+            todoIds: takenOut
+              .map(({ todoId }) => todoId)
+              .filter((id) => id !== null),
+          }
+        },
+        nodeId,
+      )
+      return { ...changedTree, removed }
+    },
   )

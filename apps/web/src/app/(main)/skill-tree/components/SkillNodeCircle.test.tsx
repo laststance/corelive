@@ -23,7 +23,7 @@ test('a skill shows its name as text and announces how many tasks it holds', () 
 
   // Act
   fireEvent.click(
-    screen.getByRole('button', { name: 'APIs, 40 tasks assigned' }),
+    screen.getByRole('button', { name: 'APIs, 40 finished lines' }),
   )
 
   // Assert

@@ -13,6 +13,18 @@ export interface AssignedTask {
    */
   removableTodoId: TodoId | null
   text: TodoText
+  /** When it was finished, unless its source is gone. */
+  completedAt?: Date
+}
+
+/** Names one entry of the list. {@link listAssignedTasks} and the page find each other's entries by it.
+ * @example getTaskId({ id: 11, todoId: null }) // => 'assignment-11'
+ */
+export function getTaskId({
+  id,
+  todoId,
+}: Pick<SkillNode['assignments'][number], 'id' | 'todoId'>): string {
+  return todoId === null ? `assignment-${id}` : `todo-${todoId}`
 }
 
 /**
@@ -40,8 +52,8 @@ export function listAssignedTasks(
     .filter(({ todoId }) => todoId === null || currentTodoIds.has(todoId))
     .sort(
       (left, right) =>
-        right.createdAt.getTime() - left.createdAt.getTime() ||
-        right.id - left.id,
+        (right.completedAt ?? right.createdAt).getTime() -
+          (left.completedAt ?? left.createdAt).getTime() || right.id - left.id,
     )
   const savedTodoIds = new Set(savedAssignments.map(({ todoId }) => todoId))
   const newTasks = [...currentTodoIds]
@@ -52,10 +64,11 @@ export function listAssignedTasks(
       removableTodoId: null,
       text: todoTextById.get(todoId) ?? `Task #${todoId}`,
     }))
-  const savedTasks = savedAssignments.map(({ id, todoId, todoText }) => ({
-    id: todoId === null ? `assignment-${id}` : `todo-${todoId}`,
-    removableTodoId: todoId,
-    text: todoText,
+  const savedTasks = savedAssignments.map((assignment) => ({
+    id: getTaskId(assignment),
+    removableTodoId: assignment.todoId,
+    text: assignment.todoText,
+    completedAt: assignment.completedAt ?? undefined,
   }))
   return [...newTasks, ...savedTasks]
 }
