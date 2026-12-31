@@ -8,7 +8,7 @@ import { CORELIVE_SENTENCE } from './sentence'
 
 export const metadata: Metadata = {
   // The root layout would add the name of the Dashboard to a plain title.
-  title: { absolute: 'CoreLive, a small text editor for Mac' },
+  title: { absolute: 'CoreLive, the done notepad for Mac' },
   alternates: { canonical: '/' },
 }
 
@@ -22,7 +22,7 @@ export default async function StartPage() {
           Write a line. Finish it. It stays.
         </h1>
         <p className="max-w-[45ch] text-pretty text-lg text-muted-foreground">
-          {CORELIVE_SENTENCE} Press ⌘ Enter to finish one.
+          {CORELIVE_SENTENCE}
         </p>
       </div>
       <DownloadButton details={describeDownload(release)} />
