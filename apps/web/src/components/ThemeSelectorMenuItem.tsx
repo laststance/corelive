@@ -24,7 +24,7 @@ import { getThemeId } from '@/lib/themes/registry'
 
 /**
  * Sidebar quick-switch: the same two axes as the Settings picker, compacted into a
- * dropdown submenu — a Mode row (Light / Dark, plus System for Default) and
+ * dropdown submenu — a Mode row (Light, Dark, System) and
  * a Palette list whose rows carry a mini composite preview (no single hex dot).
  * Switching a family preserves the current mode; both flow through `useThemeAxis`.
  * @returns the "Theme" submenu of the account menu; on a phone a link to Settings.

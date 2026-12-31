@@ -1,10 +1,13 @@
 'use client'
 
+import {
+  readThemeChoice,
+  toStoredTheme,
+} from '@corelive/live-editor/themes/choice'
 import { useTheme } from 'next-themes'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { log } from '@/lib/logger'
-import { normalizeThemePreference } from '@/lib/themes/registry'
 
 /**
  * Rewrites a persisted theme that is not already in its normalized form: a legacy
@@ -27,8 +30,8 @@ export function ThemeAllowlistGuard(): null {
   useCycleEffect(() => {
     // Not hydrated yet: nothing stored to judge.
     if (theme === undefined) return
-    const normalizedTheme = normalizeThemePreference(theme)
-    // Already normalized (registered id or 'system'): a real choice is never clobbered.
+    const normalizedTheme = toStoredTheme(readThemeChoice(theme))
+    // Already normalized (registered id, 'system' or 'harbor-system'): a real choice is never clobbered.
     if (normalizedTheme === theme) return
     // Legacy alias or unknown value: rewrite storage so data-theme always has a CSS block.
     log.debug('[theme] rewriting stored theme', {

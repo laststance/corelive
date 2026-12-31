@@ -30,6 +30,7 @@ export function useNextThemesPersistence(): ThemePersistence {
     systemValue: systemTheme,
     setValue: writeAccountTheme ?? setTheme,
     mounted,
+    hasSystemForAll: true,
   }
 }
 

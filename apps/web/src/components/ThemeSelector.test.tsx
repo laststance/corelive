@@ -1,6 +1,7 @@
 /**
  * @fileoverview ThemeSelector — the Settings Mode × Palette picker.
  *
+ * The website itself keeps System for every palette; useThemeAxis.test.tsx has that.
  * Driven through the REAL ThemeProvider (no next-themes mock) so the stored
  * theme id decides which palette is active, exactly as in the app.
  */
@@ -11,9 +12,13 @@ import { beforeEach, describe, expect, test } from 'vitest'
 import { useNextThemesPersistence } from '@/hooks/useThemeAxis'
 import { ThemeProvider } from '@/providers/ThemeProvider'
 
-/** Mounts the shared picker on the web's next-themes adapter. */
+/** Mounts the shared picker for a host that keeps System for the Default palette only. */
 const WebThemeSelector = function WebThemeSelector() {
-  return <ThemeSelector persistence={useNextThemesPersistence()} />
+  return (
+    <ThemeSelector
+      persistence={{ ...useNextThemesPersistence(), hasSystemForAll: false }}
+    />
+  )
 }
 
 const STORAGE_KEY = 'corelive-theme'

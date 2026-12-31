@@ -16,6 +16,7 @@ export function CompletedDateRangePicker({
   dateRange,
   fallbackMonth,
   today,
+  startMonth,
   onDateRangeChange,
   onCancel,
   onApply,
@@ -24,6 +25,8 @@ export function CompletedDateRangePicker({
   dateRange: DateRange | null
   fallbackMonth: Date
   today: Date
+  /** The month of the oldest finished line, as far as it is known. */
+  startMonth?: Date
   onDateRangeChange: (range: DateRange | null) => void
   onCancel: () => void
   onApply: (range: DateRange) => void
@@ -62,6 +65,9 @@ export function CompletedDateRangePicker({
         selected={dateRange ?? undefined}
         defaultMonth={dateRange?.from ?? fallbackMonth}
         disabled={{ after: today }}
+        // An old month is two choices away and not one press for each month between.
+        captionLayout="dropdown"
+        startMonth={startMonth}
         endMonth={today}
         excludeDisabled
         resetOnSelect

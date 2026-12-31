@@ -1,20 +1,16 @@
 'use client'
 
+import { readThemeChoice } from '@corelive/live-editor/themes/choice'
 import { useTheme } from 'next-themes'
 import type * as React from 'react'
 import type { ToasterProps } from 'sonner'
 import { Toaster as Sonner } from 'sonner'
 
-import { getThemeMode } from '@/lib/themes/registry'
-
 function Toaster({ toastOptions, ...props }: ToasterProps) {
   const { theme } = useTheme()
-  // Sonner accepts only 'light' | 'dark' | 'system'. next-themes returns the raw
-  // stored data-theme id (today 'light'/'dark'; a future '*-dark' from T7), so
-  // resolve it to the mode axis. Keep 'system'/undefined (pre-hydration) as
-  // 'system' so Sonner tracks prefers-color-scheme until a theme is picked.
-  const sonnerTheme: ToasterProps['theme'] =
-    theme === undefined || theme === 'system' ? 'system' : getThemeMode(theme)
+  // Sonner accepts only 'light' | 'dark' | 'system', and the stored theme names a palette as well. Nothing stored
+  // yet follows the device, as the page does.
+  const sonnerTheme: ToasterProps['theme'] = readThemeChoice(theme).mode
 
   return (
     <Sonner

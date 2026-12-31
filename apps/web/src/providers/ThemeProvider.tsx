@@ -12,6 +12,7 @@ import {
 } from '@/lib/themes/registry'
 import type { ThemeId } from '@/lib/themes/registry'
 
+import { FollowDeviceTheme } from './FollowDeviceTheme'
 import { ThemeAllowlistGuard } from './ThemeAllowlistGuard'
 import { ThemeTransition } from './ThemeTransition'
 
@@ -67,6 +68,8 @@ export const ThemeProvider = function ThemeProvider({
       {/* Self-heals a stale/legacy/tampered persisted theme to its normalized
            value (next-themes does not validate its own localStorage value). */}
       <ThemeAllowlistGuard />
+      {/* next-themes follows the device for Default only; this does it for every palette. */}
+      <FollowDeviceTheme />
       {/* Crossfades the whole UI during a theme switch by toggling a transient
            class on <html>, without animating every hover/focus interaction. */}
       <ThemeTransition />

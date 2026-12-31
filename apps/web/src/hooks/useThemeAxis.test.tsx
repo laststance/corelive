@@ -102,13 +102,13 @@ describe('useThemeAxis — two-axis (family × mode) theme selection', () => {
     expect(offeredModes()).toBe('light,dark,system')
   })
 
-  test('offers only Light and Dark for Warm Cathedral and every other family', async () => {
+  test('offers Light, Dark and System for Warm Cathedral as for every family', async () => {
     // Arrange / Act
     await renderWithStoredTheme('cathedral-light')
 
     // Assert
     expect(screen.getByTestId('family')).toHaveTextContent('cathedral')
-    expect(offeredModes()).toBe('light,dark')
+    expect(offeredModes()).toBe('light,dark,system')
   })
 
   test('from System, choosing Default stays on System', async () => {
@@ -124,7 +124,7 @@ describe('useThemeAxis — two-axis (family × mode) theme selection', () => {
     )
   })
 
-  test('from System on a light OS, choosing Warm Cathedral selects cathedral-light', async () => {
+  test('from System on a light OS, choosing Warm Cathedral keeps following and shows cathedral-light', async () => {
     // Arrange
     await renderWithStoredTheme('system')
 
@@ -133,12 +133,12 @@ describe('useThemeAxis — two-axis (family × mode) theme selection', () => {
 
     // Assert
     await waitFor(() =>
-      expect(window.localStorage.getItem(STORAGE_KEY)).toBe('cathedral-light'),
+      expect(window.localStorage.getItem(STORAGE_KEY)).toBe('cathedral-system'),
     )
-    expect(offeredModes()).toBe('light,dark')
+    expect(screen.getByTestId('active')).toHaveTextContent(/^cathedral-light$/)
   })
 
-  test('from System, choosing Harbor selects the explicit harbor id at the resolved mode', async () => {
+  test('from System, choosing Harbor keeps System', async () => {
     // Arrange
     await renderWithStoredTheme('system')
 
@@ -147,9 +147,9 @@ describe('useThemeAxis — two-axis (family × mode) theme selection', () => {
 
     // Assert
     await waitFor(() =>
-      expect(window.localStorage.getItem(STORAGE_KEY)).toBe('harbor-light'),
+      expect(window.localStorage.getItem(STORAGE_KEY)).toBe('harbor-system'),
     )
-    expect(screen.getByTestId('is-system')).toHaveTextContent('false')
+    expect(screen.getByTestId('is-system')).toHaveTextContent('true')
   })
 
   test('from cathedral-light, picking System selects the Default pair on System', async () => {
@@ -261,13 +261,12 @@ describe('useThemeAxis — two-axis (family × mode) theme selection', () => {
   })
 
   // Value: protects=picker toggle/radio adapters ignore ''/unoffered strings; fails_when=re-click or stale value changes theme; why_new=selectMode/selectFamily untested; seam=none; no_claim=UI wiring
-  test('ignores a re-clicked empty mode, an unoffered System mode on Warm Cathedral and an unknown family', async () => {
+  test('ignores a re-clicked empty mode and an unknown family', async () => {
     // Arrange
     await renderWithStoredTheme('cathedral-dark')
 
     // Act
     fireEvent.click(screen.getByTestId('select-mode-empty'))
-    fireEvent.click(screen.getByTestId('select-mode-system'))
     fireEvent.click(screen.getByTestId('select-family-unknown'))
 
     // Assert
@@ -277,5 +276,24 @@ describe('useThemeAxis — two-axis (family × mode) theme selection', () => {
       ),
     )
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe('cathedral-dark')
+  })
+
+  test('picking System on Warm Cathedral keeps the palette and follows the device', async () => {
+    // Arrange
+    await renderWithStoredTheme('cathedral-dark')
+
+    // Act
+    fireEvent.click(screen.getByTestId('select-mode-system'))
+
+    // Assert
+    await waitFor(() =>
+      expect(window.localStorage.getItem(STORAGE_KEY)).toBe('cathedral-system'),
+    )
+    expect(screen.getByTestId('family')).toHaveTextContent('cathedral')
+    expect(screen.getByTestId('mode')).toHaveTextContent('system')
+    expect(document.documentElement).toHaveAttribute(
+      'data-theme',
+      'cathedral-light',
+    )
   })
 })
