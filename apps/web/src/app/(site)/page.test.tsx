@@ -31,7 +31,7 @@ test('the start page says what CoreLive is and offers the download without an ac
   ).toBeVisible()
   expect(
     screen.getByText(
-      'CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day. It is free, and you need no account.',
+      'CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account. It is free.',
     ),
   ).toBeVisible()
   const downloads = screen.getAllByRole('link', { name: 'Download for Mac' })

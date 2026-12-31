@@ -14,9 +14,9 @@ test('the website and the README say what CoreLive is in the same words', () => 
 
   // Act / Assert
   expect(CORELIVE_SENTENCE).toBe(
-    'CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.',
+    'CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account.',
   )
   expect(readme).toContain(
-    'CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.',
+    'CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account.',
   )
 })

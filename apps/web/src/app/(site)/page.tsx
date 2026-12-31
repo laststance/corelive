@@ -40,7 +40,7 @@ export default async function StartPage() {
         <div>
           <h1 className="type-hero text-balance">What you finish stays.</h1>
           <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
-            {CORELIVE_SENTENCE} It is free, and you need no account.
+            {CORELIVE_SENTENCE} It is free.
           </p>
         </div>
         <DownloadButton release={release} />

@@ -55,10 +55,9 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           question: 'What if it does not open?',
           answer: (
             <>
-              Open CoreLive from the Applications folder and not from the window
-              of the downloaded file. When macOS says that the file is damaged,
-              delete it and download it again. When macOS says that this Mac or
-              its version is not supported, see{' '}
+              When macOS says that the file is damaged, delete it and download
+              it again. When macOS says that this Mac or its version is not
+              supported, see{' '}
               <a href="#which-mac" className={TEXT_LINK_CLASS}>
                 which Mac it needs
               </a>

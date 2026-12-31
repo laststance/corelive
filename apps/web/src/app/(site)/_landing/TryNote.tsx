@@ -460,8 +460,8 @@ export function TryNote() {
         />
         <figcaption className="type-small mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-muted-foreground">
           <span>
-            A made-up year. The last square is today. You see your own year in
-            CoreLive Dashboard, with a free account.
+            A made-up year. The last square is today. CoreLive shows you your
+            own year.
           </span>
           <span className="flex items-center gap-1.5">
             Fewer
