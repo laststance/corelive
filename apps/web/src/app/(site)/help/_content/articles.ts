@@ -1474,7 +1474,7 @@ export const TOPICS: readonly Topic[] = [
           'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust.',
         stepsTitle: 'Connect an agent',
         steps: [
-          '[Make a copy of your writing](/help/copy-of-my-writing), so that nothing can get lost.',
+          '[Make a copy of your writing](/help/copy-of-my-writing), so that you can go back to it.',
           'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **AI agents** on the left. If you do not see it, your CoreLive is older: [get the newest version](/help/updates).',
           'If you see **Move to Applications** there, click it first.',
           'Click **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
