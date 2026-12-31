@@ -7,7 +7,7 @@ import {
   HEATMAP_LEVEL_TOKENS,
 } from '@corelive/live-editor/heatmap-intensity'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
-import { Undo2 } from 'lucide-react'
+import { Redo2, Undo2 } from 'lucide-react'
 import {
   useId,
   useRef,
@@ -19,6 +19,7 @@ import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useMounted } from '@/hooks/use-mounted'
 import { cn } from '@/lib/utils'
 
 import { Key } from '../_components/Key'
@@ -31,11 +32,11 @@ import {
   followText,
   type DemoNote,
 } from './demoNote'
-import { change, findChange, redo, undo, type NoteHistory } from './noteHistory'
+import { change, redo, undo, type NoteHistory } from './noteHistory'
 import { YearPicture } from './YearPicture'
 
 /** The text of the field and of its layer has to break at the same letters, so both share these. */
-const FIELD_PADDING_CLASS = 'p-5 sm:p-6'
+const FIELD_PADDING_CLASS = 'px-5 sm:px-6'
 const FIELD_FONT_CLASS = 'font-sans'
 const FIELD_FONT_STYLE = { fontSize: '24px', lineHeight: 1.5 }
 
@@ -57,7 +58,7 @@ const DOUBLE_CLICK_MS = 500
 function StaticNote({ text }: { text: string }) {
   return (
     <p
-      className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} box-content whitespace-pre-wrap`}
+      className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} whitespace-pre-wrap`}
       style={{
         ...FIELD_FONT_STYLE,
         // The height of the field that takes its place, so nothing below it moves.
@@ -109,7 +110,7 @@ function TodaySummary({ count }: { count: number }) {
   )
 }
 
-/** Every finished line of the note with its time. It scrolls when there are more than five. */
+/** Every finished line of the note with its time. From the sixth on it scrolls, and half a row shows that there is more. */
 function TodayRows({
   finished,
   listRef,
@@ -125,7 +126,7 @@ function TodayRows({
         aria-label="Finished today"
         // A list that scrolls has to be reachable with the keyboard.
         tabIndex={finished.length > 5 ? 0 : undefined}
-        className="max-h-[13rem] overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="max-h-[14.25rem] overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {finished.map((line, index) => (
           <li
@@ -158,11 +159,7 @@ function TodayRows({
  * @example <TryNote />
  */
 export function TryNote() {
-  const isScripted = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  )
+  const isScripted = useMounted()
   const modifier = useSyncExternalStore(
     subscribeToNothing,
     () => (isApple() ? '⌘' : 'Ctrl'),
@@ -170,50 +167,61 @@ export function TryNote() {
   )
   const [history, setHistory] = useState<NoteHistory>({
     past: [],
-    present: EXAMPLE_NOTE,
+    // The open line is the last one, so the first press of the keys belongs there.
+    present: { note: EXAMPLE_NOTE, caret: EXAMPLE_NOTE.text.length },
     future: [],
     typedAt: null,
   })
-  const note = history.present
-  const [isTooLong, setIsTooLong] = useState(false)
+  const { note } = history.present
+  /** What went over the limit last: one typed letter, or a pasted text. */
+  const [refused, setRefused] = useState<'letter' | 'text' | null>(null)
   const noteRef = useRef<HTMLDivElement>(null)
-  const fieldRef = useRef<HTMLTextAreaElement | null>(null)
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
   const mainButtonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   /** Where the caret was last, because the button takes the focus from the field. */
-  const lastCaretRef = useRef<number | null>(null)
+  const lastCaretRef = useRef(EXAMPLE_NOTE.text.length)
   const finishedAtRef = useRef(0)
   const hintId = useId()
   const openLine = findOpenLine(note.text)
 
-  /** Shows a step of the history, and puts the caret where the visitor goes on. */
-  const show = (next: NoteHistory, caret: number | null): void => {
+  // A field that the page fills has its caret at the start. This runs once, when the field appears:
+  // a second time would pull the caret out of the line that the visitor is writing.
+  useCycleEffect(() => {
+    if (!isScripted) return
+    const end = lastCaretRef.current
+    fieldRef.current?.setSelectionRange(end, end)
+  }, [isScripted])
+
+  /** Shows a step of the history with the caret of that step. */
+  const show = (next: NoteHistory): void => {
+    if (next === history) return
     // The field needs the new text before the caret can move, and both have to be done before the
     // next key: a caret that moves later would tear the words of a fast writer apart.
     flushSync(() => {
       setHistory(next)
-      setIsTooLong(false)
+      setRefused(null)
     })
+    const { caret } = next.present
     lastCaretRef.current = caret
-    if (caret !== null) fieldRef.current?.setSelectionRange(caret, caret)
+    fieldRef.current?.setSelectionRange(caret, caret)
     listRef.current
       ?.querySelector('[data-newest]')
       ?.scrollIntoView({ block: 'nearest' })
   }
 
-  /** Finishes the line at the caret. Keys on an empty or finished line change nothing. */
-  const finishAt = (caret: number | null): void => {
-    const result = caret === null ? null : finishLine(note, caret, Date.now())
+  /** Finishes the line at a place in the text. An empty or finished line changes nothing. */
+  const finishAt = (place: number | null): void => {
+    const result = place === null ? null : finishLine(note, place, Date.now())
     if (!result) return
     finishedAtRef.current = performance.now()
-    show(change(history, result.note, null), result.caret)
+    show(change(history, result, lastCaretRef.current, null))
   }
 
   /** Finishes the line where the caret was, or else the first open one. */
-  const finishFromButton = (): void => {
+  const finishFromPage = (): void => {
     const caret = lastCaretRef.current
-    const isOpenThere = caret !== null && finishLine(note, caret, 0) !== null
-    finishAt(isOpenThere ? caret : openLine)
+    finishAt(finishLine(note, caret, 0) ? caret : openLine)
   }
 
   /** Opens an empty line at the end and puts the caret there. */
@@ -221,30 +229,45 @@ export function TryNote() {
     // The button changes under the pointer, so the second click of a double click lands here.
     if (performance.now() - finishedAtRef.current < DOUBLE_CLICK_MS) return
     const text = note.text === '' ? '' : `${note.text.replace(/\n+$/, '')}\n`
-    show(change(history, followText(note, text, Date.now()), null), text.length)
+    const next = {
+      note: followText(note, text, Date.now()),
+      caret: text.length,
+    }
+    show(change(history, next, lastCaretRef.current, null))
     fieldRef.current?.focus()
   }
 
-  /** Takes a step back or makes it again, with the caret at the changed place. */
-  const step = (next: NoteHistory): void => {
-    if (next !== history) show(next, findChange(note.text, next.present.text))
+  /**
+   * Does what ⌘ Enter, ⌘Z and ⇧⌘Z ask for.
+   * @returns
+   * - true when the keys were one of these
+   * - false for every other key, and while Japanese text is being composed
+   */
+  const runKeys = (event: KeyboardEvent, finish: () => void): boolean => {
+    const key = event.key.toLowerCase()
+    if (!(event.metaKey || event.ctrlKey) || isEditorComposing(event))
+      return false
+    if (key !== 'enter' && key !== 'z') return false
+    event.preventDefault()
+    if (key === 'z') show(event.shiftKey ? redo(history) : undo(history))
+    else if (!event.repeat) finish()
+    return true
   }
 
   // The keys also work before the first click and on the buttons of the note, but never when they
-  // belong to another control. The field has its own handler.
+  // belong to another control or when the note is out of sight. The field has its own handler.
   useCycleEffect(() => {
     const handleKey = (event: KeyboardEvent): void => {
-      const isFinishKey =
-        event.key === 'Enter' && (event.metaKey || event.ctrlKey)
+      const box = noteRef.current
       const focused = document.activeElement
-      const isOurs =
-        focused === null ||
-        focused === document.body ||
-        (focused !== fieldRef.current && noteRef.current?.contains(focused))
-      if (!isFinishKey || !isOurs || event.repeat) return
-      if (isEditorComposing(event)) return
-      event.preventDefault()
-      finishFromButton()
+      if (!box || focused === fieldRef.current) return
+      const { top, bottom } = box.getBoundingClientRect()
+      const isInSight = top < window.innerHeight && bottom >= 0
+      const isFree = focused === null || focused === document.body
+      if (!box.contains(focused) && !(isFree && isInSight)) return
+      // The next letters belong to the note too.
+      if (runKeys(event, finishFromPage))
+        fieldRef.current?.focus({ preventScroll: true })
     }
     window.addEventListener('keydown', handleKey)
     return (): void => window.removeEventListener('keydown', handleKey)
@@ -260,70 +283,66 @@ export function TryNote() {
           <TodaySummary count={note.finished.length} />
         </div>
         <div className="flex flex-col lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          {isScripted ? (
-            <div className="relative">
-              <textarea
-                ref={(field) => {
-                  // The open line is the last one, so the first press of the keys belongs there.
-                  if (field && !fieldRef.current)
-                    field.setSelectionRange(
-                      field.value.length,
-                      field.value.length,
-                    )
-                  fieldRef.current = field
-                }}
-                aria-label="Note to try"
-                aria-describedby={hintId}
-                rows={NOTE_ROWS}
-                placeholder="Write one thing."
-                spellCheck={false}
-                value={note.text}
-                onChange={(event) => {
-                  const text = event.currentTarget.value
-                  // A cut text would lose letters without a word, so the whole change is refused.
-                  // A text that gets shorter is always fine: finishing a line can go over the limit.
-                  if (
-                    text.length > DEMO_NOTE_MAX_LENGTH &&
-                    text.length > note.text.length
-                  ) {
-                    show(history, lastCaretRef.current)
-                    setIsTooLong(true)
-                    return
-                  }
-                  setIsTooLong(false)
-                  const now = Date.now()
-                  setHistory(change(history, followText(note, text, now), now))
-                }}
-                onSelect={(event) => {
-                  lastCaretRef.current = event.currentTarget.selectionStart
-                }}
-                onKeyDown={(event) => {
-                  if (!(event.metaKey || event.ctrlKey)) return
-                  if (isEditorComposing(event)) return
-                  if (event.key.toLowerCase() === 'z') {
-                    event.preventDefault()
-                    step(event.shiftKey ? redo(history) : undo(history))
-                  }
-                  if (event.key !== 'Enter') return
-                  event.preventDefault()
-                  if (!event.repeat)
-                    finishAt(event.currentTarget.selectionStart)
-                }}
-                className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[21rem] min-h-[calc(7.5em+2.5rem)] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground sm:min-h-[calc(7.5em+3rem)]`}
-                style={FIELD_FONT_STYLE}
-              />
-              <FinishedLineStrikes
-                text={note.text}
-                isMarkdown={false}
-                strikeWidthPx={2}
-                paddingClassName={FIELD_PADDING_CLASS}
-                fontClassName={FIELD_FONT_CLASS}
-                fontStyle={FIELD_FONT_STYLE}
-              />
-            </div>
-          ) : (
-            <StaticNote text={note.text} />
-          )}
+          {/* The space stands around the part that scrolls, so a long note is never cut at the frame. */}
+          <div className="pb-4 pt-5 sm:pt-6">
+            {isScripted ? (
+              <div className="relative">
+                <textarea
+                  ref={fieldRef}
+                  aria-label="Note to try"
+                  aria-describedby={hintId}
+                  rows={NOTE_ROWS}
+                  placeholder="Write one thing."
+                  spellCheck={false}
+                  value={note.text}
+                  onChange={(event) => {
+                    const field = event.currentTarget
+                    const text = field.value
+                    const added = text.length - note.text.length
+                    // A cut text would lose letters without a word, so the whole change is refused.
+                    // A text that gets shorter is always fine: finishing a line can go over the limit.
+                    if (text.length > DEMO_NOTE_MAX_LENGTH && added > 0) {
+                      // React would put the old text back later, and the caret behind it.
+                      field.value = note.text
+                      field.setSelectionRange(
+                        lastCaretRef.current,
+                        lastCaretRef.current,
+                      )
+                      setRefused(added === 1 ? 'letter' : 'text')
+                      return
+                    }
+                    const now = Date.now()
+                    const next = {
+                      note: followText(note, text, now),
+                      caret: field.selectionStart,
+                    }
+                    setHistory(change(history, next, lastCaretRef.current, now))
+                    setRefused(null)
+                    lastCaretRef.current = next.caret
+                  }}
+                  onSelect={(event) => {
+                    lastCaretRef.current = event.currentTarget.selectionStart
+                  }}
+                  onKeyDown={(event) => {
+                    const caret = event.currentTarget.selectionStart
+                    runKeys(event.nativeEvent, () => finishAt(caret))
+                  }}
+                  className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[12em] min-h-[7.5em] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground`}
+                  style={FIELD_FONT_STYLE}
+                />
+                <FinishedLineStrikes
+                  text={note.text}
+                  isMarkdown={false}
+                  strikeWidthPx={2}
+                  paddingClassName={FIELD_PADDING_CLASS}
+                  fontClassName={FIELD_FONT_CLASS}
+                  fontStyle={FIELD_FONT_STYLE}
+                />
+              </div>
+            ) : (
+              <StaticNote text={note.text} />
+            )}
+          </div>
           <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-5 sm:px-6 sm:pb-6">
             {/* It keeps its place before the scripts run, but nobody can see or press it. */}
             <Button
@@ -331,7 +350,7 @@ export function TryNote() {
               size="lg"
               variant="outline"
               className={isScripted ? undefined : 'invisible'}
-              onClick={openLine === null ? writeAnother : finishFromButton}
+              onClick={openLine === null ? writeAnother : finishFromPage}
             >
               {openLine === null ? (
                 `Write ${note.text === '' ? 'a' : 'another'} line`
@@ -350,14 +369,33 @@ export function TryNote() {
               <Button
                 size="lg"
                 variant="ghost"
+                className="max-sm:px-3"
                 onClick={() => {
-                  step(undo(history))
+                  show(undo(history))
                   // The button goes away with the last step, and the focus must not get lost with it.
                   if (history.past.length === 1) mainButtonRef.current?.focus()
                 }}
               >
                 <Undo2 />
-                Undo
+                <span className="max-sm:sr-only">Undo</span>
+                <span className="pointer-coarse:hidden inline-flex max-sm:hidden">
+                  <Key>{modifier} Z</Key>
+                </span>
+              </Button>
+            )}
+            {history.future.length > 0 && (
+              <Button
+                size="lg"
+                variant="ghost"
+                className="max-sm:px-3"
+                onClick={() => {
+                  show(redo(history))
+                  if (history.future.length === 1)
+                    mainButtonRef.current?.focus()
+                }}
+              >
+                <Redo2 />
+                <span className="max-sm:sr-only">Redo</span>
               </Button>
             )}
             <p
@@ -365,12 +403,15 @@ export function TryNote() {
               role="status"
               className={cn(
                 'type-small basis-full',
-                isTooLong ? 'text-foreground' : 'text-muted-foreground',
+                refused ? 'text-foreground' : 'text-muted-foreground',
               )}
             >
-              {isTooLong
-                ? `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`
-                : 'CoreLive marks a finished line with - [x]. This note is only for trying: a reload brings the example back.'}
+              {refused === 'letter' &&
+                `This note is full at ${DEMO_NOTE_MAX_LENGTH} characters. Delete a line to go on.`}
+              {refused === 'text' &&
+                `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
+              {refused === null &&
+                'CoreLive marks a finished line with - [x]. This note is only for trying: a reload brings the example back.'}
             </p>
           </div>
         </div>
@@ -385,7 +426,7 @@ export function TryNote() {
         <figcaption className="type-small mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-muted-foreground">
           <span>
             A made-up year. The last square is today. You see your own year in
-            CoreLive Dashboard.
+            CoreLive Dashboard, with a free account.
           </span>
           <span className="flex items-center gap-1.5">
             Fewer

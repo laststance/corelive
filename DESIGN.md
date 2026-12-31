@@ -202,8 +202,8 @@ There is one family for everything people read, and a second one for numbers tha
 ### Hierarchy
 
 - **Hero** (600, 40px to 64px): the first line of the start page and of the download page.
-- **H1** (600, 36px): the title of an article and of every other public page.
-- **H2** (500, 24px): a section.
+- **H1** (600, 36px): the title of an article and of every other public page, and a section of the start page and of the download page.
+- **H2** (500, 24px): a section of every other page, and a group inside a section of the start and download pages.
 - **H3** (600, 18px): the title of a card.
 - **Lead** (400, 18px): the sentence below a hero or an H1.
 - **Body** (400, 15px): text that people read. Keep a line under 75 characters.
@@ -274,6 +274,18 @@ This is the center of the app. The caret is the focus sign, so the field has no 
 ### The note on the start page
 
 A visitor can use it without an account. It has the text field and the strike of the app, at 24px and with a 2px strike, in one frame (14px corners, 1px border) with the list of today beside it. The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and nothing else on the page moves. The headline above it is never struck, because a struck headline reads as deleted text.
+
+### Keys
+
+A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌥ option`, `⇧ shift`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". On a touch screen a button shows no keys.
+
+### Answers on public pages
+
+`AnswerGroups` shows questions in named groups: the name of the group on the left (H2), and its questions in two columns on the right. Every answer is open, so a search on the page finds each word. The start page and the download page use the same part.
+
+### Text to take along
+
+A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border, 8px corners, with a Copy button that answers in place. It breaks after a space or a slash, and never inside a word.
 
 ### The heatmap
 

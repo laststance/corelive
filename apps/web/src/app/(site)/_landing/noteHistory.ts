@@ -1,10 +1,16 @@
 import type { DemoNote } from './demoNote'
 
+/** The note at one moment, with the place where the visitor was writing. */
+export interface NoteStep {
+  note: DemoNote
+  caret: number
+}
+
 /** The note with everything that ⌘Z and ⇧⌘Z need. */
 export interface NoteHistory {
-  past: readonly DemoNote[]
-  present: DemoNote
-  future: readonly DemoNote[]
+  past: readonly NoteStep[]
+  present: NoteStep
+  future: readonly NoteStep[]
   /** When the last letter was typed, or null after any other change. */
   typedAt: number | null
 }
@@ -21,14 +27,16 @@ const MAX_STEPS = 100
  * {@link TryNote} calls it for typing and for finished lines. The browser forgets its own history
  * when a page writes into a field, so the page keeps one.
  * @param history - The history before the change.
- * @param next - The note after the change.
+ * @param next - The note after the change, and the caret in it.
+ * @param caretBefore - Where the caret was before the change; it goes back there.
  * @param typedAt - The current time for typed letters, or null for a change that stands alone.
  * @returns The new history, without steps to redo.
- * @example change(history, nextNote, null)
+ * @example change(history, { note, caret: 6 }, 0, null)
  */
 export function change(
   history: NoteHistory,
-  next: DemoNote,
+  next: NoteStep,
+  caretBefore: number,
   typedAt: number | null,
 ): NoteHistory {
   const isSameWord =
@@ -38,7 +46,10 @@ export function change(
   return {
     past: isSameWord
       ? history.past
-      : [...history.past, history.present].slice(-MAX_STEPS),
+      : [
+          ...history.past,
+          { note: history.present.note, caret: caretBefore },
+        ].slice(-MAX_STEPS),
     present: next,
     future: [],
     typedAt,
@@ -67,18 +78,4 @@ export function redo(history: NoteHistory): NoteHistory {
     future: history.future.slice(1),
     typedAt: null,
   }
-}
-
-/**
- * Finds where a text changed, so that the caret stands there after ⌘Z.
- * @param before - The text that was shown.
- * @param after - The text that is shown now.
- * @returns Offset in `after` behind the changed part.
- * @example findChange('Run fast', 'Run') // => 3
- */
-export function findChange(before: string, after: string): number {
-  const shorter = Math.min(before.length, after.length)
-  let same = 0
-  while (same < shorter && before.at(-1 - same) === after.at(-1 - same)) same++
-  return after.length - same
 }

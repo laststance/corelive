@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import SiteLayout from '../layout'
@@ -39,15 +39,18 @@ test('a visitor reads the version, the size and the Mac it needs before the down
   await visitDownloadPage(new Response(UPDATE_FILE))
 
   // Assert
+  // One button stands at the top and one behind the answers, each with its facts.
+  const needs = screen.getAllByText(
+    /Needs an M1 chip or later and macOS 13 or later, not an Intel Mac\./,
+  )
+  expect(needs).toHaveLength(2)
+  expect(needs[0]).toBeVisible()
+  expect(screen.getAllByText('Version 0.33.0, 128 MB')[0]).toBeVisible()
   expect(
-    screen.getByText(
-      /Needs an M1 chip or later and macOS 13 or later, not an Intel Mac\./,
-    ),
-  ).toBeVisible()
-  expect(screen.getByText('Version 0.33.0, 128 MB')).toBeVisible()
-  expect(
-    screen.getByRole('link', { name: 'Which Mac do I have?' }),
-  ).toHaveAttribute('href', '/download#which-mac')
+    screen
+      .getAllByRole('link', { name: 'Which Mac do I have?' })
+      .map((link) => link.getAttribute('href')),
+  ).toEqual(['/download#which-mac', '/download#which-mac'])
   expect(screen.getByText('CoreLive-0.33.0-arm64.dmg')).toBeVisible()
   expect(
     screen.getByText(/0\.33\.0, released on December 31, 2026\./),
@@ -59,8 +62,9 @@ test('the three steps lead from the file to the first line, in this order', asyn
   await visitDownloadPage(new Response(UPDATE_FILE))
 
   // Assert
+  const [steps] = screen.getAllByRole('list')
   expect(
-    screen
+    within(steps!)
       .getAllByRole('heading', { level: 3 })
       .map((heading) => heading.textContent?.replace(/\u00A0/g, ' ')),
   ).toEqual([
@@ -78,8 +82,11 @@ test('without an answer of GitHub the page says so, and shows no invented versio
   expect(
     screen.getByText(/The newest version could not be looked up just now\./),
   ).toBeVisible()
-  expect(screen.queryByText(/^Version|arm64\.dmg/)).toBeNull()
-  expect(screen.getByText(/Needs an M1 chip or later/)).toBeVisible()
+  expect(screen.queryByText(/^Version \d|arm64\.dmg/)).toBeNull()
+  // Both buttons still say which Mac they are for.
+  const needs = screen.getAllByText(/Needs an M1 chip or later/)
+  expect(needs).toHaveLength(2)
+  expect(needs[0]).toBeVisible()
 })
 
 test('the way back, the sign-in and the older versions are on every public page', async () => {

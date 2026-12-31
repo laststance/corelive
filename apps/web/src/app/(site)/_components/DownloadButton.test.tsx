@@ -157,3 +157,32 @@ test('says how to copy the address by hand when the browser refuses', async () =
     screen.getByRole('textbox', { name: 'Address of the download page' }),
   ).toHaveValue('corelive.app/download')
 })
+
+test('a Mac that reports an Intel chip is told so before it gets a file it cannot open', async () => {
+  // Arrange
+  visitWith(MAC, 0)
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, {
+      userAgentData: {
+        value: {
+          getHighEntropyValues: async () => ({ architecture: 'x86' }),
+        },
+      },
+    }),
+  )
+
+  // Act
+  render(<DownloadButton version={VERSION} />)
+
+  // Assert
+  expect(
+    await screen.findByText(
+      /Your browser reports an Intel chip, and CoreLive does not run on one\./,
+    ),
+  ).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Download for Mac' })).toBeNull()
+  expect(
+    screen.getByRole('link', { name: 'Download it for another Mac' }),
+  ).toHaveAttribute('href', '/download/mac')
+})

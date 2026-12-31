@@ -1,7 +1,8 @@
 import { ArrowDown } from 'lucide-react'
-import Image, { type StaticImageData } from 'next/image'
 import type { ReactNode } from 'react'
 
+import { AppPicture } from '../_components/AppPicture'
+import { CodeLine } from '../_components/CodeLine'
 import { Key } from '../_components/Key'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
 
@@ -22,41 +23,6 @@ const FINISHED_LINES = [
 /** Registers CoreLive with Claude Code; the README has the command for other agents too. */
 const AGENT_COMMAND =
   'claude mcp add --scope user --transport stdio corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"'
-
-/**
- * A picture of the real app in the mode of the page. `apps/desktop/scripts/site-pictures.mjs`
- * takes the files, at two pixels for each point.
- */
-export function AppPicture({
-  light,
-  dark,
-  alt,
-  ...size
-}: {
-  light: StaticImageData
-  dark: StaticImageData
-  alt: string
-  width: number
-  height: number
-}) {
-  const frame = 'h-auto max-w-full rounded-xl border shadow-lg'
-  return (
-    <>
-      <Image
-        src={light}
-        alt={alt}
-        {...size}
-        className={`${frame} dark:hidden`}
-      />
-      <Image
-        src={dark}
-        alt={alt}
-        {...size}
-        className={`${frame} hidden dark:block`}
-      />
-    </>
-  )
-}
 
 /** One moment: the time on the left, what happens next to it, and the interface below or beside. */
 function Moment({
@@ -84,23 +50,21 @@ function Moment({
   )
 }
 
-/** The request to an agent, and the line that came from it. */
+/** The request to an agent, the line that came from it, and the command that makes it possible. */
 function AgentPicture() {
   return (
     <div className="flex w-full flex-col items-start gap-4 lg:w-[480px]">
-      <pre
-        // A long command scrolls inside its box, also with the keyboard.
-        tabIndex={0}
-        aria-label="Command that connects Claude Code"
-        className="type-data bg-muted/40 w-full overflow-x-auto rounded-lg border px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        {AGENT_COMMAND}
-      </pre>
       <p className="type-body rounded-xl border px-4 py-3 leading-6">
         Fix the login test, and write it down in CoreLive when it passes.
       </p>
       <ArrowDown aria-hidden="true" className="ml-4 size-5 stroke-1" />
       <FinishedRows lines={FINISHED_LINES.slice(-1)} />
+      <div className="mt-2 w-full">
+        <p className="type-small text-muted-foreground">
+          Run this once in Terminal to connect Claude Code:
+        </p>
+        <CodeLine label="Copy the command">{AGENT_COMMAND}</CodeLine>
+      </div>
     </div>
   )
 }
@@ -141,7 +105,7 @@ export function OneDay() {
       </p>
       <ol className="mt-10 border-b">
         <Moment
-          time="9:05 AM"
+          time="9:40 AM"
           title="A key brings the note, from any app"
           picture={
             <AppPicture

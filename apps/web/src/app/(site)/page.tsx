@@ -2,10 +2,11 @@ import type { Metadata } from 'next'
 
 import { cn } from '@/lib/utils'
 
+import { AnswerGroups } from './_components/AnswerGroups'
 import { DownloadButton } from './_components/DownloadButton'
 import { SITE_WIDTH_CLASS } from './_components/siteWidth'
 import { OneDay } from './_landing/OneDay'
-import { QUESTIONS } from './_landing/questions'
+import { QUESTION_GROUPS } from './_landing/questions'
 import { TryNote } from './_landing/TryNote'
 import { describeDownload } from './download/formatRelease'
 import { getReleaseForPage } from './download/latestMacRelease'
@@ -21,11 +22,13 @@ export const metadata: Metadata = {
 const FAQ_DATA = {
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: QUESTIONS.map(({ question, answer }) => ({
-    '@type': 'Question',
-    name: question,
-    acceptedAnswer: { '@type': 'Answer', text: answer },
-  })),
+  mainEntity: QUESTION_GROUPS.flatMap(({ answers }) =>
+    answers.map(({ question, answer }) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: { '@type': 'Answer', text: answer },
+    })),
+  ),
 }
 
 /** Start page: a note that a visitor can finish a line in, and what comes of it. */
@@ -57,22 +60,10 @@ export default async function StartPage() {
       <OneDay />
 
       <section aria-labelledby="questions" className="pt-20 md:pt-28">
-        <h2 id="questions" className="type-h1 text-balance">
+        <h2 id="questions" className="type-h1 scroll-mt-8 text-balance">
           Questions
         </h2>
-        <dl className="mt-10 border-b">
-          {QUESTIONS.map(({ question, answer }) => (
-            <div
-              key={question}
-              className="grid gap-2 border-t py-6 lg:grid-cols-2 lg:gap-8"
-            >
-              <dt className="type-h3 text-balance">{question}</dt>
-              <dd className="type-body max-w-[60ch] text-pretty leading-6 text-muted-foreground">
-                {answer}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <AnswerGroups groups={QUESTION_GROUPS} />
         {/* The data comes from a constant of this repository and holds no text of a visitor. */}
         <script
           type="application/ld+json"
