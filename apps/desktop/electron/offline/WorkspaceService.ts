@@ -187,6 +187,32 @@ function isSettledRetired(retired: RetiredCompletion, now: number): boolean {
 }
 
 /**
+ * Shortens a completion that both sides agree on to what an Undo or a move needs later.
+ * @param completion - The live record.
+ * @param remote - The same task as the dashboard has it.
+ * @returns The record for `retiredCompletions`; {@link fromRetired} turns it back.
+ * @example state.retiredCompletions[completion.id] = toRetired(completion, remote)
+ */
+function toRetired(
+  completion: OfflineCompletion,
+  remote: NonNullable<OfflineCompletion['remote']>,
+): RetiredCompletion {
+  return {
+    completedAt: remote.completedAt,
+    originalCompletedAt: completion.originalCompletedAt,
+    originalCategoryId: completion.originalCategoryId,
+    categoryId: remote.categoryId,
+    timezone: completion.timezone,
+    cancelled: remote.cancelled,
+    ...(completion.restored ? { restored: true } : {}),
+    revision: completion.revision,
+    remoteRevision: remote.revision,
+    title: completion.title,
+    rawText: completion.rawText,
+  }
+}
+
+/**
  * Rebuilds a completion from a retired record, so Undo can treat it like any other.
  *
  * Retiring drops the place in the note. The finished row is found again by its completion id;
@@ -1302,19 +1328,7 @@ export class WorkspaceService {
           !hasServerCategory(state, wire.identities[completion.id]!.categoryId)
         )
           continue
-        state.retiredCompletions[completion.id] = {
-          completedAt: remote.completedAt,
-          originalCompletedAt: completion.originalCompletedAt,
-          originalCategoryId: completion.originalCategoryId,
-          categoryId: remote.categoryId,
-          timezone: completion.timezone,
-          cancelled: remote.cancelled,
-          ...(completion.restored ? { restored: true } : {}),
-          revision: completion.revision,
-          remoteRevision: remote.revision,
-          title: completion.title,
-          rawText: completion.rawText,
-        }
+        state.retiredCompletions[completion.id] = toRetired(completion, remote)
         delete state.completions[completion.id]
       }
       // Keep the small occurrence link on unchanged visible rows; retiring payloads must not enable duplicate keeps.

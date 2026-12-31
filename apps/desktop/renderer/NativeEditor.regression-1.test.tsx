@@ -786,6 +786,56 @@ test('after "Copied" goes away with its focused button, Escape still closes Deta
   expect(field).toBeVisible()
 })
 
+// Value: protects=the other writing of a category that took over a deleted one; fails_when="Choose category" for one task moves the whole category; no_claim=the refusal in the workspace, which WorkspaceArchive covers.
+test('"Choose category" for a task in a category that is still in use moves only that task', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const [completion] = (await fixture.host.undoHistory(1, 0, 20)).completions
+  fixture.host.details = async () => ({
+    total: 1,
+    records: [
+      {
+        completion: completion!,
+        entry: {
+          state: 'blocked',
+          failure: 'category-removed',
+          operation: {
+            operationId: '00000000-0000-4000-8000-0000000000f1',
+            completionId: '00000000-0000-4000-8000-0000000000d1',
+            deviceId: '00000000-0000-4000-8000-0000000000f2',
+            revision: 1,
+            expectedRemoteRevision: 0,
+            kind: 'create',
+            title: 'How trees grow https://example.com/trees',
+            completedAt: Date.UTC(2026, 9, 22),
+            originalCompletedAt: Date.UTC(2026, 9, 22),
+            timezone: 'Asia/Tokyo',
+            categoryId: '00000000-0000-4000-8000-0000000000b3',
+          },
+        },
+      },
+    ],
+  })
+  const sent = vi.fn(fixture.host.command)
+  fixture.host.command = sent
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Choose category' }),
+  )
+  await user.click(await screen.findByRole('button', { name: 'Move' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(sent.mock.calls.map(([, { type }]) => type)).toEqual([
+      'moveCompletion',
+    ]),
+  )
+})
+
 // Value: protects=the keyboard after a command that shows no result; fails_when=its button, which is off while it runs, leaves the focus on the page, where Escape does not close Details; no_claim=that Chrome drops the focus of a button that goes off, which was seen in the built app.
 test('after "Retry sync" the focus is back on its button, also when an error went away', async () => {
   // Arrange
