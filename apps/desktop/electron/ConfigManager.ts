@@ -402,7 +402,8 @@ export class ConfigManager {
         alwaysOnTop: false,
         // Default OFF: LiveEditor stays on screen beside the app the writer works in.
         hideOnAppSwitch: false,
-        opacity: 0.95,
+        // Text of the window behind must not shine through the first line that somebody writes.
+        opacity: 1,
         shortcut: 'Alt+Space',
         notes: {},
       },

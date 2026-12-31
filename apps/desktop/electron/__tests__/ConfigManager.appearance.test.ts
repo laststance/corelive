@@ -62,6 +62,28 @@ describe('ConfigManager appearance config', () => {
     })
   })
 
+  test('a new installation shows LiveEditor without anything shining through', () => {
+    // Act
+    const opacity = new ConfigManager().get('liveEditor.opacity')
+
+    // Assert
+    expect(opacity).toBe(1)
+  })
+
+  test('an update keeps the opacity that somebody has', () => {
+    // Arrange
+    fs.writeFileSync(
+      path.join(userDataDir.current, 'config.json'),
+      JSON.stringify({ liveEditor: { opacity: 0.95 } }),
+    )
+
+    // Act
+    const opacity = new ConfigManager().get('liveEditor.opacity')
+
+    // Assert
+    expect(opacity).toBe(0.95)
+  })
+
   test('strips legacy theme/accentColor from an existing config.json on load', () => {
     // Arrange: a pre-T9 config.json that still carries the removed native theme
     // fields alongside a NON-default fontSize (the load-actually-happened proof).

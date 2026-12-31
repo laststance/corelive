@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.34.0] - 2027-01-01
+
+### Added
+
+- **Your year** in LiveEditor shows every day of the last 365 days with its finished lines. It works without an account and without a connection. Click a day to read its lines.
+- **Settings ▸ AI agents** connects Claude Code, Codex, Gemini CLI, Antigravity CLI and Devin CLI with one press. It uses the agent's own command and shows whether the connection works.
+- CoreLive runs from the window of the DMG and from Downloads. After the first finished line it offers **Move to Applications**, copies itself and opens again with the same text.
+- **Details** lists the finished lines by day and has a search. After an Undo, **Finish again** gives the line its old time back.
+- ⌘Z and ⇧⌘Z undo and redo a finished line, also several lines at once.
+- When CoreLive cannot open the file with your notes, it shows what the recovery copy holds before you use it, and **Show in Finder** opens the folder.
+- Finished lines on corelive.app: today comes first, a phone shows the whole year, and arrows go to earlier years. **Settings** there has all finished lines as a text file and **Delete account**.
+
+### Changed
+
+- The note fills the window. A check mark stands in front of a finished line instead of `- [x]`; the text itself is the same. When you type after a finished line, a new line starts.
+- Opacity and **Follow Spaces** (now **Show on all desktops**) moved into the ⋯ menu and to Settings ▸ LiveEditor. **Clear finished lines** has a section of its own in Settings, and so have the daily lines.
+- Settings has ten sections at the left and opens where you left it.
+- After a restart the caret stands where it was.
+- In a new installation nothing shines through LiveEditor. The opacity that you have stays.
+- CoreLive looks for updates only in the Applications folder, because it cannot update itself anywhere else.
+
+### Fixed
+
+- Several Undos put lines back in their old order.
+- Letters that you type while CoreLive quits are not lost.
+- Logging out of corelive.app also removes the copy of the finished lines that the browser keeps for a faster start.
+
 ## [0.33.0] - 2026-12-31
 
 ### Added
