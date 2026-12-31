@@ -52,23 +52,25 @@ export function AuthFrame({
             </p>
           </noscript>
           <div className="type-small mt-6 space-y-3 border-t pt-4 text-muted-foreground">
+            {/* Somebody who comes back knows this already. */}
             {flow === 'sign-up' ? (
-              <p>
-                Then connect your Mac: in CoreLive, open Settings ▸ Account and
-                press Connect this Mac.
-              </p>
+              <>
+                <p className="text-pretty">
+                  Next: connect your Mac. The Dashboard shows you how.
+                </p>
+                <p className="text-pretty">
+                  A file that you opened on your Mac is a category here, with
+                  the name of the file.
+                </p>
+              </>
             ) : null}
-            <p>
-              Your finished lines and the names of your categories go to this
-              account. The text of your notes and files stays on your Mac.{' '}
-              <Link href="/privacy" className={LINK_CLASS}>
-                Privacy
-              </Link>
-            </p>
             <SignInHelp topic={flow} />
-            <p>
+            <p className="flex flex-wrap gap-x-4">
               <Link href="/download" className={LINK_CLASS}>
                 Get CoreLive for Mac
+              </Link>
+              <Link href="/privacy" className={LINK_CLASS}>
+                Privacy
               </Link>
             </p>
           </div>

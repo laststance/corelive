@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import type { SettingsSnapshot } from '@corelive/desktop-contract/offline-editor-api'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
 
+import { version } from '../package.json'
+
 import {
   exitWithFixtureError,
   parseFixtureArgs,
@@ -107,7 +109,7 @@ if (!spec) {
 } else {
   let account = { state:'never-attached', boundEmail:null, signedInEmail:null, waitingCount:0, needsALookCount:0, lastSyncedAt:null, pendingConnect:null, firstUpload:null, signIn:'idle', ...spec.account };
   const stored = { revision: 1, settings: SETTINGS, theme: 'system' };
-  const agents = spec.agents ?? { place: 'ready', helper: '', agents: [] };
+  const agents = spec.agents ?? { place: 'ready', isShellSilent: false, helper: '', agents: [] };
   const listeners = new Set();
   const emit = () => { for (const listener of listeners) listener(); };
   const done = async (result) => {
@@ -143,7 +145,7 @@ if (!spec) {
     },
     syncDetails: async () => ({ rows: spec.rows ?? [], history: [], migrationSummary: null, preservedBackups: [], dashboardOnlyCount: 0, recoveryCopyCount: 0 }),
     config: { get: async (_path, fallback) => fallback, set: async () => true, open: async () => true },
-    app: { getVersion: async () => '0.0.0' },
+    app: { getVersion: async () => new URLSearchParams(location.search).get('version') ?? ${JSON.stringify(version)} },
     place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
       checkForUpdates: async () => true,

@@ -17,10 +17,11 @@ releaseDate: '2026-12-31T10:40:12.000Z'
 `
 
 /** Opens the page on a Mac while GitHub gives the answer. */
-async function visitDownloadPage(answer: Response): Promise<void> {
-  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
-    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
-  )
+async function visitDownloadPage(
+  answer: Response,
+  userAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
+): Promise<void> {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => answer),
@@ -57,22 +58,43 @@ test('a visitor reads the version, the size and the Mac it needs before the down
   ).toBeVisible()
 })
 
-test('the three steps lead from the file to the first line, in this order', async () => {
-  // Arrange / Act
-  await visitDownloadPage(new Response(UPDATE_FILE))
+test.each([
+  [
+    'Chrome',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
+    [
+      '1. Open the file',
+      '2. Open CoreLive',
+      '3. Write a line and press ⌘ Enter',
+    ],
+    /Click CoreLive twice in that window/,
+  ],
+  [
+    'Safari',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+    [
+      '1. Allow the download',
+      '2. Open CoreLive',
+      '3. Write a line and press ⌘ Enter',
+    ],
+    /Click Downloads in the Dock, and then CoreLive/,
+  ],
+])(
+  'the three steps say what really happens in %s, in this order',
+  async (_name, userAgent, titles, secondStep) => {
+    // Arrange / Act
+    await visitDownloadPage(new Response(UPDATE_FILE), userAgent)
 
-  // Assert
-  const [steps] = screen.getAllByRole('list')
-  expect(
-    within(steps!)
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent?.replace(/\u00A0/g, ' ')),
-  ).toEqual([
-    '1. Open the file',
-    '2. Drag CoreLive to Applications',
-    '3. Write a line and press ⌘ Enter',
-  ])
-})
+    // Assert
+    const [steps] = screen.getAllByRole('list')
+    expect(
+      within(steps!)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent?.replace(/\u00A0/g, ' ')),
+    ).toEqual(titles)
+    expect(within(steps!).getByText(secondStep)).toBeVisible()
+  },
+)
 
 test('without an answer of GitHub the page says so, and shows no invented version', async () => {
   // Arrange / Act

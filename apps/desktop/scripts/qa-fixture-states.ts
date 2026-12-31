@@ -390,6 +390,20 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
     }),
   },
   {
+    name: 'agents-found',
+    description:
+      'AI agents with one connected, one to connect and the rest missing',
+    readyText: 'Another agent',
+    account: {},
+    agents: agentsWith({
+      claude: ON,
+      codex: OFF,
+      gemini: MISSING,
+      antigravity: MISSING,
+      devin: MISSING,
+    }),
+  },
+  {
     name: 'agents-connected',
     description: 'AI agents right after the press on Connect',
     readyText: 'Start a new session in Gemini CLI and ask:',

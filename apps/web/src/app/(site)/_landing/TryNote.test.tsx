@@ -25,6 +25,11 @@ function readToday(): string[] {
     .map((row) => [...row.children].map((cell) => cell.textContent).join(' | '))
 }
 
+/** The event of a typed letter, before the field has it. React hears this older name of it. */
+function typedLetter(data: string): Event {
+  return Object.assign(new Event('textInput', { bubbles: true }), { data })
+}
+
 beforeEach(() => {
   vi.setSystemTime(new Date(2026, 11, 31, 20, 13))
 })
@@ -440,4 +445,156 @@ test('the button of an empty note only puts the caret there, so Redo stays', asy
 
   // Assert
   expect(field).toHaveValue('R')
+})
+
+test('finished lines look as in the app: a check mark, and the text stays as it is', () => {
+  // Act
+  const { container } = render(<TryNote />)
+
+  // Assert
+  expect(container.querySelectorAll('[data-finished-check]')).toHaveLength(3)
+  expect(screen.getByRole('textbox')).toHaveValue(EXAMPLE_TEXT)
+})
+
+test('whoever goes on writing after the keys starts the next line', () => {
+  // Arrange: the browser inserts the line break itself
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Act
+  fireEvent(field, typedLetter('C'))
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test('a finished line that a visitor corrects later stays one line', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  const end = '- [x] Water the plants'.length
+  field.focus()
+  field.setSelectionRange(end, end)
+
+  // Act
+  fireEvent(field, typedLetter('!'))
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test('a click behind another finished line corrects that line, also right after the keys', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  const end = '- [x] Water the plants'.length
+  field.setSelectionRange(end, end)
+
+  // Act
+  fireEvent(field, typedLetter('!'))
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test('a paste that does not fit leaves no empty line behind', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Act
+  fireEvent.paste(field, {
+    clipboardData: { getData: () => 'a'.repeat(500) },
+  })
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test('the keys on the empty row below a line finish that line, as in the app', () => {
+  // Arrange: many people press Return after a line by habit
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(field, { target: { value: `${EXAMPLE_TEXT}\n` } })
+  expect(screen.getByRole('button', { name: /Finish this line/ })).toBeVisible()
+
+  // Act
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Assert
+  expect(field).toHaveValue(`${FINISHED_TEXT}\n`)
+})
+
+test('a click on a check mark means the words behind it', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  field.setSelectionRange(2, 2)
+
+  // Act
+  fireEvent.click(field)
+
+  // Assert
+  expect(field.selectionStart).toBe('- [x] '.length)
+})
+
+test.each([
+  ['a letter', 'C', false],
+  ['a space, which the new line stands for', ' ', true],
+])('after Redo, %s starts the next line too', (_name, letter, isTaken) => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  fireEvent.keyDown(field, { key: 'z', metaKey: true })
+  fireEvent.keyDown(field, { key: 'z', metaKey: true, shiftKey: true })
+  const typed = Object.assign(
+    new Event('textInput', { bubbles: true, cancelable: true }),
+    { data: letter },
+  )
+
+  // Act
+  fireEvent(field, typed)
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+  expect(typed.defaultPrevented).toBe(isTaken)
+  Reflect.deleteProperty(document, 'execCommand')
 })

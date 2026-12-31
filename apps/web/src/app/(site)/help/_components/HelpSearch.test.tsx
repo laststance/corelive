@@ -1,0 +1,392 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
+
+import { listSearchEntries } from '../_content/searchHelp'
+
+import { HelpSearch } from './HelpSearch'
+
+/** Where the search sends the browser. */
+let assign = vi.fn()
+
+/** Answers every request for the search data. */
+function serve(...answers: (Response | Error)[]) {
+  const fetchData = vi.fn(async () => {
+    const answer = answers.length > 1 ? answers.shift()! : answers[0]!
+    if (answer instanceof Error) throw answer
+    return answer.clone()
+  })
+  vi.stubGlobal('fetch', fetchData)
+  return fetchData
+}
+
+beforeEach(() => {
+  assign = vi.fn()
+  vi.spyOn(window.location, 'assign').mockImplementation(assign)
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+  // The list scrolls to the chosen result, and the test page has no layout.
+  Element.prototype.scrollIntoView = vi.fn()
+})
+
+afterEach(() => {
+  cleanup()
+  sessionStorage.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+// Value: protects=finding a setting without the mouse; fails_when=⌘K, typing, the arrow keys or Enter stops working;
+// no_claim=that the browser then shows the row, which the QA with a real browser covers.
+test('with the keyboard alone, a person opens the search, finds Daily lines and goes to it', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  const field = await screen.findByRole('combobox', { name: 'Search the help' })
+  expect(field).toHaveFocus()
+  await user.keyboard('daily lines')
+  const options = await screen.findAllByRole('option')
+  expect(options[0]).toHaveTextContent('How do I get the same lines every day?')
+  expect(options[0]).toHaveAttribute('aria-selected', 'true')
+  await user.keyboard('{ArrowDown}')
+  expect(options[1]).toHaveTextContent('Daily lines')
+  expect(options[1]).toHaveAttribute('aria-selected', 'true')
+  // A screen reader says the result that Enter opens.
+  expect(field).toHaveAttribute('aria-activedescendant', options[1]!.id)
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(assign).toHaveBeenCalledExactlyOnceWith(
+    '/help/reference/mac-settings#daily-lines-daily-lines',
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+// Value: protects=a result on the page that is open; fails_when=the browser is sent to the row while the dialog still
+// holds the focus, so that the row never gets it; no_claim=the focus itself, which needs a real browser.
+test('a result on the same page opens after the dialog is gone', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  window.history.replaceState(null, '', '/help/reference/mac-settings')
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  assign.mockImplementation(() => {
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+  await user.keyboard('daily lines{ArrowDown}{Enter}')
+
+  // Assert
+  await waitFor(() =>
+    expect(assign).toHaveBeenCalledExactlyOnceWith(
+      '/help/reference/mac-settings#daily-lines-daily-lines',
+    ),
+  )
+})
+
+test('an open search offers the questions of a first day', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+
+  // Assert
+  const first = await screen.findByRole('group', { name: 'Try one of these' })
+  expect(
+    within(first)
+      .getAllByRole('option')
+      .map((option) => option.firstChild?.textContent),
+  ).toEqual([
+    'How do I write my first line?',
+    'How do I bring a finished line back?',
+    'How do I open CoreLive from any app?',
+    'Where is my writing?',
+    'Where did my window go?',
+  ])
+})
+
+test('a person who cannot see the list hears how many results a word has', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+  await screen.findAllByRole('option')
+  await user.keyboard('daily lines')
+
+  // Assert
+  expect(screen.getAllByRole('option')).toHaveLength(5)
+  expect(screen.getByText('5 results')).toHaveAttribute('role', 'status')
+})
+
+test('a word without results keeps the text and shows two ways on', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+  await screen.findAllByRole('option')
+  await user.keyboard('kanban')
+
+  // Assert
+  expect(await screen.findByText(/Nothing for “kanban”\./)).toBeVisible()
+  expect(screen.getByRole('combobox')).toHaveValue('kanban')
+  expect(screen.getByRole('link', { name: 'all questions' })).toHaveAttribute(
+    'href',
+    '/help#questions',
+  )
+  expect(screen.getByRole('link', { name: 'Tell us' })).toHaveAttribute(
+    'href',
+    '/help/report-a-problem',
+  )
+})
+
+test.each([
+  ['the connection is gone', new TypeError('Failed to fetch')],
+  ['the server has a problem', new Response('', { status: 500 })],
+])(
+  'when %s, the search says so and works after Try again',
+  async (_why, problem) => {
+    // Arrange
+    const user = userEvent.setup()
+    const fetchData = serve(problem, Response.json(listSearchEntries()))
+    render(<HelpSearch />)
+
+    // Act
+    await user.keyboard('{Meta>}k{/Meta}')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The search could not load.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    // Assert
+    expect(await screen.findAllByRole('option')).toHaveLength(5)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(fetchData).toHaveBeenCalledTimes(2)
+  },
+)
+
+test('Escape closes the search and gives the focus back, and typing replaces the last word', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fetchData = serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+  const button = screen.getByRole('button', { name: 'Search the help' })
+
+  // Act
+  await user.click(button)
+  await screen.findAllByRole('option')
+  await user.keyboard('undo{Escape}')
+
+  // Assert
+  await waitFor(() => expect(button).toHaveFocus())
+
+  // Act
+  await user.click(button)
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
+  await user.keyboard('font')
+  expect(screen.getByRole('combobox')).toHaveValue('font')
+  // The data is already there.
+  expect(fetchData).toHaveBeenCalledOnce()
+})
+
+// Value: protects=the place of a person who uses the keyboard; fails_when=⌘K in the open search takes its own field
+// for the place to return to, or a way out keeps the old word; no_claim=nothing beyond protects.
+test('a second ⌘K closes the search and goes back, and Close keeps the word too', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(
+    <>
+      <a href="/help/undo">A link in the text</a>
+      <HelpSearch />
+    </>,
+  )
+  const link = screen.getByRole('link', { name: 'A link in the text' })
+  link.focus()
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+  await user.keyboard('undo{Meta>}k{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(link).toHaveFocus())
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}undo')
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  await user.keyboard('{Meta>}k{/Meta}')
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
+})
+
+// Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or
+// does nothing; no_claim=nothing beyond protects.
+test('Enter on a button of the search presses that button and opens no result', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(new TypeError('Failed to fetch'), Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  const again = await screen.findByRole('button', { name: 'Try again' })
+  again.focus()
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(await screen.findAllByRole('option')).toHaveLength(5)
+
+  // Act
+  screen.getByRole('button', { name: 'Close' }).focus()
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(assign).not.toHaveBeenCalled()
+})
+
+test('⌘ and a click leave a result to the browser, which opens a new tab', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  const [result] = await screen.findAllByRole('option')
+  await user.keyboard('{Meta>}')
+  await user.click(result!)
+  await user.keyboard('{/Meta}')
+
+  // Assert
+  expect(result).toHaveAttribute('href', '/help/first-line')
+  expect(assign).not.toHaveBeenCalled()
+  expect(screen.getByRole('dialog')).toBeVisible()
+})
+
+// Value: protects=the way on from an empty search; fails_when=the page jumps to the questions and then back to the
+// button, because the button takes the focus last; no_claim=the scrolling itself, which needs a real browser.
+test('on the start of the help, "all questions" leads there and does not come back to the button', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  window.history.replaceState(null, '', '/help')
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  render(<HelpSearch />)
+  const button = screen.getByRole('button', { name: 'Search the help' })
+
+  // Act
+  await user.click(button)
+  await screen.findAllByRole('option')
+  await user.keyboard('kanban')
+  await user.click(screen.getByRole('link', { name: 'all questions' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/help#questions'),
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(button).not.toHaveFocus()
+})
+
+test('after Try again, a person can go on typing', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(new TypeError('Failed to fetch'), Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+  await screen.findAllByRole('option')
+  await user.keyboard('undo')
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
+})
+
+test('Escape that cancels a Japanese conversion leaves the search open', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+
+  // Act
+  fireEvent.keyDown(screen.getByRole('combobox'), {
+    key: 'Escape',
+    isComposing: true,
+  })
+
+  // Assert
+  expect(screen.getByRole('dialog')).toBeVisible()
+})
+
+test.each([
+  { platform: 'MacIntel', keys: '{Control>}k{/Control}', opens: false },
+  { platform: 'MacIntel', keys: '{Meta>}k{/Meta}', opens: true },
+  { platform: 'Win32', keys: '{Control>}k{/Control}', opens: true },
+])(
+  'on $platform, $keys opens the search: $opens',
+  async ({ platform, keys, opens }) => {
+    // Arrange
+    const user = userEvent.setup()
+    serve(Response.json(listSearchEntries()))
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
+    render(<HelpSearch />)
+
+    // Act
+    await user.keyboard(keys)
+
+    // Assert
+    // On a Mac, Control and K delete the rest of a line in every text field.
+    expect(screen.queryAllByRole('dialog')).toHaveLength(opens ? 1 : 0)
+  },
+)
+
+test('⌘ and a click on "all questions" keep the search open and leave the new tab to the browser', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+  await user.keyboard('kanban')
+
+  // Act
+  await user.keyboard('{Meta>}')
+  await user.click(screen.getByRole('link', { name: 'all questions' }))
+  await user.keyboard('{/Meta}')
+
+  // Assert
+  expect(screen.getByRole('dialog')).toBeVisible()
+  expect(assign).not.toHaveBeenCalled()
+})

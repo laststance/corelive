@@ -2544,7 +2544,7 @@ export class WorkspaceService {
     }
   }
 
-  /** Keeps the text of the version that was not chosen under Preserved writing.
+  /** Keeps the text of the version that was not chosen under Recovery copies.
    * @example this.keepAlternative(state, completion, remote.title)
    */
   private keepAlternative(

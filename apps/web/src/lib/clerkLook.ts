@@ -7,8 +7,9 @@ type ClerkProviderProps = ComponentProps<typeof ClerkProvider>
 const FOCUS =
   'focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring'
 
-/** An outlined button of ours. */
-const OUTLINE_BUTTON = `h-9 pointer-coarse:h-11 border border-input bg-background bg-none text-foreground shadow-xs after:hidden hover:bg-accent hover:text-accent-foreground ${FOCUS}`
+/** An outlined button of ours. Clerk gives its buttons an `--accent` of their own, the filled color, so the
+ * hover color is another token. */
+const OUTLINE_BUTTON = `h-9 pointer-coarse:h-11 border border-input bg-background bg-none text-foreground shadow-xs after:hidden hover:bg-muted hover:text-foreground ${FOCUS}`
 
 /** A link in a sentence, high enough for a finger. */
 const TEXT_LINK =
@@ -28,14 +29,19 @@ const FORM_LAYOUT = {
   dividerLine: 'bg-border',
   footerAction: 'mx-0 w-full items-center justify-start',
   footerItem: '[&_*]:justify-start',
-  backRow: 'justify-start',
+  backRow: 'ml-0 mr-auto justify-start',
   backLink: 'mr-auto',
   otpCodeField: 'items-start',
   otpCodeFieldInputs: 'justify-start',
   formFieldLabel: 'text-left',
-  // A mistake that is being corrected is not a mistake any more; see useFormCare.
+  // A mistake that is being corrected is not a mistake any more, and a rule that is broken stands below its
+  // field at once; see useFormCare.
   formField:
-    '[&[data-edited]_.cl-formFieldErrorText]:hidden [&[data-edited]_input]:border-input',
+    '[&:is([data-edited],[data-untouched])_.cl-formFieldErrorText]:hidden [&:is([data-edited],[data-untouched]):not([data-hint])_input]:border-control-border [&:is([data-edited],[data-hint])>span]:hidden [&[data-hint]>div:last-child:not(:first-child)]:hidden [&[data-hint]_.cl-formFieldHintText]:hidden [&[data-hint]_.cl-formFieldInfoText]:hidden [&[data-hint]_input]:border-destructive after:mt-1 after:w-full after:text-pretty after:text-left after:text-[0.8125rem] after:leading-[1.125rem] data-[note]:after:text-muted-foreground data-[note]:after:content-[attr(data-note)] [&[data-hint]]:after:text-destructive [&[data-hint]]:after:content-[attr(data-hint)]',
+  // One look for every mistake, whoever found it.
+  formFieldErrorText: 'text-[0.8125rem] leading-[1.125rem] [&_svg]:hidden',
+  // Our own help stands below the form. Clerk's page has only a button for an address that nobody reads.
+  footerAction__havingTrouble: 'hidden',
 } as const
 
 /**
@@ -71,18 +77,21 @@ export const CLERK_APPEARANCE: ClerkProviderProps['appearance'] = {
     profileSection__danger: 'hidden',
     buttonArrowIcon: 'hidden',
     socialButtonsBlockButtonText: 'text-foreground',
-    formButtonPrimary: `h-9 pointer-coarse:h-11 border border-transparent bg-primary bg-none text-sm text-primary-foreground shadow-none after:hidden hover:bg-primary/90 focus-visible:ring-offset-2 focus-visible:ring-offset-background ${FOCUS}`,
+    // While it turns, Clerk hides the word with a style of the element.
+    formButtonPrimary: `h-9 pointer-coarse:h-11 border border-transparent bg-primary bg-none text-sm text-primary-foreground shadow-none after:hidden hover:bg-[color-mix(in_oklch,var(--primary),var(--foreground)_12%)] focus-visible:ring-offset-2 focus-visible:ring-offset-background [&_.cl-spinner]:static [&_.cl-spinner+span]:!visible ${FOCUS}`,
     socialButtonsBlockButton: OUTLINE_BUTTON,
     alternativeMethodsBlockButton: OUTLINE_BUTTON,
     alternativeMethodsBlockButtonArrow: 'hidden',
-    formFieldInput: `h-9 max-h-none pointer-coarse:h-11 border border-input text-sm shadow-xs aria-invalid:border-destructive pointer-coarse:text-base ${FOCUS}`,
+    formFieldInput: `h-9 max-h-none pointer-coarse:h-11 border border-control-border text-sm shadow-xs aria-invalid:border-destructive pointer-coarse:text-base ${FOCUS}`,
     formFieldInputShowPasswordButton:
       'pointer-coarse:inset-y-0 pointer-coarse:right-0 pointer-coarse:m-0 pointer-coarse:size-11',
     footerActionLink: TEXT_LINK,
     formFieldAction: TEXT_LINK,
     backLink: TEXT_LINK,
-    identityPreviewEditButton: 'size-6 pointer-coarse:size-11',
-    otpCodeFieldInput: `border border-input bg-background text-foreground shadow-xs aria-invalid:border-destructive ${FOCUS}`,
+    // A pencil alone does not say that it leads back.
+    identityPreviewEditButton:
+      'h-6 w-auto gap-1 px-1 text-sm text-foreground underline underline-offset-4 after:static after:bg-none after:opacity-100 after:content-["Change"] pointer-coarse:h-11 pointer-coarse:px-3',
+    otpCodeFieldInput: `border border-control-border bg-background text-foreground shadow-xs aria-invalid:border-destructive ${FOCUS}`,
   },
 }
 
@@ -117,10 +126,11 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
       label__alternativeMethods: 'Or sign in another way',
       blockButton__resetPassword: 'Get a code to set a new one',
     },
+    // Its title is not the one of the next step, or a right code would look like no answer; see useFormCare.
     forgotPassword: {
-      title: 'Set a new password',
-      subtitle: 'We sent a code to your email address.',
-      subtitle_email: 'We sent a code to your email address.',
+      title: 'Check your email',
+      subtitle: 'We sent a code. After it you set a new password.',
+      subtitle_email: 'We sent a code. After it you set a new password.',
       formTitle: 'Code',
       resendButton: 'The code did not come? Send a new one',
     },
@@ -131,20 +141,13 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
     alternativeMethods: {
       title: 'Sign in another way',
       subtitle: 'Choose one of these.',
-      actionText: 'None of them works?',
-      actionLink: 'Get help',
-      getHelp: {
-        title: 'Get help',
-        content:
-          'Open “Trouble signing in?” below. It has answers and a place to write to us.',
-      },
     },
   },
   signUp: {
     start: {
       title: 'Create a CoreLive Dashboard account',
       subtitle:
-        'It shows what you finish in CoreLive for Mac. The app also works without an account. With an email address, we send you a code to finish.',
+        'Your finished lines go here with their times and categories, the earlier ones too. The text of your notes and files stays on your Mac.',
       actionText: 'Already have an account?',
       actionLink: 'Sign in',
     },
@@ -157,10 +160,10 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
   },
   backButton: 'Back',
   formFieldAction__forgotPassword: 'Forgot password?',
-  // The rule stands above the field, because a placeholder goes away with the first letter.
-  formFieldLabel__username:
-    'Username: 4 or more letters, digits, - or _, with at least one letter',
-  formFieldInputPlaceholder__username: 'You can sign in with it',
+  // The rules stand below the field as soon as one is broken; see useFormCare.
+  formFieldLabel__username: 'Username',
+  formFieldLabel__emailAddress: 'Email address',
+  formFieldInputPlaceholder__username: '',
   formFieldInputPlaceholder__signUpPassword: 'At least 8 characters',
   lastAuthenticationStrategy: 'Last used',
   unstable__errors: {
@@ -179,6 +182,7 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
     form_password_pwned:
       'This password is in a public list of stolen passwords. Choose another one.',
     form_password_length_too_short: 'Use at least 8 characters.',
+    form_username_invalid_length: 'Use 4 to 64 characters.',
     form_username_invalid_character:
       'Use only letters, digits, - and _ in the username.',
     form_username_needs_non_number_char: 'Add a letter to the username.',

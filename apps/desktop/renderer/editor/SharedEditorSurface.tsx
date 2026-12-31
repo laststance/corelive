@@ -7,10 +7,10 @@ import {
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
 import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
-import { FinishedLineChecks } from '@corelive/live-editor/finished-line-checks'
 import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
 import { canHideLineMarks } from '@corelive/live-editor/line-marks'
 import { LINE_MARKS_CLASS } from '@corelive/live-editor/line-marks-font'
+import { LineSigns } from '@corelive/live-editor/line-signs'
 import { Button } from '@corelive/live-editor/ui/button'
 import { X } from 'lucide-react'
 import type * as React from 'react'
@@ -349,7 +349,7 @@ function EditorNoteField({
         <FinishedLineStrikes {...layerProps} isMarkdown={highlightMarkdown} />
       )}
       {hasLineSigns && (
-        <FinishedLineChecks
+        <LineSigns
           {...layerProps}
           {...(onLineSign ? { onPress: onLineSign } : {})}
         />

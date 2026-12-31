@@ -6,6 +6,17 @@ import { defineConfig } from 'vitest/config'
 
 // Unit tests configuration only
 export default defineConfig({
+  plugins: [
+    {
+      // Next.js imports a picture as an object with its size; Vite would give its address alone.
+      name: 'next-pictures',
+      enforce: 'pre',
+      load: (id) =>
+        id.endsWith('.webp')
+          ? `export default ${JSON.stringify({ src: id, width: 720, height: 600 })}`
+          : null,
+    },
+  ],
   test: {
     // Concurrent workspace suites must not clear each other's transformed modules.
     fsModuleCachePath: fileURLToPath(

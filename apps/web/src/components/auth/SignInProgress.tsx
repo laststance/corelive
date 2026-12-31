@@ -20,7 +20,7 @@ const SLOW_AFTER_MS = 12_000
  */
 export function SignInProgress({
   title = 'Signing you in…',
-  children = 'This takes a moment.',
+  children,
 }: {
   title?: string
   children?: ReactNode
@@ -47,7 +47,7 @@ export function SignInProgress({
           Check your connection. A blocker in the browser can stop the sign-in
           too, so allow this site there.
         </p>
-        <div className="space-y-2">{children}</div>
+        {children ? <div className="space-y-2">{children}</div> : null}
       </MessageCard>
     )
   return (
@@ -57,7 +57,9 @@ export function SignInProgress({
           aria-hidden="true"
           className="mt-1 size-4 shrink-0 rounded-full border-2 border-border border-t-primary motion-safe:animate-spin"
         />
-        <div className="min-w-0 space-y-2">{children}</div>
+        <div className="min-w-0 space-y-2">
+          {children ?? 'This takes a moment.'}
+        </div>
       </div>
     </MessageCard>
   )

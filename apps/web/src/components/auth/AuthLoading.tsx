@@ -78,10 +78,13 @@ export function AuthLoading({
       </p>
       <div aria-hidden="true">
         <Skeleton className="h-6 w-64" />
-        <Skeleton className="mt-2 h-10 w-full" />
+        <Skeleton
+          className={cn('mt-2 h-10 w-full', flow === 'sign-up' && 'h-14')}
+        />
         <Skeleton className="pointer-coarse:h-11 mt-8 h-9 w-full" />
         <div
-          className={cn('mt-20 space-y-8', flow === 'sign-up' && 'space-y-7')}
+          // The fields of the sign-up form have a line below them.
+          className={cn('mt-20 space-y-8', flow === 'sign-up' && 'space-y-12')}
         >
           {(flow === 'sign-up'
             ? ['name', 'address', 'password']
@@ -122,7 +125,7 @@ function ReportFailure({ onFailure }: { onFailure: () => void }) {
  */
 function AuthUnavailable() {
   return (
-    <div role="alert" className="space-y-4">
+    <div role="alert" data-auth-unavailable className="space-y-4">
       <div className="space-y-2">
         <h1 className="type-h3">The form could not load</h1>
         <p className="type-body text-muted-foreground">

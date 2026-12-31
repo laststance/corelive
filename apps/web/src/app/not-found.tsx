@@ -2,14 +2,32 @@ import type { Metadata } from 'next'
 
 import { WrongAddress } from '@/components/WrongAddress'
 
-export const metadata: Metadata = { title: 'Page not found' }
+import { WrongHelpAddress } from './(site)/help/_components/WrongHelpAddress'
+import { ARTICLES, REFERENCE_SUMMARIES } from './(site)/help/_content'
+
+export const metadata: Metadata = {
+  title: { absolute: 'Page not found | CoreLive' },
+}
+
+/** All pages of the help, for an address that looks like one of them. */
+const HELP_PAGES = [
+  ...ARTICLES.map(({ slug, question }) => ({
+    href: `/help/${slug}`,
+    title: question,
+  })),
+  ...REFERENCE_SUMMARIES.map(({ slug, linkName }) => ({
+    href: `/help/reference/${slug}`,
+    title: linkName,
+  })),
+]
 
 /**
  * Answers an address that no page has, such as an old bookmark or a typing mistake.
  * Next.js renders it for every unknown address, for people who are signed in and for those who are not.
+ * An address of the help also gets the search of the help.
  * @example
  * // https://www.corelive.app/skil-tree
  */
 export default function NotFound() {
-  return <WrongAddress />
+  return <WrongAddress help={<WrongHelpAddress pages={HELP_PAGES} />} />
 }
