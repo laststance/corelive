@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 
 import { log } from '@/lib/logger'
 
+import { useForgetQueries } from './useForgetQueries'
+
 /**
  * Ends the session, in the browser and in an old desktop window that shows the Dashboard.
  * The account menu and the Settings page call it.
@@ -15,6 +17,7 @@ export function useLogout(): {
   logOut: () => Promise<void>
 } {
   const { signOut } = useClerk()
+  const forgetQueries = useForgetQueries()
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
   const logOut = async (): Promise<void> => {
@@ -33,6 +36,7 @@ export function useLogout(): {
         return
       }
       await signOut()
+      forgetQueries()
     } catch (error) {
       log.error('Logout failed:', error)
       toast.error(

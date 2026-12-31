@@ -1,8 +1,8 @@
 'use client'
 
-import { PageHeader } from '@/app/(main)/_components/PageHeader'
-import { HelpTopic } from '@/app/(main)/_components/PageHelp'
-import { PAGE_WIDTH_CLASS } from '@/app/(main)/_components/pageWidth'
+import { PageHeader } from '@/app/(account)/(main)/_components/PageHeader'
+import { HelpTopic } from '@/app/(account)/(main)/_components/PageHelp'
+import { PAGE_WIDTH_CLASS } from '@/app/(account)/(main)/_components/pageWidth'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import {
   HOME_SSR_HINT_COOKIE_MAX_AGE_SECONDS,

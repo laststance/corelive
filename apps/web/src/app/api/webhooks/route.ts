@@ -7,6 +7,8 @@ import { requireRow } from '@/db/requireRow'
 import { categoryTable, userTable } from '@/db/schema'
 import { runTransaction } from '@/db/transaction'
 import { env } from '@/env.mjs'
+import { deleteAccountData } from '@/server/deletedAccount/deleteAccountData'
+import { isAccountDeleted } from '@/server/deletedAccount/isAccountDeleted'
 import { DEFAULT_CATEGORY_SEED } from '@/server/schemas/category'
 
 import { createModuleLogger } from '../../../lib/logger'
@@ -16,7 +18,7 @@ const webhookLog = createModuleLogger('clerkWebhook')
 export const runtime = 'nodejs'
 
 /**
- * Handles signed Clerk events from Next.js and creates each new user's default category.
+ * Handles signed Clerk events: `user.created` creates the user with a default category, and `user.deleted` deletes everything of the account.
  *
  * A `user.created` is safe to deliver twice and to deliver late: when the auth middleware already created the account (its row has no name or email yet), the event fills those in and keeps the one "General" category instead of failing on the unique Clerk ID. When another row already holds the event's email address (an account deleted or re-addressed in Clerk), the account is stored without an address instead of failing on the unique email or taking it from that row.
  * @param req - Incoming Clerk webhook request.
@@ -80,8 +82,10 @@ export async function POST(req: Request) {
     const outcome: { userId?: number; heldByUserId?: number } = {}
     try {
       await runTransaction(async (tx) => {
+        // A late or repeated event must not bring a deleted account back.
+        if (await isAccountDeleted(tx, userData.id)) return
         // The address is unique, and nothing in the app reads it. When another row already holds it (an
-        // account that was deleted or re-addressed in Clerk: no `user.deleted` / `user.updated` handler
+        // account that was re-addressed in Clerk, or deleted there before `user.deleted` was handled: no `user.updated` handler
         // exists), this account is stored without it. Taking the address from that row would need proof of
         // who owns it now, and a valid signature only proves the event happened: a replayed or late event of
         // an older account would take it back from the newer one. Storing it unclaimed is the one outcome that
@@ -141,6 +145,16 @@ export async function POST(req: Request) {
         { userId: outcome.userId, heldByUserId: outcome.heldByUserId },
         'Stored an account without an email: another account holds the address',
       )
+    }
+  }
+
+  // An account that was deleted in Clerk, or by our own button a moment ago.
+  if (evt.type === 'user.deleted' && evt.data.id) {
+    try {
+      await deleteAccountData(evt.data.id)
+    } catch (error) {
+      webhookLog.error({ error, svixId: svix_id }, 'Clerk deletion failed')
+      return new Response('Error occured', { status: 500 })
     }
   }
 

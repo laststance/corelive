@@ -1,6 +1,5 @@
 'use client'
 
-import { useUser } from '@clerk/nextjs'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
@@ -9,6 +8,22 @@ import { Button } from '@/components/ui/button'
 import { useMounted } from '@/hooks/use-mounted'
 
 import { MessageCard } from './MessageCard'
+
+/**
+ * Guesses from the cookies whether somebody is signed in.
+ *
+ * Clerk leaves the time of the sign-in in `__client_uat` for scripts, and 0 after signing out. This
+ * page stands outside the pages with an account, so that a wrong address loads no sign-in service.
+ * The guess only chooses two links; the Dashboard itself checks who opens it.
+ * @param cookies - `document.cookie`.
+ * @returns
+ * - true when a sign-in has left its time
+ * - false after signing out, and for whoever never signed in
+ * @example mayBeSignedIn('__client_uat=1') // => true
+ */
+function mayBeSignedIn(cookies: string): boolean {
+  return /(?:^|; )__client_uat=[1-9]/.test(cookies)
+}
 
 /**
  * Says that an address has no page, and offers the pages that this person can open.
@@ -20,8 +35,8 @@ import { MessageCard } from './MessageCard'
 export function WrongAddress({ help }: { help?: ReactNode }) {
   const pathname = usePathname()
   const isMounted = useMounted()
-  const { isLoaded, isSignedIn } = useUser()
   const isInHelp = isMounted && /^\/help(\/|$)/.test(pathname)
+  const isSignedIn = isMounted && mayBeSignedIn(document.cookie)
 
   return (
     <MessageCard
@@ -49,7 +64,7 @@ export function WrongAddress({ help }: { help?: ReactNode }) {
             </Button>
           )}
           {/* Somebody who is signed in would see this button for a moment. */}
-          {isLoaded && !isSignedIn ? (
+          {isMounted && !isSignedIn ? (
             <Button asChild variant="outline">
               <Link href="/login">Sign in</Link>
             </Button>

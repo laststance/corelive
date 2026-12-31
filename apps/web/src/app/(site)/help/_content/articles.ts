@@ -1319,7 +1319,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'No. You need one only for CoreLive Dashboard, which shows the lines of all your Macs in the browser.',
         before:
-          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac stays with the first account that you connect. CoreLive has no button yet that deletes an account.',
+          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac stays with the first account that you connect.',
         stepsTitle: 'Connect an account',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **Account** on the left.',
@@ -1334,6 +1334,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           'The text of your notes and files stays on this Mac. A file that you opened has a category with its name, and that name goes to your account.',
           'With **Not now**, nothing is sent.',
+          'You can [delete the account](/help/delete-account) at any time. [This is what it keeps](/privacy).',
           'An account with a password works too. Sign in at [corelive.app](/login) in your browser first, and then press **Continue in your browser** in CoreLive.',
           'Without a connection you can go on writing. Finished lines wait on your Mac until you are online.',
         ],
@@ -1392,13 +1393,38 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When it says “You are still signed in, because LiveEditor could not save your writing”, press **Open LiveEditor**, and [save your writing](/help/not-saved) first. When you see **Clear again**, press it.',
         notes: [
-          'What is already in your account stays there. CoreLive has no button yet that deletes an account.',
+          'What is already in your account stays there, until you [delete the account](/help/delete-account).',
           'You can go on writing and finishing lines. When you sign in to the same account again, CoreLive sends what you finished in the meantime.',
         ],
         picture: 'settings-sign-out',
         explains: ['mac-settings#account-sign-out'],
         related: ['account', 'where-is-my-writing', 'remove'],
         words: 'log out logout disconnect delete remove account',
+      },
+      {
+        slug: 'delete-account',
+        question: 'How do I delete my account?',
+        answer:
+          'Press **Delete account** in the Settings of CoreLive Dashboard. The notes and finished lines on your Macs stay there.',
+        before:
+          'Nobody can undo this. If you want to keep the finished lines of the account, press **Download as text** in the same place first.',
+        steps: [
+          'Open [the Settings of CoreLive Dashboard](/settings), and go to **Account**.',
+          'Press **Delete account**. A window shows the email address of the account.',
+          'Type `delete` in the field, and press **Delete account** there.',
+        ],
+        worked:
+          'You see the start page of the website, and you are signed out.',
+        stuck:
+          'When it says “Your data is deleted. The sign-in could not be removed. Try again.”, press **Delete account** once more.',
+        notes: [
+          'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
+          'The page about [privacy](/privacy) says what CoreLive keeps, and for how long.',
+        ],
+        explains: ['dashboard#settings-delete-account'],
+        related: ['sign-out', 'remove', 'account'],
+        words:
+          'remove close cancel account data privacy gdpr erase everything forget',
       },
     ],
   },
@@ -1539,7 +1565,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When macOS says that CoreLive is open, click its icon at the top right of the screen, and choose **Quit**. When there is no icon, open CoreLive once more, and press [[⌘Q]].',
         notes: [
-          'Copies in Time Machine, files you saved, and lines in your account stay. CoreLive has no button yet that deletes an account.',
+          'Copies in Time Machine, files you saved, and lines in your account stay. You can [delete the account](/help/delete-account) too.',
           'The extension stays in Chrome until you remove it on the page `chrome://extensions`.',
         ],
         related: ['copy-of-my-writing', 'sign-out', 'where-is-my-writing'],

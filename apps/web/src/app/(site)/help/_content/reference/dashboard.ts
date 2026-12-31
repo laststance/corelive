@@ -337,12 +337,21 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'Manage account',
           text: 'Opens your email address, your password, and the devices where you are signed in.',
-          words: 'password email delete account security',
+          words: 'password email security',
         },
         {
           name: 'Download as text',
           text: 'Saves one text file with every finished line, its day, time and category.',
           words: 'export download backup',
+        },
+        {
+          name: 'Delete account',
+          text: 'Deletes the account with the finished lines, categories and skills in it. First you type a word to confirm. What is on your Macs stays there.',
+        },
+        {
+          name: 'The field in that window',
+          covers: ['Type'],
+          text: 'Type `delete` here, and the button works.',
         },
         {
           name: 'Single-letter keys',

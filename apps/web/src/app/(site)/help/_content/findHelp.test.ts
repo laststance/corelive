@@ -68,7 +68,7 @@ test.each([
   ['price', 'Does CoreLive cost anything?'],
   ['windows', 'What do I need to run CoreLive?'],
   ['iphone', 'What do I need to run CoreLive?'],
-  ['delete account', 'What happens when I sign out?'],
+  ['delete account', 'How do I delete my account?'],
   ['support', 'How do I report a problem?'],
   ['language', 'What do I need to run CoreLive?'],
   ['reminder', 'Does CoreLive have due dates, reminders or teams?'],

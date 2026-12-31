@@ -27,6 +27,8 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 - [Connect an AI agent](https://www.corelive.app/help/ai-agents), and [what it can do](https://www.corelive.app/help/reference/agent-tools)
 - [Where your writing is](https://www.corelive.app/help/where-is-my-writing), and [what goes to an account](https://www.corelive.app/help/account)
 
+To delete the account and everything in it, open **Settings ▸ Delete account** on the website. The [privacy page](https://corelive.app/privacy) says what CoreLive keeps, where, and who can see it.
+
 ## Develop
 
 The repository holds four packages:

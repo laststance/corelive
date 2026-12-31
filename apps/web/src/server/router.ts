@@ -1,4 +1,4 @@
-import { whoami } from './procedures/account'
+import { deleteAccount, whoami } from './procedures/account'
 import {
   listCategories,
   createCategory,
@@ -36,6 +36,7 @@ import {
 export const router = {
   account: {
     whoami,
+    delete: deleteAccount,
   },
   dashboardAppearance: {
     get: getDashboardAppearance,

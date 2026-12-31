@@ -13,7 +13,7 @@ const FOLDERS = [
   'apps/desktop/chrome-extension',
   'apps/desktop/electron',
   'apps/desktop/renderer',
-  'apps/web/src/app/(main)',
+  'apps/web/src/app/(account)/(main)',
   'apps/web/src/components',
   'packages/desktop-contract/src',
   'packages/live-editor/src/ui',

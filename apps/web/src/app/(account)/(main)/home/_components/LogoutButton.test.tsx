@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -22,12 +23,14 @@ vi.mock('@/lib/logger', () => ({ log: { error: vi.fn() } }))
  */
 function mountLogoutMenu() {
   return render(
-    <DropdownMenu>
-      <DropdownMenuTrigger>Account menu</DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <LogoutButton />
-      </DropdownMenuContent>
-    </DropdownMenu>,
+    <QueryClientProvider client={new QueryClient()}>
+      <DropdownMenu>
+        <DropdownMenuTrigger>Account menu</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <LogoutButton />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </QueryClientProvider>,
   )
 }
 

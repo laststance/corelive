@@ -9,11 +9,11 @@ import type * as React from 'react'
  * Theme, account and keys of the website, inside the shared sidebar shell.
  * CoreLive for Mac has its own Settings window; the last section says so.
  *
- * @module app/(main)/settings/page
+ * @module app/(account)/(main)/settings/page
  */
-import { PageHeader } from '@/app/(main)/_components/PageHeader'
-import { HelpTopic } from '@/app/(main)/_components/PageHelp'
-import { PAGE_WIDTH_CLASS } from '@/app/(main)/_components/pageWidth'
+import { PageHeader } from '@/app/(account)/(main)/_components/PageHeader'
+import { HelpTopic } from '@/app/(account)/(main)/_components/PageHelp'
+import { PAGE_WIDTH_CLASS } from '@/app/(account)/(main)/_components/pageWidth'
 import { AccountSettings } from '@/components/settings/AccountSettings'
 import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
 import { KeyboardSettings } from '@/components/settings/KeyboardSettings'

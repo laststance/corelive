@@ -14,7 +14,7 @@ import ts from '@typescript/typescript6'
 /** Files that handle keys for the whole window or page. */
 const FOLDERS = [
   'apps/desktop/renderer',
-  'apps/web/src/app/(main)',
+  'apps/web/src/app/(account)/(main)',
   'apps/web/src/components',
   'apps/web/src/hooks',
   'packages/live-editor/src',

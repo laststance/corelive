@@ -6,12 +6,10 @@ import { expect, test, vi } from 'vitest'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { log } from '@/lib/logger'
 
-import NotFound from '../not-found'
+import NotFound from '../../not-found'
 
 import MainError from './error'
 
-const session = vi.hoisted(() => ({ isLoaded: true, isSignedIn: true }))
-vi.mock('@clerk/nextjs', () => ({ useUser: () => session }))
 vi.mock('next/navigation', () => ({ usePathname: () => '/skil-tree' }))
 
 // Value: protects=one broken page leaves the sidebar and says what to press; fails_when=the message has no heading, no focus or no way out; no_claim=that Next.js keeps the layout, which QA covers.
@@ -53,7 +51,7 @@ test.each([
   'a wrong address leads to pages that the person can open (signed in: %s)',
   (isSignedIn, first, firstHref, second, secondHref) => {
     // Arrange
-    session.isSignedIn = isSignedIn
+    document.cookie = isSignedIn ? '__client_uat=1' : '__client_uat=0'
 
     // Act
     render(<NotFound />)

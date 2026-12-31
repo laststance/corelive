@@ -12,6 +12,7 @@ test('search engines find the public pages and stay out of the pages with an acc
   expect(addresses.filter((address) => !address.includes('/help'))).toEqual([
     'https://www.corelive.app/',
     'https://www.corelive.app/download',
+    'https://www.corelive.app/privacy',
   ])
   expect(addresses).toContain('https://www.corelive.app/help')
   expect(addresses).toContain('https://www.corelive.app/help/undo')

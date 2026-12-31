@@ -6,6 +6,7 @@ import { helpAddresses } from './(site)/help/_content'
 const PUBLIC_PATHS = [
   '/',
   '/download',
+  '/privacy',
   // Rows of a reference page are part of that page.
   ...helpAddresses().filter((address) => !address.includes('#')),
 ]

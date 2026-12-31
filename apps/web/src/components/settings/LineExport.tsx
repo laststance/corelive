@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 
-import { describeDayCount } from '@/app/(main)/home/_components/describeDayCount'
+import { describeDayCount } from '@/app/(account)/(main)/home/_components/describeDayCount'
 import { Button } from '@/components/ui/button'
 import { getLocalTodayIsoDate } from '@/lib/getLocalTodayIsoDate'
 import { log } from '@/lib/logger'

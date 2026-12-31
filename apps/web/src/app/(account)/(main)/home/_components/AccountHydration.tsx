@@ -4,6 +4,8 @@ import { useAuth } from '@clerk/nextjs'
 import { type DehydratedState, HydrationBoundary } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
+import { isAccountMarkedDeleted } from '@/lib/deletedAccountMark'
+
 /**
  * Puts what the server read for this page into the query cache, but only for the account it was
  * read for.
@@ -25,8 +27,10 @@ export function AccountHydration({
 }) {
   const { isLoaded, userId } = useAuth()
   const isOwn = isLoaded && Boolean(userId) && userId === accountId
+  // This page may have been on its way while another tab deleted the account.
+  const isDeleted = isOwn && isAccountMarkedDeleted(userId ?? '')
   return (
-    <HydrationBoundary state={isOwn ? state : undefined}>
+    <HydrationBoundary state={isOwn && !isDeleted ? state : undefined}>
       {children}
     </HydrationBoundary>
   )

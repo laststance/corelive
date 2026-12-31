@@ -7,7 +7,7 @@ import type * as React from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { DAY_LEVELS } from '@/app/(main)/_components/PageHelp'
+import { DAY_LEVELS } from '@/app/(account)/(main)/_components/PageHelp'
 import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'

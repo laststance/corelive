@@ -31,9 +31,6 @@ import { ARTICLES, helpAddresses, nameOfPage, TOPICS } from './_content'
 import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
 
-vi.mock('@clerk/nextjs', () => ({
-  useUser: () => ({ isLoaded: true, isSignedIn: false }),
-}))
 vi.mock('../download/latestMacRelease', () => ({
   getReleaseForPage: async () => null,
 }))
@@ -104,7 +101,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(48)
+  expect(pages).toHaveLength(49)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -534,7 +531,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(42)
+  expect(listArticles()).toHaveLength(43)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -554,8 +551,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 42 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(429)
+  // 43 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(432)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

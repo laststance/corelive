@@ -230,7 +230,7 @@ test.each([
   },
   {
     title: 'arrow keys that only one of two windows has',
-    file: 'apps/web/src/app/(main)/home/_components/ContributionGraph.tsx',
+    file: 'apps/web/src/app/(account)/(main)/home/_components/ContributionGraph.tsx',
     from: '  ArrowUp: -1,',
     to: '',
     problems: ['keys: no window listens for ↑ any more.'],
@@ -643,7 +643,7 @@ test('reads the keys of a window, with or without ⌘', () => {
   onTestFinished(() => rmSync(folder, { recursive: true, force: true }))
   for (const each of [
     'apps/desktop/renderer',
-    'apps/web/src/app/(main)',
+    'apps/web/src/app/(account)/(main)',
     'apps/web/src/components',
     'apps/web/src/hooks',
     'packages/live-editor/src',

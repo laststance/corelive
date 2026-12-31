@@ -61,7 +61,7 @@ const PAGE_OF_DOCUMENT: Readonly<Record<string, ReferencePage>> = {
 /** Where the windows and pages of {@link checkHelp} have their controls. Each one has to belong to one of them. */
 const FOLDERS_WITH_CONTROLS = [
   'apps/desktop/renderer',
-  'apps/web/src/app/(main)',
+  'apps/web/src/app/(account)/(main)',
   'apps/web/src/components',
   'packages/live-editor/src',
 ]
@@ -128,7 +128,7 @@ function readDocuments(
 
 /** Finds the pages of the Dashboard, with everything that Next.js draws around or instead of them. */
 function readDashboardPages(repository: string): string[] {
-  const folder = join(repository, 'apps/web/src/app/(main)')
+  const folder = join(repository, 'apps/web/src/app/(account)/(main)')
   return readdirSync(folder, { recursive: true, encoding: 'utf8' })
     .filter((file) =>
       /(^|\/)(page|layout|template|error|loading|not-found|default)\.tsx$/.test(
@@ -396,7 +396,7 @@ async function readAnswers(
   ).matchAll(/<(?:label|button)[^>]*>([^<]+)</g))
     answers.push({ name, at: extension })
 
-  const signIn = 'apps/web/src/app/login-shell/page.tsx'
+  const signIn = 'apps/web/src/app/(account)/login-shell/page.tsx'
   for (const { names, at } of (await reader.read([signIn])).controls)
     answers.push(...names.map((name) => ({ name, at })))
   return answers.filter(

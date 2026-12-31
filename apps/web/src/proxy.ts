@@ -29,10 +29,17 @@ const middleware = clerkMiddleware(async (auth, req) => {
 export default middleware
 
 export const config = {
+  // Only the pages of `app/(account)` and the API. Whoever reads the public pages meets no sign-in
+  // service, not even for a redirect. A new page with an account needs an entry here.
   matcher: [
-    // Skip Next.js internals and all static files, unless found in search params
-    '/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)',
-    // Always run for API routes
+    '/home/:path*',
+    '/skill-tree/:path*',
+    '/settings/:path*',
+    '/login/:path*',
+    '/login-shell/:path*',
+    '/sign-up/:path*',
+    '/oauth/:path*',
+    '/desktop-auth/:path*',
     '/(api|trpc)(.*)',
   ],
 }
