@@ -30,8 +30,12 @@ export const AUTH_PATHNAMES: readonly string[] = [
   SIGN_UP_PATHNAME,
 ]
 
-/** Where Help ▸ Documentation, Settings ▸ Application ▸ Documentation and ⋯ ▸ Help in LiveEditor lead. */
-export const DOCUMENTATION_URL = 'https://github.com/laststance/corelive#readme'
+/**
+ * The help on the website: where Help ▸ Documentation, Settings ▸ Application ▸ Documentation, ⋯ ▸ Help
+ * in LiveEditor and the agent tool `open_documentation` lead. Installed apps keep this address, so a redirect has to stay
+ * if the help ever moves.
+ */
+export const DOCUMENTATION_URL = 'https://www.corelive.app/help'
 
 /**
  * Chromium net error for an intentionally cancelled load (`net::ERR_ABORTED`).

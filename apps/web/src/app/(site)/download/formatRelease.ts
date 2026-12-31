@@ -8,12 +8,16 @@ const RELEASE_DAY = new Intl.DateTimeFormat('en-US', {
 /**
  * Writes which file a download button gives.
  * @param release - The newest release, or null when it is unknown.
+ * @param file - The file that this browser gets.
  * @returns Version and size, or null when there is nothing true to say.
- * @example describeDownload(release) // => 'Version 0.33.0, 128 MB'
+ * @example describeDownload(release, 'dmg') // => 'Version 0.33.0, 128 MB'
  */
-export function describeDownload(release: MacRelease | null): string | null {
+export function describeDownload(
+  release: MacRelease | null,
+  file: 'dmg' | 'zip',
+): string | null {
   return release
-    ? `Version ${release.version}, ${formatFileSize(release.size)}`
+    ? `Version ${release.version}, ${formatFileSize(release[file].size)}`
     : null
 }
 

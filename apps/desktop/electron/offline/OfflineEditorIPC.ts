@@ -349,17 +349,33 @@ export class OfflineEditorIPC {
    * @example ipc.openYear()
    */
   openYear(): void {
+    this.openView('offline-editor-open-year')
+  }
+
+  /** Shows Details for View ▸ Details, or puts it away when it is in front.
+   * @example ipc.openDetails()
+   */
+  openDetails(): void {
+    this.openView('offline-editor-open-details')
+  }
+
+  /** Sends one of the two events above to the note, when it is there.
+   * @example this.openView('offline-editor-open-year')
+   */
+  private openView(
+    event: 'offline-editor-open-year' | 'offline-editor-open-details',
+  ): void {
     const front = this.windows.getLiveEditorWindow()?.isFocused()
       ? this.liveEditorContents()
       : null
     if (front) {
-      typedSend(front, 'offline-editor-open-year', true)
+      typedSend(front, event, true)
       return
     }
-    // Only a window that is really shown gets the year, not one whose start was called off.
+    // Only a window that is really shown gets it, not one whose start was called off.
     this.windows.showLiveEditor(() => {
       const page = this.windows.getLiveEditorWindow()?.webContents
-      if (page) typedSend(page, 'offline-editor-open-year', false)
+      if (page) typedSend(page, event, false)
     })
   }
 

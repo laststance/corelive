@@ -49,8 +49,16 @@ export function OAuthError({
             </Button>
           )}
           <Button
+            asChild
+            variant={onRetry || signInHref ? 'outline' : 'default'}
+          >
+            {/* macOS brings the app to the front, and the app itself does nothing for this link. Any other link
+                opens LiveEditor, which closes the sign-in window. */}
+            <a href="corelive://oauth/open">Open CoreLive</a>
+          </Button>
+          <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             onClick={() => {
               window.close()
               setTimeout(() => setIsStillOpen(true), CLOSE_NEEDS_MS)

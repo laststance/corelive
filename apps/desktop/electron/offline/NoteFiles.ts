@@ -302,7 +302,7 @@ export class NoteFiles {
         type: 'warning',
         message: `“${basename(file.path)}” was changed by another app.`,
         detail:
-          'Replacing it overwrites that change. Loading it replaces this note; the note’s text stays under Details → Preserved writing.',
+          'Replacing it overwrites that change. Loading it replaces this note; the note’s text stays under Details → Recovery copies.',
         buttons: ['Replace the File', 'Load the File', 'Cancel'],
         defaultId: 2,
         cancelId: 2,
@@ -365,7 +365,7 @@ export class NoteFiles {
         type: 'question',
         message: `“${basename(opened.file.path)}” and its note are different.`,
         detail:
-          'Loading the file replaces the note; the note’s text stays under Details → Preserved writing.',
+          'Loading the file replaces the note; the note’s text stays under Details → Recovery copies.',
         buttons: ['Load the File', 'Keep My Text'],
         defaultId: 1,
         cancelId: 1,

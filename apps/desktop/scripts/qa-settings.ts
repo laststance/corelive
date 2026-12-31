@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import type { SettingsSnapshot } from '@corelive/desktop-contract/offline-editor-api'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
+
+import { version } from '../package.json'
 
 import {
   exitWithFixtureError,
@@ -22,9 +23,6 @@ import {
 
 const COMMAND = 'qa:settings'
 const repo = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..')
-const desktopPackage = JSON.parse(
-  readFileSync(join(repo, 'apps/desktop/package.json'), 'utf8'),
-) as { version: string }
 // QA_FIXTURE_DIST lets tests point the build preflight at a missing directory.
 const ASSETS = join(
   process.env.QA_FIXTURE_DIST ?? join(repo, 'apps/desktop/dist-electron'),
@@ -150,7 +148,7 @@ if (!spec) {
     },
     syncDetails: async () => ({ rows: spec.rows ?? [], history: [], migrationSummary: null, preservedBackups: [], dashboardOnlyCount: 0, recoveryCopyCount: 0 }),
     config: { get: async (_path, fallback) => fallback, set: async () => true, open: async () => true },
-    app: { getVersion: async () => ${JSON.stringify(desktopPackage.version)} },
+    app: { getVersion: async () => new URLSearchParams(location.search).get('version') ?? ${JSON.stringify(version)} },
     place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
       checkForUpdates: async () => { await sleep(700); isChecked = true; return true; },

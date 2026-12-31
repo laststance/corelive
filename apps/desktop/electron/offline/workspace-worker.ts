@@ -5,6 +5,7 @@ import { CompletionRangeSchema } from '@corelive/desktop-contract/completion-his
 import {
   FinishedDayQuerySchema,
   FinishedYearQuerySchema,
+  HISTORY_LIMIT,
   type OfflineRecoveryPreview,
 } from '@corelive/desktop-contract/offline-editor-api'
 import {
@@ -12,6 +13,7 @@ import {
   DEVICE_OWNER_ID,
   DEVICE_WORKSPACE_FILE_NAME,
   OfflineWorkspaceSchema,
+  type OfflineCompletion,
   type OfflineWorkspace,
   validateWorkspaceChange,
   WorkspaceArchiveSchema,
@@ -135,6 +137,7 @@ async function finishDueWork(): Promise<WorkspaceView> {
  */
 async function openWorkspace(): Promise<WorkspaceView> {
   try {
+    await service.correctLeftLines()
     return await finishDueWork()
   } catch {
     return view(await file.read())
@@ -147,8 +150,7 @@ const pageSchema = z.object({
 })
 
 const undoPageSchema = pageSchema.extend({
-  /** Details reads its whole list again after each change, so that no line is skipped. */
-  limit: z.number().int().min(1).max(1000),
+  limit: z.number().int().min(1).max(HISTORY_LIMIT),
   search: z.string().max(255).optional(),
 })
 
@@ -381,7 +383,8 @@ async function dispatchHistory(
       }
     }
     case 'undoHistory': {
-      return service.undoable(undoPageSchema.parse(request.input))
+      const page = await service.undoable(undoPageSchema.parse(request.input))
+      return { ...page, ...(await readWaiting(page.completions)) }
     }
     case 'export':
       return exportWriting()
@@ -597,6 +600,32 @@ async function executeCommand(
   const draft = state.drafts[categoryId]
   if (!draft) throw new WorkspaceCommandError('category-unavailable')
   return { ...view(state), writtenDraft: { categoryId, draft } }
+}
+
+/** Finds what CoreLive Dashboard does not have yet, for the rows of Details, which uses it only with an account.
+ * @param completions - The lines of one page.
+ * @returns The ids among them that still have to be sent, and how many opened lines it still counts. Refused
+ * ones are not in that number, because Details asks about each of them.
+ * @example const { waitingIds } = await readWaiting(page.completions)
+ */
+async function readWaiting(
+  completions: OfflineCompletion[],
+): Promise<{ waitingIds: string[]; openedCount: number }> {
+  const state = await file.read()
+  const grouped = outboxByCompletion(state)
+  const isWaiting = (completion: OfflineCompletion): boolean => {
+    const entries = grouped.get(completion.id) ?? []
+    return entries.length > 0 || uploadKind(completion, entries) !== null
+  }
+  return {
+    waitingIds: completions.filter(isWaiting).map(({ id }) => id),
+    openedCount: Object.values(state.completions).filter(
+      (completion) =>
+        completion.cancelled &&
+        isWaiting(completion) &&
+        !grouped.get(completion.id)?.some(({ state }) => state === 'blocked'),
+    ).length,
+  }
 }
 
 /** Returns one page of distinct completion identities, prioritizing records that need repair.

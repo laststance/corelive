@@ -11,6 +11,7 @@ import { useState, useTransition, type ReactNode } from 'react'
 import {
   ElectronOAuthButtons,
   useShowElectronOAuth,
+  type SignInStep,
 } from '@/components/auth/ElectronOAuthButtons'
 import { MessageCard } from '@/components/MessageCard'
 import { Button } from '@/components/ui/button'
@@ -43,6 +44,19 @@ const HEATMAP_RIBBON_CELLS = [
 
 /** After this time Clerk does not come any more. */
 const LOADING_ENDS_AFTER_MS = 10_000
+/** As long as on the sign-in page of the website. */
+const LOADING_IS_SLOW_AFTER_MS = 3_000
+
+/** Where the account is in the Mac app. Its parts stay on one line. */
+const ACCOUNT_SETTINGS = 'Settings\u00a0▸\u00a0Account'
+
+/** What the window says in each step. "Your year is waiting" is its voice: an invitation, never a demand. */
+const SIGN_IN_TITLES: Record<SignInStep, string> = {
+  idle: 'Your year is waiting',
+  opening: 'Your year is waiting',
+  waiting: 'Finish in your browser',
+  failed: 'Sign-in did not work',
+}
 
 /**
  * The Electron login window's whole UI: a Clerk gate in front of the signed-out native-OAuth
@@ -58,6 +72,7 @@ const LOADING_ENDS_AFTER_MS = 10_000
  */
 export const LoginShell = function LoginShell() {
   const isMounted = useMounted()
+  const [step, setStep] = useState<SignInStep>('idle')
   const [isOpening, startOpening] = useTransition()
   const [openingError, setOpeningError] = useState<string | null>(null)
   const [hasRequestedOpen, setHasRequestedOpen] = useState(false)
@@ -86,7 +101,7 @@ export const LoginShell = function LoginShell() {
         await api.show()
       } catch {
         setOpeningError(
-          'LiveEditor did not open. Quit CoreLive and open it again.',
+          'LiveEditor did not open. Quit CoreLive and open it again. Your writing is safe.',
         )
       }
     })
@@ -130,14 +145,18 @@ export const LoginShell = function LoginShell() {
           ) : null}
           <p>
             Nothing is sent yet. To see your finished lines on CoreLive
-            Dashboard, open Settings ▸ Account in CoreLive and press Connect
+            Dashboard, open {ACCOUNT_SETTINGS} in CoreLive and press Connect
             this Mac.
           </p>
+          {email ? (
+            <p>Not your address? Sign out in {ACCOUNT_SETTINGS}.</p>
+          ) : null}
         </div>
         <div className="mt-6 space-y-2">
           {canOpenLiveEditor && (
             <Button
               type="button"
+              autoFocus
               className="w-full"
               onClick={openLiveEditor}
               disabled={isOpening}
@@ -164,7 +183,6 @@ export const LoginShell = function LoginShell() {
     )
   }
 
-  // "Your year is waiting" is the voice of this window: an invitation, never a demand.
   if (!canStartOAuth)
     return (
       <WindowFrame title="Update CoreLive to sign in">
@@ -176,31 +194,35 @@ export const LoginShell = function LoginShell() {
           </p>
           <p>
             Choose Check for Updates in the CoreLive menu, then open this window
-            again. Your writing stays where it is.
+            again. It opens from {ACCOUNT_SETTINGS}. Your writing stays where it
+            is.
           </p>
         </div>
       </WindowFrame>
     )
 
   return (
-    <WindowFrame title="Your year is waiting">
-      <p className="text-pretty text-sm text-muted-foreground">
-        Sign in to see your finished lines in the browser too. Your notes and
-        files stay on this Mac, and CoreLive works without an account.
-      </p>
-      <div className="mt-6">
-        <ElectronOAuthButtons />
-      </div>
-      {/* Follows the theme and is no real data, so it does not use the colors of the days. */}
-      <div className="mt-auto flex gap-1 pt-6" aria-hidden="true">
-        {HEATMAP_RIBBON_CELLS.map((cell) => (
-          <span
-            key={cell.id}
-            className="h-2.5 flex-1 rounded-[3px]"
-            style={{ backgroundColor: LOGIN_RIBBON_LEVEL_FILLS[cell.level] }}
-          />
-        ))}
-      </div>
+    <WindowFrame title={SIGN_IN_TITLES[step]}>
+      {/* Later the window says what happens, so nobody has to read past the invitation. */}
+      {step === 'waiting' || step === 'failed' ? null : (
+        <p className="mb-6 text-pretty text-sm text-muted-foreground">
+          Sign in to see your finished lines in the browser too. Your notes and
+          files stay on this Mac, and CoreLive works without an account.
+        </p>
+      )}
+      <ElectronOAuthButtons onStepChange={setStep} />
+      {step === 'idle' ? (
+        // Follows the theme and is no real data, so it does not use the colors of the days.
+        <div className="mt-auto flex gap-1 pt-6" aria-hidden="true">
+          {HEATMAP_RIBBON_CELLS.map((cell) => (
+            <span
+              key={cell.id}
+              className="h-2.5 flex-1 rounded-[3px]"
+              style={{ backgroundColor: LOGIN_RIBBON_LEVEL_FILLS[cell.level] }}
+            />
+          ))}
+        </div>
+      ) : null}
     </WindowFrame>
   )
 }
@@ -236,13 +258,19 @@ function WindowFrame({
  * @example <LoadingWindow />
  */
 function LoadingWindow() {
-  const [isSlow, setIsSlow] = useState(false)
+  const [stage, setStage] = useState<'loading' | 'slow' | 'failed'>('loading')
   useInitialEffect(() => {
-    const timer = setTimeout(() => setIsSlow(true), LOADING_ENDS_AFTER_MS)
-    return (): void => clearTimeout(timer)
+    const slowTimer = setTimeout(
+      () => setStage('slow'),
+      LOADING_IS_SLOW_AFTER_MS,
+    )
+    const endTimer = setTimeout(() => setStage('failed'), LOADING_ENDS_AFTER_MS)
+    return (): void => {
+      clearTimeout(slowTimer)
+      clearTimeout(endTimer)
+    }
   })
-
-  if (isSlow)
+  if (stage === 'failed')
     return (
       <WindowFrame title="Sign-in could not load">
         <div role="alert" className="space-y-6">
@@ -252,6 +280,7 @@ function LoadingWindow() {
           </p>
           <Button
             type="button"
+            autoFocus
             className="w-full"
             onClick={() => window.location.reload()}
           >
@@ -262,8 +291,17 @@ function LoadingWindow() {
     )
   return (
     <WindowFrame title="Loading…">
-      <p role="status" className="sr-only">
-        Sign-in is loading.
+      <p
+        role="status"
+        className={
+          stage === 'slow'
+            ? 'mb-4 text-pretty text-sm text-muted-foreground'
+            : 'sr-only'
+        }
+      >
+        {stage === 'slow'
+          ? 'This takes longer than usual. Check your connection.'
+          : 'Sign-in is loading.'}
       </p>
       <span
         aria-hidden="true"

@@ -30,10 +30,12 @@ export function changeOf({
     case 'insertTranspose':
       return 'insert'
     case 'insertFromPaste':
-      return data?.endsWith('\n') ? 'lineBreak' : 'insert'
+    case 'insertFromDrop':
+      return data?.endsWith('\n') ? 'lineBreak' : 'paste'
     case 'deleteByCut':
     case 'deleteByDrag':
-      return 'cut'
+      // The clipboard has the text by now, so exactly that text has to go.
+      return null
     default:
       // Undo brings its own text back, and an input method is asked with its first key.
       return inputType.startsWith('delete') ? 'delete' : null
@@ -52,16 +54,25 @@ export function stepOutOfMark(field: HTMLTextAreaElement): void {
     field.setSelectionRange(mark.end, mark.end)
 }
 
+/** The keys of every Mac text field that move the caret by one letter. */
+const ARROW_STEPS: Readonly<Record<string, 'left' | 'right'>> = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+}
+const CONTROL_STEPS: Readonly<Record<string, 'left' | 'right'>> = {
+  b: 'left',
+  f: 'right',
+}
+
 /** Moves the caret, or the moving end of a selection, over a mark before the browser takes one step.
  * Without it, six presses of an arrow key would show no change.
  * @example stepOverMark(event) // on each key that goes down
  */
 export function stepOverMark(event: KeyboardEvent<HTMLTextAreaElement>): void {
   const { key, metaKey, ctrlKey, shiftKey: isExtending } = event
-  const isLeft = key === 'ArrowLeft' || (ctrlKey && key === 'b')
-  const isRight = key === 'ArrowRight' || (ctrlKey && key === 'f')
+  const step = ARROW_STEPS[key] ?? (ctrlKey ? CONTROL_STEPS[key] : undefined)
   // Command goes to the edge of the row, where the caret is put in front of the words afterwards.
-  if (metaKey || !(isLeft || isRight)) return
+  if (metaKey || !step) return
   const field = event.currentTarget
   const { value, selectionStart, selectionEnd, selectionDirection } = field
   // An arrow without Shift only puts a selection away.
@@ -70,6 +81,7 @@ export function stepOverMark(event: KeyboardEvent<HTMLTextAreaElement>): void {
   const moving = isBackward ? selectionStart : selectionEnd
   const mark = lineMarkAt(value, moving)
   if (!mark) return
+  const isLeft = step === 'left'
   const isAtMark = isLeft
     ? moving === mark.end
     : moving >= mark.start && moving < mark.end

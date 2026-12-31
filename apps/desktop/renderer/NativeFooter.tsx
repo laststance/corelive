@@ -10,6 +10,7 @@ import { Button } from '@corelive/live-editor/ui/button'
 import { AlertCircle, CalendarDays, Undo2, X } from 'lucide-react'
 import {
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -36,8 +37,8 @@ export type ActionFeedback = {
   undoneBy?: Element | null
   /** Takes back what the message says. */
   onUndo?: () => void
-  /** The name of that button, where "Undo" already means to open a finished line. */
-  undoLabel?: string
+  /** What it takes back, where "Undo" already means to open a finished line. */
+  undoes?: 'move'
   /** Leads to files that this Mac still has, such as those that did not open. */
   onShowFiles?: () => void
   /** Takes an Undo back, so that a line of an earlier day does not lose its time. */
@@ -168,16 +169,42 @@ export function NativeFooter(props: FooterProps) {
           )}
           title={text}
         >
-          {text}
+          <FittingWords text={text} />
         </p>
         {detail && (
           <p className="truncate" title={detail}>
-            {detail}
+            <FittingWords text={detail} />
           </p>
         )}
       </div>
       {actions}
     </footer>
+  )
+}
+
+/** Shortens a status for a window under 400px, where the button beside it says the rest.
+ * @example shortWords('2 changes wait to sync') // => '2 changes to sync'
+ */
+const shortWords = (text: string): string =>
+  text
+    .replace(/^(Saved|Saving) on this Mac(…?)$/, '$1$2')
+    .replace(/ waits? to sync$/, ' to sync')
+    .replace(/ Sign in to sync\.$/, '')
+    .replace(/ your finished lines$/, '')
+
+/** Shows a status in words that fit, so that none is cut in the middle in a narrow window.
+ * @example <FittingWords text="Saved on this Mac" /> // => "Saved" beside the button in a narrow window
+ */
+function FittingWords({ text }: { text: string }) {
+  const short = shortWords(text)
+  if (short === text) return text
+  return (
+    <span
+      data-short={short}
+      className="max-[400px]:after:content-[attr(data-short)]"
+    >
+      <span className="max-[400px]:hidden">{text}</span>
+    </span>
   )
 }
 
@@ -265,6 +292,8 @@ function describeStatus(props: StatusProps): Status {
   if (feedback)
     return {
       text: feedback.text,
+      // An answer to what somebody just did, unlike the quiet words about saving.
+      isStrong: true,
       actions: (
         <FeedbackActions
           {...props}
@@ -301,7 +330,7 @@ function describeStatus(props: StatusProps): Status {
  * Lines from before are in the archive; without an account, all of them count as pending.
  * @example countFinished(main) // => 1
  */
-function countFinished({ workspace }: FooterProps['main']): number {
+export function countFinished({ workspace }: FooterProps['main']): number {
   const { eligibleUndoCount, pendingCount, today } = workspace
   return Math.max(eligibleUndoCount, pendingCount, today.total)
 }
@@ -442,10 +471,10 @@ export function NativeHeaderActions(props: FooterProps) {
   const completion = props.hasStatusLine ? undefined : justFinished(props)
   const failed = state.save === 'failed'
   const attention = describeAttention(props)
-  // Both views are empty before the first line, so they wait in a quieter color.
+  // Both views are empty before the first line, so they wait in a quieter color, as wide as later.
   const quiet =
     countFinished(props.main) === 0 && !attention
-      ? 'font-normal text-muted-foreground'
+      ? 'text-muted-foreground'
       : undefined
   const recovery = useRef<HTMLSpanElement>(null)
   const previousSave = useRef(state.save)
@@ -678,6 +707,7 @@ function syncCopy(sync: OfflineSyncStatus, isBusy: boolean): string {
 /** Announces an actual action result and offers optional navigation after cross-category restoration.
  * {@link NativeDetails} and {@link YourYear} show it below their lists, together with the reason for a failure.
  * Two lines of text in all leave room for the lists in the lowest window; the tooltips have the rest.
+ * Command+Z does what the button of the result does, as it does beside the note.
  * @example <ActionMessage error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */
 export function ActionMessage({
@@ -689,6 +719,20 @@ export function ActionMessage({
   error: string | null
 } & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
   const lines = error && feedback ? 'truncate' : 'line-clamp-2'
+  const takeBack = feedback?.onUndo ?? feedback?.onFinishAgain
+  const onUndoKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'z' || !event.metaKey || event.shiftKey || !takeBack)
+      return
+    // Words that were typed into the search are what the key means there, and a dialog is above the list.
+    if (event.target instanceof HTMLInputElement) return
+    if (document.querySelector('[role="dialog"]')) return
+    event.preventDefault()
+    takeBack()
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', onUndoKey)
+    return (): void => window.removeEventListener('keydown', onUndoKey)
+  }, [])
   return (
     <div className="flex min-h-10 items-center gap-2 pl-6 pr-2">
       {/* The space above and below stands here: on the text it would show the top of a third line. */}
@@ -768,7 +812,7 @@ function FeedbackActions({
           onClick={feedback.onUndo}
         >
           <Undo2 aria-hidden="true" />
-          {feedback.undoLabel ?? 'Undo'}
+          {feedback.undoes === 'move' ? 'Undo move' : 'Undo'}
         </Button>
       )}
       {canDismiss && <DismissButton onDismiss={onDismiss} />}

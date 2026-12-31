@@ -593,7 +593,7 @@ export const coreLiveTools = {
     empty,
   ),
   open_project_page: tool(
-    'Open the CoreLive project page in the browser.',
+    'Open the CoreLive website in the browser.',
     false,
     empty,
   ),

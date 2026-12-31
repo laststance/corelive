@@ -1,11 +1,10 @@
 import { ArrowDown } from 'lucide-react'
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { AppPicture } from '../_components/AppPicture'
-import { CodeLine } from '../_components/CodeLine'
 import { Key } from '../_components/Key'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
-import { REPOSITORY_URL } from '../download/releasesUrl'
 
 import popupDark from './pictures/chrome-popup-dark.webp'
 import popupLight from './pictures/chrome-popup-light.webp'
@@ -20,10 +19,6 @@ const FINISHED_LINES = [
   { time: '11:20 AM', title: 'How houseplants drink', category: 'Reading' },
   { time: '2:10 PM', title: 'Repair the broken links', category: 'Work' },
 ] as const
-
-/** Registers CoreLive with Claude Code; the README has the command for other agents too. */
-const AGENT_COMMAND =
-  'claude mcp add --scope user --transport stdio corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"'
 
 /** One moment: the time on the left, what happens next to it, and the interface below or beside. */
 function Moment({
@@ -51,7 +46,7 @@ function Moment({
   )
 }
 
-/** The request to an agent, the line that came from it, and the command that makes it possible. */
+/** The request to an agent, and the line that came from it. */
 function AgentPicture() {
   return (
     <div className="flex w-full flex-col items-start gap-4 lg:w-[480px]">
@@ -61,12 +56,6 @@ function AgentPicture() {
       </p>
       <ArrowDown aria-hidden="true" className="ml-4 size-5 stroke-1" />
       <FinishedRows lines={FINISHED_LINES.slice(-1)} />
-      <div className="mt-2 w-full">
-        <p className="type-small text-pretty text-muted-foreground">
-          Run this once in Terminal to connect Claude Code:
-        </p>
-        <CodeLine label="Copy the command">{AGENT_COMMAND}</CodeLine>
-      </div>
     </div>
   )
 }
@@ -139,12 +128,9 @@ export function OneDay() {
           <Key>K</Key> opens a small window with the page, and Enter adds it to
           your finished lines. You set the extension up once, with a switch in
           CoreLive and a folder that you drop into Chrome.{' '}
-          <a
-            href={`${REPOSITORY_URL}#add-the-page-you-read-in-chrome`}
-            className={TEXT_LINK_CLASS}
-          >
+          <Link href="/help/chrome" className={TEXT_LINK_CLASS}>
             Set up the extension
-          </a>
+          </Link>
         </Moment>
         <Moment
           time="2:10 PM"
@@ -152,13 +138,11 @@ export function OneDay() {
           picture={<AgentPicture />}
         >
           An agent on your Mac, such as Claude Code or Codex, can write down
-          what it finished for you. You connect it with one command.{' '}
-          <a
-            href={`${REPOSITORY_URL}#connect-an-ai-agent`}
-            className={TEXT_LINK_CLASS}
-          >
+          what it finished for you. Once CoreLive is in your Applications
+          folder, you connect it in the settings with one press.{' '}
+          <Link href="/help/ai-agents" className={TEXT_LINK_CLASS}>
             Connect another agent
-          </a>
+          </Link>
         </Moment>
         <Moment
           time="9:50 PM"

@@ -175,6 +175,8 @@ export class WindowManager {
    * Prevents the blur→hide handler from closing the window mid-resize.
    */
   private settingsWindowIsResizing: boolean
+  /** How the Mac writes hours; main reads it before the first window. */
+  hourCycle: 'h12' | 'h23' = 'h23'
   /** The writer follows steps in another app, see {@link keepSettingsOpen}. */
   private settingsStaysOpen = false
 
@@ -1000,6 +1002,7 @@ export class WindowManager {
       webPreferences: {
         additionalArguments: [
           `--corelive-app-origin=${this.getDashboardOrigin()}`,
+          `--corelive-hour-cycle=${this.hourCycle}`,
         ],
         nodeIntegration: false,
         contextIsolation: true,

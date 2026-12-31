@@ -33,7 +33,7 @@ const LINES: {
 
 /** Levels of 26 weeks, a week after the other: one letter for each day, from `a` for level 0 to `e` for level 4. */
 const WEEKS =
-  'abcabdb bcacbae cabdbca abcbdac dbcacba baedbca cbabdcb acbdbae bdcacbc dbacbea abcbdcb cdbacbd bcaebca dbcbadb acbdcbc bdcabeb cbdbcad dabcbdc bcedbca cbdacbd dbcbeac bcadcbd cdbebca dbcbdce cbdcebd dcedbed'.split(
+  'abcabdb bcacbae cabdbca abcbdac dbcacba baedbca cbabdcb acbdbae bdcacbc dbacbea abcbdcb cdbacbd bcaebca dbcbadb acbdcbc bdcabeb cbdbcad dabcbdc bcedbca cbdacbd dbcbeac bcadcbd cdbebca dbcbdce cbdcebd dcedbec'.split(
     ' ',
   )
 

@@ -282,13 +282,13 @@ One row of controls stands above the note. The category is at the left. **Detail
 
 One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, **Finish again** after a line was opened, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. Later it offers **Open the line again** at a finished line. It says "Saved" when the writing rests, and not between two words.
 
-Details and Your year stand in the quiet color until a line is finished, because both are empty before.
+Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
 
-A finished line is closed. Someone who goes on typing behind the line that they just finished gets a new line. Someone who puts the caret into another finished line corrects it, and its record takes the new words when the caret leaves. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
+A finished line is closed. A letter behind its words begins a new line where the caret stands since the finish, Undo, Redo or the opening of the note, and behind the last line of the note. Anywhere else in a finished line it corrects the words, and the record takes the new ones when the caret leaves. A line keeps its record through every edit around it, and when it goes away and comes back. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
 
 ### Details
 
-What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it; the way back from **Change category** is called **Undo move**.
+What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it; the way back from **Change category** is called **Undo move**. The result names the line, and Command+Z takes it back as in the note. The heading "Finished lines" is only read aloud when no other list stands above it, so the newest line stands high. Times are written as the Mac writes them. A button in a dialog has the name of what it does.
 
 ### Settings
 

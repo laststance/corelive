@@ -67,13 +67,13 @@ async function requestDesktopReturn(
       )
     }
     throw new Error(
-      'Could not prepare your return to CoreLive. Please try again.',
+      'You are signed in, but CoreLive did not open yet. Please try again.',
     )
   }
   const payload: unknown = await response.json().catch(() => null)
   if (!payload || typeof payload !== 'object') {
     throw new Error(
-      'Could not prepare your return to CoreLive. Please try again.',
+      'You are signed in, but CoreLive did not open yet. Please try again.',
     )
   }
   const token = 'token' in payload ? payload.token : undefined
@@ -89,7 +89,7 @@ async function requestDesktopReturn(
     expiresInSeconds > 60
   ) {
     throw new Error(
-      'Could not prepare your return to CoreLive. Please try again.',
+      'You are signed in, but CoreLive did not open yet. Please try again.',
     )
   }
   const validUntil = requestedAt + expiresInSeconds * 1000
@@ -200,7 +200,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         setErrorMessage(
           err instanceof Error
             ? err.message
-            : 'Could not prepare your return to CoreLive. Please try again.',
+            : 'You are signed in, but CoreLive did not open yet. Please try again.',
         )
       }
     }
@@ -240,7 +240,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         setErrorMessage(
           retryError instanceof Error
             ? retryError.message
-            : 'Could not prepare your return to CoreLive. Please try again.',
+            : 'You are signed in, but CoreLive did not open yet. Please try again.',
         )
         setStatus(
           retryError instanceof Error && retryError.cause === 401
@@ -251,7 +251,13 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
   }
 
   return (
-    <div ref={recoveryContent} aria-live="polite">
+    // A failure announces itself; read out by both, it would be heard twice.
+    <div
+      ref={recoveryContent}
+      aria-live={
+        status === 'error' || status === 'return-error' ? 'off' : 'polite'
+      }
+    >
       {match(status)
         .with('loading', 'creating-token', () => <SignInProgress />)
         .with('redirecting', () => (

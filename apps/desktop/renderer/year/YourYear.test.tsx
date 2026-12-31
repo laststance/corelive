@@ -187,7 +187,12 @@ function mountEditor(
     })),
     retry: async () => undefined,
     details: async () => ({ total: 0, records: [] }),
-    undoHistory: async () => ({ total: 0, completions: [] }),
+    undoHistory: async () => ({
+      total: 0,
+      completions: [],
+      waitingIds: [],
+      openedCount: 0,
+    }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
     signIn: async () => undefined,
     openSettings: async () => undefined,
@@ -214,6 +219,7 @@ function mountEditor(
     onFileOpened: () => () => undefined,
     onRevealed: listen(listeners.revealed),
     onOpenYear: listen(listeners.openYear),
+    onOpenDetails: () => () => undefined,
   } satisfies OfflineEditorAPI
   const api: LiveEditorAPI = {
     workspace: host,
@@ -814,7 +820,9 @@ test('Undo below the year shows its result below the year and keeps the keyboard
   await user.click(undo)
 
   // Assert
-  expect(await screen.findByText('Restored to General.')).toBeVisible()
+  expect(
+    await screen.findByText(/^“.+” is open again in General\.$/),
+  ).toBeVisible()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
 })

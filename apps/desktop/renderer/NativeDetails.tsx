@@ -1,13 +1,15 @@
-import type {
-  OfflineDetailsPage,
-  OfflineRecoveryPage,
-  OfflineUndoPage,
+import {
+  HISTORY_LIMIT,
+  type OfflineDetailsPage,
+  type OfflineRecoveryPage,
+  type OfflineUndoPage,
 } from '@corelive/desktop-contract/offline-editor-api'
 import type {
   LocalCategory,
   OfflineCompletion,
   OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { cn } from '@corelive/live-editor/cn'
 import { toLocalDayKey } from '@corelive/live-editor/day'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { shiftIsoDate } from '@corelive/live-editor/shiftIsoDate'
@@ -48,7 +50,7 @@ type Pages = {
 /** How many lines a list shows at first, and how many come with each step. */
 const FIRST_COUNT = 50
 /** The most lines in one list. Older ones are found by their words, or by their day in Your year. */
-const MOST_LINES = 1000
+const MOST_LINES = HISTORY_LIMIT
 /** The most lines that need a decision, and the most recovery copies; main gives no more at once. */
 const MOST_CHANGES = 100
 /** A search field stands above more lines than fit into a window. */
@@ -318,19 +320,6 @@ export function NativeDetails({
   // Without an account nothing ever leaves this Mac, so nothing waits either.
   const hasAccount =
     main.sync.state !== 'local-only' || main.sync.boundEmail !== null
-  /** The finished lines that CoreLive Dashboard does not have, for a word in their row. */
-  const waitingIds = new Set(
-    hasAccount
-      ? data.pages?.details.records.map(({ completion }) => completion.id)
-      : [],
-  )
-  const openedCount = hasAccount
-    ? (data.pages?.details.records.filter(
-        ({ entry, completion }) =>
-          completion.cancelled && entry.state !== 'blocked',
-      ).length ?? 0)
-    : 0
-
   return (
     <div
       ref={pane}
@@ -430,8 +419,8 @@ export function NativeDetails({
             search={data.search}
             isSearching={search !== '' || data.search !== ''}
             onSearch={searchLines}
-            waitingIds={waitingIds}
-            openedCount={openedCount}
+            hasAccount={hasAccount}
+            isAlone={blockedCount === 0 && data.pages.recovery.total === 0}
             more={moreOf('undo', MOST_LINES)}
           />
         )}
@@ -482,9 +471,8 @@ type More = { more: ReactNode }
  * The lines that can still be taken back, newest first, under a heading for each day.
  *
  * {@link NativeDetails} shows it in every state. The heading of a day stays in sight while its lines go by.
- * @param waitingIds - The lines that CoreLive Dashboard does not have yet; their rows say so.
- * @param openedCount - Lines that were opened again. They have no row here, but CoreLive Dashboard still shows them.
- * @example <FinishedLines page={page} categories={categories} busy={false} onUndo={undo} onMove={move} waitingIds={new Set()} openedCount={0} more={null} />
+ * @param hasAccount - Rows say when CoreLive Dashboard does not have their line yet. Opened lines have no row here.
+ * @example <FinishedLines page={page} categories={categories} busy={false} onUndo={undo} onMove={move} hasAccount={false} isAlone more={null} />
  */
 function FinishedLines({
   page,
@@ -495,8 +483,8 @@ function FinishedLines({
   search,
   isSearching,
   onSearch,
-  waitingIds,
-  openedCount,
+  hasAccount,
+  isAlone,
   more,
 }: {
   page: OfflineUndoPage
@@ -509,11 +497,14 @@ function FinishedLines({
   /** Keeps the field, and the focus in it, until all lines are back. */
   isSearching: boolean
   onSearch: (text: string) => void
-  waitingIds: ReadonlySet<string>
-  openedCount: number
+  hasAccount: boolean
+  /** No other list stands above this one. */
+  isAlone: boolean
 } & More) {
   const { today, timezone } = useLocalDay()
   const clock = lineClock(timezone)
+  const waitingIds = new Set(hasAccount ? page.waitingIds : [])
+  const openedCount = hasAccount ? page.openedCount : 0
   const days = new Map<string, OfflineCompletion[]>()
   for (const completion of page.completions) {
     const day = toLocalDayKey(new Date(completion.completedAt), timezone)
@@ -524,7 +515,8 @@ function FinishedLines({
       <h3
         id="finished-lines-title"
         tabIndex={-1}
-        className={LIST_HEADING_CLASS}
+        // Alone under "Details", the days say enough, and the first line stands higher.
+        className={cn(LIST_HEADING_CLASS, isAlone && 'sr-only')}
       >
         Finished lines
       </h3>
@@ -543,11 +535,7 @@ function FinishedLines({
         <p className="text-muted-foreground">
           Lines you finish show up here. Write a line and press {finishKeys()}.
         </p>
-      ) : (
-        <p className="type-small text-muted-foreground">
-          Undo puts a line back in your note. There is no time limit.
-        </p>
-      )}
+      ) : null}
       {openedCount > 0 && (
         <p className="type-small text-muted-foreground">
           {openedCount === 1
@@ -557,7 +545,10 @@ function FinishedLines({
       )}
       {[...days].map(([day, completions]) => (
         <div key={day}>
-          <h4 className="type-small sticky top-0 z-10 -mx-6 bg-background px-6 py-1 font-medium text-muted-foreground">
+          <h4
+            // The list has 16px above it, and the browser would stop this below them.
+            className="type-small sticky -top-4 z-10 -mx-6 bg-background px-6 py-1 font-medium text-muted-foreground"
+          >
             {day === today
               ? 'Today'
               : day === shiftIsoDate(today, -1)

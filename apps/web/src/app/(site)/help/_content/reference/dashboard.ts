@@ -1,0 +1,525 @@
+import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
+import { THEME_FAMILY_LABEL } from '@corelive/live-editor/themes'
+
+import type { ReferencePage } from '../types'
+
+/** Every setting, menu item and button of CoreLive Dashboard. */
+export const DASHBOARD: ReferencePage = {
+  slug: 'dashboard',
+  picture: 'dashboard-parts',
+  title: 'CoreLive Dashboard',
+  text: 'CoreLive Dashboard runs in the browser and shows what you finished on your Macs.',
+  unit: ['setting or button', 'settings and buttons'],
+  groups: [
+    {
+      title: 'The list on the left',
+      entries: [
+        {
+          name: 'Your name',
+          mark: 1,
+          covers: ['Account'],
+          text: 'Opens the menu of your account.',
+          fromData: ['AppSidebar.tsx: user?.firstName'],
+        },
+        {
+          name: 'Dashboard',
+          text: 'Opens the page with today, your year, your last days and the journal.',
+        },
+        {
+          name: 'Journal',
+          text: 'Jumps to the list of all finished lines.',
+        },
+        {
+          name: 'Skill Tree',
+          text: 'Opens the page that sorts your finished lines into skills.',
+        },
+        {
+          name: 'A category in the list',
+          covers: [],
+          text: 'Shows the finished lines of that category, with those of the categories inside it.',
+          fromData: ['Category.tsx: category.name'],
+        },
+        {
+          name: '+',
+          covers: ['Add category'],
+          text: 'Opens a small form for a new category.',
+        },
+        {
+          name: 'Manage categories',
+          mark: 2,
+          text: 'Opens the window with all categories.',
+        },
+        {
+          name: 'The button beside your name',
+          covers: ['Toggle Sidebar'],
+          text: 'Hides the list, or shows it again. [[⌘B]] does the same.',
+        },
+        {
+          name: 'Skip to content',
+          text: 'Appears when you press [[tab]] once. It jumps past the list.',
+        },
+      ],
+    },
+    {
+      title: 'The menu of your account',
+      text: 'It opens from your name at the top left.',
+      entries: [
+        {
+          name: 'Settings',
+          text: 'Opens the settings of CoreLive Dashboard. It is also at the end of the list on the left.',
+        },
+        {
+          name: 'Theme',
+          text: 'The same choices as in Settings, without leaving the page.',
+        },
+        {
+          name: 'Help',
+          text: 'Answers the most common questions about the page, and lists the keys. The button **Help** at the top of each page and the key [[?]] do the same.',
+        },
+        {
+          name: 'Log out',
+          text: 'Ends the sign-in in this browser. Nothing is deleted.',
+        },
+        {
+          name: 'Get CoreLive for Mac',
+          covers: ['Get CoreLive for Mac', 'CoreLive for Mac'],
+          text: 'Opens the download of CoreLive for Mac.',
+        },
+      ],
+    },
+    {
+      title: 'Today and your year',
+      entries: [
+        {
+          name: 'Search',
+          mark: 3,
+          text: 'Goes to the journal, with the search field ready. [[/]] does the same.',
+        },
+        {
+          name: 'Show all',
+          text: 'Opens today with all of its lines. It appears when today has many.',
+        },
+        {
+          name: 'A day in Activity',
+          mark: 4,
+          covers: [],
+          text: 'Opens the day with its finished lines. Point at it to see how many there are.',
+          fromData: [
+            'HeatmapGrid.tsx: `${formatCalendarDay(day)}, ${count ? describeDayCount(count) : getDayState(0, day === today).name}`',
+          ],
+        },
+        {
+          name: 'Earlier year',
+          text: 'Shows the 365 days before these. The button is there when you have lines that are older.',
+        },
+        {
+          name: 'Later year',
+          text: 'Goes back to the newer days.',
+        },
+        {
+          name: 'Year in review',
+          text: 'Shows how many lines you finished in the year, on how many days, and your largest categories. The button is there in December, and in January for the year before.',
+        },
+        {
+          name: 'Open that day',
+          text: 'Opens the last day with a finished line, or the fullest day in **Year in review**.',
+        },
+      ],
+    },
+    {
+      title: 'Your last days',
+      entries: [
+        {
+          name: '7 days, 30 days',
+          covers: ['Days to show'],
+          text: 'How many days the chart shows.',
+          choices: ['7 days', '30 days'],
+          starts: '7 days',
+        },
+        {
+          name: 'A bar of the chart',
+          covers: [],
+          text: 'Opens that day.',
+          fromData: ['DailyCompletionsChart.tsx: Bar'],
+        },
+        {
+          name: 'Rest day',
+          text: 'A day without a finished line in the chart. Click it to open the day.',
+        },
+        {
+          name: 'The list of days',
+          covers: ['Day to view'],
+          text: 'Chooses a day of the chart without the mouse.',
+          fromData: ['ActivityDaySelector.tsx: formatCalendarDay(date)'],
+        },
+        { name: 'Open day', text: 'Opens the chosen day.' },
+        {
+          name: 'A category with its number',
+          covers: [],
+          text: 'Shows how the number is made up from the categories inside it.',
+          fromData: ['CategoryTotalChip.tsx: category.name'],
+        },
+        {
+          name: '✕ on the Sunday recap',
+          covers: ['Dismiss the Sunday recap until next week'],
+          text: 'Closes the short summary that appears on Sundays.',
+        },
+      ],
+    },
+    {
+      title: 'An open day',
+      entries: [
+        {
+          name: 'The arrow to the left',
+          covers: ['Previous day'],
+          text: 'Opens the day before. [[K]] does the same.',
+        },
+        {
+          name: 'The arrow to the right',
+          covers: ['Next day'],
+          text: 'Opens the day after. [[J]] does the same.',
+        },
+        {
+          name: 'Save as image',
+          text: 'Saves the day as a picture on your computer.',
+          words: 'share picture png',
+        },
+        {
+          name: 'Show the lines in the image',
+          text: 'Puts the words of your first six lines on the picture. Without it, the picture has the day, the number of lines, and the name of a category that has more than half of them.',
+          starts: 'Off',
+        },
+      ],
+    },
+    {
+      title: 'The journal',
+      entries: [
+        {
+          name: 'The search field',
+          covers: ['Search finished lines'],
+          text: 'Finds finished lines by a word in them. Press **Search** to start.',
+        },
+        {
+          name: 'All, This week, This month',
+          covers: ['Filter finished lines by period'],
+          text: 'Shows only the finished lines of a period.',
+          choices: ['All', 'This week', 'This month'],
+          starts: 'All',
+        },
+        {
+          name: 'Other period',
+          covers: ['Choose another period, current'],
+          also: ['This year', 'Last 30 days', 'Custom range'],
+          text: 'More periods. The button then shows the chosen one.',
+        },
+        {
+          name: 'The arrow in the calendar',
+          covers: ['Back to period choices'],
+          text: 'Leaves the calendar of a custom range.',
+        },
+        {
+          name: 'The calendar',
+          covers: [],
+          text: 'Click the first day, and then the last one. The arrows at its top go to another month.',
+          fromData: ['CompletedDateRangePicker.tsx: Calendar'],
+        },
+        { name: 'Apply range', text: 'Uses the two days you chose.' },
+        {
+          name: 'All categories',
+          covers: ['Filter finished lines by category'],
+          text: 'Shows only the finished lines of a category.',
+          choices: ['All categories'],
+          starts: 'All categories',
+          isOnlyPrompt: true,
+          fromData: [
+            'CompletedTodosFilters.tsx: hierarchy.paths.get(category.id)',
+          ],
+        },
+        {
+          name: 'Include subcategories',
+          text: 'Adds the finished lines of the categories inside the chosen one.',
+          starts: 'On',
+        },
+        {
+          name: 'Clear',
+          also: ['Clear filters'],
+          text: 'Shows all finished lines again.',
+        },
+        {
+          name: 'Search everywhere',
+          text: 'Appears when a period or a category has no line with your word. It searches in all lines.',
+        },
+        {
+          name: 'Show all in',
+          text: 'Appears when you chose a category together with a period or a word. It shows all lines of that category.',
+        },
+        {
+          name: 'Open this day',
+          text: 'Is beside each day of the journal. It opens that day.',
+        },
+      ],
+    },
+    {
+      title: 'Categories',
+      entries: [
+        {
+          name: 'New category',
+          text: 'Opens an empty form on a phone. On a computer, the form is there already.',
+        },
+        {
+          name: 'Name',
+          covers: ['Name', 'Category name'],
+          text: 'The name of the category, up to 30 characters.',
+        },
+        {
+          name: 'Color',
+          covers: CATEGORY_COLORS.map((color) => `Select ${color} color`),
+          text: 'The color of the dot before the name.',
+        },
+        {
+          name: 'The place of the category',
+          covers: [],
+          text: 'Puts the category inside another one. There are two levels.',
+          choices: ['None — main category'],
+          isOnlyPrompt: true,
+          fromData: ['CategoryCreationForm.tsx: category.name'],
+        },
+        {
+          name: 'Create',
+          covers: ['Create', 'Add'],
+          text: 'Makes the category.',
+        },
+        {
+          name: '+ beside a category',
+          covers: ['Add subcategory to'],
+          text: 'Makes a category inside this one.',
+        },
+        {
+          name: 'Edit',
+          text: 'Changes the name, the color and the place of a category. General only gets another color.',
+        },
+        { name: 'Save', text: 'Saves the name, the color and the place.' },
+        {
+          name: 'Delete',
+          text: 'Deletes a category. First you choose where its finished lines go.',
+        },
+        {
+          name: 'Move finished lines to',
+          text: 'The category that gets the finished lines.',
+          fromData: [
+            'CategoryManageDialog.tsx: getCategoryPath(candidate, categories)',
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Settings',
+      text: 'The theme belongs to your account, so it is the same in every browser.',
+      entries: [
+        {
+          name: 'Mode',
+          text: 'Light, dark, or the same as your computer. System belongs to the Default palette only.',
+          choices: ['Light', 'Dark', 'System'],
+          starts: 'System',
+        },
+        {
+          name: 'Palette',
+          text: 'The colors of the pages and of the days in Activity.',
+          choices: Object.values(THEME_FAMILY_LABEL),
+          starts: 'Default',
+        },
+        {
+          name: 'Undo',
+          text: 'Brings back the theme that you had before your first choice here.',
+        },
+        {
+          name: 'Manage account',
+          text: 'Opens your email address, your password, and the devices where you are signed in.',
+          words: 'password email security',
+        },
+        {
+          name: 'Download as text',
+          text: 'Saves one text file with every finished line, its day, time and category.',
+          words: 'export download backup',
+        },
+        {
+          name: 'Delete account',
+          text: 'Deletes the account with the finished lines, categories and skills in it. First you type a word to confirm. What is on your Macs stays there.',
+        },
+        {
+          name: 'The field in that window',
+          covers: ['Type'],
+          text: 'Type `delete` here, and the button works.',
+        },
+        {
+          name: 'Single-letter keys',
+          text: 'Turns the keys [[/]], [[?]], [[J]] and [[K]] on or off in this browser. Turn them off when you dictate to your computer.',
+          starts: 'On',
+        },
+        { name: 'Show all keys', text: 'Opens **Help** at the list of keys.' },
+      ],
+    },
+    {
+      title: 'Skill Tree',
+      text: 'This page sorts your finished lines into skills.',
+      entries: [
+        {
+          name: 'Make a skill for each category',
+          text: 'Appears while you have no skills. It makes one for every category.',
+        },
+        {
+          name: 'finished lines without a skill',
+          also: ['finished line without a skill'],
+          text: 'Opens the list of these lines. The button says how many there are.',
+        },
+        { name: 'Add skill', text: 'Makes a new skill.' },
+        {
+          name: 'Add all by category',
+          text: 'Puts each finished line without a skill into the skill with the name of its category. When there is none, the skill of the category above counts.',
+        },
+        {
+          name: 'Undo add all',
+          text: 'Takes the lines out of the skills again. It leaves lines alone that you moved since.',
+        },
+        {
+          name: 'A skill',
+          covers: [],
+          text: 'Opens its finished lines. Its color is stronger when it has more of them.',
+          fromData: [
+            'SkillNodeCircle.tsx: node.name',
+            'SkillMenu.tsx: skill.name',
+          ],
+        },
+      ],
+    },
+    {
+      title: 'An open skill',
+      entries: [
+        {
+          name: 'A line in the skill',
+          covers: [],
+          text: 'Check it, and then press one of the buttons above.',
+          fromData: ['NodePopover.tsx: todoTextById.get(todoId)'],
+        },
+        { name: 'Check all', text: 'Checks all lines of the skill.' },
+        { name: 'Uncheck all', text: 'Checks none of them.' },
+        {
+          name: 'Move to…',
+          covers: ['Move to…', 'Move to another skill'],
+          text: 'Moves the checked lines to another skill. The small button beside a line moves only that one.',
+        },
+        {
+          name: 'New skill…',
+          text: 'Is at the end of the list of skills. The new skill gets the lines that you move.',
+        },
+        {
+          name: 'Take out',
+          covers: ['Take out', 'Take out of'],
+          text: 'Takes the checked lines out of the skill. They are not deleted.',
+        },
+        {
+          name: 'Add lines',
+          text: 'Opens the list of lines without a skill, with this skill chosen.',
+        },
+        { name: 'Rename', text: 'Changes the name of the skill.' },
+        { name: 'Move', text: 'Puts the skill inside another one.' },
+        {
+          name: 'Inside',
+          text: 'The skill that holds this one.',
+          choices: ['On its own'],
+          isOnlyPrompt: true,
+          fromData: ['SkillNameDialog.tsx: n.name'],
+        },
+        {
+          name: 'Remove',
+          covers: ['Remove', 'Remove skill'],
+          text: 'Removes the skill. Its lines have no skill again, and the skills inside it stand on their own.',
+        },
+      ],
+    },
+    {
+      title: 'Finished lines without a skill',
+      entries: [
+        {
+          name: 'The search field',
+          covers: ['Search finished lines without a skill'],
+          text: 'Finds a line by a word in it or by its category.',
+        },
+        {
+          name: 'A line in the list',
+          covers: [],
+          text: 'Check it, or drag it onto a skill with the mouse. Hold [[⇧]] to check all lines in between.',
+          fromData: ['UnassignedTaskRow.tsx: task.text'],
+        },
+        {
+          name: 'Uncheck',
+          text: 'Unchecks all lines. The button says how many are checked.',
+        },
+        {
+          name: 'Skill',
+          text: 'The skill that gets the checked lines.',
+          choices: ['New skill…'],
+          isOnlyPrompt: true,
+          fromData: ['UnassignedTasksPanel.tsx: skill.name'],
+        },
+        {
+          name: 'Add a skill first',
+          text: 'Appears while you have no skills. It makes one.',
+        },
+        {
+          name: 'Add finished lines',
+          covers: ['Add finished lines', 'Add finished line'],
+          text: 'Puts the checked lines into the skill.',
+        },
+        { name: 'Show more', text: 'Loads older lines.' },
+        {
+          name: 'Search again',
+          text: 'Appears when the search did not work.',
+        },
+        {
+          name: '✕ on the list',
+          covers: ['Close finished lines without a skill'],
+          text: 'Closes the list.',
+        },
+      ],
+    },
+    {
+      title: 'On every page',
+      entries: [
+        {
+          name: 'Cancel',
+          also: ['Close'],
+          text: 'Closes a form without a change.',
+        },
+        {
+          name: 'Retry',
+          covers: [
+            'Retry activity',
+            'Retry all',
+            'Retry categories',
+            'Retry day details',
+            'Retry journal',
+            'Retry loading more',
+            'Retry Skill Tree',
+            'Retry today',
+          ],
+          text: 'Loads again what could not be loaded.',
+        },
+        {
+          name: 'Try again',
+          text: 'Appears when a page could not be shown. It draws the page again.',
+        },
+        {
+          name: 'Go to Dashboard',
+          covers: ['Go to Dashboard', 'Go to Skill Tree', 'Start page'],
+          text: 'Leaves a page that could not be shown.',
+        },
+        {
+          name: 'Write to us on GitHub',
+          covers: ['Write to us on GitHub', 'Report it on GitHub'],
+          text: 'Opens a new report in the public list of problems.',
+        },
+      ],
+    },
+  ],
+}

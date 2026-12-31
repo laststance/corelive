@@ -46,6 +46,7 @@ function openField(
       onKeep: keep,
       isNotesOnly,
       isAfterFinish: () => isAfterFinish,
+      isCorrecting: () => !isAfterFinish,
       hasCheckMarks: !isNotesOnly,
     })
     return <textarea aria-label="Note" {...textareaProps} />
@@ -127,7 +128,13 @@ const FINISHED = '- [x] Water the plants'
 
 // Value: protects=the next thing after a finish; fails_when=its letters become a part of the struck line, where nothing can finish them; no_claim=the browser's own insert, which was tried in Chromium.
 test.each([
-  ['a letter', (field: HTMLElement) => fireEvent(field, typed('C'))],
+  [
+    'a letter',
+    (field: HTMLElement): void => {
+      fireEvent.keyDown(field, { key: 'C' })
+      fireEvent(field, typed('C'))
+    },
+  ],
   [
     'a pasted text',
     (field: HTMLElement) =>
@@ -147,6 +154,23 @@ test.each([
 
   // Assert
   expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+})
+
+// Value: protects=dictated words; fails_when=the line break and the words are two steps, and the caret ends inside the last word; no_claim=the caret itself, see line-marks.test.ts.
+test('a text without a key begins the new line in one step', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  fireEvent(field, typed(' Call Ada'))
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith(
+    'insertText',
+    false,
+    '\nCall Ada',
+  )
 })
 
 /** The event that Chromium sends just before it inserts typed letters. */

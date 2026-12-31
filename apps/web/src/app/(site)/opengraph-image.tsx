@@ -51,8 +51,27 @@ export default async function SharedLinkPicture() {
         CoreLive
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 28 }}>
-        <div style={{ display: 'flex', fontSize: 92, letterSpacing: -3 }}>
-          <span style={{ color: '#737373', marginRight: 26 }}>- [x]</span>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            fontSize: 92,
+            letterSpacing: -3,
+          }}
+        >
+          <svg
+            viewBox="0 0 16 16"
+            width={92}
+            height={92}
+            fill="none"
+            stroke="#737373"
+            strokeWidth={1.75}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            style={{ marginRight: 26 }}
+          >
+            <path d="M3 8.5 6.5 12 13 4.5" />
+          </svg>
           <span style={{ textDecoration: 'line-through' }}>
             Water the plants
           </span>

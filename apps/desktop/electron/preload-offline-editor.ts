@@ -62,10 +62,14 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       onRevealed: (listener) =>
         subscribeToMain('offline-editor-revealed', listener),
       onOpenYear: subscribeWithEarlyEvent('offline-editor-open-year'),
+      onOpenDetails: subscribeWithEarlyEvent('offline-editor-open-details'),
       replyFlush: async (request, saved) =>
         typedInvoke('offline-editor-flush-result', request, saved),
     },
     place: createAppPlaceBridge(),
+    hourCycle: process.argv.includes('--corelive-hour-cycle=h12')
+      ? 'h12'
+      : 'h23',
     window: {
       close: async () => typedInvoke('live-editor-window-hide'),
       getOpacity: async () => typedInvoke('live-editor-window-get-opacity'),

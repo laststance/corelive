@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer, type ServerResponse } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -230,6 +230,7 @@ async function createEditorFixture(
     delay = 0,
     clipboard = '',
     hidden = false
+  // The value of a new Mac.
   let opacity = 1,
     followsSpaces = false
   const clients = new Set<ServerResponse>()
@@ -404,10 +405,15 @@ async function createEditorFixture(
       restart: z.boolean().optional(),
       shown: z.boolean().optional(),
       openYear: z.boolean().optional(),
+      openDetails: z.boolean().optional(),
       removeCategory: z.number().int().min(1).max(3).optional(),
       theme: z.string().max(80).optional(),
       settings: UserSettingsPatchSchema.optional(),
       syncNow: z.boolean().optional(),
+      openFile: z
+        .object({ name: z.string().max(80), text: z.string().max(10_000) })
+        .strict()
+        .optional(),
     })
     .strict()
   async function control(input: z.infer<typeof controlSchema>) {
@@ -432,6 +438,7 @@ async function createEditorFixture(
       broadcast('revealed', null)
     }
     if (input.openYear) broadcast('openYear', true)
+    if (input.openDetails) broadcast('openDetails', true)
     if (input.removeCategory)
       await worker.call('reconcile', {
         accountId: QA_ACCOUNT_ID,
@@ -451,6 +458,29 @@ async function createEditorFixture(
         expectedRevision: view.preferences.revision,
         patch: UserSettingsPatchSchema.parse(input.settings ?? {}),
         ...(input.theme ? { theme: String(input.theme) } : {}),
+      })
+    }
+    if (input.openFile) {
+      // What File > Open File… does after macOS gave it a file; nothing is read from this computer.
+      const categoryId = randomUUID()
+      await worker.call('command', {
+        type: 'fileOpened',
+        commandId: randomUUID(),
+        categoryId,
+        name: input.openFile.name.replace(/\.\w+$/, ''),
+        text: input.openFile.text,
+        file: {
+          path: `/Users/writer/Documents/${input.openFile.name}`,
+          hash: createHash('sha256').update(input.openFile.text).digest('hex'),
+          crlf: false,
+          bom: false,
+        },
+        unlinkedCategoryIds: [],
+      })
+      await worker.call('command', {
+        type: 'select',
+        commandId: randomUUID(),
+        categoryId,
       })
     }
     if (input.syncNow) {
@@ -499,11 +529,11 @@ async function createEditorFixture(
     }
   }
   const bridge = `
-const listeners={changed:new Set(),flush:new Set(),shown:new Set(),category:new Set(),openYear:new Set(),revealed:new Set()};
+const listeners={changed:new Set(),flush:new Set(),shown:new Set(),category:new Set(),openYear:new Set(),openDetails:new Set(),revealed:new Set()};
 const stream=new EventSource('/events'); for(const [event,set] of Object.entries(listeners))stream.addEventListener(event,e=>{const data=JSON.parse(e.data);for(const listener of set)listener(data)});
 const call=async(method,...args)=>{const response=await fetch('/rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({method,args})});const value=await response.json();if(!response.ok)throw new Error(value.error);return value.result};
 const listen=(event,listener)=>{listeners[event].add(listener);return()=>listeners[event].delete(listener)};
-window.liveEditorAPI={workspace:{version:1,snapshot:()=>call('snapshot'),draft:(...a)=>call('draft',...a),command:(...a)=>call('command',...a),retry:()=>call('retry'),details:(...a)=>call('details',...a),undoHistory:(...a)=>call('undoHistory',...a),recoveryCopies:(...a)=>call('recoveryCopies',...a),signIn:()=>call('signIn'),openSettings:()=>call('openSettings'),openDocumentation:()=>call('openSettings'),showFiles:()=>call('showFiles'),syncDetails:(...a)=>call('syncDetails',...a),copyWriting:(...a)=>call('copyWriting',...a),export:(...a)=>call('export',...a),previewRecovery:(...a)=>call('previewRecovery',...a),recover:(...a)=>call('recover',...a),replyFlush:(...a)=>call('replyFlush',...a),subscribe:l=>listen('changed',l),onFlush:l=>listen('flush',l),onShown:l=>listen('shown',id=>l(id??undefined)),year:(...a)=>call('year',...a),yearDay:(...a)=>call('yearDay',...a),onFileOpened:()=>()=>{},onOpenYear:l=>listen('openYear',l),onRevealed:l=>listen('revealed',l)},place:{read:async()=>(${JSON.stringify(name === 'outside-applications' ? OUTSIDE_APPLICATIONS : IN_APPLICATIONS)}),move:async()=>{},onChanged:()=>()=>{}},window:{close:()=>call('hide'),getOpacity:()=>call('getOpacity'),getShortcut:async()=>'Alt+Space',setOpacity:v=>call('setOpacity',v),getBounds:async()=>null,setBounds:async()=>{}},spaces:{getVisibleOnAllWorkspaces:()=>call('getSpaces'),setVisibleOnAllWorkspaces:v=>call('setSpaces',v)},note:{get:async()=>{throw new Error('Legacy note path must not run')},set:async()=>{throw new Error('Legacy note path must not run')}}};
+window.liveEditorAPI={workspace:{version:1,snapshot:()=>call('snapshot'),draft:(...a)=>call('draft',...a),command:(...a)=>call('command',...a),retry:()=>call('retry'),details:(...a)=>call('details',...a),undoHistory:(...a)=>call('undoHistory',...a),recoveryCopies:(...a)=>call('recoveryCopies',...a),signIn:()=>call('signIn'),openSettings:()=>call('openSettings'),openDocumentation:()=>call('openSettings'),showFiles:()=>call('showFiles'),syncDetails:(...a)=>call('syncDetails',...a),copyWriting:(...a)=>call('copyWriting',...a),export:(...a)=>call('export',...a),previewRecovery:(...a)=>call('previewRecovery',...a),recover:(...a)=>call('recover',...a),replyFlush:(...a)=>call('replyFlush',...a),subscribe:l=>listen('changed',l),onFlush:l=>listen('flush',l),onShown:l=>listen('shown',id=>l(id??undefined)),year:(...a)=>call('year',...a),yearDay:(...a)=>call('yearDay',...a),onFileOpened:()=>()=>{},onOpenYear:l=>listen('openYear',l),onOpenDetails:l=>listen('openDetails',l),onRevealed:l=>listen('revealed',l)},place:{read:async()=>(${JSON.stringify(name === 'outside-applications' ? OUTSIDE_APPLICATIONS : IN_APPLICATIONS)}),move:async()=>{},onChanged:()=>()=>{}},window:{close:()=>call('hide'),getOpacity:()=>call('getOpacity'),getShortcut:async()=>'Alt+Space',setOpacity:v=>call('setOpacity',v),getBounds:async()=>null,setBounds:async()=>{}},spaces:{getVisibleOnAllWorkspaces:()=>call('getSpaces'),setVisibleOnAllWorkspaces:v=>call('setSpaces',v)},note:{get:async()=>{throw new Error('Legacy note path must not run')},set:async()=>{throw new Error('Legacy note path must not run')}}};
 window.liveEditorEnv={isElectron:true,isLiveEditor:true,platform:'darwin'};
 window.__offlineFixture={control:async(input)=>{const response=await fetch('/control',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});if(!response.ok)throw new Error('Control failed');return response.json()}};
 `

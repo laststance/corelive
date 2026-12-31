@@ -16,8 +16,12 @@ export const NOT_CANCELLED = 'not cancelled'
  */
 export function describeSignInError(reason: string): string {
   if (reason === NOT_CANCELLED)
-    return 'The sign-in is still open in your browser. Close that tab, or finishing there signs you in.'
-  if (reason === BROWSER_DID_NOT_OPEN)
+    return 'The sign-in is still open in your browser. To stop it, close that browser tab.'
+  // The Mac app often says the same in other words. Then its reason is only in the log.
+  if (
+    reason === BROWSER_DID_NOT_OPEN ||
+    /(?:failed to|could not) (?:be )?open/i.test(reason)
+  )
     return 'Your browser did not open. Open it yourself, then press the button again.'
   if (/browser/i.test(reason))
     return `Your browser did not open. Open it yourself, then press the button again. Reason: ${reason}`

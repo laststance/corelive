@@ -75,6 +75,7 @@ export function WindowOptions({
   const keys = [
     ['Finish the line', finishKeys()],
     ['Undo', '⌘Z'],
+    ['Details', '⌘D'],
     ['Your year', '⌘Y'],
     ...(shortcut
       ? [

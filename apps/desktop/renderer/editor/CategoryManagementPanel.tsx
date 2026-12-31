@@ -442,7 +442,7 @@ export function CategoryManagementPanel({
         <Button type="submit" size="sm" disabled={busy || isNameTooLong}>
           {targetId === null ? 'Create' : 'Save'}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onDone}>
+        <Button type="button" size="sm" variant="outline" onClick={onDone}>
           Cancel
         </Button>
       </div>

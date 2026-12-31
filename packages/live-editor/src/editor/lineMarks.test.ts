@@ -83,13 +83,22 @@ test.each<
   ['typing before the first word', 'insert', [WORDS, WORDS], [WORDS, WORDS]],
   ['Return before the first word', 'lineBreak', [WORDS, WORDS], [ROW, ROW]],
   ['Return inside the line', 'lineBreak', [15, 15], [15, 15]],
+  ['a text dropped at the edge', 'paste', [ROW, ROW], [WORDS, WORDS]],
+  ['a row dropped at the edge', 'lineBreak', [ROW, ROW], [ROW, ROW]],
   ['new letters for the first word', 'insert', [ROW, 15], [WORDS, 15]],
   ['deleting the first word', 'delete', [7, 15], [WORDS, 15]],
+  ['deleting a word in the line', 'delete', [16, 19], [16, 19]],
   ['deleting all of the line', 'delete', [ROW, ROW_END], [ROW, ROW_END]],
-  ['new letters for all of the line', 'insert', [ROW, ROW_END], [ROW, ROW_END]],
-  ['deleting only its words', 'delete', [WORDS, ROW_END], [WORDS, ROW_END]],
+  ['deleting all words', 'delete', [WORDS, ROW_END], [WORDS, ROW_END]],
+  ['new letters for all words', 'insert', [WORDS, ROW_END], [WORDS, ROW_END]],
+  ['new letters for the line', 'insert', [ROW, ROW_END], [WORDS, ROW_END]],
+  ['a pasted text for the line', 'paste', [ROW, ROW_END], [ROW, ROW_END]],
+  ['a pasted text for the words', 'paste', [WORDS, ROW_END], [WORDS, ROW_END]],
+  ['a pasted text for the first word', 'paste', [ROW, 15], [WORDS, 15]],
+  ['cutting all words', 'cut', [WORDS, ROW_END], [WORDS, ROW_END]],
   ['cutting the first word', 'cut', [ROW, 15], [ROW, 15]],
   ['cutting the line above', 'cut', [0, 7], [0, ROW]],
+  ['cutting the line break above', 'cut', [3, ROW], [3, WORDS]],
   ['deleting the whole line', 'delete', [ROW, 27], [ROW, 27]],
   ['deleting the line above', 'delete', [0, ROW], [0, ROW]],
   ['deleting the line above to the words', 'delete', [0, WORDS], [0, ROW]],
@@ -97,13 +106,46 @@ test.each<
   ['letters for the line above', 'insert', [0, ROW], [0, WORDS]],
   ['a line break for the line above', 'lineBreak', [1, 8], [1, ROW]],
   ['deleting from above into the words', 'delete', [1, 15], [1, 15]],
+  ['deleting everything', 'delete', [0, NOTE.length], [0, NOTE.length]],
 ])('%s changes the right characters', (_what, change, range, result) => {
-  // Act / Assert
-  expect(keepLineMarks(NOTE, range[0], range[1], change)).toEqual(result)
+  // Act
+  const spared = keepLineMarks(NOTE, range[0], range[1], change)
+
+  // Assert
+  expect([spared.start, spared.end]).toEqual(result)
+  expect(spared.kept).toBe('')
 })
 
-test('the indentation of a line stays when the line above is deleted', () => {
+test('everything means everything, also when the last row has only a box', () => {
   // Act / Assert
-  expect(keepLineMarks('One\n  - [x] Two', 0, 6, 'delete')).toEqual([0, 4])
-  expect(keepLineMarks('One\n  - [x] Two', 12, 12, 'lineBreak')).toEqual([4, 4])
+  expect(keepLineMarks('One\n- [ ] ', 0, 10, 'delete')).toMatchObject({
+    start: 0,
+    end: 10,
+  })
+})
+
+test('the indentation of a line stays when the line above goes away or joins it', () => {
+  // Arrange
+  const note = 'One\n  - [x] Two'
+
+  // Act / Assert
+  expect(keepLineMarks(note, 0, 6, 'delete')).toEqual({
+    start: 0,
+    end: 4,
+    kept: '',
+  })
+  expect(keepLineMarks(note, 12, 12, 'lineBreak')).toMatchObject({
+    start: 4,
+    end: 4,
+  })
+  expect(keepLineMarks(note, 3, 4, 'delete')).toEqual({
+    start: 3,
+    end: 12,
+    kept: '  ',
+  })
+  expect(keepLineMarks(note, 3, 4, 'cut')).toEqual({
+    start: 3,
+    end: 12,
+    kept: '',
+  })
 })

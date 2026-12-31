@@ -11,3 +11,6 @@ export const LOGIN_WINDOW_BACKGROUND_DARK = '#0a0a0a'
  * stock shadcn Default light `--background` (`oklch(1 0 0)`) as sRGB hex.
  */
 export const LOGIN_WINDOW_BACKGROUND_LIGHT = '#ffffff'
+
+/** The website. Help ▸ Learn More and the agent tool `open_project_page` open it. */
+export const WEBSITE_URL = 'https://www.corelive.app/'

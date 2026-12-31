@@ -1,10 +1,8 @@
 'use client'
-import type { ReactNode } from 'react'
-
-import { cn } from '../cn'
+import { useSyncExternalStore, type ReactNode } from 'react'
 
 import { FieldMirror, type FieldTextProps } from './FieldMirror'
-import { readLineMark } from './lineMarks'
+import { rowAt, splitFinishedLine } from './liveEditorUtils'
 
 /** Tells a layer that the caret moved; typing moves it too.
  * @example const stop = subscribeToCaret(() => render())
@@ -14,111 +12,83 @@ export function subscribeToCaret(onChange: () => void): () => void {
   return (): void => document.removeEventListener('selectionchange', onChange)
 }
 
-/**
- * Draws the sign that stands for `- [x] ` or `- [ ] `: a check mark, or an empty box.
- * {@link FinishedLineChecks} draws it for a note, and the website in its pictures.
- * @example <LineSign isFinished className="size-4" />
+/** Finds the finished line whose `- [x] ` holds the caret.
+ * It answers with one number for all other places, so a moving caret does not draw the marks again.
+ * @returns Where that line starts in the note, or -1.
+ * @example readMarkAtCaret() // => 0 with the caret behind the bracket of "- [x] Ship it"
  */
-export function LineSign({
-  isFinished,
-  className,
-}: {
-  isFinished: boolean
-  className?: string
-}) {
+function readMarkAtCaret(): number {
+  const field = document.activeElement
+  if (!(field instanceof HTMLTextAreaElement)) return -1
+  const { value, selectionStart: caret } = field
+  const { row, start } = rowAt(value, caret)
+  const indent = row.length - row.trimStart().length
+  const markEnd = splitFinishedLine(row)?.prefix.length ?? 0
+  return caret > start + indent && caret < start + markEnd ? start : -1
+}
+
+/**
+ * Draws the check mark of a finished line over its `- [x] `, at the same width.
+ * {@link FinishedLineChecks} draws it for a note, and the website in its pictures.
+ * @param children - The characters that it covers. They stay in the text, for copies and for screen readers.
+ * @example <FinishedCheck>{'- [x] '}</FinishedCheck>
+ */
+export function FinishedCheck({ children }: { children: string }) {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className={cn('fill-none stroke-current', className)}
-      strokeWidth={isFinished ? 1.75 : 1.25}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <span
+      data-finished-check
+      className="relative bg-background text-transparent"
     >
-      {isFinished ? (
+      {children}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 16 16"
+        className="absolute left-0 top-1/2 size-[1em] -translate-y-1/2 fill-none stroke-muted-foreground"
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
         <path d="M3 8.5 6.5 12 13 4.5" />
-      ) : (
-        <rect x="2.5" y="2.5" width="11" height="11" rx="3" />
-      )}
-    </svg>
+      </svg>
+    </span>
   )
 }
 
-/** Where a sign stands: in the margin of the note, 24px wide and as high as its row, so that it is easy to press. */
-const SIGN_PLACE_CLASS =
-  'absolute right-full top-1/2 flex h-[1.5em] w-6 -translate-y-1/2 items-center justify-center text-muted-foreground'
-/** As large as the letters, and never wider than the margin. */
-const SIGN_SIZE_CLASS = 'size-[1em] max-h-4 max-w-4'
-
 /**
- * Shows a check mark beside each finished line and a box beside each `- [ ] `, so nobody has to know Markdown.
+ * Shows a check mark where a finished line has `- [x]`, so nobody has to know Markdown.
  *
- * The text and the file keep the characters. `line-marks.css` gives them no width, so the words of a line
- * stand at the same place before and after it is finished, and its sign hangs in the margin left of them.
- * LiveEditor and the note on the start page of the website put it beside {@link FinishedLineStrikes}.
- * The field needs 24px of space at its left.
- * @param onPress - Gets the row, counted from 0. Without it the signs are only pictures.
+ * The text and the file keep `- [x]`. The mark only covers it, at the same width, and steps aside
+ * while the caret is inside it, so that it can still be edited. It is a mark and not a control: the
+ * pointer goes through it, to the text below.
+ * The note on the start page of the website puts it beside {@link FinishedLineStrikes}, for the same
+ * lines. LiveEditor has {@link LineSigns} instead, which only Chromium can show.
  * @param props - The field's value and text metrics.
- * @example <FinishedLineChecks text="- [x] Ship it" paddingClassName="p-6" fontClassName="line-marks font-sans" fontStyle={style} />
+ * @example <FinishedLineChecks text="- [x] Ship it" paddingClassName="p-3" fontClassName="font-sans" fontStyle={style} />
  */
-export function FinishedLineChecks({
-  onPress,
-  ...props
-}: FieldTextProps & { onPress?: (rowIndex: number) => void }) {
+export function FinishedLineChecks(props: FieldTextProps) {
+  const openMark = useSyncExternalStore(subscribeToCaret, readMarkAtCaret)
   const runs: ReactNode[] = []
   let plainText = ''
-  for (const [index, row] of props.text.split('\n').entries()) {
-    const mark = readLineMark(row)
-    if (!mark) {
+  let offset = 0
+  for (const row of props.text.split('\n')) {
+    const finished = splitFinishedLine(row)
+    const start = offset
+    offset += row.length + 1
+    const indent = row.length - row.trimStart().length
+    if (!finished || start === openMark) {
       plainText += `${row}\n`
       continue
     }
-    const { start, end, isFinished } = mark
-    const words = row.slice(end)
-    const name = isFinished ? 'Open the line again' : 'Finish the line'
-    const sign = (
-      <LineSign isFinished={isFinished} className={SIGN_SIZE_CLASS} />
-    )
     runs.push(
-      <span key={`before-${index}`} aria-hidden="true">
-        {plainText + row.slice(0, start)}
-      </span>,
-      <span
-        key={index}
-        className="relative"
-        {...(isFinished ? { 'data-finished-check': true } : {})}
-      >
-        <span aria-hidden="true">{row.slice(start, end)}</span>
-        {onPress ? (
-          <button
-            type="button"
-            // The keys for it are in the note, so a list of lines is one stop for the Tab key.
-            tabIndex={-1}
-            aria-label={`${name}: ${words}`}
-            title={name}
-            className={cn(
-              SIGN_PLACE_CLASS,
-              'pointer-events-auto rounded hover:bg-accent hover:text-foreground',
-            )}
-            // The caret and the focus stay in the note.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onPress(index)}
-          >
-            {sign}
-          </button>
-        ) : (
-          <span className={SIGN_PLACE_CLASS}>{sign}</span>
-        )}
-      </span>,
+      plainText + finished.prefix.slice(0, indent),
+      <FinishedCheck key={start}>
+        {finished.prefix.slice(indent)}
+      </FinishedCheck>,
     )
-    plainText = `${words}\n`
+    plainText = `${row.slice(finished.prefix.length)}\n`
   }
   return (
-    <FieldMirror
-      {...props}
-      hasControls={onPress !== undefined}
-      data-finished-line-checks
-    >
+    <FieldMirror {...props} data-finished-line-checks>
       {runs}
     </FieldMirror>
   )

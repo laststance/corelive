@@ -24,7 +24,7 @@ export const QUESTION_GROUPS: readonly {
       {
         question: 'What does CoreLive Dashboard add?',
         answer:
-          'Your year in the browser. You open a day, search your finished lines, and see how much you did in each category. It shows the lines of every Mac that you connect.',
+          'Your year in the browser, with the lines of every Mac that you connect. There you also see how much you did in each category, and give your finished lines to skills.',
       },
       {
         question: 'Does it run on Windows or on a phone?',
@@ -73,7 +73,7 @@ export const QUESTION_GROUPS: readonly {
       {
         question: 'What can an AI agent do in CoreLive?',
         answer:
-          'An agent that you connect with the command above can read and change your notes, finished lines, categories, and settings. CoreLive does not ask before each step. Your agent has its own rules for that.',
+          'An agent that you connect can read and change your notes, finished lines, categories, and settings. CoreLive does not ask before each step. Your agent has its own rules for that.',
       },
     ],
   },

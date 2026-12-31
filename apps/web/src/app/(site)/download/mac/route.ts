@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server'
 
+import { isSafari } from '../isSafari'
 import { getLatestMacRelease } from '../latestMacRelease'
 import { ALL_RELEASES_URL } from '../releasesUrl'
 
 /**
- * Sends the browser to the newest DMG, or to the releases page when it is unknown.
+ * Sends the browser to the newest file, or to the releases page when it is unknown.
+ *
+ * Safari gets the ZIP, because it unpacks one by itself and does not open a DMG. Everyone else, and
+ * `?file=dmg`, gets the DMG.
  *
  * Every download button links here, so the address in a page, a message or a script stays the same
  * for all releases.
@@ -23,7 +27,12 @@ export async function GET(request: Request): Promise<NextResponse> {
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     )
   }
-  return NextResponse.redirect(release?.dmgUrl ?? ALL_RELEASES_URL, {
+  const isDmgWanted = new URL(request.url).searchParams.get('file') === 'dmg'
+  const file =
+    !isDmgWanted && isSafari(request.headers.get('user-agent') ?? '')
+      ? release?.zip
+      : release?.dmg
+  return NextResponse.redirect(file?.url ?? ALL_RELEASES_URL, {
     status: 302,
     headers: { 'Cache-Control': 'no-store' },
   })

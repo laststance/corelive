@@ -1,0 +1,1641 @@
+import { DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS } from '@corelive/desktop-contract/live-editor-constants'
+import { DAILY_LINES_MAX } from '@corelive/desktop-contract/offline-workspace-v2'
+
+import { REPOSITORY_URL } from '../../download/releasesUrl'
+
+import { AGENT_TOOLS } from './reference/agentTools'
+import type { Topic } from './types'
+
+/** The helper inside the installed app that AI agents start. */
+const AGENT_COMMAND = '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp'
+
+/** What a settings file says about CoreLive. */
+const AGENT_ENTRY = { command: AGENT_COMMAND, args: [] }
+
+/** The folder that holds all writing. */
+const WRITING_FOLDER = '~/Library/Application Support/CoreLive/offline/'
+
+const TOOL_COUNT = AGENT_TOOLS.reduce((sum, { tools }) => sum + tools.length, 0)
+
+const UNDO_SECONDS = DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000
+
+/**
+ * All articles, in the order of the start page.
+ *
+ * Write only what you checked in the code or by using the app. `types.ts` explains the marks.
+ */
+export const TOPICS: readonly Topic[] = [
+  {
+    title: 'Write and finish',
+    articles: [
+      {
+        slug: 'install',
+        question: 'How do I install CoreLive?',
+        answer:
+          'Download it, open it, and write your first line. After that, CoreLive moves to your Applications folder with one press.',
+        steps: [
+          '[Download CoreLive](/download). When Safari asks, press __Allow__.',
+          'In Safari, click Downloads in the Dock, and then CoreLive. In another browser, open the file, and then CoreLive in the window that appears. When macOS asks, press __Open__.',
+          'Write one thing, and press [[⌘ Enter]].',
+          'Press **Move to Applications** below the note. CoreLive moves there, and opens again with the same text.',
+        ],
+        ways: [
+          {
+            title: 'Move it yourself',
+            text: 'You can also drag CoreLive to the Applications folder in Finder, and open it there.',
+          },
+        ],
+        worked:
+          'CoreLive is in your Applications folder, and your line is crossed out.',
+        stuck:
+          'When a message appears: [What if CoreLive does not open?](/help/does-not-open)',
+        notes: [
+          '**Start at login**, updates, the Chrome extension and AI agents need CoreLive in the Applications folder.',
+          'macOS can ask for the name and password of an administrator, when your account may not change that folder.',
+        ],
+        picture: 'move-to-applications',
+        explains: [
+          'mac-settings#application-move-to-applications',
+          'live-editor#around-your-writing-move-to-applications',
+        ],
+        related: ['requirements', 'first-line', 'does-not-open'],
+        words:
+          'install setup set up download dmg applications folder move drag open first time start',
+      },
+      {
+        slug: 'first-line',
+        question: 'How do I write my first line?',
+        answer:
+          'Open CoreLive, write a line, and press [[⌘ Enter]]. The line is finished, and it stays in your note.',
+        steps: [
+          'Open CoreLive. The window opens with an empty note. If you do not have CoreLive yet, [download it](/download).',
+          'Write one thing, for example: Water the plants.',
+          'Press [[⌘ Enter]]. CoreLive puts a check mark in front of the line, and the words are crossed out.',
+          'Press [[Enter]], and write the next one.',
+        ],
+        worked: 'The words are crossed out.',
+        stuck:
+          '[Why does ⌘ return only make a new line?](/help/enter-starts-a-new-line)',
+        notes: [
+          'You need no account and no connection. CoreLive saves while you type.',
+          'You can also write many lines first, and finish them later in any order.',
+        ],
+        picture: 'first-line',
+        explains: ['live-editor#around-your-writing-the-note'],
+        related: ['finish-a-line', 'undo', 'categories', 'open-from-any-app'],
+        words:
+          'how to start starting begin beginner new getting started tutorial guide introduction task todo use',
+      },
+      {
+        slug: 'finish-a-line',
+        question: 'How do I finish a line?',
+        answer: 'Click in the line, and press [[⌘ Enter]].',
+        steps: [
+          'Click anywhere in the line. The arrow keys bring you there too.',
+          'Press [[⌘ Enter]]. CoreLive puts a check mark in front of the line.',
+        ],
+        worked:
+          'The words are crossed out. With **Clear finished lines** on, the line leaves the note instead.',
+        stuck:
+          '[Why does ⌘ return only make a new line?](/help/enter-starts-a-new-line)',
+        notes: [
+          'Select several lines, and [[⌘ Enter]] finishes all of them.',
+          '**Finish the line** below the note does the same as the keys.',
+          'On an empty line right below an open one, [[⌘ Enter]] finishes the line above.',
+          'The list of finished lines keeps the first 255 characters of a line. The note keeps all of them.',
+        ],
+        picture: 'finished-line',
+        explains: [
+          'live-editor#around-your-writing-finish-the-line',
+          'live-editor#around-your-writing-keep-line',
+        ],
+        related: ['undo', 'clear-finished-lines', 'enter-starts-a-new-line'],
+        words:
+          'enter return complete checkmark bracket brackets square done check off tick mark checkbox cross out strike task todo',
+      },
+      {
+        slug: 'undo',
+        question: 'How do I bring a finished line back?',
+        answer:
+          'Press the check mark beside the line. Right after you finish it, [[⌘Z]] does the same. **Details** has **Undo** beside each finished line, without a time limit.',
+        steps: [
+          'Press **Details** at the top of the window.',
+          'Find the line under “Finished lines”. The newest one is at the top. When there are more than 20, you can type a word into **Search finished lines**.',
+          'Press **Undo** beside it. The line is open again in its note.',
+        ],
+        worked: 'The line is in its note again, and it is open.',
+        stuck:
+          'Your year has the same buttons: press **Your year**, and click the day. When the line is not there either: [Where did my line go?](/help/line-is-gone)',
+        stepsTitle: 'Bring back a line from earlier',
+        notes: [
+          `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
+          'When a line is only in the wrong category, press **Change category** instead. Its time stays.',
+          'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or **Finish again** in **Details**. The line has its old time.',
+          'When **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
+        ],
+        picture: 'details',
+        explains: [
+          'mac-settings#finished-lines-show-undo-for',
+          'live-editor#around-your-writing-undo',
+          'live-editor#around-your-writing-finish-again',
+        ],
+        related: [
+          'finish-a-line',
+          'categories',
+          'reference/live-editor#around-your-writing-undo',
+        ],
+        words:
+          'undo mistake wrong accident restore reopen uncheck unfinish return history strikethrough restore',
+      },
+      {
+        slug: 'change-a-finished-line',
+        question: 'Can I change a finished line or its time?',
+        answer:
+          'You can change its words in the note, and its category in **Details**. Its time stays. For its time, CoreLive has no button.',
+        ways: [
+          {
+            title: 'Change its category',
+            text: 'Press **Details** at the top of the window, and **Change category** beside the line. Its time stays.',
+          },
+          {
+            title: 'Change its words',
+            text: 'Click in the line, and correct it like any text. When you leave the line, **Details** and **Your year** have the new words too. When the line is not in a note any more, press **Undo** beside it in **Details**, change it, and finish it again.',
+          },
+          {
+            title: 'Change its time, or add a line for yesterday',
+            text: 'Only when CoreLive Dashboard does not accept a time, **Details** has **Correct time** for it. An [AI agent](/help/ai-agents) that you connected can add a line for yesterday. It can change the time only for a line of the last two days that is not in your account yet.',
+          },
+        ],
+        stuck:
+          'When you do not see the line in **Details**, [find it another way](/help/find-a-line).',
+        picture: 'two-finished-lines',
+        explains: ['live-editor#details-change-category'],
+        related: [
+          'undo',
+          'find-a-line',
+          'reference/agent-tools#correct_completion_time',
+        ],
+        words:
+          'edit change rename correct fix typo time date yesterday earlier past add late forgot wrong move category',
+      },
+      {
+        slug: 'find-a-line',
+        question: 'How do I find an old line?',
+        answer:
+          'Press **Details**, and look through your finished lines. When you have more than 20, you can search them for a word.',
+        ways: [
+          {
+            title: 'You know a word',
+            text: 'Press **Details** at the top of the window. The field **Search finished lines** is there when you have more than 20 of them. It looks through all finished lines of this Mac.',
+            picture: 'search-lines',
+          },
+          {
+            title: 'You know the day',
+            text: 'Press **Your year** at the top of the window, and click the day. It has the last 365 days.',
+          },
+          {
+            title: 'You finished it on another Mac',
+            text: 'Open [CoreLive Dashboard](/help/dashboard), and press **Search**. It has the lines of all Macs that you connected.',
+          },
+          {
+            title: 'The line is still open',
+            text: 'It is in the note of its category. CoreLive has no search for the text of notes.',
+          },
+        ],
+        stuck:
+          'When the line is in none of these places: [Where did my line go?](/help/line-is-gone)',
+        explains: [
+          'dashboard#today-and-your-year-search',
+          'dashboard#the-journal-the-search-field',
+          'live-editor#details-search-finished-lines',
+        ],
+        related: ['your-year', 'line-is-gone', 'dashboard'],
+        words:
+          'search find look old earlier history past notes text word filter when did',
+      },
+      {
+        slug: 'your-year',
+        question: 'How do I see my year?',
+        answer:
+          'Press [[⌘Y]] in CoreLive. Each cell is one of the last 365 days, and its color is stronger when you finished more lines.',
+        steps: [
+          'Press **Your year** at the top of the window, or [[⌘Y]].',
+          'Click a cell. Below, you see the lines of that day with their time and category.',
+          'Press **Back to note** to go on writing.',
+        ],
+        worked: 'You see a cell for each of the last 365 days.',
+        stuck:
+          'When a line is missing, you may have finished it on another Mac. [CoreLive Dashboard](/help/dashboard) shows the lines of all Macs that you connect.',
+        notes: [
+          'Each line there has **Undo**, as in **Details**. With a second category, it has **Change category** too.',
+          'It needs no account, and it shows the lines you finished on this Mac.',
+          'Pages from Chrome and lines from an AI agent count too. A line that you undo does not.',
+          'After a click on a cell, the arrow keys go from day to day and from week to week. The button with the calendar opens any day of the year.',
+          'A ring marks the fullest day of each month.',
+        ],
+        picture: 'year',
+        explains: [
+          'live-editor#around-your-writing-your-year',
+          'menus#view-your-year',
+          'live-editor#your-year-a-day',
+        ],
+        related: ['finish-a-line', 'dashboard', 'reference/live-editor'],
+        words:
+          'year heatmap history statistics calendar review activity past days journal',
+      },
+      {
+        slug: 'clear-finished-lines',
+        question: 'Can finished lines leave my note?',
+        answer:
+          'Yes. Turn on **Clear finished lines** in **Settings ▸ Finished lines**, and each line leaves the note after you finish it. It stays in **Details**.',
+        steps: [
+          'Press [[⌘,]] to open Settings, and choose **Finished lines** on the left.',
+          'Turn on **Clear finished lines**.',
+          'Set **Clear delay** to how long a line stays after you finish it.',
+        ],
+        worked: 'You finish a line, and it leaves the note after a moment.',
+        stuck:
+          'Lines that you finished before you turned it on stay. Delete them like any text. When a new one stays too long, move **Clear delay** to the left.',
+        notes: [
+          'When you turn it off again, lines that have left do not come back by themselves. **Undo** in **Details** brings one back, and it is open then.',
+          'A line that left the note is still in **Details** and in **Your year**.',
+          'You can also delete a finished line from the note yourself, like any text. It stays in **Details** too.',
+        ],
+        picture: 'settings-clear',
+        explains: [
+          'mac-settings#finished-lines-clear-finished-lines',
+          'mac-settings#finished-lines-clear-delay',
+        ],
+        related: [
+          'finish-a-line',
+          'undo',
+          'reference/mac-settings#finished-lines-clear-finished-lines',
+        ],
+        words:
+          'delete remove erase hide disappear clean empty archive done completed',
+      },
+    ],
+  },
+  {
+    title: 'Fix a problem',
+    articles: [
+      {
+        slug: 'does-not-open',
+        question: 'What if CoreLive does not open?',
+        answer: 'Look for what you see. Each case has its own way out.',
+        ways: [
+          {
+            title: 'Nothing happens when you open it',
+            text: 'It may be open already, without a window. See [Where did my window go?](/help/window-is-gone)',
+          },
+          {
+            title: 'It is open, but it does not react',
+            text: 'Open the Apple menu, and choose __Force Quit…__ there. Choose CoreLive, and press __Force Quit__. Then open it again. When it is not in that list, restart your Mac. What CoreLive saved is still there. What it could not save is lost.',
+          },
+          {
+            title:
+              'macOS asks whether you want to open an app from the internet',
+            text: 'Press __Open__. macOS asks this once for each app that you download.',
+          },
+          {
+            title: 'macOS says that the file is damaged',
+            text: 'Most often, the download is not complete. Delete the file, and [download it again](/download).',
+          },
+          {
+            title: 'macOS only opens apps from the App Store',
+            text: 'Open __System Settings ▸ Privacy & Security__, and find __Allow applications from__. Choose the entry with the App Store and known developers.',
+          },
+          {
+            title: 'macOS says that this Mac or its version is not supported',
+            text: 'Look at [what you need to run CoreLive](/help/requirements).',
+          },
+          {
+            title: 'CoreLive says that its window could not open',
+            text: 'Press **Retry**. When that does not help, [download CoreLive](/download) and install it again. Your saved writing stays on your Mac.',
+          },
+          {
+            title: 'A message says “CoreLive failed to start”',
+            text: 'Restart your Mac, and try again. When the message comes back, [report it](/help/report-a-problem) with its text.',
+          },
+        ],
+        worked: 'You see the CoreLive window with your note.',
+        related: ['requirements', 'window-is-gone', 'report-a-problem'],
+        words:
+          'opening slow frozen freeze hang stuck react force quit open start launch install damaged unsupported supported crash broken not working starting dmg',
+      },
+      {
+        slug: 'window-is-gone',
+        question: 'Where did my window go?',
+        answer:
+          'It is hidden, and your writing is saved. Your shortcut brings it back. If you never changed it, it is [[⌥ Space]].',
+        ways: [
+          {
+            title: 'CoreLive is in the Dock',
+            text: 'Click it.',
+          },
+          {
+            title: 'The CoreLive icon is at the top right of the screen',
+            text: 'Click it, and choose **Toggle LiveEditor**. LiveEditor is the name of the window you write in.',
+            picture: 'menu-bar-icon',
+          },
+          {
+            title: 'There is no icon at all',
+            text: 'Open CoreLive again from the Applications folder. The window comes back.',
+          },
+          {
+            title: 'It leaves each time you click another app',
+            text: 'Turn off **Hide when switching apps** in **Settings ▸ LiveEditor**.',
+          },
+          {
+            title: 'It stays behind on another desktop',
+            text: 'Turn on **Show on all desktops** in the ⋯ menu at the top right of the window.',
+          },
+        ],
+        worked:
+          'The window is in front of the others, with your writing in it.',
+        related: [
+          'keep-the-window',
+          'shortcut-does-nothing',
+          'dock-and-menu-bar',
+        ],
+        words:
+          'gone disappeared vanished lost hidden find missing invisible closed cannot see',
+      },
+      {
+        slug: 'line-is-gone',
+        question: 'Where did my line go?',
+        answer:
+          'Did you delete it just now? Then press [[⌘Z]] before anything else. A line that you finished is still in **Details**, at the top of the window.',
+        ways: [
+          {
+            title: 'You deleted it a moment ago',
+            text: 'Click in the note, and press [[⌘Z]]. After you finish a line or open another category, it no longer works.',
+          },
+          {
+            title: 'You deleted it earlier',
+            text: 'CoreLive keeps no old versions of a note. The line may still be in a copy: in a file that you saved, in one from [Export writing](/help/copy-of-my-writing), or in Time Machine. Open the file, copy the line, and paste it into your note.',
+          },
+          {
+            title: 'It was finished',
+            text: 'The switch **Clear finished lines** in **Settings ▸ Finished lines** takes finished lines out of the note after a moment. Turn it off to keep them there. **Undo** in **Details** brings a line back.',
+          },
+          {
+            title: 'It is in another category',
+            text: 'Every category has its own note. Click the name of the category at the top left, and choose the other one.',
+          },
+          {
+            title:
+              'You opened a file again, and its text took the place of yours',
+            text: 'Press **Details**, and look under “Recovery copies”. CoreLive keeps your text there. Press **Restore writing**, and once more in the window that opens. Your text is then at the end of the note, below the text of the file.',
+          },
+        ],
+        worked:
+          'You see the line in its note, in **Details** or in **Your year**.',
+        related: ['clear-finished-lines', 'undo', 'find-a-line'],
+        words:
+          'get back lost my text restore recover deleted note disappeared gone lost missing deleted vanished empty line task note where cleared removed',
+      },
+      {
+        slug: 'shortcut-does-nothing',
+        question: 'Why does my shortcut do nothing?',
+        answer:
+          'CoreLive is not open, or another app uses the same keys. First open CoreLive, click another app, and try the shortcut again.',
+        stepsTitle: 'Choose other keys',
+        steps: [
+          'If it still does nothing, press [[⌘,]] in CoreLive, and choose **Shortcuts & sound** on the left.',
+          'Press the button beside **Shortcut**. When it says “Click to set”, the shortcut was off.',
+          'Press other keys on your keyboard, for example [[⇧]], [[⌥]] and [[Space]] together.',
+        ],
+        ways: [
+          {
+            title: 'Your shortcut is one key alone, such as the right ⌥',
+            text: 'It needs a permission. Open __System Settings__, go to __Privacy & Security__, and allow CoreLive under __Accessibility__ and __Input Monitoring__. Then choose the key again in CoreLive.',
+          },
+        ],
+        worked:
+          'You are in another app, press the keys, and the CoreLive window opens.',
+        stuck:
+          'When Settings says “Another app uses” and the keys, it keeps the old ones, so press others. When new keys still do nothing, try other ones too. If none works, [tell us](/help/report-a-problem).',
+        notes: [
+          'Turn on **Start at login** in **Settings ▸ Application**, and CoreLive opens each time you log in to your Mac.',
+          '[[⌘/]] lists the keys you chose. It cannot tell whether another app uses them too.',
+        ],
+        picture: 'settings-shortcuts',
+        related: [
+          'open-from-any-app',
+          'window-is-gone',
+          'reference/mac-settings#shortcuts-sound-shortcut',
+        ],
+        words:
+          'broken not working conflict permission accessibility hotkey keyboard',
+      },
+      {
+        slug: 'enter-starts-a-new-line',
+        question: 'Why does ⌘ return only make a new line?',
+        answer:
+          'The category is marked **For notes**, so no line is finished there. A file that you open gets such a category.',
+        ways: [
+          {
+            title: 'Finish lines in another category',
+            text: 'Choose one that is not marked **For notes**, in the menu at the top left. General is one, if you never changed it.',
+          },
+          {
+            title: 'Finish lines in this category',
+            steps: [
+              'Open the menu at the top left, and choose **Manage categories…** there.',
+              'Click the category, and turn off **For notes**.',
+              'Press **Save**, and close the menu with [[esc]].',
+              'Click in the line, and press [[⌘ Enter]].',
+            ],
+          },
+        ],
+        worked:
+          'You press [[⌘ Enter]], and the words of the line are crossed out. With **Clear finished lines** on, the line leaves the note.',
+        stuck:
+          'When it still makes a new line, look at the name of the category at the top left. You may be in another one.',
+        picture: 'category-form',
+        related: ['notes', 'finish-a-line', 'categories'],
+        words: 'command return not working finish complete check off broken',
+      },
+      {
+        slug: 'not-saved',
+        question: 'What does “Not saved” mean?',
+        answer:
+          'CoreLive could not write your text to this Mac. The text is still in the window.',
+        before:
+          'Do not quit CoreLive yet. What is not saved is only in this window.',
+        steps: [
+          'Press **Not saved** at the top of the window. It is the **Details** button, which says this as long as something is not saved.',
+          'Press **Retry**.',
+          'If it still says **Not saved**, press **Copy writing**, and paste the text into another app. When you wrote in several categories, press **Copy unsaved categories** instead.',
+          'Check in __System Settings ▸ General ▸ Storage__ that your Mac has free space, and press **Retry** again.',
+        ],
+        worked:
+          'The button no longer says **Not saved**, and **Details** says “Saved on this Mac”.',
+        stuck:
+          'When **Retry** does not help and your Mac has free space, keep your copy in the other app. CoreLive does not quit while something is not saved. So open the Apple menu, choose __Force Quit…__, and end CoreLive there. Then restart your Mac, and open CoreLive again.',
+        notes: [
+          'In Settings, “Not saved” beside **Daily lines** means only that you have not pressed **Save** there yet.',
+          '**Copy writing** copies the open note. **Copy unsaved categories** copies all notes that are not saved, each with the name of its category.',
+        ],
+        picture: 'attention',
+        explains: [
+          'live-editor#when-your-writing-could-not-be-saved-or-opened-retry',
+          'live-editor#when-your-writing-could-not-be-saved-or-opened-copy-writing',
+          'live-editor#when-your-writing-could-not-be-saved-or-opened-copy-unsaved-categories',
+        ],
+        related: [
+          'copy-of-my-writing',
+          'needs-recovery',
+          'where-is-my-writing',
+        ],
+        words: 'error lost text disk full space save failed problem attention',
+      },
+      {
+        slug: 'needs-recovery',
+        question: 'What does “Your writing needs recovery” mean?',
+        answer:
+          'CoreLive could not open the file with your notes. The file is still on your Mac, and nothing was deleted.',
+        steps: [
+          'Press **Retry**. It tries to open the original files once more, and changes nothing in them.',
+          'If the message stays, press **Export files**, and save the file. Now you have everything as it is.',
+          'Press **Preview recovery copy**. You see the newest good copy and its date. What you wrote after that date may be missing in it.',
+          'If it is the right one, press **Use this copy**. The files that did not open stay on your Mac too.',
+        ],
+        worked:
+          'You see your notes again. **Details** has your finished lines.',
+        stuck:
+          'When you do not see **Preview recovery copy**, there is no good copy. Keep the exported file, and [tell us](/help/report-a-problem). Do not add the file to your report. The list is public, and your writing is in the file.',
+        notes: [
+          '**Close** only hides the window, and changes nothing. **Show in Finder** shows the files.',
+        ],
+        picture: 'recovery',
+        explains: [
+          'live-editor#when-your-writing-could-not-be-saved-or-opened-export-files',
+          'live-editor#when-your-writing-could-not-be-saved-or-opened-preview-recovery-copy',
+          'live-editor#when-your-writing-could-not-be-saved-or-opened-use-this-copy',
+        ],
+        related: ['not-saved', 'where-is-my-writing', 'copy-of-my-writing'],
+        words: 'corrupt damaged broken crash restore lost text data backup',
+      },
+      {
+        slug: 'missing-in-dashboard',
+        question: 'Why is a finished line missing in CoreLive Dashboard?',
+        answer:
+          'It is still waiting on your Mac, or this Mac is not connected with your account. Nothing is lost.',
+        ways: [
+          {
+            title: 'You see “Sign in” in Settings ▸ Account',
+            text: 'This Mac is not connected. Press **Sign in**, and then **Connect this Mac**. [These are the steps](/help/account). A Mac that was connected before connects again by itself.',
+          },
+          {
+            title: '**Details** says that a line needs your decision',
+            terms: [
+              {
+                name: '“Its category was deleted. Choose where to keep it.”',
+                text: 'Press **Choose category**, and choose another one.',
+              },
+              {
+                name: '“CoreLive Dashboard did not accept its time. Check the date and time.”',
+                text: 'Press **Correct time**, and enter when you finished the line. It cannot be in the future.',
+              },
+              {
+                name: '“It was changed here and on CoreLive Dashboard. Choose the version to keep.”',
+                text: 'Press **Compare versions**. You see both, and keep one.',
+              },
+              {
+                name: '“An earlier change has to arrive first. Retry the sync.”',
+                text: 'Press **Retry sync**.',
+              },
+            ],
+          },
+          {
+            title: '**Details** says “Your session ended”',
+            text: 'Press **Sign in** there. After that, CoreLive sends the lines that wait.',
+          },
+          {
+            title: 'You signed in with another account',
+            text: 'A Mac stays with the first account that you connect it with, and sends nothing to another one. Press **Sign out** in **Settings ▸ Account**, and log out of CoreLive Dashboard in your browser too. Then sign in with the first one.',
+          },
+          {
+            title: 'Settings ▸ Account says “1 change needs a look”',
+            text: 'A category of this Mac did not reach your account, and the lines in it wait for that. Press “1 change needs a look”. You see what happened, and what you can do.',
+          },
+          {
+            title: 'Settings ▸ Account says that lines wait',
+            text: 'They go to your account when you are online. The page also says when CoreLive last checked. When they still wait, press **Details**, because a line may need your decision. If none does, restart CoreLive. If they wait after that too, [tell us](/help/report-a-problem).',
+          },
+        ],
+        worked:
+          'Settings ▸ Account says “Up to date”, or that your lines are on CoreLive Dashboard.',
+        explains: [
+          'live-editor#when-a-finished-line-needs-you-sign-in',
+          'live-editor#when-a-finished-line-needs-you-retry-sync',
+        ],
+        related: ['account', 'dashboard', 'line-is-gone'],
+        words: 'sync upload not showing offline waiting pending conflict send',
+      },
+      {
+        slug: 'chrome-does-not-add',
+        question: 'Why can’t Chrome add the page?',
+        answer:
+          'The small window of the extension says why. Look for its message here.',
+        ways: [
+          {
+            title: '“Open CoreLive and try again.”',
+            text: 'CoreLive could not start in time. Open it. Then close the small window, and press the CoreLive button in the toolbar of Chrome again.',
+          },
+          {
+            title:
+              '“Turn on “Chrome extension” in CoreLive → Settings → Application.”',
+            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Application**. Turn it on, close the small window, and press the CoreLive button in the toolbar again.',
+          },
+          {
+            title: '“Open a web page first.”',
+            text: 'You are on a page of Chrome itself, such as its settings. Go to a page of a website.',
+          },
+          {
+            title: '“This category is gone. Choose another one.”',
+            text: 'The category was deleted in CoreLive. Choose another one from the list.',
+          },
+          {
+            title:
+              '“CoreLive did not answer. Press again; the page is added only once.”',
+            text: 'Press **Add to finished** again.',
+          },
+          {
+            title:
+              '“CoreLive could not list your categories. Try again.” or “CoreLive could not add this page.”',
+            text: 'Close the small window, and press the CoreLive button in the toolbar again.',
+          },
+        ],
+        worked:
+          'The small window says “Added to” with the name of the category, and closes.',
+        related: [
+          'chrome',
+          'reference/mac-settings#application-chrome-extension',
+        ],
+        words:
+          'extension error browser not working open web page first turn on gone answer',
+      },
+      {
+        slug: 'agent-does-not-connect',
+        question: 'Why does my AI agent not find CoreLive?',
+        answer:
+          'Open **Settings ▸ AI agents**. The line below the name of the agent, or the one above the list, says what is wrong.',
+        ways: [
+          {
+            title: '“Connected”',
+            text: 'Start a new session in the agent, because an open one does not see the change. Gemini CLI uses CoreLive only in folders that you trust.',
+          },
+          {
+            title: '“Not connected”',
+            text: 'Press **Connect**. When the agent refuses or does not answer in time, CoreLive shows a command. Press **Copy** beside it, and paste it in Terminal. There you see the reason.',
+          },
+          {
+            title: '“Not installed”',
+            text: 'CoreLive did not find the agent. If you do not have it, press **Install page**, and install it. Then open Settings again.',
+          },
+          {
+            title:
+              '“Connected to another copy of CoreLive”, or “has something else under the name corelive”',
+            text: 'Press **Connect again**. CoreLive then takes the place of the other entry with this name.',
+          },
+          {
+            title: '“did not say whether it is connected”',
+            text: 'Close Settings, open it again with [[⌘,]], and choose **AI agents**. CoreLive then asks the agent again.',
+          },
+          {
+            title: '“CoreLive cannot read” and the name of a file',
+            text: 'The settings file of the agent has a mistake in it, such as a missing comma or bracket. Correct it in a text editor, and open Settings again.',
+          },
+          {
+            title: '“CoreLive is not in your Applications folder yet”',
+            text: 'Press **Move to Applications**. CoreLive moves there, and opens again. Then connect the agent.',
+          },
+          {
+            title:
+              '“Your login shell did not answer” or “CoreLive could not look for agents”',
+            text: 'Your Mac did not say in time which programs it has. Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more.',
+          },
+          {
+            title: 'The agent is not in the list, such as Cursor',
+            steps: [
+              'Compare the command in the agent with the one below “Another agent”.',
+              {
+                text: 'Open Terminal, and run this. It only looks for CoreLive, and changes nothing. When all is well, it answers with the same path. When it says `No such file or directory`, install CoreLive again from [the download page](/download).',
+                copy: [{ what: 'the command', text: `ls ${AGENT_COMMAND}` }],
+              },
+              'Restart the agent.',
+            ],
+          },
+        ],
+        worked: 'You ask the agent what you finished today, and it knows.',
+        notes: [
+          'If you do not see **AI agents** in Settings, [use the command for any other agent](/help/ai-agents).',
+          'CoreLive starts by itself in the background when the agent needs it.',
+        ],
+        explains: [
+          'mac-settings#ai-agents-connect-again',
+          'mac-settings#ai-agents-install-page',
+        ],
+        related: [
+          'ai-agents',
+          'reference/agent-tools',
+          'reference/mac-settings#ai-agents-connect',
+        ],
+        words:
+          'error not working server failed connection mcp claude codex cursor gemini antigravity devin',
+      },
+      {
+        slug: 'report-a-problem',
+        question: 'How do I report a problem?',
+        answer:
+          'Write it into the list of known problems on GitHub, the website where the code of CoreLive is. You need a free GitHub account for that.',
+        before:
+          'The list is public. Do not write your email address there, and leave private writing out of your pictures.',
+        steps: [
+          `In CoreLive, choose **Help ▸ Report Issue**, or open [the list](${REPOSITORY_URL}/issues).`,
+          'Search for the problem. When it is there already, you can add what you saw.',
+          `If not, [write a new report](${REPOSITORY_URL}/issues/new). Say what you did, what happened, and what you expected.`,
+          'Add the version of CoreLive. It is in **Settings ▸ Updates**.',
+        ],
+        worked:
+          'Your report has a number. GitHub tells you when somebody answers.',
+        stuck:
+          'When you have no GitHub account, GitHub asks you to make one first. It is free.',
+        notes: [
+          'Did you find a security problem? Do not write it into the public list. [Report it in private](https://github.com/laststance/corelive/security/advisories/new).',
+        ],
+        explains: ['menus#help-report-issue'],
+        related: ['updates', 'not-saved', 'window-is-gone'],
+        words:
+          'contact support email bug feedback idea wish request github issue question human',
+      },
+    ],
+  },
+  {
+    title: 'Categories and notes',
+    articles: [
+      {
+        slug: 'categories',
+        question: 'How do I sort lines into categories?',
+        answer:
+          'Every category has its own note. Choose one in the menu at the top left, and write there.',
+        steps: [
+          'Click the name of the category at the top left. If you have made none yet, it is General.',
+          'Choose **New category…**, and give it a name and a color.',
+          'Press **Create**. The menu closes, and the empty note is open.',
+          'Write.',
+        ],
+        worked: 'The name at the top left is the one of your new category.',
+        stuck:
+          'When the old name is still there, open the menu again, and choose your new category in the list.',
+        notes: [
+          'To give a finished line another category, press **Details**, and **Change category** beside it. Its words stay in the old note. To move an open line, cut it, open the other note, and paste it there.',
+          'Under **Inside**, you choose the category that the new one goes into, such as Garden into Home. There are two levels.',
+          'To rename or delete a category, choose **Manage categories…** and click it. When you delete one, you choose which category gets its writing.',
+          'General keeps its name, and it cannot be deleted.',
+        ],
+        picture: 'categories',
+        explains: [
+          'live-editor#around-your-writing-the-name-of-the-category',
+          'live-editor#the-category-menu-new-category',
+          'live-editor#the-category-menu-manage-categories',
+          'mac-settings#categories-new-category',
+        ],
+        related: ['notes', 'daily-lines', 'reference/live-editor'],
+        words:
+          'category project list folder tag group organize label color subcategory delete rename',
+      },
+      {
+        slug: 'notes',
+        question: 'How do I write notes that are not tasks?',
+        answer:
+          'Mark a category **For notes**. There, [[⌘ Enter]] starts a new line, and no line is finished.',
+        steps: [
+          'Click the name of the category at the top left, and choose **New category…** there.',
+          'Give it a name, and turn on **For notes**.',
+          'Press **Create**.',
+        ],
+        ways: [
+          {
+            title: 'A category that you have already',
+            text: 'Choose **Manage categories…** in the same menu, and click the category. Turn on **For notes**, press **Save**, and close the menu with [[esc]].',
+          },
+          {
+            title: 'Headings, bold words and links',
+            text: 'Write `# Title` for a heading, `**bold**` for bold words, and `[name](address)` for a link. These signs are called Markdown. CoreLive draws headings and bold words heavier, and underlines links. Your signs stay in the text.',
+            picture: 'notes',
+          },
+        ],
+        worked: 'You press [[⌘ Enter]] in the note, and a new line starts.',
+        stuck:
+          'When the line is finished instead, **For notes** is off. Turn it on with **Manage categories…** in the same menu.',
+        picture: 'notes-form',
+        explains: [
+          'mac-settings#categories-for-notes',
+          'live-editor#the-form-of-a-category-for-notes',
+        ],
+        related: ['categories', 'files', 'enter-starts-a-new-line'],
+        words: 'markdown writing journal text heading meeting ideas free',
+      },
+      {
+        slug: 'daily-lines',
+        question: 'How do I get the same lines every day?',
+        answer:
+          'Write them into **Settings ▸ Daily lines**. CoreLive adds them to a note once a day.',
+        steps: [
+          'Press [[⌘,]] to open Settings, and choose **Daily lines** on the left.',
+          'Write one line in each row of **Daily lines**.',
+          'Choose the category under **Add to**.',
+          'Press **Save**. The lines for today are in the note at once.',
+        ],
+        worked: 'The lines are at the end of the note of that category.',
+        stuck:
+          'When a line is not at the end, look higher up in the note. A line that is still open from another day is not added a second time.',
+        notes: [
+          'The lines come at midnight, at the end of the note. When CoreLive is closed, they come when you open it.',
+          `There is room for ${DAILY_LINES_MAX} lines. To stop, empty the list and press **Save**.`,
+        ],
+        picture: 'settings-daily-lines',
+        explains: [
+          'mac-settings#daily-lines-daily-lines',
+          'mac-settings#daily-lines-add-to',
+        ],
+        related: [
+          'categories',
+          'finish-a-line',
+          'reference/mac-settings#daily-lines-daily-lines',
+        ],
+        words: 'repeat recurring routine habit template every morning daily',
+      },
+    ],
+  },
+  {
+    title: 'Window and look',
+    articles: [
+      {
+        slug: 'open-from-any-app',
+        question: 'How do I open CoreLive from any app?',
+        answer:
+          'Press [[⌥ Space]] while CoreLive is open. Press it again, and the window hides.',
+        stepsTitle: 'Use other keys',
+        steps: [
+          'Press [[⌘,]] in CoreLive, and choose **Shortcuts & sound** on the left.',
+          'Press the button beside **Shortcut**.',
+          'Press the new keys on your keyboard. [[esc]] cancels, and [[delete]] turns the shortcut off. Settings calls that key Backspace.',
+        ],
+        worked:
+          'You are in another app, press the keys, and the CoreLive window opens.',
+        stuck:
+          'Another app may use the same keys: [Why does my shortcut do nothing?](/help/shortcut-does-nothing)',
+        notes: [
+          '**Second shortcut** adds more keys for the same window.',
+          'One of the keys [[⌃]], [[⌥]], [[⇧]] and [[⌘]] alone works too, such as the right [[⌥]]. macOS then asks for permission, because CoreLive has to notice that key in other apps. After you allow it, choose the key again.',
+          '[[⌘/]] lists the keys you chose, and those of the menus.',
+        ],
+        picture: 'settings-shortcuts',
+        explains: [
+          'mac-settings#shortcuts-sound-shortcut',
+          'mac-settings#shortcuts-sound-second-shortcut',
+          'menus#menu-bar-icon-toggle-liveeditor',
+        ],
+        related: ['shortcut-does-nothing', 'keep-the-window', 'reference/keys'],
+        words: 'shortcut hotkey keyboard global toggle quick change keys',
+      },
+      {
+        slug: 'keep-the-window',
+        question: 'How do I keep the window where I need it?',
+        answer:
+          'There is a switch for each way: on top of other apps, on every desktop, or gone when you leave.',
+        ways: [
+          {
+            title: 'Above the windows of other apps',
+            text: 'Turn on **Keep on top** in **Settings ▸ LiveEditor**. LiveEditor is the name of the window you write in.',
+            picture: 'settings-window',
+          },
+          {
+            title: 'On every desktop',
+            text: 'Turn on **Show on all desktops** in the ⋯ menu at the top right of the window.',
+            picture: 'window-options',
+          },
+          {
+            title: 'Gone when you click another app',
+            text: 'Turn on **Hide when switching apps** in **Settings ▸ LiveEditor**. It comes back when you return to CoreLive, for example with your shortcut.',
+          },
+          {
+            title: 'See what is behind it',
+            text: 'Move the slider **Window opacity** in the ⋯ menu.',
+          },
+          {
+            title: 'In another place or size',
+            text: 'Drag the window by the empty space at its top. Drag an edge to change its size. CoreLive remembers both.',
+          },
+        ],
+        stuck:
+          'When you do not see the window at all: [Where did my window go?](/help/window-is-gone)',
+        explains: [
+          'mac-settings#liveeditor-keep-on-top',
+          'mac-settings#liveeditor-show-on-all-desktops',
+          'mac-settings#liveeditor-hide-when-switching-apps',
+          'mac-settings#liveeditor-window-opacity',
+          'live-editor#around-your-writing-window-options',
+          'live-editor#the-menu-show-on-all-desktops',
+          'live-editor#the-menu-window-opacity',
+        ],
+        related: ['open-from-any-app', 'window-is-gone', 'dock-and-menu-bar'],
+        words:
+          'pin float always on top front spaces desktop transparent opacity move resize',
+      },
+      {
+        slug: 'dock-and-menu-bar',
+        question: 'How do I hide the CoreLive icon?',
+        answer:
+          'There are two icons, one in the Dock and a small one at the top right of the screen. **Settings ▸ Application** has a switch for each.',
+        ways: [
+          {
+            title: 'Hide the icon in the Dock',
+            text: 'Turn on **Hide app icon** in **Settings ▸ Application**. The menus of CoreLive at the top of the screen are gone then too.',
+          },
+          {
+            title: 'Hide the small icon at the top right of the screen',
+            text: 'Turn off **Show in menu bar** in the same place.',
+            picture: 'settings-application',
+          },
+          {
+            title: 'Bring an icon back',
+            text: 'Open CoreLive with your shortcut or from the Applications folder. Choose **Settings…** in the ⋯ menu at the top right of the window, and change the same switch.',
+          },
+        ],
+        worked: 'The icon is gone, and your shortcut still opens CoreLive.',
+        stuck:
+          'When you do not find CoreLive any more: [Where did my window go?](/help/window-is-gone)',
+        notes: [
+          'Try your shortcut before you hide both icons.',
+          'Without both icons, CoreLive keeps running, and your shortcut still opens it.',
+          '**Start at login** is in the same place. It opens CoreLive when you log in to your Mac.',
+        ],
+        explains: [
+          'mac-settings#application-hide-app-icon',
+          'mac-settings#application-show-in-menu-bar',
+          'mac-settings#application-start-at-login',
+        ],
+        related: [
+          'open-from-any-app',
+          'window-is-gone',
+          'reference/mac-settings#application-hide-app-icon',
+        ],
+        words: 'dock menu bar tray remove launch at startup start login boot',
+      },
+      {
+        slug: 'theme-and-text',
+        question: 'How do I change the colors and the text?',
+        answer:
+          'Colors are in **Settings ▸ Appearance**, and the font and its size are in **Settings ▸ LiveEditor**.',
+        ways: [
+          {
+            title: 'Light or dark',
+            text: 'Choose **Light**, **Dark** or **System** under **Mode**. System follows your Mac. You can choose it only with the palette **Default**.',
+          },
+          {
+            title: 'Other colors for all windows',
+            text: 'Choose one of the seven cards under **Palette**.',
+            picture: 'settings-appearance',
+          },
+          {
+            title: 'Only your writing',
+            text: 'Change **Font**, **Font size** and **Text color** in **Settings ▸ LiveEditor**, which is the name of the window you write in. **Reset text** brings back the first font, size and color.',
+            picture: 'settings-text',
+          },
+        ],
+        notes: [
+          'To go back to the first colors, choose **Default** under **Palette**, and then **System** under **Mode**.',
+          'CoreLive Dashboard has its own theme. You change it in the browser.',
+        ],
+        explains: [
+          'mac-settings#appearance-mode',
+          'mac-settings#appearance-palette',
+          'mac-settings#liveeditor-font',
+          'mac-settings#liveeditor-font-size',
+          'mac-settings#liveeditor-text-color',
+        ],
+        related: [
+          'reference/mac-settings#appearance-palette',
+          'reference/dashboard#settings-palette',
+          'keep-the-window',
+        ],
+        words:
+          'dark mode light theme palette font size bigger appearance design',
+      },
+      {
+        slug: 'sound',
+        question: 'How do I turn off the sound?',
+        answer:
+          'Turn off **Sound when LiveEditor opens** in **Settings ▸ Shortcuts & sound**.',
+        steps: [
+          'Press [[⌘,]] to open Settings, and choose **Shortcuts & sound** on the left.',
+          'Turn off **Sound when LiveEditor opens**.',
+        ],
+        ways: [
+          {
+            title: 'Keep a sound, but another one',
+            text: 'Choose one of the ten under **Which sound**, and press **Preview** to hear it.',
+          },
+        ],
+        worked: 'The window opens without a sound.',
+        stuck:
+          'A sound that you still hear is from macOS, for example with a notification.',
+        notes: [
+          'LiveEditor is the name of the window you write in.',
+          'It is the only sound of CoreLive itself. Finishing a line is silent.',
+        ],
+        picture: 'settings-sound',
+        explains: [
+          'mac-settings#shortcuts-sound-sound-when-liveeditor-opens',
+          'mac-settings#shortcuts-sound-which-sound',
+        ],
+        related: [
+          'open-from-any-app',
+          'reference/mac-settings#shortcuts-sound-which-sound',
+        ],
+        words: 'mute silent noise audio keyboard click volume',
+      },
+    ],
+  },
+  {
+    title: 'Files and safety',
+    articles: [
+      {
+        slug: 'files',
+        question: 'How do I open and save text files?',
+        answer:
+          'Press [[⌘O]] to open a file as a note, and [[⌘S]] to write the note to its file.',
+        steps: [
+          'Press [[⌘O]], and choose a text file, such as `.md` or `.txt`. It opens as a note, in a new category with the name of the file.',
+          'Write as always. CoreLive saves the note on your Mac while you type. Here, [[⌘ Enter]] only makes a new line, and no line is finished.',
+          'Press [[⌘S]] to write it to the file too. The line below your writing says whether the file has your newest text.',
+        ],
+        ways: [
+          {
+            title: 'Another app changed the file, and you press ⌘S',
+            text: 'CoreLive asks before it writes. **Replace the File** writes your text over the file. **Load the File** takes the text of the file, and yours stays in **Details**, under “Recovery copies”.',
+          },
+          {
+            title: 'You want the new text of a file that another app changed',
+            text: 'CoreLive does not notice the change by itself. Open the file again with [[⌘O]]. When your note changed too, CoreLive asks: **Load the File** or **Keep My Text**.',
+          },
+        ],
+        worked: 'Another app shows your text when you open the file there.',
+        stuck:
+          'CoreLive opens only plain text. When a file does not open, it may be a picture, a PDF or a Word file, or a text from a very old program. Open it there, and save it as UTF-8. A text with more than 51,000 characters is too long.',
+        notes: [
+          'The new category is marked **For notes**. To finish lines in it, [turn off For notes](/help/enter-starts-a-new-line).',
+          'In the file, a finished line has `- [x]` in front of it.',
+          'A note without a file gets one with [[⌘S]]. CoreLive asks where to save it.',
+        ],
+        picture: 'file',
+        explains: [
+          'menus#file-open-file',
+          'menus#file-save-to-file',
+          'menus#file-save-to-file-as',
+        ],
+        related: ['where-is-my-writing', 'copy-of-my-writing', 'notes'],
+        words: 'txt md markdown document import export',
+      },
+      {
+        slug: 'where-is-my-writing',
+        question: 'Where is my writing?',
+        answer:
+          'Your notes are in files on your Mac. With an account, your finished lines and the names of your categories are also in CoreLive Dashboard.',
+        before:
+          'Look at the files, but do not change them. With a mistake in one of them, CoreLive cannot open your notes.',
+        stepsTitle: 'Open the folder',
+        steps: [
+          'In Finder, open the __Go__ menu, and choose __Go to Folder…__',
+          {
+            text: 'Paste this, and press [[Enter]].',
+            copy: [{ what: 'the folder', text: WRITING_FOLDER }],
+          },
+        ],
+        worked: 'Finder shows the folder with your writing.',
+        stuck:
+          'When Finder does not find the folder, open CoreLive once. It makes the folder then.',
+        notes: [
+          'To get your text out, [make a copy of all your writing](/help/copy-of-my-writing), or [save one note as a file](/help/files).',
+          'Time Machine copies this folder with the rest of your Mac.',
+          'The text of your notes stays on your Mac, unless you export it or connect an AI agent that reads it.',
+        ],
+        related: ['copy-of-my-writing', 'new-mac', 'account'],
+        words:
+          'security safe notes folder location path storage private privacy data library cloud local safe',
+      },
+      {
+        slug: 'copy-of-my-writing',
+        question: 'How do I make a copy of all my writing?',
+        answer:
+          'Press **Export writing** at the end of **Details**. You get one file with everything. Other programs can read it, but CoreLive cannot bring your notes back from it.',
+        steps: [
+          'Press **Details** at the top of the window, and go to the end of the page.',
+          'Press **Export writing**.',
+          'Choose where to save the file.',
+        ],
+        worked: 'The file is in the place that you chose.',
+        stuck:
+          'When you do not see the button, scroll down in **Details**. It is below all finished lines.',
+        notes: [
+          'The file is in JSON, a common form for data.',
+          'For one note as a text file, use **File ▸ Save to File As…** in the menu bar. After that, [[⌘S]] writes to this file.',
+          'For a backup that CoreLive can open again, use Time Machine, or [copy the folder with your writing](/help/new-mac).',
+        ],
+        picture: 'export',
+        explains: ['live-editor#details-export-writing'],
+        related: ['new-mac', 'where-is-my-writing', 'files'],
+        words: 'backup export back up json save download archive',
+      },
+      {
+        slug: 'new-mac',
+        question: 'How do I move CoreLive to a new Mac?',
+        answer:
+          'Migration Assistant of macOS brings your writing with the rest. To move only CoreLive, copy one folder.',
+        before:
+          'The folder from the old Mac takes the place of the one on the new Mac. CoreLive then no longer shows what you wrote or finished on the new Mac. If you wrote notes there, save each one with **File ▸ Save to File As…** first, and open them again later with [[⌘O]].',
+        ways: [
+          {
+            title: 'On the old Mac',
+            steps: [
+              'Quit CoreLive with [[⌘Q]].',
+              {
+                text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
+                copy: [
+                  {
+                    what: 'the folder',
+                    text: '~/Library/Application Support/CoreLive/',
+                  },
+                ],
+              },
+              'Copy the folder `offline` to a USB stick, or send it with AirDrop. It holds your writing.',
+            ],
+          },
+          {
+            title: 'On the new Mac',
+            steps: [
+              'Install CoreLive and open it once. Then quit it with [[⌘Q]].',
+              {
+                text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
+                copy: [
+                  {
+                    what: 'the folder on the new Mac',
+                    text: '~/Library/Application Support/CoreLive/',
+                  },
+                ],
+              },
+              'Rename the folder `offline` there to `offline-old`. What you wrote on this Mac stays in it, but CoreLive does not show it.',
+              'Drag the folder `offline` from the old Mac into the folder `CoreLive`, beside `offline-old`.',
+              'Open CoreLive.',
+            ],
+          },
+        ],
+        worked:
+          'You see your notes, and **Your year** has your finished lines.',
+        stuck:
+          'When the notes are not there, quit CoreLive. Rename the folder `offline` in the folder `CoreLive` to `offline-empty`, because CoreLive may have made it new. Then put the folder from the old Mac in again. Its name has to be `offline`.',
+        notes: [
+          'Fonts, colors, **Finished lines** and **Daily lines** come along. Set these again: all of **Application** and **Shortcuts & sound**, and in **LiveEditor** the opacity and the three switches for the window. Connect your AI agents again too.',
+          'If you use an account, open **Details** on the new Mac, and press **Sign in**.',
+        ],
+        related: ['where-is-my-writing', 'account', 'copy-of-my-writing'],
+        words:
+          'transfer migrate migration computer second another sync restore',
+      },
+    ],
+  },
+  {
+    title: 'Account and connections',
+    articles: [
+      {
+        slug: 'chrome',
+        question: 'How do I add a page from Chrome?',
+        answer:
+          'Add the CoreLive extension once. Then press its button on a page you read, and the page is in your finished lines of today.',
+        stepsTitle: 'Add the extension once',
+        steps: [
+          'In CoreLive, open **Settings ▸ Application**. When you see **Move to Applications** there, press it first.',
+          'Open **How to add it to Chrome**.',
+          'Press **Show extension folder**. Finder shows the folder.',
+          {
+            text: 'Paste this into the address bar of Chrome.',
+            copy: [{ what: 'the address', text: 'chrome://extensions' }],
+          },
+          'Turn on __Developer mode__ at the top right of that page. Chrome wants this for every extension that does not come from its store.',
+          'Drag the folder from Finder onto that page.',
+          'In CoreLive, turn on **Chrome extension**.',
+        ],
+        ways: [
+          {
+            title: 'Add the page you read',
+            steps: [
+              'Press the CoreLive button in the toolbar of Chrome, or [[⌥⇧K]]. If you do not see the button, click the puzzle piece in the toolbar first.',
+              'Change the text under **Finished line** or the **Category**, if you like.',
+              'Press **Add to finished**. The page is in **Details** and in **Your year**, with its title and address. It is not written into a note.',
+            ],
+            worked:
+              'The small window says “Added to” with the name of the category. When it says something else: [Why can’t Chrome add the page?](/help/chrome-does-not-add)',
+            picture: 'chrome',
+          },
+        ],
+        worked:
+          'Chrome shows CoreLive on that page, and the switch in CoreLive is on.',
+        stuck:
+          'When CoreLive is not on that page, check that __Developer mode__ is on, and drag the whole folder `chrome-extension` onto the page again.',
+        notes: [
+          'When CoreLive is not open, it starts by itself in the background.',
+          'To take the extension out of Chrome, press __Remove__ on the same page `chrome://extensions`.',
+        ],
+        picture: 'settings-chrome',
+        explains: [
+          'mac-settings#application-chrome-extension',
+          'mac-settings#application-show-extension-folder',
+        ],
+        related: [
+          'chrome-does-not-add',
+          'categories',
+          'reference/mac-settings#application-chrome-extension',
+        ],
+        words: 'browser extension web article link url read bookmark website',
+      },
+      {
+        slug: 'ai-agents',
+        question: 'How do I connect an AI agent?',
+        answer:
+          'Press **Connect** in **Settings ▸ AI agents**. Then the agent can read and change your notes and finished lines.',
+        before:
+          'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust, and [copy your writing](/help/copy-of-my-writing) first.',
+        steps: [
+          'Press [[⌘,]] to open Settings, and choose **AI agents** on the left. If you do not see it, your CoreLive is older. Use [the command at the end of this page](/help/ai-agents#any-other-agent) then.',
+          'When you see **Move to Applications** there, press it first.',
+          'Press **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
+          {
+            text: 'Start a new session in the agent, and ask it something.',
+            copy: [{ what: 'the question', text: 'What did I finish today?' }],
+          },
+        ],
+        worked: 'The agent answers with your finished lines of today.',
+        stuck:
+          '[Why does my AI agent not find CoreLive?](/help/agent-does-not-connect)',
+        ways: [
+          {
+            title: 'What it says below the name of an agent',
+            terms: [
+              {
+                name: '“Connected”',
+                text: 'The agent can use CoreLive in every new session. Gemini CLI does so only in folders that you trust.',
+              },
+              {
+                name: '“Not connected”',
+                text: 'Press **Connect**. Devin CLI also uses the connection of Claude Code, and then it says so here.',
+              },
+              {
+                name: '“Not installed”',
+                text: 'CoreLive did not find the agent on this Mac. If you do not have it, **Install page** opens the page of its maker.',
+              },
+              {
+                name: '“Connected to another copy of CoreLive”',
+                text: 'The agent starts a CoreLive in another folder. **Connect again** changes that.',
+              },
+              {
+                name: '“has something else under the name corelive”',
+                text: 'Another entry has the name. **Connect again** puts CoreLive in its place.',
+              },
+              {
+                name: '“did not say whether it is connected”',
+                text: 'Close Settings, open it again with [[⌘,]], and choose **AI agents**. CoreLive then asks the agent again.',
+              },
+              {
+                name: '“CoreLive cannot read” and the name of a file',
+                text: 'The settings file of the agent has a mistake in it, so CoreLive changes nothing there. Correct the file first.',
+              },
+            ],
+          },
+          {
+            title: 'Take the connection away',
+            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it. Devin CLI can use CoreLive as long as Claude Code is connected, so disconnect both.',
+          },
+          {
+            title: 'Any other agent',
+            steps: [
+              {
+                text: 'MCP is a common way for agents to use other programs. Add this command to your agent as an MCP server with the name `corelive`. It is in Settings too, below “Another agent”. Copy it from there when CoreLive is in another Applications folder.',
+                copy: [{ what: 'the command', text: AGENT_COMMAND }],
+              },
+            ],
+          },
+        ],
+        notes: [
+          'The agent has to run on the same Mac. You need no account for your notes and finished lines.',
+          `The [list of tools](/help/reference/agent-tools) shows the ${TOOL_COUNT} things that an agent can do, with an example for each.`,
+          '[This is the entry for Cursor](/help/cursor). Many agents with a settings file take the same one.',
+        ],
+        picture: 'settings-agents',
+        explains: [
+          'mac-settings#ai-agents-connect',
+          'mac-settings#ai-agents-disconnect',
+          'mac-settings#ai-agents-copy',
+        ],
+        related: [
+          'reference/agent-tools',
+          'agent-does-not-connect',
+          'where-is-my-writing',
+        ],
+        words:
+          'mcp claude codex cursor gemini antigravity devin assistant automation server model context disconnect',
+      },
+      {
+        slug: 'cursor',
+        question: 'How do I connect Cursor?',
+        answer:
+          'Add one entry to its file `mcp.json`, and restart Cursor. Then it can read and change your notes and finished lines.',
+        before:
+          'CoreLive does not ask before each step of an agent, and it keeps no copy of a note that an agent replaces. [Copy your writing](/help/copy-of-my-writing) first.',
+        steps: [
+          {
+            text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
+            copy: [{ what: 'the folder of Cursor', text: '~/.cursor/' }],
+          },
+          'Open the file `mcp.json` in Cursor. If it is not there, make a new text file in Cursor, and save it there with this name.',
+          {
+            text: 'Paste one of these two texts.',
+            copy: [
+              {
+                label:
+                  'The file is empty or has no entry yet: put this in place of all that is in it.',
+                what: 'the whole file for Cursor',
+                text: JSON.stringify(
+                  { mcpServers: { corelive: AGENT_ENTRY } },
+                  null,
+                  2,
+                ),
+              },
+              {
+                label:
+                  'The file has other entries: put this right behind the first two brackets, before them. The comma at its end belongs to it.',
+                what: 'the entry for Cursor',
+                text: `"corelive": ${JSON.stringify(AGENT_ENTRY, null, 2)},`,
+              },
+            ],
+          },
+          'Save the file, and restart Cursor.',
+        ],
+        worked: 'You ask Cursor what you finished today, and it knows.',
+        stuck:
+          'Compare the file with the text here. When it is the same: [Why does my AI agent not find CoreLive?](/help/agent-does-not-connect)',
+        notes: ['To take the connection away, delete the entry from the file.'],
+        related: [
+          'ai-agents',
+          'reference/agent-tools',
+          'agent-does-not-connect',
+        ],
+        words: 'mcp json entry editor agent',
+      },
+      {
+        slug: 'account',
+        question: 'Do I need an account?',
+        answer:
+          'No. You need one only for CoreLive Dashboard, which shows the lines of all your Macs in the browser.',
+        before:
+          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac stays with the first account that you connect, and can never connect to another one.',
+        stepsTitle: 'Connect an account',
+        steps: [
+          'Press [[⌘,]] to open Settings, and choose **Account** on the left.',
+          'Press **Sign in**, and then **Continue in your browser** in the new window.',
+          'Sign in with Google in your browser. Then the window of CoreLive closes by itself, or it says “You are signed in”. Press **Open LiveEditor** in that case.',
+          'Open Settings again, choose **Account**, and press **Connect this Mac**.',
+        ],
+        worked:
+          '**Settings ▸ Account** says “Up to date”, or that your lines are on CoreLive Dashboard.',
+        stuck:
+          'When nothing happens in the browser, press **Open browser again** in CoreLive. When the sign-in does not work, **Trouble signing in?** below the form has answers. When you are connected and only a line is missing: [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
+        notes: [
+          'The text of your notes and files stays on this Mac. A file that you opened has a category with its name, and that name goes to your account.',
+          'With **Not now**, nothing is sent.',
+          'You can [delete the account](/help/delete-account) at any time. [This is what it keeps](/privacy).',
+          'An account with a password works too. Sign in at [corelive.app](/login) in your browser first, and then press **Continue in your browser** in CoreLive.',
+          'Without a connection you can go on writing. Finished lines wait on your Mac until you are online.',
+        ],
+        picture: 'settings-account',
+        explains: [
+          'mac-settings#account-sign-in',
+          'mac-settings#account-connect-this-mac',
+          'mac-settings#account-not-now',
+        ],
+        related: ['dashboard', 'sign-out', 'where-is-my-writing'],
+        words:
+          'account password sign in login log register google email sync cloud privacy private',
+      },
+      {
+        slug: 'dashboard',
+        question: 'What does CoreLive Dashboard show?',
+        answer:
+          'The lines you finished on all Macs that you connect, in your browser: today, a whole year, and a search through all of them.',
+        stepsTitle: 'Open it',
+        steps: [
+          '[Connect this Mac with an account](/help/account), if you have not done it yet.',
+          'Open [CoreLive Dashboard](/home). In CoreLive it is in the menu of the icon at the top right: **Open Dashboard in browser ↗**.',
+          'Click a day to see what you finished.',
+        ],
+        worked: 'You see today at the top, and your year below it.',
+        stuck:
+          'When you see a sign-in page, sign in with the same account as in CoreLive. When a line is missing: [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
+        notes: [
+          'To save a day as a picture, click the day, and press **Save as image**.',
+          'Each cell of the year is one day. When you have older lines, the arrow to the left above the year (**Earlier year**) shows the 365 days before. [Your year in CoreLive for Mac](/help/your-year) shows the same without an account.',
+          'The **Journal** lists all finished lines. You can search it, or choose a period and a category.',
+          '**Download as text** in its Settings saves all of your finished lines in one file.',
+          '[Skill Tree](/help/skill-tree) shows your finished lines by skill.',
+        ],
+        picture: 'dashboard',
+        explains: [
+          'mac-settings#account-open-corelive-dashboard',
+          'menus#menu-bar-icon-open-dashboard-in-browser',
+        ],
+        related: ['your-year', 'account', 'missing-in-dashboard'],
+        words:
+          'heatmap picture image share dashboard web browser online journal search skill tree heatmap several macs',
+      },
+      {
+        slug: 'skill-tree',
+        question: 'What is Skill Tree?',
+        answer:
+          'A page of CoreLive Dashboard that sorts your finished lines into skills, such as Cooking or English. Each skill shows how many lines it has.',
+        stepsTitle: 'Fill it',
+        steps: [
+          'Open [Skill Tree](/skill-tree) in CoreLive Dashboard.',
+          'If you have no skills yet, press **Make a skill for each category**, or make your own with **Add skill**.',
+          'Press **Add all by category**. Each finished line goes into the skill with the name of its category.',
+        ],
+        ways: [
+          {
+            title: 'Add single lines',
+            text: 'Press the button that says how many finished lines have no skill. Check the lines, choose a skill, and press **Add**. With a mouse, you can also drag a line onto a skill.',
+          },
+          {
+            title: 'Take lines out, or move them',
+            text: 'Press the skill, and check the lines. Then press **Take out** or **Move to…**.',
+          },
+        ],
+        worked:
+          'The number of a skill grows, and its circle has a stronger color.',
+        stuck:
+          'When a line stays without a skill, no skill has the name of its category. Make one with that name, or add the line by hand.',
+        notes: [
+          'A line in a skill stays in the journal and on your Mac as it is.',
+          'Right after a change, **Undo** takes it back.',
+          'When you remove a skill, its lines are not deleted. They have no skill again.',
+        ],
+        explains: [
+          'dashboard#the-list-on-the-left-skill-tree',
+          'dashboard#skill-tree-add-all-by-category',
+          'dashboard#skill-tree-make-a-skill-for-each-category',
+        ],
+        related: ['dashboard', 'categories', 'reference/dashboard'],
+        words: 'skills tree constellation level talent learn progress sort',
+      },
+      {
+        slug: 'sign-out',
+        question: 'What happens when I sign out?',
+        answer:
+          'Your writing stays on this Mac, and CoreLive sends nothing more to your account.',
+        before:
+          'A Mac stays with the first account that you connect it with. When you sign in with another one later, CoreLive sends nothing.',
+        steps: [
+          'Press [[⌘,]] to open Settings, and choose **Account** on the left.',
+          'Press **Sign out**. CoreLive asks once more, so press **Sign out** again.',
+        ],
+        worked: '**Settings ▸ Account** shows **Sign in** again.',
+        stuck:
+          'When it says “You are still signed in, because LiveEditor could not save your writing”, press **Open LiveEditor**, and [save your writing](/help/not-saved) first. When you see **Clear again**, press it.',
+        notes: [
+          'What is already in your account stays there, until you [delete the account](/help/delete-account).',
+          'You can go on writing and finishing lines. When you sign in to the same account again, CoreLive sends what you finished in the meantime.',
+        ],
+        picture: 'settings-sign-out',
+        explains: ['mac-settings#account-sign-out'],
+        related: ['account', 'where-is-my-writing', 'remove'],
+        words: 'log out logout disconnect delete remove account',
+      },
+      {
+        slug: 'delete-account',
+        question: 'How do I delete my account?',
+        answer:
+          'Press **Delete account** in the Settings of CoreLive Dashboard. The notes and finished lines on your Macs stay there.',
+        before:
+          'Nobody can undo this, and a Mac that you connected cannot connect to another account later. If you want to keep the finished lines of the account, press **Download as text** in the same place first. Do that too when a line on your Mac says that its text is on CoreLive Dashboard, because its words are only there.',
+        steps: [
+          'Open [the Settings of CoreLive Dashboard](/settings), and go to **Account**.',
+          'Press **Delete account**. A window shows the email address of the account.',
+          'Type `delete` in the field, and press **Delete account** there.',
+          'On each Mac that you connected, press **Sign out** in **Settings ▸ Account**.',
+        ],
+        worked:
+          'You see the start page of the website, and **Settings ▸ Account** on your Mac shows **Sign in**.',
+        stuck:
+          'When it says “Your data is deleted. The sign-in could not be removed. Try again.”, press **Delete account** once more.',
+        notes: [
+          'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
+          'The page about [privacy](/privacy) says what stays after that.',
+        ],
+        explains: ['dashboard#settings-delete-account'],
+        related: ['sign-out', 'remove', 'account'],
+        words:
+          'remove close cancel account data privacy gdpr erase everything forget',
+      },
+    ],
+  },
+  {
+    title: 'About CoreLive',
+    articles: [
+      {
+        slug: 'requirements',
+        question: 'What do I need to run CoreLive?',
+        answer:
+          'A Mac with Apple silicon, which means a chip made by Apple, and macOS 13 or later.',
+        stepsTitle: 'Look at your Mac',
+        steps: [
+          'Open the Apple menu at the top left of the screen, and choose __About This Mac__.',
+          'Next to __Chip__ you see a name from Apple, such as Apple M3. A Mac that says __Processor__ and Intel cannot run CoreLive.',
+          'Next to __macOS__ you see your version. It has to be 13 or higher.',
+        ],
+        worked: 'You see a chip from Apple, and macOS 13 or higher.',
+        stuck:
+          'When your macOS is older than 13, open the Apple menu, choose __System Preferences…__, and then __Software Update__.',
+        notes: [
+          'There is no CoreLive for a Mac with an Intel chip.',
+          'There is no CoreLive for Windows, Linux, iPhone, iPad or Android. [CoreLive Dashboard](/help/dashboard) opens in any browser.',
+          'CoreLive and this help are in English.',
+        ],
+        related: ['first-line', 'free', 'updates'],
+        words:
+          'system requirements intel version compatible windows linux iphone ipad android pc language japanese install mobile phone m1 m2 m3 m4 chip',
+      },
+      {
+        slug: 'free',
+        question: 'Does CoreLive cost anything?',
+        answer:
+          'No. CoreLive for Mac is free, and so is CoreLive Dashboard. There is nothing to buy in them.',
+        ways: [
+          {
+            title: 'CoreLive for Mac',
+            text: '[Download it](/download) without an account and without a card.',
+          },
+          {
+            title: 'CoreLive Dashboard',
+            text: 'You need a free account for it. [This is what it adds](/help/dashboard).',
+          },
+        ],
+        related: ['requirements', 'account', 'first-line'],
+        words:
+          'price pricing free cost pay buy license subscription plan trial',
+      },
+      {
+        slug: 'what-it-leaves-out',
+        question: 'Does CoreLive have due dates, reminders or teams?',
+        answer:
+          'No. CoreLive is a notepad for what you have done. Nothing in it is ever late.',
+        ways: [
+          {
+            title: 'You want to write down what you plan',
+            text: 'Write it as a line. It stays open in your note as long as you like, and nothing reminds you of it.',
+          },
+          {
+            title: 'You do something every day',
+            text: '[Daily lines](/help/daily-lines) adds the same lines to your note once a day. A day without them is no mistake, and CoreLive counts no streaks.',
+          },
+          {
+            title: 'You want to show somebody what you did',
+            text: 'CoreLive has no teams and no shared notes. You can [save a note as a text file](/help/files), or save a day as a picture in [CoreLive Dashboard](/help/dashboard).',
+          },
+          {
+            title: 'You need due dates, boards or people to assign',
+            text: 'A task manager does that better. You can use both, and an [AI agent](/help/ai-agents) can write down in CoreLive what you finished there.',
+          },
+        ],
+        related: ['first-line', 'daily-lines', 'your-year'],
+        words:
+          'due date deadline reminder remind notification alarm calendar priority plan planner todo task manager team share sharing collaborate assign board streak goal project',
+      },
+      {
+        slug: 'updates',
+        question: 'How do I get the newest version?',
+        answer:
+          'CoreLive looks for a new version by itself, and asks before it downloads one.',
+        steps: [
+          'Press **Check for updates** in **Settings ▸ Updates**. It also says when you have the newest version.',
+          'When a new version is there, press **Download Now**.',
+          'When the download is done, press **Restart Now**, or **Restart to update** in **Settings ▸ Updates**. CoreLive saves your writing first.',
+        ],
+        worked: '**Settings ▸ Updates** shows the new version.',
+        stuck:
+          'When the update does not work, quit CoreLive with [[⌘Q]], [download it](/download), and put it into the Applications folder again. When Finder asks, choose __Replace__. Your writing stays on your Mac.',
+        notes: [
+          '**Settings ▸ Updates** shows the version you have. In an older CoreLive, **CoreLive ▸ About CoreLive** does.',
+          '**CoreLive ▸ Check for Updates...** does the same, but it says nothing when there is no new version.',
+          'When CoreLive is not in the Applications folder yet, it first offers to move there, because it can update itself only there. With **Not Now**, everything stays as it is.',
+          'When you press **Later**, CoreLive asks again another time. After the download, it installs the new version when you quit.',
+        ],
+        picture: 'settings-updates',
+        explains: [
+          'mac-settings#updates-check-for-updates',
+          'mac-settings#updates-restart-to-update',
+          'menus#corelive-check-for-updates',
+        ],
+        related: [
+          'reference/mac-settings#updates-check-for-updates',
+          'requirements',
+          'report-a-problem',
+        ],
+        words:
+          'upgrade update install download release latest which version do i have number about',
+      },
+      {
+        slug: 'remove',
+        question: 'How do I remove CoreLive?',
+        answer:
+          'Quit it, and drag it from the Applications folder to the Trash. Your writing stays on your Mac until you delete its folder.',
+        before:
+          'If you want a file with your writing, [make a copy](/help/copy-of-my-writing) before you remove CoreLive.',
+        steps: [
+          'In **Settings ▸ Application**, turn off **Start at login** and **Chrome extension**.',
+          'If you connected an AI agent, press **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, delete the entry `corelive` in its settings file.',
+          'Quit CoreLive with [[⌘Q]].',
+          'In Finder, open the Applications folder, and drag CoreLive to the Trash.',
+        ],
+        ways: [
+          {
+            title: 'Delete your writing too',
+            steps: [
+              {
+                text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]]. The folders of all your apps are there, so touch only the one named `CoreLive`.',
+                copy: [
+                  {
+                    what: 'the folder',
+                    text: '~/Library/Application Support/',
+                  },
+                ],
+              },
+              'Drag the folder `CoreLive` to the Trash. When the Trash is empty, your writing is gone from this Mac.',
+            ],
+          },
+        ],
+        worked: 'CoreLive is not in the Applications folder any more.',
+        stuck:
+          'When macOS says that CoreLive is open, click its icon at the top right of the screen, and choose **Quit**. When there is no icon, open CoreLive once more, and press [[⌘Q]].',
+        notes: [
+          'Copies in Time Machine, files you saved, and lines in your account stay. You can [delete the account](/help/delete-account) too.',
+          'The extension stays in Chrome until you remove it on the page `chrome://extensions`.',
+        ],
+        related: ['copy-of-my-writing', 'sign-out', 'where-is-my-writing'],
+        words: 'uninstall delete app trash bin erase deinstall dmg',
+      },
+    ],
+  },
+]

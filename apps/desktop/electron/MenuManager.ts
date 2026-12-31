@@ -13,6 +13,7 @@ import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 
 import type { AutoUpdater } from './AutoUpdater'
 import type { ConfigManager } from './ConfigManager'
+import { WEBSITE_URL } from './constants'
 import { log } from './logger'
 import { formatNativeBindingForDisplay } from './nativeBinding'
 import type { NoteFiles } from './offline/NoteFiles'
@@ -56,6 +57,7 @@ export class MenuManager {
     private readonly openYear: () => void = () => undefined,
     /** Asks for the move to the Applications folder; false when CoreLive is there already. */
     private readonly offerMove: () => boolean = () => false,
+    private readonly openDetails: () => void = () => undefined,
   ) {
     this.windowManager = null
     this._configManager = null
@@ -242,6 +244,11 @@ export class MenuManager {
         accelerator: 'CmdOrCtrl+Y',
         click: (): void => this.openYear(),
       },
+      {
+        label: 'Details',
+        accelerator: 'CmdOrCtrl+D',
+        click: (): void => this.openDetails(),
+      },
       { type: 'separator' },
       { label: 'Reload', accelerator: 'CmdOrCtrl+R', role: 'reload' },
       {
@@ -315,7 +322,7 @@ export class MenuManager {
       {
         label: 'Learn More',
         click: (): void => {
-          shell.openExternal('https://github.com/laststance/corelive')
+          shell.openExternal(WEBSITE_URL)
         },
       },
       {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
+import { OFFLINE_IPC_ARGUMENT_SCHEMAS } from '@corelive/desktop-contract/offline-editor-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
@@ -253,6 +254,16 @@ test.each([
   // Assert
   expect(result).toEqual({ ok: false, reason: 'invalid-command' })
   expect(controller.command).not.toHaveBeenCalled()
+})
+
+// Value: protects=Details with more than a hundred finished lines; fails_when=the bridge refuses the list that Details reads as one; no_claim=how long a list of that size takes.
+test('the bridge takes a list of a thousand finished lines, and no longer one', () => {
+  // Arrange
+  const schema = OFFLINE_IPC_ARGUMENT_SCHEMAS['offline-editor-undo-history']
+
+  // Act / Assert
+  expect(schema.safeParse([1, 0, 1000, '']).success).toBe(true)
+  expect(schema.safeParse([1, 0, 1001, '']).success).toBe(false)
 })
 
 test('a late details response from the previous account never crosses the bridge', async () => {
@@ -861,6 +872,20 @@ test('View ▸ Your Year may close the year in front, and opens it in a window t
   expect(send.mock.calls).toEqual([
     ['offline-editor-revealed'],
     ['offline-editor-open-year', false],
+  ])
+})
+
+// Value: protects=View ▸ Details from the keyboard; fails_when=it opens another view, or its key cannot go back to the note; no_claim=the menu item, see MenuManager.no-main.test.ts.
+test('View ▸ Details follows the same rule as the year', () => {
+  // Arrange
+  const { ipc, editor } = createFixture()
+
+  // Act
+  ipc.openDetails()
+
+  // Assert
+  expect(editor.webContents.send.mock.calls).toEqual([
+    ['offline-editor-open-details', true],
   ])
 })
 

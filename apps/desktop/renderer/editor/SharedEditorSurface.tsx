@@ -7,10 +7,10 @@ import {
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
 import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
-import { FinishedLineChecks } from '@corelive/live-editor/finished-line-checks'
 import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
 import { canHideLineMarks } from '@corelive/live-editor/line-marks'
 import { LINE_MARKS_CLASS } from '@corelive/live-editor/line-marks-font'
+import { LineSigns } from '@corelive/live-editor/line-signs'
 import { Button } from '@corelive/live-editor/ui/button'
 import { X } from 'lucide-react'
 import type * as React from 'react'
@@ -68,6 +68,8 @@ interface SharedEditorSurfaceProps {
   strikeFinishedLines?: boolean
   /** The selected category is for notes: no completion hint and no "Keep line" button. */
   isNotesOnly?: boolean
+  /** Nothing was ever finished on this Mac, so the empty note says what belongs there and why. */
+  isFirstStart?: boolean
   /** The sign beside a line was pressed: finishes the line of that row, or opens it again. Without it the signs are pictures. */
   onLineSign?: (rowIndex: number) => void
   handleKeepLineClick: () => void
@@ -99,6 +101,7 @@ export function SharedEditorSurface({
   isNoteFieldDisabled,
   strikeFinishedLines = false,
   isNotesOnly = false,
+  isFirstStart = false,
   onLineSign,
   handleKeepLineClick,
   closeWindow,
@@ -121,6 +124,7 @@ export function SharedEditorSurface({
     needsCategoryPick,
     isCoarsePointer,
     isNotesOnly,
+    isFirstStart,
   )
 
   return (
@@ -176,14 +180,16 @@ export function SharedEditorSurface({
  * @param needsCategoryPick - Whether a signed-in user must select a category.
  * @param isCoarsePointer - Whether touch is the primary input.
  * @param isNotesOnly - Whether the category is for notes, where nothing is completed.
+ * @param isFirstStart - Whether nothing was ever finished on this Mac.
  * @returns Honest loading, selection, or input guidance.
- * @example getNotePlaceholder(false, false, true, false)
+ * @example getNotePlaceholder(false, false, true, false, false)
  */
 function getNotePlaceholder(
   isCategoryListPending: boolean,
   needsCategoryPick: boolean,
   isCoarsePointer: boolean,
   isNotesOnly: boolean,
+  isFirstStart: boolean,
 ): string {
   if (isCategoryListPending) return 'Loading your categories…'
   if (needsCategoryPick) return 'Pick a category to start writing'
@@ -192,7 +198,10 @@ function getNotePlaceholder(
       ? 'Write freely.'
       : `Write freely. ${finishKeys()} starts a new line.`
   if (isCoarsePointer) return "Write one thing. Tap Keep when it's done."
-  return `Write one thing. ${finishKeys()} finishes it.`
+  // Who has never finished a line asks what belongs here, and why.
+  return isFirstStart
+    ? `Write one thing, such as “Call the dentist”.\n${finishKeys()} finishes it, and it stays with its day.`
+    : `Write one thing. ${finishKeys()} finishes it.`
 }
 
 /** The one row of controls: what is open at the left, where to go at the right.
@@ -349,7 +358,7 @@ function EditorNoteField({
         <FinishedLineStrikes {...layerProps} isMarkdown={highlightMarkdown} />
       )}
       {hasLineSigns && (
-        <FinishedLineChecks
+        <LineSigns
           {...layerProps}
           {...(onLineSign ? { onPress: onLineSign } : {})}
         />

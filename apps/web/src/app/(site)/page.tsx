@@ -9,7 +9,6 @@ import { SITE_WIDTH_CLASS } from './_components/siteWidth'
 import { OneDay } from './_landing/OneDay'
 import { QUESTION_GROUPS } from './_landing/questions'
 import { TryNote } from './_landing/TryNote'
-import { describeDownload } from './download/formatRelease'
 import { getReleaseForPage } from './download/latestMacRelease'
 import { CORELIVE_SENTENCE } from './sentence'
 
@@ -34,17 +33,17 @@ const FAQ_DATA = {
 
 /** Start page: a note that a visitor can finish a line in, and what comes of it. */
 export default async function StartPage() {
-  const version = describeDownload(await getReleaseForPage())
+  const release = await getReleaseForPage()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-12 md:pb-16')}>
       <div className="grid gap-8 pb-6 pt-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:pt-14">
         <div>
           <h1 className="type-hero text-balance">What you finish stays.</h1>
           <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
-            {CORELIVE_SENTENCE} It is free, and you need no account.
+            {CORELIVE_SENTENCE} It is free.
           </p>
         </div>
-        <DownloadButton version={version} />
+        <DownloadButton release={release} />
       </div>
       <TryNote />
 
@@ -72,7 +71,7 @@ export default async function StartPage() {
         />
       </section>
 
-      <ClosingDownload version={version} />
+      <ClosingDownload release={release} />
     </div>
   )
 }

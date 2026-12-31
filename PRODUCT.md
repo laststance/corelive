@@ -42,7 +42,7 @@ The field is called **done notepad**. A done notepad is a place to write freely,
 
 The sentence for the website, the help, and the README is:
 
-> CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.
+> CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account.
 
 The research of 2026-12-31 compared 5 large products and the nearest small ones. Obsidian with a free plugin can do all of it after setup. Tasks.txt has the same key, but it moves finished tasks away the next day. No product was found that does the following without setup and without an account: free text, one key, the line stays, a dated record, and a view of the year.
 
