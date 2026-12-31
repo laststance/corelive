@@ -65,6 +65,8 @@ These commands draw the real screens with test data in a headless browser. They 
 | `pnpm qa:dashboard`                                             | CoreLive Dashboard                                 |
 | `pnpm qa:browser open <url>`, then `pnpm qa:browser screenshot` | Any page                                           |
 
+`pnpm qa:widths <address>` opens every public page of a running website in Chromium and in WebKit, the engine of Safari, and fails when one is wider than its window. Run `pnpm exec playwright-core install chromium webkit` once before it.
+
 Run `pnpm build:assets && pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
 
 The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`.
