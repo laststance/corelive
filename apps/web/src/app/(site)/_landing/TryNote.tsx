@@ -1,9 +1,6 @@
 'use client'
 
-import {
-  isAtFinishedEnd,
-  splitFinishedLine,
-} from '@corelive/live-editor/checkbox-lines'
+import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
 import {
   FinishedCheck,
   FinishedLineChecks,
@@ -210,8 +207,8 @@ export function TryNote() {
   const lastCaretRef = useRef(history.present.caret)
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
-  /** Nothing was typed since the last line was finished, so the next letter means a new line. */
-  const isAfterFinishRef = useRef(false)
+  /** Where the caret stands behind a line that was just finished: the next letter there means a new line. */
+  const nextLineAtRef = useRef<number | null>(null)
   const hintId = useId()
   /** The button names what the keys do now, so it follows the line with the caret. */
   const canFinish = finishLine(note, labelCaret, 0) !== null
@@ -240,6 +237,7 @@ export function TryNote() {
     // The field needs the new text before the caret can move, and both have to be done before the
     // next key: a caret that moves later would tear the words of a fast writer apart.
     const { caret } = next.present
+    nextLineAtRef.current = null
     flushSync(() => {
       setHistory(next)
       setRefused(null)
@@ -256,7 +254,7 @@ export function TryNote() {
     const result = finishLine(note, lastCaretRef.current, Date.now())
     if (!result) return
     show(change(history, result, lastCaretRef.current, null))
-    isAfterFinishRef.current = true
+    nextLineAtRef.current = result.caret
   }
 
   /**
@@ -265,11 +263,10 @@ export function TryNote() {
    * @param field - The note, just before new letters arrive.
    */
   const leaveFinishedLine = (field: HTMLTextAreaElement): void => {
-    const { value, selectionStart, selectionEnd } = field
+    const { selectionStart, selectionEnd } = field
     if (
-      isAfterFinishRef.current &&
       selectionStart === selectionEnd &&
-      isAtFinishedEnd(value, selectionStart)
+      selectionStart === nextLineAtRef.current
     )
       document.execCommand('insertText', false, '\n')
   }
@@ -346,7 +343,7 @@ export function TryNote() {
                   spellCheck={false}
                   value={note.text}
                   onChange={(event) => {
-                    isAfterFinishRef.current = false
+                    nextLineAtRef.current = null
                     const field = event.currentTarget
                     const text = field.value
                     const added = text.length - note.text.length
@@ -389,7 +386,12 @@ export function TryNote() {
                       leaveFinishedLine(event.currentTarget)
                   }}
                   onPaste={(event) => {
-                    if (event.clipboardData.getData('text/plain') !== '')
+                    const pasted = event.clipboardData.getData('text/plain')
+                    // A text that is refused must not leave an empty line behind.
+                    const isFitting =
+                      note.text.length + 1 + pasted.length <=
+                      DEMO_NOTE_MAX_LENGTH
+                    if (pasted !== '' && isFitting)
                       leaveFinishedLine(event.currentTarget)
                   }}
                   onKeyDown={(event) => {

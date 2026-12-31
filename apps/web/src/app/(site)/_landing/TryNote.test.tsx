@@ -496,3 +496,47 @@ test('a finished line that a visitor corrects later stays one line', () => {
   expect(insertText).not.toHaveBeenCalled()
   Reflect.deleteProperty(document, 'execCommand')
 })
+
+test('a click behind another finished line corrects that line, also right after the keys', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  const end = '- [x] Water the plants'.length
+  field.setSelectionRange(end, end)
+
+  // Act
+  fireEvent(field, typedLetter('!'))
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test('a paste that does not fit leaves no empty line behind', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Act
+  fireEvent.paste(field, {
+    clipboardData: { getData: () => 'a'.repeat(500) },
+  })
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'execCommand')
+})

@@ -36,8 +36,8 @@ test('the start page says what CoreLive is and offers the download without an ac
   ).toBeVisible()
   const downloads = screen.getAllByRole('link', { name: 'Download for Mac' })
   expect(downloads.map((link) => link.getAttribute('href'))).toEqual([
-    '/download/mac',
-    '/download/mac',
+    '/download/mac?file=dmg',
+    '/download/mac?file=dmg',
   ])
 })
 

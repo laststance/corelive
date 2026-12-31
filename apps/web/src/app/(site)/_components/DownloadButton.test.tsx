@@ -48,6 +48,7 @@ test.each([
     'Chrome',
     CHROME,
     'Version 0.33.0, 128 MB',
+    '/download/mac?file=dmg',
     /When it is there, open it, and open CoreLive in its window/,
     'Choose the file that ends in .dmg',
     'https://github.com/laststance/corelive/releases',
@@ -56,13 +57,14 @@ test.each([
     'Safari',
     MAC,
     'Version 0.33.0, 123 MB',
+    '/download/mac',
     /Press Allow\. Then click Downloads in the Dock, and CoreLive in it/,
     'Take the disk image',
     '/download/mac?file=dmg',
   ],
 ])(
   'one press asks for the file on a Mac, and the next step of %s stands where it was pressed',
-  async (_name, userAgent, version, nextStep, wayOut, address) => {
+  async (_name, userAgent, version, file, nextStep, wayOut, address) => {
     // Arrange
     visitWith(userAgent, 0)
     const user = userEvent.setup()
@@ -76,7 +78,7 @@ test.each([
     await user.click(link)
 
     // Assert
-    expect(link).toHaveAttribute('href', '/download/mac')
+    expect(link).toHaveAttribute('href', file)
     expect(screen.getByText(nextStep)).toBeVisible()
     expect(screen.getByRole('link', { name: wayOut })).toHaveAttribute(
       'href',

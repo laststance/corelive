@@ -149,6 +149,8 @@ function OpenOnYourMac() {
  */
 export function DownloadButton({ release }: { release: MacRelease | null }) {
   const isInSafari = useIsSafari()
+  // Without scripts the page describes the disk image, so Safari gets that one then.
+  const address = isInSafari ? '/download/mac' : '/download/mac?file=dmg'
   const version = describeDownload(release, isInSafari ? 'zip' : 'dmg')
   // Without scripts, and before they run, everyone with a mouse gets the button for a Mac.
   const isOnMac = useSyncExternalStore(subscribeToNothing, isMac, () => true)
@@ -173,7 +175,7 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
           <p className="type-body max-w-[40ch]">
             Your browser reports an Intel chip, and CoreLive does not run on
             one.{' '}
-            <a href="/download/mac" className={TEXT_LINK_CLASS}>
+            <a href={address} className={TEXT_LINK_CLASS}>
               Download it for another Mac
             </a>
           </p>
@@ -182,7 +184,7 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
             {/* The border shows only where the Mac replaces all colors for more contrast. */}
             <Button asChild size="lg" className="border border-transparent">
               {/* A file and not a page, so the browser and not the router opens it. */}
-              <a href="/download/mac" onClick={() => setIsPressed(true)}>
+              <a href={address} onClick={() => setIsPressed(true)}>
                 <Download />
                 Download for Mac
               </a>

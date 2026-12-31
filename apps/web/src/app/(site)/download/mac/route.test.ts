@@ -198,3 +198,31 @@ test.each([
     `https://github.com/laststance/corelive/releases/download/v0.32.1/${fileName}`,
   )
 })
+
+test('Safari gets the disk image of a release without a ZIP', async () => {
+  // Arrange
+  const withoutZip = UPDATE_FILE.replace(
+    /  - url: \S+\.zip\n    sha512: \S+\n    size: \d+\n/,
+    '',
+  )
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(withoutZip)),
+  )
+
+  // Act
+  const response = await GET(
+    new Request('https://www.corelive.app/download/mac', {
+      headers: {
+        accept: 'text/html',
+        'user-agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15',
+      },
+    }),
+  )
+
+  // Assert
+  expect(response.headers.get('location')).toBe(
+    'https://github.com/laststance/corelive/releases/download/v0.32.1/CoreLive-0.32.1-arm64.dmg',
+  )
+})

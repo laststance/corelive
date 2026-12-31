@@ -13,7 +13,7 @@ const RELEASE_REVALIDATE_SECONDS = 300
 const RELEASE_TIMEOUT_MS = 4000
 
 /** One file of a release. */
-export interface MacFile {
+interface MacFile {
   name: string
   url: string
   /** Size in bytes. */
@@ -37,8 +37,12 @@ const UpdateFileSchema = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   dmgName: z.string().regex(/^CoreLive-[\d.]+-arm64\.dmg$/),
   dmgSize: SizeSchema,
-  zipName: z.string().regex(/^CoreLive-[\d.]+-arm64-mac\.zip$/),
-  zipSize: SizeSchema,
+  zipName: z
+    .string()
+    .regex(/^CoreLive-[\d.]+-arm64-mac\.zip$/)
+    .optional()
+    .catch(undefined),
+  zipSize: SizeSchema.optional().catch(undefined),
   releasedAt: z.iso.datetime(),
 })
 
@@ -48,7 +52,7 @@ const UpdateFileSchema = z.object({
  * electron-builder writes that file, so its few lines are read with patterns and then checked.
  * {@link getLatestMacRelease} calls it after every download of the file.
  * @param text - The whole file.
- * @returns The release, or null when a file for Apple silicon is missing or the form is unknown.
+ * @returns The release, or null when the disk image for Apple silicon is missing or the form is unknown.
  * @example parseUpdateFile(text)?.version // => '0.33.0'
  */
 function parseUpdateFile(text: string): MacRelease | null {
@@ -66,11 +70,16 @@ function parseUpdateFile(text: string): MacRelease | null {
   const { version, dmgName, dmgSize, zipName, zipSize, releasedAt } =
     parsed.data
   const folder = `${ALL_RELEASES_URL}/download/v${version}`
+  const dmgFile = { name: dmgName, url: `${folder}/${dmgName}`, size: dmgSize }
   return {
     version,
     releasedAt,
-    dmg: { name: dmgName, url: `${folder}/${dmgName}`, size: dmgSize },
-    zip: { name: zipName, url: `${folder}/${zipName}`, size: zipSize },
+    dmg: dmgFile,
+    // Safari can use the disk image as well, with a few more clicks.
+    zip:
+      zipName && zipSize
+        ? { name: zipName, url: `${folder}/${zipName}`, size: zipSize }
+        : dmgFile,
   }
 }
 
