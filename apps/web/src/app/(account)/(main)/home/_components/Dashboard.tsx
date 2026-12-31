@@ -43,11 +43,11 @@ function DashboardPlaceholder() {
       </p>
       <div aria-hidden="true">
         <HomeSection>
-          <HeadingPlaceholder hasSecondLine />
+          <HeadingPlaceholder sentenceClass="h-9 max-sm:h-19" />
           <TodayPlaceholder />
         </HomeSection>
         <HomeSection>
-          <HeadingPlaceholder hasSecondLine hasActions />
+          <HeadingPlaceholder sentenceClass="max-sm:h-9" hasActions />
           <HeatmapPlaceholder />
         </HomeSection>
         <HomeSection>
@@ -64,22 +64,22 @@ function DashboardPlaceholder() {
 }
 
 /** Stands for the name, the sentence and the controls of a section, and wraps like {@link HomeSectionHeader}.
- * @param hasSecondLine - The sentence has a second line on a phone.
+ * @param sentenceClass - The height of the sentence, when it has more than one line.
  * @param hasActions - Controls stand on the right, or below on a phone.
  * @example <HeadingPlaceholder hasActions />
  */
 function HeadingPlaceholder({
-  hasSecondLine = false,
+  sentenceClass,
   hasActions = false,
 }: {
-  hasSecondLine?: boolean
+  sentenceClass?: string
   hasActions?: boolean
 }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
       <div className="space-y-2">
         <Skeleton className="h-6 w-28" />
-        <Skeleton className={cn('h-4 w-56', hasSecondLine && 'max-sm:h-9')} />
+        <Skeleton className={cn('h-4 w-56', sentenceClass)} />
       </div>
       {hasActions ? (
         <Skeleton className="pointer-coarse:h-11 h-9 w-40" />
