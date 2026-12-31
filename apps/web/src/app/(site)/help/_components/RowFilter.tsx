@@ -156,7 +156,11 @@ export function RowFilter({
     wanted.current?.focus({ preventScroll: true })
     wanted.current = null
     // The field stays at the top of the window, and the first result can be far above it.
-    if (isTyped.current && status.current!.getBoundingClientRect().top < 0)
+    const { top } = status.current!.getBoundingClientRect()
+    if (
+      isTyped.current &&
+      top < field.current!.getBoundingClientRect().bottom - 1
+    )
       status.current!.scrollIntoView({ block: 'start' })
     isTyped.current = false
   }, [query, setCounts])
@@ -270,7 +274,8 @@ export function RowFilter({
       </p>
       <div
         ref={list}
-        className="[&_::highlight(help-found)]:bg-foreground/15 mt-6 space-y-14"
+        // Rows come and go with each letter, and the browser would move the page to hold one of them.
+        className="[&_::highlight(help-found)]:bg-foreground/15 mt-6 space-y-14 [overflow-anchor:none]"
       >
         {children}
         {count === 0 && (
