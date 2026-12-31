@@ -1,6 +1,7 @@
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import {
   dehydrate,
+  HydrationBoundary,
   useIsRestoring,
   useMutation,
   useQuery,
@@ -60,6 +61,15 @@ function RestoredJournal({
           ? `${data.title}: ${data.savedAt.toISOString()}`
           : 'Empty'}
     </span>
+  )
+}
+
+/** Removes the kept queries as another tab does, and tells this tab as a browser does. @example `act(forgetInAnotherTab)` */
+function forgetInAnotherTab(): void {
+  const entry = PERSISTED_QUERY_STORAGE_KEY
+  localStorage.removeItem(entry)
+  window.dispatchEvent(
+    new StorageEvent('storage', { key: entry, newValue: null }),
   )
 }
 
@@ -430,16 +440,10 @@ describe('QueryClientProvider persistence', () => {
     render(page(async () => Promise.reject(new Error('Signed out'))))
     expect(await screen.findByText(/^Private line/)).toBeVisible()
     const client = [...clients].at(-1)
-    localStorage.removeItem(PERSISTED_QUERY_STORAGE_KEY)
 
     // Act: the browser tells this tab, and something here changes later
     await act(async () => {
-      window.dispatchEvent(
-        new StorageEvent('storage', {
-          key: PERSISTED_QUERY_STORAGE_KEY,
-          newValue: null,
-        }),
-      )
+      forgetInAnotherTab()
       await vi.advanceTimersByTimeAsync(2000)
       client?.setQueryData(['anything'], 'later')
       await vi.advanceTimersByTimeAsync(2000)
@@ -479,22 +483,45 @@ describe('QueryClientProvider persistence', () => {
     },
   )
 
-  // Value: protects=the lines of a deleted account on a shared screen; fails_when=a page that was sent before the deletion shows them once it has loaded; no_claim=that the server refuses the next request.
-  test('a page that was sent before the account was deleted shows no line when it has loaded', async () => {
-    // Arrange
-    const first = render(page(async () => ({ title: 'Private line', savedAt })))
-    expect(await screen.findByText(/^Private line/)).toBeVisible()
-    await act(async () => vi.advanceTimersByTimeAsync(2000))
-    first.unmount()
-    localStorage.setItem('corelive-deleted-account.user_1', '')
+  // Value: protects=the lines of a deleted account on a shared screen; fails_when=lines that came with the page stay on it after the deletion; no_claim=that the server refuses the next request.
+  test.each([
+    ['while it was loading', 'before'],
+    ['after it had loaded', 'later'],
+  ])(
+    'lines that came with a page leave it when the account is deleted %s',
+    async (_name, moment) => {
+      // Arrange
+      const onServer = createQueryClient()
+      onServer.setQueryData(queryKey, { title: 'Private line', savedAt })
+      const forget = (): void => {
+        localStorage.setItem('corelive-deleted-account.user_1', '')
+        forgetInAnotherTab()
+      }
+      if (moment === 'before') forget()
 
-    // Act
-    render(page(async () => Promise.reject(new Error('Signed out'))))
+      // Act
+      render(
+        <QueryClientProvider>
+          <HydrationBoundary state={dehydrate(onServer)}>
+            <RestoredJournal
+              fetchJournal={async () => Promise.reject(new Error('Refused'))}
+            />
+          </HydrationBoundary>
+        </QueryClientProvider>,
+      )
+      if (moment === 'later') {
+        expect(await screen.findByText(/^Private line/)).toBeVisible()
+        act(forget)
+      }
+      await act(async () => vi.advanceTimersByTimeAsync(2000))
 
-    // Assert
-    expect(await screen.findByText('Empty')).toBeVisible()
-    expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
-  })
+      // Assert
+      expect(screen.getByText('Empty')).toBeVisible()
+      expect(
+        localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY) ?? '',
+      ).not.toContain('Private line')
+    },
+  )
 
   // Value: protects=the same as above, before Clerk has loaded; fails_when=kept queries show while nobody knows whose they are; no_claim=none beyond protects.
   test('kept queries wait until Clerk has named the account', async () => {

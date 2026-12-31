@@ -34,6 +34,12 @@ export function forgetAccountInBrowser(clerkId: string): void {
   try {
     storage.setItem(deletedAccountKey(clerkId), '')
   } catch {
-    // A full storage takes no copy from another tab either.
+    // The storage is full. Nothing in it is worth as much as this mark: the server has the rest.
+    storage.clear()
+    try {
+      storage.setItem(deletedAccountKey(clerkId), '')
+    } catch {
+      // This browser stores nothing at all, so no tab can write lines back either.
+    }
   }
 }
