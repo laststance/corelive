@@ -26,9 +26,9 @@ test('the button copies the folder letter by letter and says so', async () => {
     '~/Library/Application Support/CoreLive',
   )
   expect(screen.getByText('Copied.')).toBeVisible()
-  expect(
-    screen.getByText('~/Library/Application Support/CoreLive'),
-  ).toBeVisible()
+  expect(screen.getByRole('code')).toHaveTextContent(
+    '~/Library/Application Support/CoreLive',
+  )
 })
 
 test('when the browser refuses, the visitor learns how to copy it by hand', async () => {
