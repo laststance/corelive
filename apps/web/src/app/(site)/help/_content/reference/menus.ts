@@ -33,6 +33,7 @@ export const MENUS: ReferencePage = {
           name: 'Quit CoreLive',
           keys: '⌘Q',
           text: 'Saves your writing and quits. The shortcut works again when CoreLive is open.',
+          words: 'close exit stop app',
         },
       ],
     },
@@ -41,7 +42,7 @@ export const MENUS: ReferencePage = {
       entries: [
         {
           name: 'New Task',
-          text: 'Opens LiveEditor. In a CoreLive window, [[⌘N]] does the same.',
+          text: 'Opens the window you write in. In a CoreLive window, [[⌘N]] does the same.',
         },
         {
           name: 'Open File…',
@@ -62,7 +63,7 @@ export const MENUS: ReferencePage = {
     },
     {
       title: 'Edit',
-      text: 'These change text, as in every app. To take back a finished line, use **Undo** in **Details**.',
+      text: 'These change text, as in every app. Right after you finish a line, [[⌘Z]] also takes that back.',
       entries: [
         {
           name: 'Undo',
@@ -157,7 +158,11 @@ export const MENUS: ReferencePage = {
           text: 'Shows LiveEditor, or hides it. When you have a shortcut, it is beside it.',
         },
         { name: 'Settings', text: 'Opens Settings.' },
-        { name: 'Quit', text: 'Saves your writing and quits CoreLive.' },
+        {
+          name: 'Quit',
+          text: 'Saves your writing and quits CoreLive.',
+          words: 'close exit stop app',
+        },
       ],
     },
   ],

@@ -57,15 +57,17 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   if (!topic || !article) notFound()
   const { question, answer } = article
   // Problems do not follow each other, and nobody reads on from a solved one to the next.
-  const next =
-    topic.title === PROBLEM_TOPIC
-      ? undefined
-      : ARTICLES.slice(ARTICLES.indexOf(article) + 1).find(
-          (candidate) =>
-            !TOPICS.find(
-              ({ title }) => title === PROBLEM_TOPIC,
-            )?.articles.includes(candidate),
-        )
+  const inOrder = TOPICS.filter(({ title }) => title !== PROBLEM_TOPIC).flatMap(
+    ({ articles }) => articles,
+  )
+  const place = inOrder.indexOf(article)
+  const neighbors =
+    place < 0
+      ? []
+      : ([
+          ['Previous', inOrder[place - 1]],
+          ['Next', inOrder[place + 1]],
+        ] as const)
 
   return (
     <article>
@@ -106,14 +108,22 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         {slug !== 'report-a-problem' && (
           <ReportMissing isAboutProblem={topic.title === PROBLEM_TOPIC} />
         )}
-        {next && (
-          <p className="type-body sm:ml-auto">
-            <span className="text-muted-foreground">Next: </span>
-            <Link href={`/help/${next.slug}`} className={FURTHER_LINK_CLASS}>
-              {next.question}
-            </Link>
-          </p>
-        )}
+        <div className="sm:ml-auto sm:text-right">
+          {neighbors.map(
+            ([label, neighbor]) =>
+              neighbor && (
+                <p key={label} className="type-body">
+                  <span className="text-muted-foreground">{label}: </span>
+                  <Link
+                    href={`/help/${neighbor.slug}`}
+                    className={FURTHER_LINK_CLASS}
+                  >
+                    {neighbor.question}
+                  </Link>
+                </p>
+              ),
+          )}
+        </div>
       </div>
     </article>
   )
@@ -123,34 +133,35 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 function ArticleBody({ article }: { article: Article }) {
   const { stepsTitle, steps, ways, notes, picture } = article
   const isWide = picture !== undefined && isWidePicture(picture)
+  const isBeside = picture !== undefined && !isWide
   return (
-    // The picture comes before the steps on a phone, and is beside them on a wide screen.
+    // A small picture is beside the steps, and on a phone before them. A wide one comes after them, so
+    // that it does not push the first step out of the window.
     <div
       className={cn(
         'mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8',
-        picture &&
-          !isWide &&
+        isBeside &&
           'lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_420px]',
       )}
     >
-      {picture && (
-        <div
-          className={cn(
-            !isWide && 'lg:col-start-2 lg:row-span-2 lg:row-start-1',
-          )}
-        >
+      {isBeside && (
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <HelpPicture name={picture} />
         </div>
       )}
+      {steps && (
+        <section
+          aria-labelledby="steps"
+          className="max-w-[34rem] lg:col-start-1"
+        >
+          <h2 id="steps" className={stepsTitle ? 'type-h3 mb-4' : 'sr-only'}>
+            {stepsTitle ?? 'Steps'}
+          </h2>
+          <Steps steps={steps} />
+        </section>
+      )}
+      {isWide && <HelpPicture name={picture} />}
       <div className="max-w-[34rem] space-y-8 lg:col-start-1">
-        {steps && (
-          <section aria-labelledby="steps">
-            <h2 id="steps" className={stepsTitle ? 'type-h3 mb-4' : 'sr-only'}>
-              {stepsTitle ?? 'Steps'}
-            </h2>
-            <Steps steps={steps} />
-          </section>
-        )}
         {/* The sign belongs to the last step, wherever that is. */}
         {steps && <Signs article={article} />}
         {!steps && ways && ways.length > CASES_WITHOUT_LIST && (
@@ -187,13 +198,23 @@ function Ways({ ways }: { ways: readonly Way[] }) {
           aria-labelledby={anchorFor(title)}
           className="space-y-3 py-6 last:pb-0"
         >
-          <h2
-            id={anchorFor(title)}
-            tabIndex={-1}
-            className="type-h3 scroll-mt-[calc(var(--bar)+2rem)] outline-none"
-          >
-            <InlineText text={title} />
-          </h2>
+          <div className="group/title flex items-baseline gap-2">
+            <h2
+              id={anchorFor(title)}
+              tabIndex={-1}
+              className="type-h3 scroll-mt-[calc(var(--bar)+2rem)] outline-none target:-mx-3 target:rounded-md target:bg-muted target:px-3 target:py-1"
+            >
+              <InlineText text={title} />
+            </h2>
+            {/* To send somebody this answer, a person copies the address of the link. */}
+            <a
+              href={`#${anchorFor(title)}`}
+              aria-label={`Link to ${plainText(title)}`}
+              className="pointer-coarse:hidden shrink-0 rounded-sm px-1 text-muted-foreground opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/title:opacity-100"
+            >
+              #
+            </a>
+          </div>
           {text && (
             <p className="text-pretty text-base leading-7">
               <InlineText text={text} />
@@ -251,7 +272,9 @@ function Signs({ article: { worked, stuck } }: { article: Article }) {
         <p className="grid grid-cols-[2.25rem_minmax(0,1fr)] text-base leading-7">
           <CircleHelp aria-hidden="true" className="ml-0.5 mt-1 size-5" />
           <span className="text-pretty">
-            <strong className="font-semibold">If not:</strong>{' '}
+            <strong className="font-semibold">
+              {worked ? 'If not:' : 'Not here?'}
+            </strong>{' '}
             <InlineText text={stuck} />
           </span>
         </p>

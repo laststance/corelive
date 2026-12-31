@@ -21,15 +21,22 @@ export function WrongAddress({ help }: { help?: ReactNode }) {
   const pathname = usePathname()
   const isMounted = useMounted()
   const { isLoaded, isSignedIn } = useUser()
+  const isInHelp = isMounted && pathname.startsWith('/help')
 
   return (
     <MessageCard
       title="There is no page at this address"
+      product={isInHelp ? 'CoreLive' : 'CoreLive Dashboard'}
       actions={
         <>
+          {isInHelp ? (
+            <Button asChild>
+              <Link href="/help">All questions</Link>
+            </Button>
+          ) : null}
           {isSignedIn ? (
             <>
-              <Button asChild>
+              <Button asChild variant={isInHelp ? 'outline' : 'default'}>
                 <Link href="/home">Go to Dashboard</Link>
               </Button>
               <Button asChild variant="outline">
@@ -37,7 +44,7 @@ export function WrongAddress({ help }: { help?: ReactNode }) {
               </Button>
             </>
           ) : (
-            <Button asChild>
+            <Button asChild variant={isInHelp ? 'outline' : 'default'}>
               <Link href="/">Start page</Link>
             </Button>
           )}
@@ -67,7 +74,7 @@ export function WrongAddress({ help }: { help?: ReactNode }) {
         Check the address for a typing mistake. If a link brought you here, the
         link may be old.
       </p>
-      {isMounted && pathname.startsWith('/help') ? help : null}
+      {isInHelp ? help : null}
     </MessageCard>
   )
 }

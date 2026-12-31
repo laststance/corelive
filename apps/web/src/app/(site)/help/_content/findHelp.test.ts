@@ -34,7 +34,7 @@ test.each([
   ['undo', 'How do I bring a finished line back?'],
   ['⌘O', 'Open File…'],
   ['cmd z', 'Undo'],
-  ['command enter', 'Why does ⌘ Enter only start a new line?'],
+  ['command enter', 'Why does ⌘ return only make a new line?'],
   ['⌘k', '⌘K: Opens the search.'],
   ['cmd shift s', 'Save to File As…'],
   ['⌘⇧S', 'Save to File As…'],
@@ -57,6 +57,12 @@ test.each([
   ['catagory', 'How do I sort lines into categories?'],
   ['launch at startup', 'How do I hide the CoreLive icon?'],
   ['uninstall', 'How do I remove CoreLive?'],
+  ['how do i start', 'How do I write my first line?'],
+  ['how to install', 'How do I install CoreLive?'],
+  ['not opening', 'What if CoreLive does not open?'],
+  ['frozen', 'What if CoreLive does not open?'],
+  ['quit app', 'Quit'],
+  ['share a picture', 'What does CoreLive Dashboard show?'],
   ['price', 'Does CoreLive cost anything?'],
   ['windows', 'What do I need to run CoreLive?'],
   ['iphone', 'What do I need to run CoreLive?'],
@@ -88,6 +94,13 @@ test.each([
 
   // Assert
   expect(titles[0]).toBe(title)
+})
+
+test('"does not start" also finds the article about an app that does not open', () => {
+  // Act / Assert: the first one is about beginning, because "not" is too common to look for
+  expect(titlesFor('does not start').slice(0, 3)).toContain(
+    'What if CoreLive does not open?',
+  )
 })
 
 test('every typed word has to fit, so more words give fewer results', () => {

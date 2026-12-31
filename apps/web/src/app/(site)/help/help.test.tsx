@@ -31,6 +31,10 @@ import { ARTICLES, helpAddresses, nameOfPage, TOPICS } from './_content'
 import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
 
+// The other pictures have a size that fits beside the steps.
+vi.mock('./_pictures/settings-daily-lines-light.webp', () => ({
+  default: { src: '/daily-lines.webp', width: 1256, height: 920 },
+}))
 vi.mock('@clerk/nextjs', () => ({
   useUser: () => ({ isLoaded: true, isSignedIn: false }),
 }))
@@ -221,7 +225,7 @@ test('moving to a new Mac keeps the folder that is there already', async () => {
       .slice(2, 4),
   ).toEqual([
     '3Rename the folder offline there to offline-old. What you wrote on this Mac stays in it, but CoreLive does not show it.',
-    '4Put the folder offline from the old Mac in.',
+    '4Drag the folder offline from the old Mac into the same folder.',
   ])
   expect(part).not.toHaveTextContent('Replace')
 })
@@ -245,6 +249,67 @@ test('every article with steps says what to do when they do not work', async () 
   }
 })
 
+test('a wide picture stands after the steps, and a small one before them', async () => {
+  // Act: Settings with numbers around it is wide
+  show('/help/daily-lines', await visitArticle('daily-lines'))
+  const [wide] = screen.getAllByRole('img', {
+    name: /^Daily lines in Settings/,
+  })
+  const step = screen.getByText(/^Write one line in each row/)
+
+  // Assert
+  expect(
+    step.compareDocumentPosition(wide!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  cleanup()
+
+  // Act
+  show('/help/undo', await visitArticle('undo'))
+  const [small] = screen.getAllByRole('img', { name: /^Details with two/ })
+
+  // Assert
+  expect(
+    screen.getByText(/^Find the line under/).compareDocumentPosition(small!) &
+      Node.DOCUMENT_POSITION_PRECEDING,
+  ).toBeTruthy()
+})
+
+test('an article leads to the ones before and after it, but a problem does not', async () => {
+  // Act
+  show('/help/first-line', await visitArticle('first-line'))
+
+  // Assert
+  expect(screen.getByText('Previous:').parentElement).toHaveTextContent(
+    'Previous: How do I install CoreLive?',
+  )
+  expect(screen.getByText('Next:').parentElement).toHaveTextContent(
+    'Next: How do I finish a line?',
+  )
+  cleanup()
+
+  // Act
+  show('/help/window-is-gone', await visitArticle('window-is-gone'))
+
+  // Assert
+  expect(screen.queryByText('Next:')).toBeNull()
+})
+
+test('a part of an article has a link that a person can send', async () => {
+  // Act
+  show(
+    '/help/change-a-finished-line',
+    await visitArticle('change-a-finished-line'),
+  )
+
+  // Assert
+  expect(
+    screen.getByRole('link', { name: 'Link to Change its words' }),
+  ).toHaveAttribute('href', '#change-its-words')
+  expect(document.getElementById('change-its-words')).toHaveTextContent(
+    'Change its words',
+  )
+})
+
 test('an article with many cases begins with links to them', async () => {
   // Act
   show('/help/does-not-open', await visitArticle('does-not-open'))
@@ -252,14 +317,10 @@ test('an article with many cases begins with links to them', async () => {
   // Assert
   const list = screen.getByRole('navigation', { name: 'What fits' })
   const [first] = within(list).getAllByRole('link')
-  expect(first).toHaveTextContent(
-    'macOS asks whether you want to open an app from the internet',
-  )
+  expect(first).toHaveTextContent('Nothing happens when you open it')
   expect(
     document.querySelector(first!.getAttribute('href')!),
-  ).toHaveTextContent(
-    'macOS asks whether you want to open an app from the internet',
-  )
+  ).toHaveTextContent('Nothing happens when you open it')
 })
 
 test('a warning stands before the steps that need it', async () => {
@@ -398,15 +459,36 @@ test('an address without a page gives the 404 page with a search and a way back'
   ).toBeVisible()
   expect(screen.getByText('/help/nothing')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Search the help' })).toBeVisible()
-  expect(
-    screen.getByRole('link', { name: 'all questions of the help' }),
-  ).toHaveAttribute('href', '/help')
+  expect(screen.getByRole('link', { name: 'All questions' })).toHaveAttribute(
+    'href',
+    '/help',
+  )
   cleanup()
 
   // Act / Assert: another address has nothing to do with the help
   vi.mocked(usePathname).mockReturnValue('/skil-tree')
   render(<NotFound />)
   expect(screen.queryByRole('button', { name: 'Search the help' })).toBeNull()
+})
+
+test('the 404 page searches for the words of an address that looks like no page', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const asked = vi.fn()
+  window.addEventListener('corelive-help-search', asked)
+  onTestFinished(() =>
+    window.removeEventListener('corelive-help-search', asked),
+  )
+  vi.mocked(usePathname).mockReturnValue('/help/shortcuts')
+  render(<NotFound />)
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Search for “shortcuts”' }),
+  )
+
+  // Assert
+  expect((asked.mock.calls[0] as [CustomEvent])[0].detail).toBe('shortcuts')
 })
 
 test('search engines get the question, the answer and one address for each page', async () => {
@@ -421,7 +503,7 @@ test('search engines get the question, the answer and one address for each page'
   // Assert
   expect(article).toEqual({
     title: 'How do I finish a line?',
-    description: 'Click in the line, and press ⌘ Enter.',
+    description: 'Click in the line, and press ⌘ return.',
     alternates: { canonical: '/help/finish-a-line' },
   })
   expect(reference.alternates).toEqual({

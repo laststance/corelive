@@ -3,14 +3,17 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+import { cn } from '@/lib/utils'
+
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import { isAlmost, LETTERS_FOR_A_GUESS, wordsOf } from '../_content/findHelp'
 
 import { HelpSearch } from './HelpSearch'
+import { openHelpSearch } from './openHelpSearch'
 
 /**
  * Helps a person on with an address of the help that is not there: the page whose address looks most
- * like it, the search, and the way to all questions.
+ * like it, or a search for its words.
  *
  * `WrongAddress` shows it below its message, after the scripts run, because only the browser knows
  * the address.
@@ -56,14 +59,21 @@ export function WrongHelpAddress({
           </Link>
         </p>
       )}
+      {!closest && wrong.length > 0 && (
+        <p>
+          <button
+            type="button"
+            className={cn(
+              TEXT_LINK_CLASS,
+              'pointer-coarse:py-3 cursor-pointer',
+            )}
+            onClick={() => openHelpSearch(wrong.join(' '))}
+          >
+            Search for “{wrong.join(' ')}”
+          </button>
+        </p>
+      )}
       <HelpSearch />
-      <p>
-        Or go to{' '}
-        <Link href="/help" className={TEXT_LINK_CLASS}>
-          all questions of the help
-        </Link>
-        .
-      </p>
     </div>
   )
 }

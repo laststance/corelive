@@ -59,12 +59,16 @@ import settingsSignOutDark from '../_pictures/settings-sign-out-dark.webp'
 import settingsSignOutLight from '../_pictures/settings-sign-out-light.webp'
 import settingsSoundDark from '../_pictures/settings-sound-dark.webp'
 import settingsSoundLight from '../_pictures/settings-sound-light.webp'
+import settingsTextDark from '../_pictures/settings-text-dark.webp'
+import settingsTextLight from '../_pictures/settings-text-light.webp'
 import settingsUpdatesDark from '../_pictures/settings-updates-dark.webp'
 import settingsUpdatesLight from '../_pictures/settings-updates-light.webp'
 import settingsWindowDark from '../_pictures/settings-window-dark.webp'
 import settingsWindowLight from '../_pictures/settings-window-light.webp'
 import twoFinishedLinesDark from '../_pictures/two-finished-lines-dark.webp'
 import twoFinishedLinesLight from '../_pictures/two-finished-lines-light.webp'
+import windowOptionsDark from '../_pictures/window-options-dark.webp'
+import windowOptionsLight from '../_pictures/window-options-light.webp'
 import yearDark from '../_pictures/year-dark.webp'
 import yearLight from '../_pictures/year-light.webp'
 
@@ -78,7 +82,7 @@ const PICTURES: Readonly<
   attention: {
     light: attentionLight,
     dark: attentionDark,
-    alt: 'LiveEditor with the button Not saved at the top. Details is open. It says that the writing is not saved on this Mac, with the buttons Retry and Copy writing.',
+    alt: 'LiveEditor with the button Not saved at the top. Details is open. It says that the writing is not saved on this Mac, with the buttons Retry, Copy writing and Copy unsaved categories.',
     says: 'The button at the top says Not saved, and Retry is below it.',
   },
   categories: {
@@ -249,6 +253,18 @@ const PICTURES: Readonly<
     alt: 'Updates in Settings with the version of CoreLive and the button Check for updates.',
     says: 'The version you have, and the button that looks for a new one.',
   },
+  'settings-text': {
+    light: settingsTextLight,
+    dark: settingsTextDark,
+    alt: 'LiveEditor in Settings with the choices for Font, the slider Font size and the choices for Text color.',
+    says: 'The font, the size and the color of your writing.',
+  },
+  'window-options': {
+    light: windowOptionsLight,
+    dark: windowOptionsDark,
+    alt: 'The menu of the three dots is open in LiveEditor. It has the switch Show on all desktops, the slider Window opacity, a list of keys, and Settings.',
+    says: 'The menu opens from the three dots at the top right.',
+  },
   'settings-window': {
     light: settingsWindowLight,
     dark: settingsWindowDark,
@@ -268,6 +284,9 @@ const PIXELS_PER_POINT = 2
 
 /** A window that is wider than this needs the whole width of the text, or nobody can read it. */
 const WIDE_FROM = 600
+
+/** The column beside the steps is narrower than this at each width, so a wider window is drawn smaller there. */
+const SMALL_FROM = 340
 
 /** Tells whether a picture needs the whole width. @example isWidePicture('dashboard') // => true */
 export const isWidePicture = (name: PictureName): boolean =>
@@ -299,15 +318,15 @@ export function HelpPicture({ name }: { name: PictureName }) {
       />
       <figcaption className="type-small mt-3 text-pretty text-muted-foreground">
         {says}
-        {isWidePicture(name) && (
-          <>
+        {light.width / PIXELS_PER_POINT > SMALL_FROM && (
+          // A wide picture has its own size on a wide screen, and needs no link there.
+          <span className={cn(isWidePicture(name) && 'md:hidden')}>
             {' '}
-            {/* On a phone the letters in it are too small to read. */}
             <a
               href={light.src}
               className={cn(
                 TEXT_LINK_CLASS,
-                'pointer-coarse:py-3 inline-block dark:hidden md:hidden',
+                'pointer-coarse:py-3 inline-block dark:hidden',
               )}
             >
               Open it in full size
@@ -316,12 +335,12 @@ export function HelpPicture({ name }: { name: PictureName }) {
               href={dark.src}
               className={cn(
                 TEXT_LINK_CLASS,
-                'pointer-coarse:py-3 hidden dark:max-md:inline-block',
+                'pointer-coarse:py-3 hidden dark:inline-block',
               )}
             >
               Open it in full size
             </a>
-          </>
+          </span>
         )}
       </figcaption>
     </figure>

@@ -335,7 +335,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       },
       {
         name: 'set_start_at_login',
-        title: 'Turn Start at Login on or off',
+        title: 'Turn Start at login on or off',
         text: 'Opens CoreLive when you log in to your Mac.',
         ask: 'Start CoreLive when I log in.',
       },
@@ -487,6 +487,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'export_workspace',
         title: 'Read all your writing at once',
         text: 'Gives the agent everything that CoreLive has saved on this Mac.',
+        careful: 'The agent can send what it reads to its maker.',
         ask: 'Read all my CoreLive writing and find the note about the trip.',
         onlyReads: true,
       },

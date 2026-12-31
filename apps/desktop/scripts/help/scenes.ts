@@ -178,7 +178,7 @@ export const PICTURE_SCENES: Readonly<
       { type: 'Two days by train, **no car**.' },
       { press: 'Enter' },
       { press: 'Enter' },
-      { type: 'Pack `boots` and a map.' },
+      { type: 'Look at [the map](https://example.com).' },
     ],
   },
   'category-form': {
@@ -231,7 +231,7 @@ export const PICTURE_SCENES: Readonly<
       { type: ' tonight' },
       { click: 'Not saved' },
     ],
-    marks: { 1: 'Not saved', 2: 'Retry', 3: 'Copy writing' },
+    marks: { 1: 'Not saved', 2: 'Retry' },
   },
   recovery: {
     window: 'recovery',
@@ -280,7 +280,16 @@ export const PICTURE_SCENES: Readonly<
     window: 'settings',
     height: 340,
     steps: [],
-    marks: { 1: 'Application', 2: 'Hide app icon', 3: 'Show in menu bar' },
+  },
+  'settings-text': {
+    window: 'settings',
+    height: 460,
+    steps: [open('LiveEditor')],
+  },
+  'window-options': {
+    window: 'local-only',
+    height: 380,
+    steps: [{ type: 'Call the dentist' }, { click: 'Window options' }],
   },
   'settings-window': {
     window: 'settings',
@@ -329,7 +338,7 @@ export const PICTURE_SCENES: Readonly<
   },
   'settings-sound': {
     window: 'settings',
-    height: 480,
+    height: 600,
     steps: [open('Shortcuts & sound')],
     marks: { 1: 'Shortcuts & sound', 2: 'Sound when LiveEditor opens' },
   },
@@ -344,7 +353,7 @@ export const PICTURE_SCENES: Readonly<
     state: 'connect-confirm',
     height: 460,
     steps: [],
-    marks: { 1: 'Account', 3: 'Connect this Mac' },
+    marks: { 1: 'Account', 4: 'Connect this Mac' },
   },
   'settings-sign-out': {
     window: 'settings',

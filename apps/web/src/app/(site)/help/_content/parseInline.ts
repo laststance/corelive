@@ -51,8 +51,13 @@ export function parseInline(text: string): Inline[] {
 export function plainText(text: string): string {
   return parseInline(text)
     .map((piece) =>
-      // The quotes belong to the text that people read.
-      piece.kind === 'message' ? `“${piece.text}”` : piece.text,
+      piece.kind === 'message'
+        ? // The quotes belong to the text that people read.
+          `“${piece.text}”`
+        : piece.kind === 'keys'
+          ? // The word that is printed on the key, as the pages draw it.
+            piece.text.replace(/\bEnter\b/, 'return')
+          : piece.text,
     )
     .join('')
 }

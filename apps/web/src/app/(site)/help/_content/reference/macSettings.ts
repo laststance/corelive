@@ -77,7 +77,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Show extension folder',
-          text: 'Is the first of these steps. It shows the folder with the extension in Finder, and you drop this folder into Chrome once.',
+          text: 'Shows the folder with the extension in Finder. You drop this folder into Chrome once.',
         },
         {
           name: 'Open',
@@ -302,7 +302,7 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Connect',
-          text: 'Lets the agent beside it use CoreLive, with the own command of the agent.',
+          text: 'Lets the agent beside it use CoreLive, with the command of the agent itself.',
           words: 'mcp claude code codex gemini antigravity devin',
         },
         {
