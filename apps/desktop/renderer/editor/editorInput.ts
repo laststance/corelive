@@ -1,4 +1,9 @@
 import {
+  markPlainLineCompleted,
+  parseCheckboxLine,
+  setCheckboxStateAtLine,
+} from '@corelive/live-editor/checkbox-lines'
+import {
   useRef,
   type ChangeEvent,
   type ClipboardEvent,
@@ -9,11 +14,6 @@ import {
   type SyntheticEvent,
 } from 'react'
 
-import {
-  markPlainLineCompleted,
-  parseCheckboxLine,
-  setCheckboxStateAtLine,
-} from './liveEditorUtils'
 import type { TextEditRange } from './rowIdentity'
 
 export interface EditorSelection {

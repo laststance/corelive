@@ -8,7 +8,9 @@ import {
   LIVE_EDITOR_OPACITY_STEP,
 } from '@corelive/desktop-contract/live-editor-constants'
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
+import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
+import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
 import { Button } from '@corelive/live-editor/ui/button'
 import { Label } from '@corelive/live-editor/ui/label'
 import { Slider } from '@corelive/live-editor/ui/slider'
@@ -16,10 +18,8 @@ import { Switch } from '@corelive/live-editor/ui/switch'
 import type * as React from 'react'
 import { useId } from 'react'
 
-import { FinishedLineStrikes } from './FinishedLineStrikes'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { isApplePlatform } from './isApplePlatform'
-import { COMPLETED_TITLE_MAX_LENGTH } from './liveEditorUtils'
 import { MarkdownHighlights } from './MarkdownHighlights'
 
 interface EditorWindowSettings {

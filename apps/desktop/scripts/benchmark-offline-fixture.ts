@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto'
 
 import type { OfflineWorkspace } from '@corelive/desktop-contract/offline-workspace-v2'
+import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 
 import {
   buildDeviceWorkspace,
   categoryUuid,
 } from '../electron/offline/deviceWorkspaceFixture'
-import { COMPLETED_TITLE_MAX_LENGTH } from '../renderer/editor/liveEditorUtils'
 
 const CATEGORY_COUNT = 20
 const DRAFT_ROWS = 100
