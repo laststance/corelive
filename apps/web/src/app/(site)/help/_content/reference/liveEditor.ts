@@ -16,7 +16,6 @@ export const LIVE_EDITOR: ReferencePage = {
   groups: [
     {
       title: 'Around your writing',
-      text: 'The numbers are those in the picture.',
       entries: [
         {
           name: 'Details',
@@ -30,7 +29,7 @@ export const LIVE_EDITOR: ReferencePage = {
           text: 'Shows each of the last 365 days with the lines you finished on this Mac. [[⌘Y]] does the same.',
         },
         {
-          name: 'The arrow in the middle',
+          name: 'The arrow beside Your year',
           mark: 3,
           covers: ['Undo last completion'],
           text: `Puts the line you just finished back. The arrow stays for ${DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000} seconds, and Settings can change that.`,
@@ -67,7 +66,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Keep line',
-          text: 'Finishes the line you are in. It appears only on a touch screen.',
+          text: 'Does the same as [[⌘ Enter]], for a person who writes on a touch screen.',
         },
       ],
     },

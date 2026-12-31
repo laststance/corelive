@@ -61,6 +61,9 @@ test.each([
   ['delete account', 'What happens when I sign out?'],
   ['support', 'How do I report a problem?'],
   ['language', 'What do I need to run CoreLive?'],
+  ['reminder', 'Does CoreLive have due dates, reminders or teams?'],
+  ['due date', 'Does CoreLive have due dates, reminders or teams?'],
+  ['password', 'Do I need an account?'],
 ])('a person who types "%s" sees "%s" first', (query, title) => {
   // Act
   const titles = titlesFor(query)
@@ -138,4 +141,21 @@ test('when no entry has every word, the closest ones come back and say so', () =
     total: 1,
     words: ['export', 'calendar'],
   })
+})
+
+test('a word that only looks alike is said to be close, and never stands above the word itself', () => {
+  // Arrange
+  const entries = [
+    entry('Point at a day', 'Settings'),
+    entry('Print a note', 'Questions'),
+  ]
+
+  // Act
+  const exact = findHelp(entries, 'print')
+  const guess = findHelp(entries.slice(0, 1), 'print')
+
+  // Assert
+  expect(exact.groups).toEqual([{ group: 'Questions', entries: [entries[1]] }])
+  expect(exact.isClose).toBe(false)
+  expect(guess.isClose).toBe(true)
 })

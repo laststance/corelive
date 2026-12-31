@@ -70,8 +70,8 @@ export function listSearchEntries(): SearchEntry[] {
             // Names that only a screen reader says find the row too.
             ...(entry.covers ?? []),
             ...(entry.also ?? []),
-            ...(entry.choices ?? []),
           ].join(' '),
+          more: (entry.choices ?? []).join(' '),
         })),
       ),
     ),
@@ -86,12 +86,13 @@ export function listSearchEntries(): SearchEntry[] {
     ),
     ...KEY_GROUPS.filter(({ isFromMenus }) => !isFromMenus).flatMap(
       ({ title, entries }) =>
-        entries.map(({ keys, text }) => ({
+        entries.map(({ keys, text, words = '' }) => ({
           href: `/help/reference/keys#${anchorFor(title, plainText(text))}`,
           title: `${keys.join(' ')}: ${plainText(text)}`,
           detail: title,
           group: KEYS_GROUP,
           keys: keys[0]!,
+          words,
         })),
     ),
   ]

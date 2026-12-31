@@ -9,7 +9,10 @@ import type { AgentTool, Article, ReferencePage, Step } from './types'
 export { TOPICS }
 
 /** The topic of all reference pages. */
-export const LOOK_IT_UP = 'Look it up'
+export const LOOK_IT_UP = 'Reference'
+
+/** The topic of the articles for something that does not work. */
+export const PROBLEM_TOPIC = 'Fix a problem'
 
 /** All articles in one list, in the order of the start page. */
 export const ARTICLES: readonly Article[] = TOPICS.flatMap(
@@ -27,6 +30,7 @@ export function textsOf({
   before,
   steps = [],
   ways = [],
+  worked,
   notes = [],
 }: Article): string[] {
   const inSteps = (list: readonly Step[]): string[] =>
@@ -35,11 +39,13 @@ export function textsOf({
     answer,
     ...(before ? [before] : []),
     ...inSteps(steps),
-    ...ways.flatMap(({ title, text, steps: inside = [] }) => [
+    ...ways.flatMap(({ title, text, steps: inside = [], worked: sign }) => [
       title,
       ...(text ? [text] : []),
       ...inSteps(inside),
+      ...(sign ? [sign] : []),
     ]),
+    ...(worked ? [worked] : []),
     ...notes,
   ]
 }

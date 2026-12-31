@@ -60,7 +60,7 @@ interface Picture {
 }
 
 /** The menu at the top of Settings, by its name for screen readers. */
-const SECTION = 'Current settings section'
+const SECTION = 'after:Current settings section'
 
 const finish = (line: string): Step[] => [
   { type: line },
@@ -180,6 +180,17 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       { type: 'Pack `boots` and a map.' },
     ],
   },
+  'notes-form': {
+    window: 'local-only',
+    height: 560,
+    steps: [
+      { click: 'Writing category' },
+      { click: 'Create category…' },
+      { fill: 'Name', with: 'Ideas' },
+      { choose: 'For notes' },
+    ],
+    marks: { 1: 'Writing category', 2: 'For notes', 3: 'Create' },
+  },
   file: {
     window: 'local-only',
     height: 320,
@@ -217,7 +228,6 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
     width: 340,
     height: 330,
     steps: [],
-    marks: { 6: 'Add to finished' },
   },
   dashboard: {
     window: 'dashboard',
@@ -225,6 +235,30 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
     height: 620,
     // In December, the year in review opens by itself.
     steps: [{ press: 'Escape' }],
+  },
+  'dashboard-parts': {
+    window: 'dashboard',
+    width: 1120,
+    height: 620,
+    steps: [{ press: 'Escape' }],
+    marks: {
+      1: 'Account',
+      2: 'above:Toggle Sidebar',
+      3: 'Add category',
+      4: 'Manage categories',
+      5: 'Year in review',
+      6: 'above:July',
+      7: '7 days',
+    },
+  },
+  'settings-chrome': {
+    window: 'settings',
+    height: 365,
+    steps: [
+      { click: 'Chrome extension' },
+      { show: 'Chrome extension', below: 90 },
+    ],
+    marks: { 1: 'Chrome extension', 2: 'Show Extension Folder' },
   },
   'settings-application': {
     window: 'settings',
@@ -264,7 +298,7 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
   },
   'settings-shortcuts': {
     window: 'settings',
-    height: 380,
+    height: 350,
     steps: [{ choose: 'Shortcuts & Sound' }],
     marks: { 1: SECTION, 2: 'Toggle shortcut' },
   },
@@ -275,7 +309,7 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       { choose: 'Shortcuts & Sound' },
       { show: 'Shortcut opening sound', below: 80 },
     ],
-    marks: { 1: SECTION, 2: 'Opening sound', 3: 'Preview' },
+    marks: { 1: SECTION, 2: 'Shortcut opening sound' },
   },
   'settings-updates': {
     window: 'settings',
@@ -380,7 +414,7 @@ const BROWSER_SCRIPT = `async (page) => {
           })) return match;
         return null;
       };
-      const control = !name.startsWith('after:')
+      const control = name !== 'after:Follow Spaces'
         ? (await seen(named(words, true))) ?? (await seen(named(words)))
         : null;
       const isControl = control !== null;
@@ -390,7 +424,8 @@ const BROWSER_SCRIPT = `async (page) => {
       badges.push({ number, box, isControl, isAbove: name.startsWith('above:'), isAfter: name.startsWith('after:') });
     }
     await view.evaluate(({ badges, isDark }) => {
-      const size = 20;
+      // A wide window is shown smaller, so its numbers have to be larger.
+      const size = window.innerWidth > 600 ? 30 : 20;
       for (const { number, box, isControl, isAbove, isAfter } of badges) {
         const badge = document.createElement('div');
         badge.textContent = number;
@@ -408,7 +443,7 @@ const BROWSER_SCRIPT = `async (page) => {
           : hasRoomAbove ? box.y - size - 2
           : middle;
         badge.style.cssText = 'position:fixed;z-index:2147483647;display:flex;align-items:center;justify-content:center;'
-          + 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;font:600 12px/1 -apple-system,system-ui,sans-serif;'
+          + 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;font:600 ' + size * 0.6 + 'px/1 -apple-system,system-ui,sans-serif;'
           + 'left:' + Math.max(2, left) + 'px;top:' + Math.max(2, top) + 'px;'
           + (isDark ? 'background:#fafafa;color:#0a0a0a;box-shadow:0 0 0 2px #0a0a0a' : 'background:#0a0a0a;color:#fafafa;box-shadow:0 0 0 2px #ffffff');
         document.body.append(badge);

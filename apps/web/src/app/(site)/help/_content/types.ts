@@ -26,12 +26,15 @@ interface Copyable {
 /** One thing to do. */
 export type Step = string | { text: string; copy: readonly Copyable[] }
 
-/** One of several answers. The order does not matter, so it has a title and no number. */
+/** A part of an article with a title of its own, such as one of several answers. The order does not matter. */
 export interface Way {
   /** When this one fits, with marks. */
   title: string
   text?: string
   steps?: readonly Step[]
+  /** What a person sees when it worked. */
+  worked?: string
+  picture?: PictureName
 }
 
 /** One article. It answers one question. */
@@ -50,6 +53,8 @@ export interface Article {
   /** What to do, in order. The numbers in the picture are the numbers of the steps. */
   steps?: readonly Step[]
   ways?: readonly Way[]
+  /** What a person sees when it worked. */
+  worked?: string
   /** What else is good to know, after the steps. */
   notes?: readonly string[]
   picture?: PictureName
@@ -71,6 +76,7 @@ export type PictureName =
   | 'categories'
   | 'chrome'
   | 'dashboard'
+  | 'dashboard-parts'
   | 'details'
   | 'export'
   | 'file'
@@ -78,10 +84,12 @@ export type PictureName =
   | 'first-line'
   | 'live-editor'
   | 'notes'
+  | 'notes-form'
   | 'recovery'
   | 'settings-account'
   | 'settings-appearance'
   | 'settings-application'
+  | 'settings-chrome'
   | 'settings-clear'
   | 'settings-daily-lines'
   | 'settings-shortcuts'

@@ -96,9 +96,7 @@ export default async function ReferencePage({ params }: ReferencePageProps) {
               {entry.choices && !entry.isOnlyPrompt && (
                 <RowNote term="Choices">{entry.choices.join(', ')}</RowNote>
               )}
-              {entry.starts && (
-                <RowNote term="At first">{entry.starts}</RowNote>
-              )}
+              {entry.starts && <RowNote term="Default">{entry.starts}</RowNote>}
               {entry.also && (
                 <RowNote term="It can also say">
                   {entry.also.join(', ')}

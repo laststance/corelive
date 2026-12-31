@@ -1,6 +1,9 @@
 import type { StaticImageData } from 'next/image'
 
+import { cn } from '@/lib/utils'
+
 import { AppPicture } from '../../_components/AppPicture'
+import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import type { PictureName } from '../_content/types'
 import attentionDark from '../_pictures/attention-dark.webp'
 import attentionLight from '../_pictures/attention-light.webp'
@@ -10,6 +13,8 @@ import chromeDark from '../_pictures/chrome-dark.webp'
 import chromeLight from '../_pictures/chrome-light.webp'
 import dashboardDark from '../_pictures/dashboard-dark.webp'
 import dashboardLight from '../_pictures/dashboard-light.webp'
+import dashboardPartsDark from '../_pictures/dashboard-parts-dark.webp'
+import dashboardPartsLight from '../_pictures/dashboard-parts-light.webp'
 import detailsDark from '../_pictures/details-dark.webp'
 import detailsLight from '../_pictures/details-light.webp'
 import exportDark from '../_pictures/export-dark.webp'
@@ -23,6 +28,8 @@ import firstLineLight from '../_pictures/first-line-light.webp'
 import liveEditorDark from '../_pictures/live-editor-dark.webp'
 import liveEditorLight from '../_pictures/live-editor-light.webp'
 import notesDark from '../_pictures/notes-dark.webp'
+import notesFormDark from '../_pictures/notes-form-dark.webp'
+import notesFormLight from '../_pictures/notes-form-light.webp'
 import notesLight from '../_pictures/notes-light.webp'
 import recoveryDark from '../_pictures/recovery-dark.webp'
 import recoveryLight from '../_pictures/recovery-light.webp'
@@ -32,6 +39,8 @@ import settingsAppearanceDark from '../_pictures/settings-appearance-dark.webp'
 import settingsAppearanceLight from '../_pictures/settings-appearance-light.webp'
 import settingsApplicationDark from '../_pictures/settings-application-dark.webp'
 import settingsApplicationLight from '../_pictures/settings-application-light.webp'
+import settingsChromeDark from '../_pictures/settings-chrome-dark.webp'
+import settingsChromeLight from '../_pictures/settings-chrome-light.webp'
 import settingsClearDark from '../_pictures/settings-clear-dark.webp'
 import settingsClearLight from '../_pictures/settings-clear-light.webp'
 import settingsDailyLinesDark from '../_pictures/settings-daily-lines-dark.webp'
@@ -60,7 +69,7 @@ const PICTURES: Readonly<
     light: attentionLight,
     dark: attentionDark,
     alt: 'LiveEditor with the button Not saved at the top. Below it stand Retry and Copy writing.',
-    says: 'Retry and Copy writing are in Details.',
+    says: 'The Details button says Not saved, and Retry is below it.',
   },
   categories: {
     light: categoriesLight,
@@ -79,6 +88,24 @@ const PICTURES: Readonly<
     dark: dashboardDark,
     alt: 'CoreLive Dashboard. A heatmap shows a year of days in warm colors, and below it stand the last seven days.',
     says: 'CoreLive Dashboard with a year of example lines.',
+  },
+  'dashboard-parts': {
+    light: dashboardPartsLight,
+    dark: dashboardPartsDark,
+    alt: 'CoreLive Dashboard with numbers on its parts. 1 Your name, 2 the button beside the title, 3 the plus, 4 Manage categories, 5 Year in review, 6 a day of the heatmap, 7 the choice of 7 or 30 days.',
+    says: 'The numbers are the ones in the list below.',
+  },
+  'notes-form': {
+    light: notesFormLight,
+    dark: notesFormDark,
+    alt: 'The form for a new category with the name Ideas, a color, and the switch For notes, which is on.',
+    says: 'For notes is in the form of each category.',
+  },
+  'settings-chrome': {
+    light: settingsChromeLight,
+    dark: settingsChromeDark,
+    alt: 'Application in Settings with the switch Chrome extension, which is on, and below it the button Show Extension Folder.',
+    says: 'The button appears when the switch is on.',
   },
   details: {
     light: detailsLight,
@@ -228,6 +255,24 @@ export function HelpPicture({ name }: { name: PictureName }) {
       />
       <figcaption className="type-small mt-3 text-pretty text-muted-foreground">
         {says}
+        {isWidePicture(name) && (
+          <>
+            {' '}
+            {/* On a phone the letters in it are too small to read. */}
+            <a
+              href={light.src}
+              className={cn(TEXT_LINK_CLASS, 'dark:hidden md:hidden')}
+            >
+              Open it in full size
+            </a>
+            <a
+              href={dark.src}
+              className={cn(TEXT_LINK_CLASS, 'hidden dark:max-md:inline')}
+            >
+              Open it in full size
+            </a>
+          </>
+        )}
       </figcaption>
     </figure>
   )

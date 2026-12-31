@@ -37,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  sessionStorage.clear()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -186,7 +187,7 @@ test.each([
   },
 )
 
-test('Escape closes the search, gives the focus back and forgets the word', async () => {
+test('Escape closes the search and gives the focus back, and typing replaces the last word', async () => {
   // Arrange
   const user = userEvent.setup()
   const fetchData = serve(Response.json(listSearchEntries()))
@@ -205,14 +206,16 @@ test('Escape closes the search, gives the focus back and forgets the word', asyn
   await user.click(button)
 
   // Assert
-  expect(screen.getByRole('combobox')).toHaveValue('')
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
+  await user.keyboard('font')
+  expect(screen.getByRole('combobox')).toHaveValue('font')
   // The data is already there.
   expect(fetchData).toHaveBeenCalledOnce()
 })
 
 // Value: protects=the place of a person who uses the keyboard; fails_when=⌘K in the open search takes its own field
 // for the place to return to, or a way out keeps the old word; no_claim=nothing beyond protects.
-test('a second ⌘K closes the search and goes back, and Close forgets the word too', async () => {
+test('a second ⌘K closes the search and goes back, and Close keeps the word too', async () => {
   // Arrange
   const user = userEvent.setup()
   serve(Response.json(listSearchEntries()))
@@ -240,7 +243,7 @@ test('a second ⌘K closes the search and goes back, and Close forgets the word 
   await user.keyboard('{Meta>}k{/Meta}')
 
   // Assert
-  expect(screen.getByRole('combobox')).toHaveValue('')
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
 })
 
 // Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or

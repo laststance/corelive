@@ -13,8 +13,15 @@ import { CORELIVE_SENTENCE } from '../sentence'
 import { HelpPicture } from './_components/HelpPicture'
 import { HelpSearch } from './_components/HelpSearch'
 import { InlineText } from './_components/InlineText'
+import { ReportMissing } from './_components/ReportMissing'
 import { StepNumber } from './_components/Steps'
-import { LOOK_IT_UP, REFERENCE_SUMMARIES, TOPICS } from './_content'
+import {
+  LOOK_IT_UP,
+  PROBLEM_TOPIC,
+  REFERENCE_SUMMARIES,
+  TOPICS,
+} from './_content'
+import { anchorFor } from './_content/anchors'
 
 export const metadata: Metadata = {
   title: 'Help',
@@ -45,6 +52,24 @@ export default async function HelpPage() {
       <div className="mt-6 max-w-xl">
         <HelpSearch className="h-12 text-base" />
       </div>
+
+      <nav aria-label="Topics" className="type-body mt-4">
+        <ul className="flex flex-wrap gap-x-6">
+          {[
+            PROBLEM_TOPIC,
+            ...TOPICS.map(({ title }) => title).filter(
+              (title) => title !== PROBLEM_TOPIC,
+            ),
+            LOOK_IT_UP,
+          ].map((title) => (
+            <li key={title}>
+              <a href={`#${anchorFor(title)}`} className={QUESTION_LINK_CLASS}>
+                {title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       <section
         aria-labelledby="your-first-line"
@@ -85,7 +110,9 @@ export default async function HelpPage() {
         <div className="mt-6 gap-x-12 sm:columns-2 lg:columns-3">
           {TOPICS.map(({ title, articles }) => (
             <div key={title} className="mb-10 break-inside-avoid">
-              <h3 className="type-h3">{title}</h3>
+              <h3 id={anchorFor(title)} className="type-h3 scroll-mt-8">
+                {title}
+              </h3>
               <ul className="type-body mt-2">
                 {articles.map(({ slug, question }) => (
                   <li key={slug}>
@@ -103,8 +130,8 @@ export default async function HelpPage() {
         </div>
       </section>
 
-      <section aria-labelledby="look-it-up" className="mt-6 border-t pt-10">
-        <h2 id="look-it-up" className="type-h2">
+      <section aria-labelledby="reference" className="mt-6 border-t pt-10">
+        <h2 id="reference" className="type-h2 scroll-mt-8">
           {LOOK_IT_UP}
         </h2>
         <p className="mt-2 max-w-[60ch] text-pretty text-muted-foreground">
@@ -127,7 +154,10 @@ export default async function HelpPage() {
         </ul>
       </section>
 
-      <ClosingDownload version={version} />
+      <div className="mt-10">
+        <ReportMissing />
+      </div>
+      <ClosingDownload version={version} isQuiet />
     </div>
   )
 }

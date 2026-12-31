@@ -141,9 +141,12 @@ function readDashboardPages(repository: string): string[] {
 async function checkHelp(repository: string): Promise<HelpReport> {
   const problems: Problem[] = []
   const counts: Count[] = []
-  const names = new Set<string>(REFERENCE_PAGES.flatMap(namesInPage))
-
   const reader = new WindowReader(repository)
+  const answers = await readAnswers(repository, reader)
+  const names = new Set<string>([
+    ...REFERENCE_PAGES.flatMap(namesInPage),
+    ...answers.map(({ name }) => name),
+  ])
   const windows = [
     ...readDocuments(repository).map(({ document, script }) => ({
       page: PAGE_OF_DOCUMENT[document],
@@ -213,7 +216,7 @@ async function checkHelp(repository: string): Promise<HelpReport> {
     ...compareTools(AGENT_TOOLS, tools),
     ...compareKeys({ ...firstKeys, chrome: readChromeKey(repository) }),
     ...compareHandledKeys(readKeys(repository)),
-    ...(await compareAnswers(repository, reader)),
+    ...compareAnswers(answers),
   )
   counts.push(
     { part: MENUS.title, count: items.length },
@@ -331,16 +334,22 @@ function compareHandledKeys(keys: ReadonlyMap<string, string[]>): Problem[] {
   return [...missing, ...gone]
 }
 
+/** A button outside the listed windows. */
+interface Answer {
+  name: string
+  at: string
+}
+
 /**
- * Finds buttons outside the listed windows that no text of the help explains: those of the dialogs
- * that macOS draws, of the window for signing in, and of the Chrome extension.
+ * Reads the buttons outside the listed windows: those of the dialogs that macOS draws, of the window
+ * for signing in, and of the Chrome extension.
  */
-async function compareAnswers(
+async function readAnswers(
   repository: string,
   reader: WindowReader,
-): Promise<Problem[]> {
+): Promise<Answer[]> {
   const electron = join(repository, 'apps/desktop/electron')
-  const answers: { name: string; at: string }[] = []
+  const answers: Answer[] = []
   for (const file of readdirSync(electron, {
     recursive: true,
     encoding: 'utf8',
@@ -363,15 +372,18 @@ async function compareAnswers(
   const signIn = 'apps/web/src/app/login-shell/page.tsx'
   for (const { names, at } of (await reader.read([signIn])).controls)
     answers.push(...names.map((name) => ({ name, at })))
+  return answers.filter(
+    ({ name }, index) =>
+      !/^\w+ing\b.*…$/.test(name) &&
+      answers.findIndex((answer) => answer.name === name) === index,
+  )
+}
 
+/** Finds buttons outside the listed windows that no text of the help explains. */
+function compareAnswers(answers: readonly Answer[]): Problem[] {
   const said = textsOfTheHelp().map(({ text }) => text)
   return answers
-    .filter(
-      ({ name }, index) =>
-        !PLAIN_ANSWERS.includes(name) &&
-        !/^\w+ing\b.*…$/.test(name) &&
-        answers.findIndex((answer) => answer.name === name) === index,
-    )
+    .filter(({ name }) => !PLAIN_ANSWERS.includes(name))
     .filter(
       ({ name }) =>
         !said.some(

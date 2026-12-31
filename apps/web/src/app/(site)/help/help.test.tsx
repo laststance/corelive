@@ -26,7 +26,7 @@ import ReferencePage, {
 } from './(pages)/reference/[slug]/page'
 import AgentToolsPage from './(pages)/reference/agent-tools/page'
 import KeysPage from './(pages)/reference/keys/page'
-import { ARTICLES, helpAddresses, nameOfPage } from './_content'
+import { ARTICLES, helpAddresses, nameOfPage, TOPICS } from './_content'
 import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
 
@@ -94,7 +94,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(42)
+  expect(pages).toHaveLength(43)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -202,7 +202,7 @@ test('a warning stands before the steps that need it', async () => {
   expect(warning).toHaveTextContent(/Lines you finished there are lost\./)
   expect(
     warning.compareDocumentPosition(
-      screen.getByRole('region', { name: 'Copy the folder' }),
+      screen.getByRole('heading', { name: 'On the old Mac' }),
     ),
   ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })
@@ -259,7 +259,7 @@ test('the settings page explains each setting with its choices and its first val
   const row = document.getElementById('liveeditor-font')!
   expect(within(row).getByText('Font')).toBeVisible()
   expect(row).toHaveTextContent('Choices: Monospace, Sans-serif, Serif')
-  expect(row).toHaveTextContent('At first: Sans-serif')
+  expect(row).toHaveTextContent('Default: Sans-serif')
   const [parts] = screen.getAllByRole('navigation', { name: 'On this page' })
   const target = within(parts!)
     .getByRole('link', { name: /^Shortcuts & Sound/ })
@@ -323,9 +323,9 @@ test('an address without a page gives the 404 page with a search and a way back'
     'href',
     '/help',
   )
-  expect(screen.getByRole('link', { name: /^Fix a problem/ })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Fix a problem' })).toHaveAttribute(
     'href',
-    '/help/does-not-open',
+    '/help#fix-a-problem',
   )
 })
 
@@ -353,7 +353,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(36)
+  expect(listArticles()).toHaveLength(37)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -373,8 +373,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 36 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(382)
+  // 37 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(383)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -566,4 +566,71 @@ test('the filter of the keys knows "cmd" and any order of the keys', async () =>
       .filter(isVisible)
       .map((row) => row.textContent),
   ).toContain('Finishes the line you are in.')
+})
+
+test('the 404 page offers the page whose address looks most like the wrong one', () => {
+  // Arrange
+  vi.mocked(usePathname).mockReturnValue('/help/daily-line')
+
+  // Act
+  render(<NotFound />)
+
+  // Assert
+  expect(
+    screen.getByRole('link', {
+      name: 'How do I get the same lines every day?',
+    }),
+  ).toHaveAttribute('href', '/help/daily-lines')
+  cleanup()
+
+  // Act
+  vi.mocked(usePathname).mockReturnValue('/xyz')
+  render(<NotFound />)
+
+  // Assert
+  expect(screen.queryByText(/Did you look for/)).toBeNull()
+})
+
+// Value: protects=a person who is stuck; fails_when=an article about a problem does not say how to know that it is
+// over; no_claim=whether that sign is right.
+test('every article about a problem says when it worked, and where to go when it did not', async () => {
+  // Arrange
+  const problems = TOPICS.find(({ title }) => title === 'Fix a problem')!
+  expect(problems.articles.length).toBeGreaterThan(9)
+
+  for (const { slug } of problems.articles) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(screen.getByText('It worked when:')).toBeVisible()
+    if (slug !== 'report-a-problem')
+      expect(screen.getByText(/^Does it still not work\?/)).toBeVisible()
+    cleanup()
+  }
+})
+
+test('when nothing fits on a page, the word goes on into the search of the whole help', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => getSearchData()),
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Act
+  await user.type(screen.getByRole('searchbox'), 'uninstall')
+  await user.click(
+    screen.getByRole('button', { name: 'Search the whole help' }),
+  )
+
+  // Assert
+  expect(await screen.findByRole('combobox')).toHaveValue('uninstall')
+  expect(
+    await screen.findByRole('option', { name: /How do I remove CoreLive\?/ }),
+  ).toBeVisible()
 })

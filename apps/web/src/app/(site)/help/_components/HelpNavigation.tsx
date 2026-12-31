@@ -8,6 +8,9 @@ import { useRef } from 'react'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
 
+/** How far the upper edge of the list fades, as its `mask-image` says. */
+const FADE_PX = 12
+
 /** The room below the last link, as `pb-12` gives it. */
 const LIST_END_PX = 48
 
@@ -92,10 +95,12 @@ export function HelpNavigation({
         .find((title) => title >= end - height && title <= currentTop) ??
       Math.max(0, end - height)
     // The last topics need some room below them to get that far up.
-    const missing = top + shownList.clientHeight - shownList.scrollHeight
+    const missing =
+      top - FADE_PX + shownList.clientHeight - shownList.scrollHeight
     if (missing > 0)
       shownList.style.paddingBottom = `${LIST_END_PX + missing}px`
-    shownList.scrollTop = top
+    // The upper edge fades, and the title has to be below that.
+    shownList.scrollTop = Math.max(0, top - FADE_PX)
   }, [pathname])
 
   return (
@@ -103,7 +108,8 @@ export function HelpNavigation({
       <nav
         ref={list}
         aria-label="Help pages"
-        className="mt-6 min-h-0 space-y-6 overflow-y-auto pb-12 max-lg:hidden"
+        // The edges fade, so that a person sees that there is more.
+        className="mt-3 min-h-0 space-y-6 overflow-y-auto pb-12 pt-3 [mask-image:linear-gradient(to_bottom,transparent,black_12px,black_calc(100%-40px),transparent)] max-lg:hidden"
       >
         <NavigationLinks groups={groups} pathname={pathname} />
       </nav>

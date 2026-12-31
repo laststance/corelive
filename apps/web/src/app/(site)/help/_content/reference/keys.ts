@@ -5,6 +5,8 @@ interface KeyEntry {
   /** Several entries are several keys, and each one works. */
   keys: readonly string[]
   text: string
+  /** Other words that the filter and the search find it with. */
+  words?: string
 }
 
 interface KeyGroup {
@@ -33,7 +35,11 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     title: 'While you write',
     listenedIn: 'apps/desktop/renderer/',
     entries: [
-      { keys: ['⌘ Enter'], text: 'Finishes the line you are in.' },
+      {
+        keys: ['⌘ Enter'],
+        text: 'Finishes the line you are in.',
+        words: 'finish done complete check off',
+      },
       { keys: ['Enter'], text: 'Starts a new line.' },
       {
         keys: ['esc'],
@@ -58,7 +64,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     ],
   },
   {
-    title: 'In a box for a shortcut',
+    title: 'While you set a shortcut',
     listenedIn: 'apps/desktop/renderer/settings/',
     text: 'The boxes are in **Settings ▸ Shortcuts & Sound**. Click one first.',
     entries: [
@@ -85,7 +91,9 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
         // The keys for text are the same in every app and stand below.
         .filter(({ title }) => title !== 'Edit')
         .flatMap(({ entries }) => entries)
-        .flatMap(({ keys, text }) => (keys ? [{ keys: [keys], text }] : [])),
+        .flatMap(({ name, keys, text }) =>
+          keys ? [{ keys: [keys], text, words: name }] : [],
+        ),
     ],
   },
   {
@@ -94,7 +102,9 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     entries: MENUS.groups
       .filter(({ title }) => title === 'Edit')
       .flatMap(({ entries }) => entries)
-      .flatMap(({ keys, text }) => (keys ? [{ keys: [keys], text }] : [])),
+      .flatMap(({ name, keys, text }) =>
+        keys ? [{ keys: [keys], text, words: name }] : [],
+      ),
   },
   {
     title: 'In Chrome',

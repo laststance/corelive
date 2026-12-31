@@ -9,7 +9,7 @@ interface SearchGroup {
 /** What {@link findHelp} found. */
 export interface SearchResult {
   groups: SearchGroup[]
-  /** No entry has all of the words, so these only have some of them. */
+  /** No entry has all of the words, so these only have some of them, or words that look alike. */
   isClose: boolean
   /** How many entries fit, also those that are not among the groups. */
   total: number
@@ -110,13 +110,20 @@ function isAlmost(word: string, typed: string): boolean {
 /** Short words have too many neighbors for a guess. */
 const LETTERS_FOR_A_GUESS = 5
 
+/** How well a word fits that is the same except for one letter. A page with the word itself is always better. */
+const GUESS = 0.1
+/** The best score that a guess can have. */
+const BEST_GUESS_SCORE = 50 * GUESS
+
 /** How well a typed word fits one word of the help, from 0 to 1. */
 function fitOf(word: string, typed: string): number {
   if (word === typed) return 1
   if (word.startsWith(typed)) return 0.8
   // "fonts" finds "font".
   if (word.length > 2 && `${word}s` === typed) return 0.8
-  return typed.length >= LETTERS_FOR_A_GUESS && isAlmost(word, typed) ? 0.3 : 0
+  return typed.length >= LETTERS_FOR_A_GUESS && isAlmost(word, typed)
+    ? GUESS
+    : 0
 }
 
 /** An entry with its words, split once and not for every letter that a person types. */
@@ -162,7 +169,7 @@ function scoreOf(typed: string, entry: Prepared): number {
   return Math.max(
     best(entry.titleWords) * 50,
     other,
-    best(entry.detailWords) * 5,
+    best(entry.detailWords) * 6,
   )
 }
 
@@ -186,7 +193,12 @@ function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
     const isWhole = typed.length > 1 && ready.title.includes(whole)
     return {
       entry,
-      found: scores.filter((score) => score > 0).length,
+      // A guess is worth less than a word that is there, and more than none.
+      found: scores.reduce(
+        (sum, score) =>
+          sum + (score > BEST_GUESS_SCORE ? 1 : score > 0 ? 0.5 : 0),
+        0,
+      ),
       score:
         (scores.reduce((sum, score) => sum + score, isWhole ? 50 : 0) +
           small * 6) *

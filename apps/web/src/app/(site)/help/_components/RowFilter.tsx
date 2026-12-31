@@ -9,6 +9,7 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
 
 import { spellingsOf, wordsOf } from '../_content/findHelp'
 
+import { openHelpSearch } from './openHelpSearch'
 import { useShownRows } from './ShownRows'
 
 /**
@@ -17,14 +18,17 @@ import { useShownRows } from './ShownRows'
  * The rows come from the server and are complete without this. The field only sets `hidden` on
  * them, so that a page with 102 rows does not have to be sent and drawn a second time.
  * @param label - What the field filters, for example `Filter 102 tools`.
+ * @param suggestions - Words that are worth filtering by, offered as buttons.
  * @param children - Sections with `ReferenceRow`s.
  * @example <RowFilter label="Filter 37 menu items">{sections}</RowFilter>
  */
 export function RowFilter({
   label,
+  suggestions = [],
   children,
 }: {
   label: string
+  suggestions?: readonly string[]
   children: ReactNode
 }) {
   const [query, setQuery] = useState('')
@@ -106,8 +110,25 @@ export function RowFilter({
           className="pointer-coarse:h-11 h-10 pl-9"
         />
       </div>
+      {suggestions.length > 0 && (
+        <p className="noscript:hidden type-small mt-3 flex flex-wrap items-center gap-2 text-muted-foreground">
+          Show only:
+          {suggestions.map((suggestion) => (
+            <Button
+              key={suggestion}
+              variant="outline"
+              size="sm"
+              aria-pressed={query === suggestion}
+              className="aria-pressed:bg-muted"
+              onClick={() => setQuery(query === suggestion ? '' : suggestion)}
+            >
+              {suggestion}
+            </Button>
+          ))}
+        </p>
+      )}
       <p role="status" className="type-small mt-2 text-muted-foreground">
-        {count !== null && `${count} ${count === 1 ? 'fits' : 'fit'}`}
+        {count !== null && `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
       <div ref={list} className="mt-8 space-y-14">
         {children}
@@ -116,6 +137,12 @@ export function RowFilter({
             <p>Nothing on this page has “{query.trim()}”.</p>
             <Button variant="outline" onClick={clear}>
               Show all
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => openHelpSearch(query.trim())}
+            >
+              Search the whole help
             </Button>
           </div>
         )}

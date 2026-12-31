@@ -53,9 +53,9 @@ export function SiteFooter() {
             </a>
           </li>
           <li>
-            <a href={`${REPOSITORY_URL}/issues`} className={LINK_CLASS}>
+            <Link href="/help/report-a-problem" className={LINK_CLASS}>
               Report a problem
-            </a>
+            </Link>
           </li>
         </ul>
       </div>

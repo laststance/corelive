@@ -13,30 +13,15 @@ import { InlineText } from './InlineText'
 export function Steps({ steps }: { steps: readonly Step[] }) {
   return (
     <ol className="space-y-5">
-      {steps.map((step, index) => {
-        const { text, copy = [] } =
-          typeof step === 'string' ? { text: step } : step
-        return (
-          <li key={text} className="grid grid-cols-[2.25rem_minmax(0,1fr)]">
-            <StepNumber>{index + 1}</StepNumber>
-            <div className="min-w-0 space-y-4">
-              <p className="text-pretty text-base leading-7">
-                <InlineText text={text} />
-              </p>
-              {copy.map(({ label, what, text: copied }) => (
-                <div key={copied}>
-                  {label && <p className="type-body font-medium">{label}</p>}
-                  <CodeLine
-                    label={`Copy ${what}${label ? ` for ${label}` : ''}`}
-                  >
-                    {copied}
-                  </CodeLine>
-                </div>
-              ))}
-            </div>
-          </li>
-        )
-      })}
+      {steps.map((step, index) => (
+        <li
+          key={typeof step === 'string' ? step : step.text}
+          className="grid grid-cols-[2.25rem_minmax(0,1fr)]"
+        >
+          <StepNumber>{index + 1}</StepNumber>
+          <StepText step={step} />
+        </li>
+      ))}
     </ol>
   )
 }
@@ -52,5 +37,25 @@ export function StepNumber({ children }: { children: number }) {
     >
       {children}
     </span>
+  )
+}
+
+/** What a step says, with the things to copy below it.
+ * @example <StepText step={{ text: 'Paste this.', copy: [{ what: 'the address', text: 'chrome://extensions' }] }} />
+ */
+export function StepText({ step }: { step: Step }) {
+  const { text, copy = [] } = typeof step === 'string' ? { text: step } : step
+  return (
+    <div className="min-w-0 space-y-4">
+      <p className="text-pretty text-base leading-7">
+        <InlineText text={text} />
+      </p>
+      {copy.map(({ label, what, text: copied }) => (
+        <div key={copied}>
+          {label && <p className="type-body font-medium">{label}</p>}
+          <CodeLine label={`Copy ${what}`}>{copied}</CodeLine>
+        </div>
+      ))}
+    </div>
   )
 }

@@ -223,7 +223,7 @@ export const MAC_SETTINGS: ReferencePage = {
     },
     {
       title: 'Categories',
-      text: 'The same form is in LiveEditor, under **Manage categories…**.',
+      text: 'LiveEditor has the same form. **Manage categories…** in its menu opens it.',
       entries: [
         { name: 'New category', text: 'Opens an empty form.' },
         { name: 'Edit', text: 'Opens the form of the category in this row.' },

@@ -16,7 +16,8 @@ import { ShownRows } from './ShownRows'
  * @param text - The same in one sentence, with marks.
  * @param count - How many rows there are, with their name.
  * @param sections - The parts of the page.
- * @param intro - What stands before the rows, such as a picture.
+ * @param intro - What is before the rows, such as a picture.
+ * @param suggestions - Words that are worth filtering by, offered as buttons.
  * @example <ReferenceFrame title="Menus" text="All items." count="37 menu items" sections={sections}>…</ReferenceFrame>
  */
 export function ReferenceFrame({
@@ -25,6 +26,7 @@ export function ReferenceFrame({
   count,
   sections,
   intro,
+  suggestions,
   children,
 }: {
   title: string
@@ -32,6 +34,7 @@ export function ReferenceFrame({
   count: string
   sections: readonly Omit<Part, 'id'>[]
   intro?: ReactNode
+  suggestions?: readonly string[]
   children: ReactNode
 }) {
   return (
@@ -54,8 +57,12 @@ export function ReferenceFrame({
           }))}
         />
         <div className="min-w-0">
-          <RowFilter label={`Filter ${count}`}>{children}</RowFilter>
-          <ReportMissing />
+          <RowFilter label={`Filter ${count}`} suggestions={suggestions}>
+            {children}
+          </RowFilter>
+          <div className="mt-16 border-t pt-6">
+            <ReportMissing />
+          </div>
         </div>
       </ShownRows>
     </div>

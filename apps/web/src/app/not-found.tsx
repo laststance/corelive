@@ -5,8 +5,15 @@ import { cn } from '@/lib/utils'
 
 import { SITE_WIDTH_CLASS } from './(site)/_components/siteWidth'
 import { TEXT_LINK_CLASS } from './(site)/_components/textLink'
+import { ClosestPage } from './(site)/help/_components/ClosestPage'
 import { HelpSearch } from './(site)/help/_components/HelpSearch'
-import { TOPICS } from './(site)/help/_content'
+import {
+  ARTICLES,
+  LOOK_IT_UP,
+  REFERENCE_SUMMARIES,
+  TOPICS,
+} from './(site)/help/_content'
+import { anchorFor } from './(site)/help/_content/anchors'
 import SiteLayout from './(site)/layout'
 
 export const metadata: Metadata = {
@@ -37,21 +44,30 @@ export default function NotFound() {
           </Link>
           .
         </p>
+        <ClosestPage
+          pages={[
+            ...ARTICLES.map(({ slug, question }) => ({
+              href: `/help/${slug}`,
+              title: question,
+            })),
+            ...REFERENCE_SUMMARIES.map(({ slug, title }) => ({
+              href: `/help/reference/${slug}`,
+              title: `${title}?`,
+            })),
+          ]}
+        />
         <div className="mt-8 max-w-xl">
           <HelpSearch className="h-12 text-base" />
         </div>
-        <h2 className="type-h3 mt-10">What are you looking for?</h2>
+        <h2 className="type-h3 mt-10">Topics of the help</h2>
         <ul className="type-body mt-3 grid max-w-3xl gap-x-12 sm:grid-cols-2">
-          {TOPICS.map(({ title, articles }) => (
+          {[...TOPICS.map(({ title }) => title), LOOK_IT_UP].map((title) => (
             <li key={title} className="border-t">
               <Link
-                href={`/help/${articles[0]!.slug}`}
-                className="block rounded-sm py-3 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                href={`/help#${anchorFor(title)}`}
+                className="block rounded-sm py-3 font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="block font-medium">{title}</span>
-                <span className="text-muted-foreground">
-                  {articles[0]!.question}
-                </span>
+                {title}
               </Link>
             </li>
           ))}

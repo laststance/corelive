@@ -6,6 +6,7 @@ import type { ReferencePage } from '../types'
 /** Every setting, menu item and button of CoreLive Dashboard. */
 export const DASHBOARD: ReferencePage = {
   slug: 'dashboard',
+  picture: 'dashboard-parts',
   title: 'CoreLive Dashboard',
   text: 'CoreLive Dashboard runs in the browser and shows what you finished on your Macs.',
   unit: ['setting or button', 'settings and buttons'],
@@ -34,6 +35,7 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: 'Your name',
+          mark: 1,
           covers: ['Account'],
           text: 'Opens the menu.',
           fromData: ['AppSidebar.tsx: user?.firstName'],
@@ -57,6 +59,7 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: 'The button beside the title',
+          mark: 2,
           covers: ['Toggle Sidebar'],
           text: 'Hides the list, or shows it again. [[⌘B]] does the same.',
           words: 'sidebar',
@@ -83,11 +86,13 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: '+',
+          mark: 3,
           covers: ['Add category'],
           text: 'Opens a small form for a new category.',
         },
         {
           name: 'Manage categories',
+          mark: 4,
           text: 'Opens the window with all categories.',
         },
       ],
@@ -156,16 +161,19 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: 'Year in review',
+          mark: 5,
           text: 'Shows how many lines you finished this year, on how many days, and your largest categories. The button is there in December.',
         },
         {
           name: 'A day of the heatmap',
+          mark: 6,
           covers: [],
           text: 'Opens the day with its finished lines. Point at it to see how many there are.',
           fromData: ['ContributionGraph.tsx: formatCalendarDay(dateKey)'],
         },
         {
           name: '7 days, 30 days',
+          mark: 7,
           covers: ['Activity period'],
           text: 'How many days the chart below your year shows.',
           choices: ['7 days', '30 days'],

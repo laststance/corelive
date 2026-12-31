@@ -37,11 +37,11 @@ export default function KeysPage() {
     >
       {KEY_GROUPS.map((group) => (
         <ReferenceRows key={group.title} title={group.title} text={group.text}>
-          {group.entries.map(({ keys, text }) => (
+          {group.entries.map(({ keys, text, words = '' }) => (
             <ReferenceRow
               key={text}
               id={anchorFor(group.title, plainText(text))}
-              find={keys.join(' ')}
+              find={`${keys.join(' ')} ${words}`}
               name={
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   {keys.map((key, index) => (

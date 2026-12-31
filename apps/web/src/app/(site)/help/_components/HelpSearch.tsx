@@ -25,6 +25,7 @@ import { findHelp, type SearchResult } from '../_content/findHelp'
 import type { SearchEntry } from '../_content/searchHelp'
 
 import { Keys } from './Keys'
+import { OPEN_SEARCH_EVENT } from './openHelpSearch'
 
 const INDEX_URL = '/help/search.json'
 const QUESTIONS_URL = '/help#questions'
@@ -53,6 +54,25 @@ const isSearchKey = (event: KeyboardEvent): boolean =>
 type Index =
   | { state: 'none' | 'loading' | 'failed' }
   | { state: 'ready'; entries: SearchEntry[] }
+
+const LAST_WORD_KEY = 'corelive-help-search'
+
+/** The word of the last search in this tab; empty when the browser keeps nothing. */
+function readLastWord(): string {
+  try {
+    return sessionStorage.getItem(LAST_WORD_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function keepLastWord(word: string): void {
+  try {
+    sessionStorage.setItem(LAST_WORD_KEY, word)
+  } catch {
+    // Without a storage, the next search starts empty.
+  }
+}
 
 /** Tells whether a click asks for a new tab or window, which the browser opens itself. */
 const isForAnotherTab = ({ metaKey, ctrlKey, shiftKey }: MouseEvent): boolean =>
@@ -128,19 +148,20 @@ export function HelpSearch({ className }: { className?: string }) {
       isLoading.current = false
     }
   }
-  const open = (): void => {
+  const open = (word = readLastWord()): void => {
     const { activeElement } = document
     // Safari gives a button no focus when it is clicked.
     opener.current =
       activeElement === document.body ? button.current : activeElement
     setIsOpen(true)
+    setQuery(word)
     void load()
   }
 
-  /** Every way out forgets the word, so that the next search starts empty. */
+  /** The next search starts with the same word, already selected, so that typing replaces it. */
   const close = (): void => {
+    keepLastWord(query)
     setIsOpen(false)
-    setQuery('')
     setChosen('')
   }
 
@@ -151,8 +172,15 @@ export function HelpSearch({ className }: { className?: string }) {
       if (isOpen) close()
       else open()
     }
+    const onOpenSearch = (event: Event): void => {
+      if (event instanceof CustomEvent) open(String(event.detail))
+    }
     window.addEventListener('keydown', onKeyDown)
-    return (): void => window.removeEventListener('keydown', onKeyDown)
+    window.addEventListener(OPEN_SEARCH_EVENT, onOpenSearch)
+    return (): void => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener(OPEN_SEARCH_EVENT, onOpenSearch)
+    }
   })
 
   const { groups, isClose, total, words } = useMemo((): SearchResult => {
@@ -198,7 +226,7 @@ export function HelpSearch({ className }: { className?: string }) {
         ref={button}
         variant="outline"
         aria-keyshortcuts="Meta+K Control+K"
-        onClick={open}
+        onClick={() => open()}
         // A moment before the press, so that the first letter already finds something.
         onPointerEnter={() => void load()}
         onFocus={() => void load()}
@@ -259,6 +287,7 @@ export function HelpSearch({ className }: { className?: string }) {
           >
             <div className="**:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:border-b-0 flex items-center border-b">
               <CommandInput
+                onFocus={(event) => event.currentTarget.select()}
                 value={query}
                 onValueChange={(next) => {
                   setQuery(next)
