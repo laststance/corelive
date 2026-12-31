@@ -349,7 +349,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
       claude: ON,
       codex: {
         state: 'other',
-        app: '/Users/ann/Downloads/CoreLive.app',
+        app: '~/Downloads/CoreLive.app',
       },
       gemini: { state: 'unreadable', file: '~/.gemini/settings.json' },
       antigravity: MISSING,

@@ -190,6 +190,10 @@ export function createAgentConnections({
     return entry === undefined ? null : EntrySchema.parse(entry)
   }
 
+  /** Writes a path as people know it. */
+  const shorten = (path: string): string =>
+    path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path
+
   /** Compares the entry of an agent with the helper of this app. */
   const lookAt = async (
     agent: Agent,
@@ -200,16 +204,8 @@ export function createAgentConnections({
     try {
       entry = await readEntry(agent, program, terminal)
     } catch {
-      const file = settingsFile(agent, terminal)
-      return {
-        connection: {
-          state: 'unreadable',
-          file: file.startsWith(`${home}/`)
-            ? `~${file.slice(home.length)}`
-            : file,
-        },
-        hasEntry: false,
-      }
+      const file = shorten(settingsFile(agent, terminal))
+      return { connection: { state: 'unreadable', file }, hasEntry: false }
     }
     if (entry === null) return { connection: { state: 'off' }, hasEntry: false }
     if (entry.disabled || entry.enabled === false)
@@ -217,16 +213,12 @@ export function createAgentConnections({
     const isThisApp =
       entry.command === helper &&
       JSON.stringify(entry.args ?? []) === JSON.stringify(helperArgs)
+    if (isThisApp) return { connection: { state: 'on' }, hasEntry: true }
+    const app = /^(.+\.app)\/Contents\/Helpers\/corelive-mcp$/.exec(
+      entry.command ?? '',
+    )?.[1]
     return {
-      connection: isThisApp
-        ? { state: 'on' }
-        : {
-            state: 'other',
-            app:
-              /^(.+\.app)\/Contents\/Helpers\/corelive-mcp$/.exec(
-                entry.command ?? '',
-              )?.[1] ?? null,
-          },
+      connection: { state: 'other', app: app ? shorten(app) : null },
       hasEntry: true,
     }
   }

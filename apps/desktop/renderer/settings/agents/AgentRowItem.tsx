@@ -2,7 +2,7 @@ import type { AgentChange, AgentRow } from '@corelive/desktop-contract/agents'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
 import { ArrowUpRight, Check } from 'lucide-react'
-import { useId, useState } from 'react'
+import { Fragment, useId, useState, type ReactNode } from 'react'
 
 import { showMessage } from '../lib/showMessage'
 import { useSettingsSectionSelected } from '../SettingsNavigation'
@@ -29,11 +29,20 @@ interface Press {
   failure: AgentChange['failure'] | 'unknown'
 }
 
+/** Lets a long path break after a slash, so that no name in it is cut in two. */
+const breakable = (path: string): ReactNode =>
+  path.split(/(?<=\/)/).map((part, index) => (
+    <Fragment key={index}>
+      <wbr />
+      {part}
+    </Fragment>
+  ))
+
 /** Says the state of an agent in one or two sentences. */
 function describe(
   { name, connection }: AgentRow,
   lender: AgentRow | undefined,
-): string {
+): ReactNode {
   switch (connection.state) {
     case 'on':
       return 'Connected'
@@ -44,11 +53,18 @@ function describe(
     case 'missing':
       return 'Not installed'
     case 'other':
-      return connection.app === null
-        ? `${name} has something else under the name corelive. Connect again puts CoreLive in its place.`
-        : `Connected to another copy of CoreLive: ${connection.app}`
+      return connection.app === null ? (
+        `${name} has something else under the name corelive. Connect again puts CoreLive in its place.`
+      ) : (
+        <>Connected to another copy of CoreLive: {breakable(connection.app)}</>
+      )
     case 'unreadable':
-      return `CoreLive cannot read ${connection.file}, so it changes nothing there. Correct the file, and come back to this window.`
+      return (
+        <>
+          CoreLive cannot read {breakable(connection.file)}, so it changes
+          nothing there. Correct the file, and come back to this window.
+        </>
+      )
   }
 }
 
@@ -123,7 +139,7 @@ export function AgentRowItem({
           <p
             id={stateId}
             role="status"
-            className="type-small leading-5 text-muted-foreground [overflow-wrap:anywhere]"
+            className="type-small break-words leading-5 text-muted-foreground"
           >
             {isOn && !work && (
               <Check

@@ -351,8 +351,7 @@ test('another copy of CoreLive is named, and Connect again takes its place', asy
       mcpServers: {
         other: { command: 'npx' },
         corelive: {
-          command:
-            '/Users/ann/Downloads/CoreLive.app/Contents/Helpers/corelive-mcp',
+          command: `${home}/Downloads/CoreLive.app/Contents/Helpers/corelive-mcp`,
           args: [],
         },
       },
@@ -367,7 +366,7 @@ test('another copy of CoreLive is named, and Connect again takes its place', asy
   // Assert
   expect(before).toEqual({
     state: 'other',
-    app: '/Users/ann/Downloads/CoreLive.app',
+    app: '~/Downloads/CoreLive.app',
   })
   expect(failure).toBeNull()
   expect(agent.connection).toEqual({ state: 'on' })

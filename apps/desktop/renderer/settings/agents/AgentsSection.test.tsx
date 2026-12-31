@@ -88,8 +88,8 @@ test.each<[string, AgentConnection, string, string | null]>([
   ],
   [
     'connected to another copy',
-    { state: 'other', app: '/Users/ann/Downloads/CoreLive.app' },
-    'Connected to another copy of CoreLive: /Users/ann/Downloads/CoreLive.app',
+    { state: 'other', app: '~/Downloads/CoreLive.app' },
+    'Connected to another copy of CoreLive: ~/Downloads/CoreLive.app',
     'Connect again Claude Code',
   ],
   [
