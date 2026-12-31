@@ -1,8 +1,9 @@
-/** A picture up to this width has room on every phone and beside the steps, so it is never drawn smaller. */
-const ALWAYS_FITS = 340
+/** A picture up to this width has room on every phone, so it is never drawn smaller. */
+const ALWAYS_FITS = 240
 
 /** Tailwind reads these names from the source, so every width of a picture stands here. */
 const HIDDEN_FROM: Readonly<Record<number, string>> = {
+  340: '@min-[340px]:hidden',
   480: '@min-[480px]:hidden',
   514: '@min-[514px]:hidden',
   540: '@min-[540px]:hidden',

@@ -29,6 +29,6 @@ test('every picture has a rule for the width from which it needs no link to its 
   for (const { file, width } of widths)
     // Act / Assert
     expect(linkClassFor(width), file).toBe(
-      width <= 340 ? null : `@min-[${width}px]:hidden`,
+      width <= 240 ? null : `@min-[${width}px]:hidden`,
     )
 })

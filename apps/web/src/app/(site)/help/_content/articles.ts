@@ -308,7 +308,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Open CoreLive once more from the Applications folder. When it was open without a window, the window comes back now.',
               'If you see no window, restart your Mac, and open CoreLive again.',
-              'If that does not help, open the Apple menu, choose __Force Quit…__, and end CoreLive when it is in the list. Then [download CoreLive](/download), and drag it to the Applications folder again. When Finder asks, choose __Replace__.',
+              'If that does not help, open the Apple menu, choose __Force Quit…__, and end CoreLive when it is in the list. What it could not save is lost then. After that, [download CoreLive](/download), and drag it to the Applications folder again. When Finder asks, choose __Replace__.',
             ],
           },
           {
@@ -357,7 +357,7 @@ export const TOPICS: readonly Topic[] = [
           {
             group: 'A message from CoreLive',
             title: "“Couldn't open” and the name of a window",
-            text: 'Press **Retry**. If the message comes back, press **Close**, and quit CoreLive with [[⌘Q]]. Then [download CoreLive](/download), and drag it to the Applications folder again.',
+            text: 'Press **Retry**. If the message comes back, press **Close**. Then open the Apple menu, choose __Force Quit…__, and end CoreLive there. After that, [download CoreLive](/download), and drag it to the Applications folder again.',
           },
           {
             group: 'A message from CoreLive',
@@ -558,7 +558,7 @@ export const TOPICS: readonly Topic[] = [
         worked:
           'You see your notes again. **Details** has your finished lines.',
         stuck:
-          'When you do not see **Preview recovery copy**, CoreLive has no good copy. [Bring back an older folder](/help/bring-writing-back) from Time Machine or from a copy of your own. When you have none, keep the exported file, and [tell us](/help/report-a-problem). Do not add the file to your report. The list is public, and your writing is in the file.',
+          'When you do not see **Preview recovery copy**, CoreLive found no copy that it can open. Restart your Mac, and look once more. Then [bring back an older folder](/help/bring-writing-back) from Time Machine or from a copy of your own. When you have none, keep the exported file, and [tell us](/help/report-a-problem). Do not add the file to your report. The list is public, and your writing is in the file.',
         notes: [
           '**Close** only hides the window, and changes nothing. **Show in Finder** shows the files.',
         ],
@@ -675,7 +675,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'agent-does-not-connect',
         question: 'Why does my AI agent not find CoreLive?',
         answer:
-          'Open **Settings ▸ AI agents**, and read the line below the name of your agent. It says what is wrong.',
+          'Press [[⌘,]] in CoreLive, choose **AI agents**, and read the line below the name of your agent. It says what is wrong.',
         ways: [
           {
             group: 'Below the name of the agent',
@@ -694,7 +694,7 @@ export const TOPICS: readonly Topic[] = [
           {
             group: 'Below the name of the agent',
             title: '“Not installed”',
-            text: 'CoreLive did not find the agent on this Mac. Press **Install page**, and install it. Then click the Settings window, and CoreLive looks again. If it still says “Not installed”, quit CoreLive, and open it once more. After that, you can [add CoreLive by hand](/help/ai-agents#any-other-agent).',
+            text: 'CoreLive did not find the agent on this Mac. Press **Install page**, and install it. Then open Settings again with [[⌘,]], and CoreLive looks again. If it still says “Not installed”, quit CoreLive, and open it once more. After that, you can [add CoreLive by hand](/help/ai-agents#any-other-agent).',
           },
           {
             group: 'Below the name of the agent',
@@ -705,16 +705,16 @@ export const TOPICS: readonly Topic[] = [
           {
             group: 'Below the name of the agent',
             title: '“did not say whether it is connected”',
-            text: 'Click another app, and then the Settings window again. CoreLive asks the agent each time you come back.',
+            text: 'Close Settings, and open it again with [[⌘,]]. CoreLive asks the agent each time.',
           },
           {
             group: 'Below the name of the agent',
             title: '“CoreLive cannot read” and the name of a file',
-            text: 'This file holds the settings of the agent. Something in it is wrong, for example a missing comma or bracket.',
+            text: 'This file holds the settings of the agent. It may have a mistake in it, for example a missing comma or bracket.',
             steps: [
               'Open the app Terminal. Type `open -e`, a space, and the name of the file as Settings shows it. Press [[Enter]], and TextEdit opens the file.',
-              'Correct the file, and save it.',
-              'Click the Settings window. CoreLive reads the file again.',
+              'Look for the mistake, correct it, and save the file.',
+              'Open Settings again with [[⌘,]]. CoreLive reads the file each time.',
             ],
           },
           {
@@ -727,7 +727,7 @@ export const TOPICS: readonly Topic[] = [
             group: 'Above the list',
             title:
               '“Your login shell did not answer” or “CoreLive could not look for agents”',
-            text: 'CoreLive asks your Mac which programs it has, and got no answer in time. Click another app, and then the Settings window again. If the message stays, quit CoreLive, and open it once more.',
+            text: 'CoreLive asks your Mac which programs it has, and got no answer in time. Close Settings, and open it again with [[⌘,]]. If the message stays, quit CoreLive, and open it once more.',
           },
           {
             group: 'Not in the list',
@@ -736,7 +736,7 @@ export const TOPICS: readonly Topic[] = [
               'Go to the end of **Settings ▸ AI agents**. There is a command below “Another agent”. When you see **Move to Applications** there, press it first.',
               'Compare it with the command for CoreLive in the settings of your agent. Both have to be the same.',
               {
-                text: 'Open the app Terminal, and run this. It only looks for CoreLive, and changes nothing. When all is well, it answers with the path that stands behind `ls`. When it says `No such file or directory`, [download CoreLive](/download), and drag it to the Applications folder.',
+                text: 'Open the app Terminal, and run this. It only looks for CoreLive, and changes nothing. When all is well, it answers with the path that stands behind `ls`. When CoreLive is in the Applications folder of your home folder, write `~` in front of the path. When it says `No such file or directory`, [download CoreLive](/download), and drag it to the Applications folder.',
                 copy: [{ what: 'the command', text: `ls ${AGENT_COMMAND}` }],
               },
               'Restart the agent.',
@@ -790,7 +790,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'You found a security problem',
-            text: `Do not write it into the public list. [Report it in private](${REPOSITORY_URL}/security/advisories/new). Only the makers of CoreLive can read it there.`,
+            text: `Do not write it into the public list. [Report it in private](${REPOSITORY_URL}/security/advisories/new). Only the makers of CoreLive can read it there. You need a GitHub account for that too.`,
           },
         ],
         explains: ['menus#help-report-issue'],
@@ -1059,6 +1059,7 @@ export const TOPICS: readonly Topic[] = [
         question: 'How do I turn off the sound?',
         answer:
           'Turn off **Sound when LiveEditor opens** in **Settings ▸ Shortcuts & sound**.',
+        stepsTitle: 'Turn it off',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **Shortcuts & sound** on the left.',
           'Turn off **Sound when LiveEditor opens**.',
@@ -1194,7 +1195,7 @@ export const TOPICS: readonly Topic[] = [
             title: 'A file or another version took its place',
             text: 'CoreLive keeps your text when you choose **Load the File**, and when you choose between two versions of a finished line.',
             steps: [
-              'Press **Details** at the top of the window, and look for “Recovery copies” below your finished lines. When it is not there, CoreLive kept nothing.',
+              'Press **Details** at the top of the window, and look for “Recovery copies” below your finished lines. When it is not there, CoreLive kept nothing, or you restored it already.',
               'Press **Restore writing** below the text.',
               'Choose a category, and press **Confirm**.',
             ],
@@ -1212,7 +1213,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'You have an older copy of the folder, or Time Machine',
-            text: 'You look at the notes of an earlier day, copy what you miss, and go back to your newest notes. If you use an account, take your Mac off the internet before you open CoreLive with the older notes, and go online again after the last step. CoreLive then sends nothing from them.',
+            text: 'You look at the notes of an earlier day, copy what you miss, and go back to your newest notes. None of the steps deletes a folder.',
             steps: [
               'Quit CoreLive with [[⌘Q]]. If you connected an AI agent, end its sessions first, because it can open CoreLive again.',
               {
@@ -1224,25 +1225,25 @@ export const TOPICS: readonly Topic[] = [
                   },
                 ],
               },
-              'Rename the folder `offline` to `offline-newest`. It holds all that you have now.',
-              'Put the older folder `offline` in its place. With Time Machine: open Time Machine while this window is in front, go back to a day when your writing was there, click `offline`, and press __Restore__. With a copy of your own, hold [[⌥]] and drag it there, so that your copy stays where it is.',
-              'Open CoreLive. You see the notes of that day. Copy what you miss, and paste it into another app, such as TextEdit.',
-              'Quit CoreLive. Rename `offline` to `offline-older`, and then `offline-newest` to `offline`.',
-              'Open CoreLive, and paste your text into a note.',
+              'Rename the folder `offline` to `offline-newest`. It holds all that you have now. When there is an `offline-newest` already, you did not finish these steps the last time. Go on with step 6 then.',
+              'Put the older folder `offline` in its place. With Time Machine: open Time Machine while this window is in front, go back to a day when your writing was there, click `offline`, and press __Restore__. With a copy of your own, hold [[⌥]] and drag it there, so that your copy stays where it is. The name has to be exactly `offline`.',
+              'If you use an account, take your Mac off the internet now, so that CoreLive sends nothing from the older notes. Open CoreLive. You see the notes of that day. Copy what you miss, and paste it into another app, such as TextEdit.',
+              'Quit CoreLive. Rename `offline` to `offline-older`, or to another name when there is one already. Then rename `offline-newest` to `offline`.',
+              'Go online again, open CoreLive, and paste your text into a note.',
             ],
             worked:
               'You see your newest notes, and the text from the older ones is in them again.',
           },
           {
             title: 'CoreLive says “Your writing needs recovery”',
-            text: '[Use the copy that CoreLive offers](/help/needs-recovery) first. When it offers none, do the first five steps above, and stay with the older notes.',
+            text: '[Use the copy that CoreLive offers](/help/needs-recovery) first. When it offers none, do the first five steps above, stay with the older notes, and go online again. Then rename `offline-newest` to `offline-damaged`, and keep it. It has the writing that did not open.',
           },
           {
             title: 'You have a file from **Export writing**',
-            text: 'CoreLive cannot open this file as notes. A text editor shows you the text in it.',
+            text: 'CoreLive cannot open this file as notes. A text editor shows you the text in it. A file from **Export files** has the same name, but nobody can read the text in it. Keep that one, because it holds all of your writing.',
             steps: [
               'In Finder, hold [[⌃]], and click the file. Choose __Open With__, and then __TextEdit__.',
-              'Search for a word of your text. Each line of a note stands behind `"text":`, between quotation marks. A quotation mark inside a line has a `\\` in front of it.',
+              'Search for a word of your text. Each line of a note stands behind `"text":`, between quotation marks. A `\\` in front of a quotation mark does not belong to your text.',
               'Copy the line, and paste it into your note.',
             ],
             worked: 'The line is in your note again.',
@@ -1308,7 +1309,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When the notes are not there, quit CoreLive. Rename the folder `offline` in the folder `CoreLive` to `offline-empty`, because CoreLive may have made it new. Then put the folder from the old Mac in again. Its name has to be `offline`.',
         notes: [
-          'Fonts, colors, **Finished lines** and **Daily lines** come along. Set these again: all of **Application** and **Shortcuts & sound**, and in **LiveEditor** the opacity and the three switches for the window. Connect your AI agents again too.',
+          'Fonts, colors, **Finished lines** and **Daily lines** come along. Set these again: all of **Settings ▸ Application** and **Settings ▸ Shortcuts & sound**, and in **Settings ▸ LiveEditor** the opacity and the three switches for the window. Connect your AI agents again too.',
           'If you use an account, open **Details** on the new Mac, and press **Sign in**.',
         ],
         related: ['where-is-my-writing', 'account', 'copy-of-my-writing'],
@@ -1380,7 +1381,7 @@ export const TOPICS: readonly Topic[] = [
           'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust, and [copy the folder with your writing](/help/where-is-my-writing) first. [It can bring your notes back](/help/bring-writing-back).',
         stepsTitle: 'Connect an agent',
         steps: [
-          'Press [[⌘,]] to open Settings, and choose **AI agents** on the left. If you do not see it, your CoreLive is older. Use [the command at the end of this page](/help/ai-agents#any-other-agent) then.',
+          'Press [[⌘,]] to open Settings, and choose **AI agents** on the left. If you do not see it, your CoreLive is older: [get the newest version](/help/updates).',
           'When you see **Move to Applications** there, press it first.',
           'Press **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
           {

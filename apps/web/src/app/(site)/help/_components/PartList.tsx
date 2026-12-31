@@ -134,8 +134,22 @@ export function PartList({
   isInText?: boolean
 }) {
   const { parts, current } = useParts(allParts)
+  const list = useRef<HTMLElement>(null)
+
+  useCycleEffect(() => {
+    // In a low window the list scrolls by itself, and the mark has to stay in it.
+    const shown = list.current
+    const link = shown?.querySelector('[aria-current]')
+    if (!shown || !link || shown.scrollHeight <= shown.clientHeight) return
+    const { top, bottom } = link.getBoundingClientRect()
+    const edge = shown.getBoundingClientRect()
+    if (top < edge.top) shown.scrollTop += top - edge.top
+    else if (bottom > edge.bottom) shown.scrollTop += bottom - edge.bottom
+  }, [current])
+
   return (
     <nav
+      ref={list}
       // "Back to the list" leads here.
       id={isInText ? PART_LIST_ID : undefined}
       tabIndex={isInText ? -1 : undefined}

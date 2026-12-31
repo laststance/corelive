@@ -97,18 +97,16 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       {isLong && (
         <PartList
           parts={parts}
-          {...(article.steps
-            ? {}
-            : { title: 'Go to the one that fits', label: 'What fits' })}
+          {...(isAboutCases(article)
+            ? { title: 'Go to the one that fits', label: 'What fits' }
+            : {})}
           isInText
         />
       )}
       <div className="min-w-0">
         <ArticleBody
           article={article}
-          hasWayBack={
-            isLong && (article.ways?.length ?? 0) > CASES_WITHOUT_WAY_BACK
-          }
+          hasWayBack={parts.length > PARTS_WITHOUT_WAY_BACK}
         />
 
         <section aria-labelledby="also-useful" className="mt-12 border-t pt-8">
@@ -159,33 +157,33 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   )
 }
 
-/** More cases than this fill more than a window, so each one ends with a way back to the list. */
-const CASES_WITHOUT_WAY_BACK = 4
+/** With more parts than this, the list is far away, so each part ends with a way back to it. */
+const PARTS_WITHOUT_WAY_BACK = 4
+
+/** Tells whether a person looks for one of the parts, and does not read them one after the other. */
+const isAboutCases = ({ steps, ways = [] }: Article): boolean =>
+  !steps && ways.length > 2
 
 /**
  * Lists the parts of a long article for {@link PartList}: its steps, its ways, and what is good to know.
- * @returns Nothing for a short article, and for one with a picture beside its steps, where the list has no room.
+ * @returns Nothing for an article with two parts or less, and for one with a picture beside its steps, where the list has no room.
  */
-function partsOf({
-  stepsTitle,
-  steps,
-  ways = [],
-  notes,
-  picture,
-}: Article): Part[] {
-  const isLong =
-    ways.length > 2 || ways.some((way) => (way.steps?.length ?? 0) > 1)
-  if (!isLong || (picture !== undefined && !isWidePicture(picture))) return []
-  return [
+function partsOf(article: Article): Part[] {
+  const { stepsTitle, steps, ways = [], notes, picture } = article
+  if (picture !== undefined && !isWidePicture(picture)) return []
+  const parts: Part[] = [
     ...(steps ? [{ title: stepsTitle ?? 'Steps', id: 'steps' }] : []),
     ...ways.map(({ title, group }) => ({
       title: plainText(title),
       id: anchorFor(title),
       group,
     })),
-    // Cases come one by one, and the last lines belong to none of them.
-    ...(steps && notes ? [{ title: 'Good to know', id: 'good-to-know' }] : []),
+    // The last lines are no case.
+    ...(notes && !isAboutCases(article)
+      ? [{ title: 'Good to know', id: 'good-to-know' }]
+      : []),
   ]
+  return parts.length > 2 ? parts : []
 }
 
 /** The picture, the steps and everything that belongs to them. */

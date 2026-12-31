@@ -332,6 +332,7 @@ test.each([
   ['updates', /^Press Check for updates in Settings/],
   ['remove', /^In Settings\s▸ Application, turn off/],
   ['window-is-gone', /^Turn off Hide when switching apps/],
+  ['new-mac', /^Fonts, colors, Finished lines and Daily lines come along/],
   // Several of its parts name a place in Settings, and a person reads only one of them.
   ['missing-in-dashboard', /^It is still waiting on your Mac/],
 ])(
@@ -361,48 +362,62 @@ test('an article that only names System Settings does not explain the Settings o
   }
 })
 
-// Value: protects=a person on a long article, who wants another part of it; fails_when=a long article has no list of
-// its parts, or a link in it leads nowhere; no_claim=where the list stands on a screen.
-test('every article with many parts has a list that leads to each of them', async () => {
-  // Arrange
-  const long = [
-    'find-a-line',
-    'does-not-open',
-    'window-is-gone',
-    'line-is-gone',
-    'missing-in-dashboard',
-    'chrome-does-not-add',
-    'agent-does-not-connect',
-    'report-a-problem',
-    'keep-the-window',
-    'dock-and-menu-bar',
-    'theme-and-text',
-    'bring-writing-back',
-    'new-mac',
-    'chrome',
-    'ai-agents',
-    'what-it-leaves-out',
-    'remove',
-  ]
+// Value: protects=a person on a long article, who wants another part of it; fails_when=an article with three parts or
+// more has no list, the list leaves a part out, or a link in it leads to another part; no_claim=where the list stands
+// on a screen.
+test('every article with three parts or more has a list that leads to each of them', async () => {
+  // Arrange: one with a picture beside its steps has no room for a list
+  const long = {
+    'agent-does-not-connect': 'What fits',
+    'ai-agents': 'On this page',
+    'bring-writing-back': 'What fits',
+    chrome: 'On this page',
+    'chrome-does-not-add': 'What fits',
+    'does-not-open': 'What fits',
+    'dock-and-menu-bar': 'What fits',
+    'find-a-line': 'What fits',
+    'keep-the-window': 'What fits',
+    'line-is-gone': 'What fits',
+    'missing-in-dashboard': 'What fits',
+    'new-mac': 'On this page',
+    remove: 'On this page',
+    'report-a-problem': 'On this page',
+    'shortcut-does-nothing': 'On this page',
+    'skill-tree': 'On this page',
+    sound: 'On this page',
+    'theme-and-text': 'What fits',
+    'what-it-leaves-out': 'What fits',
+    'window-is-gone': 'What fits',
+  }
+  const found: Record<string, string> = {}
 
-  for (const { slug, ways = [] } of ARTICLES) {
+  for (const { slug, notes } of ARTICLES) {
     // Act: without the frame, because 45 frames take longer than a test may
     render(await visitArticle(slug))
-    const list = document.getElementById('parts')
+    const list = screen.queryByRole('navigation')
 
     // Assert
-    expect(list !== null, slug).toBe(long.includes(slug))
     if (list) {
-      const links = [...list.querySelectorAll('a')]
-      expect(links.length, slug).toBeGreaterThanOrEqual(ways.length)
-      for (const link of links)
-        expect(
-          document.getElementById(link.getAttribute('href')!.slice(1)),
-          `${slug}: ${link.textContent}`,
-        ).toHaveTextContent(link.textContent)
+      const name = list.getAttribute('aria-label')!
+      found[slug] = name
+      const parts = [...document.querySelectorAll('h2[id]')].filter(
+        ({ id }) =>
+          !['before-you-start', 'also-useful'].includes(id) &&
+          // The last lines are no case.
+          (name === 'On this page' || id !== 'good-to-know'),
+      )
+      expect(
+        within(list)
+          .getAllByRole('link')
+          .map((link) => [link.getAttribute('href'), link.textContent]),
+        slug,
+      ).toEqual(parts.map(({ id, textContent }) => [`#${id}`, textContent]))
+      if (name === 'On this page' && notes)
+        expect(parts.at(-1)).toHaveTextContent('Good to know')
     }
     cleanup()
   }
+  expect(found).toEqual(long)
 })
 
 // Value: protects=a person on a phone who opened the wrong part; fails_when=there is no way back to the list;
@@ -455,9 +470,26 @@ test('bringing writing back keeps the newest notes and ends with them', async ()
   const steps = within(way)
     .getAllByRole('listitem')
     .map((step) => step.textContent)
-  expect(steps[0]).toMatch(/Quit CoreLive/)
-  expect(steps[2]).toMatch(/Rename the folder offline to offline-newest/)
-  expect(steps[5]).toMatch(/Quit CoreLive\..*offline-newest to offline/)
+  const inOrder = [
+    /^1Quit CoreLive with ⌘command Q\. If you connected an AI agent, end its sessions first/,
+    /^2In Finder, open the Go menu/,
+    /^3Rename the folder offline to offline-newest\./,
+    /^4Put the older folder offline in its place\..*hold ⌥option and drag it there, so that your copy stays/,
+    /^5If you use an account, take your Mac off the internet now.*Open CoreLive\. You see the notes of that day\./,
+    /^6Quit CoreLive\. Rename offline to offline-older.*Then rename offline-newest to offline\.$/,
+    /^7Go online again, open CoreLive, and paste your text into a note\.$/,
+  ]
+  expect(steps).toHaveLength(inOrder.length)
+  for (const [index, text] of inOrder.entries())
+    expect(steps[index]).toMatch(text)
+  // Whoever stays with the older notes keeps the newest ones too.
+  expect(
+    screen.getByRole('region', {
+      name: 'CoreLive says “Your writing needs recovery”',
+    }),
+  ).toHaveTextContent(
+    /stay with the older notes.*rename offline-newest to offline-damaged, and keep it/,
+  )
 })
 
 test('a part of an article has a link that a person can send', async () => {

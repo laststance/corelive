@@ -25,11 +25,11 @@ function hintInSteps(steps: readonly Step[]): Step[] {
   })
 }
 
-/** Puts the hint into the only part that needs it. Its title may name the place, and has no room. */
+/** Puts the hint into the only part that needs it. A title has no room, so its text gets the hint. */
 function hintInWay(way: Way): Way {
   if (way.steps?.some(isAboutSettings))
     return { ...way, steps: hintInSteps(way.steps) }
-  return way.text === undefined ? way : { ...way, text: withHint(way.text) }
+  return { ...way, text: withHint(way.text ?? '') }
 }
 
 /**

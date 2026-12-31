@@ -371,7 +371,7 @@ export function HelpSearch({ className }: { className?: string }) {
                         <span className="type-body text-foreground">
                           <Marked text={title} words={words} />
                           {entry.place && (
-                            <span className="text-muted-foreground">
+                            <span className="text-muted-foreground group-data-[selected=true]/result:text-foreground">
                               {' · '}
                               {entry.place}
                             </span>
