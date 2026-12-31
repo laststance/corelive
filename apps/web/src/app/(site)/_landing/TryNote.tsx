@@ -14,6 +14,7 @@ import {
 import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
 import {
   getHeatmapIntensityFromCount,
+  HEATMAP_LEVEL_NUMBERS,
   HEATMAP_LEVEL_TOKENS,
 } from '@corelive/live-editor/heatmap-intensity'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
@@ -23,7 +24,6 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type InputEvent,
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
@@ -132,6 +132,40 @@ const deleteWholeMarks = (
   return {
     text: before.slice(0, from ?? caret) + before.slice(to ?? end),
     caret: from ?? caret,
+  }
+}
+
+/**
+ * Puts text that arrived right behind a finished line onto the next line, as the app does.
+ *
+ * It looks at the text after it arrived and not at the keys before: dictation, an input method and a
+ * paste write without a key, and a line break that comes first would take their place.
+ * @param before - The note before the text arrived.
+ * @param after - The note with it.
+ * @param place - Where the finished line ends.
+ * @param caret - The caret after it.
+ * @returns The note with the text on the next line, or null when something else happened there.
+ * @example goOnBelow('- [x] Run', '- [x] RunEat', 9, 12) // => { text: '- [x] Run\nEat', caret: 13 }
+ */
+const goOnBelow = (
+  before: string,
+  after: string,
+  place: number,
+  caret: number,
+): { text: string; caret: number } | null => {
+  const end = place + after.length - before.length
+  const arrived = after.slice(place, end)
+  if (
+    arrived === '' ||
+    arrived.startsWith('\n') ||
+    after !== before.slice(0, place) + arrived + before.slice(place)
+  )
+    return null
+  // The new line stands for the space that somebody types between two things.
+  const words = arrived.trim() === '' ? '' : arrived
+  return {
+    text: `${before.slice(0, place)}\n${words}${before.slice(place)}`,
+    caret: place + 1 + Math.min(words.length, Math.max(0, caret - place)),
   }
 }
 
@@ -264,16 +298,19 @@ export function TryNote() {
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const mainButtonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  /** Where the caret was last, because the button takes the focus from the field. */
   const isOnApple = useIsApple()
+  /** Where the caret was last, because the button takes the focus from the field. */
   const lastCaretRef = useRef(history.present.caret)
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
-  /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
+  const undoneAtRef = useRef(-DOUBLE_CLICK_MS)
   /** The kind of the letters that follow, while {@link leaveFinishedLine} inserts its line break. */
   const leavingKindRef = useRef<string | null>(null)
   /** A pointer chooses the place of the caret itself. */
   const isPointerRef = useRef(false)
+  /** What an input method writes behind a finished line, until it is done with the word. */
+  const composedRef = useRef<{ before: string; place: number } | null>(null)
+  /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
   const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
   const hintId = useId()
   /** The button names what the keys do now, so it follows the line with the caret. */
@@ -331,22 +368,29 @@ export function TryNote() {
     field.selectionStart === nextLineAtRef.current
 
   /**
-   * Starts a new line for whoever goes on writing behind the line that they just finished, as the app does.
-   * The browser inserts the line break itself, so the change arrives like a typed one.
-   * @param field - The note, just before new letters arrive.
-   * @param kind - The `inputType` of the letters that follow.
-   * @returns Whether a new line was started.
+   * Starts a new line for an input method that writes behind a line that was just finished.
+   * Its word would stand on the finished line until it is done. {@link goOnBelow} does this for all other text.
+   * The browser inserts the line break itself, so the word goes on behind it.
+   * @param field - The note, just before the first letter.
    */
-  const leaveFinishedLine = (
-    field: HTMLTextAreaElement,
-    kind = 'insertText',
-  ): boolean => {
-    if (!isAtNextLine(field)) return false
-    // The line break belongs to the letters behind it, so one Undo takes both. Browsers name it differently.
-    leavingKindRef.current = kind
+  const leaveFinishedLine = (field: HTMLTextAreaElement): void => {
+    if (!isAtNextLine(field)) return
+    // The line break belongs to the word behind it, so one Undo takes both. Browsers name it differently.
+    leavingKindRef.current = 'insertCompositionText'
     document.execCommand('insertText', false, '\n')
     leavingKindRef.current = null
-    return true
+  }
+
+  /**
+   * Refuses a change that does not fit, and says so.
+   * @param field - The note, which shows the change already.
+   * @param added - How many letters it has more.
+   */
+  const refuse = (field: HTMLTextAreaElement, added: number): void => {
+    // React would put the old text back later, and the caret behind it.
+    field.value = note.text
+    field.setSelectionRange(lastCaretRef.current, lastCaretRef.current)
+    setRefused(added === 1 ? 'letter' : 'text')
   }
 
   /** Opens an empty line at the end and puts the caret there. */
@@ -404,7 +448,13 @@ export function TryNote() {
 
   return (
     <div>
-      <p className="type-small mb-2 text-muted-foreground">
+      {/* Without scripts there is nothing to try. It keeps its place. */}
+      <p
+        className={cn(
+          'type-body mb-2 text-muted-foreground',
+          !isScripted && 'invisible',
+        )}
+      >
         <span className="font-medium text-foreground">Try it.</span>{' '}
         <span className="pointer-coarse:hidden">
           Press {isOnApple ? '⌘' : 'Ctrl'} Enter, or write a line of your own.
@@ -435,40 +485,36 @@ export function TryNote() {
                   spellCheck={false}
                   value={note.text}
                   onChange={(event) => {
-                    const wasAtNextLine =
-                      lastCaretRef.current === nextLineAtRef.current
+                    const place = nextLineAtRef.current
                     nextLineAtRef.current = null
                     const field = event.currentTarget
                     const text = field.value
-                    const added = text.length - note.text.length
-                    // A cut text would lose letters without a word, so the whole change is refused.
-                    // A text that gets shorter is always fine: finishing a line can go over the limit.
-                    // An input method writes behind a finished line when there was no room for a new one.
-                    const isStuck =
-                      wasAtNextLine &&
-                      added > 0 &&
-                      note.text.length + 1 >= DEMO_NOTE_MAX_LENGTH
-                    if (
-                      (text.length > DEMO_NOTE_MAX_LENGTH && added > 0) ||
-                      isStuck
-                    ) {
-                      // React would put the old text back later, and the caret behind it.
-                      field.value = note.text
-                      field.setSelectionRange(
-                        lastCaretRef.current,
-                        lastCaretRef.current,
-                      )
-                      setRefused(added === 1 ? 'letter' : 'text')
-                      return
-                    }
                     const caret = field.selectionStart
+                    const added = text.length - note.text.length
                     const at = Date.now()
                     const { nativeEvent } = event
-                    const inputType =
-                      nativeEvent instanceof window.InputEvent
-                        ? nativeEvent.inputType
-                        : ''
+                    const isInput = nativeEvent instanceof window.InputEvent
+                    const inputType = isInput ? nativeEvent.inputType : ''
                     const kind = leavingKindRef.current ?? inputType
+                    // Nobody may change the text under an input method, so its word moves when it is done.
+                    if (place !== null && isInput && nativeEvent.isComposing)
+                      composedRef.current = { before: note.text, place }
+                    else if (place !== null) {
+                      const below = goOnBelow(note.text, text, place, caret)
+                      if (below) {
+                        if (below.text.length > DEMO_NOTE_MAX_LENGTH)
+                          return refuse(field, added)
+                        const next = {
+                          note: followText(note, below.text, below.caret, at),
+                          caret: below.caret,
+                        }
+                        return show(change(history, next, place, { kind, at }))
+                      }
+                    }
+                    // A cut text would lose letters without a word, so the whole change is refused.
+                    // A text that gets shorter is always fine: finishing a line can go over the limit.
+                    if (text.length > DEMO_NOTE_MAX_LENGTH && added > 0)
+                      return refuse(field, added)
                     // A letter in place of the mark can look like a deletion, when it is one of the mark's own.
                     const opened = kind.startsWith('insert')
                       ? null
@@ -498,25 +544,30 @@ export function TryNote() {
                       setRefused((now) => (now === 'finished' ? null : now))
                     moveCaret(selectionStart)
                   }}
-                  onBeforeInput={(event: InputEvent<HTMLTextAreaElement>) => {
-                    const { data } = event
-                    if (isEditorComposing(event) || !data) return
-                    // Without room for the line break and the letters, an empty row would stay behind.
-                    // A space needs no room, because the line break takes its place.
-                    if (
-                      isAtNextLine(event.currentTarget) &&
-                      note.text.length + 1 + data.trim().length >
-                        DEMO_NOTE_MAX_LENGTH
-                    ) {
-                      event.preventDefault()
+                  onCompositionEnd={(event) => {
+                    const composed = composedRef.current
+                    composedRef.current = null
+                    if (!composed) return
+                    const field = event.currentTarget
+                    const below = goOnBelow(
+                      composed.before,
+                      field.value,
+                      composed.place,
+                      field.selectionStart,
+                    )
+                    if (!below) return
+                    const at = Date.now()
+                    if (below.text.length > DEMO_NOTE_MAX_LENGTH) {
+                      show(undo(history))
                       setRefused('letter')
                       return
                     }
-                    const isLeft =
-                      !data.startsWith('\n') &&
-                      leaveFinishedLine(event.currentTarget)
-                    // The new line stands for the space that somebody types between two things.
-                    if (isLeft && data.trim() === '') event.preventDefault()
+                    const next = {
+                      note: followText(note, below.text, below.caret, at),
+                      caret: below.caret,
+                    }
+                    const input = { kind: 'insertCompositionText', at }
+                    show(change(history, next, history.present.caret, input))
                   }}
                   onClick={(event) => {
                     const field = event.currentTarget
@@ -536,15 +587,6 @@ export function TryNote() {
                       field.value.slice(caret).trim() === ''
                         ? nextLineAt(field.value, caret)
                         : null
-                  }}
-                  onPaste={(event) => {
-                    const pasted = event.clipboardData.getData('text/plain')
-                    // A text that is refused must not leave an empty line behind.
-                    const isFitting =
-                      note.text.length + 1 + pasted.length <=
-                      DEMO_NOTE_MAX_LENGTH
-                    if (pasted !== '' && isFitting)
-                      leaveFinishedLine(event.currentTarget)
                   }}
                   onPointerDown={() => {
                     isPointerRef.current = true
@@ -575,10 +617,7 @@ export function TryNote() {
                       !event.nativeEvent.isComposing &&
                       note.text.length + 1 < DEMO_NOTE_MAX_LENGTH
                     )
-                      leaveFinishedLine(
-                        event.currentTarget,
-                        'insertCompositionText',
-                      )
+                      leaveFinishedLine(event.currentTarget)
                     // The browser reports a moved caret later than the next key.
                     lastCaretRef.current = event.currentTarget.selectionStart
                     runKeys(event.nativeEvent)
@@ -607,6 +646,9 @@ export function TryNote() {
               variant="outline"
               className={cn('max-sm:px-3', !isScripted && 'invisible')}
               onClick={() => {
+                // After Undo it gets longer, so the second click of a double click on Undo lands here.
+                if (performance.now() - undoneAtRef.current < DOUBLE_CLICK_MS)
+                  return
                 if (!canFinish) return writeAnother()
                 finishedAtRef.current = performance.now()
                 finish()
@@ -631,6 +673,7 @@ export function TryNote() {
                 variant="ghost"
                 className="max-sm:gap-1.5 max-sm:px-2"
                 onClick={() => {
+                  undoneAtRef.current = performance.now()
                   show(undo(history))
                   // The button goes away with the last step, and the focus must not get lost with it.
                   if (history.past.length === 1) mainButtonRef.current?.focus()
@@ -675,8 +718,8 @@ export function TryNote() {
                   <span className="pointer-coarse:hidden">
                     Enter is the return key of a Mac.{' '}
                   </span>
-                  This note is only for trying: a reload brings the example
-                  back.
+                  A reload brings the example back. CoreLive keeps what you
+                  write.
                 </>
               )}
             </p>
@@ -696,20 +739,21 @@ export function TryNote() {
             <span className="md:hidden">
               The last months of a made-up year.
             </span>
-            <span className="max-md:hidden">A made-up year.</span> The last
-            square is today. CoreLive shows you your own year.
+            <span className="max-md:hidden">A made-up year.</span> One square is
+            one day, and the last one is today.
           </span>
-          <span className="flex items-center gap-1.5">
-            Fewer
-            {HEATMAP_LEVEL_TOKENS.map((color) => (
-              <span
-                key={color}
-                aria-hidden="true"
-                className="size-3 rounded-[2px] [forced-color-adjust:none]"
-                style={{ backgroundColor: color }}
-              />
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            Finished lines:
+            {HEATMAP_LEVEL_TOKENS.map((color, level) => (
+              <span key={color} className="flex items-center gap-1.5">
+                <span
+                  aria-hidden="true"
+                  className="size-3 rounded-[2px] [forced-color-adjust:none]"
+                  style={{ backgroundColor: color }}
+                />
+                {HEATMAP_LEVEL_NUMBERS[level]}
+              </span>
             ))}
-            More finished lines
           </span>
         </figcaption>
       </figure>

@@ -128,7 +128,7 @@ try {
     const year = await startLiveEditor('year')
     process.once('exit', year.stop)
     const yearContext = await browser.newContext({
-      viewport: { width: 480, height: 590 },
+      viewport: { width: 480, height: 530 },
       deviceScaleFactor: 2,
       colorScheme,
       timezoneId: afternoon,

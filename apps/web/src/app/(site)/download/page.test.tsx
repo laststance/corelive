@@ -42,7 +42,7 @@ test('a visitor reads the version, the size and the Mac it needs before the down
   // Assert
   // One button stands at the top and one behind the answers. Each says it for a Mac and, below the address, for a phone.
   const needs = screen.getAllByText(
-    /Needs an M1 chip or later and macOS 13 or later, not an Intel Mac\./,
+    /Needs Apple silicon \(M1 or later\) and macOS 13 or later, not an Intel Mac\./,
   )
   expect(needs).toHaveLength(4)
   expect(needs[0]).toBeVisible()
@@ -106,7 +106,7 @@ test('without an answer of GitHub the page says so, and shows no invented versio
   ).toBeVisible()
   expect(screen.queryByText(/^Version \d|arm64\.dmg/)).toBeNull()
   // Both buttons still say which Mac they are for, on a Mac and on a phone.
-  const needs = screen.getAllByText(/Needs an M1 chip or later/)
+  const needs = screen.getAllByText(/Needs Apple silicon \(M1 or later\)/)
   expect(needs).toHaveLength(4)
   expect(needs[0]).toBeVisible()
 })

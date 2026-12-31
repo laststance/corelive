@@ -7,6 +7,7 @@ import { useId, useState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useMounted } from '@/hooks/use-mounted'
+import { cn } from '@/lib/utils'
 
 import { describeDownload } from '../download/formatRelease'
 import type { MacRelease } from '../download/latestMacRelease'
@@ -64,14 +65,24 @@ function canShare(): boolean {
   return typeof navigator.share === 'function'
 }
 
+/** The answer on the download page. A plain link opens it, because only that marks the question there. */
+const WHICH_MAC_ADDRESS = '/download#which-mac'
+
 /** Says which Mac CoreLive needs, below the button and below the address for the Mac. */
 function NeededMac() {
   return (
     <p>
-      Needs an M1 chip or later and macOS 13 or later, not an Intel Mac.{' '}
-      <Link href="/download#which-mac" className={STANDALONE_LINK_CLASS}>
+      Needs Apple silicon (M1 or later) and macOS 13 or later, not an Intel Mac.{' '}
+      <a
+        href={WHICH_MAC_ADDRESS}
+        // On its own line it can be as high as a finger needs, without pulling the text apart.
+        className={cn(
+          STANDALONE_LINK_CLASS,
+          'pointer-coarse:flex pointer-coarse:w-fit',
+        )}
+      >
         Which Mac do I need?
-      </Link>
+      </a>
     </p>
   )
 }

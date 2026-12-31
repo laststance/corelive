@@ -17,7 +17,7 @@ import { CORELIVE_SENTENCE } from '../sentence'
 import { formatReleaseDay } from './formatRelease'
 import { InstallSteps } from './InstallSteps'
 import { getReleaseForPage, type MacRelease } from './latestMacRelease'
-import { ALL_RELEASES_URL } from './releasesUrl'
+import { ALL_RELEASES_URL, REPOSITORY_URL } from './releasesUrl'
 
 export const metadata: Metadata = {
   title: 'Download for Mac',
@@ -52,9 +52,18 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
             'A Mac with Apple silicon and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not. The same window shows the version of macOS.',
         },
         {
-          question: 'Who has checked it?',
-          answer:
-            'The app is signed with an Apple Developer ID, and Apple has checked it for harmful software. That check is called notarization.',
+          question: 'Who makes it, and who has checked it?',
+          answer: (
+            <>
+              Laststance.io makes it, and{' '}
+              <a href={REPOSITORY_URL} className={TEXT_LINK_CLASS}>
+                the source code
+              </a>{' '}
+              is public. The app is signed with an Apple Developer ID, and Apple
+              has checked it for harmful software. That check is called
+              notarization.
+            </>
+          ),
         },
         {
           question: 'What if it does not open?',
@@ -82,7 +91,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
         {
           question: 'Where is my writing?',
           answer:
-            'On your Mac. You can write without an account and without a connection. If you connect CoreLive Dashboard, your finished lines go to your account with their times, also the earlier ones, and so do the names and colors of your categories. The text of your notes and files stays on the Mac.',
+            'On your Mac. You can write without an account and without a connection. If you connect CoreLive Dashboard, the page in your browser that shows your year, your finished lines go to your account with their times, also the earlier ones, and so do the names and colors of your categories. The text of your notes and files stays on the Mac.',
         },
         {
           question: 'What stays when I remove the app?',
@@ -128,15 +137,18 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
     {
       title: 'Terminal',
       isWide: true,
+      isForMacOnly: true,
       answers: [
         {
           question: 'Can I install it with Terminal?',
           answer: (
             <>
-              Yes. This command downloads the newest version, copies it to
-              Applications, and opens it. When CoreLive is there already, it
-              changes nothing. Open CoreLive then: it looks for a new version by
-              itself, and asks before it downloads one.
+              <p className="max-w-[56ch]">
+                Yes. This command downloads the newest version, copies it to
+                Applications, and opens it. When CoreLive is there already, it
+                changes nothing. Open CoreLive then: it looks for a new version
+                by itself, and asks before it downloads one.
+              </p>
               <CodeLine label="Copy the command">{INSTALL_COMMAND}</CodeLine>
             </>
           ),
@@ -151,12 +163,18 @@ export default async function DownloadPage() {
   const release = await getReleaseForPage()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-12 pt-16 md:pb-16 md:pt-24')}>
-      <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_480px]">
         <div>
           <h1 className="type-hero text-balance">CoreLive for Mac</h1>
           <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
             {CORELIVE_SENTENCE} It is free.{' '}
-            <Link href="/#done-notepad" className={STANDALONE_LINK_CLASS}>
+            <Link
+              href="/#done-notepad"
+              className={cn(
+                STANDALONE_LINK_CLASS,
+                'pointer-coarse:flex pointer-coarse:w-fit',
+              )}
+            >
               What is a done notepad?
             </Link>
           </p>
@@ -168,8 +186,8 @@ export default async function DownloadPage() {
           <AppPicture
             light={yearLight}
             dark={yearDark}
-            width={400}
-            height={492}
+            width={480}
+            height={530}
             alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
           />
           <figcaption className="type-small mt-3 text-muted-foreground">

@@ -21,7 +21,7 @@ const CHANGES = [
   {
     iso: '2027-01-01',
     day: 'January 1, 2027',
-    what: 'The first version of this page.',
+    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores.',
   },
 ] as const
 
@@ -32,7 +32,7 @@ const HISTORY_URL = `${REPOSITORY_URL}/commits/main/apps/web/src/app/(site)/priv
 const COMPANIES = [
   {
     name: 'Clerk',
-    does: 'does the sign-in, so it has your email address, your name, and your sign-ins.',
+    does: 'does the sign-in, so it has your email address, your name, and your sign-ins. It uses Cloudflare to keep robots away.',
   },
   {
     name: 'Google',
@@ -48,7 +48,7 @@ const COMPANIES = [
   },
   {
     name: 'GitHub',
-    does: 'gives you the app and its updates, and shows what you write in a problem report to everyone.',
+    does: 'gives you the app and its updates, and sees the address of your connection then. It shows what you write in a problem report to everyone.',
   },
 ] as const
 
@@ -63,9 +63,11 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         question: 'What stays on the Mac?',
         answer: (
           <>
-            Everything, as long as you do not sign in: your notes, finished
-            lines, categories, and settings. They are in the folder below. A
-            file that you open or save stays where you put it.
+            Your notes, your files and your settings, always. Your finished
+            lines and categories stay too, and when you connect an account, a
+            copy of them goes there. All of it is in the folder below, but a
+            file that you open or save stays where you put it. To see the
+            folder, choose Go ▸ Go to Folder… in Finder, and paste it.
             <CodeLine label="Copy the folder">
               ~/Library/Application Support/CoreLive
             </CodeLine>
@@ -75,12 +77,12 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What does the app send without an account?',
         answer:
-          'One question to GitHub, shortly after the start and every four hours: is there a new version? The question carries a random number of the updater, which stays the same. CoreLive does not use it, and it does not say who you are. The app has no analytics and sends no crash reports.',
+          'One question to GitHub, shortly after the start and every four hours: is there a new version? The question carries a random number, always the same one. CoreLive does not use it, and it does not say who you are. GitHub also sees the address of your connection. The app has no analytics and sends no crash reports.',
       },
       {
         question: 'What does the Chrome extension take?',
         answer:
-          'Nothing, until you press its button. Then it reads the title and the address of the page that you look at, and Add to finished makes a finished line of both. A name and a password in front of the address, the part behind #, and a few codes that only say where you came from are left out. The rest stays as the site wrote it. Like every finished line, it goes to your account when you connect one.',
+          'Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. From an address of more than 200 characters it also leaves out what stands behind “?”. Like every finished line, it goes to your account when you connect one.',
       },
       {
         question: 'What about AI agents?',
@@ -101,7 +103,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What else is in my account?',
         answer:
-          'Your email address and the name that you signed up with, your skills, and the theme that you chose.',
+          'Your email address and the name that you signed up with, the names of your skills in the Skill Tree, and the theme that you chose.',
       },
       {
         question: 'What never goes to my account?',
@@ -127,7 +129,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What is stored when I sign in?',
         answer:
-          'Cookies that keep you signed in, one with your time zone, and one that remembers the sidebar. The browser also keeps a copy of your finished lines and categories, so that CoreLive Dashboard opens faster. The copy goes away when you sign out.',
+          'Cookies that keep you signed in, one with your time zone, and one that remembers the sidebar. The sign-in page sets some already before you sign in: they belong to Clerk and to Cloudflare, which keeps robots away from it. The browser also keeps a copy of your finished lines and categories, so that CoreLive Dashboard opens faster. The copy goes away when you sign out.',
       },
     ],
   },
@@ -172,15 +174,26 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         question: 'How do I delete my account?',
         answer: (
           <>
-            To keep a copy of your finished lines, press Download as text first,{' '}
+            In{' '}
             <Link href="/settings" className={TEXT_LINK_CLASS}>
-              in the settings of CoreLive Dashboard
+              the settings of CoreLive Dashboard
             </Link>
-            . Then press Delete account there. Nobody can undo that. The notes
-            and finished lines on your Macs stay. Some older lines say “The text
-            of this line is on CoreLive Dashboard”. Their words are only in the
-            account, and then they are gone.{' '}
-            <Link href="/help/delete-account" className={TEXT_LINK_CLASS}>
+            :
+            <ol className="mt-1.5 list-decimal space-y-1.5 pl-5">
+              <li>
+                Press Download as text, to keep a copy of your finished lines.
+              </li>
+              <li>
+                Press Delete account. Nobody can undo that. If the last step
+                does not work, the page says so, and you press it again.
+              </li>
+            </ol>
+            <p className="mt-1.5">
+              The notes and finished lines on your Macs stay. Some older lines
+              say “The text of this line is on CoreLive Dashboard”. Their words
+              are only in the account, and then they are gone.
+            </p>
+            <Link href="/help/delete-account" className={STANDALONE_LINK_CLASS}>
               Every step
             </Link>
           </>
@@ -188,8 +201,22 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       },
       {
         question: 'What stays after I delete my account?',
-        answer:
-          'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. A Mac that was connected asks with that number whether the account was deleted. Your browser keeps it too, so that it does not show your lines again. Your sign-in at Clerk goes last. If that does not work, the page says so, and you press Delete account again. Neon’s earlier states of the database hold the account for 30 days at most.',
+        answer: (
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li>
+              The random number of the account and the time of the deletion, so
+              that an old sign-in cannot bring it back. A Mac that was connected
+              asks with that number whether the account was deleted.
+            </li>
+            <li>
+              The same number in your browser, so that it does not show your
+              lines again.
+            </li>
+            <li>
+              Earlier states of the database at Neon, for 30 days at most.
+            </li>
+          </ul>
+        ),
       },
       {
         question: 'How do I get a copy of my data?',
@@ -237,7 +264,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
                 </li>
               ))}
             </ul>
-            <a href={HISTORY_URL} className={TEXT_LINK_CLASS}>
+            <a href={HISTORY_URL} className={STANDALONE_LINK_CLASS}>
               Every word that changed, on GitHub
             </a>
           </>
@@ -273,11 +300,12 @@ export default function PrivacyPage() {
       <h1 className="type-h1 text-balance">Privacy</h1>
       <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
         Your notes stay on your Mac. Your finished lines go to an account only
-        when you connect one.
+        when you connect one, and then the people who run CoreLive can read
+        them.
       </p>
       <p className="type-small mt-4 text-muted-foreground">
         Last changed on <time dateTime={CHANGES[0].iso}>{CHANGES[0].day}</time>.{' '}
-        <a href="#changes" className={TEXT_LINK_CLASS}>
+        <a href="#changes" className={STANDALONE_LINK_CLASS}>
           What changed
         </a>
       </p>
@@ -299,7 +327,7 @@ export default function PrivacyPage() {
         </ul>
       </nav>
       <AnswerGroups groups={ANSWER_GROUPS} heading="h2" />
-      <p className="type-body mt-6 lg:hidden">
+      <p className="type-body mt-6">
         <a href="#top" className={STANDALONE_LINK_CLASS}>
           Back to the top
         </a>
