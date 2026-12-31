@@ -12,6 +12,7 @@
  * - `[[⌘ Enter]]` keys.
  * - `` `text` `` something to type or a path.
  * - `[text](/help/undo)` a link. The script checks that the page exists.
+ * - a line break: what follows is a quiet line below the text. `settingsHint.ts` adds it.
  */
 
 /** Something to paste, with a button that copies it. */
@@ -30,6 +31,8 @@ export type Step = string | { text: string; copy: readonly Copyable[] }
 export interface Way {
   /** When this one fits, with marks. */
   title: string
+  /** What it has in common with the parts next to it, for the list of all parts. */
+  group?: string
   text?: string
   steps?: readonly Step[]
   /** Words on the screen with what they mean. */
@@ -93,7 +96,9 @@ export type PictureName =
   | 'notes'
   | 'notes-form'
   | 'recovery'
+  | 'recovery-copies'
   | 'settings-account'
+  | 'settings-agent-states'
   | 'settings-agents'
   | 'settings-appearance'
   | 'settings-application'

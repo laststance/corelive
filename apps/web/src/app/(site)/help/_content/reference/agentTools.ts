@@ -32,7 +32,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'edit_draft',
         title: 'Change a note',
-        text: 'Saves a new version of a note. When you typed something meanwhile, the agent has to read the note again first.',
+        text: 'Saves a new version of a note. If you typed something meanwhile, the agent has to read the note again first.',
         careful: 'CoreLive keeps no copy of the old text.',
         ask: 'Sort the lines in my note by topic.',
       },
@@ -220,7 +220,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'read_skill_tree',
         title: 'Read the Skill Tree',
-        text: 'Reads your skills and what is in them. When you have no tree yet, it makes one from your categories.',
+        text: 'Reads your skills and what is in them. If you have no tree yet, it makes one from your categories.',
         ask: 'Which skills are in my Skill Tree?',
       },
       {

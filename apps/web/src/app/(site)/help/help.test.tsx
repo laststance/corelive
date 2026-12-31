@@ -101,7 +101,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(50)
+  expect(pages).toHaveLength(52)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -140,7 +140,7 @@ test('an article gives the answer in one sentence, then the steps, and then the 
   )
   const article = screen.getByRole('article')
   expect(within(article).getAllByRole('listitem')[0]).toHaveTextContent(
-    'Press Details at the top of the window.',
+    'Click Details at the top of the window.',
   )
   // One picture for light and one for dark; the style sheet shows one of them.
   expect(
@@ -323,6 +323,227 @@ test('an article that names a place in Settings says how to open Settings', asyn
 
   // Assert
   expect(screen.queryByText(/^To open Settings, press/)).toBeNull()
+})
+
+// Value: protects=a person who reads "Settings ▸ Updates" and does not know how Settings opens; fails_when=the way
+// to Settings stands far below the text that names it, or on an article that needs none; no_claim=whether the key
+// itself is right, which `pnpm check:help` looks up on the page of all keys.
+test.each([
+  ['delete-account', /^To use CoreLive Dashboard again, click Sign in/],
+  ['remove', /^In Settings\s▸ Application, turn off/],
+  ['window-is-gone', /^Turn off Hide when switching apps/],
+  ['new-mac', /^Fonts, colors, Finished lines and Daily lines come along/],
+  // Several of its parts name a place in Settings, and a person reads only one of them.
+  ['missing-in-dashboard', /^It is still waiting on your Mac/],
+])(
+  '%s says how Settings opens right below the first text that needs it',
+  async (slug, text) => {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(
+      screen.getByText(/^To open Settings, press/).parentElement,
+    ).toHaveTextContent(text)
+  },
+)
+
+// Value: protects=a person who fixes something in macOS; fails_when=the help sends them to the Settings of CoreLive
+// because the text names System Settings; no_claim=nothing about the text itself.
+test('an article that only names System Settings does not explain the Settings of CoreLive', async () => {
+  for (const slug of ['does-not-open', 'not-saved']) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(screen.getAllByText(/^System Settings/)[0]).toBeVisible()
+    expect(screen.queryByText(/^To open Settings, press/)).toBeNull()
+    cleanup()
+  }
+})
+
+// Value: protects=a person on a long article, who wants another part of it; fails_when=a long article
+// has no list, the list leaves a part out, or a link in it leads to another part; no_claim=where the list stands
+// on a screen.
+test('every long article has a list that leads to each of them', async () => {
+  // Arrange: one with a picture beside its steps has no room for a list
+  const long = {
+    'agent-does-not-connect': 'What fits',
+    'ai-agents': 'On this page',
+    'bring-writing-back': 'What fits',
+    'copy-of-my-writing': 'What fits',
+    chrome: 'On this page',
+    'chrome-does-not-add': 'What fits',
+    'does-not-open': 'What fits',
+    'find-a-line': 'What fits',
+    'keep-the-window': 'What fits',
+    'line-is-gone': 'What fits',
+    'missing-in-dashboard': 'What fits',
+    'new-mac': 'On this page',
+    'older-notes': 'On this page',
+    remove: 'On this page',
+    'report-a-problem': 'On this page',
+    'skill-tree': 'On this page',
+    'what-it-leaves-out': 'What fits',
+    'window-is-gone': 'What fits',
+  }
+  const found: Record<string, string> = {}
+
+  for (const { slug, notes } of ARTICLES) {
+    // Act: without the frame, because 46 frames take longer than a test may
+    render(await visitArticle(slug))
+    const list = screen.queryByRole('navigation')
+
+    // Assert
+    if (list) {
+      const name = list.getAttribute('aria-label')!
+      found[slug] = name
+      const parts = [...document.querySelectorAll('h2[id]')].filter(
+        ({ id }) =>
+          !['before-you-start', 'also-useful'].includes(id) &&
+          // The last lines are no case.
+          (name === 'On this page' || id !== 'good-to-know'),
+      )
+      expect(
+        within(list)
+          .getAllByRole('link')
+          .map((link) => [link.getAttribute('href'), link.textContent]),
+        slug,
+      ).toEqual(parts.map(({ id, textContent }) => [`#${id}`, textContent]))
+      if (name === 'On this page' && notes)
+        expect(parts.at(-1)).toHaveTextContent('Good to know')
+    }
+    cleanup()
+  }
+  expect(found).toEqual(long)
+})
+
+// Value: protects=a person at the end of a page, who looks for the next one; fails_when="Also useful" repeats a link
+// that the text has already; no_claim=Previous and Next, which can name one of them too.
+test('"Also useful" has no page that the article leads to already', async () => {
+  // Act: its text leads to two of its three related pages
+  show('/help/ai-agents', await visitArticle('ai-agents'))
+
+  // Assert
+  expect(
+    within(screen.getByRole('region', { name: 'Also useful' }))
+      .getAllByRole('link')
+      .map((link) => link.getAttribute('href')),
+  ).toEqual(['/help/where-is-my-writing'])
+})
+
+// Value: protects=a person on a phone in the middle of a long article; fails_when=nothing says which part this is, or
+// the way to the other parts is gone once the list has scrolled away; no_claim=how a real browser scrolls, which the
+// check in a browser covers.
+test('once the list of parts has scrolled away, a bar names the part and leads to the others', async () => {
+  // Arrange
+  /** Tells the page that the list is above the window. The links of Next.js watch other elements. */
+  let scrollListAway = (): void => undefined
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      private readonly report: IntersectionObserverCallback
+      constructor(report: IntersectionObserverCallback) {
+        this.report = report
+      }
+      observe(element: Element): void {
+        if (element.id !== 'parts') return
+        const entry = {
+          isIntersecting: false,
+          boundingClientRect: new DOMRect(0, -400, 300, 200),
+        }
+        scrollListAway = (): void =>
+          this.report(
+            [entry as unknown as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          )
+      }
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  const user = userEvent.setup()
+  render(await visitArticle('chrome-does-not-add'))
+  expect(screen.getAllByRole('navigation')).toHaveLength(1)
+
+  // Act
+  act(() => scrollListAway())
+  // Without a layout every title is at the top of the window, so the last part is the current one.
+  const name = screen.getByText(
+    '“CoreLive could not list your categories. Try again.” or “CoreLive could not add this page.”',
+    { selector: 'summary span' },
+  )
+  await user.click(name)
+
+  // Assert
+  expect(name).toBeVisible()
+  expect(
+    within(
+      screen.getByRole('navigation', { name: 'On this page' }),
+    ).getAllByRole('link'),
+  ).toHaveLength(6)
+})
+
+// Value: protects=a person without a GitHub account; fails_when=the article sends them only to a page where they
+// cannot write, or names an address that nobody reads; no_claim=what the owner decides about an address.
+test('the article about reports says what works without a GitHub account', async () => {
+  // Act
+  show('/help/report-a-problem', await visitArticle('report-a-problem'))
+
+  // Assert
+  expect(
+    screen.getByText(/CoreLive has no email address for help and no form yet/),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('link', { name: 'bring your writing back from a copy' }),
+  ).toHaveAttribute('href', '/help/bring-writing-back')
+  const report = new URL(
+    screen
+      .getByRole('link', { name: 'start a new report' })
+      .getAttribute('href')!,
+  )
+  expect(report.searchParams.get('body')).toMatch(
+    /What I did[^]+What happened[^]+What I expected[^]+Version of CoreLive/,
+  )
+})
+
+// Value: protects=somebody's newest notes while an older copy is open; fails_when=the steps delete or replace the
+// newest folder, or never bring it back; no_claim=that Finder or Time Machine work as described.
+test('looking at older notes keeps the newest ones, and leads back to them at any time', async () => {
+  // Act
+  show('/help/older-notes', await visitArticle('older-notes'))
+
+  // Assert
+  const stepsIn = (name: string): (string | null)[] =>
+    within(screen.getByRole('region', { name }))
+      .getAllByRole('listitem')
+      .map((step) => step.textContent)
+  const there = stepsIn('Look at the older notes')
+  expect(there).toHaveLength(6)
+  expect(there[0]).toBe('1Quit CoreLive with ⌘command Q.')
+  expect(there[2]).toBe(
+    '3Rename the folder offline to newest notes. It holds all that you have now. If a folder newest notes is there already, you did not finish the last time, so go back to your newest notes first.',
+  )
+  expect(there[3]).toMatch(
+    /hold ⌥option and drag it into this window instead\.$/,
+  )
+  expect(there[4]).toMatch(
+    /^5If you use an account, take your Mac off the internet/,
+  )
+  expect(there[5]).toMatch(/^6Open CoreLive\./)
+  const back = stepsIn('Go back to your newest notes')
+  expect(back).toHaveLength(5)
+  expect(back[1]).toMatch(
+    /If no folder newest notes is there, your newest notes are in place already, and you are done\./,
+  )
+  expect(back.slice(2)).toEqual([
+    '3Rename offline to older notes, or to another name if there is one already. If there is no offline, go on with the next step.',
+    '4Rename newest notes to offline.',
+    '5Go online again, open CoreLive, and paste your text into a note.',
+  ])
 })
 
 test('a part of an article has a link that a person can send', async () => {
@@ -559,7 +780,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(44)
+  expect(listArticles()).toHaveLength(46)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -579,8 +800,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 44 questions, 6 lists, 222 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(454)
+  // 46 questions, 6 lists, 275 names of screens and menus, 102 tools and 27 keys.
+  expect(entries).toHaveLength(456)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -730,6 +951,27 @@ test('a reference page opens in a browser without checkVisibility', async () => 
 
   // Assert
   expect(screen.getByRole('heading', { level: 1, name: 'Menus' })).toBeVisible()
+})
+
+// Value: protects=a person who filters in the middle of a long page; fails_when=the results stay above the window, so
+// the page looks as if it had none; no_claim=how far a real browser scrolls, which the check in a browser covers.
+test('a word in the filter brings the first results into view', async () => {
+  // Arrange: the person is far below the count of the results
+  const user = userEvent.setup()
+  show('/help/reference/menus', await visitReference('menus'))
+  const count = screen.getByRole('status')
+  const scroll = vi.fn()
+  count.scrollIntoView = scroll
+  vi.spyOn(count, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, -900, 300, 20),
+  )
+
+  // Act
+  await user.type(screen.getByRole('searchbox', { name: /^Filter/ }), 'z')
+
+  // Assert
+  expect(count).toHaveTextContent(/results?$/)
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start' })
 })
 
 test('a link to a row that the filter hides shows all rows again', async () => {

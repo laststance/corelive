@@ -18,6 +18,9 @@ const WORDS: Readonly<Record<string, string>> = {
   Space: 'space',
 }
 
+/** Signs that look like the end of a sentence when they stand alone in a box. */
+const SMALL_SIGNS: Readonly<Record<string, string>> = { ',': 'comma' }
+
 /**
  * Keys that are pressed together, each as the keyboard shows it.
  *
@@ -29,7 +32,14 @@ export function Keys({ children }: { children: string }) {
   const [, signs = '', rest = ''] = /^([⌘⌥⇧⌃]*)\s*(.*)$/u.exec(children) ?? []
   const caps = [
     ...[...signs].map((sign) => ({ sign, word: PRINTED[sign] })),
-    ...(rest ? [{ sign: undefined, word: WORDS[rest] ?? rest }] : []),
+    ...(rest
+      ? [
+          {
+            sign: SMALL_SIGNS[rest] ? rest : undefined,
+            word: SMALL_SIGNS[rest] ?? WORDS[rest] ?? rest,
+          },
+        ]
+      : []),
   ]
   return (
     <span className="whitespace-nowrap">

@@ -54,6 +54,10 @@ export default async function HelpPage() {
       <p className="type-lead mt-3 max-w-[36rem] text-pretty text-muted-foreground">
         {CORELIVE_SENTENCE}
       </p>
+      <p className="mt-2 max-w-[36rem] text-pretty text-muted-foreground">
+        A done notepad is a place to write freely. A line that you finish stays
+        there, and it is kept with its day.
+      </p>
       {/* It stays in view on a phone, as on every other page of the help. */}
       <div className="mt-6 max-w-xl bg-background max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:max-w-none max-lg:px-4 max-lg:py-2">
         <HelpSearch className="h-12 text-base" />
@@ -101,7 +105,7 @@ export default async function HelpPage() {
             ))}
           </ol>
           <p className="mt-6 max-w-[45ch] text-pretty pl-9 text-muted-foreground">
-            You need no account.{' '}
+            It runs on a Mac with Apple silicon, and you need no account.{' '}
             <Link href="/help/first-line" className={TEXT_LINK_CLASS}>
               More about the first line
             </Link>

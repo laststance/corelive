@@ -28,9 +28,21 @@ function NavigationLinks({
   pathname: string
 }) {
   return groups.map(({ title, links }) => (
-    <div key={title} data-topic className="space-y-1">
-      <h2 className="text-balance px-3 text-sm font-semibold">{title}</h2>
-      <ul>
+    // Only the topic of the open page shows its pages, so the list is as long as a person needs it.
+    <details
+      key={title}
+      data-topic
+      open={links.some(({ href }) => href === pathname)}
+      className="group/topic"
+    >
+      <summary className="pointer-coarse:min-h-11 flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 py-1 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <h2 className="text-balance">{title}</h2>
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground group-open/topic:rotate-180"
+        />
+      </summary>
+      <ul className="mt-1">
         {links.map(({ href, label }) => {
           const isCurrent = pathname === href
           return (
@@ -49,7 +61,7 @@ function NavigationLinks({
           )
         })}
       </ul>
-    </div>
+    </details>
   ))
 }
 
@@ -73,6 +85,9 @@ export function HelpNavigation({
     const { current: shownList } = list
     const current = shownList?.querySelector('[aria-current]')
     if (!shownList || !current) return
+    // Somebody may have closed the topic by hand, and the open page has to stay in sight.
+    const topic = current.closest('details')
+    if (topic) topic.open = true
     // Room from an earlier page would be counted again.
     shownList.style.paddingBottom = ''
     // Only the list moves: `scrollIntoView` would move the page too.
@@ -115,7 +130,7 @@ export function HelpNavigation({
             currentTarget.scrollTop > 0,
           )
         }
-        className="mt-3 min-h-0 space-y-6 overflow-y-auto pb-12 pt-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] data-[scrolled]:[mask-image:linear-gradient(to_bottom,transparent,black_40px,black_calc(100%-40px),transparent)] max-lg:hidden"
+        className="mt-3 min-h-0 space-y-2 overflow-y-auto pb-12 pt-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] data-[scrolled]:[mask-image:linear-gradient(to_bottom,transparent,black_40px,black_calc(100%-40px),transparent)] max-lg:hidden"
       >
         <NavigationLinks groups={groups} pathname={pathname} />
       </nav>
@@ -124,7 +139,9 @@ export function HelpNavigation({
         key={pathname}
         className="group shrink-0 lg:hidden"
         onToggle={(event) => {
-          // The list is longer than the screen, so it opens where the person is.
+          // React also reports the topics inside, which open and close by themselves.
+          if (event.target !== event.currentTarget) return
+          // The list can be longer than the screen, so it opens where the person is.
           const pages = event.currentTarget.querySelector('nav')
           const current = pages?.querySelector<HTMLElement>('[aria-current]')
           if (!event.currentTarget.open || !pages || !current) return
@@ -150,7 +167,7 @@ export function HelpNavigation({
         </summary>
         <nav
           aria-label="Help pages"
-          className="absolute inset-x-0 top-full grid max-h-[70dvh] gap-6 overflow-y-auto overscroll-contain border-b bg-background px-4 py-4 sm:grid-cols-2"
+          className="absolute inset-x-0 top-full max-h-[70dvh] space-y-1 overflow-y-auto overscroll-contain border-b bg-background px-1 py-2"
         >
           <NavigationLinks groups={groups} pathname={pathname} />
         </nav>

@@ -111,7 +111,7 @@ export const PICTURE_SCENES: Readonly<
       ...finish('Water the plants'),
       { type: 'Call the dentist' },
     ],
-    marks: { 4: 'Move to Applications' },
+    marks: { 5: 'Move to Applications' },
   },
   year: {
     window: 'year',
@@ -239,6 +239,26 @@ export const PICTURE_SCENES: Readonly<
     steps: [],
     marks: { 1: 'Retry', 2: 'Export files', 3: 'Preview recovery copy' },
   },
+  'recovery-copies': {
+    window: 'local-only',
+    height: 500,
+    steps: [
+      {
+        control: {
+          openFile: { name: 'Packing.md', text: 'Boots\nMap' },
+        },
+      },
+      { click: 'Write one thing' },
+      { press: 'Meta+ArrowDown' },
+      { press: 'Enter' },
+      { type: 'Rain jacket' },
+      { wait: 800 },
+      // Another app changed the file, and the person takes its text.
+      { control: { loadFile: 'Boots\nMap' } },
+      { click: 'Details' },
+    ],
+    marks: { 1: 'Details', 2: 'Restore writing' },
+  },
   chrome: {
     window: 'chrome',
     width: 340,
@@ -255,7 +275,7 @@ export const PICTURE_SCENES: Readonly<
   'dashboard-parts': {
     window: 'dashboard',
     width: 820,
-    height: 1400,
+    height: 1440,
     steps: [{ press: 'Escape' }],
     marks: { 1: 'Hana', 2: 'Manage categories', 3: 'Search', 4: 'November' },
   },
@@ -325,7 +345,13 @@ export const PICTURE_SCENES: Readonly<
     state: 'agents-found',
     height: 460,
     steps: [],
-    marks: { 1: 'AI agents', 3: 'Connect Codex' },
+    marks: { 2: 'AI agents', 4: 'Connect Codex' },
+  },
+  'settings-agent-states': {
+    window: 'settings',
+    state: 'agents',
+    height: 600,
+    steps: [],
   },
   'settings-appearance': {
     window: 'settings',

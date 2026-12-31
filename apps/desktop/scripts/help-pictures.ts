@@ -33,6 +33,8 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 const repository = resolve(here, '../../..')
 const PICTURES = join(repository, 'apps/web/src/app/(site)/help/_pictures')
 const TSX = join(repository, 'node_modules/tsx/dist/cli.mjs')
+/** Gives the fixture and its worker the time of the pictures. */
+const CLOCK = new URL('./help/pictureClock.mjs', import.meta.url).href
 /** The picture without a window. */
 const MENU_BAR_ICON = 'menu-bar-icon'
 /** Twice the height that the icon has in the menu bar, and twice again for a sharp picture. */
@@ -47,6 +49,10 @@ async function startFixture(
 ): Promise<string> {
   const child = spawn(process.execPath, [TSX, ...args], {
     cwd: join(repository, 'apps/desktop'),
+    env: {
+      ...process.env,
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ''} --import=${CLOCK}`,
+    },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   started.push(child)

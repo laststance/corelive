@@ -396,6 +396,13 @@ async function createEditorFixture(
     }
     throw new Error('Unknown fixture RPC')
   }
+  /** A file as main describes it after reading. Nothing is read from this computer. */
+  const writtenFile = (name: string, text: string) => ({
+    path: `/Users/writer/Documents/${name}`,
+    hash: createHash('sha256').update(text).digest('hex'),
+    crlf: false,
+    bom: false,
+  })
   const controlSchema = z
     .object({
       fail: z.boolean().optional(),
@@ -413,6 +420,7 @@ async function createEditorFixture(
         .object({ name: z.string().max(80), text: z.string().max(10_000) })
         .strict()
         .optional(),
+      loadFile: z.string().max(10_000).optional(),
     })
     .strict()
   async function control(input: z.infer<typeof controlSchema>) {
@@ -467,18 +475,28 @@ async function createEditorFixture(
         categoryId,
         name: input.openFile.name.replace(/\.\w+$/, ''),
         text: input.openFile.text,
-        file: {
-          path: `/Users/writer/Documents/${input.openFile.name}`,
-          hash: createHash('sha256').update(input.openFile.text).digest('hex'),
-          crlf: false,
-          bom: false,
-        },
+        file: writtenFile(input.openFile.name, input.openFile.text),
         unlinkedCategoryIds: [],
       })
       await worker.call('command', {
         type: 'select',
         commandId: randomUUID(),
         categoryId,
+      })
+    }
+    if (input.loadFile !== undefined) {
+      // The answer "Load the File", after another app changed the file of the open note.
+      const { selectedCategoryId, categories: known } = await worker.call(
+        'open',
+        null,
+      )
+      const name = known.find(({ id }) => id === selectedCategoryId)?.name ?? ''
+      await worker.call('command', {
+        type: 'fileLoaded',
+        commandId: randomUUID(),
+        categoryId: selectedCategoryId,
+        text: input.loadFile,
+        file: writtenFile(`${name}.md`, input.loadFile),
       })
     }
     if (input.syncNow) {

@@ -101,7 +101,7 @@ export const DASHBOARD: ReferencePage = {
             'How do I change my password or my address?',
             'Can I take my finished lines with me?',
           ],
-          text: 'Answers the most common questions about the page, and lists the keys. Press a question to read its answer. The button **Help** at the top of each page and the key [[?]] do the same.',
+          text: 'Answers the most common questions about the page, and lists the keys. Click a question to read its answer. The button **Help** at the top of each page and the key [[?]] do the same.',
         },
         {
           name: 'Sign out',
@@ -229,7 +229,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'The search field',
           covers: ['Search finished lines'],
-          text: 'Finds finished lines by a word in them. Press **Search** to start.',
+          text: 'Finds finished lines by a word in them. Click **Search** to start.',
         },
         {
           name: 'All, This week, This month',
@@ -424,7 +424,7 @@ export const DASHBOARD: ReferencePage = {
         { name: 'Add skill', text: 'Makes a new skill.' },
         {
           name: 'Add all by category',
-          text: 'Puts each finished line without a skill into the skill with the name of its category. When there is none, the skill of the category above counts.',
+          text: 'Puts each finished line without a skill into the skill with the name of its category. If there is none, the skill of the category above counts.',
         },
         {
           name: 'Undo add all',

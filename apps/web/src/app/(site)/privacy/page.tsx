@@ -110,7 +110,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'Does reading these pages leave a trace?',
         answer:
-          'The public pages set no cookies and have no analytics and no ads. The server sees the address of your connection, as every website does.',
+          'The public pages set no cookies and have no analytics and no ads. The server sees the address of your connection, as every website does. The help remembers your last search and the pages that you read there. That stays in the tab of your browser, and goes away with it.',
       },
       {
         question: 'What is stored when I sign in?',

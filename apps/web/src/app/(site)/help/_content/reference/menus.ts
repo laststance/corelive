@@ -155,7 +155,7 @@ export const MENUS: ReferencePage = {
         },
         {
           name: 'Toggle LiveEditor',
-          text: 'Shows LiveEditor, or hides it. When you have a shortcut, it is beside it.',
+          text: 'Shows LiveEditor, or hides it. If you have a shortcut, it is beside it.',
         },
         { name: 'Settings', text: 'Opens Settings.' },
         {

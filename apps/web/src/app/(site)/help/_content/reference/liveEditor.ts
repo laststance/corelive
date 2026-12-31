@@ -276,7 +276,7 @@ export const LIVE_EDITOR: ReferencePage = {
             '1 finished line is not on CoreLive Dashboard yet',
             'finished lines are not on CoreLive Dashboard yet',
           ],
-          text: 'Opens or closes the list of the lines that wait. When a line needs your decision, the list is open.',
+          text: 'Opens or closes the list of the lines that wait. If a line needs your decision, the list is open.',
         },
         {
           name: 'Sign in',
