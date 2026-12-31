@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { DownloadButton } from './_components/DownloadButton'
 import { SITE_WIDTH_CLASS } from './_components/siteWidth'
 import { describeDownload } from './download/formatRelease'
-import { getLatestMacRelease } from './download/latestMacRelease'
+import { getReleaseForPage } from './download/latestMacRelease'
 import { CORELIVE_SENTENCE } from './sentence'
 
 export const metadata: Metadata = {
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 /** Start page: what CoreLive is, and the download. */
 export default async function StartPage() {
-  const release = await getLatestMacRelease()
+  const release = await getReleaseForPage()
   return (
     <div
       className={cn(

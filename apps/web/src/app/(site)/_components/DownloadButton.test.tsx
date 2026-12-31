@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { renderToString } from 'react-dom/server'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { DownloadButton } from './DownloadButton'
@@ -84,7 +85,7 @@ test('opens the share sheet on a phone that has one, so the address reaches the 
   render(<DownloadButton details={DETAILS} />)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Send to your Mac' }))
+  await user.click(screen.getByRole('button', { name: 'Share the link' }))
 
   // Assert
   expect(share).toHaveBeenCalledWith({
@@ -92,6 +93,44 @@ test('opens the share sheet on a phone that has one, so the address reaches the 
     url: 'https://corelive.app/download',
   })
   Reflect.deleteProperty(navigator, 'share')
+})
+
+test.each([
+  ['closes the sheet', 'AbortError', ''],
+  [
+    'has a browser that refuses to share',
+    'NotAllowedError',
+    'The browser did not allow it. Select the address above and copy it.',
+  ],
+])(
+  'a visitor who %s gets the right message',
+  async (_name, errorName, message) => {
+    // Arrange
+    visitWith(IPHONE, 5)
+    const user = userEvent.setup()
+    const share = vi.fn(async () => {
+      throw new DOMException('Share failed', errorName)
+    })
+    vi.stubGlobal('navigator', Object.assign(navigator, { share }))
+    render(<DownloadButton details={DETAILS} />)
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Share the link' }))
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(message)
+    Reflect.deleteProperty(navigator, 'share')
+  },
+)
+
+test('a phone without scripts gets the address and no button that does nothing', () => {
+  // Arrange / Act
+  const html = renderToString(<DownloadButton details={DETAILS} />)
+
+  // Assert
+  expect(html).toContain('value="corelive.app/download"')
+  expect(html).not.toContain('Copy the link')
+  expect(html).toContain('Download for Mac')
 })
 
 test('says how to copy the address by hand when the browser refuses', async () => {

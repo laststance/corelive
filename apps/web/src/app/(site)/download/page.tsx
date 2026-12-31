@@ -16,11 +16,8 @@ import {
   formatFileSize,
   formatReleaseDay,
 } from './formatRelease'
-import {
-  ALL_RELEASES_URL,
-  getLatestMacRelease,
-  type MacRelease,
-} from './latestMacRelease'
+import { getReleaseForPage, type MacRelease } from './latestMacRelease'
+import { ALL_RELEASES_URL } from './releasesUrl'
 
 export const metadata: Metadata = {
   title: 'Download for Mac',
@@ -129,7 +126,7 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 
 /** Everything between the wish to try CoreLive and the first finished line. */
 export default async function DownloadPage() {
-  const release = await getLatestMacRelease()
+  const release = await getReleaseForPage()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'py-16 md:py-24')}>
       <h1 className="type-hero text-balance">CoreLive for Mac</h1>

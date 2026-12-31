@@ -5,16 +5,18 @@ import { expect, test } from 'vitest'
 
 import { CORELIVE_SENTENCE } from './sentence'
 
-test('the README says what CoreLive is in the same words as the website', () => {
+test('the website and the README say what CoreLive is in the same words', () => {
   // Arrange
   const readme = readFileSync(
     resolve(process.cwd(), '../../README.md'),
     'utf-8',
+  ).replace(/\s+/g, ' ')
+
+  // Act / Assert
+  expect(CORELIVE_SENTENCE).toBe(
+    'CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.',
   )
-
-  // Act
-  const text = readme.replace(/\s+/g, ' ')
-
-  // Assert
-  expect(text).toContain(CORELIVE_SENTENCE)
+  expect(readme).toContain(
+    'CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.',
+  )
 })

@@ -70,7 +70,7 @@ To check the connection, ask your agent: "Read my current note, add 'Send the in
 
 Your writing is on your Mac, in `~/Library/Application Support/CoreLive/offline/`. To move to a new Mac, copy that whole folder. Time Machine and Migration Assistant copy it too.
 
-[CoreLive Dashboard](https://corelive.app/) is optional. When you sign in and connect a Mac, the text, times, and categories of finished lines go to your account. Your notes and files stay on the Mac.
+[CoreLive Dashboard](https://corelive.app/home) is optional. When you sign in and connect a Mac, the text, times, and categories of finished lines go to your account. Your notes and files stay on the Mac.
 
 ## Develop
 
