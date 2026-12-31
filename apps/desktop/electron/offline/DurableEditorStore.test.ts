@@ -1310,3 +1310,163 @@ test('a finished line that is corrected while it is being saved keeps the letter
   expect(rows[0]).toMatchObject({ text: '- [x] Teas and' })
   expect(rows[0]).toHaveProperty('completionId', store.completionAt(0))
 })
+
+/** The words of the finished lines that Details would list. */
+const finishedTitles = async (
+  worker: Awaited<ReturnType<typeof createFixture>>['worker'],
+): Promise<string[]> =>
+  (await worker.call('undoHistory', { offset: 0, limit: 100 })).completions.map(
+    ({ title }) => title,
+  )
+
+// Value: protects=taking back two steps in one go; fails_when=the second Command+Z undoes a record that the first one has replaced, so a check mark stays; no_claim=the keys, see NativeEditor.first-line.test.tsx.
+test('two quick Command+Z take back an opened line and its finish', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Tea\nLater')
+  await store.completeAt(0)
+  const line = (await store.finishedLineAt(0))!
+  await store.undo(line.id, line)
+  expect(store.getSnapshot().text).toBe('Tea\nLater')
+
+  // Act
+  const opened = store.undoOpen(store.lastStep()!)
+  const finished = store.undo(store.lastStep()!.line.id)
+  await Promise.all([opened, finished])
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Tea\nLater')
+  expect(await finishedTitles(worker)).toEqual([])
+  expect(store.lastStep()).toBeNull()
+})
+
+// Value: protects=letters that are typed while a line is opened; fails_when=they bring its check mark back without a record; no_claim=how long that takes.
+test('typing in a line while it is opened keeps the letters and leaves no check mark', async () => {
+  // Arrange
+  const { store, hold, worker } = await createFixture('Tea\nLater')
+  await store.completeAt(0)
+  const line = (await store.finishedLineAt(0))!
+  const held = hold('undo')
+
+  // Act
+  const opening = store.undo(line.id, line)
+  await held.ready()
+  store.edit('- [x] hot Tea\nLater', { start: 6, end: 6 })
+  held.release()
+  await opening
+  await store.flush()
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('hot Tea\nLater')
+  expect(await finishedTitles(worker)).toEqual([])
+  expect(store.lastStep()).toBeNull()
+})
+
+// Value: protects=the record of the line that was pressed; fails_when=Command+Z finishes another line with the same words, because the archive does not know the row; no_claim=the archive itself.
+test('Command+Z after a pressed check mark finishes the same one of two equal lines', async () => {
+  // Arrange
+  const { store, host } = await createFixture('Tea\nTea')
+  await store.completeAt(5)
+  const { undoHistory } = host
+  host.undoHistory = async (...page) => {
+    const history = await undoHistory(...page)
+    return {
+      ...history,
+      completions: history.completions.map((line) => ({
+        ...line,
+        lineId: randomUUID(),
+      })),
+    }
+  }
+  const snapshot = await host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('Workspace not prepared')
+  snapshot.workspace.recentUndo = []
+
+  // Act
+  const line = (await store.finishedLineAt(5))!
+  await store.undo(line.id, line)
+  await store.undoOpen(store.lastStep()!)
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Tea\n- [x] Tea')
+})
+
+// Value: protects=a correction that main refuses for a while; fails_when=it is forgotten and Details keeps the old words; no_claim=the choice between two versions.
+test('a corrected line asks again after a refusal', async () => {
+  // Arrange
+  const { store, command, worker, apply } = await createFixture('Tea\nLater')
+  await store.completeAt(0)
+  let isRefused = true
+  command.mockImplementation(async (generation, input) =>
+    input.type === 'correctWords' && isRefused
+      ? { ok: false, reason: 'conflict-open' }
+      : apply(generation, input),
+  )
+  store.edit('- [x] Teas\nLater', { start: 9, end: 9 })
+  await store.settleCorrections()
+  expect(await finishedTitles(worker)).toEqual(['Tea'])
+
+  // Act
+  isRefused = false
+  await store.settleCorrections()
+
+  // Assert
+  expect(await finishedTitles(worker)).toEqual(['Teas'])
+})
+
+// Value: protects=the past from a list that is pasted over finished lines; fails_when=the old records take the new words, or swap them; no_claim=lines that are typed.
+test('other finished lines that are pasted over two of them leave their records alone', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('One\nTwo')
+  await store.completeAt(0)
+  await store.completeAt(12)
+  const { text } = store.getSnapshot()
+  expect(text).toBe('- [x] One\n- [x] Two')
+
+  // Act
+  store.edit('- [x] Three\n- [x] Four', { start: 0, end: text.length })
+  await store.flush()
+  await store.settleCorrections()
+
+  // Assert
+  expect(await finishedTitles(worker)).toEqual(
+    expect.arrayContaining(['One', 'Two']),
+  )
+  expect(store.completionAt(0)).toBeNull()
+})
+
+test('two finished lines that change places take their records along', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('One\nTwo')
+  await store.completeAt(0)
+  await store.completeAt(12)
+  const [one, two] = [store.completionAt(0), store.completionAt(12)]
+
+  // Act
+  store.edit('- [x] Two\n- [x] One', { start: 0, end: 19 })
+  await store.flush()
+  await store.settleCorrections()
+
+  // Assert
+  expect([store.completionAt(0), store.completionAt(12)]).toEqual([two, one])
+  expect(await finishedTitles(worker)).toEqual(
+    expect.arrayContaining(['One', 'Two']),
+  )
+})
+
+// Value: protects=knowing which lines CoreLive Dashboard does not have; fails_when=Details asks for more lines than main answers, or a line far down has no word about it; no_claim=the account.
+test('the history names every line that waits, and an opened line that was never sent is not among them', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('One\nTwo')
+  await store.completeAt(0)
+  await store.completeAt(12)
+  const ids = [store.completionAt(0), store.completionAt(12)]
+
+  // Act
+  const page = await worker.call('undoHistory', { offset: 0, limit: 1000 })
+  await store.undo(ids[1]!)
+  const after = await worker.call('undoHistory', { offset: 0, limit: 1000 })
+
+  // Assert
+  expect(new Set(page.waitingIds)).toEqual(new Set(ids))
+  expect(after).toMatchObject({ waitingIds: [ids[0]], openedCount: 0 })
+})

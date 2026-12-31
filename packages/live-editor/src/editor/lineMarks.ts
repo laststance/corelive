@@ -60,8 +60,8 @@ export function canHideLineMarks(text: string): boolean {
     )
 }
 
-/** A change of the note that is about to happen. `lineBreak` is also a text that ends with one. */
-export type NoteChange = 'insert' | 'lineBreak' | 'delete' | 'cut'
+/** A change of the note that is about to happen. `lineBreak` is also a pasted text that ends with one. */
+export type NoteChange = 'insert' | 'paste' | 'lineBreak' | 'delete' | 'cut'
 
 /** What to change instead of the range that the browser means. */
 interface SparedRange {
@@ -93,10 +93,12 @@ export function keepLineMarks(
   const mark = readLineMark(last.row, last.start)
   if (!mark) return asMeant
   // Return before the first word makes room above the line and does not cut its mark off.
-  if (start === end)
-    return change === 'lineBreak' && start === mark.end
-      ? { ...asMeant, start: last.start, end: last.start }
-      : asMeant
+  if (start === end) {
+    if (start < mark.start || start > mark.end) return asMeant
+    // A text that somebody drops at the edge of the words gets here with a place inside the mark.
+    const place = change === 'lineBreak' ? last.start : mark.end
+    return { ...asMeant, start: place, end: place }
+  }
   const isToRowEnd = end === last.start + last.row.length
   if (first.start === last.start)
     return spareWords(asMeant, mark, isToRowEnd, change)
@@ -104,7 +106,8 @@ export function keepLineMarks(
   if (end > mark.end || isToRowEnd) return asMeant
   // Whole rows above go away and leave this one as it is; a line break in their place does too.
   const isLeftWhole =
-    change === 'lineBreak' || (change !== 'insert' && start === first.start)
+    change === 'lineBreak' ||
+    ((change === 'delete' || change === 'cut') && start === first.start)
   if (isLeftWhole) return { ...asMeant, end: Math.min(end, last.start) }
   // Two rows become one, and a mark in the middle of it would only be letters. A cut takes all of it along.
   return {
@@ -125,10 +128,11 @@ function spareWords(
 ): SparedRange {
   const { start, end } = asMeant
   // A cut has the mark on the clipboard when it was chosen, so both go together and come back together.
-  if (change === 'cut' || start < mark.start || start > mark.end) return asMeant
-  // Without its words, a finished line is nothing that was done; new words there are a new line.
-  if (isToRowEnd)
-    return mark.isFinished ? { ...asMeant, start: mark.start } : asMeant
+  if (change === 'cut' || start < mark.start || start >= mark.end)
+    return asMeant
+  // With all words the line itself is meant. Letters that somebody types correct its words, also from the first one on.
+  if (isToRowEnd && change !== 'insert')
+    return { ...asMeant, start: mark.start }
   // Some words were chosen from the edge, where nobody sees that the mark belongs to them.
   return end > mark.end ? { ...asMeant, start: mark.end } : asMeant
 }

@@ -33,6 +33,7 @@ import {
   setCheckboxStateAtLine,
 } from '@corelive/live-editor/checkbox-lines'
 import { toLocalDayKey } from '@corelive/live-editor/day'
+import { readLineMark } from '@corelive/live-editor/line-marks'
 
 import { diffDraftRows } from '../../renderer/editor/draftEdits'
 import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
@@ -466,6 +467,37 @@ export class WorkspaceService {
     if (late && archived && saved.completions[late.completionId])
       this.archivedUnsent?.delete(late.completionId)
     return saved
+  }
+
+  /**
+   * Gives records the words of lines that were corrected when the app ended before LiveEditor could ask for it.
+   *
+   * The worker calls it once when it opens the workspace. A name that CoreLive Dashboard gave to a record is no
+   * reason, because the words of the note are compared with the ones that the record was made of.
+   * @example await service.correctLeftLines()
+   */
+  async correctLeftLines(): Promise<void> {
+    const state = await this.file.update((current) => current, { shared: true })
+    if (state.preferences.settings.liveEditorClearOnComplete) return
+    for (const [noteId, { rows }] of Object.entries(state.drafts)) {
+      if (isForNotes(state, noteId)) continue
+      for (const { text, completionId } of rows) {
+        if (!completionId || !parseCheckboxLine(text, 0)?.checked) continue
+        const record =
+          state.completions[completionId] ??
+          state.retiredCompletions[completionId]
+        if (!record?.rawText || record.cancelled) continue
+        if (hasWordsOf(text, record.rawText)) continue
+        await this.execute({
+          type: 'correctWords',
+          commandId: this.nextId(),
+          completionId,
+        }).catch((error: unknown) => {
+          // A record that waits for a decision keeps its words until then.
+          if (!(error instanceof WorkspaceCommandError)) throw error
+        })
+      }
+    }
   }
 
   /** Refuses a retired category at commit time so simultaneous deletion cannot redirect an agent's edit.
@@ -1771,11 +1803,11 @@ export class WorkspaceService {
     )
     // Where finished lines are cleared, new words in one are a new line, which can be finished too.
     // In a category for notes, "- [x] " is only text, and nothing of a note may leave the Mac.
-    const corrected =
+    const kept =
       state.preferences.settings.liveEditorClearOnComplete ||
       isForNotes(state, command.categoryId)
         ? new Map<string, string>()
-        : correctedLines(draft.rows, command.rows)
+        : keptRecords(state, draft.rows, command.rows)
     for (const [id, completion] of Object.entries(state.completions)) {
       if (completion.categoryId !== command.categoryId || completion.restored)
         continue
@@ -1805,12 +1837,12 @@ export class WorkspaceService {
         text: row.text,
         ...(old?.text === row.text && old.completionId
           ? { completionId: old.completionId }
-          : corrected.has(row.id)
-            ? { completionId: corrected.get(row.id)! }
+          : kept.has(row.id)
+            ? { completionId: kept.get(row.id)! }
             : {}),
       }
     })
-    for (const [lineId, id] of corrected) {
+    for (const [lineId, id] of kept) {
       const completion = state.completions[id]
       // An archived one is found by the row, which names it.
       if (completion) state.completions[id] = { ...completion, lineId }
@@ -2832,39 +2864,59 @@ function outerSpaces(text: string): {
 }
 
 /**
- * Finds the finished lines whose words change with a save.
+ * Finds the new rows of a save that are finished lines with a record, also after their words changed.
  *
- * The editor names the completion of such a row. The name counts only when a finished row of this note had
- * it and goes away in the same save, so no other record can be reached.
+ * The editor names the completion of such a row. The name counts for a finished row that goes away in the same
+ * save, and for a line that was away for a while and returns with its words, as after Command+Z. A record that
+ * another row has, that was undone or that says something else stays as it is.
  * @returns The completions by the new id of their row.
- * @example correctedLines(draft.rows, command.rows).get(row.id)
+ * @example keptRecords(state, draft.rows, command.rows).get(row.id)
  */
-function correctedLines(
+function keptRecords(
+  state: OfflineWorkspace,
   before: OfflineDraft['rows'],
   after: OfflineDraft['rows'],
 ): Map<string, string> {
-  const kept = new Set(after.map(({ id }) => id))
-  const gone = new Map(
-    before.flatMap(({ id, text, completionId }) =>
-      completionId && !kept.has(id) ? [[completionId, text] as const] : [],
-    ),
-  )
-  const corrected = new Map<string, string>()
-  for (const { id, text, completionId } of after) {
-    const old = completionId ? gone.get(completionId) : undefined
-    if (!completionId || old === undefined || !isFinished(old, text)) continue
-    corrected.set(id, completionId)
+  const named = after.filter(({ completionId }) => completionId)
+  const records = new Map<string, string>()
+  if (named.length === 0) return records
+  const stays = new Map(after.map(({ id, text }) => [id, text]))
+  const gone = new Set<string>()
+  const taken = new Set<string>()
+  for (const { rows } of Object.values(state.drafts))
+    for (const { id, text, completionId } of rows) {
+      if (!completionId) continue
+      const isGone = rows === before && stays.get(id) !== text
+      if (isGone) gone.add(completionId)
+      else taken.add(completionId)
+    }
+  for (const { id, text, completionId } of named) {
+    if (!completionId || taken.has(completionId)) continue
+    if (!readLineMark(text)?.isFinished) continue
+    if (!gone.has(completionId)) {
+      const record =
+        state.completions[completionId] ??
+        state.retiredCompletions[completionId]
+      // One that is only in the archive cannot be compared here, and the editor had it on a row before.
+      if (record && (record.cancelled || !hasWordsOf(text, record.rawText)))
+        continue
+    }
+    records.set(id, completionId)
     // One record belongs to one row.
-    gone.delete(completionId)
+    taken.add(completionId)
   }
-  return corrected
+  return records
 }
 
-/** Tells whether two versions of a row are both a finished line, so that the second one corrects the first.
- * @example isFinished('- [x] Teh', '- [x] The') // => true
+/** Tells whether a finished row still has the words that its record was made of or corrected to.
+ * @example hasWordsOf('- [x] Pay the rent', 'Pay teh rent') // => false
  */
-function isFinished(before: string, after: string): boolean {
-  return [before, after].every((text) => parseCheckboxLine(text, 0)?.checked)
+function hasWordsOf(row: string, raw: string | undefined): boolean {
+  return (
+    raw !== undefined &&
+    parseCheckboxLine(row, 0)?.title ===
+      (parseCheckboxLine(raw, 0)?.title ?? raw.trim())
+  )
 }
 
 /** Hashes command bytes and preserved migration inputs without storing credentials.

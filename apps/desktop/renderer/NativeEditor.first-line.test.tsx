@@ -640,6 +640,24 @@ test('a corrected word reaches the finished line when the caret leaves it, and U
   await waitFor(() => expect(note).toHaveValue('Pay the rent\nLater'))
 })
 
+test('a corrected word reaches the finished line also when another category opens', async () => {
+  // Arrange
+  const { user, note, host } = await openEditor()
+  await user.keyboard('Pay teh rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay teh rent'))
+  act(() => note.setSelectionRange(13, 13))
+  await user.keyboard('{Backspace}{Backspace}he')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+
+  // Act
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: /Category 2/ }))
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue(''))
+  expect(await finishedWords(host)).toEqual(['Pay the rent'])
+})
+
 // Value: protects=a line of the past from somebody who only tidies the note; fails_when=letters that are deleted one by one shorten
 // the record too; no_claim=none beyond protects.
 test('a finished line that is deleted letter by letter keeps its words in Details', async () => {
@@ -677,11 +695,13 @@ test('a letter behind another finished line corrects that line', async () => {
   await waitFor(() => expect(note).toHaveValue('- [x] One'))
   await user.keyboard('{Enter}Two{Meta>}{Enter}{/Meta}')
   await waitFor(() => expect(note).toHaveValue('- [x] One\n- [x] Two'))
-  const type = (data: string): boolean =>
+  const type = (data: string): void => {
+    fireEvent.keyDown(note, { key: data })
     fireEvent(
       note,
       Object.assign(new Event('textInput', { bubbles: true }), { data }),
     )
+  }
 
   // Act
   act(() => {

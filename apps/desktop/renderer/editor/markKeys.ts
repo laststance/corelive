@@ -30,7 +30,8 @@ export function changeOf({
     case 'insertTranspose':
       return 'insert'
     case 'insertFromPaste':
-      return data?.endsWith('\n') ? 'lineBreak' : 'insert'
+    case 'insertFromDrop':
+      return data?.endsWith('\n') ? 'lineBreak' : 'paste'
     case 'deleteByCut':
     case 'deleteByDrag':
       // The clipboard has the text by now, so exactly that text has to go.

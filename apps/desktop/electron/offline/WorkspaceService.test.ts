@@ -2858,4 +2858,156 @@ describe('a finished line with corrected words', () => {
       'Pay teh rent',
     )
   })
+
+  // Value: protects=every character of the note; fails_when=the spaces around the words go away with a correction; no_claim=none beyond protects.
+  test('opens with the spaces that stood around its words, also after two corrections', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace('  Pay teh rent  \nLater')
+    let state = await service.execute(completionCommand(await file.read()))
+
+    // Act
+    for (const words of ['Pay the rent', 'Pay the rents']) {
+      await saveRows(service, state, ([finished, later]) => [
+        { ...finished!, id: randomUUID(), text: `- [x] ${words}` },
+        later!,
+      ])
+      state = await service.execute({
+        type: 'correctWords',
+        commandId: randomUUID(),
+        completionId: completionA,
+      })
+    }
+    const opened = await service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(opened.drafts[category1]!.rows[0]!.text).toBe('  Pay the rents  ')
+  })
+
+  // Value: protects=text of a category for notes, which never leaves this Mac; fails_when=a changed "- [x] " row there still reaches the record and the account; no_claim=the switch itself.
+  test('stays out of the record in a category that became one for notes', async () => {
+    // Arrange
+    const { service, state } = await finishedLine()
+    await service.execute({
+      type: 'categorySetNotesOnly',
+      commandId: randomUUID(),
+      categoryId: category1,
+      notesOnly: true,
+    })
+
+    // Act
+    const saved = await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] Pay teh rent, privately' },
+      later!,
+    ])
+    const correcting = service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    await expect(correcting).rejects.toMatchObject({
+      reason: 'record-unavailable',
+    })
+    expect(saved.drafts[category1]!.rows[0]).not.toHaveProperty('completionId')
+    const [sent] = await freeze(service)
+    expect(sent!.operation).toMatchObject({ title: 'Pay teh rent' })
+  })
+
+  // Value: protects=corrected writing from a clear that was planned before the writer chose to keep finished lines; fails_when=the row goes away after the delay; no_claim=the delay itself.
+  test('stays in the note when it waited to be cleared before', async () => {
+    // Arrange
+    const { file, service, setNow } = await createWorkspace(
+      'Pay teh rent\nLater',
+      true,
+    )
+    const setSettings = async (patch: object): Promise<OfflineWorkspace> =>
+      service.execute({
+        type: 'preferences',
+        commandId: randomUUID(),
+        expectedRevision: (await file.read()).preferences.revision,
+        patch,
+      })
+    await setSettings({ liveEditorClearDelayMs: 1000 })
+    await service.execute(completionCommand(await file.read()))
+    const state = await setSettings({ liveEditorClearOnComplete: false })
+    await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] Pay the rent' },
+      later!,
+    ])
+    await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Act
+    setNow(instant + 2000)
+    await service.clearDue()
+
+    // Assert
+    expect(
+      (await file.read()).drafts[category1]!.rows.map(({ text }) => text),
+    ).toEqual(['- [x] Pay the rent', 'Later'])
+  })
+
+  // Value: protects=one record for a line that goes away and returns, as after Command+Z; fails_when=a save in between cuts them apart, or another line takes the record; no_claim=what the editor names, see line-marks.test.ts.
+  test.each([
+    ['with its words', '- [x] Pay teh rent', false, completionA],
+    ['with other words', '- [x] Something else', false, undefined],
+    ['after it was opened in Details', '- [x] Pay teh rent', true, undefined],
+  ])(
+    'finds its record again when it returns %s',
+    async (_how, text, isOpened, expected) => {
+      // Arrange
+      const { service, state } = await finishedLine()
+      let gone = await saveRows(service, state, ([, later]) => [later!])
+      if (isOpened)
+        gone = await service.execute({
+          type: 'undo',
+          commandId: randomUUID(),
+          completionId: completionA,
+        })
+
+      // Act
+      const saved = await saveRows(service, gone, (rows) => [
+        ...rows,
+        { id: randomUUID(), text, completionId: completionA },
+      ])
+
+      // Assert
+      expect(saved.drafts[category1]!.rows.at(-1)?.completionId).toBe(expected)
+    },
+  )
+
+  // Value: protects=a correction from a crash; fails_when=the note and Details differ for good, or a name from CoreLive Dashboard is lost; no_claim=that the worker asks at its start.
+  test('reaches the record at the next start when the app ended too early, and a name from the dashboard stays', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace('Pay teh rent\nCall Ada')
+    await service.execute(completionCommand(await file.read()))
+    const state = await service.execute(
+      completionCommand(await file.read(), completionB, 1),
+    )
+    await saveRows(service, state, ([rent, call]) => [
+      { ...rent!, id: randomUUID(), text: '- [x] Pay the rent' },
+      call!,
+    ])
+    await file.update((current) => {
+      const changed = structuredClone(current)
+      changed.completions[completionB]!.title = 'Call Ada about lunch'
+      return changed
+    })
+
+    // Act
+    await service.correctLeftLines()
+
+    // Assert
+    const { completions } = await file.read()
+    expect(completions[completionA]?.title).toBe('Pay the rent')
+    expect(completions[completionB]?.title).toBe('Call Ada about lunch')
+  })
 })

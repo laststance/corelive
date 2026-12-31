@@ -265,6 +265,7 @@ function PreparedEditor({
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
+    isFinishing: (caret) => store.isFinishing(caret),
     hasCheckMarks:
       !isNotesOnly &&
       !settings.liveEditorClearOnComplete &&

@@ -66,6 +66,8 @@ export function useEditorInput(options: {
   isNotesOnly?: boolean
   /** Whether nothing was typed since the last finish or since the note opened. */
   isAfterFinish?: () => boolean
+  /** Whether the caret stands behind a line whose finish is still being saved. */
+  isFinishing?: (caret: number) => boolean
   /** The note hides `- [x] ` and `- [ ] ` and shows signs beside the words, so nobody can mean a place inside them. */
   hasCheckMarks?: boolean
   /** Delete was pressed before the first word of a line with a sign. Answers whether the host opens the line itself. */
@@ -74,6 +76,8 @@ export function useEditorInput(options: {
   onComposition?: (composing: boolean) => void
 }) {
   const pendingEdit = useRef<TextEditRange | null>(null)
+  /** The key that went down last, until its letter arrives. */
+  const pressedKey = useRef<string | null>(null)
   const capture = (
     event:
       ClipboardEvent<HTMLTextAreaElement> | InputEvent<HTMLTextAreaElement>,
@@ -91,21 +95,30 @@ export function useEditorInput(options: {
    * the line, so their letters stay in it. The browser inserts the line break itself, so that its
    * undo history and the store see it like a typed one.
    * @param field - The note, just before new letters arrive.
+   * @param next - The text for the new line, when no key wrote it.
    * @returns Whether a new line was started.
    * @example leaveFinishedLine(textarea)
    */
-  const leaveFinishedLine = (field: HTMLTextAreaElement): boolean => {
-    const { value, selectionStart, selectionEnd } = field
-    if (
-      options.isNotesOnly ||
-      selectionStart !== selectionEnd ||
-      !options.isAfterFinish?.()
-    )
-      return false
-    if (!isAtFinishedEnd(value, selectionStart)) return false
+  const leaveFinishedLine = (
+    field: HTMLTextAreaElement,
+    next = '',
+  ): boolean => {
+    const { value, selectionStart: caret, selectionEnd } = field
+    if (options.isNotesOnly || caret !== selectionEnd) return false
+    const isLineDone =
+      options.isAfterFinish?.() && isAtFinishedEnd(value, caret)
+    if (!isLineDone && !options.isFinishing?.(caret)) return false
     // Without the place of the edit, rows with the same text would lose their finished mark.
-    pendingEdit.current = { start: selectionStart, end: selectionEnd }
-    document.execCommand('insertText', false, '\n')
+    pendingEdit.current = { start: caret, end: caret }
+    document.execCommand('insertText', false, `\n${next}`)
+    if (next !== '') {
+      // The browser counted without the line break where such a text ends, and puts the caret there after this event.
+      const { value: text, selectionStart: end } = field
+      setTimeout(() => {
+        if (field.value === text && field.selectionStart === end - 1)
+          field.setSelectionRange(end, end)
+      })
+    }
     return true
   }
   /** Keeps a change away from the hidden characters; it only moves the selection, so the browser can still undo it.
@@ -124,7 +137,11 @@ export function useEditorInput(options: {
       // Swapping two letters here would pull one out of the mark.
       if (inputType === 'insertTranspose') return false
       if (reach?.[0] === 'backward') {
-        if (own.isFinished && options.onOpenAgain?.(own.start)) return false
+        // Without words there is no line to open.
+        const { row, start: rowStart } = rowAt(value, caret)
+        const hasWords = own.end < rowStart + row.length
+        if (own.isFinished && hasWords && options.onOpenAgain?.(own.start))
+          return false
         field.setSelectionRange(own.start, own.end)
         pendingEdit.current = { start: own.start, end: own.end }
         return true
@@ -218,10 +235,15 @@ export function useEditorInput(options: {
           typeof data === 'string' &&
           data !== '' &&
           !data.startsWith('\n')
-        const isLeft = isTyped && leaveFinishedLine(event.currentTarget)
+        const isFromKey = pressedKey.current === data
+        pressedKey.current = null
+        // Dictation and the emoji panel write without a key, and more than one character at once.
+        const next = isTyped && !isFromKey ? data.trimStart() : ''
+        const isLeft = isTyped && leaveFinishedLine(event.currentTarget, next)
         // The new line stands for the space that somebody types between two things.
-        if (isLeft && data.trim() === '') event.preventDefault()
-        capture(event)
+        if (isLeft && (next !== '' || data.trim() === ''))
+          event.preventDefault()
+        else capture(event)
       },
       // The browser reports a caret that a click moved only after this.
       onClick: selection,
@@ -236,6 +258,7 @@ export function useEditorInput(options: {
       onCompositionEnd: (_event: CompositionEvent<HTMLTextAreaElement>): void =>
         options.onComposition?.(false),
       onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+        pressedKey.current = event.key
         if (
           event.key.toLowerCase() === 'z' &&
           event.metaKey &&

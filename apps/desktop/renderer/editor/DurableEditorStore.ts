@@ -44,6 +44,8 @@ type Buffer = {
   restingRowId: string | null
   /** The completions of finished lines whose words were corrected and whose records have the old words. */
   corrected: Set<string>
+  /** The text of finished lines that went away from the note, by their completion; see {@link editDraftRows}. */
+  gone: Map<string, string>
   acknowledged: number
   edits: DraftEdit[]
   selection: EditorSelection
@@ -354,7 +356,9 @@ export class DurableEditorStore {
       ++buffer.version,
       undefined,
       // In a category for notes, a checked line is only text.
-      this.isKeepMode() && !this.isForNotes(buffer.categoryId),
+      this.isKeepMode() && !this.isForNotes(buffer.categoryId)
+        ? buffer.gone
+        : undefined,
     )
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
@@ -720,6 +724,16 @@ export class DurableEditorStore {
     }
   }
 
+  /** Whether the caret stands behind a line that main is finishing now, so that the next letter begins a new one.
+   * Without it, whoever writes on within a few hundredths of a second would take the finish back.
+   * @example if (store.isFinishing(field.selectionStart)) startNewLine()
+   */
+  isFinishing(caret: number): boolean {
+    const next = rowsText(this.current?.rows ?? [])[caret]
+    const isRowEnd = next === undefined || next === '\n'
+    return isRowEnd && this.completing.has(this.rowAt(caret)?.id ?? '')
+  }
+
   /** Whether the caret still stands where it was after the last finish, or when the note opened, and nothing was typed since.
    * @example if (store.isAfterFinish()) startNewLine()
    */
@@ -950,6 +964,8 @@ export class DurableEditorStore {
       completionId,
     })
     if (!accepted) return null
+    // Its text can come back with Command+Z, but its record does not.
+    for (const each of this.buffers) each.gone.delete(completionId)
     const noteId = this.written?.categoryId ?? null
     // Letters that were typed meanwhile are what Command+Z has to take back first.
     if (pressed && noteId !== null && buffer?.version === version) {
@@ -1497,6 +1513,7 @@ export class DurableEditorStore {
         finishedVersion: 0,
         restingRowId: null,
         corrected: new Set(),
+        gone: new Map(),
         acknowledged: 0,
         edits: [],
         selection: { start, end, direction: 'none' },

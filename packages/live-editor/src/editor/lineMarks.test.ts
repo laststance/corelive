@@ -83,12 +83,18 @@ test.each<
   ['typing before the first word', 'insert', [WORDS, WORDS], [WORDS, WORDS]],
   ['Return before the first word', 'lineBreak', [WORDS, WORDS], [ROW, ROW]],
   ['Return inside the line', 'lineBreak', [15, 15], [15, 15]],
+  ['a text dropped at the edge', 'paste', [ROW, ROW], [WORDS, WORDS]],
+  ['a row dropped at the edge', 'lineBreak', [ROW, ROW], [ROW, ROW]],
   ['new letters for the first word', 'insert', [ROW, 15], [WORDS, 15]],
   ['deleting the first word', 'delete', [7, 15], [WORDS, 15]],
   ['deleting a word in the line', 'delete', [16, 19], [16, 19]],
   ['deleting all of the line', 'delete', [ROW, ROW_END], [ROW, ROW_END]],
-  ['deleting all words of the line', 'delete', [WORDS, ROW_END], [ROW, 26]],
-  ['new letters for all words', 'insert', [WORDS, ROW_END], [ROW, ROW_END]],
+  ['deleting all words', 'delete', [WORDS, ROW_END], [WORDS, ROW_END]],
+  ['new letters for all words', 'insert', [WORDS, ROW_END], [WORDS, ROW_END]],
+  ['new letters for the line', 'insert', [ROW, ROW_END], [WORDS, ROW_END]],
+  ['a pasted text for the line', 'paste', [ROW, ROW_END], [ROW, ROW_END]],
+  ['a pasted text for the words', 'paste', [WORDS, ROW_END], [WORDS, ROW_END]],
+  ['a pasted text for the first word', 'paste', [ROW, 15], [WORDS, 15]],
   ['cutting all words', 'cut', [WORDS, ROW_END], [WORDS, ROW_END]],
   ['cutting the first word', 'cut', [ROW, 15], [ROW, 15]],
   ['cutting the line above', 'cut', [0, 7], [0, ROW]],
@@ -108,14 +114,6 @@ test.each<
   // Assert
   expect([spared.start, spared.end]).toEqual(result)
   expect(spared.kept).toBe('')
-})
-
-test('a box stays when its words are deleted, because the line is not done', () => {
-  // Act / Assert
-  expect(keepLineMarks('- [ ] Milk', 6, 10, 'delete')).toMatchObject({
-    start: 6,
-    end: 10,
-  })
 })
 
 test('everything means everything, also when the last row has only a box', () => {

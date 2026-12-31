@@ -1,5 +1,5 @@
 import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
-import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
+import { readLineMark } from '@corelive/live-editor/line-marks'
 
 import type { EditorSelection } from './editorInput'
 import { createLineRemapper, type TextEditRange } from './rowIdentity'
@@ -51,7 +51,9 @@ export function diffDraftRows(
 
 /** Gives unchanged occurrences their existing identities and ambiguous edited rows fresh identities.
  * Uses the same exact browser-splice remapping as the web completion controller.
- * @param keepsFinishedLines - Finished lines stay in the note, so one with corrected words is still the same line.
+ * @param gone - The finished lines that went away from the note, by their completion. It takes the ones of this
+ * edit, and gives one back when its line returns, as after Command+Z or a cut and a paste. Without it, as where
+ * finished lines are cleared, a line with new words is a new line.
  * @example const change = editDraftRows(rows, nextText, selection, version)
  */
 export function editDraftRows(
@@ -60,7 +62,7 @@ export function editDraftRows(
   range: TextEditRange | undefined,
   version: number,
   nextId: () => string = () => crypto.randomUUID(),
-  keepsFinishedLines = false,
+  gone?: Map<string, string>,
 ) {
   const oldText = previous.map((row) => row.text).join('\n')
   const lines = text.split('\n')
@@ -90,17 +92,21 @@ export function editDraftRows(
   )
     suffix++
   const removed = previous.slice(prefix, previous.length - suffix)
-  const [before] = removed
-  const after = rows[prefix]
-  if (
-    keepsFinishedLines &&
-    before?.completionId &&
-    after &&
-    removed.length === 1 &&
-    rows.length - suffix - prefix === 1 &&
-    isSameLine(before.text, after.text)
-  )
-    rows[prefix] = { ...after, completionId: before.completionId }
+  if (gone) {
+    const isOneRow = removed.length === 1 && rows.length - suffix - prefix === 1
+    const rowStart = previous
+      .slice(0, prefix)
+      .reduce((sum, row) => sum + row.text.length + 1, 0)
+    if (
+      isOneRow &&
+      isStillFinished(removed[0]!, rows[prefix]!, rowStart, range)
+    )
+      rows[prefix] = {
+        ...rows[prefix]!,
+        completionId: removed[0]!.completionId!,
+      }
+    returnRecords(removed, rows, prefix, rows.length - suffix, gone)
+  }
   const edit: DraftEdit = {
     version,
     removedIds: removed.map((row) => row.id),
@@ -112,15 +118,55 @@ export function editDraftRows(
   return { rows, edit }
 }
 
-/** Tells whether a changed finished line is still the one that was finished: it begins or ends with the same letter.
- * Another line that was pasted in its place must not take over its record and its time.
- * @example isSameLine('- [x] Pay teh rent', '- [x] Pay the rent') // => true
+/** Tells whether a changed row is still the line that was finished, so that its record gets the new words.
+ * It is, as long as the edit left its mark alone. Another line that was pasted in its place has a mark of its own.
+ * @param rowStart - Where the row starts in the note.
+ * @example isStillFinished(before, after, 0, { start: 10, end: 13 }) // => true for a word of "- [x] Pay teh rent"
  */
-function isSameLine(before: string, after: string): boolean {
-  const old = splitFinishedLine(before)?.title
-  const now = splitFinishedLine(after)?.title
-  if (!old || !now) return false
-  return old[0] === now[0] || old.at(-1) === now.at(-1)
+function isStillFinished(
+  before: DraftRow,
+  after: DraftRow,
+  rowStart: number,
+  range: TextEditRange | undefined,
+): boolean {
+  const mark = readLineMark(before.text, rowStart)
+  return (
+    before.completionId !== undefined &&
+    mark?.isFinished === true &&
+    readLineMark(after.text)?.isFinished === true &&
+    (range === undefined || range.start >= mark.end)
+  )
+}
+
+/** Remembers the records of finished lines that went away, and gives them back to lines that return.
+ * Without it, Return in a finished line and Command+Z would leave a check mark without a record.
+ * @param from - The first new row.
+ * @param to - The row after the last new one.
+ * @example returnRecords(removed, rows, 0, 1, gone)
+ */
+function returnRecords(
+  removed: readonly DraftRow[],
+  rows: DraftRow[],
+  from: number,
+  to: number,
+  gone: Map<string, string>,
+): void {
+  const here = new Set(
+    rows.slice(from, to).flatMap(({ completionId }) => completionId ?? []),
+  )
+  for (const { completionId, text } of removed)
+    if (completionId && !here.has(completionId)) gone.set(completionId, text)
+  if (gone.size === 0) return
+  for (let index = from; index < to; index++) {
+    const { completionId, ...row } = rows[index]!
+    if (completionId || !readLineMark(row.text)?.isFinished) continue
+    for (const [id, text] of gone) {
+      if (text !== row.text) continue
+      rows[index] = { ...row, completionId: id }
+      gone.delete(id)
+      break
+    }
+  }
 }
 
 /** Replays unacknowledged local edits over a durable clear/Undo/move without overwriting newer writing.

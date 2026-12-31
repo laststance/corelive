@@ -265,24 +265,22 @@ describe.skipIf(
     expect(await note.inputValue()).toBe('One\n  - [x] Two')
   })
 
-  test('a finished line whose letters are all deleted is an open line for the next words', async () => {
+  test('a finished line without words goes away with one more Backspace', async () => {
     // Arrange
     await write('One\n- [x] Tea')
 
     // Act
-    for (const key of [
-      'Backspace',
-      'Backspace',
-      'Backspace',
-      'M',
-      'i',
-      'l',
-      'k',
-    ])
+    for (const key of ['Backspace', 'Backspace', 'Backspace'])
       await page.keyboard.press(key)
 
     // Assert
-    expect(await note.inputValue()).toBe('One\nMilk')
+    expect(await note.inputValue()).toBe('One\n- [x] ')
+
+    // Act
+    await page.keyboard.press('Backspace')
+
+    // Assert
+    expect(await note.inputValue()).toBe('One\n')
   })
 
   test('a cut takes exactly what the clipboard has, so that it can be put back', async () => {
@@ -301,6 +299,212 @@ describe.skipIf(
 
     // Assert
     expect(await note.inputValue()).toBe(NOTE)
+  })
+
+  describe('a finished line and its record', () => {
+    /** Makes the words of each test its own, because they share one history. */
+    let lines = 0
+    /** The check mark of the line with these words. */
+    const rowOf = (words: string): Locator =>
+      page.getByRole('button', { name: `Open the line again: ${words}` })
+    /** The words of all lines that Details lists. */
+    const titles = async (): Promise<string[]> =>
+      page.evaluate(async () => {
+        const { workspace } = window.liveEditorAPI!
+        const { generation } = await workspace!.snapshot()
+        const history = await workspace!.undoHistory(generation, 0, 100, '')
+        return history.completions.map(({ title }) => title)
+      })
+    const press = async (keys: readonly string[]): Promise<void> => {
+      for (const key of keys) await page.keyboard.press(key)
+    }
+
+    /** Writes a note and finishes the row that has these words. */
+    const finish = async (text: string, words: string): Promise<void> => {
+      await write(text)
+      await select(text.indexOf(words) + words.length)
+      await page.keyboard.press('Meta+Enter')
+      await rowOf(words).waitFor()
+    }
+
+    // Value: protects=one record for one finished line; fails_when=an edit around a line cuts it off from its record, so
+    // that its check mark opens the words and Details still lists them; no_claim=lines that main cleared.
+    test.each<
+      [what: string, note: string, act: (words: string) => Promise<void>]
+    >([
+      [
+        'Return behind it and Backspace',
+        '%',
+        async (): Promise<void> => press(['Enter', 'Backspace']),
+      ],
+      [
+        'Return inside it and Command+Z',
+        '%',
+        async (): Promise<void> => press(['Alt+ArrowLeft', 'Enter', 'Meta+z']),
+      ],
+      [
+        'Return inside it and Backspace',
+        '%',
+        async (): Promise<void> =>
+          press(['Alt+ArrowLeft', 'Enter', 'Backspace']),
+      ],
+      [
+        'deleting the empty row above it',
+        '\n%',
+        async (): Promise<void> => {
+          await select(0)
+          await press(['Delete'])
+        },
+      ],
+      [
+        'deleting the line above it',
+        'Above\n%',
+        async (): Promise<void> => {
+          await select(0, 6)
+          await press(['Backspace'])
+        },
+      ],
+      [
+        'deleting the line below it',
+        '%\nBelow',
+        async (): Promise<void> => {
+          const end = (await note.inputValue()).length
+          await select(end - 6, end)
+          await press(['Backspace'])
+        },
+      ],
+      [
+        'deleting it and Command+Z',
+        'Above\n%',
+        async (words): Promise<void> => {
+          await select(6, 12 + words.length)
+          await press(['Backspace', 'Meta+z'])
+        },
+      ],
+      [
+        'cutting it and pasting it lower',
+        '%\nBelow\n',
+        async (words): Promise<void> => {
+          await select(0, 7 + words.length)
+          await press(['Meta+x', 'Meta+ArrowDown', 'Meta+v'])
+        },
+      ],
+    ])('stay together after %s', async (_what, text, act) => {
+      // Arrange
+      const words = `Pay for ${++lines} plants`
+      await finish(text.replace('%', words), words)
+      const before = await titles()
+      expect(before.filter((title) => title === words)).toEqual([words])
+
+      // Act
+      await act(words)
+      await rowOf(words).click()
+      await rowOf(words).waitFor({ state: 'detached' })
+
+      // Assert
+      await expect
+        .poll(async () => (await titles()).includes(words))
+        .toBe(false)
+      expect(await note.inputValue()).toMatch(new RegExp(`(^|\\n)${words}`))
+    })
+
+    // Value: protects=the words of Details and Your year; fails_when=new words for a finished line stay in the note alone; no_claim=the time, which WorkspaceService covers.
+    test.each<[what: string, keys: string[]]>([
+      ['typed over the old ones', ['Meta+Shift+ArrowLeft']],
+      [
+        'typed after the old ones were deleted',
+        ['Alt+Shift+ArrowLeft', 'Backspace'],
+      ],
+    ])('new words, %s, reach the record', async (_what, keys) => {
+      // Arrange
+      const [old, corrected] = [`Taa${++lines}`, `Soup${lines}`]
+      await finish(`${old}\nBelow`, old)
+
+      // Act
+      await press(keys)
+      await page.keyboard.type(corrected)
+      await press(['ArrowDown'])
+
+      // Assert
+      expect(await note.inputValue()).toBe(`- [x] ${corrected}\nBelow`)
+      await expect.poll(titles).toContain(corrected)
+      expect(await titles()).not.toContain(old)
+    })
+
+    test('a check mark opens a line that was corrected a moment ago, with its new words', async () => {
+      // Arrange
+      await finish('Pay teh rent', 'Pay teh rent')
+
+      // Act
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.type('X')
+      await rowOf('Pay teh renXt').click()
+
+      // Assert
+      await expect.poll(async () => note.inputValue()).toBe('Pay teh renXt')
+      await expect
+        .poll(async () =>
+          (await titles()).filter((title) => title.startsWith('Pay teh ren')),
+        )
+        .toEqual([])
+    })
+  })
+
+  // Value: protects=a fast writer; fails_when=letters typed while the finish is being saved go into the finished line and open it; no_claim=an input method.
+  test('letters typed right after Command+Return begin the next line', async () => {
+    // Arrange
+    await write('Pay the rent')
+
+    // Act
+    await page.keyboard.press('Meta+Enter')
+    await page.keyboard.type('Next')
+
+    // Assert
+    await expect
+      .poll(async () => note.inputValue())
+      .toBe('- [x] Pay the rent\nNext')
+  })
+
+  // Value: protects=dictation and the emoji panel, which write without a key; fails_when=the caret ends inside the new words; no_claim=macOS itself.
+  test('a text that comes without a key begins the next line, and the one after it goes on there', async () => {
+    // Arrange
+    await write('Pay the rent')
+    await page.keyboard.press('Meta+Enter')
+    await expect.poll(async () => note.inputValue()).toBe('- [x] Pay the rent')
+
+    // Act
+    await page.keyboard.insertText('Call the bank')
+    await page.keyboard.insertText(' tomorrow')
+
+    // Assert
+    expect(await note.inputValue()).toBe(
+      '- [x] Pay the rent\nCall the bank tomorrow',
+    )
+  })
+
+  test('a word that is dropped at the edge of a finished line becomes its first word', async () => {
+    // Arrange
+    await write('Word here\nPay the rent')
+    await page.keyboard.press('Meta+Enter')
+    await expect
+      .poll(async () => note.inputValue())
+      .toBe('Word here\n- [x] Pay the rent')
+    await select(0, 5)
+    const { x, y } = (await note.boundingBox())!
+
+    // Act
+    await page.mouse.move(x + 35, y + 28)
+    await page.mouse.down()
+    // The browser waits a moment before a press on chosen words becomes a drag.
+    await page.waitForTimeout(300)
+    await page.mouse.move(x + 41, y + 32, { steps: 4 })
+    await page.mouse.move(x + 24, y + 52, { steps: 10 })
+    await page.mouse.up()
+
+    // Assert
+    await expect
+      .poll(async () => note.inputValue())
+      .toBe('here\n- [x] Word Pay the rent')
   })
 
   test('the arrow keys step over a mark', async () => {

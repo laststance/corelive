@@ -137,6 +137,7 @@ async function finishDueWork(): Promise<WorkspaceView> {
  */
 async function openWorkspace(): Promise<WorkspaceView> {
   try {
+    await service.correctLeftLines()
     return await finishDueWork()
   } catch {
     return view(await file.read())
