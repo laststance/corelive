@@ -1492,7 +1492,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
           'The page about [privacy](/privacy) says what stays after that.',
-          'To use CoreLive Dashboard again, press **Sign in** in **Settings ▸ Account** on your Mac, and sign in with another account. CoreLive asks before it sends anything. After **Connect this Mac**, a copy of the finished lines on that Mac goes there. Lines that you had undone stay out, and so do lines without their text.',
+          'To use CoreLive Dashboard again, press **Sign in** in **Settings ▸ Account** on your Mac, and sign in with any account. The same email address works again. CoreLive asks before it sends anything. After **Connect this Mac**, a copy of the finished lines on that Mac goes there. Lines that you had undone stay out, and so do lines without their text.',
         ],
         explains: ['dashboard#settings-delete-account'],
         related: ['sign-out', 'remove', 'account'],

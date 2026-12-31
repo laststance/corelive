@@ -131,11 +131,11 @@ test('state D names both accounts and offers Sign out as its only primary action
 test.each([
   [
     'raphtalia@example.com',
-    'The account raphtalia@example.com was deleted. Your notes and finished lines are still on this Mac.',
+    'The account raphtalia@example.com was deleted. Your notes and finished lines are still on this Mac. Sign in with any account to use CoreLive Dashboard again.',
   ],
   [
     null,
-    'Your account was deleted. Your notes and finished lines are still on this Mac.',
+    'Your account was deleted. Your notes and finished lines are still on this Mac. Sign in with any account to use CoreLive Dashboard again.',
   ],
 ])(
   'a deleted account (%s) says what is safe and offers Sign in as its only primary action',
@@ -146,14 +146,9 @@ test.each([
     })
 
     // Assert
-    expect(screen.getByText(/was deleted/).closest('p')).toHaveTextContent(
-      sentence,
-    )
-    expect(
-      screen.getByText(
-        'Sign in with another account to use CoreLive Dashboard again.',
-      ),
-    ).toBeVisible()
+    const words = screen.getByText(/was deleted/).closest('p')
+    expect(words).toBeVisible()
+    expect(words).toHaveTextContent(sentence)
     expect(primaryButtons()).toEqual(['Sign in'])
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
     expect(screen.queryByText(/waiting to send/)).toBeNull()

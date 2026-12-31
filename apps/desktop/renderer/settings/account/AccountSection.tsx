@@ -393,9 +393,9 @@ export function AccountSection({
               The account <MiddleTruncate text={account.boundEmail} />
             </>
           )}{' '}
-          was deleted. Your notes and finished lines are still on this Mac.
+          was deleted. Your notes and finished lines are still on this Mac. Sign
+          in with any account to use CoreLive Dashboard again.
         </p>
-        <p>Sign in with another account to use CoreLive Dashboard again.</p>
         <div className="flex flex-wrap gap-2">{signInButton}</div>
       </>
     )
