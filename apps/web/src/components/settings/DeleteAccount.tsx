@@ -86,9 +86,11 @@ export function DeleteAccount({
       .catch(() => null)
     if (!result) return
     // The data is gone now, also when the sign-in is left.
+    // The kept lines go first, so that a full storage has room for the mark.
+    forgetQueries()
     forgetAccountInBrowser(askedFor)
-    // The mark comes first, so that no other tab writes its lines after this one has removed them.
     markAccountDeleted(askedFor)
+    // Once more, for what another tab wrote before it could see the mark.
     forgetQueries()
     if (!result.isSignInDeleted) return
     try {

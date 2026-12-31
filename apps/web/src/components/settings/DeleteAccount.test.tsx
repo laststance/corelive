@@ -314,3 +314,54 @@ test('a full browser storage loses no draft that is only in this browser', async
   expect(document.cookie).toBe('corelive_deleted_user_ada=1')
   expect(signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' })
 })
+
+test('a second press never leaves the other tabs without the mark', async () => {
+  // Arrange: Clerk fails first, and the browser refuses the cookie
+  vi.spyOn(document, 'cookie', 'set').mockImplementation(() => {})
+  deleteOnServer.mockResolvedValueOnce({ isSignInDeleted: false })
+  const user = await openDialog()
+  await user.keyboard('delete{Enter}')
+  expect(await screen.findByText(/could not be removed/)).toBeVisible()
+  const storage = window.localStorage
+  const removed: string[] = []
+  const removeItem = storage.removeItem.bind(storage)
+  vi.spyOn(storage, 'removeItem').mockImplementation((key) => {
+    removed.push(key)
+    removeItem(key)
+  })
+
+  // Act
+  await user.keyboard('{Enter}')
+  vi.restoreAllMocks()
+
+  // Assert
+  expect(deleteOnServer).toHaveBeenCalledTimes(2)
+  expect(removed).not.toContain('corelive_deleted_user_ada')
+  expect(storage.getItem('corelive_deleted_user_ada')).toBe('1')
+})
+
+test('the kept lines make room for the mark in a full storage', async () => {
+  // Arrange: the browser refuses the cookie, and something new fits only after the lines are gone
+  vi.spyOn(document, 'cookie', 'set').mockImplementation(() => {})
+  const user = await openDialog()
+  const lines = 'REACT_QUERY_OFFLINE_CACHE'
+  const kept = new Map([[lines, 'Water the plants']])
+  vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
+    length: 0,
+    clear: () => kept.clear(),
+    key: () => null,
+    getItem: (key) => kept.get(key) ?? null,
+    removeItem: (key) => void kept.delete(key),
+    setItem: (key, value) => {
+      if (kept.has(lines)) throw new DOMException('full', 'QuotaExceededError')
+      kept.set(key, value)
+    },
+  })
+
+  // Act
+  await user.keyboard('delete{Enter}')
+  vi.restoreAllMocks()
+
+  // Assert
+  expect([...kept.keys()]).toEqual(['corelive_deleted_user_ada'])
+})

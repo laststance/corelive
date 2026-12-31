@@ -27,5 +27,7 @@ export function forgetAccountInBrowser(clerkId: string): void {
   const keys = Array.from({ length: storage.length }, (_, index) =>
     storage.key(index),
   )
-  for (const key of keys) if (key?.includes(clerkId)) storage.removeItem(key)
+  for (const key of keys)
+    // The mark of the deletion ends with the ID too, and has to stay: `corelive_deleted_user_123`.
+    if (key?.endsWith(`.${clerkId}`)) storage.removeItem(key)
 }
