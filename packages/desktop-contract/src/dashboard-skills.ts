@@ -169,6 +169,11 @@ export const RemoveSkillInputSchema = z.object({
     .optional(),
 })
 
+/** The undo of making skills from the categories: removes exactly these, while nothing was done with them. */
+export const ClearStartedSkillsInputSchema = z.strictObject({
+  nodeIds: z.array(z.number().int().positive()).min(1),
+})
+
 /** A single NodeAssignment row, returned by assign/unassign. */
 export const NodeAssignmentSchema = AssignmentRowSchema
 export type SkillNode = z.infer<typeof SkillNodeSchema>

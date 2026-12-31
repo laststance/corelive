@@ -42,6 +42,8 @@ interface NodePopoverProps {
   /** All skills; with {@link NodePopoverProps.onMove} lines can go to another one. */
   skills?: MenuSkill[]
   onMove?: (tasks: AssignedTask[], nodeId: SkillNodeId) => void
+  /** Asks for a new skill that gets these lines. The checks stay until it is there. */
+  onMoveToNew?: (tasks: AssignedTask[]) => void
   /** News about the last change in here. */
   notice?: Notice | null
   /** Lines in the skills inside it, which the row outside counts too. */
@@ -72,6 +74,7 @@ export function NodePopover({
   onRemove,
   skills = [],
   onMove,
+  onMoveToNew,
   notice = null,
   belowCount = 0,
   onAddLines,
@@ -88,7 +91,9 @@ export function NodePopover({
   /** Stays while the list is closed, so a press beside it throws nothing away. */
   const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(new Set())
   const checkedTasks = assignedTasks.filter(({ id }) => checkedIds.has(id))
-  const canMove = onMove !== undefined && skills.some(({ isHere }) => !isHere)
+  const canMove =
+    onMove !== undefined &&
+    (onMoveToNew !== undefined || skills.some(({ isHere }) => !isHere))
   // The question of removal is only honest when every line has another place to go.
   const canRemove = assignedTasks.every(
     ({ removableTodoId }) => removableTodoId !== null,
@@ -164,6 +169,9 @@ export function NodePopover({
               {canMove ? (
                 <SkillMenu
                   skills={skills}
+                  onNewSkill={
+                    onMoveToNew && ((): void => onMoveToNew(checkedTasks))
+                  }
                   onSelect={(skillId) =>
                     changeChecked(() => onMove(checkedTasks, skillId))
                   }
@@ -344,6 +352,9 @@ export function NodePopover({
                 {canMove ? (
                   <SkillMenu
                     skills={skills}
+                    onNewSkill={
+                      onMoveToNew && ((): void => onMoveToNew([task]))
+                    }
                     onSelect={(skillId) => onMove([task], skillId)}
                   >
                     <Button

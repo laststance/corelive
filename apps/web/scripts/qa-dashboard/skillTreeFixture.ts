@@ -89,17 +89,17 @@ export function createSkillTreeFixture(
             },
           ),
         }))
-  let edges: NodeEdge[] =
-    mode === 'none'
-      ? []
-      : groups.flatMap((group) =>
-          group.slice(1).map((child) => ({
-            id: takeId(),
-            skillTreeId: 1,
-            fromNodeId: group[0]!.id,
-            toNodeId: child.id,
-          })),
-        )
+  /** Connects every category with the ones inside it. */
+  const linkGroups = (): NodeEdge[] =>
+    groups.flatMap((group) =>
+      group.slice(1).map((child) => ({
+        id: takeId(),
+        skillTreeId: 1,
+        fromNodeId: group[0]!.id,
+        toNodeId: child.id,
+      })),
+    )
+  let edges: NodeEdge[] = mode === 'none' ? [] : linkGroups()
   let pool: { id: number; text: string }[] =
     mode === 'old'
       ? FINISHED_TASKS.slice(0, 3).map((text) => ({ id: takeId(), text }))
@@ -318,6 +318,24 @@ export function createSkillTreeFixture(
       )
       pool = [{ id: input.todoId, text: assignment.todoText }, ...pool]
       return assignment
+    }),
+    startFromCategories: os.handler(() => {
+      nodes = groups.flat().map((category, index) => ({
+        id: category.id,
+        skillTreeId: 1,
+        name: category.name,
+        description: null,
+        icon: null,
+        ...places[index]!,
+        assignments: [],
+      }))
+      edges = linkGroups()
+      return readTree()
+    }),
+    clearStartedSkills: os.handler(() => {
+      nodes = []
+      edges = []
+      return readTree()
     }),
     restoreSkill: os.input(RestoreSkillInputSchema).handler(({ input }) => {
       refuseTakenName(input.name)

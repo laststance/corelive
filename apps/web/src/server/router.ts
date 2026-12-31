@@ -31,6 +31,8 @@ import {
   removeSkill,
   renameSkill,
   restoreSkill,
+  startFromCategories,
+  clearStartedSkills,
   unassignTask,
 } from './procedures/skillTree'
 import {
@@ -80,6 +82,8 @@ export const router = {
     renameSkill,
     removeSkill,
     restoreSkill,
+    startFromCategories,
+    clearStartedSkills,
     listUnsortedLines,
     sortLines,
     sortByCategory,

@@ -59,8 +59,8 @@ export function SkillTreeFrame({
             </HelpTopic>
             <HelpTopic question="Can I take that back?">
               Yes. After every change, a message says what happened, with Undo
-              beside it, until you leave this page. No finished line is ever
-              deleted here.
+              beside it. The Undo of Add all by category stays until you close
+              this tab. No finished line is ever deleted here.
             </HelpTopic>
           </>
         }

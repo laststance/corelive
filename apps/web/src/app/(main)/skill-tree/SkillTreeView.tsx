@@ -16,6 +16,7 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { skillTreeSensors } from '@/lib/dnd-kit-sensors'
 
 import { DragOverlayCard } from './components/DragOverlayCard'
+import { NoSkills } from './components/NoSkills'
 import {
   RemoveSkillDialog,
   type SkillRemoval,
@@ -35,7 +36,7 @@ import { UnassignedTasksPanel } from './components/UnassignedTasksPanel'
 import { buildSkillTreeCanvasData } from './lib/buildSkillTreeCanvasData'
 import type { SkillNodeId, SkillNodeName, TodoId } from './lib/domain-types'
 import { groupSkills, listSkills } from './lib/groupSkills'
-import { listAssignedTasks } from './lib/listAssignedTasks'
+import { listAssignedTasks, type AssignedTask } from './lib/listAssignedTasks'
 import { buildInitialState, type OptimisticState } from './lib/optimistic'
 import { useLineChanges } from './useLineChanges'
 import { useSkillChanges } from './useSkillChanges'
@@ -44,7 +45,11 @@ import { useLineSearch, type UnsortedItem } from './useUnsortedLines'
 
 /** The open dialog about a skill, and which skill it is about. */
 type SkillDialog =
-  | { mode: 'add' }
+  | {
+      mode: 'add'
+      /** Lines of a skill that go into the new one. */
+      lines?: { fromId: SkillNodeId; tasks: AssignedTask[] }
+    }
   | {
       mode: 'rename' | 'move'
       skill: {
@@ -107,7 +112,14 @@ export const SkillTreeView = function SkillTreeView() {
           new Map([...current].filter(([todoId]) => !todoIds.includes(todoId))),
       ),
   })
-  const { addSkill, renameSkill, moveSkill, removeSkill } = useSkillChanges({
+  const {
+    addSkill,
+    renameSkill,
+    moveSkill,
+    removeSkill,
+    startFromCategories,
+    isStarting,
+  } = useSkillChanges({
     tree,
     setNotice,
   })
@@ -160,6 +172,8 @@ export const SkillTreeView = function SkillTreeView() {
     if (dialog?.mode === 'move') return moveSkill(dialog.skill, parentId)
     const addedId = await addSkill(name, parentId)
     if (addedId === null) return
+    if (dialog?.mode === 'add' && dialog.lines)
+      moveTasks(dialog.lines.fromId, dialog.lines.tasks, { id: addedId, name })
     // The panel can ask for a new skill, and then the checked lines are meant for it.
     if (isPanelOpen) setChosenSkillId(addedId)
     // It can stand below the edge of a long tree.
@@ -375,7 +389,19 @@ export const SkillTreeView = function SkillTreeView() {
                     isHere: skill.id === node.id,
                   }))}
                   notice={node.id === openNodeId ? listNotice : null}
-                  onMove={(tasks, target) => moveTasks(node.id, tasks, target)}
+                  onMove={(tasks, target) =>
+                    moveTasks(node.id, tasks, {
+                      id: target,
+                      name: getSkillName(target),
+                    })
+                  }
+                  onMoveToNew={(tasks) => {
+                    setOpenNodeId(null)
+                    setDialog({
+                      mode: 'add',
+                      lines: { fromId: node.id, tasks },
+                    })
+                  }}
                   onUnassign={(todoId) =>
                     void takeOutTasks(node.id, [todoId], { skillId: node.id })
                   }
@@ -409,12 +435,15 @@ export const SkillTreeView = function SkillTreeView() {
             <SkillColorKey />
           </>
         ) : (
-          <div className="space-y-1">
-            <h2 className="type-h3">No skills yet.</h2>
-            <p className="text-sm text-muted-foreground">
-              Add one to gather your finished lines.
-            </p>
-          </div>
+          <NoSkills
+            isStarting={isStarting}
+            onStart={() =>
+              void startFromCategories().then((hasStarted) => {
+                // The pressed button is gone with the empty page.
+                if (hasStarted) panelButtonRef.current?.focus()
+              })
+            }
+          />
         )}
       </SkillTreeFrame>
       {dialog === null ? null : (

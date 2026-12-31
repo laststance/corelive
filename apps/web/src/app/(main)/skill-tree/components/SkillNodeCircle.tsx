@@ -44,6 +44,7 @@ interface SkillNodeCircleProps {
   onRemove: () => void
   skills?: MenuSkill[]
   onMove?: (tasks: AssignedTask[], nodeId: SkillNodeId) => void
+  onMoveToNew?: (tasks: AssignedTask[]) => void
   onTakeOutMany?: (todoIds: TodoId[]) => void
   onMoveSkill?: () => void
   notice?: Notice | null
@@ -69,6 +70,7 @@ export function SkillNodeCircle({
   onRemove,
   skills,
   onMove,
+  onMoveToNew,
   onTakeOutMany,
   onMoveSkill,
   notice,
@@ -90,6 +92,7 @@ export function SkillNodeCircle({
         onRemove={onRemove}
         skills={skills}
         onMove={onMove}
+        onMoveToNew={onMoveToNew}
         onTakeOutMany={onTakeOutMany}
         onMoveSkill={onMoveSkill}
         notice={notice}

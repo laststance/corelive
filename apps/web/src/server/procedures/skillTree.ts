@@ -6,6 +6,7 @@ import {
   eq,
   exists,
   gt,
+  inArray,
   type SQL,
   isNotNull,
   isNull,
@@ -42,6 +43,7 @@ import { authMiddleware } from '../middleware/auth'
 import {
   AddSkillInputSchema,
   AssignTaskInputSchema,
+  ClearStartedSkillsInputSchema,
   NodeAssignmentSchema,
   RemoveSkillInputSchema,
   RenameSkillInputSchema,
@@ -733,6 +735,65 @@ export const addSkill = authMiddleware
       // An old tree is turned into the person's own first, and that keeps only skills it is told about.
       input.parentId,
     ),
+  )
+
+/**
+ * Makes one skill for each category again, for a tree that has no skill left.
+ *
+ * The empty Skill Tree page offers it, so nobody has to type every name.
+ * @returns The whole tree.
+ * @throws `CONFLICT` when there is a skill by now: the page is older than the tree.
+ * @example await call(startFromCategories, undefined, session)
+ */
+export const startFromCategories = authMiddleware
+  .output(SkillTreeSchema)
+  .handler(async ({ context }) =>
+    changeSkills('startFromCategories', context.user.id, async (tx, tree) => {
+      if (tree.skills.length > 0)
+        throw new ORPCError('CONFLICT', {
+          message: 'There are skills already.',
+        })
+      await startSkillNodes(tx, { id: tree.id, userId: context.user.id }, [])
+    }),
+  )
+
+/**
+ * Takes {@link startFromCategories} back, all of it or nothing.
+ * @param input.nodeIds - The skills that it made.
+ * @returns The whole tree.
+ * @throws `CONFLICT` when another skill is there by now, or when one of these holds a line.
+ * @example await call(clearStartedSkills, { nodeIds: [3, 4] }, session)
+ */
+export const clearStartedSkills = authMiddleware
+  .input(ClearStartedSkillsInputSchema)
+  .output(SkillTreeSchema)
+  .handler(async ({ input: { nodeIds }, context }) =>
+    changeSkills('clearStartedSkills', context.user.id, async (tx, tree) => {
+      const startedIds = new Set(nodeIds)
+      refuseLateUndo(
+        tree.skills.length === startedIds.size &&
+          tree.skills.every(({ id }) => startedIds.has(id)),
+      )
+      // Waits for a line that is being added, and makes the next one fail instead of vanish.
+      await tx
+        .select({ id: skillNodeTable.id })
+        .from(skillNodeTable)
+        .where(eq(skillNodeTable.skillTreeId, tree.id))
+        .for('update')
+      const [held] = await tx
+        .select({ id: nodeAssignmentTable.id })
+        .from(nodeAssignmentTable)
+        .where(inArray(nodeAssignmentTable.nodeId, nodeIds))
+        .limit(1)
+      refuseLateUndo(held === undefined)
+      // Lines first: their foreign keys do not cascade.
+      await tx
+        .delete(nodeEdgeTable)
+        .where(eq(nodeEdgeTable.skillTreeId, tree.id))
+      await tx
+        .delete(skillNodeTable)
+        .where(eq(skillNodeTable.skillTreeId, tree.id))
+    }),
   )
 
 /**

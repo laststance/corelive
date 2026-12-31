@@ -82,7 +82,10 @@ const { skillWrites } = vi.hoisted(() => {
       ...options,
       mutationFn: async (input: Input) => {
         // Only a removal names a skill and nothing else.
-        const { nodeId, name } = input as { nodeId?: number; name?: string }
+        const { nodeId, name } = (input ?? {}) as {
+          nodeId?: number
+          name?: string
+        }
         if (nodeId !== undefined && name === undefined)
           server.removals.push(nodeId)
         await server.beforeSkillAnswer
@@ -150,6 +153,21 @@ const { skillWrites } = vi.hoisted(() => {
               server.sortedLines.push({ lineId, nodeId: 9 })
           },
         ),
+      },
+      startFromCategories: {
+        mutationOptions: write(() => {
+          server.skills = [
+            { id: 21, name: 'General', x: 0.2, y: 0.2 },
+            { id: 22, name: 'Home', x: 0.4, y: 0.2 },
+          ]
+        }),
+      },
+      clearStartedSkills: {
+        mutationOptions: write(({ nodeIds }: { nodeIds: number[] }) => {
+          if (server.skills.some(({ id }) => !nodeIds.includes(id)))
+            server.refuse('It was changed again since then.')
+          server.skills = []
+        }),
       },
       removeSkill: {
         mutationOptions: write(
@@ -445,6 +463,7 @@ vi.mock('@/lib/orpc/client-query', () => ({
 }))
 
 beforeEach(() => {
+  window.sessionStorage.clear()
   server.skills = [...SKILLS]
   server.assigned = []
   server.edges = []
@@ -1681,7 +1700,7 @@ test('a move that does not work says so beside the lines', async () => {
       'That did not work. What you see here is saved. Try again.',
     ),
   ).toBeVisible()
-  expect(within(list).getByText('Bake bread')).toBeVisible()
+  expect(await within(list).findByText('Bake bread')).toBeVisible()
 })
 
 // Value: protects=the newer choice of another tab; fails_when=saving a name also sends the place that the skill had when the dialog opened; no_claim=two tabs that change the same name.
@@ -2166,4 +2185,108 @@ test('the checks in the list of a skill are still there when it opens again', as
 
   // Assert
   expect(screen.getByRole('checkbox', { name: 'Bake bread' })).toBeChecked()
+})
+
+// Value: protects=a skill can be split in one go; fails_when=the new skill stays empty, or the lines get lost with a cancelled dialog; no_claim=the place of the new skill.
+test('checked lines go into a new skill, and Undo brings them back', async () => {
+  // Arrange
+  const { user, list } = await openListOfGit()
+  await user.click(within(list).getByRole('checkbox', { name: 'Bake bread' }))
+  await user.click(within(list).getByRole('checkbox', { name: 'Call Mika' }))
+  await user.click(
+    within(list).getByRole('button', {
+      name: 'Move 2 finished lines to another skill',
+    }),
+  )
+
+  // Act
+  await user.click(screen.getByRole('menuitem', { name: 'New skill…' }))
+  await user.keyboard('Cooking{Enter}')
+
+  // Assert
+  expect(
+    await screen.findByText('2 finished lines are in Cooking now.'),
+  ).toBeVisible()
+  expect(
+    server.sortedLines
+      .filter(({ nodeId }) => nodeId === 9)
+      .map(({ lineId }) => lineId),
+  ).toEqual([202, 203])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(
+    await screen.findByText('2 finished lines are in Git now.'),
+  ).toBeVisible()
+  expect(server.sortedLines.every(({ nodeId }) => nodeId === 1)).toBe(true)
+})
+
+test('a cancelled new skill leaves the lines where they are, still checked', async () => {
+  // Arrange
+  const { user, list } = await openListOfGit()
+  await user.click(within(list).getByRole('checkbox', { name: 'Bake bread' }))
+  await user.click(
+    within(list).getByRole('button', {
+      name: 'Move 1 finished line to another skill',
+    }),
+  )
+
+  // Act
+  await user.click(screen.getByRole('menuitem', { name: 'New skill…' }))
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Git, 3 finished lines' }),
+  )
+
+  // Assert
+  expect(screen.getByRole('checkbox', { name: 'Bake bread' })).toBeChecked()
+})
+
+test('without a skill, one press makes a skill for each category, and Undo takes them away', async () => {
+  // Arrange
+  server.skills = []
+  const user = await openPageWithLines()
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Make a skill for each category' }),
+  )
+
+  // Assert
+  expect(
+    await screen.findByText('2 skills are made from your categories.'),
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: /^Home,/ })).toBeVisible()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(await screen.findByText('The skills are gone again.')).toBeVisible()
+  expect(screen.getByText('No skills yet.')).toBeVisible()
+})
+
+// Value: protects=the way back for a whole history; fails_when=a look at another page ends it, or it takes out lines that somebody has moved since; no_claim=a closed tab.
+test('after leaving the page, everything added by category can still be taken back', async () => {
+  // Arrange
+  const user = await openPageWithLines()
+  await user.click(screen.getByRole('button', { name: 'Add all by category' }))
+  await screen.findByText('3 finished lines added to 1 skill.')
+  cleanup()
+  server.sortedLines = server.sortedLines.map((line) =>
+    line.lineId === 202 ? { lineId: 202, nodeId: 2, moves: 1 } : line,
+  )
+  await openPageWithLines({ unsortedCount: 4 })
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo add all' }))
+
+  // Assert
+  expect(
+    await screen.findByText('2 finished lines have no skill again.'),
+  ).toBeVisible()
+  expect(server.sortedLines).toEqual([{ lineId: 202, nodeId: 2, moves: 1 }])
+  expect(screen.queryByRole('button', { name: 'Undo add all' })).toBeNull()
 })

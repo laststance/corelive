@@ -23,6 +23,7 @@ import {
 import { createCategory, listCategories } from './category'
 import { describeIfDb } from './describeIfDb'
 import {
+  clearStartedSkills,
   addSkill,
   assignTask,
   getMyTree,
@@ -30,6 +31,7 @@ import {
   removeSkill,
   renameSkill,
   restoreSkill,
+  startFromCategories,
 } from './skillTree'
 import {
   listUnsortedLines,
@@ -325,6 +327,57 @@ describeIfDb('finished lines from the Mac in the Skill Tree', () => {
       Garden: [],
       Home: ['Buy milk'],
     })
+  })
+
+  // Value: protects=an empty tree can be filled again without typing; fails_when=skills are missing or doubled, or the undo removes one that is in use; no_claim=the places of the skills.
+  test('an empty tree gets a skill for each category, and the undo removes them all or none', async () => {
+    // Arrange
+    const { clerkId, skills, lines } = await arrangeAccount([
+      ['Buy milk', 'Home'],
+    ])
+    await expect(
+      call(startFromCategories, undefined, as(clerkId)),
+    ).rejects.toMatchObject({ code: 'CONFLICT' })
+    for (const nodeId of Object.values(skills))
+      await call(removeSkill, { nodeId }, as(clerkId))
+
+    // Act
+    const { nodes, edges } = await call(
+      startFromCategories,
+      undefined,
+      as(clerkId),
+    )
+
+    // Assert
+    const idOf = (name: string) => nodes.find((node) => node.name === name)!.id
+    expect(nodes.map(({ name }) => name).sort()).toEqual([
+      'Garden',
+      'General',
+      'Home',
+    ])
+    expect(
+      edges.map(({ fromNodeId, toNodeId }) => [fromNodeId, toNodeId]),
+    ).toEqual([[idOf('Home'), idOf('Garden')]])
+
+    // Act: a line is in one of them now.
+    const nodeIds = nodes.map(({ id }) => id)
+    const [assignment] = await call(
+      sortLines,
+      { nodeId: idOf('Home'), completedIds: [lines['Buy milk']!] },
+      as(clerkId),
+    )
+    const refused = await call(
+      clearStartedSkills,
+      { nodeIds },
+      as(clerkId),
+    ).catch((error: unknown) => error)
+    await call(takeOut, { assignmentIds: [assignment!.id] }, as(clerkId))
+    const cleared = await call(clearStartedSkills, { nodeIds }, as(clerkId))
+
+    // Assert
+    expect(refused).toMatchObject({ code: 'CONFLICT' })
+    expect(cleared.nodes).toEqual([])
+    expect(cleared.edges).toEqual([])
   })
 
   // Value: protects=an undo never takes back a newer change of another tab; fails_when=it writes the old name or place over the new one, or removes a skill that is in use; no_claim=the words of the refusal.

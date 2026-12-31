@@ -25,16 +25,19 @@ export interface MenuSkill {
  * @param skills - All skills; `depth` is 1 for one that stands in another. The one marked `isHere` holds
  *   the lines already. It cannot be chosen, but without it the ones inside it would stand below another.
  * @param onSelect - Called with the chosen skill.
+ * @param onNewSkill - Asks for a new skill, which then gets the lines.
  * @param children - The button that opens the menu.
  * @example <SkillMenu skills={skills} onSelect={move}><Button>Move</Button></SkillMenu>
  */
 export function SkillMenu({
   skills,
   onSelect,
+  onNewSkill,
   children,
 }: {
   skills: MenuSkill[]
   onSelect: (skillId: SkillNodeId) => void
+  onNewSkill?: () => void
   children: ReactNode
 }) {
   return (
@@ -57,6 +60,9 @@ export function SkillMenu({
             <span className="truncate">{skill.name}</span>
           </DropdownMenuItem>
         ))}
+        {onNewSkill ? (
+          <DropdownMenuItem onSelect={onNewSkill}>New skill…</DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   )

@@ -100,6 +100,12 @@ export function useSkillChanges({ tree, setNotice }: SkillChangesInput) {
       },
     }),
   )
+  const startMutation = useMutation(
+    orpc.skillTree.startFromCategories.mutationOptions(changeOptions),
+  )
+  const clearMutation = useMutation(
+    orpc.skillTree.clearStartedSkills.mutationOptions(changeOptions),
+  )
   const removeMutation = useMutation(
     orpc.skillTree.removeSkill.mutationOptions(changeOptions),
   )
@@ -248,5 +254,35 @@ export function useSkillChanges({ tree, setNotice }: SkillChangesInput) {
     }
   }
 
-  return { addSkill, renameSkill, moveSkill, removeSkill }
+  /** Makes one skill for each category, for a tree without any.
+   * @returns Whether it worked; a refusal is shown on the page.
+   * @example await startFromCategories()
+   */
+  const startFromCategories = async (): Promise<boolean> => {
+    try {
+      const { nodes } = await startMutation.mutateAsync(undefined)
+      setNotice({
+        text: `${nodes.length} ${nodes.length === 1 ? 'skill is' : 'skills are'} made from your categories.`,
+        onUndo: async () =>
+          undoChange(
+            async () =>
+              clearMutation.mutateAsync({ nodeIds: nodes.map(({ id }) => id) }),
+            'The skills are gone again.',
+          ),
+      })
+      return true
+    } catch (failure) {
+      setNotice({ text: '', problem: explainRefusal(failure) })
+      return false
+    }
+  }
+
+  return {
+    addSkill,
+    renameSkill,
+    moveSkill,
+    removeSkill,
+    startFromCategories,
+    isStarting: startMutation.isPending,
+  }
 }

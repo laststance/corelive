@@ -22,6 +22,7 @@ import {
   startSkillChange,
 } from './lib/changes'
 import type { SkillNodeId, SkillNodeName, TodoId } from './lib/domain-types'
+import { keepUndo, readKeptUndo } from './lib/keptUndo'
 import { getSourceKey } from './lib/lineKey'
 import { getTaskId, type AssignedTask } from './lib/listAssignedTasks'
 import { applyAssignment, type OptimisticState } from './lib/optimistic'
@@ -61,8 +62,15 @@ export function useLineChanges({
   const queryClient = useQueryClient()
   const [, startTransition] = useTransition()
   const [isSortingAll, setIsSortingAll] = useState(false)
-  /** What "Add all by category" added. It stays until its undo, so no later change takes the way back. */
-  const [addedIds, setAddedIds] = useState<number[]>([])
+  const [changedIds, setChangedIds] = useState<number[] | null>(null)
+  /** What "Add all by category" added and what is still there. No later change takes this way back. */
+  const addedIds = tree
+    ? listPresentIds(tree, changedIds ?? readKeptUndo(tree.userId))
+    : []
+  const setAddedIds = (ids: number[]): void => {
+    setChangedIds(ids)
+    if (tree) keepUndo(tree.userId, ids)
+  }
   const [optimisticState, applyOptimistic] = useOptimistic(
     baseState,
     applyAssignment,
@@ -271,12 +279,13 @@ export function useLineChanges({
   }
 
   /** Moves entries to another skill, also tasks whose source is gone.
-   * @example moveTasks(3, [task], 4)
+   * @param to - The target with its name; a skill that was just added is not in the tree of this page yet.
+   * @example moveTasks(3, [task], { id: 4, name: 'APIs' })
    */
   const moveTasks = (
     fromId: SkillNodeId,
     tasks: readonly AssignedTask[],
-    toId: SkillNodeId,
+    to: { id: SkillNodeId; name: SkillNodeName },
   ): void => {
     const taskIds = new Set(tasks.map(({ id }) => id))
     const assignments =
@@ -320,7 +329,7 @@ export function useLineChanges({
           skillId: fromId,
           text:
             movedIds.length > 0
-              ? `${what} in ${getSkillName(target)} now.`
+              ? `${what} in ${target === to.id ? to.name : getSkillName(target)} now.`
               : `${what} not in a skill any more.`,
           // The entries have new numbers since the move.
           onUndo:
@@ -333,7 +342,7 @@ export function useLineChanges({
     }
     void move(
       assignments.map(({ id }) => id),
-      [fromId, toId],
+      [fromId, to.id],
       false,
     )
   }
@@ -405,6 +414,20 @@ export function useLineChanges({
           }
         : null,
   }
+}
+
+/** Leaves out assignments that are gone, or that have a new number because somebody moved them.
+ * @example listPresentIds(tree, [81, 82]) // => [82]
+ */
+function listPresentIds(
+  tree: { nodes: SkillNode[] },
+  assignmentIds: readonly number[],
+): number[] {
+  if (assignmentIds.length === 0) return []
+  const presentIds = new Set(
+    tree.nodes.flatMap(({ assignments }) => assignments.map(({ id }) => id)),
+  )
+  return assignmentIds.filter((id) => presentIds.has(id))
 }
 
 /** An assignment as the server answers with it. */
