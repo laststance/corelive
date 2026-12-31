@@ -2,8 +2,15 @@
 
 import { useAuth } from '@clerk/nextjs'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
-import { QueryClientProvider as TanstackQueryClientProvider } from '@tanstack/react-query'
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import {
+  IsRestoringProvider,
+  QueryClientProvider as TanstackQueryClientProvider,
+  type QueryClient,
+} from '@tanstack/react-query'
+import {
+  persistQueryClientRestore,
+  persistQueryClientSubscribe,
+} from '@tanstack/react-query-persist-client'
 import type * as React from 'react'
 import { useRef, useState } from 'react'
 
@@ -12,124 +19,138 @@ import {
   PERSISTED_QUERY_MAX_AGE_MS,
   PERSISTED_QUERY_STORAGE_KEY,
 } from '@/lib/constants/query'
+import { openStorage } from '@/lib/openStorage'
 import { createQueryClient } from '@/lib/query/createQueryClient'
 
-/** Creates browser persistence at provider initialization while SSR falls back to memory-only Query state. @returns A localStorage persister in the browser, or undefined on the server. @example `const persister = createPersister()` */
-function createPersister() {
-  return typeof window !== 'undefined'
-    ? createSyncStoragePersister({
-        key: PERSISTED_QUERY_STORAGE_KEY,
-        storage: window.localStorage,
-      })
-    : undefined
+/** The queries of one account in this tab. {@link QueryClientProvider} replaces it when the account changes. */
+interface QuerySession {
+  /** Undefined until Clerk has answered, null when nobody is signed in. */
+  accountId: string | null | undefined
+  queryClient: QueryClient
+  /** Counts the replaced clients; their children mount again. */
+  generation: number
 }
 
 /**
- * Watches Clerk auth state and fires `onSessionReset` on every signed-in →
- * signed-out transition. The callback is responsible for wiping both the
- * persisted and in-memory caches and for replacing the QueryClient instance
- * entirely — see `QueryClientProvider` for why that replacement matters.
- *
- * A ref tracks the prior signed-in value so we only reset on the actual
- * transition, not on first mount.
- *
- * @returns null — side-effect-only component.
+ * Restores the kept queries of one account and saves its changes from then on.
+ * @param queryClient - The client of that account.
+ * @param accountId - Clerk's user id. Queries that another account kept are deleted, not restored.
+ * @param onRestored - Called when queries may start; also when nothing was kept.
+ * @returns Stops saving. A write that still waits is dropped.
+ * @example const stop = keepQueries(queryClient, 'user_1', () => setRestored(session))
  */
-function PersisterSignOutGuard({
-  onSessionReset,
-}: {
-  onSessionReset: () => void
-}) {
-  const { isSignedIn, isLoaded } = useAuth()
-  const wasSignedIn = useRef<boolean | null>(null)
-
-  useCycleEffect(() => {
-    if (!isLoaded) return
-    if (wasSignedIn.current === true && isSignedIn === false) {
-      onSessionReset()
-    }
-    wasSignedIn.current = isSignedIn ?? false
-  }, [isSignedIn, isLoaded, onSessionReset])
-
-  return null
+function keepQueries(
+  queryClient: QueryClient,
+  accountId: string,
+  onRestored: () => void,
+): () => void {
+  const storage = openStorage()
+  if (!storage) {
+    onRestored()
+    return () => undefined
+  }
+  let isCurrent = true
+  let stopSaving = (): void => undefined
+  const options = {
+    queryClient,
+    // Match persistence lifetime to Query gcTime so restored Home data survives the documented seven-day window.
+    maxAge: PERSISTED_QUERY_MAX_AGE_MS,
+    // Reject older response shapes before hydration without touching other storage entries.
+    // Bumped when `category.list` gained `completionCount`, so no cached list lacks it.
+    buster: `orpc-v2-completion-count:${accountId}`,
+    persister: createSyncStoragePersister({
+      key: PERSISTED_QUERY_STORAGE_KEY,
+      storage: {
+        getItem: (key) => storage.getItem(key),
+        removeItem: (key) => storage.removeItem(key),
+        // It writes up to a second later, when somebody else can be signed in.
+        setItem: (key, value) => {
+          if (isCurrent) storage.setItem(key, value)
+        },
+      },
+    }),
+  }
+  void persistQueryClientRestore(options)
+    // Unreadable queries are gone; the server still has them.
+    .catch(() => undefined)
+    .then(() => {
+      if (!isCurrent) return
+      stopSaving = persistQueryClientSubscribe(options)
+      onRestored()
+    })
+  return (): void => {
+    isCurrent = false
+    stopSaving()
+  }
 }
 
 /**
- * Provider component that wraps the app with TanStack Query context and
- * localStorage persistence.
+ * Provides TanStack Query and keeps the answers in localStorage for the next visit.
  *
- * Shared-device safety: on sign-out, we do not just clear the cache — we
- * rebuild the entire QueryClient + persister pair and remount the provider.
- * The motivation is that `queryClient.clear()` cancels in-flight query
- * fetches (via their AbortController) but does NOT cancel in-flight
- * mutations. Without a full instance swap, an in-flight mutation submitted
- * by user A that resolves after the sign-out handler runs would fire its
- * `onSuccess` / `onSettled` callbacks and write stale data back into the
- * same cache via `setQueryData` / `invalidateQueries` — leaking user A's
- * data into user B's session. By replacing the QueryClient instance,
- * those old callbacks land on an orphaned client nobody renders from, and
- * the new session starts from an empty, isolated cache.
+ * Shared-device safety: queries belong to one account. They are restored only after Clerk has
+ * named it, and a sign-out deletes them, also one that happened while no tab was open.
  *
- * The `key={resetKey}` on `PersistQueryClientProvider` forces a full
- * teardown of the persistence subscription so no stale writers survive.
+ * When the account changes, the whole QueryClient is replaced and the children mount again.
+ * `queryClient.clear()` stops running queries but not running mutations: a late `onSuccess` of the
+ * old account would write into the cache of the new one. It now reaches a client nobody shows.
  *
- * @param children - React child components
- * @returns The isolated TanStack Query provider tree for the current Clerk session.
- * @example `<QueryClientProvider><App /></QueryClientProvider>`
+ * Mounted once, by {@link ApplicationProviders}.
+ * @param children - The pages that read and change data.
+ * @example <QueryClientProvider><App /></QueryClientProvider>
  */
 export const QueryClientProvider = function QueryClientProvider({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const [resetKey, setResetKey] = useState(0)
-  const [queryClient, setQueryClient] = useState(createQueryClient)
-  const [persister, setPersister] = useState(createPersister)
+  const { isLoaded, userId } = useAuth()
+  const [session, setSession] = useState<QuerySession>(() => ({
+    accountId: undefined,
+    queryClient: createQueryClient(),
+    generation: 0,
+  }))
+  const [restored, setRestored] = useState<QuerySession | null>(null)
 
-  /** Wipes the prior user's persisted and live Query state only when the Clerk sign-out guard fires. @returns Nothing after replacing the provider generation. @example `handleSessionReset()` */
-  const handleSessionReset = (): void => {
-    // 1. Wipe the persisted localStorage entry first so the hydrate pass
-    //    on the next mount cannot momentarily flash user A's data.
-    persister?.removeClient()
-    // 2. Clear in-memory state of the OLD client. This aborts in-flight
-    //    queries via their AbortControllers. In-flight mutations are NOT
-    //    aborted and will still run their callbacks — see step 3.
-    queryClient.clear()
-    // 3. Replace the client, persister, and provider subtree. Old mutation
-    //    callbacks captured the previous client via closure, so any writes
-    //    that still fire (setQueryData / invalidateQueries) land on an
-    //    orphaned instance and never reach the new session's cache.
-    setQueryClient(createQueryClient())
-    setPersister(createPersister())
-    setResetKey((currentResetKey) => currentResetKey + 1)
-  }
-
-  if (!persister) {
-    // SSR fallback: render without persistence
-    return (
-      <TanstackQueryClientProvider client={queryClient}>
-        {children}
-      </TanstackQueryClientProvider>
+  // While Clerk changes the account it answers nothing; the old one counts until then.
+  const accountId = isLoaded ? (userId ?? null) : session.accountId
+  if (accountId !== session.accountId)
+    setSession(
+      session.accountId
+        ? {
+            accountId,
+            queryClient: createQueryClient(),
+            generation: session.generation + 1,
+          }
+        : // Nobody's answers are in it yet.
+          { ...session, accountId },
     )
-  }
 
-  // Match persistence lifetime to Query gcTime so restored Home data survives the documented seven-day window.
-  const persistOptions = {
-    persister,
-    maxAge: PERSISTED_QUERY_MAX_AGE_MS,
-    // Reject older response shapes before hydration without touching other storage entries.
-    // Bumped when `category.list` gained `completionCount`, so no cached list lacks it.
-    buster: 'orpc-v2-completion-count',
-  }
+  const shownClient = useRef(session.queryClient)
+  useCycleEffect(() => {
+    // What the last account has seen leaves the memory, and its requests stop.
+    if (shownClient.current !== session.queryClient) shownClient.current.clear()
+    shownClient.current = session.queryClient
+  }, [session])
+
+  useCycleEffect(() => {
+    if (session.accountId === undefined) return
+    if (session.accountId === null) {
+      openStorage()?.removeItem(PERSISTED_QUERY_STORAGE_KEY)
+      return
+    }
+    return keepQueries(session.queryClient, session.accountId, () =>
+      setRestored(session),
+    )
+  }, [session])
 
   return (
-    <PersistQueryClientProvider
-      key={resetKey}
-      client={queryClient}
-      persistOptions={persistOptions}
-    >
-      <PersisterSignOutGuard onSessionReset={handleSessionReset} />
-      {children}
-    </PersistQueryClientProvider>
+    <TanstackQueryClientProvider client={session.queryClient}>
+      <IsRestoringProvider
+        key={session.generation}
+        value={restored !== session}
+      >
+        {children}
+      </IsRestoringProvider>
+    </TanstackQueryClientProvider>
   )
 }

@@ -32,7 +32,8 @@ function ChartUnavailable() {
   return (
     <DailyCompletionsFrame>
       <p className="h-40 text-sm text-muted-foreground">
-        The chart could not be loaded. Every day is in the list below.
+        The chart could not be loaded. Reload the page to try again. Every day
+        is in the list below.
       </p>
     </DailyCompletionsFrame>
   )

@@ -25,7 +25,7 @@ test('when the chart cannot be loaded, the card says so and the day list still w
   // Assert
   expect(
     await screen.findByText(
-      'The chart could not be loaded. Every day is in the list below.',
+      'The chart could not be loaded. Reload the page to try again. Every day is in the list below.',
     ),
   ).toBeVisible()
   expect(screen.getByText('Daily completions')).toBeVisible()

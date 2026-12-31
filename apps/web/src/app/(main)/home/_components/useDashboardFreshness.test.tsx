@@ -1,4 +1,5 @@
 import {
+  InfiniteQueryObserver,
   QueryClient,
   QueryClientProvider,
   QueryObserver,
@@ -156,6 +157,133 @@ describe('useDashboardFreshness', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(INTERVAL_MS)
     })
+
+    // Assert
+    expect(client.getQueryState(journalKey)?.isInvalidated).toBe(true)
+  })
+
+  // Value: protects=a journal that could not be read once; fails_when=the next refresh sees no change and leaves the old entries until a reload; no_claim=a journal that is not on the screen.
+  test('reads an open journal again after it failed, and then leaves it alone', async () => {
+    // Arrange
+    const client = mountFreshness()
+    const heatmapKey = orpc.completed.heatmap.key()
+    const journalKey = orpc.completed.journal.key()
+    client.setQueryData(heatmapKey, { total: 1 })
+    client.setQueryData(journalKey, { page: 'old' })
+    const readJournal = vi
+      .fn(async () => ({ page: 'new' }))
+      .mockRejectedValueOnce(new Error('Network error'))
+    const readHeatmap = vi.fn(async () => ({ total: 2 }))
+    const stops = [
+      new QueryObserver(client, { queryKey: heatmapKey, queryFn: readHeatmap }),
+      new QueryObserver(client, { queryKey: journalKey, queryFn: readJournal }),
+    ].map((observer) => observer.subscribe(() => undefined))
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 4))
+
+    // Assert
+    expect(readHeatmap).toHaveBeenCalledTimes(4)
+    expect(client.getQueryData(journalKey)).toEqual({ page: 'new' })
+    expect(readJournal).toHaveBeenCalledTimes(2)
+    for (const stop of stops) stop()
+    client.clear()
+  })
+
+  // Value: protects=a journal after a category was renamed on this page; fails_when=its refresh failed before the first poll, and no poll reads it again; no_claim=none beyond protects.
+  test('reads a journal again whose refresh failed before the first poll', async () => {
+    // Arrange — the rename has refreshed the other views already.
+    const client = mountFreshness()
+    const journalKey = orpc.completed.journal.key()
+    client.setQueryData(orpc.completed.heatmap.key(), { total: 1 })
+    client.setQueryData(journalKey, { page: 'old' })
+    const readJournal = vi
+      .fn(async () => ({ page: 'new' }))
+      .mockRejectedValueOnce(new Error('Network error'))
+    const stop = new QueryObserver(client, {
+      queryKey: journalKey,
+      queryFn: readJournal,
+    }).subscribe(() => undefined)
+    await act(async () => client.invalidateQueries({ queryKey: journalKey }))
+    expect(client.getQueryData(journalKey)).toEqual({ page: 'old' })
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 3))
+
+    // Assert
+    expect(client.getQueryData(journalKey)).toEqual({ page: 'new' })
+    expect(readJournal).toHaveBeenCalledTimes(2)
+    stop()
+    client.clear()
+  })
+
+  // Value: protects="Retry loading more" in the journal; fails_when=a poll takes a failed next page for a failed refresh and reads every loaded page again; no_claim=none beyond protects.
+  test('leaves a failed next page to its own Retry button', async () => {
+    // Arrange
+    const client = mountFreshness()
+    client.setQueryData(orpc.completed.heatmap.key(), { total: 1 })
+    const readPage = vi.fn(async ({ pageParam }: { pageParam: unknown }) => {
+      if (pageParam === 1) throw new Error('Network error')
+      return 'first page'
+    })
+    const observer = new InfiniteQueryObserver(client, {
+      queryKey: orpc.completed.journal.key(),
+      queryFn: readPage,
+      initialPageParam: 0,
+      getNextPageParam: () => 1,
+    })
+    const stop = observer.subscribe(() => undefined)
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+    await act(async () => observer.fetchNextPage())
+    expect(readPage).toHaveBeenCalledTimes(2)
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 2))
+
+    // Assert
+    expect(readPage).toHaveBeenCalledTimes(2)
+    stop()
+    client.clear()
+  })
+
+  // Value: protects=the "Retry journal" button; fails_when=every refresh reads a journal that never loaded, and the button comes and goes; no_claim=none beyond protects.
+  test('leaves a journal that never loaded to its Retry button', async () => {
+    // Arrange
+    const client = mountFreshness()
+    client.setQueryData(orpc.completed.heatmap.key(), { total: 1 })
+    const readJournal = vi.fn(async () => {
+      throw new Error('Network error')
+    })
+    const stop = new QueryObserver(client, {
+      queryKey: orpc.completed.journal.key(),
+      queryFn: readJournal,
+    }).subscribe(() => undefined)
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+    expect(readJournal).toHaveBeenCalledOnce()
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 3))
+
+    // Assert
+    expect(readJournal).toHaveBeenCalledOnce()
+    stop()
+    client.clear()
+  })
+
+  // Value: protects=a change that "Retry activity" brought; fails_when=only the heatmap shows it and the journal stays old; no_claim=none beyond protects.
+  test('reads the journal when something else has refreshed the heatmap', async () => {
+    // Arrange
+    const client = mountFreshness()
+    const heatmapKey = orpc.completed.heatmap.key()
+    const journalKey = orpc.completed.journal.key()
+    client.setQueryData(heatmapKey, { total: 1 })
+    client.setQueryData(journalKey, { page: 'old' })
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS))
+    expect(client.getQueryState(journalKey)?.isInvalidated).toBe(false)
+
+    // Act
+    client.setQueryData(heatmapKey, { total: 2 })
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS))
 
     // Assert
     expect(client.getQueryState(journalKey)?.isInvalidated).toBe(true)

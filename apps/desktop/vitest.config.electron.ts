@@ -49,8 +49,8 @@ export default defineConfig({
         '**/*.{test,spec}.{ts,tsx,cts,mts}',
         '**/__tests__/**',
         '**/*.generated.ts',
-        // The fake settings API of the Settings tests.
-        'renderer/settings/settingsTestkit.tsx',
+        // Fakes and seeded files that only tests and QA scripts use.
+        '**/*{Testkit,Fixture}.{ts,tsx}',
         '**/node_modules/**',
         '**/*.d.ts',
       ],

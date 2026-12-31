@@ -113,3 +113,34 @@ test('a shortcut with Command held does not move or open a day', () => {
   expect(newestDay).toHaveFocus()
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+// Value: protects=not calling a day a rest day when nobody asked the server about it; fails_when=the grid draws or reaches days before the 365 that the server counts; no_claim=which days the server sends (completed.integration.test.ts).
+test.each([
+  {
+    throughDate: '2026-12-30',
+    oldest: 'December 31, 2025, rest day',
+    before: /^December 30, 2025/,
+  },
+  // A leap year: the same day of the year before is 366 days back.
+  {
+    throughDate: '2028-12-31',
+    oldest: 'January 2, 2028, rest day',
+    before: /^January 1, 2028/,
+  },
+])(
+  'the grid through $throughDate starts at $oldest',
+  ({ throughDate, oldest, before }) => {
+    // Arrange
+    render(<ContributionGraph activity={{ ...ACTIVITY, throughDate }} />)
+    const grid = screen.getByLabelText(/Activity by day/)
+    const newestDay = grid.querySelector(`[data-day="${throughDate}"]`)!
+
+    // Act
+    fireEvent.keyDown(newestDay, { key: 'Home' })
+
+    // Assert
+    expect(within(grid).getByLabelText(oldest)).toHaveFocus()
+    expect(within(grid).queryByLabelText(before)).toBeNull()
+    expect(grid.querySelectorAll('[data-day]')).toHaveLength(365)
+  },
+)

@@ -77,7 +77,8 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./apps/web/coverage/unit-web/lcov.info,./apps/desktop/coverage/unit-electron/lcov.info,./packages/live-editor/coverage/unit/lcov.info,./packages/desktop-contract/coverage/unit/lcov.info
           flags: unit
-          fail_ci_if_error: false
+          # A silent failure would leave the last numbers standing. Dependabot runs get no token and cannot upload.
+          fail_ci_if_error: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
 
       - name: Upload unit coverage report artifact 📦
         if: ${{ !cancelled() }}

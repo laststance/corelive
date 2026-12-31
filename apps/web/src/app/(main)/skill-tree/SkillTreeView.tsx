@@ -6,7 +6,11 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  onlineManager,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   useId,
   useOptimistic,
@@ -26,7 +30,11 @@ import { orpc } from '@/lib/orpc/client-query'
 
 import { ConstellationCanvas } from './components/ConstellationCanvas'
 import { DragOverlayCard } from './components/DragOverlayCard'
-import { explainRefusal, SkillNameDialog } from './components/SkillNameDialog'
+import {
+  explainRefusal,
+  NO_CONNECTION,
+  SkillNameDialog,
+} from './components/SkillNameDialog'
 import { UnassignedTasksPanel } from './components/UnassignedTasksPanel'
 import { buildSkillTreeCanvasData } from './lib/buildSkillTreeCanvasData'
 import { cacheAssignment, cacheRemoval } from './lib/cacheAssignment'
@@ -38,6 +46,21 @@ import {
   type OptimisticState,
 } from './lib/optimistic'
 import { useSkillTreeQueries } from './useSkillTreeQueries'
+
+/** Marks adding, renaming and removing a skill, whose answers all hold the whole tree. */
+const SKILL_CHANGE_KEY = ['skill-tree', 'skill-change']
+
+/**
+ * Runs before a skill is added, renamed or removed.
+ * @returns When it was sent, to tell a late answer from a newer one.
+ * @throws `NO_CONNECTION` while the browser is offline. The request would first wait many seconds
+ *   for a sign-in token and say nothing.
+ * @example startSkillChange() // => 5312.4
+ */
+function startSkillChange(): number {
+  if (!onlineManager.isOnline()) throw NO_CONNECTION
+  return performance.now()
+}
 
 /**
  * The Skill Tree page: completed tasks gathered under the person's own skills.
@@ -53,6 +76,8 @@ export const SkillTreeView = function SkillTreeView() {
   const panelId = useId()
   const panelButtonRef = useRef<HTMLButtonElement>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
+  /** Skills whose removal has no answer yet. */
+  const removing = useRef(new Set<SkillNodeId>())
   /** The skill whose name is being typed: `null` for a new one, undefined while no dialog is open. */
   const [namedSkill, setNamedSkill] = useState<
     { id: SkillNodeId; name: SkillNodeName } | null | undefined
@@ -137,9 +162,24 @@ export const SkillTreeView = function SkillTreeView() {
 
   /** After every answer: another tab can have sorted tasks, and a refused change means an old list. */
   const changeOptions = {
-    onSuccess: showChangedTree,
+    mutationKey: SKILL_CHANGE_KEY,
+    // {@link startSkillChange} answers without a connection; TanStack Query would wait for one.
+    networkMode: 'always',
+    onMutate: startSkillChange,
+    onSuccess: async (
+      changedTree: NonNullable<typeof tree>,
+      _input: unknown,
+      sentAt: number,
+    ): Promise<void> => {
+      // An answer that was overtaken shows an older tree; the lists are read again anyway.
+      const isOvertaken = queryClient
+        .getMutationCache()
+        .findAll({ mutationKey: SKILL_CHANGE_KEY, status: 'success' })
+        .some(({ state }) => Number(state.context) > sentAt)
+      if (!isOvertaken) await showChangedTree(changedTree)
+    },
     onSettled: () => void refreshAssignments(),
-  }
+  } as const
   const addMutation = useMutation(
     orpc.skillTree.addSkill.mutationOptions(changeOptions),
   )
@@ -160,13 +200,16 @@ export const SkillTreeView = function SkillTreeView() {
    */
   const handleRemove = async (nodeId: SkillNodeId): Promise<void> => {
     // A second press would be told that the skill is gone.
-    if (removeMutation.isPending) return
+    if (removing.current.has(nodeId)) return
+    removing.current.add(nodeId)
     const pressedButton = document.activeElement
     try {
       await removeMutation.mutateAsync({ nodeId })
     } catch {
       // The mutation has already shown its error toast.
       return
+    } finally {
+      removing.current.delete(nodeId)
     }
     setOpenNodeId((current) => (current === nodeId ? null : current))
     // The skill's own circle is gone. Someone who went on meanwhile keeps their place.

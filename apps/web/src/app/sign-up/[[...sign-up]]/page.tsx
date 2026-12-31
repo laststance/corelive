@@ -4,6 +4,7 @@ import { SignUp } from '@clerk/nextjs'
 
 import { useIsElectron } from '@/components/auth/ElectronLoginForm'
 import { ElectronSignUpForm } from '@/components/auth/ElectronSignUpForm'
+import { NeedsStorage } from '@/components/auth/NeedsStorage'
 
 /**
  * Sign Up Page with Electron Email/Password Support
@@ -20,26 +21,28 @@ const Page = function Page() {
   const isElectron = useIsElectron()
 
   return (
-    <div className="grid h-screen place-items-center">
-      {isElectron ? (
-        <div className="w-full max-w-sm rounded-lg bg-card p-8 shadow-lg">
-          <h1 className="mb-6 text-center text-2xl font-semibold text-card-foreground">
-            Create your account
-          </h1>
-          <ElectronSignUpForm />
-          <div className="mt-6 border-t border-border pt-4">
-            <p className="text-center text-xs text-muted-foreground">
-              Already have an account?{' '}
-              <a href="/login" className="text-primary hover:underline">
-                Sign in
-              </a>
-            </p>
+    <NeedsStorage>
+      <div className="grid h-screen place-items-center">
+        {isElectron ? (
+          <div className="w-full max-w-sm rounded-lg bg-card p-8 shadow-lg">
+            <h1 className="mb-6 text-center text-2xl font-semibold text-card-foreground">
+              Create your account
+            </h1>
+            <ElectronSignUpForm />
+            <div className="mt-6 border-t border-border pt-4">
+              <p className="text-center text-xs text-muted-foreground">
+                Already have an account?{' '}
+                <a href="/login" className="text-primary hover:underline">
+                  Sign in
+                </a>
+              </p>
+            </div>
           </div>
-        </div>
-      ) : (
-        <SignUp path="/sign-up" forceRedirectUrl="/home" />
-      )}
-    </div>
+        ) : (
+          <SignUp path="/sign-up" forceRedirectUrl="/home" />
+        )}
+      </div>
+    </NeedsStorage>
   )
 }
 

@@ -1,6 +1,10 @@
 'use client'
 
-import { type QueryClient, useQueryClient } from '@tanstack/react-query'
+import {
+  type Query,
+  type QueryClient,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { orpc } from '@/lib/orpc/client-query'
@@ -31,12 +35,18 @@ export function useDashboardFreshness(
 
   useCycleEffect(() => {
     let isRefreshInFlight = false
+    /** What Home showed when its journal was read last. */
+    let journalSignature: string | null = null
 
     const handleWake = (): void => {
       // Hidden tabs skip; a pending refresh absorbs overlapping triggers.
       if (isRefreshInFlight || document.visibilityState !== 'visible') return
       isRefreshInFlight = true
-      refreshDashboardViews(queryClient)
+      journalSignature ??= readDashboardChangeSignature(queryClient)
+      refreshDashboardViews(queryClient, journalSignature)
+        .then((signature) => {
+          journalSignature = signature
+        })
         .catch(() => {
           // A failed refresh must not wedge the guard; the next trigger retries.
         })
@@ -57,7 +67,8 @@ export function useDashboardFreshness(
 }
 
 /**
- * Re-reads Home's single-request views, then the completed journal only when they changed.
+ * Re-reads Home's single-request views, then the completed journal only when they changed since
+ * the journal was read last.
  *
  * Invalidating an active infinite query refetches every page it has loaded, so
  * a journal scrolled deep into history would cost one request per page on
@@ -68,12 +79,16 @@ export function useDashboardFreshness(
  * which always refreshes the journal.
  *
  * @param queryClient - The client whose Home queries are refreshed.
- * @returns Resolves after the cheap views reconcile and, when they changed, the journal too.
+ * @param journalSignature - What {@link readDashboardChangeSignature} said when the journal was read.
+ * @returns The signature that the journal stands for now: the old one when it could not be read, so
+ *   the next refresh tries again.
  * @example
- * await refreshDashboardViews(queryClient) // journal refetched only if the heatmap or categories moved
+ * signature = await refreshDashboardViews(queryClient, signature) // journal refetched only if the heatmap or categories moved
  */
-async function refreshDashboardViews(queryClient: QueryClient): Promise<void> {
-  const signatureBeforeRefresh = readDashboardChangeSignature(queryClient)
+async function refreshDashboardViews(
+  queryClient: QueryClient,
+  journalSignature: string,
+): Promise<string> {
   const refresh = Promise.all([
     queryClient.invalidateQueries({ queryKey: orpc.category.list.key() }),
     queryClient.invalidateQueries({ queryKey: orpc.completed.heatmap.key() }),
@@ -89,12 +104,31 @@ async function refreshDashboardViews(queryClient: QueryClient): Promise<void> {
     .catch(() => undefined)
 
   await refresh
+  const queryKey = orpc.completed.journal.key()
+  const isJournalOutdated = (): boolean =>
+    queryClient
+      .getQueryCache()
+      .findAll({ queryKey, type: 'active' })
+      .some(hasFailedRefresh)
+  const signature = readDashboardChangeSignature(queryClient)
   // Unchanged heatmap and categories mean no completion moved: skip the per-page journal refetch.
-  if (readDashboardChangeSignature(queryClient) === signatureBeforeRefresh)
-    return
-  await queryClient.invalidateQueries({
-    queryKey: orpc.completed.journal.key(),
-  })
+  if (signature === journalSignature && !isJournalOutdated()) return signature
+  await queryClient.invalidateQueries({ queryKey })
+  return isJournalOutdated() ? journalSignature : signature
+}
+
+/**
+ * Tells whether a query shows old entries because its last refresh failed.
+ * One that never loaded, or whose next page failed, has a Retry button of its own; reading it
+ * again from here would take that button away.
+ * @example hasFailedRefresh(queryClient.getQueryCache().find({ queryKey })!) // => false
+ */
+function hasFailedRefresh({ state }: Query): boolean {
+  return (
+    state.status === 'error' &&
+    state.data !== undefined &&
+    !state.fetchMeta?.fetchMore
+  )
 }
 
 /**
