@@ -856,10 +856,19 @@ test('Command+Z takes a finish back after the Undo button is gone', async () => 
 test('after the Undo button, Command+Z takes back the finish before it', async () => {
   // Arrange
   const { user, note, line } = await openEditor({ notes: { 1: 'A\nB' } })
-  act(() => note.setSelectionRange(0, 3))
-  await user.keyboard('{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] A\n- [x] B'))
-  await user.click(await within(line()).findByRole('button', { name: /Undo/ }))
+  for (const [place, text] of [
+    [1, '- [x] A\nB'],
+    [9, '- [x] A\n- [x] B'],
+  ] as const) {
+    act(() => note.setSelectionRange(place, place))
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(note).toHaveValue(text))
+  }
+  await user.click(
+    await within(line()).findByRole('button', {
+      name: 'Undo the last finished line',
+    }),
+  )
   await waitFor(() => expect(note).toHaveValue('- [x] A\nB'))
 
   // Act
