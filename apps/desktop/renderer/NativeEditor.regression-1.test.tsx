@@ -171,6 +171,7 @@ function mountEditor(
       workspace: snapshot.workspace,
       savedAt: 0,
       notes: [],
+      otherTextCount: 0,
       finishedLines: { count: 0, newest: null },
     }),
     recover: async () => false,

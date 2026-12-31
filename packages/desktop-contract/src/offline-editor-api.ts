@@ -67,6 +67,8 @@ export interface FinishedDay {
     /** Null when an older version of CoreLive kept only the time of a line. */
     title: string | null
     completedAt: number
+    /** The zone it was finished in; null when it is not known. */
+    timezone: string | null
     /** Null when that older version did not keep the category. */
     categoryId: string | null
   }[]
@@ -87,6 +89,8 @@ export interface OfflineRecoveryPreview {
     /** The first few of them. */
     firstLines: string[]
   }[]
+  /** How many notes of deleted categories and set-aside texts the copy has besides. */
+  otherTextCount: number
   finishedLines: {
     count: number
     /** The words of the last one, or null without any. */

@@ -11,9 +11,10 @@ import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes
 import { Button } from '@corelive/live-editor/ui/button'
 import { X } from 'lucide-react'
 import type * as React from 'react'
-import { useId, useLayoutEffect } from 'react'
+import { useId } from 'react'
 
 import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from './dragRegion'
+import { FieldText } from './FieldText'
 import { FinishedLineChecks } from './FinishedLineChecks'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { finishKeys } from './isApplePlatform'
@@ -232,25 +233,6 @@ function EditorHeader({
       </div>
     </header>
   )
-}
-
-/**
- * Writes the text into the note when it did not come from the keyboard, such as a finished line.
- *
- * While somebody types, the text belongs to the browser, so Command+Z takes back whole words as in
- * every field of a Mac. A textarea with a `value` or a `defaultValue` cannot do that: React writes
- * it into the element after each letter, and then the browser takes back single letters.
- * It stands between the field and the layers over it, because React runs their effects in this
- * order, and the layers measure the field with its new text.
- * @example <FieldText fieldId={id} text={state.text} />
- */
-function FieldText({ fieldId, text }: { fieldId: string; text: string }): null {
-  useLayoutEffect(() => {
-    const field = document.getElementById(fieldId)
-    if (field instanceof HTMLTextAreaElement && field.value !== text)
-      field.value = text
-  })
-  return null
 }
 
 /**

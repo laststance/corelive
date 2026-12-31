@@ -56,6 +56,7 @@ export function NativeStateScene({
   const isCopyEmpty =
     preview !== null &&
     preview.finishedLines.count === 0 &&
+    preview.otherTextCount === 0 &&
     preview.notes.every(({ lineCount }) => lineCount === 0)
   return (
     <main className="flex h-dvh min-w-0 flex-col gap-4 overflow-y-auto px-5 py-3 font-sans text-sm">
@@ -216,6 +217,14 @@ function RecoveryPreview({
             ))}
           </li>
         ))}
+        {preview.otherTextCount > 0 && (
+          <li className="flex justify-between gap-3 py-3 font-medium">
+            Other texts
+            <span className="type-small shrink-0 text-muted-foreground">
+              {preview.otherTextCount}
+            </span>
+          </li>
+        )}
         <li className="space-y-0.5 py-3">
           <p className="flex justify-between gap-3 font-medium">
             Finished lines

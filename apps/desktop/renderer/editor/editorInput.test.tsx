@@ -29,7 +29,11 @@ afterEach(() => {
 })
 
 /** Mounts the writing field with only its input rules, and reports its edits and the lines it wants to keep. */
-function openField(isNotesOnly: boolean, value = 'A plain sentence') {
+function openField(
+  isNotesOnly: boolean,
+  value = 'A plain sentence',
+  isAfterFinish = true,
+) {
   const keep = vi.fn()
   const change = vi.fn()
   /** The smallest host the input rules need. */
@@ -41,6 +45,8 @@ function openField(isNotesOnly: boolean, value = 'A plain sentence') {
       onChange: change,
       onKeep: keep,
       isNotesOnly,
+      isAfterFinish: () => isAfterFinish,
+      hasCheckMarks: !isNotesOnly,
     })
     return <textarea aria-label="Note" {...textareaProps} />
   }
@@ -207,4 +213,45 @@ test('a space at the end of a finished line only starts the new line', () => {
   // Assert
   expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
   expect(space.defaultPrevented).toBe(true)
+})
+
+// Value: protects=correcting the last word of a finished line; fails_when=the second letter of the new word goes to a new line; no_claim=what counts as a change, which the store decides.
+test('a letter at the end of a finished line stays there after another change', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED, false)
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  fireEvent(field, typed('s'))
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+})
+
+// Value: protects=lines that nobody asked to finish; fails_when=Command+Enter on an empty row goes on to the lines further up, or a held key does; no_claim=the button, which shows a far line first.
+test('Command+Enter on an empty row means the line right above it and no other', () => {
+  // Arrange
+  const text = 'Pay the rent\n- [x] Call home\n'
+  const { field, keep } = openField(false, text)
+  field.setSelectionRange(text.length, text.length)
+
+  // Act
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true, repeat: true })
+
+  // Assert: the caret itself, where there is no line, and only once.
+  expect(keep).toHaveBeenCalledExactlyOnceWith(field, text.length)
+})
+
+// Value: protects=opening a checkbox by hand where no mark covers it; fails_when=the caret jumps to the words; no_claim=none beyond protects.
+test('a click between the brackets stays there where no check mark is shown', () => {
+  // Arrange
+  const { field } = openField(true, FINISHED)
+  field.setSelectionRange(3, 3)
+
+  // Act
+  fireEvent.click(field)
+
+  // Assert
+  expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3])
 })

@@ -92,9 +92,11 @@ function useDetailPages(
   const { details: detailsAt, undo: undoAt, recovery: recoveryAt } = offsets
   const [state, setState] = useState<{
     pages: Pages | null
+    /** What the finished lines of {@link pages} were searched for. */
+    search: string
     key: string
     error: boolean
-  }>({ pages: null, key: '', error: false })
+  }>({ pages: null, search: '', key: '', error: false })
   const [retryVersion, setRetryVersion] = useState(0)
   const requestKey = [
     main.generation,
@@ -122,7 +124,7 @@ function useDetailPages(
         )
         // The only row of the last page went away, so the page before it is the last one now.
         if (last) onPastEnd(last)
-        else setState({ pages, key: requestKey, error: false })
+        else setState({ pages, search, key: requestKey, error: false })
       })
       .catch(() => {
         if (!stale)
@@ -394,7 +396,8 @@ export function NativeDetails({
             busy={busy || data.loading}
             onUndo={onUndo}
             onMove={(completion) => openRepair({ kind: 'move', completion })}
-            search={search}
+            search={data.search}
+            isSearching={search !== '' || data.search !== ''}
             onSearch={searchLines}
             pagination={paginate('undo', data.pages.undo.total)}
           />
@@ -479,6 +482,7 @@ function FinishedLines({
   onUndo,
   onMove,
   search,
+  isSearching,
   onSearch,
   pagination,
 }: {
@@ -489,6 +493,8 @@ function FinishedLines({
   onMove: (completion: OfflineCompletion) => void
   /** What the page was read for; empty for all lines. */
   search: string
+  /** Keeps the field, and the focus in it, until all lines are back. */
+  isSearching: boolean
   onSearch: (text: string) => void
 } & Pagination) {
   const { today, timezone } = useLocalDay()
@@ -507,7 +513,7 @@ function FinishedLines({
       >
         Finished lines
       </h3>
-      {(search !== '' || page.total > PAGE_SIZE) && (
+      {(isSearching || page.total > PAGE_SIZE) && (
         <SearchLines onSearch={onSearch} />
       )}
       {search !== '' ? (

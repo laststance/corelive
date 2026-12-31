@@ -5,7 +5,6 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace'
 import type {
   OfflineCommandResult,
-  OfflineCompletion,
   OfflineDraftRecord,
   OfflineEditorSnapshot,
   WorkspaceCommand,
@@ -35,6 +34,8 @@ type Buffer = {
   base: OfflineDraft
   rows: DraftRow[]
   version: number
+  /** The version that the last finish was made of; letters typed since then make a higher one. */
+  finishedVersion: number
   acknowledged: number
   edits: DraftEdit[]
   selection: EditorSelection
@@ -95,8 +96,9 @@ const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
 const rowsText = (rows: DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
 
-/** When a line was finished, and in which zone. */
+/** The time that a line gets when it is finished again, and the id of its new completion. */
 interface FinishTime {
+  completionId: string
   completedAt: number
   timezone: string
 }
@@ -105,8 +107,17 @@ interface FinishTime {
 export interface UndoneLine {
   id: string
   title: string | null
+  /** The words as they were typed. The title can have another name from CoreLive Dashboard. */
+  rawText?: string
   completedAt: number
-  timezone?: string
+  timezone?: string | null
+  /** Where the line was listed, which can differ from the note with its text. */
+  categoryId?: string | null
+}
+
+/** A line that was finished in this window, for Command+Z. */
+interface FinishedHere extends UndoneLine {
+  noteId: string
 }
 
 /**
@@ -151,10 +162,10 @@ export class DurableEditorStore {
   private initializing = false
   private selectionRevision = 0
   private notice: CompletionNotice | null = null
-  /** The completions since the writer last typed, the newest at the end; Command+Z takes them back one by one. */
-  private finishedSinceTyping: string[] = []
-  /** The rows that Command+Z opened again with their old times, for Shift+Command+Z. */
-  private reopenedRows: ({ id: string } & FinishTime)[] = []
+  /** The lines that were finished since the writer last typed, the newest at the end; Command+Z takes them back one by one. */
+  private finishedSinceTyping: FinishedHere[] = []
+  /** The lines that were opened again since then, for Shift+Command+Z. */
+  private reopened: FinishedHere[] = []
   private exitRequestId: string | null = null
   /** The note that the last accepted command wrote; {@link undo} reads it. */
   private written: OfflineDraftRecord | null = null
@@ -261,7 +272,7 @@ export class DurableEditorStore {
     )
       return
     this.finishedSinceTyping = []
-    this.reopenedRows = []
+    this.reopened = []
     const change = editDraftRows(buffer.rows, text, range, ++buffer.version)
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
@@ -412,11 +423,11 @@ export class DurableEditorStore {
     const generation = buffer.generation
     const version = buffer.version
     const capturedSelectionVersion = buffer.selectionInputVersion
-    const { completedAt, timezone } = time ?? {
+    const { completionId, completedAt, timezone } = time ?? {
+      completionId: crypto.randomUUID(),
       completedAt: Date.now(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
-    const completionId = crypto.randomUUID()
     this.completing.add(row.id)
     this.cancelAutosave()
     try {
@@ -507,7 +518,8 @@ export class DurableEditorStore {
       const rowStart = offset
       offset += text.length + 1
       const isTouched = rowStart < end && rowStart + text.length > start
-      return isTouched && getKeepLineIntent(text, 0)?.kind !== 'checked'
+      const kind = getKeepLineIntent(text, 0)?.kind
+      return isTouched && kind !== undefined && kind !== 'checked'
     })
     for (const { id } of open) {
       // An earlier line can clear itself away meanwhile, which moves the ones below it.
@@ -518,82 +530,107 @@ export class DurableEditorStore {
     return open.length
   }
 
-  /** Whether finishing this line is still the last thing the writer did, or they have typed since.
-   * @example if (store.isLastFinish(completion.id)) return undoButton
+  /** Whether nothing was typed since the last finish in the open note, or since it opened.
+   * @example if (store.isAfterFinish()) startNewLine()
    */
-  isLastFinish(completionId: string): boolean {
-    return this.finishedSinceTyping.at(-1) === completionId
+  isAfterFinish(): boolean {
+    return this.current?.version === this.current?.finishedVersion
   }
 
   /** Finds the line that Command+Z takes back, or null when the writer has typed since.
    * It works longer than the Undo button is shown, and only in the note that holds the line.
-   * @example const completion = store.takeLastFinish()
+   * @example const line = store.lastFinish()
    */
-  takeLastFinish(): OfflineCompletion | null {
-    if (this.main.phase !== 'ready') return null
-    const lastId = this.finishedSinceTyping.at(-1)
-    const completion = this.main.workspace.recentUndo.find(
-      ({ id, categoryId }) =>
-        id === lastId && categoryId === this.current?.categoryId,
+  lastFinish(): FinishedHere | null {
+    return (
+      this.finishedSinceTyping
+        .filter(({ noteId }) => noteId === this.current?.categoryId)
+        .at(-1) ?? null
     )
-    if (!completion) return null
-    this.finishedSinceTyping.pop()
-    const { lineId, completedAt, timezone } = completion
-    this.reopenedRows.push({ id: lineId, completedAt, timezone })
-    return completion
   }
 
-  /** Finishes the line again that Command+Z took back, with its old time; Shift+Command+Z asks for it.
+  /** Finishes the line again that was just opened, with its old time; Shift+Command+Z asks for it.
    * @returns Whether there was such a line, so that the browser does not redo typing as well.
    * @example if (store.redoFinish()) event.preventDefault()
    */
   redoFinish(): boolean {
-    const rows = this.current?.rows ?? []
-    const last = this.reopenedRows.at(-1)
-    const index = rows.findIndex(({ id }) => id === last?.id)
-    if (!last || index < 0) return false
-    void this.completeAt(lineStartOffset(rowsText(rows), index), last)
+    const last = this.reopened.at(-1)
+    if (!last || last.noteId !== this.current?.categoryId) return false
+    this.reopened.pop()
+    void this.finishAgain(last, last.noteId)
     return true
   }
 
   /**
-   * Finishes a line again after Undo, with the time it had, so that it goes back to its day.
+   * Finishes a line again after Undo, with the time and the category it had, so that it goes back to its day.
    *
    * "Finish again" beside the result of Undo calls it. The line can be in a note that is not open.
    * Lines with the same words are equal, so any open one of them will do.
    * @param line - The line as it was listed before Undo.
-   * @param categoryId - The note that got its text, from {@link undo}.
+   * @param noteId - The note that got its text, from {@link undo}.
    * @returns False when the line is no longer there or could not be saved.
    * @example await store.finishAgain(line, noteId)
    */
-  async finishAgain(line: UndoneLine, categoryId: string): Promise<boolean> {
+  async finishAgain(line: UndoneLine, noteId: string): Promise<boolean> {
     const time = {
+      completionId: crypto.randomUUID(),
       completedAt: line.completedAt,
       timezone:
         line.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
     const isLine = ({ text, completionId }: DraftRow): boolean =>
       completionId === undefined &&
-      normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
-        line.title
-    if (this.current?.categoryId === categoryId) {
-      const { rows } = this.current
-      const index = rows.findIndex(isLine)
-      return (
-        index >= 0 &&
-        this.completeAt(lineStartOffset(rowsText(rows), index), time)
-      )
-    }
-    const draft =
-      this.written?.categoryId === categoryId ? this.written.draft : null
-    const row = draft?.rows.find(isLine)
-    if (!draft || !row || this.isForNotes(categoryId)) return false
+      (text === line.rawText ||
+        normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
+          line.title)
+    const isFinished =
+      this.current?.categoryId === noteId
+        ? await this.finishRow(isLine, time)
+        : await this.finishRowElsewhere(isLine, time, noteId)
+    // The text can stand in another note than the line belongs to, after "Change category".
+    if (isFinished && line.categoryId && line.categoryId !== noteId)
+      await this.command({
+        type: 'moveCompletion',
+        commandId: crypto.randomUUID(),
+        completionId: time.completionId,
+        categoryId: line.categoryId,
+      })
+    return isFinished
+  }
+
+  /** Finishes a row of the open note, for {@link finishAgain}.
+   * @example await this.finishRow((row) => row.text === 'Ship it', time)
+   */
+  private async finishRow(
+    isLine: (row: DraftRow) => boolean,
+    time: FinishTime,
+  ): Promise<boolean> {
+    const rows = this.current?.rows ?? []
+    const index = rows.findIndex(isLine)
+    return (
+      index >= 0 &&
+      this.completeAt(lineStartOffset(rowsText(rows), index), time)
+    )
+  }
+
+  /** Finishes a row of a note that is not open, for {@link finishAgain}. Only the answer to Undo shows its rows.
+   * @example await this.finishRowElsewhere((row) => row.text === 'Ship it', time, noteId)
+   */
+  private async finishRowElsewhere(
+    isLine: (row: DraftRow) => boolean,
+    time: FinishTime,
+    noteId: string,
+  ): Promise<boolean> {
+    if (this.written?.categoryId !== noteId || this.isForNotes(noteId))
+      return false
+    const { rows, revision } = this.written.draft
+    const row = rows.find(isLine)
+    if (!row) return false
     return this.command({
       type: 'complete',
       commandId: crypto.randomUUID(),
-      completionId: crypto.randomUUID(),
-      categoryId,
-      baseRevision: draft.revision,
+      categoryId: noteId,
+      baseRevision: revision,
       rowId: row.id,
       ...time,
     })
@@ -638,11 +675,25 @@ export class DurableEditorStore {
    * @example const noteId = await store.undo(completion.id)
    */
   async undo(completionId: string): Promise<string | null> {
+    // The line leaves the list now, so a second Command+Z before the answer takes the one before it.
+    const finish = this.finishedSinceTyping.find(
+      ({ id }) => id === completionId,
+    )
+    if (finish) {
+      this.finishedSinceTyping = this.finishedSinceTyping.filter(
+        (each) => each !== finish,
+      )
+      this.reopened.push(finish)
+    }
     const accepted = await this.command({
       type: 'undo',
       commandId: crypto.randomUUID(),
       completionId,
     })
+    if (!accepted && finish) {
+      this.reopened = this.reopened.filter((each) => each !== finish)
+      this.finishedSinceTyping.push(finish)
+    }
     return accepted ? (this.written?.categoryId ?? null) : null
   }
 
@@ -1020,13 +1071,21 @@ export class DurableEditorStore {
    * Letters typed while the answer was on its way are what Command+Z has to take back first.
    * @example this.acceptFinish(pending)
    */
-  private acceptFinish({ buffer, command }: PendingCommand): void {
-    if (command.type !== 'complete') return
-    if (this.current === buffer && buffer.acknowledged === buffer.version)
-      this.finishedSinceTyping.push(command.completionId)
-    this.reopenedRows = this.reopenedRows.filter(
-      ({ id }) => id !== command.rowId,
+  private acceptFinish({ buffer, command, noticeTitle }: PendingCommand): void {
+    if (
+      command.type !== 'complete' ||
+      command.categoryId !== buffer.categoryId ||
+      buffer.acknowledged !== buffer.version
     )
+      return
+    buffer.finishedVersion = buffer.version
+    this.finishedSinceTyping.push({
+      id: command.completionId,
+      title: noticeTitle ?? null,
+      completedAt: command.completedAt,
+      timezone: command.timezone,
+      noteId: command.categoryId,
+    })
   }
 
   /** Uses a bounded acknowledgement wait; timing out never implies that the command was not committed.
@@ -1145,6 +1204,7 @@ export class DurableEditorStore {
         base: workspace.draft,
         rows: workspace.draft.rows,
         version: 0,
+        finishedVersion: 0,
         acknowledged: 0,
         edits: [],
         selection: { start: caret, end: caret, direction: 'none' },

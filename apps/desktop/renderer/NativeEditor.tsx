@@ -228,6 +228,8 @@ function PreparedEditor({
     ref: textarea,
     value: state.text,
     isNotesOnly,
+    isAfterFinish: () => store.isAfterFinish(),
+    hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
     onChange: (text, range) => store.edit(text, range),
     onKeep: (field, caret) => {
       if (state.exitPending) return
@@ -254,9 +256,9 @@ function PreparedEditor({
       void store.completeAt(caret)
     },
     onUndoFinish: () => {
-      const completion = store.takeLastFinish()
-      if (!completion) return false
-      void undo(completion)
+      const line = store.lastFinish()
+      if (!line) return false
+      void undo(line)
       return true
     },
     onRedoFinish: () => {

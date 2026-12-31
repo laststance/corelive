@@ -42,46 +42,38 @@ function titleStartAt(text: string, caret: number): number | null {
   return caret < start + prefix ? start + prefix : null
 }
 
-/**
- * Starts a new line when somebody goes on writing at the end of a finished one.
- *
- * The caret stays there after Command+Enter. Without this, the next thing would become a part of
- * the struck line, where nothing can finish it. The browser inserts the line break itself, so that
- * its undo history and the store see it like a typed one.
- * @param field - The note, just before new letters arrive.
- * @param isNotesOnly - A category for notes has no finished lines.
- * @returns Whether a new line was started.
- * @example leaveFinishedLine(textarea)
+/** Tells whether a row has words that are not finished yet.
+ * @example isOpen('- [x] Ship it') // => false
  */
-function leaveFinishedLine(
-  field: HTMLTextAreaElement,
-  isNotesOnly = false,
-): boolean {
-  const { value, selectionStart, selectionEnd } = field
-  if (isNotesOnly || selectionStart !== selectionEnd) return false
-  const { row, start } = rowAt(value, selectionStart)
-  if (selectionStart !== start + row.length || !splitFinishedLine(row))
-    return false
-  document.execCommand('insertText', false, '\n')
-  return true
+const isOpen = (row: string): boolean =>
+  row.trim() !== '' && splitFinishedLine(row) === null
+
+/** Finds the line that Command+Enter means. Many people press Return after a line by habit, and the
+ * empty row it leaves means the line above.
+ * @returns A place inside that line. It is the caret itself when nothing better is near.
+ * @example lineAtCaret('Water the plants\n', 17) // => 16
+ */
+function lineAtCaret(text: string, caret: number): number {
+  if (rowAt(text, caret).row.trim() !== '') return caret
+  const above = text.slice(0, caret).trimEnd().length
+  return isOpen(rowAt(text, above).row) ? above : caret
 }
 
-/** Finds the line that somebody means who asks to finish one: that with the caret, else the nearest open one above, else below.
- * @returns A place inside that line, or null when no line is open.
- * @example nearestOpenLine('Water the plants\n', 17) // => 16
+/** Finds the open line that is nearest to the caret: first those above, then those below.
+ * @returns Where it starts and ends, or null when no line is open.
+ * @example nearestOpenLine('Water the plants\n- [x] Done', 25) // => { start: 0, end: 16 }
  */
-function nearestOpenLine(text: string, caret: number): number | null {
-  const isOpen = (row: string): boolean =>
-    row.trim() !== '' && splitFinishedLine(row) === null
-  const here = rowAt(text, caret)
-  if (isOpen(here.row)) return caret
-  let end = -1
-  const ends: number[] = []
-  for (const row of text.split('\n')) {
-    end += row.length + 1
-    if (isOpen(row)) ends.push(end)
-  }
-  return ends.filter((each) => each < here.start).at(-1) ?? ends[0] ?? null
+function nearestOpenLine(
+  text: string,
+  caret: number,
+): { start: number; end: number } | null {
+  let start = 0
+  const open = text.split('\n').flatMap((row) => {
+    const line = { start, end: start + row.length }
+    start = line.end + 1
+    return isOpen(row) ? [line] : []
+  })
+  return open.filter(({ end }) => end < caret).at(-1) ?? open[0] ?? null
 }
 
 /**
@@ -101,6 +93,10 @@ export function useEditorInput(options: {
   onRedoFinish?: () => boolean
   /** The category is for notes: Command+Enter writes a line break instead of keeping the line. */
   isNotesOnly?: boolean
+  /** Whether nothing was typed since the last finish or since the note opened. */
+  isAfterFinish?: () => boolean
+  /** Check marks cover the "- [x] " of finished lines, so nobody can mean a click between those letters. */
+  hasCheckMarks?: boolean
   onSelection?: (selection: EditorSelection) => void
   onComposition?: (composing: boolean) => void
 }) {
@@ -114,6 +110,33 @@ export function useEditorInput(options: {
       end: event.currentTarget.selectionEnd,
     }
   }
+  /**
+   * Starts a new line when somebody goes on writing at the end of a finished one.
+   *
+   * The caret stays there after Command+Enter. Without this, the next thing would become a part of
+   * the struck line, where nothing can finish it. Someone who changed the note since then corrects
+   * the line, so their letters stay in it. The browser inserts the line break itself, so that its
+   * undo history and the store see it like a typed one.
+   * @param field - The note, just before new letters arrive.
+   * @returns Whether a new line was started.
+   * @example leaveFinishedLine(textarea)
+   */
+  const leaveFinishedLine = (field: HTMLTextAreaElement): boolean => {
+    const { value, selectionStart, selectionEnd } = field
+    if (
+      options.isNotesOnly ||
+      selectionStart !== selectionEnd ||
+      !options.isAfterFinish?.()
+    )
+      return false
+    const { row, start } = rowAt(value, selectionStart)
+    if (selectionStart !== start + row.length || !splitFinishedLine(row))
+      return false
+    // Without the place of the edit, rows with the same text would lose their finished mark.
+    pendingEdit.current = { start: selectionStart, end: selectionEnd }
+    document.execCommand('insertText', false, '\n')
+    return true
+  }
   const selection = (event: SyntheticEvent<HTMLTextAreaElement>): void => {
     options.onSelection?.({
       start: event.currentTarget.selectionStart,
@@ -124,12 +147,14 @@ export function useEditorInput(options: {
   const handleKeepLineClick = (): void => {
     const textarea = options.ref.current
     if (!textarea) return
-    const { value, selectionStart } = textarea
-    // The button says that a line can be finished, so it must not answer that there is none at the caret.
-    options.onKeep(
-      textarea,
-      nearestOpenLine(value, selectionStart) ?? selectionStart,
-    )
+    const { value, selectionStart, selectionEnd } = textarea
+    const caret = lineAtCaret(value, selectionStart)
+    const isPlaced =
+      selectionStart !== selectionEnd || isOpen(rowAt(value, caret).row)
+    const nearest = isPlaced ? null : nearestOpenLine(value, selectionStart)
+    // Nobody can know which line a button far from it means, so the first press only shows it.
+    if (nearest) textarea.setSelectionRange(nearest.start, nearest.end)
+    else options.onKeep(textarea, caret)
     textarea.focus()
   }
   return {
@@ -140,7 +165,7 @@ export function useEditorInput(options: {
       onPaste: (event: ClipboardEvent<HTMLTextAreaElement>): void => {
         // A picture on the clipboard writes nothing into the note.
         if (event.clipboardData.getData('text/plain') !== '')
-          leaveFinishedLine(event.currentTarget, options.isNotesOnly)
+          leaveFinishedLine(event.currentTarget)
         capture(event)
       },
       onCut: capture,
@@ -154,13 +179,13 @@ export function useEditorInput(options: {
           typeof data === 'string' &&
           data !== '' &&
           !data.startsWith('\n')
-        const isLeft =
-          isTyped && leaveFinishedLine(event.currentTarget, options.isNotesOnly)
+        const isLeft = isTyped && leaveFinishedLine(event.currentTarget)
         // The new line stands for the space that somebody types between two things.
         if (isLeft && data.trim() === '') event.preventDefault()
         capture(event)
       },
       onClick: (event: MouseEvent<HTMLTextAreaElement>): void => {
+        if (!options.hasCheckMarks) return
         const { value, selectionStart, selectionEnd } = event.currentTarget
         const title = titleStartAt(value, selectionStart)
         // The check mark covers "- [x] ". A click on it means the line and not these letters.
@@ -189,7 +214,7 @@ export function useEditorInput(options: {
         }
         // An input method takes this key before any letter arrives, so its new line has to be there now.
         if (event.keyCode === 229 && !event.nativeEvent.isComposing)
-          leaveFinishedLine(event.currentTarget, options.isNotesOnly)
+          leaveFinishedLine(event.currentTarget)
         if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
           pendingEdit.current = {
             start: event.currentTarget.selectionStart,
@@ -213,14 +238,10 @@ export function useEditorInput(options: {
           event.currentTarget.focus()
           return
         }
+        // A key that is held down asked for one line, and not for all the lines above it.
+        if (event.repeat) return
         const { value, selectionStart } = event.currentTarget
-        // Many people press Return after a line by habit. The empty row it leaves means the line above.
-        const isBlank = rowAt(value, selectionStart).row.trim() === ''
-        options.onKeep(
-          event.currentTarget,
-          (isBlank ? nearestOpenLine(value, selectionStart) : null) ??
-            selectionStart,
-        )
+        options.onKeep(event.currentTarget, lineAtCaret(value, selectionStart))
       },
     },
   }

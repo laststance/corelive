@@ -71,6 +71,7 @@ const finished = (
   id: `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
   title,
   completedAt: Date.parse(at),
+  timezone: 'Asia/Tokyo',
   categoryId,
 })
 

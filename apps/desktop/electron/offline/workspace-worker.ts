@@ -29,6 +29,7 @@ import {
 } from './completionUpload'
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
+import { openRecoveryCopyCount } from './syncDetails'
 import {
   workspaceView,
   type WorkspaceView,
@@ -388,6 +389,7 @@ async function dispatchHistory(
         workspace: view(preview.workspace),
         savedAt: preview.savedAt,
         notes: previewNotes(preview.workspace),
+        otherTextCount: countOtherTexts(preview.workspace),
         finishedLines: previewFinishedLines(preview.workspace),
       }
     }
@@ -429,6 +431,22 @@ function previewNotes(
         firstLines: lines.slice(0, 3),
       }
     })
+}
+
+/** Counts the texts of a recovery copy that {@link previewNotes} leaves out, so that no copy with writing looks empty.
+ * @example countOtherTexts(state) // => 1 with a note in a deleted category
+ */
+function countOtherTexts(state: OfflineWorkspace): number {
+  const listed = new Set(
+    state.categories
+      .filter(({ removed, historical }) => !removed && !historical)
+      .map(({ id }) => id),
+  )
+  const notes = Object.entries(state.drafts).filter(
+    ([id, { rows }]) =>
+      !listed.has(id) && rows.some(({ text }) => text.trim() !== ''),
+  )
+  return notes.length + openRecoveryCopyCount(state)
 }
 
 /** Counts the finished lines of a recovery copy and names the newest.

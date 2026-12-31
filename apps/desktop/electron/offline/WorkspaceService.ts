@@ -1922,13 +1922,46 @@ export class WorkspaceService {
     draft.rows.splice(index, 1)
   }
 
+  /**
+   * Makes a restored line the anchor of the cleared lines that stood above it.
+   *
+   * {@link removeCompletedRow} gave all cleared lines in a row the same next line. Without this,
+   * several Undos from the last to the first would put each line below the one before it.
+   * Of two lines with the same number the one that was finished first stood above.
+   * @param restoredRowId - The new row of the restored line.
+   * @example this.anchorAbove(state, completion, restored.id)
+   */
+  private anchorAbove(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+    restoredRowId: string,
+  ): void {
+    for (const [id, other] of Object.entries(state.completions)) {
+      const stoodAbove =
+        other.lineIndex < completion.lineIndex ||
+        (other.lineIndex === completion.lineIndex &&
+          other.completedAt <= completion.completedAt)
+      if (
+        id !== completion.id &&
+        other.cleared &&
+        !other.restored &&
+        other.categoryId === completion.categoryId &&
+        other.nextRowId === completion.nextRowId &&
+        stoodAbove
+      )
+        // Replace the entry rather than mutate it: forked states share unchanged records.
+        state.completions[id] = { ...other, nextRowId: restoredRowId }
+    }
+  }
+
   /** Restores one captured occurrence without replacing an edited or identical neighboring line.
    * Undo and an explicit cancelled-conflict repair share this preservation boundary.
    * Uses surviving occurrence identities after edits, category merges and restart;
    * an old numeric position cannot identify the same writing context.
-   * @example this.restoreCapturedRow(draft, completion)
+   * @example this.restoreCapturedRow(state, draft, completion)
    */
   private restoreCapturedRow(
+    state: OfflineWorkspace,
     draft: OfflineDraft,
     completion: OfflineCompletion,
   ): void {
@@ -1971,6 +2004,7 @@ export class WorkspaceService {
       else draft.rows.splice(index, 0, restored)
       // The old line can still be in another note with new text; the worker names the note with this one.
       completion.lineId = restored.id
+      this.anchorAbove(state, completion, restored.id)
     }
   }
 
@@ -1999,7 +2033,7 @@ export class WorkspaceService {
 
     const draft = this.noteOf(state, completion)
 
-    this.restoreCapturedRow(draft, completion)
+    this.restoreCapturedRow(state, draft, completion)
 
     // A category that the old format lost has no place on the dashboard, and the cancellation would wait forever.
     completion.categoryId = openCategory(
@@ -2407,7 +2441,8 @@ export class WorkspaceService {
     if (remote.cancelled && command.choice === 'local') {
       // Restore writing for a deliberate new Keep; never resurrect the cancelled identity.
       const draft = this.noteOf(state, completion)
-      if (!completion.restored) this.restoreCapturedRow(draft, completion)
+      if (!completion.restored)
+        this.restoreCapturedRow(state, draft, completion)
       draft.revision++
       completion.restored = true
     }

@@ -93,6 +93,7 @@ test('the preview of a recovery copy names its notes, its finished lines and its
     savedAt: new Date(2026, 11, 30, 21, 5).getTime(),
     workspace: { categories: [{ id: 'a', name: 'General', parentId: null }] },
     notes: [{ categoryId: 'a', lineCount: 1, firstLines: ['Pay the rent'] }],
+    otherTextCount: 0,
     finishedLines: { count: 12, newest: 'Water the plants' },
   } as unknown as OfflineRecoveryPreview
   render(
@@ -126,6 +127,7 @@ test('an empty recovery copy says so, and the files come first', async () => {
     savedAt: 0,
     workspace: { categories: [{ id: 'a', name: 'General', parentId: null }] },
     notes: [{ categoryId: 'a', lineCount: 0, firstLines: [] }],
+    otherTextCount: 0,
     finishedLines: { count: 0, newest: null },
   } as unknown as OfflineRecoveryPreview
   render(
@@ -153,4 +155,36 @@ test('an empty recovery copy says so, and the files come first', async () => {
 
   // Assert
   expect(showFiles).toHaveBeenCalledOnce()
+})
+
+// Value: protects=a copy whose only writing is in a deleted category; fails_when=it is called empty and a person gives it up; no_claim=which texts main counts, see WorkspaceWorkerClient.test.ts.
+test('a recovery copy that only has other texts is not called empty', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const preview = {
+    savedAt: 0,
+    workspace: { categories: [{ id: 'a', name: 'General', parentId: null }] },
+    notes: [{ categoryId: 'a', lineCount: 0, firstLines: [] }],
+    otherTextCount: 2,
+    finishedLines: { count: 0, newest: null },
+  } as unknown as OfflineRecoveryPreview
+  render(
+    <NativeStateScene
+      snapshot={{ phase: 'recovery', generation: 1, canRecover: true }}
+      host={{ ...host, previewRecovery: async () => preview }}
+      close={async () => undefined}
+    />,
+  )
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Preview recovery copy' }),
+  )
+
+  // Assert
+  const shown = await screen.findByRole('region', {
+    name: 'Recovery copy preview',
+  })
+  expect(shown).toHaveTextContent('Other texts2')
+  expect(shown).not.toHaveTextContent('This copy is empty')
 })

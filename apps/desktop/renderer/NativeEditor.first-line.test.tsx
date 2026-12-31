@@ -191,6 +191,17 @@ async function openEditor({
     command,
     setOpacity,
     user: userEvent.setup(),
+    /** Main tells the window that the time of the Undo button is over. */
+    endUndoTime: (): void => {
+      if (snapshot.phase !== 'ready') throw new Error('The notes are open')
+      snapshot = {
+        ...snapshot,
+        workspace: { ...snapshot.workspace, recentUndo: [] },
+      }
+      act(() => {
+        for (const listener of listeners) listener(snapshot)
+      })
+    },
     /** The line below the note, with its button. */
     line: (): HTMLElement => screen.getByRole('contentinfo'),
   }
@@ -671,6 +682,7 @@ test('Details finds a finished line by its words, and Escape in the field shows 
   // Assert
   expect(await within(details).findByText('Task 3')).toBeVisible()
   expect(details).toBeVisible()
+  expect(field).toHaveFocus()
 }, 40_000)
 
 // Value: protects=knowing why Settings did not open; fails_when=the menu closes and the reason is nowhere; no_claim=why it did not open.
@@ -818,4 +830,128 @@ test('after a category is deleted, the menu says where its writing is', async ()
       '“Category 2” was deleted. Its writing is in General.',
     ),
   ).toBeVisible()
+})
+
+// Value: protects=Command+Z also after a pause; fails_when=it only works while the Undo button is shown, and then goes to the browser; no_claim=how long the button is shown.
+test('Command+Z takes a finish back after the Undo button is gone', async () => {
+  // Arrange
+  const { user, note, endUndoTime } = await openEditor()
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  endUndoTime()
+
+  // Act
+  await user.keyboard('{Meta>}z{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('Pay the rent'))
+})
+
+// Value: protects=the finish before the one that the button took back; fails_when=Command+Z looks for the line that is open again already; no_claim=none beyond protects.
+test('after the Undo button, Command+Z takes back the finish before it', async () => {
+  // Arrange
+  const { user, note, line } = await openEditor({ notes: { 1: 'A\nB' } })
+  act(() => note.setSelectionRange(0, 3))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] A\n- [x] B'))
+  await user.click(await within(line()).findByRole('button', { name: /Undo/ }))
+  await waitFor(() => expect(note).toHaveValue('- [x] A\nB'))
+
+  // Act
+  await user.keyboard('{Meta>}z{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('A\nB'))
+})
+
+// Value: protects=changing one's mind twice when finished lines clear away; fails_when=Shift+Command+Z cannot find the line, because it came back as a new row; no_claim=the clearing itself.
+test('Shift+Command+Z finishes a line again that had cleared away', async () => {
+  // Arrange
+  const { user, note, command } = await openEditor({
+    settings: { liveEditorClearOnComplete: true, liveEditorClearDelayMs: 0 },
+  })
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue(''))
+  await user.keyboard('{Meta>}z{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('Pay the rent'))
+
+  // Act
+  await user.keyboard('{Meta>}{Shift>}Z{/Shift}{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue(''))
+  const times = command.mock.calls.flatMap(([, input]) =>
+    input.type === 'complete' ? [input.completedAt] : [],
+  )
+  expect(times).toEqual([times[0], times[0]])
+})
+
+// Value: protects=an answer for a key that does nothing; fails_when=an empty row counts as an open line; no_claim=none beyond protects.
+test('Command+Enter on a selection of empty rows says that no line is open', async () => {
+  // Arrange
+  const { user, note, line } = await openEditor({
+    notes: { 1: '- [x] A\n\n\nB' },
+  })
+  act(() => note.setSelectionRange(7, 9))
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Assert
+  expect(
+    await within(line()).findByText('There is no open line in the selection.'),
+  ).toBeVisible()
+  expect(note).toHaveValue('- [x] A\n\n\nB')
+})
+
+// Value: protects=text that nobody typed; fails_when=Command+Z or Shift+Command+Z writes words from before a finish into the note; no_claim=that Chromium keeps such steps, which was seen in it.
+test('the browser may not undo or redo steps from before a finish', async () => {
+  // Arrange
+  const { user, note } = await openEditor()
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  /** Asks like Chromium does before a step, and answers whether it may go on. */
+  const mayStep = (inputType: string): boolean =>
+    note.dispatchEvent(
+      new InputEvent('beforeinput', { inputType, cancelable: true }),
+    )
+
+  // Act / Assert
+  expect([mayStep('historyUndo'), mayStep('historyRedo')]).toEqual([
+    false,
+    false,
+  ])
+
+  // Act: letters since then can be taken back.
+  await user.keyboard('{End}{Enter}B')
+
+  // Assert
+  expect([mayStep('historyUndo'), mayStep('historyRedo')]).toEqual([
+    true,
+    false,
+  ])
+})
+
+// Value: protects=the category that somebody gave a line; fails_when="Finish again" puts it back into the category of the note with its text; no_claim=none beyond protects.
+test('"Finish again" keeps the category that a finished line was moved to', async () => {
+  // Arrange
+  const { user, host, note } = await openEditor({ notes: { 2: '' } })
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  await user.click(
+    await within(details).findByRole('button', { name: 'Change category' }),
+  )
+  await user.click(await screen.findByRole('button', { name: 'Move' }))
+  await within(details).findByText('Category 2')
+  await user.click(await within(details).findByRole('button', { name: 'Undo' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Finish again' }))
+
+  // Assert
+  await screen.findByText('Finished again, with its old time.')
+  expect(await within(details).findByText('Category 2')).toBeVisible()
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(1)
 })

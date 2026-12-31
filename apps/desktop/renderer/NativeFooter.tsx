@@ -132,6 +132,12 @@ interface Status {
   actions?: ReactNode
 }
 
+/** Tells whether a moment is on the day that the Mac has now.
+ * @example isToday(Date.now()) // => true
+ */
+const isToday = (moment: number): boolean =>
+  new Date(moment).toDateString() === new Date().toDateString()
+
 /** Says that a line was just finished, with Undo beside it, while Undo is offered.
  * @returns The status, or null when something else is more useful now.
  * @example describeFinish(props) // => { text: 'Finished. It stays with today.', actions: <Button>Undo</Button> }
@@ -143,14 +149,13 @@ function describeFinish(props: FooterProps): Status | null {
   if (!completion) return null
   const isFirstTime = countFinished(main) <= 1
   // Somebody who types their second line needs the key again, and Command+Z still takes the first one back.
-  if (
-    isFirstTime &&
-    !store.isLastFinish(completion.id) &&
-    hasOpenLine(state.text)
-  )
+  if (isFirstTime && !store.isAfterFinish() && hasOpenLine(state.text))
     return null
   return {
-    text: 'Finished. It stays with today.',
+    // "Finish again" gives a line of an earlier day its old time.
+    text: isToday(completion.completedAt)
+      ? 'Finished. It stays with today.'
+      : 'Finished. It stays with its day.',
     ...(isFirstTime ? { detail: 'Type the next one.' } : {}),
     actions: (
       <Button
