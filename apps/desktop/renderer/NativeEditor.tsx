@@ -240,17 +240,6 @@ function PreparedEditor({
     field.setSelectionRange(selection.start, selection.end, selection.direction)
   }, [store, state.selectionRevision])
   useEffect(() => {
-    const field = textarea.current
-    if (!field) return
-    // A long note opens with its caret at the end, and a new line below the note makes the field lower.
-    const observer = new ResizeObserver(() => {
-      if (field.selectionStart === field.value.length)
-        field.scrollTop = field.scrollHeight
-    })
-    observer.observe(field)
-    return (): void => observer.disconnect()
-  }, [main.workspace.selectedCategoryId])
-  useEffect(() => {
     if (!state.notice) return
     const timer = setTimeout(
       () => store.dismissNotice(),

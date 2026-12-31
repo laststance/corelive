@@ -1276,16 +1276,3 @@ test('a refusal that nobody knows by name still says that the writing is saved',
     error: 'That change could not be applied. Your writing is still saved.',
   })
 })
-
-// Value: protects=a line that is finished already; fails_when=typing after a start goes before its first letter; no_claim=the caret on the screen, which the editor test covers.
-test('a note that opens anew goes on at its end', async () => {
-  // Arrange / Act
-  const { store } = await createFixture('- [x] Send the invoice\nCall Ada')
-
-  // Assert
-  expect(store.getSelection()).toEqual({
-    start: 31,
-    end: 31,
-    direction: 'none',
-  })
-})

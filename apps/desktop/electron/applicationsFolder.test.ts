@@ -104,8 +104,8 @@ function runTool(
   // The person gives the password, and the finished copy takes its place.
   if (tool === '/usr/bin/osascript') {
     chmodSync(applications, 0o755)
-    rmSync(args[3]!, { recursive: true, force: true })
-    renameSync(args[2]!, args[3]!)
+    rmSync(args[4]!, { recursive: true, force: true })
+    renameSync(args[3]!, args[4]!)
   }
   done(null)
 }

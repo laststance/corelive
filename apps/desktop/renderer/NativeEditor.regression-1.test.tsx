@@ -22,7 +22,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { DurableEditorStore } from './editor/DurableEditorStore'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
@@ -1687,43 +1687,6 @@ test('a refusal goes away with its dialog when a file is opened', async () => {
   // Assert
   expect(screen.queryAllByText(/not on this Mac any more/)).toEqual([])
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
-})
-
-// Value: protects=seeing where the next letter goes in a long note; fails_when=a start shows its beginning, or a line below the note hides the caret; no_claim=the real height, which only a browser has.
-test('a long note opens at its end, where the caret is, and stays there when it gets lower', async () => {
-  // Arrange
-  /** What each element runs when its size changes. */
-  const measures = new Map<Element, () => void>()
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      constructor(private readonly callback: () => void) {}
-      observe(element: Element): void {
-        measures.set(element, this.callback)
-      }
-      unobserve(): void {}
-      disconnect(): void {}
-    },
-  )
-  const height = vi
-    .spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
-    .mockReturnValue(900)
-  onTestFinished((): void => {
-    height.mockRestore()
-    vi.unstubAllGlobals()
-  })
-  mountEditor()
-  const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
-    name: 'Write one thing',
-  })
-
-  // Act
-  measures.get(field)?.()
-
-  // Assert
-  expect(field).toHaveFocus()
-  expect(field.selectionStart).toBe(13)
-  expect(field.scrollTop).toBe(900)
 })
 
 // Value: protects=the offer in the real window; fails_when=LiveEditor does not show the line, or the caret leaves the note for it; no_claim=what the line says in each case, which its own test covers.

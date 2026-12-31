@@ -44,12 +44,18 @@ const NOTICE_MS = 30_000
 
 /** Puts the finished copy in its place for a person who may not change the folder; macOS asks for a password.
  * The app belongs to the Mac then, so that no other account runs something this person can change.
+ * The old app comes back when the new one cannot take its place.
  * `app.moveToApplicationsFolder` is no way here: with a password, Electron 45 on macOS 26 deletes
  * the app that is there and then fails to copy.
  */
-const PLACE_AS_ADMINISTRATOR = `on run {newApp, oldApp}
-  set {a, b} to {quoted form of newApp, quoted form of oldApp}
-  do shell script "/usr/sbin/chown -R root:admin " & a & " && /bin/rm -rf " & b & " && /bin/mv " & a & " " & b with prompt "CoreLive wants to move to the Applications folder." with administrator privileges
+const PLACE_COPY = `set -e
+/usr/sbin/chown -R root:admin "$1"
+/bin/chmod -R a+rX "$1"
+if [ -e "$2" ]; then /bin/mv "$2" "$1.old"; fi
+/bin/mv "$1" "$2" || { /bin/mv "$1.old" "$2"; exit 1; }
+/bin/rm -rf "$1.old"`
+const AS_ADMINISTRATOR = `on run {theScript, theCopy, thePlace}
+  do shell script "/bin/sh -c " & quoted form of theScript & " move " & quoted form of theCopy & " " & quoted form of thePlace with prompt "CoreLive wants to move to the Applications folder." with administrator privileges
 end run`
 
 /** What a second start tells the running CoreLive through `app.requestSingleInstanceLock`. */
@@ -236,8 +242,8 @@ export function createApplicationsFolder({
         (await mayUse(applications, constants.W_OK)) &&
         (!isTaken || (await mayUse(destination, constants.W_OK)))
       if (!isAllowed) {
-        const script = ['-e', PLACE_AS_ADMINISTRATOR, copy, destination]
-        await run('/usr/bin/osascript', script)
+        const args = [PLACE_COPY, copy, destination]
+        await run('/usr/bin/osascript', ['-e', AS_ADMINISTRATOR, ...args])
         return
       }
       if (isTaken) await shell.trashItem(destination)
