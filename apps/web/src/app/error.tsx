@@ -1,5 +1,7 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
+
 import { MessageCard } from '@/components/MessageCard'
 import {
   PageFailureActions,
@@ -19,13 +21,21 @@ import {
  * // Rendered by Next.js when a page throws.
  */
 const RouteError = function RouteError(props: PageFailureProps) {
-  const { titleRef, isConnectionLost, isTrying, hasFailedAgain, tryAgain } =
-    usePageFailure(props)
+  const {
+    titleRef,
+    isConnectionLost,
+    isServerError,
+    isTrying,
+    hasFailedAgain,
+    tryAgain,
+  } = usePageFailure(props, 'CoreLive')
+  const pathname = usePathname()
 
   return (
     <div ref={titleRef}>
       <MessageCard
         title="This page could not open"
+        product="CoreLive"
         actions={
           <PageFailureActions
             isTrying={isTrying}
@@ -39,9 +49,16 @@ const RouteError = function RouteError(props: PageFailureProps) {
         }
         note={<PageFailureNote digest={props.error.digest} />}
       >
+        {/* Without a sidebar, nothing else says which page it was. */}
+        <p className="wrap-anywhere font-mono text-sm text-foreground">
+          {pathname}
+        </p>
         <PageFailureText
           hasFailedAgain={hasFailedAgain}
           isConnectionLost={isConnectionLost}
+          isServerError={isServerError}
+          // The frame of the signed-in pages can fail too, and then this page stands in for them.
+          hasLines={/^\/(?:home|settings|skill-tree)\b/.test(pathname)}
         />
       </MessageCard>
     </div>

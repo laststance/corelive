@@ -1,5 +1,5 @@
 import { PenLine } from 'lucide-react'
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useRef, useState, useSyncExternalStore } from 'react'
 
 import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { useHeatmapData } from '@/hooks/useHeatmapData'
 import { isMac } from '@/lib/isMac'
 
 /** Brings LiveEditor to the front with the caret in the note, and starts CoreLive first when it is closed.
@@ -18,6 +17,19 @@ const OPEN_LIVE_EDITOR_URL = 'corelive://create'
 
 /** The device never changes while the page is open. */
 const subscribeToNothing = () => () => undefined
+
+/** Opens LiveEditor through a link that nobody sees. A visible link would also offer to open the address of the app
+ * in a new tab, where a PC has no answer to it.
+ * @example openLiveEditor()
+ */
+function openLiveEditor(): void {
+  const link = document.createElement('a')
+  link.href = OPEN_LIVE_EDITOR_URL
+  link.hidden = true
+  document.body.append(link)
+  link.click()
+  link.remove()
+}
 
 /**
  * The main button of the Dashboard: it opens LiveEditor on this Mac, because lines are written there.
@@ -28,40 +40,33 @@ const subscribeToNothing = () => () => undefined
  * @example <WriteLineButton />
  */
 export function WriteLineButton() {
-  const { hasData, lastReceivedAt } = useHeatmapData()
-  const hasNoMacYet = hasData && lastReceivedAt === null
   const [isOpen, setIsOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
+  const textId = useId()
   const isOnMac = useSyncExternalStore(subscribeToNothing, isMac, () => true)
+
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
       <PopoverTrigger asChild>
         <Button
-          asChild
+          type="button"
           // On a phone only the picture of the button fits beside the title.
           className="max-sm:pointer-coarse:w-11 max-sm:w-9 max-sm:px-0 sm:ml-2"
+          onClick={() => {
+            if (isMac()) openLiveEditor()
+          }}
         >
-          {/* The same element on every device, so that the keyboard does not lose it after the first paint. */}
-          <a
-            href={OPEN_LIVE_EDITOR_URL}
-            onClick={(event) => {
-              if (isMac()) return
-              // Nothing would open here. The popover then has to be told, because it follows real presses only.
-              event.preventDefault()
-              setIsOpen((wasOpen) => !wasOpen)
-            }}
-          >
-            <PenLine aria-hidden="true" />
-            <span className="max-sm:sr-only">
-              Write a line<span className="max-lg:sr-only"> in CoreLive</span>
-            </span>
-          </a>
+          <PenLine aria-hidden="true" />
+          <span className="max-sm:sr-only">
+            Write a line<span className="max-lg:sr-only"> in CoreLive</span>
+          </span>
         </Button>
       </PopoverTrigger>
       <PopoverContent
         ref={contentRef}
         align="end"
         aria-label="Write a line in CoreLive"
+        aria-describedby={textId}
         className="w-80 max-w-[calc(100vw-2rem)] space-y-3 outline-none"
         tabIndex={-1}
         // The link below is the way out and not the next step, so it does not get the focus.
@@ -70,7 +75,7 @@ export function WriteLineButton() {
           contentRef.current?.focus()
         }}
       >
-        <div className="space-y-1">
+        <div id={textId} className="space-y-1">
           <p className="type-body font-medium">
             {isOnMac
               ? 'CoreLive opens on this Mac'
@@ -84,10 +89,9 @@ export function WriteLineButton() {
             <span className="whitespace-nowrap">
               <Kbd>⌘</Kbd> <Kbd>Enter</Kbd>.
             </span>{' '}
-            The line shows up here when your Mac is connected.
-            {hasNoMacYet
-              ? ' Connect it in CoreLive: Settings ▸ Account.'
-              : null}
+            {/* Lines of another Mac say nothing about this one, so everybody hears where to connect. */}
+            The line shows up here when {isOnMac ? 'this' : 'that'} Mac is
+            connected: Settings ▸ Account in CoreLive.
           </p>
         </div>
         <p className="type-small border-t pt-3 text-muted-foreground">

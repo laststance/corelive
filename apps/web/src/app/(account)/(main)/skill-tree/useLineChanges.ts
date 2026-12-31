@@ -44,6 +44,8 @@ interface LineChangesInput {
   setNotice: Dispatch<SetStateAction<SkillTreeNotice | null>>
   /** Told which lines the server has answered about, so they are no choice any more. */
   onAnswered: (todoIds: readonly TodoId[]) => void
+  /** Told which lines an undo has taken out of a skill again. */
+  onTakenBack: (todoIds: readonly TodoId[]) => void
 }
 
 /**
@@ -51,13 +53,14 @@ interface LineChangesInput {
  *
  * {@link SkillTreeView} calls it once. A change shows at once, the server confirms it, and the news say
  * what the server did, with the way back.
- * @example const { optimisticState, assignTasks } = useLineChanges({ tree, baseState, setNotice, onAnswered })
+ * @example const { optimisticState, assignTasks } = useLineChanges({ tree, baseState, setNotice, onAnswered, onTakenBack })
  */
 export function useLineChanges({
   tree,
   baseState,
   setNotice,
   onAnswered,
+  onTakenBack,
 }: LineChangesInput) {
   const queryClient = useQueryClient()
   const [, startTransition] = useTransition()
@@ -263,6 +266,7 @@ export function useLineChanges({
         return
       }
       const keys = listKeys(taken)
+      if (isUndo) onTakenBack(keys)
       setNotice({
         skillId,
         text:

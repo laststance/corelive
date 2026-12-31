@@ -69,7 +69,7 @@ test('when logging out fails, the person still sees their lines and learns it', 
   // Assert
   expect(queryClient.getQueryData(['journal'])).toEqual(['Water the plants'])
   expect(notify).toHaveBeenCalledWith(
-    'You are still signed in. Logging out did not work. Try again.',
+    'You are still signed in. Signing out did not work. Try again.',
   )
 })
 

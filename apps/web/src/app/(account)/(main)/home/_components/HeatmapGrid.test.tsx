@@ -132,7 +132,7 @@ test('days before the first line of the account are no rest days', () => {
 })
 
 // Value: protects=the ring says something; fails_when=the first day of a month with a line is called its fullest; no_claim=months that are over (calcMonthlyMaxDates.test.ts).
-test('the only day of this month with a line has no ring, and with a second one the fullest has', () => {
+test('the only day of a month with a line has no ring, and with a second one the fullest has', () => {
   // Arrange
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(2026, 11, 31, 21))
@@ -154,6 +154,9 @@ test('the only day of this month with a line has no ring, and with a second one 
   // Act
   const ringsAlone = draw(new Map([['2026-12-31', today]]))
   cleanup()
+  vi.setSystemTime(new Date(2027, 0, 1, 0, 1))
+  const ringsAfterMidnight = draw(new Map([['2026-12-31', today]]))
+  cleanup()
   const ringsWithAnother = draw(
     new Map([
       ['2026-12-31', today],
@@ -164,5 +167,6 @@ test('the only day of this month with a line has no ring, and with a second one 
 
   // Assert
   expect(ringsAlone).toBe(0)
+  expect(ringsAfterMidnight).toBe(0)
   expect(ringsWithAnother).toBe(1)
 })

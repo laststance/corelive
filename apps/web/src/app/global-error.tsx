@@ -21,7 +21,13 @@
  * @module app/global-error
  */
 
-import { type ReactElement, useEffect, useRef, useState } from 'react'
+import {
+  type ReactElement,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 
 interface GlobalErrorProps {
   /** The error React caught while rendering the root layout subtree. */
@@ -76,9 +82,10 @@ function readSavedMode(): 'light' | 'dark' | undefined {
 const pageStyle = {
   minHeight: '100vh',
   display: 'flex',
-  alignItems: 'center',
+  // The same place as on the other error pages.
+  alignItems: 'flex-start',
   justifyContent: 'center',
-  padding: '24px',
+  padding: '22vh 16px 16px',
   backgroundColor: '#ffffff', // Default --background, oklch(1 0 0)
   color: '#0a0a0a', // Default --foreground, oklch(0.145 0 0)
   fontFamily:
@@ -180,6 +187,21 @@ function useReportRootError(error: Error & { digest?: string }): void {
   }, [error])
 }
 
+/** Tells the page when the connection goes or comes back.
+ * @example useSyncExternalStore(subscribeToConnection, () => !navigator.onLine, () => false)
+ */
+function subscribeToConnection(onChange: () => void): () => void {
+  window.addEventListener('online', onChange)
+  window.addEventListener('offline', onChange)
+  return (): void => {
+    window.removeEventListener('online', onChange)
+    window.removeEventListener('offline', onChange)
+  }
+}
+
+/** A slow connection needs some seconds to read the data again. Until then the button says "Trying…". */
+const RETRY_TAKES_MS = 5_000
+
 /**
  * Last-resort recovery screen shown when the root layout itself throws; renders
  * its own document. Rendered
@@ -199,6 +221,11 @@ const GlobalError = function GlobalError({
   useReportRootError(error)
   const [isTrying, setIsTrying] = useState(false)
   const [hasFailedAgain, setHasFailedAgain] = useState(false)
+  const isOffline = useSyncExternalStore(
+    subscribeToConnection,
+    () => !navigator.onLine,
+    () => false,
+  )
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     document.title = 'This site could not open | CoreLive'
@@ -208,20 +235,21 @@ const GlobalError = function GlobalError({
   return (
     <html lang="en" data-mode={readSavedMode()} suppressHydrationWarning>
       <head>
-        <title>Something went wrong | CoreLive Dashboard</title>
+        <title>This site could not open | CoreLive</title>
         <style>{STYLES}</style>
       </head>
       <body style={pageStyle}>
         <div style={cardStyle} className="ge-card" role="alert">
           <p style={nameStyle} className="ge-text">
-            CoreLive Dashboard
+            CoreLive
           </p>
           <h1 ref={titleRef} tabIndex={-1} style={titleStyle}>
             This site could not open
           </h1>
           <p style={descriptionStyle} className="ge-text">
-            Something went wrong while it loaded. Check your connection, then
-            reload the page. A failed page does not delete finished lines.
+            Something went wrong while it loaded.
+            {isOffline ? ' You are offline. Check your connection.' : ''} Reload
+            the page. A failed page does not delete finished lines.
           </p>
           <div style={actionsStyle}>
             {/* A retry draws the same root layout; only a new document fetches a new bundle. */}
@@ -236,15 +264,19 @@ const GlobalError = function GlobalError({
             <button
               type="button"
               onClick={() => {
+                if (isTrying) return
                 setIsTrying(true)
-                retry()
-                // This page goes away when the retry helps. If it is still here, it did not.
+                setHasFailedAgain(false)
+                // This page goes away when the retry helps. If it is still here, it did not. The clock starts
+                // first, because a retry that throws would leave the button locked.
                 setTimeout(() => {
                   setIsTrying(false)
                   setHasFailedAgain(true)
-                }, 1_500)
+                }, RETRY_TAKES_MS)
+                retry()
               }}
-              disabled={isTrying}
+              // A disabled button would lose the keyboard.
+              aria-disabled={isTrying}
               style={secondaryButtonStyle}
               className="ge-button ge-second"
             >
@@ -259,18 +291,22 @@ const GlobalError = function GlobalError({
           <p style={noteStyle} className="ge-text">
             Does it keep failing?{' '}
             <a
+              target="_blank"
+              rel="noopener noreferrer"
               href={`https://github.com/laststance/corelive/issues/new?title=${encodeURIComponent('The site could not open')}${error.digest ? `&body=${encodeURIComponent(`Code: ${error.digest}`)}` : ''}`}
               style={linkStyle}
               className="ge-link"
             >
               Report it on GitHub
             </a>
-            {error.digest ? `. Code: ${error.digest}.` : '.'} Or go to the{' '}
+            , where everybody can read it.
+            {error.digest ? ` Code: ${error.digest}.` : ''}
+          </p>
+          <p style={noteStyle} className="ge-text">
             {/* A new document; the router of this one is broken. */}
             <a href="/" style={linkStyle} className="ge-link">
-              start page
+              Go to the start page
             </a>
-            .
           </p>
         </div>
       </body>

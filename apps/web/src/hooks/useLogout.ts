@@ -40,7 +40,7 @@ export function useLogout(): {
     } catch (error) {
       log.error('Logout failed:', error)
       toast.error(
-        'You are still signed in. Logging out did not work. Try again.',
+        'You are still signed in. Signing out did not work. Try again.',
       )
     } finally {
       setIsLoggingOut(false)
