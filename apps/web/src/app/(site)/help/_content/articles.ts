@@ -1160,7 +1160,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title: 'A copy that CoreLive can open again',
             steps: [
-              'Quit CoreLive with [[⌘Q]].',
+              'Quit CoreLive with [[⌘Q]]. If you connected an AI agent, end its sessions first, because it can open CoreLive again.',
               {
                 text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
                 copy: [

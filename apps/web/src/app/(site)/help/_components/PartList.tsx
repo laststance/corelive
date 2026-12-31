@@ -164,7 +164,7 @@ export function PartList({
     if (link === shown.querySelector('a')) shown.scrollTop = 0
     else if (top < edge.top) shown.scrollTop += top - edge.top
     else if (bottom > edge.bottom) shown.scrollTop += bottom - edge.bottom
-  }, [current])
+  }, [current, isBeside])
 
   return (
     <nav
