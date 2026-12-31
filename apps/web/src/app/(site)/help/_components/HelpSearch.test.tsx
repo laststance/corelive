@@ -7,11 +7,18 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type * as Navigation from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { listSearchEntries } from '../_content/searchHelp'
 
 import { HelpSearch } from './HelpSearch'
+
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof Navigation>()),
+  usePathname: vi.fn(() => '/help'),
+}))
 
 /** Where the search sends the browser. */
 let assign = vi.fn()
@@ -120,6 +127,93 @@ test('an open search offers the questions of a first day', async () => {
     'Where is my writing?',
     'Where did my window go?',
   ])
+})
+
+// Value: protects=a person who goes back and forth between pages; fails_when=the pages they read are not offered, the
+// open page is among them, or one stands there twice; no_claim=other tabs, which keep a list of their own.
+test('an open search offers the pages that a person read before this one', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  for (const address of [
+    '/help',
+    '/help/sound',
+    '/help/undo',
+    '/help/reference/menus',
+    '/help/undo',
+    '/help/updates',
+  ]) {
+    vi.mocked(usePathname).mockReturnValue(address)
+    render(<HelpSearch />)
+    if (address !== '/help/updates') cleanup()
+  }
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+
+  // Assert
+  const read = await screen.findByRole('group', { name: 'Pages you read' })
+  expect(
+    within(read)
+      .getAllByRole('option')
+      .map((option) => option.firstChild?.textContent),
+  ).toEqual([
+    'How do I bring a finished line back?',
+    'Menus',
+    'How do I turn off the sound?',
+  ])
+  expect(
+    within(screen.getByRole('group', { name: 'Try one of these' })).queryByRole(
+      'option',
+      { name: /^How do I bring a finished line back/ },
+    ),
+  ).toBeNull()
+})
+
+// Value: protects=a person whose browser keeps nothing; fails_when=the search breaks without a storage; no_claim=which
+// browsers do that.
+test('the search opens when the browser keeps nothing', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('The operation is insecure.', 'SecurityError')
+  })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('The operation is insecure.', 'SecurityError')
+  })
+  render(<HelpSearch />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('group', { name: 'Try one of these' }),
+  ).toBeVisible()
+  expect(screen.queryByRole('group', { name: 'Pages you read' })).toBeNull()
+})
+
+// Value: protects=a person who sees "Save" several times among the results; fails_when=nothing says which one stands
+// where; no_claim=the order of the results.
+test('results with the same name say in which part of the window each one stands', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+  await user.keyboard('save')
+
+  // Assert
+  await screen.findByRole('group', { name: 'LiveEditor' })
+  const names = screen
+    .getAllByRole('option')
+    .map((option) => option.firstChild?.textContent)
+  expect(names).toContain('Save · Daily lines')
+  expect(names).toContain('Save · The form of a category')
+  expect(names).toContain('Save · Categories')
 })
 
 test('a person who cannot see the list hears how many results a word has', async () => {

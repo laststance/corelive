@@ -298,6 +298,12 @@ A page that explains a key shows it as `Key`: a 28px high box with a 1px border 
 
 `AnswerGroups` shows questions in named groups: the name of the group on the left (H2), and its questions in two columns on the right. Every answer is open, so a search on the page finds each word. The start page and the download page use the same part.
 
+### Long articles of the help
+
+An article with three parts or more has a list of them, unless a picture stands beside its steps. From 1280px the list stays beside the text, 236px wide, and marks the part that a person reads. On a narrower screen it stands before the parts, as underlined links. There, each part of an article with more than four ends with **Back to the list**. The list is never on a page twice.
+
+The first text that names a place in Settings has a quiet line below it that says how Settings opens (`settingsHint.ts` adds it). **Open it in full size** is only below a picture that is drawn smaller than it is.
+
 ### Text to take along
 
 A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border, 8px corners, with a Copy button that answers in place. It breaks after a space or a slash, and never inside a word.

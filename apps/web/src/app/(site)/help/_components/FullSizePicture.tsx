@@ -73,7 +73,7 @@ export function FullSizePicture({
             event.preventDefault()
             opener.current?.focus()
           }}
-          className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] sm:w-fit sm:max-w-[calc(100%-2rem)]"
+          className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] sm:w-max sm:max-w-[calc(100%-2rem)]"
         >
           <DialogTitle className="type-body pr-8 font-medium">
             {title}

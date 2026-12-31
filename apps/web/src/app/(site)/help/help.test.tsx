@@ -101,7 +101,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(50)
+  expect(pages).toHaveLength(51)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -323,6 +323,159 @@ test('an article that names a place in Settings says how to open Settings', asyn
 
   // Assert
   expect(screen.queryByText(/^To open Settings, press/)).toBeNull()
+})
+
+// Value: protects=a person who reads "Settings ▸ Updates" and does not know how Settings opens; fails_when=the way
+// to Settings stands far below the text that names it, or on an article that needs none; no_claim=whether the key
+// itself is right, which `pnpm check:help` compares with the menu.
+test.each([
+  ['updates', /^Press Check for updates in Settings/],
+  ['remove', /^In Settings\s▸ Application, turn off/],
+  ['window-is-gone', /^Turn off Hide when switching apps/],
+  // Several of its parts name a place in Settings, and a person reads only one of them.
+  ['missing-in-dashboard', /^It is still waiting on your Mac/],
+])(
+  '%s says how Settings opens right below the first text that needs it',
+  async (slug, text) => {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(
+      screen.getByText(/^To open Settings, press/).parentElement,
+    ).toHaveTextContent(text)
+  },
+)
+
+// Value: protects=a person who fixes something in macOS; fails_when=the help sends them to the Settings of CoreLive
+// because the text names System Settings; no_claim=nothing about the text itself.
+test('an article that only names System Settings does not explain the Settings of CoreLive', async () => {
+  for (const slug of ['does-not-open', 'not-saved']) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(screen.getAllByText(/^System Settings/)[0]).toBeVisible()
+    expect(screen.queryByText(/^To open Settings, press/)).toBeNull()
+    cleanup()
+  }
+})
+
+// Value: protects=a person on a long article, who wants another part of it; fails_when=a long article has no list of
+// its parts, or a link in it leads nowhere; no_claim=where the list stands on a screen.
+test('every article with many parts has a list that leads to each of them', async () => {
+  // Arrange
+  const long = [
+    'find-a-line',
+    'does-not-open',
+    'window-is-gone',
+    'line-is-gone',
+    'missing-in-dashboard',
+    'chrome-does-not-add',
+    'agent-does-not-connect',
+    'report-a-problem',
+    'keep-the-window',
+    'dock-and-menu-bar',
+    'theme-and-text',
+    'bring-writing-back',
+    'new-mac',
+    'chrome',
+    'ai-agents',
+    'what-it-leaves-out',
+    'remove',
+  ]
+
+  for (const { slug, steps, ways = [] } of ARTICLES) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+    const list = screen.queryByRole('navigation', {
+      name: steps ? 'On this page' : 'What fits',
+    })
+
+    // Assert
+    expect(list !== null, slug).toBe(long.includes(slug))
+    if (list) {
+      const links = within(list).getAllByRole('link')
+      expect(links.length, slug).toBeGreaterThanOrEqual(ways.length)
+      for (const link of links)
+        expect(
+          document.getElementById(link.getAttribute('href')!.slice(1)),
+          `${slug}: ${link.textContent}`,
+        ).toHaveTextContent(link.textContent)
+    }
+    cleanup()
+  }
+})
+
+// Value: protects=a person on a phone who opened the wrong part; fails_when=there is no way back to the list;
+// no_claim=that the link is hidden on a wide screen, where the list stays in view.
+test('each part of an article with many cases leads back to the list', async () => {
+  // Act
+  show('/help/chrome-does-not-add', await visitArticle('chrome-does-not-add'))
+
+  // Assert
+  const back = screen.getAllByRole('link', { name: 'Back to the list' })
+  expect(back).toHaveLength(6)
+  expect(
+    document.querySelector(back[0]!.getAttribute('href')!),
+  ).toHaveAccessibleName('What fits')
+})
+
+// Value: protects=a person without a GitHub account; fails_when=the article sends them only to a page where they
+// cannot write, or names an address that nobody reads; no_claim=what the owner decides about an address.
+test('the article about reports says what works without a GitHub account', async () => {
+  // Act
+  show('/help/report-a-problem', await visitArticle('report-a-problem'))
+
+  // Assert
+  expect(
+    screen.getByText(/CoreLive has no email address for help and no form yet/),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('link', { name: 'bring your writing back from a copy' }),
+  ).toHaveAttribute('href', '/help/bring-writing-back')
+  const report = new URL(
+    screen
+      .getByRole('link', { name: 'start a new report' })
+      .getAttribute('href')!,
+  )
+  expect(report.searchParams.get('body')).toMatch(
+    /What I did[^]+What happened[^]+What I expected[^]+Version of CoreLive/,
+  )
+})
+
+// Value: protects=somebody's newest notes while an older copy is open; fails_when=the steps delete or replace the
+// newest folder, or never bring it back; no_claim=that Finder or Time Machine work as described.
+test('bringing writing back keeps the newest notes and ends with them', async () => {
+  // Act
+  show('/help/bring-writing-back', await visitArticle('bring-writing-back'))
+
+  // Assert
+  const way = screen.getByRole('region', {
+    name: 'You have an older copy of the folder, or Time Machine',
+  })
+  const steps = within(way)
+    .getAllByRole('listitem')
+    .map((step) => step.textContent)
+  expect(steps[0]).toMatch(/Quit CoreLive/)
+  expect(steps[2]).toMatch(/Rename the folder offline to offline-newest/)
+  expect(steps[5]).toMatch(/Quit CoreLive\..*offline-newest to offline/)
+})
+
+// Value: protects=the link below a picture; fails_when=a new picture has a width that no rule knows, so the link never
+// goes away where the picture has its own size; no_claim=the real width on a screen, which the browser check covers.
+test('the link to the full size goes away once the picture has room, whatever its width', async () => {
+  for (const { slug } of ARTICLES) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    for (const link of screen.queryAllByRole('link', {
+      name: 'Open it in full size',
+    }))
+      expect(link.parentElement!.className, slug).toMatch(/:hidden$/)
+    cleanup()
+  }
 })
 
 test('a part of an article has a link that a person can send', async () => {
@@ -559,7 +712,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(44)
+  expect(listArticles()).toHaveLength(45)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -580,7 +733,7 @@ test('every result of the search leads to a page or a row that exists', async ()
 
   // Assert
   // 44 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(449)
+  expect(entries).toHaveLength(450)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

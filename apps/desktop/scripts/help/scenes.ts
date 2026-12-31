@@ -239,6 +239,26 @@ export const PICTURE_SCENES: Readonly<
     steps: [],
     marks: { 1: 'Retry', 2: 'Export files', 3: 'Preview recovery copy' },
   },
+  'recovery-copies': {
+    window: 'local-only',
+    height: 500,
+    steps: [
+      {
+        control: {
+          openFile: { name: 'Packing.md', text: 'Boots\nMap' },
+        },
+      },
+      { click: 'Write one thing' },
+      { press: 'Meta+ArrowDown' },
+      { press: 'Enter' },
+      { type: 'Rain jacket' },
+      { wait: 800 },
+      // Another app changed the file, and the person takes its text.
+      { control: { loadFile: 'Boots\nMap' } },
+      { click: 'Details' },
+    ],
+    marks: { 1: 'Details', 2: 'Restore writing' },
+  },
   chrome: {
     window: 'chrome',
     width: 340,
@@ -326,6 +346,12 @@ export const PICTURE_SCENES: Readonly<
     height: 460,
     steps: [],
     marks: { 1: 'AI agents', 3: 'Connect Codex' },
+  },
+  'settings-agent-states': {
+    window: 'settings',
+    state: 'agents',
+    height: 600,
+    steps: [],
   },
   'settings-appearance': {
     window: 'settings',

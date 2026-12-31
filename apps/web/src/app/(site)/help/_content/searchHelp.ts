@@ -14,6 +14,8 @@ export interface SearchEntry {
   detail: string
   /** The heading above it in the results. */
   group: string
+  /** The part of the window it stands in, because several parts can have the same name. */
+  place?: string
   /** The keys that do it. */
   keys?: string
   /** Other words for the same thing, the best one first. */
@@ -61,6 +63,7 @@ export function listSearchEntries(): SearchEntry[] {
           title: entry.name,
           detail: plainText(entry.text),
           group: title,
+          place: group.title,
           ...(entry.keys ? { keys: entry.keys } : {}),
           words: [
             group.title,

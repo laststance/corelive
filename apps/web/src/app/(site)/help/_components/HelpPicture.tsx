@@ -1,7 +1,5 @@
 import type { StaticImageData } from 'next/image'
 
-import { cn } from '@/lib/utils'
-
 import { AppPicture } from '../../_components/AppPicture'
 import type { PictureName } from '../_content/types'
 import attentionDark from '../_pictures/attention-dark.webp'
@@ -36,12 +34,16 @@ import notesDark from '../_pictures/notes-dark.webp'
 import notesFormDark from '../_pictures/notes-form-dark.webp'
 import notesFormLight from '../_pictures/notes-form-light.webp'
 import notesLight from '../_pictures/notes-light.webp'
+import recoveryCopiesDark from '../_pictures/recovery-copies-dark.webp'
+import recoveryCopiesLight from '../_pictures/recovery-copies-light.webp'
 import recoveryDark from '../_pictures/recovery-dark.webp'
 import recoveryLight from '../_pictures/recovery-light.webp'
 import searchLinesDark from '../_pictures/search-lines-dark.webp'
 import searchLinesLight from '../_pictures/search-lines-light.webp'
 import settingsAccountDark from '../_pictures/settings-account-dark.webp'
 import settingsAccountLight from '../_pictures/settings-account-light.webp'
+import settingsAgentStatesDark from '../_pictures/settings-agent-states-dark.webp'
+import settingsAgentStatesLight from '../_pictures/settings-agent-states-light.webp'
 import settingsAgentsDark from '../_pictures/settings-agents-dark.webp'
 import settingsAgentsLight from '../_pictures/settings-agents-light.webp'
 import settingsAppearanceDark from '../_pictures/settings-appearance-dark.webp'
@@ -196,6 +198,18 @@ const PICTURES: Readonly<
     alt: 'The window says Your writing needs recovery, with the buttons Preview recovery copy, Retry, Export files and Show in Finder.',
     says: 'Export files before you use a copy.',
   },
+  'recovery-copies': {
+    light: recoveryCopiesLight,
+    dark: recoveryCopiesDark,
+    alt: 'Details with the title Recovery copies. Below it is a text that a file replaced, with the buttons Copy this text and Restore writing.',
+    says: 'Recovery copies are only there when CoreLive kept one.',
+  },
+  'settings-agent-states': {
+    light: settingsAgentStatesLight,
+    dark: settingsAgentStatesDark,
+    alt: 'AI agents in Settings. Below the name of each agent stands a state: Connected, Connected to another copy of CoreLive, CoreLive cannot read a file, Not installed, and Not connected.',
+    says: 'The state stands below the name of each agent.',
+  },
   'settings-account': {
     light: settingsAccountLight,
     dark: settingsAccountDark,
@@ -294,8 +308,22 @@ const PIXELS_PER_POINT = 2
 /** A window that is wider than this needs the whole width of the text, or nobody can read it. */
 const WIDE_FROM = 600
 
-/** The column beside the steps is narrower than this at each width, so a wider window is drawn smaller there. */
-const SMALL_FROM = 340
+/** A picture up to this width has room on every phone and beside the steps, so it is never drawn smaller. */
+const ALWAYS_FITS = 340
+
+/**
+ * Hides the link to the full size once the place of the picture has room for all of it. Tailwind reads
+ * these names from the source, so every width of a picture stands here.
+ */
+const HIDDEN_FROM: readonly (readonly [width: number, className: string])[] = [
+  [480, '@min-[480px]:hidden'],
+  [514, '@min-[514px]:hidden'],
+  [548, '@min-[548px]:hidden'],
+  [574, '@min-[574px]:hidden'],
+  [608, '@min-[608px]:hidden'],
+  [820, '@min-[820px]:hidden'],
+  [924, '@min-[924px]:hidden'],
+]
 
 /**
  * Tells whether a picture needs the whole width. The text in the Settings window is small, so those
@@ -317,34 +345,35 @@ export const isWidePicture = (name: PictureName): boolean =>
  */
 export function HelpPicture({ name }: { name: PictureName }) {
   const { light, dark, alt, says } = PICTURES[name]
+  const width = light.width / PIXELS_PER_POINT
+  const height = light.height / PIXELS_PER_POINT
   return (
-    <figure
-      // A small picture leaves its line below it some room.
-      style={{ maxWidth: Math.max(240, light.width / PIXELS_PER_POINT) }}
-    >
-      <AppPicture
-        light={light}
-        dark={dark}
-        alt={alt}
-        isFramed={name === 'menu-bar-icon'}
-        width={light.width / PIXELS_PER_POINT}
-        height={light.height / PIXELS_PER_POINT}
-      />
-      <figcaption className="type-small mt-3 text-pretty text-muted-foreground">
-        {says}
-        {light.width / PIXELS_PER_POINT > SMALL_FROM && (
-          // A picture of Settings has its own size on a wide screen, and needs no link there.
-          <span className={cn(name.startsWith('settings-') && 'md:hidden')}>
-            {' '}
-            <FullSizePicture
-              {...{ light, dark, alt }}
-              title={says}
-              width={light.width / PIXELS_PER_POINT}
-              height={light.height / PIXELS_PER_POINT}
-            />
-          </span>
-        )}
-      </figcaption>
-    </figure>
+    <div className="@container">
+      {/* A small picture leaves its line below it some room. */}
+      <figure style={{ maxWidth: Math.max(240, width) }}>
+        <AppPicture
+          light={light}
+          dark={dark}
+          alt={alt}
+          isFramed={name === 'menu-bar-icon'}
+          width={width}
+          height={height}
+        />
+        <figcaption className="type-small mt-3 text-pretty text-muted-foreground">
+          {says}
+          {width > ALWAYS_FITS && (
+            <span
+              className={HIDDEN_FROM.find(([natural]) => natural >= width)?.[1]}
+            >
+              {' '}
+              <FullSizePicture
+                {...{ light, dark, alt, width, height }}
+                title={says}
+              />
+            </span>
+          )}
+        </figcaption>
+      </figure>
+    </div>
   )
 }

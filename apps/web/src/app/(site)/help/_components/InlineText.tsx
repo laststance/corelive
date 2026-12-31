@@ -8,13 +8,28 @@ import { parseInline } from '../_content/parseInline'
 import { Keys } from './Keys'
 
 /**
- * Draws a text of the help with its names, keys and links.
+ * Draws a text of the help with its names, keys and links, and the quiet line below it when it has one.
  *
  * Every page of the help uses it. `_content/types.ts` explains the marks.
  * @param text - Text with marks.
  * @example <InlineText text="Press [[⌘S]] in **Settings**." />
  */
 export function InlineText({ text }: { text: string }) {
+  const [main = '', hint] = text.split('\n')
+  return (
+    <>
+      <Pieces text={main} />
+      {hint !== undefined && (
+        <span className="type-small mt-1.5 block leading-6 text-muted-foreground">
+          <Pieces text={hint} />
+        </span>
+      )}
+    </>
+  )
+}
+
+/** One line of a text with its marks. */
+function Pieces({ text }: { text: string }) {
   return parseInline(text).map((piece, index) => {
     // The text never changes while the page is open, so its place is a safe key.
     const key = index

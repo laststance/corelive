@@ -4,38 +4,64 @@ import { ChevronDown } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { cn } from '@/lib/utils'
 
 import { useShownRows } from './ShownRows'
 
-/** One part of a reference page. */
+/** One part of a long page. */
 export interface Part {
   title: string
   /** The address of its heading on the page. */
   id: string
-  /** How many rows it has. */
-  count: number
+  /** How many rows it has, on a page that lists names. */
+  count?: number
+  /** Stands above the first of the parts that belong together. */
+  group?: string
 }
 
 /** A part is the current one from the moment its heading is this far from the top, below the bars there. */
 const READING_LINE_PX = 170
 
+/** The address of {@link PartList}, for the way back from a part. */
+export const PART_LIST_ID = 'parts'
+
 /** The links of {@link PartList} and {@link PartMenu}. */
 function PartLinks({
   parts,
   current,
+  isInText = false,
 }: {
   parts: readonly Part[]
   current: string | undefined
+  isInText?: boolean
 }) {
-  return parts.map(({ id, title, count }) => (
+  return parts.map(({ id, title, count, group }, index) => (
     <li key={id}>
+      {group !== undefined && group !== parts[index - 1]?.group && (
+        <p
+          className={cn(
+            'px-3 pb-0.5 max-xl:text-muted-foreground',
+            index === 0 ? 'pt-1' : 'pt-3',
+          )}
+        >
+          {group}
+        </p>
+      )}
       <a
         href={`#${id}`}
         aria-current={id === current ? 'true' : undefined}
-        className="pointer-coarse:min-h-11 flex min-h-8 items-center justify-between gap-3 rounded-md px-3 py-1 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-[current]:bg-muted aria-[current]:font-medium aria-[current]:text-foreground"
+        className={cn(
+          'pointer-coarse:min-h-11 flex min-h-8 items-center justify-between gap-3 rounded-md px-3 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          isInText
+            ? // In the text these are links like all others, and the mark has no use: the list scrolls away.
+              'underline decoration-border underline-offset-4 hover:decoration-foreground xl:text-muted-foreground xl:no-underline xl:hover:text-foreground xl:aria-[current]:bg-muted xl:aria-[current]:font-medium xl:aria-[current]:text-foreground'
+            : 'text-muted-foreground hover:text-foreground aria-[current]:bg-muted aria-[current]:font-medium aria-[current]:text-foreground',
+        )}
       >
         {title}
-        <span className="type-data text-xs">{count}</span>
+        {count !== undefined && (
+          <span className="type-data text-xs">{count}</span>
+        )}
       </a>
     </li>
   ))
@@ -87,26 +113,56 @@ function useParts(allParts: readonly Part[]) {
 }
 
 /**
- * The parts of a long page beside its rows, with a mark on the one that a person reads now.
+ * The parts of a long page beside its text, with a mark on the one that a person reads now.
  *
- * Reference pages show it on a wide screen; {@link PartMenu} is the same for a narrow one. Without
- * scripts it has no mark.
+ * Reference pages show it on a wide screen; {@link PartMenu} is the same for a narrow one. An article
+ * has it on every screen: a narrow one shows it before the parts. Without scripts it has no mark.
  * @param parts - The parts in the order of the page.
+ * @param title - What stands above the links.
+ * @param label - The name of the list for a screen reader.
+ * @param isInText - On a narrow screen, the list stands in the text.
  * @example <PartList parts={[{ title: 'File', id: 'file', count: 5 }]} />
  */
-export function PartList({ parts: allParts }: { parts: readonly Part[] }) {
+export function PartList({
+  parts: allParts,
+  title = 'On this page',
+  label = title,
+  isInText = false,
+}: {
+  parts: readonly Part[]
+  title?: string
+  label?: string
+  isInText?: boolean
+}) {
   const { parts, current } = useParts(allParts)
   return (
     <nav
-      aria-label="On this page"
-      className="sticky top-12 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto max-xl:hidden xl:col-start-2 xl:row-span-2 xl:row-start-1"
+      // "Back to the list" leads here.
+      id={isInText ? PART_LIST_ID : undefined}
+      tabIndex={isInText ? -1 : undefined}
+      aria-label={label}
+      className={cn(
+        'self-start rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring xl:sticky xl:top-12 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto',
+        isInText
+          ? 'max-xl:-mx-3 max-xl:max-w-[34rem] max-xl:scroll-mt-[calc(var(--bar)+1rem)] xl:row-span-1'
+          : 'max-xl:hidden xl:row-span-2',
+      )}
     >
       {/* When no row fits, there is no part to go to. */}
       {parts.length > 0 && (
         <>
-          <h2 className="type-small px-3 font-semibold">On this page</h2>
-          <ul className="type-small mt-1">
-            <PartLinks parts={parts} current={current} />
+          <h2
+            className={cn(
+              'type-small px-3 font-semibold',
+              isInText && 'max-xl:text-base',
+            )}
+          >
+            {title}
+          </h2>
+          <ul
+            className={cn('type-small mt-1', isInText && 'max-xl:text-[15px]')}
+          >
+            <PartLinks parts={parts} current={current} isInText={isInText} />
           </ul>
         </>
       )}

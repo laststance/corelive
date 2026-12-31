@@ -9,11 +9,13 @@ import { TEXT_LINK_CLASS } from '../../../_components/textLink'
 import { BackToHelp } from '../../_components/BackToHelp'
 import { HelpPicture, isWidePicture } from '../../_components/HelpPicture'
 import { InlineText } from '../../_components/InlineText'
+import { PART_LIST_ID, PartList, type Part } from '../../_components/PartList'
 import { ReportMissing } from '../../_components/ReportMissing'
 import { Steps, StepText } from '../../_components/Steps'
 import { ARTICLES, nameOfPage, PROBLEM_TOPIC, TOPICS } from '../../_content'
 import { anchorFor } from '../../_content/anchors'
 import { plainText } from '../../_content/parseInline'
+import { withSettingsHint } from '../../_content/settingsHint'
 import type { Article, Way } from '../../_content/types'
 
 /** A line of its own, so it has room for a finger. */
@@ -53,14 +55,15 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const topic = TOPICS.find(({ articles }) =>
     articles.some((candidate) => candidate.slug === slug),
   )
-  const article = topic?.articles.find((candidate) => candidate.slug === slug)
-  if (!topic || !article) notFound()
+  const written = topic?.articles.find((candidate) => candidate.slug === slug)
+  if (!topic || !written) notFound()
+  const article = withSettingsHint(written)
   const { question, answer } = article
   // Problems do not follow each other, and nobody reads on from a solved one to the next.
   const inOrder = TOPICS.filter(({ title }) => title !== PROBLEM_TOPIC).flatMap(
     ({ articles }) => articles,
   )
-  const place = inOrder.indexOf(article)
+  const place = inOrder.indexOf(written)
   const neighbors =
     place < 0
       ? []
@@ -103,54 +106,72 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           ))}
         </ul>
       </section>
-      <div className="mt-10 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t pt-6">
-        {/* This article is the place that the line leads to. */}
-        {slug !== 'report-a-problem' && (
+      {/* The article about reports is the place that the line leads to, and it has no neighbors. */}
+      {slug !== 'report-a-problem' && (
+        <div className="mt-10 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t pt-6">
           <ReportMissing isAboutProblem={topic.title === PROBLEM_TOPIC} />
-        )}
-        <div className="sm:ml-auto sm:text-right">
-          {neighbors.map(
-            ([label, neighbor]) =>
-              neighbor && (
-                <p key={label} className="type-body">
-                  <span className="text-muted-foreground">{label}: </span>
-                  <Link
-                    href={`/help/${neighbor.slug}`}
-                    className={FURTHER_LINK_CLASS}
-                  >
-                    {neighbor.question}
-                  </Link>
-                </p>
-              ),
-          )}
+          <div className="sm:ml-auto sm:text-right">
+            {neighbors.map(
+              ([label, neighbor]) =>
+                neighbor && (
+                  <p key={label} className="type-body">
+                    <span className="text-muted-foreground">{label}: </span>
+                    <Link
+                      href={`/help/${neighbor.slug}`}
+                      className={FURTHER_LINK_CLASS}
+                    >
+                      {neighbor.question}
+                    </Link>
+                  </p>
+                ),
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </article>
   )
 }
 
-const WAY_TO_SETTINGS = 'To open Settings, press [[⌘,]] in CoreLive.'
+/** More cases than this fill more than a window, so each one ends with a way back to the list. */
+const CASES_WITHOUT_WAY_BACK = 4
 
-/** Tells whether an article names a place in Settings, and does not say how to get there. */
-const needsWayToSettings = (article: Article): boolean => {
-  const text = JSON.stringify(article)
-  return text.includes('Settings ▸') && !text.includes('[[⌘,]]')
+/**
+ * Lists the parts of a long article for {@link PartList}: its steps, its ways, and what is good to know.
+ * @returns Nothing for a short article, and for one with a picture beside its steps, where the list has no room.
+ */
+function partsOf({
+  stepsTitle,
+  steps,
+  ways = [],
+  notes,
+  picture,
+}: Article): Part[] {
+  const isLong =
+    ways.length > 2 || ways.some((way) => (way.steps?.length ?? 0) > 1)
+  if (!isLong || (picture !== undefined && !isWidePicture(picture))) return []
+  return [
+    ...(steps ? [{ title: stepsTitle ?? 'Steps', id: 'steps' }] : []),
+    ...ways.map(({ title, group }) => ({
+      title: plainText(title),
+      id: anchorFor(title),
+      group,
+    })),
+    // Cases come one by one, and the last lines belong to none of them.
+    ...(steps && notes ? [{ title: 'Good to know', id: 'good-to-know' }] : []),
+  ]
 }
 
 /** The picture, the steps and everything that belongs to them. */
 function ArticleBody({ article }: { article: Article }) {
-  const { stepsTitle, steps, ways, picture } = article
-  const notes = [
-    ...(needsWayToSettings(article) ? [WAY_TO_SETTINGS] : []),
-    ...(article.notes ?? []),
-  ]
+  const { stepsTitle, steps, ways, picture, notes = [] } = article
+  const parts = partsOf(article)
   const isBeside = picture !== undefined && !isWidePicture(picture)
-  return (
+  const text = (
     // A small picture is beside the steps. On a phone, and for a wide one, it comes after them, so that
     // it does not push the first step out of the window.
     <div
       className={cn(
-        'mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8',
+        'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8',
         isBeside &&
           'lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_420px]',
       )}
@@ -160,7 +181,14 @@ function ArticleBody({ article }: { article: Article }) {
           aria-labelledby="steps"
           className="max-w-[34rem] lg:col-start-1"
         >
-          <h2 id="steps" className={stepsTitle ? 'type-h3 mb-4' : 'sr-only'}>
+          <h2
+            id="steps"
+            tabIndex={-1}
+            className={cn(
+              stepsTitle ? 'type-h3 mb-4' : 'sr-only',
+              'scroll-mt-[calc(var(--bar)+2rem)] outline-none',
+            )}
+          >
             {stepsTitle ?? 'Steps'}
           </h2>
           <Steps steps={steps} />
@@ -178,14 +206,22 @@ function ArticleBody({ article }: { article: Article }) {
       <div className="max-w-[34rem] space-y-8 lg:col-start-1">
         {/* The sign belongs to the last step, wherever that is. */}
         {steps && <Signs article={article} />}
-        {!steps && ways && ways.length > CASES_WITHOUT_LIST && (
-          <CaseList cases={ways} />
+        {ways && (
+          <Ways
+            ways={ways}
+            hasWayBack={
+              parts.length > 0 && ways.length > CASES_WITHOUT_WAY_BACK
+            }
+          />
         )}
-        {ways && <Ways ways={ways} />}
         {!steps && <Signs article={article} />}
         {notes.length > 0 && (
           <section aria-labelledby="good-to-know">
-            <h2 id="good-to-know" className="type-h3">
+            <h2
+              id="good-to-know"
+              tabIndex={-1}
+              className="type-h3 scroll-mt-[calc(var(--bar)+2rem)] outline-none"
+            >
               Good to know
             </h2>
             <ul className="mt-3 list-disc space-y-3 pl-5 marker:text-muted-foreground">
@@ -200,10 +236,31 @@ function ArticleBody({ article }: { article: Article }) {
       </div>
     </div>
   )
+  if (parts.length === 0) return <div className="mt-8">{text}</div>
+  return (
+    // Beside the list there is room for the widest picture of Settings.
+    <div className="mt-8 space-y-8 xl:grid xl:grid-cols-[minmax(0,1fr)_236px] xl:gap-x-12 xl:space-y-0">
+      <PartList
+        parts={parts}
+        {...(steps
+          ? {}
+          : { title: 'Go to the one that fits', label: 'What fits' })}
+        isInText
+      />
+      {text}
+    </div>
+  )
 }
 
 /** Parts with a title of their own. A person looks for the one that fits, so they have no numbers. */
-function Ways({ ways }: { ways: readonly Way[] }) {
+function Ways({
+  ways,
+  hasWayBack,
+}: {
+  ways: readonly Way[]
+  /** On a narrow screen, each part ends with a link to the list of all parts. */
+  hasWayBack: boolean
+}) {
   return (
     <div className="divide-y border-t">
       {ways.map(({ title, text, steps, terms, worked, picture }) => (
@@ -256,6 +313,13 @@ function Ways({ ways }: { ways: readonly Way[] }) {
             <div className="pt-2">
               <HelpPicture name={picture} />
             </div>
+          )}
+          {hasWayBack && (
+            <p className="type-body xl:hidden">
+              <a href={`#${PART_LIST_ID}`} className={FURTHER_LINK_CLASS}>
+                Back to the list
+              </a>
+            </p>
           )}
         </section>
       ))}
@@ -314,26 +378,5 @@ function BeforeYouStart({ text }: { text: string }) {
         </p>
       </div>
     </section>
-  )
-}
-
-/** More cases than this need a list of them first, so that a person finds the one that fits. */
-const CASES_WITHOUT_LIST = 4
-
-/** Links to the cases below, for an article that has many of them. */
-function CaseList({ cases }: { cases: readonly Way[] }) {
-  return (
-    <nav aria-label="What fits">
-      <p className="font-semibold">Go to the one that fits:</p>
-      <ul className="type-body mt-1">
-        {cases.map(({ title }) => (
-          <li key={title}>
-            <a href={`#${anchorFor(title)}`} className={FURTHER_LINK_CLASS}>
-              {plainText(title)}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </nav>
   )
 }
