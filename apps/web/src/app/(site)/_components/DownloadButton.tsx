@@ -154,7 +154,8 @@ export function DownloadButton({ details }: { details: string }) {
               <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
                 Choose the file yourself
               </a>
-              , it ends in -arm64.dmg.
+              , it ends in <span className="whitespace-nowrap">-arm64.dmg</span>
+              .
             </>
           )}
         </p>
