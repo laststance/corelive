@@ -252,6 +252,17 @@ test('a title that is too long says how much CoreLive keeps', async () => {
   expect(title).toHaveValue('a'.repeat(240))
 })
 
+// Value: protects=the way out when CoreLive is open but cannot list the categories; fails_when=the reader is asked to open what is open; no_claim=when the helper answers so, which chromeHost covers.
+test('when CoreLive refuses to list the categories the popup does not ask to open it', async () => {
+  // Arrange / Act
+  await openPopup([{ ok: false, reason: 'refused' }])
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    /^CoreLive could not list your categories\. Try again\.$/,
+  )
+})
+
 // Value: protects=typing with a screen reader; fails_when=the same hint is written again for every letter, which is said again each time; no_claim=what a screen reader says.
 test('the hint about a long title stays as it is while the reader types', async () => {
   // Arrange

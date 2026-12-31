@@ -313,7 +313,8 @@ export function ActionMessage({
       <p
         role="status"
         // Two lines leave room for the lists in the lowest window; the tooltip has the rest.
-        className="line-clamp-2 min-w-0 flex-1 py-1 text-xs"
+        // Padding here would show the top of a third line.
+        className="line-clamp-2 min-w-0 flex-1 text-xs"
         title={feedback.text}
       >
         {feedback.text}

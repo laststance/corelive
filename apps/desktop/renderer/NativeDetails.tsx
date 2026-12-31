@@ -175,10 +175,11 @@ export function NativeDetails({
   onFeedback: (text: string) => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
-  const pane = useRef<HTMLDivElement>(null)
   const messageSlot = useRef<HTMLDivElement>(null)
   /** A result that was there before Details opened has had its turn. */
   const seenFeedback = useRef(feedback)
+  /** The last button that was pressed since Details opened. */
+  const pressedButton = useRef<Element | null>(null)
   const repairOpener = useRef<HTMLElement | null>(null)
   const [offsets, setOffsets] = useState({ details: 0, undo: 0, recovery: 0 })
   const [repair, setRepair] = useState<Repair | null>(null)
@@ -197,14 +198,21 @@ export function NativeDetails({
     heading.current?.focus()
   }, [])
   useEffect(() => {
-    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- the message to focus exists only after this render
-    if (!feedback?.isUndo || feedback === seenFeedback.current) return
+    const isNewUndo =
+      feedback?.isUndo === true && feedback !== seenFeedback.current
     seenFeedback.current = feedback
+    // The pressed button is off while its command runs, which drops the focus, and after Undo it goes
+    // away with its row. Someone who went on to another control keeps their place, and an open dialog
+    // keeps the focus and shows its own error.
     const focused = document.activeElement
-    // The pressed button goes away with its row. Someone who works outside of Details keeps their place.
-    if (focused === document.body || pane.current?.contains(focused))
-      messageSlot.current?.focus()
-  }, [feedback])
+    const takesFocus =
+      repair === null &&
+      (focused === document.body
+        ? isNewUndo || error !== null
+        : isNewUndo && focused === pressedButton.current)
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- the message to focus exists only after this render
+    if (takesFocus) messageSlot.current?.focus()
+  }, [feedback, error, repair])
   const categoryName = (id: string): string => nameCategory(categories, id)
   /** Shows the page that a press of Next or Previous loads.
    * The button can be off on that page, so the focus goes to its list; there Escape still closes Details.
@@ -261,7 +269,9 @@ export function NativeDetails({
 
   return (
     <div
-      ref={pane}
+      onClickCapture={(event) => {
+        pressedButton.current = (event.target as Element).closest('button')
+      }}
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented && !repair) {
@@ -274,7 +284,7 @@ export function NativeDetails({
       <section
         id="completion-details"
         aria-labelledby="completion-details-title"
-        className="min-h-16 min-w-0 flex-1 space-y-4 overflow-y-auto rounded border border-border bg-popover p-3 text-sm text-popover-foreground"
+        className="min-h-12 min-w-0 flex-1 space-y-4 overflow-y-auto rounded border border-border bg-popover p-3 text-sm text-popover-foreground"
       >
         <div className="flex items-center justify-between gap-2">
           <h2
@@ -552,9 +562,11 @@ export function NativeDetails({
           className="shrink-0 rounded border border-border bg-popover pl-3 text-sm text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           {error && (
-            <p className="line-clamp-2 py-2 pr-3 text-xs" title={error}>
-              {error}
-            </p>
+            <div className="py-1.5 pr-3">
+              <p className="line-clamp-2 text-xs" title={error}>
+                {error}
+              </p>
+            </div>
           )}
           {feedback && (
             <ActionMessage

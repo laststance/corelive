@@ -41,10 +41,18 @@ export interface PopupChrome {
 }
 
 const OPEN_CORELIVE = 'Open CoreLive and try again.'
+/** Only the switch in CoreLive registers the helper, and it takes the helper away again. */
+const TURN_ON =
+  'Turn on “Chrome extension” in CoreLive → Settings → Application.'
+/** What the popup says when it gets no categories; for any other reason it is {@link OPEN_CORELIVE}. */
+const LIST_MESSAGES: Record<string, string> = {
+  'helper-missing': TURN_ON,
+  // CoreLive is open here: it answered.
+  refused: 'CoreLive could not list your categories. Try again.',
+}
+/** What the popup says when the page was not added. */
 const MESSAGES: Record<string, string> = {
-  // Only the switch in CoreLive registers the helper, and it takes the helper away again.
-  'helper-missing':
-    'Turn on “Chrome extension” in CoreLive → Settings → Application.',
+  'helper-missing': TURN_ON,
   'app-unavailable': OPEN_CORELIVE,
   'category-unavailable': 'This category is gone. Choose another one.',
   'result-unknown':
@@ -115,12 +123,8 @@ export async function startPopup(
     const answer = await ask({ type: 'categories' })
     if (!answer.ok || !('categories' in answer)) {
       category.options[0]!.textContent = NOT_AVAILABLE
-      // Whatever else went wrong, a list can be asked for again.
-      const isHelperMissing = !answer.ok && answer.reason === 'helper-missing'
-      say(
-        MESSAGES[isHelperMissing ? 'helper-missing' : 'app-unavailable']!,
-        'error',
-      )
+      const reason = answer.ok ? 'refused' : answer.reason
+      say(LIST_MESSAGES[reason] ?? OPEN_CORELIVE, 'error')
       return false
     }
     const { lastCategoryId } = await chrome.storage.local.get('lastCategoryId')

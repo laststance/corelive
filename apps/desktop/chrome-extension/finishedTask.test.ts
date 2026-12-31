@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { finishedTask, pageAddress } from './finishedTask'
+import { finishedTask, keptTitleLength, pageAddress } from './finishedTask'
 
 // Value: protects=the address kept for a page; fails_when=tracking parameters or # stay, or a useful parameter is lost; no_claim=other sites' tracking names.
 test('a page address loses its tracking parameters and its # part, and keeps the others', () => {
@@ -71,4 +71,18 @@ test('a page without a title is added by its address alone', () => {
 
   // Assert
   expect(task).toBe('https://example.com/')
+})
+
+// Value: protects=long titles with emoji; fails_when=the popup promises more characters than the task keeps, or an emoji made of several parts is cut; no_claim=none beyond protects.
+test('the number of kept characters counts an emoji as one, and none is cut in half', () => {
+  // Arrange — each family emoji takes 11 of the 231 places beside this address.
+  const title = '👨‍👩‍👧‍👦'.repeat(30)
+  const address = 'https://example.com/trees'
+
+  // Act
+  const task = finishedTask(title, address)
+
+  // Assert
+  expect(keptTitleLength(title, address)).toBe(20)
+  expect(task).toBe(`${'👨‍👩‍👧‍👦'.repeat(20)}… https://example.com/trees`)
 })

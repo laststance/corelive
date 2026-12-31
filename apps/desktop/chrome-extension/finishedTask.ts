@@ -31,6 +31,32 @@ export function pageAddress(url: string | undefined): string | null {
   return page.href.length <= ADDRESS_LIMIT ? page.href : ''
 }
 
+/** Splits text into what a reader calls characters, so an emoji is never cut in half. */
+const characters = new Intl.Segmenter()
+
+/** Brings a title into one line and keeps as much of it as fits beside the address.
+ * @returns The title to add, and how many characters are left of one that was too long; null when it is whole.
+ * @example fitTitle('How trees grow', 'https://a.dev/trees') // => { shown: 'How trees grow', keptLength: null }
+ */
+function fitTitle(
+  title: string,
+  address: string,
+): { shown: string; keptLength: number | null } {
+  const words = title.replace(/\s+/g, ' ').trim()
+  const room = TASK_LIMIT - (address ? address.length + 1 : 0)
+  if (words.length <= room) return { shown: words, keptLength: null }
+  const kept: string[] = []
+  let length = 0
+  for (const { segment } of characters.segment(words)) {
+    // One place is for the "…".
+    if (length + segment.length + 1 > room) break
+    kept.push(segment)
+    length += segment.length
+  }
+  if (kept.at(-1) === ' ') kept.pop()
+  return { shown: `${kept.join('')}…`, keptLength: kept.length }
+}
+
 /**
  * Says how much of a title that is too long for its address will be kept.
  *
@@ -41,22 +67,7 @@ export function pageAddress(url: string | undefined): string | null {
  * @example keptTitleLength('How trees grow', 'https://a.dev/trees') // => null
  */
 export function keptTitleLength(title: string, address: string): number | null {
-  const room = titleRoom(address)
-  return joinWords(title).length > room ? room - 1 : null
-}
-
-/** Counts the characters that the address leaves for the title.
- * @example titleRoom('https://a.dev') // => 241
- */
-function titleRoom(address: string): number {
-  return TASK_LIMIT - (address ? address.length + 1 : 0)
-}
-
-/** Brings a title into one line.
- * @example joinWords(' How\n trees ') // => 'How trees'
- */
-function joinWords(title: string): string {
-  return title.replace(/\s+/g, ' ').trim()
+  return fitTitle(title, address).keptLength
 }
 
 /**
@@ -67,17 +78,5 @@ function joinWords(title: string): string {
  * @example finishedTask('How trees grow', 'https://a.dev/trees') // => 'How trees grow https://a.dev/trees'
  */
 export function finishedTask(title: string, address: string): string {
-  const words = joinWords(title)
-  const room = titleRoom(address)
-  let shown = words
-  if (words.length > room) {
-    shown = ''
-    // Whole characters only, so an emoji is never cut in half.
-    for (const character of words) {
-      if (shown.length + character.length + 1 > room) break
-      shown += character
-    }
-    shown = `${shown.trimEnd()}…`
-  }
-  return [shown, address].filter(Boolean).join(' ')
+  return [fitTitle(title, address).shown, address].filter(Boolean).join(' ')
 }
