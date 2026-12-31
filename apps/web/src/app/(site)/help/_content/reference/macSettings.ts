@@ -108,12 +108,12 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Keep on top',
           words: 'always pin float above front',
-          text: 'Keeps LiveEditor above the windows of other apps. It needs **Hide when switching apps** to be off.',
+          text: 'Keeps LiveEditor above the windows of other apps.',
           starts: 'Off',
         },
         {
           name: 'Hide when switching apps',
-          text: 'Hides LiveEditor when you click another app. Your writing is saved first, and the window comes back when you return to CoreLive.',
+          text: 'Hides LiveEditor when you click another app. Your writing is saved first, and the window comes back when you return to CoreLive. **Keep on top** is off while this is on.',
           starts: 'Off',
         },
         {
