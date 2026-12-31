@@ -224,7 +224,8 @@ export const TOPICS: readonly Topic[] = [
             text: 'It is in the note of its category. CoreLive has no search for the text of notes.',
           },
         ],
-        worked: 'You see the line with its day, its time and its category.',
+        worked:
+          'You see the line. A finished line also shows its day, its time and its category.',
         stuck:
           'When the line is in none of these places: [Where did my line go?](/help/line-is-gone)',
         explains: [
@@ -338,7 +339,7 @@ export const TOPICS: readonly Topic[] = [
             group: 'A message from macOS',
             title:
               '__“CoreLive” is damaged and can’t be opened. You should move it to the Trash.__',
-            text: 'The file is not complete, or something changed it. Put it into the Trash, and [download CoreLive again](/download).',
+            text: 'The file is not complete, or something changed it. Put the file that you downloaded into the Trash, and [download CoreLive again](/download). The message can also end with __You should eject the disk image.__',
           },
           {
             group: 'A message from macOS',
@@ -455,7 +456,7 @@ export const TOPICS: readonly Topic[] = [
         worked:
           'You see the line in its note, in **Details** or in **Your year**.',
         stuck:
-          'When the line is in none of these places, only a copy has it: [How do I bring my writing back from a copy?](/help/bring-writing-back)',
+          'Did you finish it on another Mac? Look in [CoreLive Dashboard](/help/dashboard). When it is not there either, look for it in a copy: [How do I bring my writing back from a copy?](/help/bring-writing-back)',
         related: ['clear-finished-lines', 'undo', 'find-a-line'],
         words:
           'get back lost my text restore recover deleted note disappeared gone lost missing deleted vanished empty line task note where cleared removed',
@@ -728,7 +729,7 @@ export const TOPICS: readonly Topic[] = [
             group: 'Above the list',
             title:
               '“CoreLive is not in your Applications folder yet”, or “This is not the CoreLive in your Applications folder”',
-            text: 'Click **Move to Applications**. CoreLive moves there, and opens again. Then connect the agent.',
+            text: 'Click **Move to Applications**. CoreLive moves there, and opens again. Then open **Settings ▸ AI agents** once more, and connect the agent.',
           },
           {
             group: 'Above the list',
@@ -740,7 +741,7 @@ export const TOPICS: readonly Topic[] = [
             group: 'Not in the list',
             title: 'You use another agent, such as Cursor',
             steps: [
-              'Open **Settings ▸ AI agents**. If you see **Move to Applications** above the list, click it first. Then go to the end of the page. There is a command below “Another agent”.',
+              'Open **Settings ▸ AI agents**. If you see **Move to Applications** above the list, click it. CoreLive opens again, and you open this page of Settings once more. Then go to its end. There is a command below “Another agent”.',
               'Click **Copy** beside the command.',
               'Compare it with the command for CoreLive in the settings of your agent. If they differ, paste the one from CoreLive there.',
               'Restart the agent.',
@@ -963,7 +964,8 @@ export const TOPICS: readonly Topic[] = [
             text: 'Drag the window by the empty space at its top. Drag an edge to change its size. CoreLive remembers both.',
           },
         ],
-        worked: 'You click another app, and the window does what you chose.',
+        worked:
+          'You click another app or go to another desktop, and the window does what you chose.',
         stuck:
           'When you do not see the window at all: [Where did my window go?](/help/window-is-gone)',
         explains: [
@@ -1041,7 +1043,8 @@ export const TOPICS: readonly Topic[] = [
             picture: 'settings-text',
           },
         ],
-        worked: 'The windows of CoreLive change at once.',
+        worked:
+          'You see the change at once. Mode and palette change all windows. Font, size and text color change only your writing.',
         stuck:
           'When you cannot choose **System**, another palette is on. Choose **Default** under **Palette** first.',
         notes: [
@@ -1421,7 +1424,7 @@ export const TOPICS: readonly Topic[] = [
           'Add the CoreLive extension once. Then click its button on a page you read, and the page is in your finished lines of today.',
         stepsTitle: 'Add the extension once',
         steps: [
-          'In CoreLive, open **Settings ▸ Application**. If you see **Move to Applications** there, click it first.',
+          'In CoreLive, open **Settings ▸ Application**. If you see **Move to Applications** there, click it. CoreLive opens again, and you open **Settings ▸ Application** once more.',
           'Open **How to add it to Chrome**.',
           'Click **Show extension folder**. Finder shows the folder.',
           {
@@ -1476,7 +1479,7 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           '[Make a copy of your writing](/help/copy-of-my-writing), so that you can go back to it.',
           'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **AI agents** on the left. If you do not see it, your CoreLive is older: [get the newest version](/help/updates).',
-          'If you see **Move to Applications** there, click it first.',
+          'If you see **Move to Applications** there, click it. CoreLive opens again, and you open **Settings ▸ AI agents** once more.',
           'Click **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
           {
             text: 'Start a new session in the agent, and ask it something.',
@@ -1495,8 +1498,12 @@ export const TOPICS: readonly Topic[] = [
                 text: 'The agent can use CoreLive in every new session. Gemini CLI does so only in folders that you trust.',
               },
               {
-                name: '“Not connected” or “Not installed”',
-                text: 'Click **Connect**. For an agent that you do not have yet, **Install page** opens the page of its maker.',
+                name: '“Not connected”',
+                text: 'Click **Connect**.',
+              },
+              {
+                name: '“Not installed”',
+                text: 'CoreLive did not find the agent. Click **Install page**, and install it. Then come back to Settings, and click **Connect**.',
               },
               {
                 name: 'Another message',
@@ -1653,17 +1660,17 @@ export const TOPICS: readonly Topic[] = [
         slug: 'skill-tree',
         question: 'What is Skill Tree?',
         answer:
-          'A page of CoreLive Dashboard that sorts your finished lines into skills, such as Cooking or English. Each skill shows how many lines it has.',
+          'A page of CoreLive Dashboard that sorts your finished lines into skills, such as Cooking or English. Each skill shows how many lines it has, with those of the skills inside it.',
         stepsTitle: 'Fill it',
         steps: [
           'Open [Skill Tree](/skill-tree) in CoreLive Dashboard.',
-          'If you have no skills yet, click **Make a skill for each category**, or make your own with **Add skill**.',
-          'Click **Add all by category**. Each finished line goes into the skill with the name of its category.',
+          'On your first visit, you see a skill for each category. For a newer category, click **Add skill**. If you removed all skills, click **Make a skill for each category**.',
+          'Click **Add all by category**. Each finished line without a skill goes into the skill with the name of its category. If there is none, it goes into the skill of the category above.',
         ],
         ways: [
           {
             title: 'Add single lines',
-            text: 'Click the button that says how many finished lines have no skill. Check the lines, choose a skill, and click **Add**. With a mouse, you can also drag a line onto a skill.',
+            text: 'Click the button that says how many finished lines have no skill. Check the lines, choose a skill, and click **Add**. In a wide window, you can also drag a line onto a skill with the mouse.',
           },
           {
             title: 'Take lines out, or move them',
@@ -1671,9 +1678,9 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         worked:
-          'The number of a skill grows, and its circle has a stronger color.',
+          'The number of a skill grows. Its circle gets a stronger color at 1, 15, 30 and 50 lines.',
         stuck:
-          'When a line stays without a skill, no skill has the name of its category. Make one with that name, or add the line by hand.',
+          'New lines do not go into a skill by themselves, so click **Add all by category** again. When a line still stays, no skill has the name of its category. Make one with that name, and click the button once more, or add the line by hand.',
         notes: [
           'A line in a skill stays in the journal and on your Mac as it is.',
           'Right after a change, **Undo** takes it back.',
