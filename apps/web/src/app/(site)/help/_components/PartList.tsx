@@ -101,7 +101,7 @@ function useParts(allParts: readonly Part[]) {
         ? (headings.find(
             (heading) =>
               heading.matches(':target') &&
-              heading.getBoundingClientRect().top >= READING_LINE_PX,
+              heading.getBoundingClientRect().top >= 0,
           ) ?? (window.scrollY > 0 ? headings.at(-1) : undefined))
         : undefined
       const heading = pressed ?? passed.at(-1) ?? headings[0]

@@ -358,7 +358,7 @@ export const TOPICS: readonly Topic[] = [
           {
             group: 'A message from CoreLive',
             title: "“Couldn't open” and the name of a window",
-            text: 'The window is LiveEditor or Settings. Press **Retry**. If the message comes back, press **Close**. Then open the Apple menu, choose __Force Quit…__, and end CoreLive there. After that, [download CoreLive](/download), and drag it to the Applications folder again.',
+            text: 'The window is LiveEditor or Settings. Press **Retry**. If the message comes back, press **Close**, and quit CoreLive with [[⌘Q]]. When it does not quit, open the Apple menu, choose __Force Quit…__, and end it there. After that, [download CoreLive](/download), and drag it to the Applications folder again.',
           },
           {
             group: 'A message from CoreLive',
@@ -695,7 +695,7 @@ export const TOPICS: readonly Topic[] = [
           {
             group: 'Below the name of the agent',
             title: '“Not installed”',
-            text: 'CoreLive did not find the agent on this Mac. Press **Install page**, and install it. Then open Settings again with [[⌘,]], and CoreLive looks again. If it still says “Not installed”, quit CoreLive, and open it once more. After that, you can [add CoreLive by hand](/help/ai-agents#any-other-agent).',
+            text: 'CoreLive did not find the agent on this Mac. Press **Install page**, and install it. Then go back to CoreLive, and open Settings again with [[⌘,]]. CoreLive looks again. If it still says “Not installed”, quit CoreLive, and open it once more. After that, you can [add CoreLive by hand](/help/ai-agents#any-other-agent).',
           },
           {
             group: 'Below the name of the agent',
@@ -715,7 +715,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Open the app Terminal. Type `open -e`, a space, and the name of the file as Settings shows it. Press [[Enter]], and TextEdit opens the file.',
               'Look for the mistake, correct it, and save the file.',
-              'Open Settings again with [[⌘,]]. CoreLive reads the file each time.',
+              'Go back to CoreLive, and open Settings again with [[⌘,]]. CoreLive reads the file each time.',
             ],
           },
           {
@@ -1226,7 +1226,7 @@ export const TOPICS: readonly Topic[] = [
                   },
                 ],
               },
-              'Rename the folder `offline` to `offline-newest`. It holds all that you have now. When there is an `offline-newest` already, you did not finish these steps the last time. Go on with step 6 then.',
+              'Rename the folder `offline` to `offline-newest`. It holds all that you have now. When there is an `offline-newest` already, you did not finish these steps the last time. Do steps 6 and 7 first, and then begin again.',
               'Put the older folder `offline` in its place. With Time Machine: open Time Machine while this window is in front, go back to a day when your writing was there, click `offline`, and press __Restore__. With a copy of your own, hold [[⌥]] and drag it there, so that your copy stays where it is. The name has to be exactly `offline`.',
               'If you use an account, take your Mac off the internet now, so that CoreLive sends nothing from the older notes. Open CoreLive. You see the notes of that day. Copy what you miss, and paste it into another app, such as TextEdit.',
               'Quit CoreLive. Rename `offline` to `offline-older`, or to another name when there is one already. Then rename `offline-newest` to `offline`.',
@@ -1237,11 +1237,11 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'CoreLive says “Your writing needs recovery”',
-            text: '[Use the copy that CoreLive offers](/help/needs-recovery) first. When it offers none, do the first five steps above, stay with the older notes, and go online again. Then rename `offline-newest` to `offline-damaged`, and keep it. It has the writing that did not open.',
+            text: '[Use the copy that CoreLive offers](/help/needs-recovery) first. When it offers none, do the first five steps above, stay with the older notes, and go online again. CoreLive then goes on from them, also with your account. Rename `offline-newest` to `offline-damaged`, and keep it. It has the writing that did not open.',
           },
           {
             title: 'You have a file from **Export writing**',
-            text: 'CoreLive cannot open this file as notes. A text editor shows you the text in it. A file from **Export files** has the same name, but nobody can read the text in it. Keep that one, because it holds all of your writing.',
+            text: 'CoreLive cannot open this file as notes. A text editor shows you the text in it. A file from **Export files** has the same name, but you cannot read the text in it. Keep that one, because it holds the files as they are.',
             steps: [
               'In Finder, hold [[⌃]], and click the file. Choose __Open With__, and then __TextEdit__.',
               'Search for a word of your text. Each line of a note stands behind `"text":`, between quotation marks. A `\\` in front of a quotation mark does not belong to your text.',

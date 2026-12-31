@@ -210,12 +210,12 @@ export function HelpSearch({ className }: { className?: string }) {
         {
           group: 'Try one of these',
           entries: entriesOf(FIRST_QUESTIONS).filter(
-            (entry) => !again.includes(entry),
+            (entry) => !again.includes(entry) && entry.href !== pathname,
           ),
         },
       ].filter(({ entries }) => entries.length > 0),
     }
-  }, [index, query, read])
+  }, [index, query, read, pathname])
   const count = groups.reduce((sum, { entries }) => sum + entries.length, 0)
   const first = groups[0]?.entries[0]?.href ?? ''
 
