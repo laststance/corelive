@@ -164,7 +164,12 @@ export function PartList({
     // In a low window the list scrolls by itself, and the mark has to stay in it.
     const shown = list.current
     const link = shown?.querySelector('[aria-current]')
-    if (!shown || !link || shown.scrollHeight <= shown.clientHeight) return
+    if (!shown || shown.scrollHeight <= shown.clientHeight) return
+    // At the top of a list of cases none is marked, and the list begins there too.
+    if (!link) {
+      shown.scrollTop = 0
+      return
+    }
     const { top, bottom } = link.getBoundingClientRect()
     const edge = shown.getBoundingClientRect()
     // The title and the first group belong to the first part.
