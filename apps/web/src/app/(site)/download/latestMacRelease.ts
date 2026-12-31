@@ -8,6 +8,9 @@ const UPDATE_FILE_URL = `${RELEASES_URL}/latest/download/latest-mac.yml`
 /** How long a page may show the previous release after a new one is published. */
 const RELEASE_REVALIDATE_SECONDS = 300
 
+/** How long a visitor waits for GitHub before the releases page takes over. */
+const RELEASE_TIMEOUT_MS = 4000
+
 /** The newest DMG, as the download page and the download address need it. */
 export interface MacRelease {
   version: string
@@ -57,17 +60,24 @@ export function parseUpdateFile(text: string): MacRelease | null {
  *
  * The download page, the start page and `/download/mac` call it on the server. A release needs no
  * deployment of the website, because the answer is read again after a few minutes.
+ * @param isFresh - Whether to ask GitHub every time. The kept answer is fast, but after it expires
+ * the next visitor still gets the old one, and a download has to be the newest file.
  * @returns The release, or null when GitHub does not answer or answers with something else.
  * @example const release = await getLatestMacRelease()
  */
-export async function getLatestMacRelease(): Promise<MacRelease | null> {
+export async function getLatestMacRelease(
+  isFresh = false,
+): Promise<MacRelease | null> {
   try {
     const response = await fetch(UPDATE_FILE_URL, {
-      next: { revalidate: RELEASE_REVALIDATE_SECONDS },
+      signal: AbortSignal.timeout(RELEASE_TIMEOUT_MS),
+      ...(isFresh
+        ? { cache: 'no-store' }
+        : { next: { revalidate: RELEASE_REVALIDATE_SECONDS } }),
     })
     return response.ok ? parseUpdateFile(await response.text()) : null
   } catch {
-    // No network: every caller has the releases page as its way out.
+    // No network, or no answer in time: every caller has the releases page as its way out.
     return null
   }
 }

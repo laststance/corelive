@@ -11,7 +11,7 @@ import { ALL_RELEASES_URL, getLatestMacRelease } from '../latestMacRelease'
  * @example fetch('/download/mac', { redirect: 'manual' })
  */
 export async function GET(): Promise<NextResponse> {
-  const release = await getLatestMacRelease()
+  const release = await getLatestMacRelease(true)
   return NextResponse.redirect(release?.dmgUrl ?? ALL_RELEASES_URL, {
     status: 302,
     headers: { 'Cache-Control': 'no-store' },

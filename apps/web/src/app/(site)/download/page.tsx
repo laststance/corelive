@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils'
 import appIcon from '../_components/app-icon.png'
 import { DownloadButton } from '../_components/DownloadButton'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
+import { TEXT_LINK_CLASS } from '../_components/textLink'
+import { CORELIVE_SENTENCE } from '../sentence'
 
 import {
   describeDownload,
@@ -27,8 +29,8 @@ export const metadata: Metadata = {
   alternates: { canonical: '/download' },
 }
 
-const TEXT_LINK_CLASS =
-  'rounded-sm underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring'
+/** Keeps a key and its symbol on one line. */
+const NO_BREAK_SPACE = '\u00A0'
 
 /** One of the three things a new person does between the download and the first line. */
 function InstallStep({
@@ -43,10 +45,7 @@ function InstallStep({
   return (
     <li className="flex flex-col gap-4">
       {/* The text says the same, so a screen reader skips the picture. */}
-      <div
-        aria-hidden="true"
-        className="bg-muted/40 flex h-44 items-center justify-center rounded-xl border p-4"
-      >
+      <div aria-hidden="true" className="flex items-center lg:h-40">
         {picture}
       </div>
       <div>
@@ -59,14 +58,15 @@ function InstallStep({
   )
 }
 
-/** The downloaded file as it lies in the Downloads folder. */
+/** The downloaded file as it lies in the folder for downloads. */
 function FilePicture({ release }: { release: MacRelease | null }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
-      <FileArchive className="size-8 stroke-1 text-muted-foreground" />
-      <div>
-        <p className="type-data">
-          CoreLive{release ? `-${release.version}` : ''}-arm64.dmg
+    <div className="flex w-full max-w-80 items-center gap-3 rounded-lg border px-4 py-3">
+      <FileArchive className="size-8 shrink-0 stroke-1 text-muted-foreground" />
+      <div className="min-w-0">
+        {/* Without the version there is no true name to show. */}
+        <p className="type-data truncate">
+          {release ? `CoreLive-${release.version}-arm64.dmg` : 'CoreLive'}
         </p>
         <p className="type-small text-muted-foreground">
           {release ? formatFileSize(release.size) : 'Disk image'}
@@ -102,7 +102,7 @@ function DragPicture() {
 /** LiveEditor right after the first line was finished. */
 function FirstLinePicture() {
   return (
-    <div className="flex h-full w-full max-w-64 flex-col gap-2 rounded-xl border bg-background p-2.5 shadow-sm">
+    <div className="flex h-40 w-full max-w-80 flex-col gap-2 rounded-xl border bg-background p-2.5 shadow-sm">
       <p className="type-small px-1 font-medium">General</p>
       <p className="flex-1 rounded-lg border p-2.5">
         - [x]{' '}
@@ -132,11 +132,9 @@ export default async function DownloadPage() {
   const release = await getLatestMacRelease()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'py-16 md:py-24')}>
-      <h1 className="type-hero text-balance leading-[1.05] tracking-tight">
-        CoreLive for Mac
-      </h1>
-      <p className="mt-4 max-w-[45ch] text-pretty text-lg text-muted-foreground">
-        Free, with no account. When it opens, you can write your first line.
+      <h1 className="type-hero text-balance">CoreLive for Mac</h1>
+      <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
+        {CORELIVE_SENTENCE} It is free, and you need no account.
       </p>
       <div className="mt-8 min-h-24">
         <DownloadButton details={describeDownload(release)} />
@@ -145,38 +143,41 @@ export default async function DownloadPage() {
       <h2 className="type-h2 mt-16 md:mt-24">
         From the file to the first line
       </h2>
-      <ol className="mt-6 grid gap-8 md:grid-cols-3 md:gap-6">
+      <ol className="mt-6 grid gap-8 lg:grid-cols-3 lg:gap-6">
         <InstallStep
           title="1. Open the file"
-          text="It is in your Downloads folder. A window with two icons opens."
+          text="Most browsers put it into the Downloads folder. A window with two icons opens."
           picture={<FilePicture release={release} />}
         />
         <InstallStep
           title="2. Drag CoreLive to Applications"
-          text="Then open CoreLive there. macOS asks once whether you want to open an app from the internet. Press Open."
+          text="Then open CoreLive there. When macOS asks whether you want to open an app from the internet, press Open."
           picture={<DragPicture />}
         />
         <InstallStep
-          title="3. Write a line and press ⌘ Enter"
-          text="The window opens ready to write. The finished line stays where you wrote it."
+          title={`3. Write a line and press ⌘${NO_BREAK_SPACE}Enter`}
+          text="The window opens ready to write. Hold ⌘ (Command) and press Enter. CoreLive marks the line as finished, and it stays where you wrote it."
           picture={<FirstLinePicture />}
         />
       </ol>
 
-      <h2 className="type-h2 mt-16 md:mt-24">Before you install</h2>
+      <h2 className="type-h2 mt-16 md:mt-24">Good to know</h2>
       <dl className="mt-6 border-b">
         <Fact term="Which Mac it needs">
-          A Mac with Apple silicon, which means an M1 or a later chip, and macOS
-          13 or later. To look it up, choose About This Mac in the Apple menu.
-          CoreLive does not run on a Mac with an Intel processor.
+          A Mac with an M1 chip or later and macOS 13 or later. To look it up,
+          choose About This Mac in the Apple menu. When a line there says Chip
+          and Apple, CoreLive runs. When it says Processor and Intel, it does
+          not.
         </Fact>
         <Fact term="Where your writing is">
-          On your Mac, in your Library folder. You can write without an account
-          and without a connection.
+          On your Mac. You can write without an account and without a
+          connection. If you connect CoreLive Dashboard, the text, time, and
+          category of each finished line go to your account. Notes and files
+          stay on the Mac.
         </Fact>
         <Fact term="How it is checked">
-          Every version is signed, and Apple has checked it for harmful software
-          (notarization).
+          The app is signed, and Apple has checked it for harmful software. That
+          check is called notarization.
         </Fact>
         <Fact term="Updates">
           CoreLive looks for a new version by itself and asks before it installs
@@ -185,7 +186,7 @@ export default async function DownloadPage() {
         <Fact term="This version">
           {release
             ? `${release.version}, released on ${formatReleaseDay(release.releasedAt)}. `
-            : ''}
+            : 'The newest version could not be looked up just now. '}
           <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
             All versions
           </a>

@@ -10,7 +10,17 @@ const mergeClasses = extendTailwindMerge({
     classGroups: {
       'font-size': [
         {
-          type: ['hero', 'h1', 'h2', 'h3', 'body', 'small', 'caption', 'data'],
+          type: [
+            'hero',
+            'h1',
+            'h2',
+            'h3',
+            'lead',
+            'body',
+            'small',
+            'caption',
+            'data',
+          ],
         },
         'settings-label',
       ],
