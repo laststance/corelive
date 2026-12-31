@@ -50,12 +50,12 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       },
       {
         keys: ['⌘Z'],
-        text: 'Takes back your last step: a finished line, or what you typed or deleted.',
+        text: 'Takes back the line you just finished or opened, or what you just typed.',
         words: 'undo',
       },
       {
         keys: ['⇧⌘Z'],
-        text: 'Does the step again that you took back.',
+        text: 'Finishes the line again, or brings back what you typed.',
         words: 'redo',
       },
       { keys: ['Enter'], text: 'Starts a new line.' },

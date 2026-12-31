@@ -286,7 +286,7 @@ Details and Your year stand in the quiet color until a line is finished, because
 
 A finished line is closed. A letter behind its words begins a new line where the caret stands since the finish, Undo, Redo or the opening of the note, and behind the last line of the note. Anywhere else in a finished line it corrects the words, and the record takes the new ones when the caret leaves. A line keeps its record through every edit around it, and when it goes away and comes back. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
 
-Command+Z takes the steps of a note back one by one, and Shift+Command+Z does them again. Typed words, deleted text, a finished line and an opened one are steps of one list, which each note keeps until CoreLive quits. What an agent or a daily line writes is no step, and the steps around it stay right. When nothing is left, the line below the note says so.
+Command+Z right after a finish opens the line again, and after a press on a check mark it finishes the line again; Shift+Command+Z does the opposite. Whoever has typed since then means the typing, which belongs to the browser as in every text field. The browser never takes back what was typed before the text changed by itself.
 
 ### Details
 

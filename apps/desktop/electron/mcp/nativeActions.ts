@@ -15,7 +15,6 @@ import {
   isLocalEditorDocument,
   isLocalSettingsDocument,
 } from '../offline/localEditorOrigin'
-import { requestStep } from '../requestStep'
 import { ShortcutOpenSoundPlayer } from '../ShortcutOpenSoundPlayer'
 import { openDashboardInBrowser } from '../utils/openDashboardInBrowser'
 import type { WindowManager } from '../WindowManager'
@@ -86,8 +85,8 @@ async function runWindowRole(
   }
   const contents = win.webContents
   const roles: Record<WindowRole, () => void> = {
-    undo_edit: () => requestStep(contents, 'undo'),
-    redo_edit: () => requestStep(contents, 'redo'),
+    undo_edit: () => contents.undo(),
+    redo_edit: () => contents.redo(),
     copy_selection: () => contents.copy(),
     cut_selection: () => contents.cut(),
     paste_text: () => contents.paste(),

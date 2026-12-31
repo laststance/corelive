@@ -1747,10 +1747,13 @@ export class WorkspaceService {
     this.requireValidRows(state, command)
 
     const previous = new Map(draft.rows.map((row) => [row.id, row]))
+    // Where finished lines are cleared, new words in one are a new line, which can be finished too.
     // In a category for notes, "- [x] " is only text, and nothing of a note may leave the Mac.
-    const kept = isForNotes(state, command.categoryId)
-      ? new Map<string, string>()
-      : keptRecords(state, draft.rows, command.rows)
+    const kept =
+      state.preferences.settings.liveEditorClearOnComplete ||
+      isForNotes(state, command.categoryId)
+        ? new Map<string, string>()
+        : keptRecords(state, draft.rows, command.rows)
     this.followReplacedRows(state, draft, command)
 
     draft.rows = command.rows.map((row) => {
@@ -2537,10 +2540,18 @@ export class WorkspaceService {
 
     if (command.choice === 'server') {
       // The words of the note were not chosen, so they are no correction that is still to come.
-      const row = Object.values(state.drafts)
-        .flatMap(({ rows }) => rows)
-        .find(({ completionId }) => completionId === completion.id)
-      if (row)
+      const isRow = ({ completionId }: { completionId?: string }): boolean =>
+        completionId === completion.id
+      const draft = Object.values(state.drafts).find(({ rows }) =>
+        rows.some(isRow),
+      )
+      const row = draft?.rows.find(isRow)
+      if (draft && remote.cancelled) {
+        // It was opened on CoreLive Dashboard, so its check mark goes away here too.
+        this.restoreCapturedRow(state, draft, completion)
+        draft.revision++
+        completion.restored = true
+      } else if (row)
         completion.rawText = correctedText(
           row.text,
           completion.rawText,
@@ -2837,7 +2848,6 @@ function keptRecords(
   before: OfflineDraft['rows'],
   after: OfflineDraft['rows'],
 ): Map<string, string> {
-  const isClearing = state.preferences.settings.liveEditorClearOnComplete
   const named = after.filter(({ completionId }) => completionId)
   const records = new Map<string, string>()
   if (named.length === 0) return records
@@ -2854,16 +2864,6 @@ function keptRecords(
   for (const { id, text, completionId } of named) {
     if (!completionId || taken.has(completionId)) continue
     if (!readLineMark(text)?.isFinished) continue
-    // Where finished lines are cleared, new words in one are a new line, which can be finished too.
-    if (isClearing) {
-      const waiting = state.completions[completionId]
-      if (
-        !waiting ||
-        waiting.cleared ||
-        !hasWordsOf(text, waiting.rawText, waiting.title)
-      )
-        continue
-    }
     if (!gone.has(completionId)) {
       const record =
         state.completions[completionId] ??

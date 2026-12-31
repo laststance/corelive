@@ -3017,6 +3017,50 @@ describe('a finished line with corrected words', () => {
     expect(drafts[category1]!.rows[0]!.text).toBe('- [x] Teas')
   })
 
+  // Value: protects=a check mark that tells the truth; fails_when=the note shows a line as finished that was opened on CoreLive Dashboard; no_claim=the dialog that asks.
+  test('opens in the note when the version of the dashboard is chosen, where it was opened', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace('Tea\nLater')
+    await service.execute(completionCommand(await file.read()))
+    const { operation } = (await freeze(service))[0]!
+    await service.acceptReceipts(accountId, [
+      {
+        operationId: operation.operationId,
+        completionId: completionA,
+        revision: 1,
+        status: 'rejected',
+        reason: 'conflict',
+        projection: {
+          completionId: completionA,
+          revision: 3,
+          cancelled: true,
+          categoryId: 1,
+          title: 'Tea',
+          completedAt: instant,
+        },
+      },
+    ])
+
+    // Act
+    await service.execute({
+      type: 'resolveConflict',
+      commandId: randomUUID(),
+      completionId: completionA,
+      choice: 'server',
+      expectedRemoteRevision: 3,
+      expectedLocalRevision: 1,
+    })
+
+    // Assert
+    const { completions, drafts } = await file.read()
+    expect(completions[completionA]!.cancelled).toBe(true)
+    expect(drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      'Tea',
+      'Later',
+    ])
+    expect(drafts[category1]!.rows[0]!.completionId).toBeUndefined()
+  })
+
   test('opens as it was written when its new words look like a box', async () => {
     // Arrange
     const { service, state } = await finishedLine()

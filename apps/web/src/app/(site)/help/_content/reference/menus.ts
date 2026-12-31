@@ -63,14 +63,14 @@ export const MENUS: ReferencePage = {
     },
     {
       title: 'Edit',
-      text: 'These change text, as in every app. A finished line is a step too, so [[⌘Z]] takes it back like typing.',
+      text: 'These change text, as in every app. Right after you finish a line, [[⌘Z]] also takes that back.',
       entries: [
         {
           name: 'Undo',
           keys: '⌘Z',
-          text: 'Takes back your last step.',
+          text: 'Takes back the last change of the text.',
         },
-        { name: 'Redo', keys: '⇧⌘Z', text: 'Does that step again.' },
+        { name: 'Redo', keys: '⇧⌘Z', text: 'Makes that change again.' },
         { name: 'Cut', keys: '⌘X', text: 'Cuts the selected text.' },
         { name: 'Copy', keys: '⌘C', text: 'Copies the selected text.' },
         { name: 'Paste', keys: '⌘V', text: 'Pastes at the caret.' },

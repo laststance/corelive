@@ -203,7 +203,6 @@ function mountEditor(
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
     onOpenDetails: () => () => undefined,
-    onStep: () => () => undefined,
   }
   const api: LiveEditorAPI = {
     workspace: host,

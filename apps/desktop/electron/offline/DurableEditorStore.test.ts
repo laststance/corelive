@@ -47,17 +47,13 @@ async function createFixture(
   text = 'First\nSecond',
   clear = false,
   removedCategories: number[] = [],
-  clearDelayMs = 0,
 ) {
   const directory = await mkdtemp(join(tmpdir(), 'corelive-editor-store-'))
   await initializeDeviceWorkspace(directory, {
     categoryCount: 2,
     notes: { 1: text, 2: 'Destination writing' },
     removedCategories,
-    settings: {
-      liveEditorClearOnComplete: clear,
-      liveEditorClearDelayMs: clearDelayMs,
-    },
+    settings: { liveEditorClearOnComplete: clear, liveEditorClearDelayMs: 0 },
   })
   const worker = new WorkspaceWorkerClient({
     directory,
@@ -163,7 +159,6 @@ async function createFixture(
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
     onOpenDetails: () => () => undefined,
-    onStep: () => () => undefined,
     onShown: (listener) => {
       shownListeners.add(listener)
       return () => shownListeners.delete(listener)
@@ -1323,28 +1318,19 @@ test('a finished line that is corrected while it is being saved keeps the letter
   expect(rows[0]).toHaveProperty('completionId', store.completionAt(0))
 })
 
-/** Does what the key does in LiveEditor. */
+/** Does what the key does in LiveEditor. Without a line to take back, the browser undoes typing.
+ * @returns Whether the key meant a line.
+ */
 const pressUndo = async (
   store: Awaited<ReturnType<typeof createFixture>>['store'],
-): Promise<void> =>
-  store.inTurn(async () => {
+): Promise<boolean> => {
+  if (!store.hasLineStep()) return false
+  await store.inTurn(async () => {
     const step = store.lastStep()
     if (step?.kind === 'finish') await store.undo(step.line.id)
-    else if (step) await store.takeBack(step)
+    else if (step) await store.undoOpen(step)
   })
-
-/** The words of the check marks in the open note that belong to a record. */
-const signsWithRecord = async (
-  store: Awaited<ReturnType<typeof createFixture>>['store'],
-): Promise<string[]> => {
-  const words: string[] = []
-  let start = 0
-  for (const row of store.getSnapshot().text.split('\n')) {
-    if (store.completionAt(start))
-      words.push(row.trim().slice('- [x]'.length).trim())
-    start += row.length + 1
-  }
-  return words.sort()
+  return true
 }
 
 /** The words of the finished lines that Details would list. */
@@ -1392,11 +1378,11 @@ test('typing in a line while it is opened keeps the letters and leaves no check 
   expect(store.getSnapshot().text).toBe('hot Tea\nLater')
   expect(await finishedTitles(worker)).toEqual([])
 
-  // Act: the letters are newer than the press on the check mark.
-  await pressUndo(store)
+  // Act: the letters are newer than the press on the check mark, so the key belongs to the browser.
+  const isForLine = await pressUndo(store)
 
   // Assert
-  expect(store.getSnapshot().text).toBe('Tea\nLater')
+  expect(isForLine).toBe(false)
 })
 
 // Value: protects=the record of the line that was pressed; fails_when=Command+Z finishes another line with the same words, because the archive does not know the row; no_claim=the archive itself.
@@ -1532,51 +1518,6 @@ test('a finished line is being corrected until the caret leaves it', async () =>
   expect(store.isCorrecting(14)).toBe(false)
 })
 
-// Value: protects=every word that somebody deletes or finishes; fails_when=Command+Z stops at a finish, takes steps back in another order, or writes into a wrong place; no_claim=how the letters of one word are put together, see textHistory.test.ts.
-test('Command+Z goes back through typing, a finish, an opened line and a deleted paragraph, and Shift+Command+Z forward again', async () => {
-  // Arrange
-  const { store, worker } = await createFixture('A long paragraph\nTea')
-  const texts = [store.getSnapshot().text]
-  const remember = (): number => texts.push(store.getSnapshot().text)
-
-  // Act
-  store.edit('\nTea', { start: 0, end: 16 })
-  remember()
-  await store.completeAt(1)
-  remember()
-  store.edit('\n- [x] Tea\nMore', { start: 10, end: 10 })
-  remember()
-  const line = (await store.finishedLineAt(1))!
-  await store.undo(line.id, line)
-  remember()
-  store.edit('Tea\nMore', { start: 0, end: 1 })
-  remember()
-
-  // Assert
-  expect(texts).toEqual([
-    'A long paragraph\nTea',
-    '\nTea',
-    '\n- [x] Tea',
-    '\n- [x] Tea\nMore',
-    '\nTea\nMore',
-    'Tea\nMore',
-  ])
-  for (const text of texts.slice(0, -1).reverse()) {
-    await pressUndo(store)
-    expect(store.getSnapshot().text).toBe(text)
-  }
-  await pressUndo(store)
-  expect(store.getSnapshot().text).toBe('A long paragraph\nTea')
-
-  // Act / Assert
-  for (const text of texts.slice(1)) {
-    await store.inTurn(async () => store.redoStep())
-    expect(store.getSnapshot().text).toBe(text)
-  }
-  await store.flush()
-  expect(await finishedTitles(worker)).toEqual([])
-})
-
 // Value: protects=a fast hand; fails_when=Command+Z right after Command+Return takes the typed words and leaves their finish behind; no_claim=the length of the wait.
 test('Command+Z waits for a finish that is still being saved', async () => {
   // Arrange
@@ -1592,105 +1533,6 @@ test('Command+Z waits for a finish that is still being saved', async () => {
   expect(store.getSnapshot().text).toBe('Tea')
   expect(await finishedTitles(worker)).toEqual([])
 })
-
-// Value: protects=the words of an agent; fails_when=Command+Z for older typing writes over them or into another place; no_claim=what the agent may do.
-test('typing is taken back at its place after an agent wrote above it', async () => {
-  // Arrange
-  const fixture = await createFixture('One')
-  const { store, worker, host, publish } = fixture
-  store.edit('One\nTwo', { start: 3, end: 3 })
-  await store.flush()
-  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
-  const { writtenDraft: _written, ...workspace } = await worker.call(
-    'command',
-    {
-      type: 'save',
-      commandId: randomUUID(),
-      categoryId: CATEGORY_ONE,
-      baseRevision: draft.revision,
-      rows: [{ id: randomUUID(), text: 'From an agent' }, ...draft.rows],
-    },
-  )
-  const snapshot = await host.snapshot()
-  if (snapshot.phase !== 'ready') throw new Error('Workspace not prepared')
-  publish({ ...snapshot, workspace })
-  expect(store.getSnapshot().text).toBe('From an agent\nOne\nTwo')
-
-  // Act
-  await pressUndo(store)
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('From an agent\nOne')
-})
-
-// Value: protects=the text and the records in any order of steps; fails_when=going back to the start and forward again ends anywhere else; no_claim=other seeds, which were tried by hand.
-test.each([1, 2, 3])(
-  'a long mix of steps goes back to its start and forward to its end (seed %i)',
-  async (seed) => {
-    // Arrange
-    const start = 'One\n- [ ] Two\n  Three  \n\nFour'
-    const { store, worker } = await createFixture(start)
-    let state = seed
-    const random = (below: number): number => {
-      state = (state * 48271) % 2147483647
-      return state % below
-    }
-
-    // Act
-    for (let count = 0; count < 25; count++) {
-      const { text } = store.getSnapshot()
-      const at = random(text.length + 1)
-      const caret = { start: at, end: at, direction: 'none' as const }
-      store.setSelection(caret)
-      const kind = random(6)
-      if (kind === 0) await store.completeAt(at)
-      else if (kind === 1) {
-        const line = await store.finishedLineAt(at)
-        // A check mark without words opens nothing.
-        const row = text
-          .slice(text.lastIndexOf('\n', at - 1) + 1)
-          .split('\n')[0]!
-        if (line && row.trim() !== '- [x]') await store.undo(line.id, line)
-      } else if (kind === 2) {
-        const end = Math.min(text.length, at + 1 + random(9))
-        store.edit(text.slice(0, at) + text.slice(end), { start: at, end })
-      } else {
-        const words = ['a', 'b\n', ' ', 'Tea\nMilk', '\n'][random(5)]!
-        store.edit(text.slice(0, at) + words + text.slice(at), caret)
-      }
-    }
-    const end = store.getSnapshot().text
-    const signs = await signsWithRecord(store)
-    let steps = 0
-    while (store.lastStep() && steps < 100) {
-      await pressUndo(store)
-      steps++
-    }
-
-    // Assert
-    expect(store.getSnapshot().text).toBe(start)
-    expect(await finishedTitles(worker)).toEqual([])
-
-    // Act
-    for (let step = 0; step < steps; step++) {
-      await store.inTurn(async () => store.redoStep())
-      // The field tells where its caret is after every step.
-      store.setSelection(store.getSnapshot().selection)
-      await store.flush()
-    }
-    await store.flush()
-    await store.settleCorrections()
-
-    // Assert
-    expect(store.getSnapshot().text).toBe(end)
-    expect(await signsWithRecord(store)).toEqual(signs)
-    expect(await finishedTitles(worker)).toEqual(
-      expect.arrayContaining(signs.filter((words) => words !== '')),
-    )
-  },
-  // Each step is written to the disk.
-  30_000,
-)
 
 // Value: protects=the box and the spaces of a line; fails_when=letters that come while main opens a line take them away; no_claim=the length of the wait.
 test('a line keeps its box and its spaces when somebody writes in it while it opens', async () => {
@@ -1775,7 +1617,8 @@ test('a line that was moved in Details goes back to that category with Command+Z
 
   // Act
   await pressUndo(store)
-  await store.inTurn(async () => store.redoStep())
+  expect(store.redoStep()).toBe(true)
+  await store.inTurn(async () => undefined)
 
   // Assert
   const { completions } = await worker.call('undoHistory', {
@@ -1803,7 +1646,7 @@ test('letters behind a finished line correct it after the caret has been elsewhe
   expect(store.isAfterFinish()).toBe(false)
 })
 
-// Value: protects=one record and one text for a line; fails_when=Command+Z after a line was cut to pieces in one go leaves a check mark without a record, and the next one adds the line a second time; no_claim=other ways to take a line apart, which the long mix of steps tries.
+// Value: protects=one record and one text for a line; fails_when=Command+Z after a line was cut to pieces leaves a check mark without a record; no_claim=the browser's own steps.
 test('a finished line that was deleted in two parts comes back whole, with its record', async () => {
   // Arrange
   const { store } = await createFixture('Send the invoice\nLater')
@@ -1812,52 +1655,13 @@ test('a finished line that was deleted in two parts comes back whole, with its r
   store.edit('- [x] Send the\nLater', { start: 14, end: 22 })
   store.edit('\nLater', { start: 0, end: 14 })
 
-  // Act
-  await pressUndo(store)
+  // Act: the browser takes both back, one after the other.
+  store.edit('- [x] Send the\nLater', { start: 0, end: 0 })
+  store.edit('- [x] Send the invoice\nLater', { start: 14, end: 14 })
 
   // Assert
-  expect(store.getSnapshot().text).toBe('- [x] Send the invoice\nLater')
+  expect(record).not.toBeNull()
   expect(store.completionAt(0)).toBe(record)
-
-  // Act
-  await pressUndo(store)
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('Send the invoice\nLater')
-})
-
-// Value: protects=writing that was deleted before another category was opened; fails_when=Command+Z has forgotten it, or writes over a line that an agent added meanwhile; no_claim=the menu of categories.
-test('Command+Z still knows the typing of a note after another one was open', async () => {
-  // Arrange
-  const { store, worker } = await createFixture('A long paragraph\nTea')
-  const select = async (categoryId: string): Promise<boolean> =>
-    store.command({ type: 'select', commandId: randomUUID(), categoryId })
-  store.edit('\nTea', { start: 0, end: 16 })
-  await select(CATEGORY_TWO)
-  store.edit('estination writing', { start: 0, end: 1 })
-  await store.flush()
-  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
-  await worker.call('command', {
-    type: 'save',
-    commandId: randomUUID(),
-    categoryId: CATEGORY_ONE,
-    baseRevision: draft.revision,
-    rows: [...draft.rows, { id: randomUUID(), text: 'From an agent' }],
-  })
-
-  // Act
-  await select(CATEGORY_ONE)
-  await pressUndo(store)
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('A long paragraph\nTea\nFrom an agent')
-
-  // Act
-  await select(CATEGORY_TWO)
-  await pressUndo(store)
-
-  // Assert: two deletions at the same place of two notes are two steps.
-  expect(store.getSnapshot().text).toBe('Destination writing')
 })
 
 /** Presses the check mark of the line at a place, as LiveEditor does. */
@@ -1880,50 +1684,104 @@ test('Command+Z right after a press on a check mark waits for it', async () => {
   store.edit('- [x] Tea\nMilk!', { start: 14, end: 14 })
 
   // Act
-  await Promise.all([pressMark(store, 0), pressUndo(store)])
+  const pressing = pressMark(store, 0)
+  const [isForLine] = await Promise.all([pressUndo(store), pressing])
+
+  // Assert
+  expect(isForLine).toBe(true)
+  expect(store.getSnapshot().text).toBe('- [x] Tea\nMilk!')
+})
+
+// Value: protects=letters that come after the key; fails_when=Command+Z during a finish takes them away when the answer comes; no_claim=the length of the wait.
+test('letters that are typed after Command+Z, while a line is still being finished, stay', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Tea\nMilk')
+
+  // Act
+  const finishing = store.completeAt(0)
+  const undoing = pressUndo(store)
+  store.edit('Tea\nMilk!', { start: 8, end: 8 })
+  await Promise.all([finishing, undoing])
+  await store.flush()
 
   // Assert
   expect(store.getSnapshot().text).toBe('- [x] Tea\nMilk!')
-
-  // Act
-  await pressUndo(store)
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('- [x] Tea\nMilk')
+  expect(await finishedTitles(worker)).toEqual(['Tea'])
 })
 
-// Value: protects=what was deleted before a line cleared away, and the line that is meant; fails_when=the clearing cuts the older steps off, or Shift+Command+Z finishes the line above; no_claim=the delay.
-test('with "Clear finished lines", Command+Z brings back the line and what was deleted before it', async () => {
+// Value: protects=writing that nobody finished; fails_when=other words that take the place of a line get its check mark, and go to CoreLive Dashboard as finished; no_claim=words that only correct the line.
+test.each([
+  ['Tea', 'Tax notes', 0, 3],
+  ['- [ ] Tea', '- [ ] Tax notes', 6, 9],
+])(
+  'when %j becomes %j while it is being finished, the new words are an open line',
+  async (text, next, start, end) => {
+    // Arrange
+    const { store, worker } = await createFixture(`${text}\nLater`)
+
+    // Act
+    const finishing = store.completeAt(0)
+    store.edit(`${next}\nLater`, { start, end })
+    await finishing
+    await store.flush()
+    await store.settleCorrections()
+
+    // Assert
+    expect(store.getSnapshot().text).toBe(`${next}\nLater`)
+    expect(await finishedTitles(worker)).toEqual(['Tea'])
+  },
+)
+
+// Value: protects=the last letters before a category is deleted; fails_when=they stay behind in a note that nobody can open or save; no_claim=the dialog that deletes it.
+test('letters that were not saved yet follow their note when its category is deleted', async () => {
   // Arrange
-  const { store, worker, host, publish } = await createFixture(
-    'Important\nTea\nMilk',
-    true,
-  )
-  store.edit('Tea\nMilk', { start: 0, end: 10 })
-  await store.completeAt(4)
-  expect(store.getSnapshot().text).toBe('Tea')
+  const { store, worker } = await createFixture('First')
+  await store.command({
+    type: 'select',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+  })
+  store.edit('Destination writing!', { start: 19, end: 19 })
+  await worker.call('command', {
+    type: 'categoryDelete',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+    destinationId: CATEGORY_ONE,
+  })
+
+  // Act
+  const isSaved = await store.flush()
+
+  // Assert
+  expect(isSaved).toBe(true)
+  const { draft } = await worker.call('draft', { categoryId: CATEGORY_ONE })
+  expect(draft.rows.map(({ text }) => text)).toEqual([
+    'First',
+    '',
+    'Destination writing!',
+  ])
+})
+
+// Value: protects=the line that is meant; fails_when=Shift+Command+Z finishes the line above, or Command+Z brings the words back twice; no_claim=the delay.
+test('with "Clear finished lines", Command+Z brings the line back, and Shift+Command+Z finishes the same one', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Milk\nTea\nMilk', true)
+  await store.completeAt(9)
+  expect(store.getSnapshot().text).toBe('Milk\nTea')
 
   // Act
   await pressUndo(store)
 
   // Assert
-  expect(store.getSnapshot().text).toBe('Tea\nMilk')
+  expect(store.getSnapshot().text).toBe('Milk\nTea\nMilk')
 
   // Act
-  await store.inTurn(async () => store.redoStep())
+  expect(store.redoStep()).toBe(true)
+  await store.inTurn(async () => undefined)
 
   // Assert
-  expect(store.getSnapshot().text).toBe('Tea')
+  expect(store.getSnapshot().text).toBe('Milk\nTea')
   expect(await finishedTitles(worker)).toEqual(['Milk'])
-  const snapshot = await host.snapshot()
-  if (snapshot.phase === 'ready') publish(snapshot)
-
-  // Act
-  await pressUndo(store)
-  await pressUndo(store)
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('Important\nTea\nMilk')
 })
 
 // Value: protects=the line that was meant; fails_when=Shift+Command+Z finishes the line of an agent that came above; no_claim=what the agent may do.
@@ -1948,59 +1806,19 @@ test('Shift+Command+Z finishes the same line when an agent wrote above it meanwh
   publish({ ...snapshot, workspace })
 
   // Act
-  await store.inTurn(async () => store.redoStep())
+  expect(store.redoStep()).toBe(true)
+  await store.inTurn(async () => undefined)
 
   // Assert
   expect(store.getSnapshot().text).toBe('Coffee\n- [x] Milk')
 })
 
-// Value: protects=the older steps; fails_when=spaces around finished words stop Command+Z there; no_claim=none beyond protects.
-test('Command+Z after an opened line with spaces gives them back and goes on', async () => {
-  // Arrange
-  const { store } = await createFixture('Old\nTea')
-  store.edit('Tea', { start: 0, end: 4 })
-  await store.completeAt(0)
-  store.edit('- [x]  Tea ', { start: 6, end: 9 })
-  await pressMark(store, 0)
-
-  // Act
-  await pressUndo(store)
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('- [x]  Tea ')
-
-  // Act
-  for (let count = 0; count < 3; count++) await pressUndo(store)
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('Old\nTea')
-})
-
-// Value: protects=the way forward in one note; fails_when=typing in another category takes Shift+Command+Z away; no_claim=the menu of categories.
-test('Shift+Command+Z still works after typing in another category', async () => {
-  // Arrange
-  const { store } = await createFixture('')
-  const select = async (categoryId: string): Promise<boolean> =>
-    store.command({ type: 'select', commandId: randomUUID(), categoryId })
-  store.edit('Important', { start: 0, end: 0 })
-  await pressUndo(store)
-  await select(CATEGORY_TWO)
-  store.edit('Destination writing!', { start: 19, end: 19 })
-  await select(CATEGORY_ONE)
-
-  // Act
-  await store.inTurn(async () => store.redoStep())
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('Important')
-})
-
-// Value: protects=one text and one record for one line; fails_when=Command+Z after Undo in Details writes the words a second time; no_claim=the button in Details.
+// Value: protects=one text and one record for one line; fails_when=Undo in Details writes the words a second time; no_claim=the button in Details.
 test.each([
   ['its words were deleted', { text: '- [x] \nMilk', start: 6, end: 9 }],
   ['it was cut', { text: 'Milk', start: 0, end: 10 }],
 ])(
-  'after %s, Undo in Details brings the line back once, and Command+Z goes on before it',
+  'after %s, Undo in Details brings the line back once',
   async (_how, { text, start, end }) => {
     // Arrange
     const { store, worker } = await createFixture('Old\nTea\nMilk')
@@ -2015,12 +1833,6 @@ test.each([
     // Assert
     expect(store.getSnapshot().text).toBe('Tea\nMilk')
     expect(await finishedTitles(worker)).toEqual([])
-
-    // Act
-    await pressUndo(store)
-
-    // Assert
-    expect(store.getSnapshot().text).toBe('Old\nTea\nMilk')
   },
 )
 
@@ -2039,38 +1851,11 @@ test('letters inside a line that is being finished stay in the finished line', a
   expect(store.getSnapshot().text).toBe('- [x] TXea\nLater')
 
   // Act
-  await pressUndo(store)
+  store.edit('- [x] Tea\nLater', { start: 7, end: 8 })
   await store.settleCorrections()
 
   // Assert
-  expect(store.getSnapshot().text).toBe('- [x] Tea\nLater')
   expect(await finishedTitles(worker)).toEqual(['Tea'])
-
-  // Act
-  await pressUndo(store)
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('Tea\nLater')
-  expect(await finishedTitles(worker)).toEqual([])
-})
-
-// Value: protects=one record for one line; fails_when=Command+Z gives the words back without their record, so Command+Return finishes them twice; no_claim=main clearing it afterwards.
-test('with a delay before it clears, a finished line that was changed and changed back keeps its record', async () => {
-  // Arrange
-  const { store } = await createFixture('Milk', true, [], 5000)
-  await store.completeAt(0)
-  const record = store.completionAt(0)
-  expect(record).not.toBeNull()
-  store.edit('- [x] Milky', { start: 10, end: 10 })
-  await store.flush()
-
-  // Act
-  await pressUndo(store)
-  await store.flush()
-
-  // Assert
-  expect(store.getSnapshot().text).toBe('- [x] Milk')
-  expect(store.completionAt(0)).toBe(record)
 })
 
 // Value: protects=each line's own record; fails_when=two equal lines come back with each other's; no_claim=lines with other words.
@@ -2084,7 +1869,8 @@ test('two equal finished lines that were deleted from below come back with their
   store.edit('Later', { start: 0, end: 10 })
 
   // Act
-  await pressUndo(store)
+  store.edit('- [x] Tea\nLater', { start: 0, end: 0 })
+  store.edit('- [x] Tea\n- [x] Tea\nLater', { start: 10, end: 10 })
 
   // Assert
   expect(store.getSnapshot().text).toBe('- [x] Tea\n- [x] Tea\nLater')
@@ -2112,12 +1898,11 @@ test('two quick presses on a check mark open the line once, and Command+Z finish
   expect(store.lastStep()).toBeNull()
 })
 
-// Value: protects=the way back over a new sign-in; fails_when=the steps of the notes are gone when the session was renewed; no_claim=the sign-in itself.
+// Value: protects=the way back over a new sign-in; fails_when=the last finish is forgotten when the session was renewed; no_claim=the sign-in itself.
 test('Command+Z still works after a new sign-in on this Mac', async () => {
   // Arrange
   const { store, host, publish } = await createFixture('Tea')
-  store.edit('', { start: 0, end: 3 })
-  await store.flush()
+  await store.completeAt(0)
   const snapshot = await host.snapshot()
   if (snapshot.phase !== 'ready') throw new Error('Workspace not prepared')
 
@@ -2128,4 +1913,59 @@ test('Command+Z still works after a new sign-in on this Mac', async () => {
 
   // Assert
   expect(store.getSnapshot().text).toBe('Tea')
+})
+
+// Value: protects=hiding, quitting and another category; fails_when=they wait for a correction of every line that only came back, 50 ms each; no_claim=the paste itself.
+test('finished lines that are cut and pasted back send no corrections', async () => {
+  // Arrange
+  const { store, command } = await createFixture('One\nTwo\nThree')
+  await store.completeLines(0, 13)
+  const text = '- [x] One\n- [x] Two\n- [x] Three'
+  expect(store.getSnapshot().text).toBe(text)
+  store.edit('', { start: 0, end: text.length })
+  await store.flush()
+  command.mockClear()
+
+  // Act
+  store.edit(text, { start: 0, end: 0 })
+  await store.flush()
+  await store.settleCorrections()
+
+  // Assert
+  expect(command.mock.calls.map(([, { type }]) => type)).toEqual(['save'])
+  expect(store.completionAt(0)).not.toBeNull()
+})
+
+// Value: protects=the record of a line that goes away with a word half changed; fails_when=it comes back and its record keeps the old words; no_claim=a restart in between.
+test('a correction that was not sent yet waits for a line that is cut and pasted back', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Tea\nLater')
+  await store.completeAt(0)
+  store.edit('- [x] Teas\nLater', { start: 9, end: 9 })
+  store.edit('Later', { start: 0, end: 11 })
+  await store.settleCorrections()
+
+  // Act
+  store.edit('- [x] Teas\nLater', { start: 0, end: 0 })
+  await store.settleCorrections()
+
+  // Assert
+  expect(await finishedTitles(worker)).toEqual(['Teas'])
+})
+
+// Value: protects=one record for one line; fails_when=its words stand open below an empty row while the record counts them as finished; no_claim=the length of the wait.
+test('Return before the first word of a line that is being finished moves the finished line down', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Tea\nLater')
+
+  // Act
+  const finishing = store.completeAt(0)
+  store.edit('\nTea\nLater', { start: 0, end: 0 })
+  await finishing
+  await store.flush()
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('\n- [x] Tea\nLater')
+  expect(store.completionAt(1)).not.toBeNull()
+  expect(await finishedTitles(worker)).toEqual(['Tea'])
 })

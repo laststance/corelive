@@ -11,6 +11,8 @@ export interface DraftEdit {
   beforeId: string | null
   afterId: string | null
   index: number
+  /** Other words took the place of all words of the first row, which is a new line then and no correction. */
+  isRewritten?: boolean
 }
 
 /** Coalesces idle typing by stable row identity while retaining unchanged rows as merge anchors.
@@ -92,13 +94,19 @@ export function editDraftRows(
   )
     suffix++
   const removed = previous.slice(prefix, previous.length - suffix)
+  const [before] = removed
+  const rowStart = previous
+    .slice(0, prefix)
+    .reduce((sum, row) => sum + row.text.length + 1, 0)
+  const isRewritten =
+    before !== undefined &&
+    before.text !== '' &&
+    range !== undefined &&
+    range.start <= (readLineMark(before.text, rowStart)?.end ?? rowStart) &&
+    range.end >= rowStart + before.text.length
   if (gone) {
-    const [before] = removed
     const after = prefix < rows.length - suffix ? rows[prefix] : undefined
     const isOneRow = removed.length === 1 && rows.length - suffix - prefix === 1
-    const rowStart = previous
-      .slice(0, prefix)
-      .reduce((sum, row) => sum + row.text.length + 1, 0)
     if (
       before?.completionId &&
       after &&
@@ -116,6 +124,7 @@ export function editDraftRows(
     beforeId: previous[prefix - 1]?.id ?? null,
     afterId: previous[previous.length - suffix]?.id ?? null,
     index: prefix,
+    ...(isRewritten ? { isRewritten } : {}),
   }
   return { rows, edit }
 }

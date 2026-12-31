@@ -89,7 +89,6 @@ async function openEditor({
   }
   const listeners = new Set<(next: OfflineEditorSnapshot) => void>()
   const openDetails = new Set<(canClose: boolean) => void>()
-  const steps = new Set<(step: 'undo' | 'redo') => void>()
   const command = vi.fn<OfflineEditorAPI['command']>(
     async (generation, input) => {
       try {
@@ -164,10 +163,6 @@ async function openEditor({
     onFileOpened: () => () => undefined,
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
-    onStep: (listener) => {
-      steps.add(listener)
-      return () => steps.delete(listener)
-    },
     onOpenDetails: (listener) => {
       openDetails.add(listener)
       return () => openDetails.delete(listener)
@@ -220,10 +215,6 @@ async function openEditor({
       })
     },
     /** The line below the note, with its button. */
-    /** Main says that Edit ▸ Undo or Redo was chosen. */
-    chooseStep: (step: 'undo' | 'redo'): void => {
-      for (const listener of steps) listener(step)
-    },
     /** Main says that View ▸ Details was chosen, with its key in the window in front. */
     openDetails: (canClose: boolean): void => {
       for (const listener of openDetails) listener(canClose)
@@ -300,7 +291,7 @@ test('the line below the note teaches the key for the first line, then Undo, the
 }, 20_000)
 
 // Value: protects=the key that everybody presses after a mistake; fails_when=Command+Z does nothing after a finish, or
-// takes back the finish while the writer meant the letters typed since; no_claim=how letters are put together, see textHistory.test.ts.
+// takes back the finish while the writer meant the letters typed since; no_claim=the undo of letters, which is the browser's own.
 test('Command+Z takes back the line that was just finished, and leaves it alone after more typing', async () => {
   // Arrange
   const { user, note, line, command } = await openEditor()
@@ -1274,13 +1265,11 @@ test('Command+Enter on a selection of empty rows says that no line is open', asy
 })
 
 // Value: protects=text that nobody typed; fails_when=Command+Z or Shift+Command+Z writes words from before a finish into the note; no_claim=that Chromium keeps such steps, which was seen in it.
-test('the browser may not undo or redo steps itself, and Edit ▸ Undo and Redo take the steps of the note', async () => {
+test('the browser may not undo or redo steps from before a finish', async () => {
   // Arrange
   const { user, note } = await openEditor()
   await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
   await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
-  await user.keyboard('{End}{Enter}B')
-  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent\nB'))
   /** Asks like Chromium does before a step, and answers whether it may go on. */
   const mayStep = (inputType: string): boolean =>
     note.dispatchEvent(
@@ -1288,37 +1277,19 @@ test('the browser may not undo or redo steps itself, and Edit ▸ Undo and Redo 
     )
 
   // Act / Assert
-  for (const text of ['- [x] Pay the rent', 'Pay the rent', '', '']) {
-    expect(mayStep('historyUndo')).toBe(false)
-    await waitFor(() => expect(note).toHaveValue(text))
-  }
-  for (const text of [
-    'Pay the rent',
-    '- [x] Pay the rent',
-    '- [x] Pay the rent\nB',
-    '- [x] Pay the rent\nB',
-  ]) {
-    expect(mayStep('historyRedo')).toBe(false)
-    await waitFor(() => expect(note).toHaveValue(text))
-  }
-})
+  expect([mayStep('historyUndo'), mayStep('historyRedo')]).toEqual([
+    false,
+    false,
+  ])
 
-// Value: protects=writing that was deleted; fails_when=Command+Z stops at a finished line and the words from before it are lost; no_claim=none beyond protects.
-test('Command+Z brings a deleted paragraph back, also after another line was finished', async () => {
-  // Arrange
-  const { user, note } = await openEditor({
-    notes: { 1: 'A long paragraph\nTea' },
-  })
-  note.setSelectionRange(0, 17)
-  await user.keyboard('{Backspace}')
-  await user.keyboard('{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] Tea'))
-
-  // Act
-  await user.keyboard('{Meta>}zz{/Meta}')
+  // Act: letters since then can be taken back.
+  await user.keyboard('{End}{Enter}B')
 
   // Assert
-  await waitFor(() => expect(note).toHaveValue('A long paragraph\nTea'))
+  expect([mayStep('historyUndo'), mayStep('historyRedo')]).toEqual([
+    true,
+    false,
+  ])
 })
 
 // Value: protects=the category that somebody gave a line; fails_when="Finish again" puts it back into the category of the note with its text; no_claim=none beyond protects.
@@ -1643,21 +1614,6 @@ test('a check mark whose record cannot be opened now stays, and the line below t
   expect(note).toHaveValue('- [x] Water the plants')
 })
 
-test('Command+Z and Shift+Command+Z say so when there is nothing left to take back or to do again', async () => {
-  // Arrange
-  const { user, line } = await openEditor()
-
-  // Act / Assert
-  await user.keyboard('{Meta>}z{/Meta}')
-  await waitFor(() =>
-    expect(line()).toHaveTextContent('There is nothing left to undo.'),
-  )
-  await user.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}')
-  await waitFor(() =>
-    expect(line()).toHaveTextContent('There is nothing left to redo.'),
-  )
-})
-
 // Value: protects=the lines below the pressed one; fails_when=a double click on Undo opens two lines, and only one of them can be finished again; no_claim=the time of a double click in System Settings.
 test('a double click on Undo in Details opens one line', async () => {
   // Arrange
@@ -1736,30 +1692,6 @@ test('after an export, "Show in Finder" beside the result shows the file', async
   // Assert
   expect(screen.getByText('Writing exported.')).toBeVisible()
   expect(host.showFiles).toHaveBeenCalledExactlyOnceWith('export')
-})
-
-// Value: protects=the Edit menu, and the tools of agents, for somebody without the key; fails_when=Edit ▸ Redo does nothing because Chromium has no step, or a word in a search is not taken back but a line of the note; no_claim=how main sends it, see requestStep.test.ts.
-test('Edit ▸ Undo and Redo take the steps of the note, and in Details the result of the last action', async () => {
-  // Arrange
-  const { user, note, chooseStep } = await openEditor()
-  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
-
-  // Act / Assert
-  act(() => chooseStep('undo'))
-  await waitFor(() => expect(note).toHaveValue('Pay the rent'))
-  act(() => chooseStep('redo'))
-  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
-
-  // Act
-  await user.click(screen.getByRole('button', { name: 'Details' }))
-  await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByRole('button', { name: 'Finish again' })
-  act(() => chooseStep('undo'))
-
-  // Assert
-  await screen.findByText('Finished again, with its old time.')
-  expect(note).toHaveValue('- [x] Pay the rent')
 })
 
 // Value: protects=finding an old line from the keyboard; fails_when=Command+F does nothing in the note or in Details, or Details asks for a search when nobody wants one; no_claim=what the search finds.

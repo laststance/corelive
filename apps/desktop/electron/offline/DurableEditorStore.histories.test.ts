@@ -4,8 +4,9 @@
  * records of the account have to say the same.
  *
  * Value: protects=every character and every finished line; fails_when=Command+Z or Shift+Command+Z gives another text than
- * the one of that moment, a finished line has no record or two, or a restart, another note or a sync changes any of it;
- * no_claim=the keys, see line-marks.test.ts, and letters that land in a line in the same instant in which it is being saved.
+ * the one of that moment, a finished line has no record or two, or a restart, another note, an agent or a sync changes any
+ * of it; no_claim=the keys, see line-marks.test.ts, "Clear finished lines", and letters that land in a line in the same
+ * instant in which it is being saved.
  *
  * `HISTORIES=500 pnpm exec vitest run --config vitest.config.electron.ts electron/offline/DurableEditorStore.histories.test.ts`
  * tries more of them, and `FROM=7` begins at another one. A failure names its history, so that it can be repeated.
@@ -165,14 +166,33 @@ async function start(directory: string) {
   return {
     store,
     text: (): string => store.getSnapshot().text,
-    /** Presses Command+Z. */
-    undo: async (): Promise<void> =>
-      store.inTurn(async () => {
+    /** Presses Command+Z.
+     * @returns Whether it meant a line. Else the browser takes typing back.
+     */
+    undo: async (): Promise<boolean> => {
+      if (!store.hasLineStep()) return false
+      await store.inTurn(async () => {
         const step = store.lastStep()
         if (step?.kind === 'finish') await store.undo(step.line.id)
-        else if (step) await store.takeBack(step)
-      }),
-    redo: async (): Promise<void> => store.inTurn(async () => store.redoStep()),
+        else if (step) await store.undoOpen(step)
+      })
+      return true
+    },
+    redo: async (): Promise<boolean> => {
+      const isForLine = store.redoStep()
+      await store.inTurn(async () => undefined)
+      return isForLine
+    },
+    /** An agent adds a line to a note. */
+    append: async (categoryId: string, title: string): Promise<void> => {
+      const { view } = await worker.call('appendTask', {
+        operationId: randomUUID(),
+        categoryId,
+        title,
+        accountId: ACCOUNT,
+      })
+      publish(view)
+    },
     /** Presses the check mark of the line at a place. */
     open: async (place: number): Promise<void> => {
       const found = store.finishedLineAt(place)
@@ -215,53 +235,84 @@ async function start(directory: string) {
 }
 type Mac = Awaited<ReturnType<typeof start>>
 
-/** What a note looked like after each step, and how many lines each step finished, to compare with. */
-class Diary {
-  private pages: { text: string; finished: number }[]
-  private now = 0
+/** What Command+Z can take back, as a person expects it: lines that were finished or opened since the last typing, or
+ * else the typing since the text last changed by itself. */
+class Expected {
+  private past: { note: number; finished: 1 | -1; before: string }[] = []
+  private future: { note: number; finished: 1 | -1; after: string }[] = []
+  private typed: string[] = []
+  private untyped: string[] = []
+  /** Opening and an agent can leave other spaces or lines behind than the ones that were there. */
+  private isExact = true
 
-  constructor(text: string) {
-    this.pages = [{ text, finished: 0 }]
+  type(before: string): void {
+    this.typed.push(before)
+    this.untyped = []
+    this.past = []
+    this.future = []
+    this.isExact = true
   }
 
-  get text(): string {
-    return this.pages[this.now]!.text
+  /** The text changed, and nobody typed it. */
+  forgetTyping(): void {
+    this.typed = []
+    this.untyped = []
   }
 
-  /** Writes a step down.
-   * @param finished - 1 for a finished line, -1 for an opened one.
+  changeByAgent(): void {
+    this.forgetTyping()
+    this.isExact = false
+  }
+
+  /** @param finished - 1 for a finished line, -1 for an opened one. */
+  line(note: number, finished: 1 | -1, before: string): void {
+    this.past.push({ note, finished, before })
+    this.future = []
+    this.isExact &&= finished === 1
+    this.forgetTyping()
+  }
+
+  /** Takes one step back.
+   * @returns The text of the typing, or how many lines it finishes; null when nothing is left.
    */
-  add(text: string, finished = 0): void {
-    if (text === this.text) return
-    this.pages.splice(this.now + 1)
-    this.pages.push({ text, finished })
-    this.now++
+  back(note: number, now: string): Step | null {
+    const step = this.past.filter((each) => each.note === note).at(-1)
+    if (step) {
+      this.past.splice(this.past.indexOf(step), 1)
+      this.future.push({ note, finished: step.finished, after: now })
+      this.forgetTyping()
+      return {
+        finished: -step.finished,
+        text: this.isExact ? step.before : null,
+      }
+    }
+    const typed = this.typed.pop()
+    if (typed === undefined) return null
+    this.past = []
+    this.future = []
+    this.untyped.push(now)
+    return { finished: 0, text: typed }
   }
 
-  /** Deleting went on in the step before. */
-  change(text: string): void {
-    if (text === this.text) return
-    this.pages.splice(this.now + 1)
-    this.pages[this.now]!.text = text
-  }
-
-  /** Turns one page, or none at the first and at the last one.
-   * @returns How many lines this finishes.
-   */
-  turn(by: -1 | 1): number {
-    const from = this.pages[this.now]!
-    const to = this.pages[this.now + by]
-    if (!to) return 0
-    this.now += by
-    return by === 1 ? to.finished : -from.finished
-  }
-
-  /** CoreLive starts anew, so only the text is left. */
-  restart(): void {
-    this.pages = [{ text: this.text, finished: 0 }]
-    this.now = 0
+  /** Does the last step again that was taken back. */
+  forward(note: number, now: string): Step | null {
+    const step = this.future.at(-1)
+    if (step?.note === note) {
+      this.future.pop()
+      this.past.push({ note, finished: step.finished, before: now })
+      this.forgetTyping()
+      return { finished: step.finished, text: this.isExact ? step.after : null }
+    }
+    const typed = this.untyped.pop()
+    if (typed === undefined) return null
+    this.past = []
+    this.future = []
+    this.typed.push(now)
+    return { finished: 0, text: typed }
   }
 }
+/** What a press has to do: the lines it finishes, and the text when it is known to the last space. */
+type Step = { finished: number; text: string | null }
 
 /** The words of a note, without its check marks and the spaces that finishing takes away. */
 const wordsOf = (text: string): string =>
@@ -282,9 +333,28 @@ test.each(HISTORIES)(
     const account = new Account()
     let mac: Mac = await start(directory)
     let note = 0
-    const diaries = [new Diary(mac.text()), new Diary('Reading')]
+    let expected = new Expected()
+    const texts = [mac.text(), 'Reading']
     const did: string[] = []
     let finishedCount = 0
+    let agentCount = 0
+
+    /** Presses Command+Z or Shift+Command+Z. */
+    const press = async (key: 'undo' | 'redo'): Promise<void> => {
+      const before = mac.text()
+      const step =
+        key === 'undo'
+          ? expected.back(note, before)
+          : expected.forward(note, before)
+      const isForLine = await mac[key]()
+      // The browser writes the text of the typing.
+      if (!isForLine && step?.finished === 0) mac.store.edit(step.text!)
+      expect(isForLine).toBe(step !== null && step.finished !== 0)
+      finishedCount += step?.finished ?? 0
+      const text = step?.text ?? null
+      if (text !== null) expect(mac.text()).toBe(text)
+      else expect(wordsOf(mac.text())).toBe(wordsOf(before))
+    }
 
     /** One press or a few words. */
     const step = async (): Promise<void> => {
@@ -292,8 +362,7 @@ test.each(HISTORIES)(
       const place = random(before.length + 1)
       const caret = { start: place, end: place, direction: 'none' as const }
       const { store } = mac
-      const diary = diaries[note]!
-      const kind = random(12)
+      const kind = random(13)
       did.push(`${kind} at ${place} in ${JSON.stringify(before)}`)
       if (kind <= 2) {
         store.setSelection(caret)
@@ -301,26 +370,33 @@ test.each(HISTORIES)(
         const after = before.slice(0, place) + piece + before.slice(place)
         store.edit(after, caret)
         expect(mac.text()).toBe(after)
-        diary.add(after)
+        expected.type(before)
       } else if (kind === 3) {
         const end = Math.min(before.length, place + 1 + random(12))
         store.setSelection(caret)
-        const last = store.lastStep()
         const after = before.slice(0, place) + before.slice(end)
         store.edit(after, { start: place, end })
         expect(mac.text()).toBe(after)
-        if (last && last === store.lastStep()) diary.change(mac.text())
-        else diary.add(mac.text())
+        if (after !== before) expected.type(before)
       } else if (kind <= 5) {
         store.setSelection(caret)
-        // Sometimes the account gets lines in the same moment.
+        // Sometimes the account gets lines in the same moment, or the person writes on below.
         const sending =
           random(3) === 0 ? mac.sync(account, random(3) === 0) : null
-        await store.completeAt(place)
+        const finishing = store.completeAt(place)
+        const isWritingOn = random(3) === 0
+        const written = isWritingOn ? `${before}\nNext` : before
+        if (isWritingOn) {
+          const { length } = before
+          store.edit(written, { start: length, end: length })
+          expected.type(before)
+        }
+        const isFinished = await finishing
         await sending
-        expect(wordsOf(mac.text())).toBe(wordsOf(before))
-        if (mac.text() !== before) finishedCount++
-        diary.add(mac.text(), 1)
+        expect(wordsOf(mac.text())).toBe(wordsOf(written))
+        if (isFinished) finishedCount++
+        if (mac.text() !== written) expected.forgetTyping()
+        if (isFinished && !isWritingOn) expected.line(note, 1, before)
       } else if (kind === 6) {
         const row = before.slice(before.lastIndexOf('\n', place - 1) + 1)
         // A check mark without words opens nothing.
@@ -329,29 +405,32 @@ test.each(HISTORIES)(
           expect(wordsOf(mac.text())).toBe(wordsOf(before))
           expect(mac.text()).not.toBe(before)
           finishedCount--
-          diary.add(mac.text(), -1)
+          expected.line(note, -1, before)
         }
-      } else if (kind <= 9) {
-        const [press, by] =
-          kind === 9 ? ([mac.redo, 1] as const) : ([mac.undo, -1] as const)
-        // One press, or two that do not wait for each other.
-        const presses = 1 + random(2)
-        await Promise.all(Array.from({ length: presses }, press))
-        for (let count = 0; count < presses; count++)
-          finishedCount += diary.turn(by)
-        expect(mac.text()).toBe(diary.text)
-      } else if (kind === 10) {
+      } else if (kind <= 9) await press(kind === 9 ? 'redo' : 'undo')
+      else if (kind === 10) {
+        texts[note] = before
         note = 1 - note
         await mac.select(NOTES[note]!)
-        expect(mac.text()).toBe(diaries[note]!.text)
+        expect(mac.text()).toBe(texts[note])
+        expected.forgetTyping()
+      } else if (kind === 11) {
+        // Another line can be added while the last one is still being finished.
+        const title = `Agent ${++agentCount}`
+        await mac.append(NOTES[note]!, title)
+        await mac.save()
+        expect(wordsOf(mac.text()).split('\n')).toContain(wordsOf(title))
+        expect(wordsOf(mac.text()).replace(wordsOf(`\n${title}`), '')).toBe(
+          wordsOf(before),
+        )
+        expected.changeByAgent()
       } else if (random(4) === 0) {
         await mac.save()
         await mac.quit()
         // eslint-disable-next-line require-atomic-updates -- the steps of one history wait for each other
         mac = await start(directory)
         expect(mac.text()).toBe(before)
-        diaries[0]!.restart()
-        diaries[1]!.restart()
+        expected = new Expected()
       } else await mac.sync(account, random(3) === 0)
     }
 

@@ -58,10 +58,10 @@ export function useEditorInput(options: {
   onChange: (text: string, editRange?: TextEditRange) => void
   /** @param caret - A place in the line that is meant; it can be another one than that of the caret. */
   onKeep: (textarea: HTMLTextAreaElement, caret: number) => void
-  /** Command+Z or Edit ▸ Undo. The browser forgets what was typed when a line is finished, so the host knows it. */
-  onUndo?: () => void
-  /** Shift+Command+Z or Edit ▸ Redo. */
-  onRedo?: () => void
+  /** Command+Z was pressed. Answers whether it took back a finish; else the browser undoes typing. */
+  onUndoFinish?: () => boolean
+  /** Shift+Command+Z was pressed. Answers whether it finished a line again. */
+  onRedoFinish?: () => boolean
   /** The category is for notes: Command+Enter writes a line break instead of keeping the line. */
   isNotesOnly?: boolean
   /** Whether nothing was typed since the last finish or since the note opened. */
@@ -192,15 +192,6 @@ export function useEditorInput(options: {
   }
   const onNativeBeforeInput = useEffectEvent((event: globalThis.InputEvent) => {
     const field = options.ref.current
-    const step = {
-      historyUndo: options.onUndo,
-      historyRedo: options.onRedo,
-    }[event.inputType]
-    if (step) {
-      event.preventDefault()
-      step()
-      return
-    }
     if (!field || !options.hasCheckMarks) return
     const change = changeOf(event)
     if (change && !spareLineMarks(field, change, event.inputType))
@@ -272,7 +263,12 @@ export function useEditorInput(options: {
       // The browser reports a caret that a click moved only after this.
       onClick: selection,
       onChange: (event: ChangeEvent<HTMLTextAreaElement>): void => {
-        const editRange = pendingEdit.current ?? undefined
+        const { inputType = '' } = event.nativeEvent as globalThis.InputEvent
+        // The browser takes a step back where it was made, and not at the caret.
+        const isStep = inputType.startsWith('history')
+        const editRange = isStep
+          ? undefined
+          : (pendingEdit.current ?? undefined)
         pendingEdit.current = null
         options.onChange(event.currentTarget.value, editRange)
         selection(event)
@@ -287,12 +283,9 @@ export function useEditorInput(options: {
           event.key.toLowerCase() === 'z' &&
           event.metaKey &&
           !isEditorComposing(event) &&
-          // Without a host for them, the browser has its own steps.
-          (event.shiftKey ? options.onRedo : options.onUndo)
+          (event.shiftKey ? options.onRedoFinish : options.onUndoFinish)?.()
         ) {
           event.preventDefault()
-          if (event.shiftKey) options.onRedo?.()
-          else options.onUndo?.()
           return
         }
         if (options.hasCheckMarks) stepOverMark(event)

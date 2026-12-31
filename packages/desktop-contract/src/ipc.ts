@@ -466,7 +466,6 @@ export interface IPCEventChannels {
   'offline-editor-revealed': void
   'offline-editor-open-year': boolean
   'offline-editor-open-details': boolean
-  'offline-editor-step': 'undo' | 'redo'
   'settings-window-changed': void
   'settings-window-hidden': void
   'app-place-changed': AppPlace
