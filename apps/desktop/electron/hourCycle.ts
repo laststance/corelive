@@ -21,7 +21,9 @@ export function readHourCycle(): 'h12' | 'h23' {
     systemPreferences.getUserDefault('AppleICUForce12HourTime', 'boolean')
   )
     return 'h12'
-  const { hour12 } = new Intl.DateTimeFormat(app.getSystemLocale(), {
+  // With another calendar, macOS says "en-US@calendar=japanese", which is no name of a language.
+  const [locale] = app.getSystemLocale().split('@')
+  const { hour12 } = new Intl.DateTimeFormat(locale, {
     hour: 'numeric',
   }).resolvedOptions()
   return hour12 ? 'h12' : 'h23'

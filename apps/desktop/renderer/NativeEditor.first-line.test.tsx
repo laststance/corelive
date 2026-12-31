@@ -1674,8 +1674,8 @@ test('a double click on Undo in Details opens one line', async () => {
   await waitFor(() => expect(first).toBeEnabled())
 
   // Act
-  fireEvent.click(first!, { detail: 1 })
-  fireEvent.click(second!, { detail: 1 })
+  fireEvent.click(first!, { detail: 1, clientX: 400, clientY: 200 })
+  fireEvent.click(second!, { detail: 1, clientX: 401, clientY: 202 })
 
   // Assert
   await screen.findByText(/ is open again in /)

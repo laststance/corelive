@@ -147,20 +147,23 @@ function useDetailPages(
 /** Brings the next rows of a list when its end comes near the window, and with a press for whoever uses the keyboard.
  * {@link NativeDetails} puts it below a list that has more rows than it shows.
  * @param onMore - Asks for the next rows. It is called again only after the list has grown.
- * @example <MoreRows shown={50} isLoading={false} onMore={() => grow('undo')} />
+ * @example <MoreRows shown={50} isLoading={false} hasFailed={false} onMore={() => grow('undo')} />
  */
 function MoreRows({
   shown,
   isLoading,
+  hasFailed,
   onMore,
 }: {
   shown: number
   isLoading: boolean
+  /** The last rows could not be read, so the next try is a press. */
+  hasFailed: boolean
   onMore: () => void
 }) {
   const button = useRef<HTMLButtonElement>(null)
   const onNear = useEffectEvent(() => {
-    if (!isLoading) onMore()
+    if (!isLoading && !hasFailed) onMore()
   })
   useEffect(() => {
     const end = button.current
@@ -309,6 +312,7 @@ export function NativeDetails({
       <MoreRows
         shown={shown}
         isLoading={data.loading}
+        hasFailed={data.error}
         onMore={() =>
           setCounts((current) => ({
             ...current,

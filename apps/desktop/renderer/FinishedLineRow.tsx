@@ -6,6 +6,8 @@ import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
 import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { Button } from '@corelive/live-editor/ui/button'
 
+import type { PressPlace } from './useSingleUndo'
+
 /** The words of the row come first; its buttons turn to ink when they are wanted. */
 const ROW_ACTION_CLASS =
   'text-[13px] font-normal text-muted-foreground hover:text-foreground focus-visible:text-foreground'
@@ -41,7 +43,7 @@ export function FinishedLineRow<
   busy: boolean
   note?: string | null
   /** From {@link useSingleUndo}. */
-  onUndo: (line: Line, isPointer: boolean) => void
+  onUndo: (line: Line, place: PressPlace | null) => void
   onMove: (line: Line) => void
 }) {
   const textId = `line-${line.id}`
@@ -92,7 +94,9 @@ export function FinishedLineRow<
               title="Open the line again in its note"
               disabled={busy}
               // The key of a button has no count of clicks.
-              onClick={({ detail }) => onUndo(line, detail > 0)}
+              onClick={({ detail, clientX, clientY }) =>
+                onUndo(line, detail > 0 ? { x: clientX, y: clientY } : null)
+              }
             >
               Undo
             </Button>

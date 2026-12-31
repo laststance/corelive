@@ -406,7 +406,8 @@ describe('Undo has no time limit', () => {
     })
     expect(await service.archiveSettled()).toBe(1)
 
-    // Act
+    // Act: the start of the app, which has no time for the archive, and the quiet moment after it.
+    await service.correctLeftLines()
     await service.correctLeftLines(true)
 
     // Assert

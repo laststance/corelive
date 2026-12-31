@@ -315,6 +315,9 @@ export class WorkspaceService {
   /** Records moved back from the archive since the last roll; bounds the drain's hot growth. */
   private unarchivedSinceRoll = 0
 
+  /** The finished rows as the last start of the app found them, for {@link correctLeftLines}. */
+  private linesAtStart = new Map<string, string>()
+
   /** The archive roll in progress. Undo waits for it, so a record is never between the two files. */
   private archiving: Promise<unknown> = Promise.resolve()
 
@@ -396,11 +399,21 @@ export class WorkspaceService {
   async correctLeftLines(hasTime = false): Promise<void> {
     const stored = hasTime ? await this.readArchive().catch(ignoreDamage) : null
     const state = await this.file.update((current) => current, { shared: true })
+    if (!hasTime)
+      this.linesAtStart = new Map(
+        Object.values(state.drafts).flatMap(({ rows }) =>
+          rows.flatMap(({ completionId, text }) =>
+            completionId ? [[completionId, text]] : [],
+          ),
+        ),
+      )
     if (state.preferences.settings.liveEditorClearOnComplete) return
     for (const [noteId, { rows }] of Object.entries(state.drafts)) {
       if (isForNotes(state, noteId)) continue
       for (const { text, completionId } of rows) {
         if (!completionId || !parseCheckboxLine(text, 0)?.checked) continue
+        // Somebody can be writing in it now, and LiveEditor asks when they leave it.
+        if (this.linesAtStart.get(completionId) !== text) continue
         const record =
           state.completions[completionId] ??
           state.retiredCompletions[completionId] ??

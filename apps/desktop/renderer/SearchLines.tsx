@@ -55,6 +55,7 @@ export function SearchLines({
           event.preventDefault()
           event.stopPropagation()
           setText('')
+          onType()
         }}
         className="border-control-border pointer-coarse:h-11 block h-9 w-full rounded-md border bg-background pl-3 pr-9 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
       />
@@ -67,6 +68,7 @@ export function SearchLines({
           className="absolute right-1 top-1/2 size-7 -translate-y-1/2"
           onClick={() => {
             setText('')
+            onType()
             field.current?.focus()
           }}
         >

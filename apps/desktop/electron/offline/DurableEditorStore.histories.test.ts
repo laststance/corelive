@@ -298,16 +298,17 @@ test.each(HISTORIES)(
       if (kind <= 2) {
         store.setSelection(caret)
         const piece = PIECES[random(PIECES.length)]!
-        store.edit(before.slice(0, place) + piece + before.slice(place), caret)
-        diary.add(mac.text())
+        const after = before.slice(0, place) + piece + before.slice(place)
+        store.edit(after, caret)
+        expect(mac.text()).toBe(after)
+        diary.add(after)
       } else if (kind === 3) {
         const end = Math.min(before.length, place + 1 + random(12))
         store.setSelection(caret)
         const last = store.lastStep()
-        store.edit(before.slice(0, place) + before.slice(end), {
-          start: place,
-          end,
-        })
+        const after = before.slice(0, place) + before.slice(end)
+        store.edit(after, { start: place, end })
+        expect(mac.text()).toBe(after)
         if (last && last === store.lastStep()) diary.change(mac.text())
         else diary.add(mac.text())
       } else if (kind <= 5) {

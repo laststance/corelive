@@ -35,7 +35,8 @@ export function openedText(
   const indent = row.slice(0, markStart)
   const written = outerSpaces(row.slice(markStart + '- [x] '.length))
   const checkbox = parseCheckboxLine(raw, 0)
-  if (!checkbox || isWithoutBox || written.words === raw.trim()) {
+  const isSameWords = title === null && written.words === raw.trim()
+  if (!checkbox || isWithoutBox || isSameWords) {
     const old = outerSpaces(raw)
     return (
       (indent + written.before || old.before) +

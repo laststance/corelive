@@ -177,6 +177,8 @@ export function SettingsNavigation({
   useCycleEffect(() => {
     const onFind = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'f' || !event.metaKey || event.shiftKey) return
+      // A narrow window has only the menu of the sections.
+      if (searchField.current?.checkVisibility?.() === false) return
       event.preventDefault()
       searchField.current?.select()
       searchField.current?.focus()
@@ -193,9 +195,10 @@ export function SettingsNavigation({
     if (step === undefined || !(event.target instanceof HTMLButtonElement))
       return
     event.preventDefault()
-    const index = listed.indexOf(selected) + step
+    const buttons = [...event.currentTarget.querySelectorAll('button')]
+    const index = buttons.indexOf(event.target) + step
     const next = listed[index]
-    const button = event.currentTarget.querySelectorAll('button')[index]
+    const button = buttons[index]
     if (!next || !button) return
     select(next.name)
     button.focus()

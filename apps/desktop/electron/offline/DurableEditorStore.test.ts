@@ -2111,3 +2111,21 @@ test('two quick presses on a check mark open the line once, and Command+Z finish
   expect(store.getSnapshot().text).toBe('Tea')
   expect(store.lastStep()).toBeNull()
 })
+
+// Value: protects=the way back over a new sign-in; fails_when=the steps of the notes are gone when the session was renewed; no_claim=the sign-in itself.
+test('Command+Z still works after a new sign-in on this Mac', async () => {
+  // Arrange
+  const { store, host, publish } = await createFixture('Tea')
+  store.edit('', { start: 0, end: 3 })
+  await store.flush()
+  const snapshot = await host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('Workspace not prepared')
+
+  // Act
+  publish({ phase: 'opening', generation: 1 })
+  publish({ ...snapshot, generation: 1 })
+  await pressUndo(store)
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Tea')
+})

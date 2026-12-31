@@ -333,6 +333,8 @@ export class DurableEditorStore {
   private notice: CompletionNotice | null = null
   /** The steps of each note that was open since CoreLive started, by its category. */
   private readonly histories = new Map<string, NoteHistory>()
+  /** Whose notes {@link histories} are about. */
+  private historyOwner: string | null = null
   /** Counts the steps of all notes. */
   private order = 0
   /** Letters may not join a step from before the last finish or opening, whose place would be lost. */
@@ -531,8 +533,7 @@ export class DurableEditorStore {
     if (rowId !== this.current.editedRowId) this.current.editedRowId = null
     // Whoever has been elsewhere comes back to correct the line and not to go on.
     if (rowId !== this.current.restingRowId) this.current.restingRowId = null
-    if (this.current.corrected.size > 0)
-      void this.settleCorrections(this.caretRowId(this.current))
+    if (this.current.corrected.size > 0) void this.settleCorrections(true)
   }
 
   /**
@@ -541,27 +542,30 @@ export class DurableEditorStore {
    * It waits until the caret has left a line, because its letters are deleted one by one before the
    * new ones come. {@link NativeEditor} asks for all of them when a view opens over the note or another
    * category does, and main when the window hides. A line that was deleted meanwhile keeps its record as it was.
-   * @param openRowId - The row that somebody is still writing in.
+   * @param isWriting - The caret only went to another line, so the one where it stands has to wait.
    * @example await store.settleCorrections()
    */
-  async settleCorrections(openRowId: string | null = null): Promise<void> {
+  async settleCorrections(isWriting = false): Promise<void> {
     // Whoever reads the records next must find the words that another call is still sending.
     const settled = this.settling.then(async () =>
-      this.correctRecords(openRowId),
+      this.correctRecords(isWriting),
     )
     this.settling = settled.catch(() => undefined)
     return settled
   }
 
   /** Sends the words of the corrected lines, one after another, for {@link settleCorrections}.
-   * @example await this.correctRecords(null)
+   * @example await this.correctRecords(false)
    */
-  private async correctRecords(openRowId: string | null): Promise<void> {
+  private async correctRecords(isWriting: boolean): Promise<void> {
     const ownerId = this.current?.ownerId
     for (const buffer of this.buffers) {
       if (buffer.ownerId !== ownerId || buffer.composing) continue
       for (const { id, text, completionId } of [...buffer.rows]) {
-        if (!completionId || id === openRowId) continue
+        if (!completionId) continue
+        // The caret can have come here while an earlier line was sent.
+        const isOpen = buffer === this.current && id === this.caretRowId(buffer)
+        if (isWriting && isOpen) continue
         if (!buffer.corrected.has(completionId)) continue
         if (getKeepLineIntent(text, 0)?.kind !== 'checked') continue
         // Asked once. A failed one is asked again when the next line is left.
@@ -1913,8 +1917,14 @@ export class DurableEditorStore {
       this.notice = null
       this.deferred = null
       this.exitRequestId = null
-      // Another account has other notes.
+    }
+    // The notes of this Mac stay the same after a new sign-in, and so do their steps.
+    if (
+      snapshot.phase === 'ready' &&
+      snapshot.workspace.ownerId !== this.historyOwner
+    ) {
       this.histories.clear()
+      this.historyOwner = snapshot.workspace.ownerId
     }
     this.main = snapshot
     if (snapshot.phase !== 'ready') {

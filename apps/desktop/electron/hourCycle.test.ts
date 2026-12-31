@@ -17,6 +17,7 @@ test.each([
   ['the region of the United States', 'en-US', '', 'h12'],
   ['the region of Japan', 'ja-JP', '', 'h23'],
   ['an English Mac in Japan', 'en-JP', '', 'h23'],
+  ['another calendar', 'en-US@calendar=japanese', '', 'h12'],
   [
     '24-hour time in the United States',
     'en-US',

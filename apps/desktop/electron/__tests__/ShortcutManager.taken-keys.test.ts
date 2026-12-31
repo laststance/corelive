@@ -55,20 +55,23 @@ test('when another app has ⌥ space, the other keys are not those of macOS, and
 
 // Value: protects=Paste and Undo in every other app; fails_when=CoreLive takes them because its own keys are taken; no_claim=keys that somebody chooses in config.json.
 test.each([
-  ['Alt+V', 'CommandOrControl+V'],
-  ['Alt+Z', 'CommandOrControl+Z'],
-  ['Alt+D', 'CommandOrControl+D'],
-])('when another app has %s, CoreLive does not take %s', (keys, common) => {
-  // Arrange
-  const { manager } = startWithTakenKeys([])
+  ['Alt+V', 'CommandOrControl+V', 'Alt+Shift+V'],
+  ['Alt+Z', 'CommandOrControl+Z', 'Alt+Shift+Z'],
+  ['Alt+D', 'CommandOrControl+D', 'Alt+Shift+D'],
+])(
+  'when another app has %s, CoreLive does not take %s but may take %s',
+  (keys, common, free) => {
+    // Arrange
+    const { manager } = startWithTakenKeys([])
 
-  // Act
-  const alternatives = manager.generateAlternativeShortcuts(
-    keys,
-    'toggleLiveEditor',
-  )
+    // Act
+    const alternatives = manager.generateAlternativeShortcuts(
+      keys,
+      'toggleLiveEditor',
+    )
 
-  // Assert
-  expect(alternatives).toContain(`Alt+Shift+${common.at(-1)}`)
-  expect(alternatives).not.toContain(common)
-})
+    // Assert
+    expect(alternatives).toContain(free)
+    expect(alternatives).not.toContain(common)
+  },
+)
