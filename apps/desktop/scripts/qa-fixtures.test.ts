@@ -229,7 +229,7 @@ describe.skipIf(!existsSync(builtSettings))(
         ).toBe('Application')
 
         // Act + Assert: each state shows its ready text
-        expect(server.first.states).toHaveLength(15)
+        expect(server.first.states).toHaveLength(20)
         for (const state of SETTINGS_FIXTURE_STATES) {
           await page.goto(`${server.first.url}?state=${state.name}`)
           await page
