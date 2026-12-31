@@ -903,3 +903,33 @@ test('a press asks a shell that was silent once more, before anything is written
   expect(agent.connection).toEqual({ state: 'on' })
   expect(await readAtHome('mine/config.toml')).toContain('corelive-mcp')
 })
+
+// Value: protects=an older Claude Code, which the shell reaches through an alias and not through PATH; fails_when=it counts as not installed; no_claim=none beyond protects.
+test('Claude Code in its own older folder is found', async () => {
+  // Arrange
+  await install('claude', '.claude.json', { folder: '.claude/local' })
+  const agents = await open()
+
+  // Act
+  const state = await stateOf(agents, 'claude')
+
+  // Assert
+  expect(state).toEqual({ state: 'off' })
+})
+
+// Value: protects=a server of the person that is turned off and only shares the name; fails_when=Connect replaces it without a word; no_claim=none beyond protects.
+test('something else under the name corelive is named also when it is turned off', async () => {
+  // Arrange
+  await install('devin', '.config/devin/mcp_config.json')
+  await writeAtHome(
+    '.config/devin/mcp_config.json',
+    '{"mcpServers":{"corelive":{"command":"/usr/bin/true","disabled":true}}}',
+  )
+  const agents = await open()
+
+  // Act
+  const state = await stateOf(agents, 'devin')
+
+  // Assert
+  expect(state).toEqual({ state: 'other', app: null })
+})

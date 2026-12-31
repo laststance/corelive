@@ -579,3 +579,20 @@ test('an answer that comes late leaves the focus where it is', async () => {
   // Assert
   expect(other).toHaveFocus()
 })
+
+// Value: protects=the words of a row without a button; fails_when=it names a button that is not there; no_claim=none beyond protects.
+test('outside of Applications no row speaks of Connect again', async () => {
+  // Arrange / Act
+  await renderWithSettings(<AgentsSection />, {
+    agents: {
+      place: 'outside-applications',
+      agents: [claude({ state: 'other', app: null })],
+    },
+  })
+
+  // Assert
+  expect(
+    screen.getByText('Claude Code has something else under the name corelive.'),
+  ).toBeVisible()
+  expect(screen.queryByText(/Connect again/)).not.toBeInTheDocument()
+})

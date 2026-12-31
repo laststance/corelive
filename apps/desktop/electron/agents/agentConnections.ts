@@ -130,6 +130,8 @@ export function createAgentConnections({
     const folders = [
       ...path,
       join(home, '.local/bin'),
+      // An older Claude Code, which start files reach by an alias and not by PATH.
+      join(home, '.claude/local'),
       ...systemFolders,
       ...(env.PATH?.split(delimiter) ?? []),
     ]
