@@ -15,7 +15,10 @@ import {
   SHORTCUT_OPEN_SOUND_CONFIG_PATH,
   SHORTCUT_OPEN_SOUND_SELECTION_CONFIG_PATH,
 } from '@corelive/desktop-contract/constants'
-import { findMacShortcut } from '@corelive/desktop-contract/mac-shortcuts'
+import {
+  findMacShortcut,
+  isAppShortcut,
+} from '@corelive/desktop-contract/mac-shortcuts'
 import { app, BrowserWindow, globalShortcut } from 'electron'
 
 import { formatAcceleratorForDisplay } from '../renderer/formatAcceleratorForDisplay'
@@ -677,8 +680,9 @@ export class ShortcutManager {
         alt !== originalAccelerator &&
         alt.length > 0 &&
         !alt.startsWith('+') &&
-        // Spotlight, screenshots and the like would stop working everywhere.
-        findMacShortcut(alt) === null,
+        // Spotlight, Paste and the like would stop working everywhere.
+        findMacShortcut(alt) === null &&
+        !isAppShortcut(alt),
     )
   }
 

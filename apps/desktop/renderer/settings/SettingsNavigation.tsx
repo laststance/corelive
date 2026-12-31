@@ -1,9 +1,11 @@
+import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
 import {
   AppWindow,
   BellRing,
   Bot,
   ChevronsUpDown,
+  CircleQuestionMark,
   CircleUserRound,
   Download,
   Folder,
@@ -12,12 +14,15 @@ import {
   NotebookPen,
   Palette,
   Puzzle,
+  Search,
   Wrench,
 } from 'lucide-react'
 import {
   createContext,
   Fragment,
   useContext,
+  useRef,
+  useState,
   useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
@@ -38,6 +43,7 @@ const sections = [
   { name: 'Chrome', icon: Puzzle, caption: null },
   { name: 'Updates', icon: Download, caption: 'More' },
   { name: 'Advanced', icon: Wrench, caption: null },
+  { name: 'Help', icon: CircleQuestionMark, caption: null },
   { name: 'Account', icon: CircleUserRound, caption: null },
 ] as const
 
@@ -88,6 +94,44 @@ export function useSettingsSectionVisible(name: SettingsSectionName): boolean {
   return selected && documentVisible
 }
 
+/** Finds the sections whose names, sentences or settings have all words that somebody looks for.
+ * All of them are in the page, also the ones that cannot be seen, so no list of words has to be kept.
+ * @returns Their names, or null when nothing is looked for.
+ * @example searchSections('dock') // => ['Application']
+ */
+function searchSections(query: string): SettingsSectionName[] | null {
+  const words = query.toLocaleLowerCase('en').split(/\s+/).filter(Boolean)
+  if (words.length === 0) return null
+  return sections
+    .filter(({ name }) => {
+      const text = `${name} ${readSection(name)?.textContent ?? ''}`
+      return words.every((word) => text.toLocaleLowerCase('en').includes(word))
+    })
+    .map(({ name }) => name)
+}
+
+/** Finds a section in the page by its heading.
+ * @example readSection('Account')?.textContent
+ */
+const readSection = (name: SettingsSectionName): HTMLElement | undefined =>
+  [...document.querySelectorAll<HTMLElement>('.settings-section')].find(
+    (section) => section.querySelector('h2')?.textContent === name,
+  )
+
+/** Brings the first setting with the words into sight, once its section can be seen.
+ * @example showMatch('Application', 'dock')
+ */
+function showMatch(name: SettingsSectionName, query: string): void {
+  const [word = ''] = query.trim().toLocaleLowerCase('en').split(/\s+/)
+  requestAnimationFrame(() =>
+    [...(readSection(name)?.querySelectorAll('label, h3, summary') ?? [])]
+      .find((label) =>
+        label.textContent?.toLocaleLowerCase('en').includes(word),
+      )
+      ?.scrollIntoView({ block: 'center' }),
+  )
+}
+
 /**
  * Shows where you are in the bundled Settings window and leads to the other sections.
  *
@@ -117,10 +161,29 @@ export function SettingsNavigation({
   const current = section ?? 'Account'
   const selected = sections.find(({ name }) => name === current) ?? sections[0]
   const Icon = selected.icon
+  const [query, setQuery] = useState('')
+  const [found, setFound] = useState<SettingsSectionName[] | null>(null)
+  const searchField = useRef<HTMLInputElement>(null)
+  const listed = sections.filter(({ name }) => found?.includes(name) ?? true)
   const select = (name: SettingsSectionName): void => {
     onSelect(name)
     window.scrollTo(0, 0)
+    if (found) showMatch(name, query)
   }
+  const search = (text: string): void => {
+    setQuery(text)
+    setFound(searchSections(text))
+  }
+  useCycleEffect(() => {
+    const onFind = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'f' || !event.metaKey || event.shiftKey) return
+      event.preventDefault()
+      searchField.current?.select()
+      searchField.current?.focus()
+    }
+    window.addEventListener('keydown', onFind)
+    return (): void => window.removeEventListener('keydown', onFind)
+  }, [])
   /** The sections are one stop of the Tab key; the arrow keys go through them.
    * @example <nav onKeyDown={moveWithArrows} />
    */
@@ -130,8 +193,8 @@ export function SettingsNavigation({
     if (step === undefined || !(event.target instanceof HTMLButtonElement))
       return
     event.preventDefault()
-    const index = sections.indexOf(selected) + step
-    const next = sections[index]
+    const index = listed.indexOf(selected) + step
+    const next = listed[index]
     const button = event.currentTarget.querySelectorAll('button')[index]
     if (!next || !button) return
     select(next.name)
@@ -151,9 +214,47 @@ export function SettingsNavigation({
           className="data-covered:max-[519px]:hidden sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background py-2 pl-[84px] pr-4 text-sm font-medium min-[520px]:h-dvh min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2 min-[520px]:pt-10"
         >
           <h1 className="font-semibold min-[520px]:sr-only">Settings</h1>
-          {sections.map(({ name, icon: SectionIcon, caption }) => (
+          <div
+            className="relative mb-1 max-[519px]:hidden"
+            style={NO_DRAG_REGION_STYLE}
+          >
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <input
+              ref={searchField}
+              type="search"
+              aria-label="Search settings"
+              placeholder="Search"
+              title="Search settings (⌘F)"
+              value={query}
+              maxLength={60}
+              spellCheck={false}
+              onChange={(event) => search(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return
+                const [first] = listed
+                if (event.key === 'Enter' && found && first) select(first.name)
+                // The first Escape empties the field; only the next one puts the window away.
+                if (event.key !== 'Escape' || query === '') return
+                event.preventDefault()
+                search('')
+              }}
+              className="border-control-border block h-8 w-full rounded-md border bg-background pl-8 pr-2 text-sm font-normal outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+            />
+          </div>
+          {listed.length === 0 && (
+            <p
+              role="status"
+              className="type-small px-2.5 pt-1 font-normal text-muted-foreground max-[519px]:hidden"
+            >
+              No setting has “{query.trim()}” in it.
+            </p>
+          )}
+          {listed.map(({ name, icon: SectionIcon, caption }) => (
             <Fragment key={name}>
-              {caption && (
+              {caption && !found && (
                 <p
                   // The names of the sections say enough to a screen reader, which reads them in one list.
                   aria-hidden="true"
@@ -165,7 +266,13 @@ export function SettingsNavigation({
               <Button
                 variant="ghost"
                 aria-current={name === current ? 'page' : undefined}
-                tabIndex={name === current ? 0 : -1}
+                // A search can leave out the section that is open.
+                tabIndex={
+                  name === current ||
+                  (!listed.includes(selected) && name === listed[0]?.name)
+                    ? 0
+                    : -1
+                }
                 className="justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
                 style={NO_DRAG_REGION_STYLE}
                 onClick={() => select(name)}

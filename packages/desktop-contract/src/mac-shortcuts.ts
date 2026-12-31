@@ -44,11 +44,39 @@ const MODIFIERS = ['command', 'control', 'option', 'shift']
  * @example findMacShortcut('CommandOrControl+Space') // => 'Spotlight'
  */
 export function findMacShortcut(accelerator: string): string | null {
+  return MAC_SHORTCUTS[toKeys(accelerator).join('+')] ?? null
+}
+
+/** Keys that the menus of nearly every Mac app have with Command, and the two of LiveEditor itself. */
+const APP_KEYS = new Set('acdfhmnopqrstvwxyz,'.split(''))
+
+/**
+ * Tells whether other apps need these keys, such as Command+C. A global shortcut would take them away from all of them.
+ *
+ * Settings refuses them, and the main process leaves them out when it looks for keys that are free.
+ * @param accelerator - Keys in the way of Electron.
+ * @example isAppShortcut('CommandOrControl+C') // => true
+ */
+export function isAppShortcut(accelerator: string): boolean {
+  const [held, key, ...others] = toKeys(accelerator)
+  return (
+    held === 'command' &&
+    others.length === 0 &&
+    key !== undefined &&
+    APP_KEYS.has(key)
+  )
+}
+
+/** Names the keys of an accelerator in one way, the held ones first.
+ * @example toKeys('Shift+CmdOrCtrl+4') // => ['command', 'shift', '4']
+ */
+function toKeys(accelerator: string): string[] {
   const names = accelerator
     .toLowerCase()
     .split('+')
     .map((name) => ONE_NAME[name] ?? name)
-  const held = MODIFIERS.filter((modifier) => names.includes(modifier))
-  const keys = names.filter((name) => !MODIFIERS.includes(name))
-  return MAC_SHORTCUTS[[...held, ...keys].join('+')] ?? null
+  return [
+    ...MODIFIERS.filter((modifier) => names.includes(modifier)),
+    ...names.filter((name) => !MODIFIERS.includes(name)),
+  ]
 }

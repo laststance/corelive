@@ -99,6 +99,11 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
         keys: ['↑', '↓'],
         text: 'Goes to the section above or below, in the list on the left.',
       },
+      {
+        keys: ['⌘F'],
+        text: 'Goes to the search above the list. Type a word of a setting, and press Return.',
+        words: 'find search',
+      },
     ],
   },
   {

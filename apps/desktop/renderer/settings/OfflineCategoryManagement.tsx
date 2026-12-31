@@ -51,14 +51,24 @@ export function OfflineCategoryManagement() {
     requestAnimationFrame(() => list.current?.focus())
   }
   const form = mode && (
-    <CategoryManagementPanel
-      key={panelKey}
-      mode={mode}
-      categories={live}
-      onCommand={sendCategoryCommand}
-      onDone={() => close()}
-      onSaved={close}
-    />
+    <div
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+        // It cancels the form, as in the menu of LiveEditor. Only the next one puts the window away.
+        event.preventDefault()
+        event.stopPropagation()
+        close()
+      }}
+    >
+      <CategoryManagementPanel
+        key={panelKey}
+        mode={mode}
+        categories={live}
+        onCommand={sendCategoryCommand}
+        onDone={() => close()}
+        onSaved={close}
+      />
+    </div>
   )
   return (
     <div className="space-y-3">

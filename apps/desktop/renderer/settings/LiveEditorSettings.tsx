@@ -6,7 +6,10 @@ import {
   LIVE_EDITOR_OPACITY_MIN,
   LIVE_EDITOR_OPACITY_STEP,
 } from '@corelive/desktop-contract/live-editor-constants'
-import { findMacShortcut } from '@corelive/desktop-contract/mac-shortcuts'
+import {
+  findMacShortcut,
+  isAppShortcut,
+} from '@corelive/desktop-contract/mac-shortcuts'
 import { cn } from '@corelive/live-editor/cn'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { useMounted } from '@corelive/live-editor/hooks/use-mounted'
@@ -16,7 +19,6 @@ import type React from 'react'
 import { useId, useRef, useState } from 'react'
 
 import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
-import { isCommonAppShortcut } from '../keybinding'
 
 import { useShortcutCapture } from './hooks/useShortcutCapture'
 import { KeybindingCaptureInput } from './KeybindingCaptureInput'
@@ -62,7 +64,7 @@ function refuseShortcut(accelerator: string, other: string): string | null {
   const macShortcut = findMacShortcut(accelerator)
   if (macShortcut)
     return `macOS uses ${formatAcceleratorForDisplay(accelerator, 'darwin')} for ${macShortcut}. Choose other keys.`
-  return isCommonAppShortcut(accelerator)
+  return isAppShortcut(accelerator)
     ? `Every app needs ${formatAcceleratorForDisplay(accelerator, 'darwin')} for itself. Choose other keys.`
     : null
 }
@@ -116,6 +118,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
   const setError = (source: keyof typeof errors, text: string | null): void => {
     setErrors((current) => ({ ...current, [source]: text }))
   }
+  /** The thumb is held. A change from elsewhere must not take it away under the pointer. */
+  const isDraggingOpacity = useRef(false)
   // Last successfully persisted opacity — a rollback target so we don't restore
   // the in-flight optimistic value (held in `opacity`) while the IPC call pends.
   const lastGoodOpacityRef = useRef<LiveEditorOpacity>(1.0)
@@ -191,7 +195,12 @@ export const LiveEditorSettings = function LiveEditorSettings({
         api
           .getOpacity()
           .then((op) => {
-            if (isStale() || opacitySavesInFlightRef.current > 0) return
+            if (
+              isStale() ||
+              isDraggingOpacity.current ||
+              opacitySavesInFlightRef.current > 0
+            )
+              return
             setOpacity(op)
             lastGoodOpacityRef.current = op
             setError('opacity', null)
@@ -235,6 +244,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
 
   const handleOpacityCommit = async (next: number): Promise<void> => {
     setError('opacity', null)
+    isDraggingOpacity.current = false
     opacitySavesInFlightRef.current += 1
     try {
       const applied = await getLiveEditorSettingsAPI()?.setOpacity(next)
@@ -345,7 +355,10 @@ export const LiveEditorSettings = function LiveEditorSettings({
           min={LIVE_EDITOR_OPACITY_MIN}
           max={LIVE_EDITOR_OPACITY_MAX}
           step={LIVE_EDITOR_OPACITY_STEP}
-          onChange={setOpacity}
+          onChange={(next) => {
+            isDraggingOpacity.current = true
+            setOpacity(next)
+          }}
           onCommit={(next) => void handleOpacityCommit(next)}
         />
         {errorFor('opacity')}

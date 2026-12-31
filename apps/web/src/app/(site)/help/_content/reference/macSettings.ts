@@ -65,12 +65,6 @@ export const MAC_SETTINGS: ReferencePage = {
           words: 'install dmg downloads',
           text: 'Appears when CoreLive is not in the Applications folder. CoreLive moves there, and opens again. **Start at login**, the Chrome extension, updates and AI agents need it there.',
         },
-        {
-          name: 'Documentation: Open',
-          covers: ['Open'],
-          text: 'Opens this help in your browser.',
-          words: 'documentation help website',
-        },
       ],
     },
     {
@@ -309,7 +303,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'How to add it to Chrome',
-          text: 'Opens the steps for the extension. It is there when CoreLive is in the Applications folder.',
+          text: 'Opens the steps for the extension. They also open when you turn on the switch. It is there when CoreLive is in the Applications folder.',
         },
         {
           name: 'Show extension folder',
@@ -341,6 +335,17 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Open config.json',
           text: 'Opens the file with your window and shortcut settings. You do not need it, because Settings changes the same values.',
+        },
+      ],
+    },
+    {
+      title: 'Help',
+      entries: [
+        {
+          name: 'Documentation: Open',
+          covers: ['Open'],
+          text: 'Opens this help in your browser.',
+          words: 'documentation help website',
         },
       ],
     },
@@ -421,12 +426,18 @@ export const MAC_SETTINGS: ReferencePage = {
       title: 'In every section',
       entries: [
         {
+          name: 'Search settings',
+          text: 'Shows only the sections that have your words. Press Return to open the first one. In a narrow window there is only the list.',
+          words: 'find search',
+        },
+        {
           name: 'The list of sections',
           covers: [
             'Application',
             'LiveEditor',
             'Chrome',
             'Advanced',
+            'Help',
             'Finished lines',
             'Appearance',
             'Shortcuts & sound',
@@ -442,6 +453,7 @@ export const MAC_SETTINGS: ReferencePage = {
             'LiveEditor',
             'Chrome',
             'Advanced',
+            'Help',
             'Finished lines',
             'Daily lines',
             'Appearance',

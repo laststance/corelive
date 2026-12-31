@@ -38,6 +38,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
     'Chrome',
     'Updates',
     'Advanced',
+    'Help',
     'Account',
   ])
   const application = screen.getByRole('region', { name: 'Application' })
@@ -710,6 +711,7 @@ test('Settings leads to the documentation', async () => {
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
 
   // Act
+  await user.click(screen.getByRole('button', { name: 'Help' }))
   await user.click(screen.getByRole('button', { name: 'Open documentation' }))
 
   // Assert
@@ -860,7 +862,7 @@ test.each([
   ['LiveEditor', 'LiveEditor is the window that you write in.'],
   ['Finished lines', /^⌘ return finishes the line that you wrote\./],
   ['Appearance', 'System changes with your Mac, for example at sunset.'],
-  ['Appearance', /^The strip in each picture shows the colors of your days/],
+  ['Appearance', /^The strip in each picture has the colors of your days/],
 ])('"%s" says in a sentence what it is about', async (section, sentence) => {
   // Arrange
   const user = userEvent.setup()
@@ -871,4 +873,96 @@ test.each([
 
   // Assert
   expect(screen.getByText(sentence)).toBeVisible()
+})
+
+// Value: protects=finding a setting without knowing its section; fails_when=words of a setting lead nowhere, or the search leaves out sections that have them; no_claim=the scrolling, which the test DOM lacks.
+test('the search finds a setting by its words, Return opens its section, and Escape brings all sections back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  Element.prototype.scrollIntoView = vi.fn()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  const list = screen.getByRole('navigation', { name: 'Settings sections' })
+  const listed = (): (string | null)[] =>
+    within(list)
+      .getAllByRole('button')
+      .map(({ textContent }) => textContent)
+
+  // Act
+  await user.keyboard('{Meta>}f{/Meta}')
+
+  // Assert
+  const search = screen.getByRole('searchbox', { name: 'Search settings' })
+  expect(search).toHaveFocus()
+
+  // Act
+  await user.keyboard('OPACITY')
+
+  // Assert
+  expect(listed()).toEqual(['LiveEditor'])
+
+  // Act
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(screen.getByRole('region', { name: 'LiveEditor' })).toBeVisible()
+
+  // Act
+  await user.clear(search)
+  await user.keyboard('zebra')
+
+  // Assert
+  expect(screen.getByText('No setting has “zebra” in it.')).toBeVisible()
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(listed()).toHaveLength(13)
+  expect(fake.api.settings.close).not.toHaveBeenCalled()
+})
+
+// Value: protects=the name that somebody just typed; fails_when=Escape puts the window away instead of the form; no_claim=none beyond protects.
+test('Escape in a category form closes the form, and the next one puts Settings away', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Categories' }))
+  await user.click(screen.getByRole('button', { name: 'New category' }))
+  await user.type(screen.getByLabelText('Name'), 'Reading')
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.queryByRole('form', { name: 'New category' })).toBeNull()
+  expect(fake.api.settings.close).not.toHaveBeenCalled()
+
+  // Act
+  await waitFor(() =>
+    expect(screen.getByRole('list', { name: 'Categories' })).toHaveFocus(),
+  )
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(fake.api.settings.close).toHaveBeenCalledOnce()
+})
+
+// Value: protects=finishing what the switch only begins; fails_when=somebody turns it on and thinks that Chrome has the button now; no_claim=the steps in Chrome.
+test('turning on the Chrome extension opens the steps that are left', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Chrome' }))
+  const steps = screen
+    .getByText('How to add it to Chrome')
+    .closest<HTMLDetailsElement>('details')
+  const toggle = screen.getByRole('switch', { name: 'Chrome extension' })
+  await waitFor(() => expect(toggle).toBeEnabled())
+  expect(steps).toHaveProperty('open', false)
+
+  // Act
+  await user.click(toggle)
+
+  // Assert
+  await waitFor(() => expect(steps).toHaveProperty('open', true))
 })

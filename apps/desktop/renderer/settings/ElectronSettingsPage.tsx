@@ -79,14 +79,17 @@ const saveChromeExtension = async (enabled: boolean): Promise<boolean> =>
   (await window.settingsAPI?.settings.setChromeExtension(enabled)) ?? false
 
 /** The switch that lets the extension reach CoreLive. Outside Applications it only stays to turn it off.
- * @example <ChromeSwitch canTurnOn onConfirmed={setIsChromeOn} />
+ * @example <ChromeSwitch canTurnOn onConfirmed={setIsChromeOn} onTurnedOn={openSteps} />
  */
 function ChromeSwitch({
   canTurnOn,
   onConfirmed,
+  onTurnedOn,
 }: {
   canTurnOn: boolean
   onConfirmed: (isOn: boolean) => void
+  /** Somebody turned it on just now, so what is left to do has to be seen. */
+  onTurnedOn: () => void
 }) {
   return (
     <NativeSwitchRow
@@ -95,7 +98,11 @@ function ChromeSwitch({
       description="Lets the button in Chrome reach CoreLive. While this is off, CoreLive takes nothing from Chrome."
       defaultValue={false}
       load={loadChromeExtension}
-      save={saveChromeExtension}
+      save={async (isOn) => {
+        const isSaved = await saveChromeExtension(isOn)
+        if (isSaved && isOn) onTurnedOn()
+        return isSaved
+      }}
       canTurnOn={canTurnOn}
       onConfirmed={onConfirmed}
     />
@@ -107,7 +114,7 @@ function ChromeSwitch({
  */
 function Step({ number, children }: { number: number; children: ReactNode }) {
   return (
-    <li className="flex gap-2">
+    <li className="flex items-baseline gap-2">
       <span aria-hidden="true" className="tabular-nums text-muted-foreground">
         {number}.
       </span>
@@ -151,6 +158,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
   const [sizeAnswer, setSizeAnswer] = useState<string | null>(null)
   const [isFolderMissing, setIsFolderMissing] = useState(false)
   const [isChromeOn, setIsChromeOn] = useState(false)
+  const [areStepsOpen, setAreStepsOpen] = useState(false)
   const [isDailyLinesChanged, setIsDailyLinesChanged] = useState(false)
 
   useCycleEffect(
@@ -286,26 +294,6 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     <MoveForSettings api={api.place} place={place} />
                   </SettingsGroup>
                 )}
-                <SettingsGroup title="Help">
-                  <SettingRow
-                    id="documentation"
-                    label="Documentation"
-                    description="How CoreLive works, and how an AI agent on this Mac can read and write your notes."
-                  >
-                    <Button
-                      id="documentation"
-                      variant="outline"
-                      size="sm"
-                      aria-label="Open documentation"
-                      aria-describedby="documentation-description"
-                      onClick={() =>
-                        void window.settingsAPI?.settings.openDocumentation()
-                      }
-                    >
-                      Open
-                    </Button>
-                  </SettingRow>
-                </SettingsGroup>
               </SettingsSection>
 
               <SettingsSection
@@ -316,7 +304,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   persistence={themePersistence}
                   device="this Mac"
                   modeHint="System changes with your Mac, for example at sunset."
-                  paletteHint="The strip in each picture shows the colors of your days in Your year, from 0 finished lines to 7 or more."
+                  paletteHint="The strip in each picture has the colors of your days in Your year."
                 />
               </SettingsSection>
 
@@ -420,6 +408,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 <ChromeSwitch
                   canTurnOn={!needsMove}
                   onConfirmed={setIsChromeOn}
+                  onTurnedOn={() => setAreStepsOpen(true)}
                 />
                 {needsMove ? (
                   <p className="type-small leading-5">
@@ -428,7 +417,13 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   </p>
                 ) : (
                   // Needed once, so it is closed.
-                  <details className="group/steps">
+                  <details
+                    className="group/steps"
+                    open={areStepsOpen}
+                    onToggle={(event) =>
+                      setAreStepsOpen(event.currentTarget.open)
+                    }
+                  >
                     <summary className="type-small -mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
                       How to add it to Chrome
                       <ChevronDown
@@ -487,12 +482,12 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
               >
                 <SettingRow
                   id="settings-window-size"
-                  label="Size"
+                  label="Size of this window"
                   description={
                     sizeAnswer ? (
                       <span role="status">{sizeAnswer}</span>
                     ) : (
-                      'Drag an edge of the window to change it.'
+                      'Drag an edge to change it.'
                     )
                   }
                 >
@@ -515,6 +510,29 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 headingRef={accountHeadingRef}
                 onOpenSyncDetails={() => setView('sync-details')}
               />
+              <SettingsSection
+                label="Help"
+                about="Answers for each window, setting and key of CoreLive."
+              >
+                <SettingRow
+                  id="documentation"
+                  label="Documentation"
+                  description="Opens in your browser."
+                >
+                  <Button
+                    id="documentation"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Open documentation"
+                    aria-describedby="documentation-description"
+                    onClick={() =>
+                      void window.settingsAPI?.settings.openDocumentation()
+                    }
+                  >
+                    Open
+                  </Button>
+                </SettingRow>
+              </SettingsSection>
               {/* It stays at the edge of the window, because the changed control can be anywhere above. */}
               {saveFailed && (
                 <p

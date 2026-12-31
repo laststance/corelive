@@ -85,7 +85,10 @@ export function AgentsSection() {
     notice =
       'CoreLive could not look for agents. Come back to this window to try again.'
   return (
-    <SettingsSection label="AI agents">
+    <SettingsSection
+      label="AI agents"
+      about="A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step."
+    >
       <SettingsGroup title="Agents on this Mac">
         <div role="status" className="type-small leading-5 empty:hidden">
           {notice && <p>{notice}</p>}
@@ -94,26 +97,20 @@ export function AgentsSection() {
           <MoveBeforeAgents api={api.place} />
         )}
         {list && (
-          <>
-            <p className="type-small leading-5 text-muted-foreground">
-              A connected agent can read and change your notes, finished lines,
-              categories and settings. CoreLive does not ask before each step.
-            </p>
-            <ul className="space-y-4">
-              {list.agents.map((agent) => (
-                <AgentRowItem
-                  key={agent.id}
-                  agent={agent}
-                  canChange={list.place === 'ready'}
-                  lender={list.agents.find(
-                    ({ id, connection }) =>
-                      id === agent.alsoReads && connection.state === 'on',
-                  )}
-                  onChange={change}
-                />
-              ))}
-            </ul>
-          </>
+          <ul className="space-y-4">
+            {list.agents.map((agent) => (
+              <AgentRowItem
+                key={agent.id}
+                agent={agent}
+                canChange={list.place === 'ready'}
+                lender={list.agents.find(
+                  ({ id, connection }) =>
+                    id === agent.alsoReads && connection.state === 'on',
+                )}
+                onChange={change}
+              />
+            ))}
+          </ul>
         )}
       </SettingsGroup>
       {list?.place === 'ready' && (

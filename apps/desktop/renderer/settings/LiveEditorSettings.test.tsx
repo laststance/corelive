@@ -509,6 +509,35 @@ describe('LiveEditorSettings', () => {
     expect(await screen.findByText('65%')).toBeVisible()
   })
 
+  // Value: protects=the thumb under the pointer; fails_when=a save in LiveEditor beside Settings takes the slider back while somebody drags it; no_claim=the drag of a real pointer.
+  test('keeps the opacity that is being chosen when something else is saved meanwhile', async () => {
+    // Arrange
+    installLiveEditorBridge({ opacity: 0.7, shortcut: 'Alt+Space' })
+    render(<LiveEditorSettings />)
+    const slider = await screen.findByRole('slider', {
+      name: 'LiveEditor window opacity',
+    })
+    const track = slider.closest<HTMLElement>('[data-slot="slider"]')!
+    vi.spyOn(track, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 100, 10),
+    )
+    track.setPointerCapture = vi.fn()
+    // The button of the mouse is held, so nothing is saved yet.
+    fireEvent.pointerDown(track, { clientX: 50, pointerId: 1 })
+    await waitFor(() =>
+      expect(slider).not.toHaveAttribute('aria-valuenow', '0.7'),
+    )
+    const chosen = slider.getAttribute('aria-valuenow')
+    expect(setOpacityMock).not.toHaveBeenCalled()
+
+    // Act
+    fireEvent.focus(window)
+    await waitFor(() => expect(getOpacityMock).toHaveBeenCalledTimes(2))
+
+    // Assert
+    expect(slider).toHaveAttribute('aria-valuenow', chosen)
+  })
+
   test('a successful native preferences re-read on window focus clears load errors while retaining an unrelated config failure', async () => {
     // Arrange: both preference reads fail before a separate config action fails.
     installLiveEditorBridge({ opacity: 0.7, shortcut: 'Alt+Space' })
