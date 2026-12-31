@@ -11,6 +11,7 @@ import {
 
 import { Dashboard } from './Dashboard'
 import { JournalSearchButton } from './JournalSearchButton'
+import { WriteLineButton } from './WriteLineButton'
 
 /** Persists the browser IANA zone when Dashboard opens so the NEXT SSR prefetch builds the exact heatmap key this client reads (first-ever visit falls back to geo/server guessing). @returns Nothing after writing the year-lived cookie. @example `persistViewerTimeZoneCookie() // document.cookie gains "corelive-tz=Asia%2FTokyo"` */
 function persistViewerTimeZoneCookie(): void {
@@ -33,11 +34,12 @@ export const DashboardContent = function DashboardContent() {
       <PageHeader
         title="Dashboard"
         actions={<JournalSearchButton />}
+        mainAction={<WriteLineButton />}
         help={
           <>
             <HelpTopic question="What do the numbers beside the categories count?">
-              All finished lines of a category, from every year. Press one to
-              see its lines in the Journal.
+              All finished lines of a category, from all years. Press one to see
+              its lines in the Journal.
             </HelpTopic>
             <HelpTopic question="What does the ring in some days mean?">
               It marks the fullest day of its month. Press a day to see what you
