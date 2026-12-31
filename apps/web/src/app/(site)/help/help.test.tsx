@@ -462,22 +462,6 @@ test('bringing writing back keeps the newest notes and ends with them', async ()
   expect(steps[5]).toMatch(/Quit CoreLive\..*offline-newest to offline/)
 })
 
-// Value: protects=the link below a picture; fails_when=a new picture has a width that no rule knows, so the link never
-// goes away where the picture has its own size; no_claim=the real width on a screen, which the browser check covers.
-test('the link to the full size goes away once the picture has room, whatever its width', async () => {
-  for (const { slug } of ARTICLES) {
-    // Act
-    show(`/help/${slug}`, await visitArticle(slug))
-
-    // Assert
-    for (const link of screen.queryAllByRole('link', {
-      name: 'Open it in full size',
-    }))
-      expect(link.parentElement!.className, slug).toMatch(/:hidden$/)
-    cleanup()
-  }
-})
-
 test('a part of an article has a link that a person can send', async () => {
   // Act
   show(

@@ -55,8 +55,10 @@ export function plainText(text: string): string {
         ? // The quotes belong to the text that people read.
           `“${piece.text}”`
         : piece.kind === 'keys'
-          ? // The word that is printed on the key, as the pages draw it.
-            piece.text.replace(/\bEnter\b/, 'return')
+          ? // The words that are printed on the keys, as the pages draw them.
+            piece.text
+              .replace(/\bEnter\b/, 'return')
+              .replace(/\bSpace\b/, 'space')
           : piece.text,
     )
     .join('')

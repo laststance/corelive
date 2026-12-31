@@ -76,6 +76,7 @@ import yearDark from '../_pictures/year-dark.webp'
 import yearLight from '../_pictures/year-light.webp'
 
 import { FullSizePicture } from './FullSizePicture'
+import { linkClassFor } from './roomForPicture'
 
 /** Each picture in both modes, with the words for people who cannot see it and the line below it. */
 const PICTURES: Readonly<
@@ -308,23 +309,6 @@ const PIXELS_PER_POINT = 2
 /** A window that is wider than this needs the whole width of the text, or nobody can read it. */
 const WIDE_FROM = 600
 
-/** A picture up to this width has room on every phone and beside the steps, so it is never drawn smaller. */
-const ALWAYS_FITS = 340
-
-/**
- * Hides the link to the full size once the place of the picture has room for all of it. Tailwind reads
- * these names from the source, so every width of a picture stands here.
- */
-const HIDDEN_FROM: readonly (readonly [width: number, className: string])[] = [
-  [480, '@min-[480px]:hidden'],
-  [514, '@min-[514px]:hidden'],
-  [548, '@min-[548px]:hidden'],
-  [574, '@min-[574px]:hidden'],
-  [608, '@min-[608px]:hidden'],
-  [820, '@min-[820px]:hidden'],
-  [924, '@min-[924px]:hidden'],
-]
-
 /**
  * Tells whether a picture needs the whole width. The text in the Settings window is small, so those
  * pictures always do.
@@ -347,6 +331,7 @@ export function HelpPicture({ name }: { name: PictureName }) {
   const { light, dark, alt, says } = PICTURES[name]
   const width = light.width / PIXELS_PER_POINT
   const height = light.height / PIXELS_PER_POINT
+  const linkClass = linkClassFor(width)
   return (
     <div className="@container">
       {/* A small picture leaves its line below it some room. */}
@@ -361,10 +346,8 @@ export function HelpPicture({ name }: { name: PictureName }) {
         />
         <figcaption className="type-small mt-3 text-pretty text-muted-foreground">
           {says}
-          {width > ALWAYS_FITS && (
-            <span
-              className={HIDDEN_FROM.find(([natural]) => natural >= width)?.[1]}
-            >
+          {linkClass !== null && (
+            <span className={linkClass}>
               {' '}
               <FullSizePicture
                 {...{ light, dark, alt, width, height }}

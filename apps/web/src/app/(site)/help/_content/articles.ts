@@ -374,7 +374,7 @@ export const TOPICS: readonly Topic[] = [
         notes: ['An older macOS can use other words for its messages.'],
         related: ['install', 'updates', 'bring-writing-back'],
         words:
-          'opening slow crash frozen start freeze hang stuck react force quit open launch install damaged unsupported supported broken not working starting dmg internet intel',
+          'opening slow crash frozen start freeze hang stuck react force quit open launch install damaged unsupported supported broken not working starting dmg internet intel crashed crashes',
       },
       {
         slug: 'window-is-gone',
