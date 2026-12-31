@@ -31,6 +31,8 @@ interface ChromeExtensionOptions {
   home: string
   /** False in a development run, which has no helper Chrome could start. */
   isPackaged: boolean
+  /** False when the app runs from the DMG or from Downloads, so its paths go away. */
+  isInApplications?: boolean
   /** Started with its own data folder, as test builds are; Chrome then keeps the installed app. */
   hasOwnDataFolder?: boolean
   /** Shows a folder in Finder. */
@@ -54,9 +56,12 @@ export function createChromeExtension({
   resources,
   home,
   isPackaged,
+  isInApplications = true,
   hasOwnDataFolder = false,
   reveal,
 }: ChromeExtensionOptions) {
+  // Chrome keeps the path of the app that stays, never of a copy with a data folder of its own.
+  const mayConnect = isPackaged && isInApplications && !hasOwnDataFolder
   const helper = join(dirname(resources), 'Helpers/corelive-mcp')
   const file = join(
     home,
@@ -102,8 +107,7 @@ export function createChromeExtension({
         () => false,
       ),
     set: async (enabled: boolean): Promise<boolean> => {
-      // A copy with a data folder of its own must not take over the installed app's connection.
-      if (!isPackaged || hasOwnDataFolder) return false
+      if (!mayConnect) return false
       try {
         await inOrder(async () =>
           enabled ? write() : rm(file, { force: true }),
@@ -115,7 +119,7 @@ export function createChromeExtension({
       }
     },
     repair: async (): Promise<void> => {
-      if (!isPackaged || hasOwnDataFolder) return
+      if (!mayConnect) return
       await inOrder(async () => {
         const saved = await readFile(file, 'utf8').catch(() => null)
         // Turned off, so there is nothing to repair.

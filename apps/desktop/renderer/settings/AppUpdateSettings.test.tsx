@@ -119,7 +119,7 @@ describe('AppUpdateSettings', () => {
     await screen.findByText("You're running CoreLive 1.2.3.")
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Check for Updates' }))
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }))
 
     // Assert
     await waitFor(() => {
@@ -150,14 +150,14 @@ describe('AppUpdateSettings', () => {
     await screen.findByText("You're running CoreLive 1.2.3.")
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Check for Updates' }))
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }))
 
     // Assert
     expect(
       await screen.findByText("You're on the latest version."),
     ).toBeVisible()
     expect(
-      screen.getByRole('button', { name: 'Check for Updates' }),
+      screen.getByRole('button', { name: 'Check for updates' }),
     ).toBeEnabled()
     expect(screen.queryByText('Checking…')).toBeNull()
   })
@@ -195,13 +195,13 @@ describe('AppUpdateSettings', () => {
     expect(
       await screen.findByRole(
         'button',
-        { name: 'Restart to Update' },
+        { name: 'Restart to update' },
         { timeout: 2500 },
       ),
     ).toBeVisible()
     expect(screen.queryByRole('progressbar')).toBeNull()
     expect(
-      screen.getByRole('button', { name: 'Check for Updates' }),
+      screen.getByRole('button', { name: 'Check for updates' }),
     ).toBeEnabled()
   })
 
@@ -293,7 +293,7 @@ describe('AppUpdateSettings', () => {
 
     // Assert
     expect(
-      screen.getByText("Couldn't check for updates. Try again in a moment."),
+      screen.getByText('Could not check for updates. Try again in a moment.'),
     ).toBeVisible()
 
     // Act
@@ -304,10 +304,10 @@ describe('AppUpdateSettings', () => {
     // Assert
     expect(getStatusMock).toHaveBeenCalledTimes(2)
     expect(
-      screen.getByRole('button', { name: 'Restart to Update' }),
+      screen.getByRole('button', { name: 'Restart to update' }),
     ).toBeVisible()
     expect(
-      screen.queryByText("Couldn't check for updates. Try again in a moment."),
+      screen.queryByText('Could not check for updates. Try again in a moment.'),
     ).toBeNull()
     // Act — a later transient read must not discard the downloaded package already shown.
     getStatusMock.mockRejectedValueOnce(
@@ -319,10 +319,10 @@ describe('AppUpdateSettings', () => {
     // Assert
     expect(getStatusMock).toHaveBeenCalledTimes(3)
     expect(
-      screen.getByRole('button', { name: 'Restart to Update' }),
+      screen.getByRole('button', { name: 'Restart to update' }),
     ).toBeVisible()
     expect(
-      screen.getByRole('button', { name: 'Restart to Update' }),
+      screen.getByRole('button', { name: 'Restart to update' }),
     ).toBeEnabled()
   })
 
@@ -384,14 +384,14 @@ describe('AppUpdateSettings', () => {
 
     // Assert
     expect(
-      await screen.findByRole('button', { name: 'Restart to Update' }),
+      await screen.findByRole('button', { name: 'Restart to update' }),
     ).toBeVisible()
     expect(
       screen.getByText('Update ready. Restart CoreLive to finish installing.'),
     ).toBeVisible()
   })
 
-  test('restarts the app when Restart to Update is clicked', async () => {
+  test('restarts the app when Restart to update is clicked', async () => {
     // Arrange
     getStatusMock.mockResolvedValue({
       updateAvailable: true,
@@ -408,10 +408,10 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByRole('button', { name: 'Restart to Update' })
+    await screen.findByRole('button', { name: 'Restart to update' })
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Restart to Update' }))
+    await user.click(screen.getByRole('button', { name: 'Restart to update' }))
 
     // Assert
     await waitFor(() => {
@@ -435,9 +435,9 @@ describe('AppUpdateSettings', () => {
     await screen.findByText("You're running CoreLive 1.2.3.")
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Check for Updates' }))
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }))
     await screen.findByText(
-      "Couldn't check for updates. Try again in a moment.",
+      'Could not check for updates. Try again in a moment.',
     )
     await waitFor(() => expect(getStatusMock).toHaveBeenCalledTimes(2), {
       timeout: 2500,
@@ -445,10 +445,10 @@ describe('AppUpdateSettings', () => {
 
     // Assert
     expect(
-      screen.getByText("Couldn't check for updates. Try again in a moment."),
+      screen.getByText('Could not check for updates. Try again in a moment.'),
     ).toBeVisible()
     expect(
-      screen.getByRole('button', { name: 'Check for Updates' }),
+      screen.getByRole('button', { name: 'Check for updates' }),
     ).toBeEnabled()
   })
 
@@ -472,17 +472,17 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByRole('button', { name: 'Restart to Update' })
+    await screen.findByRole('button', { name: 'Restart to update' })
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Restart to Update' }))
+    await user.click(screen.getByRole('button', { name: 'Restart to update' }))
 
     // Assert
     expect(
-      await screen.findByText("Couldn't restart CoreLive. Try again."),
+      await screen.findByText('Could not restart CoreLive. Try again.'),
     ).toBeVisible()
     expect(
-      screen.getByRole('button', { name: 'Restart to Update' }),
+      screen.getByRole('button', { name: 'Restart to update' }),
     ).toBeEnabled()
   })
 
@@ -506,17 +506,17 @@ describe('AppUpdateSettings', () => {
     })
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
-    await screen.findByRole('button', { name: 'Restart to Update' })
+    await screen.findByRole('button', { name: 'Restart to update' })
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Check for Updates' }))
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }))
     await screen.findByText(
-      "Couldn't check for updates. Try again in a moment.",
+      'Could not check for updates. Try again in a moment.',
     )
 
     // Assert
     expect(
-      screen.getByRole('button', { name: 'Restart to Update' }),
+      screen.getByRole('button', { name: 'Restart to update' }),
     ).toBeVisible()
   })
 
@@ -534,9 +534,9 @@ describe('AppUpdateSettings', () => {
     const user = userEvent.setup()
     render(<AppUpdateSettings />)
     await screen.findByText("You're running CoreLive 1.2.3.")
-    await user.click(screen.getByRole('button', { name: 'Check for Updates' }))
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }))
     await screen.findByText(
-      "Couldn't check for updates. Try again in a moment.",
+      'Could not check for updates. Try again in a moment.',
     )
 
     // Act
@@ -553,7 +553,7 @@ describe('AppUpdateSettings', () => {
       await screen.findByText('Downloading update…', {}, { timeout: 2500 }),
     ).toBeVisible()
     expect(
-      screen.queryByText("Couldn't check for updates. Try again in a moment."),
+      screen.queryByText('Could not check for updates. Try again in a moment.'),
     ).toBeNull()
   })
 
@@ -571,7 +571,7 @@ describe('AppUpdateSettings', () => {
       ),
     ).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'Check for Updates' }),
+      screen.queryByRole('button', { name: 'Check for updates' }),
     ).toBeNull()
   })
 })

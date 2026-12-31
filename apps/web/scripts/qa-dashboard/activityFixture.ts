@@ -12,7 +12,9 @@ import {
 } from '@/server/schemas/completed'
 import { calculateStreaks } from '@/server/utils/calculateStreaks'
 
-const sessions = [
+import type { FixtureSession } from './accountFixture'
+
+const DEFAULT_SESSIONS: readonly FixtureSession[] = [
   [0, 1, 'Sketch the first spread'],
   [0, 2, 'Read the chapter on color'],
   [1, 1, 'Revise the cover illustration'],
@@ -29,7 +31,9 @@ const sessions = [
   [29, 1, 'Copy the word λόγος'],
   [47, 2, 'Review the\r\n archive'],
   [88, 1, 'Start a sketchbook'],
-] as const
+]
+/** Nine in the morning, for sessions without a time of their own. */
+const DEFAULT_MINUTE = 9 * 60
 
 type DatedCompletion = Omit<DayDetailTask, 'category'> & {
   categoryId: number
@@ -38,23 +42,27 @@ type DatedCompletion = Omit<DayDetailTask, 'category'> & {
 /**
  * Shares mutable completion history between the Home fixture's activity queries
  * and its category list and deletion handlers.
+ * @param accountSessions - Completions of a larger made-up account; the small default set otherwise.
  * @example
  * const activity = createActivityFixture(categories, new URLSearchParams('activity=empty'))
  */
 export function createActivityFixture(
   categories: ReadonlyMap<number, CategoryWithCount>,
   parameters: URLSearchParams,
+  accountSessions: readonly FixtureSession[] = DEFAULT_SESSIONS,
 ) {
   const seededAt = new Date()
   const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const seedToday = toLocalDayKey(seededAt, browserZone)
   const mode = parameters.get('activity')
   let failNextHeatmap = mode === 'retry'
-  const records = mode === 'empty' || parameters.has('delete') ? [] : sessions
+  const records =
+    mode === 'empty' || parameters.has('delete') ? [] : accountSessions
   const datedEntries = records.map<DatedCompletion>(
-    ([daysAgo, categoryId, title], index) => {
+    ([daysAgo, categoryId, title, minuteOfDay = DEFAULT_MINUTE], index) => {
       const date = shiftIsoDate(seedToday, -daysAgo)
-      const morning = new Date(date + 'T09:00:00')
+      const morning = new Date(date + 'T00:00:00')
+      morning.setMinutes(minuteOfDay)
       return {
         categoryId,
         source: 'completed',
@@ -65,6 +73,12 @@ export function createActivityFixture(
       }
     },
   )
+  const describeParent = (category: CategoryWithCount) => {
+    const parent = categories.get(category.parentId ?? -1)
+    return parent
+      ? { id: parent.id, name: parent.name, color: parent.color }
+      : null
+  }
   function describeEntry({
     categoryId,
     id,
@@ -83,19 +97,20 @@ export function createActivityFixture(
             id: category.id,
             name: category.name,
             color: category.color,
-            parent: null,
+            parent: describeParent(category),
           }
         : null,
     }
   }
   function dayDetail(date: string, entries: readonly DatedCompletion[]) {
     const tasks = entries.map(describeEntry)
-    const breakdown = [...categories.values()].flatMap(
-      ({ id, name, color }) => {
-        const count = tasks.filter((task) => task.category?.id === id).length
-        return count ? [{ id, name, color, count, parent: null }] : []
-      },
-    )
+    const breakdown = [...categories.values()].flatMap((category) => {
+      const { id, name, color } = category
+      const count = tasks.filter((task) => task.category?.id === id).length
+      return count
+        ? [{ id, name, color, count, parent: describeParent(category) }]
+        : []
+    })
     return { date, tasks, count: tasks.length, categories: breakdown }
   }
   const completed = {
@@ -106,7 +121,8 @@ export function createActivityFixture(
         throw new ORPCError('INTERNAL_SERVER_ERROR')
       }
       const zone = input.timezone ?? null
-      const today = toLocalDayKey(new Date(), zone)
+      const now = toLocalDayKey(new Date(), zone)
+      const today = input.through && input.through < now ? input.through : now
       const start = shiftIsoDate(today, 1 - input.days)
       const days = new Map<string, DatedCompletion[]>()
       for (const entry of datedEntries) {
@@ -123,6 +139,15 @@ export function createActivityFixture(
       return {
         data,
         throughDate: today,
+        // The Mac of this account sent its newest line two minutes after it was finished.
+        lastReceivedAt: datedEntries[0]
+          ? new Date(
+              datedEntries[0].completedAt.getTime() + 120_000,
+            ).toISOString()
+          : null,
+        firstDay: datedEntries.at(-1)
+          ? toLocalDayKey(datedEntries.at(-1)!.completedAt, zone)
+          : null,
         total: data.reduce((total, day) => total + day.count, 0),
         streaks: calculateStreaks(
           [...days.keys()],
@@ -144,7 +169,10 @@ export function createActivityFixture(
       const search = fold(input.search ?? '')
       const entries = datedEntries.filter(
         ({ categoryId, completedAt, title }) =>
-          (!input.categoryId || input.categoryId === categoryId) &&
+          (!input.categoryId ||
+            input.categoryId === categoryId ||
+            (input.includeSubcategories &&
+              categories.get(categoryId)?.parentId === input.categoryId)) &&
           (!input.completedFrom || completedAt >= input.completedFrom) &&
           (!input.completedBefore || completedAt < input.completedBefore) &&
           (!search || fold(title).includes(search)),

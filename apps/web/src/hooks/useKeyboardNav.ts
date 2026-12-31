@@ -1,9 +1,9 @@
 import { useEffect, useEffectEvent } from 'react'
 
 /**
- * Listens for `j` (next day) and `k` (previous day) keyboard shortcuts while
+ * Listens for the next day (`j` or Right) and the previous day (`k` or Left) while
  * `isOpen` is true, dispatching to `onPrev` / `onNext` callbacks. Powers the
- * DayDetailDialog's day-stepping in PR2 of the Heatmap Cathedral. Esc handling
+ * DayDetailDialog's day-stepping. Esc handling
  * is delegated to the underlying Radix Dialog so this hook does not double-
  * handle dismiss.
  *
@@ -24,8 +24,8 @@ import { useEffect, useEffectEvent } from 'react'
  * focused widgets.
  *
  * @param options.isOpen - When true, the listener is attached; when false, it is removed.
- * @param options.onPrev - Called on `k`; expected to step the dialog one day back.
- * @param options.onNext - Called on `j`; expected to step the dialog one day forward.
+ * @param options.onPrev - Called on `k` and Left; expected to step the dialog one day back.
+ * @param options.onNext - Called on `j` and Right; expected to step the dialog one day forward.
  * @example
  * useKeyboardNav({
  *   isOpen: selectedDate !== null,
@@ -37,10 +37,13 @@ export function useKeyboardNav({
   isOpen,
   onPrev,
   onNext,
+  hasLetters = true,
 }: {
   isOpen: boolean
   onPrev: () => void
   onNext: () => void
+  /** False leaves only the arrow keys, for people who turned single letters off. */
+  hasLetters?: boolean
 }): void {
   const handlePrev = useEffectEvent(onPrev)
   const handleNext = useEffectEvent(onNext)
@@ -68,10 +71,15 @@ export function useKeyboardNav({
         return
       }
 
-      if (event.key === 'j') {
+      // A shortcut of the browser, such as Command+Left for Back, is not ours.
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+
+      if (!hasLetters && (event.key === 'j' || event.key === 'k')) return
+
+      if (event.key === 'j' || event.key === 'ArrowRight') {
         event.preventDefault()
         handleNext()
-      } else if (event.key === 'k') {
+      } else if (event.key === 'k' || event.key === 'ArrowLeft') {
         event.preventDefault()
         handlePrev()
       }
@@ -79,5 +87,5 @@ export function useKeyboardNav({
 
     window.addEventListener('keydown', handleKey)
     return (): void => window.removeEventListener('keydown', handleKey)
-  }, [isOpen])
+  }, [isOpen, hasLetters])
 }

@@ -1,0 +1,245 @@
+'use client'
+
+import { X } from 'lucide-react'
+import { useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { useMounted } from '@/hooks/use-mounted'
+import type { HeatmapDay } from '@/hooks/useHeatmapData'
+import { aggregateLastSevenDays } from '@/lib/aggregate-last-seven-days'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
+import { log } from '@/lib/logger'
+import { shiftIsoDate } from '@/lib/shiftIsoDate'
+
+import { CategoryTotals } from './CategoryTotals'
+import { describeDayCount } from './describeDayCount'
+import { HomeSection } from './HomeSection'
+
+/**
+ * Window the digest summarises. Anchored to the *local* Sunday so the user's
+ * perceived week boundary lines up with when the card appears — using UTC
+ * would surface the digest on a Saturday afternoon for JST users.
+ */
+const DIGEST_WINDOW_DAYS = 7
+
+/**
+ * Local-day index for Sunday. JS Date.getDay() spec: 0=Sunday, 6=Saturday.
+ */
+const SUNDAY_DAY_INDEX = 0
+
+/**
+ * localStorage key prefix for the per-week dismiss flag. The full key is
+ * `${PREFIX}${localSundayIso}` so each Sunday gets a fresh key — next week
+ * the card reappears automatically without any cleanup logic.
+ */
+const DISMISS_KEY_PREFIX = 'corelive.sunday-digest-dismissed.'
+
+interface SundayDigestCardProps {
+  /** Per-day heatmap entries from `useHeatmapData()` — same Map the
+   * WeeklySummaryCard reads, so no extra fetch. */
+  dataByDate: Map<string, HeatmapDay>
+  /** Hide the recap until activity is available, retaining this Sunday’s dismissal. */
+  hidden?: boolean
+  /** Optional injection for tests. Production callers leave undefined. */
+  now?: Date
+}
+
+/**
+ * Picks the single best day from a 7-day window ending on `windowEndIsoDate`.
+ * "Best" = highest `count`; ties broken by *recency* (later date wins) so the
+ * highlighted day feels current rather than randomly chosen from the week.
+ *
+ * @param dataByDate - Per-day heatmap entries
+ * @param windowEndIsoDate - Inclusive YYYY-MM-DD anchor (the local Sunday)
+ * @returns
+ * - `{ date, count, categories }` for the best day, or `null` if the entire
+ *   window has zero activity
+ * @example
+ * pickBestDay(map, '2026-05-10')
+ * // => { date: '2026-05-08', count: 6, categories: [...] }
+ */
+function pickBestDay(
+  dataByDate: Map<string, HeatmapDay>,
+  windowEndIsoDate: string,
+): HeatmapDay | null {
+  let best: HeatmapDay | null = null
+  for (let dayOffset = 0; dayOffset < DIGEST_WINDOW_DAYS; dayOffset++) {
+    const isoDate = shiftIsoDate(windowEndIsoDate, -dayOffset)
+    const day = dataByDate.get(isoDate)
+    if (!day || day.count === 0) continue
+    if (!best || day.count > best.count) {
+      best = day
+    }
+  }
+  return best
+}
+
+/**
+ * Reads the per-week dismiss flag from localStorage. Returns `false` when
+ * the key is absent or storage is unavailable, so the card defaults to
+ * visible — failing-quiet is correct here (the digest is opt-out).
+ *
+ * @param weekKey - localStorage key derived from the local Sunday's ISO date
+ * @returns
+ * - `true` if the digest has been dismissed for this week
+ */
+function readDismissed(weekKey: string): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return window.localStorage.getItem(weekKey) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Persists the per-week dismiss flag. Storage errors are swallowed —
+ * over-showing the digest is preferable to throwing in an event handler.
+ *
+ * @param weekKey - localStorage key for the current Sunday
+ */
+function writeDismissed(weekKey: string): void {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(weekKey, '1')
+  } catch (error) {
+    log.warn('Failed to persist sunday digest dismissal', error)
+  }
+}
+
+/**
+ * Returns the YYYY-MM-DD ISO date for the local Sunday that anchors the
+ * digest window. When `now` is already a Sunday, returns that day's local
+ * date; otherwise returns the *most recent* prior Sunday.
+ *
+ * Local TZ is used intentionally — "Sunday" should match the user's
+ * perceived calendar week boundary, not the UTC week.
+ *
+ * @param now - Anchor Date in the caller's local TZ
+ * @returns
+ * - YYYY-MM-DD string in the local TZ
+ * @example
+ * // when now is a Wednesday
+ * localSundayIso(new Date('2026-05-13T12:00:00Z')) // => "2026-05-10"
+ */
+function localSundayIso(now: Date): string {
+  const local = new Date(now)
+  const daysSinceSunday = local.getDay()
+  local.setDate(local.getDate() - daysSinceSunday)
+  // Hand-roll the YYYY-MM-DD string from local-TZ getters — ECMAScript
+  // does not spec a stable format for `toLocaleDateString('en-CA')`, and
+  // engine/CLDR updates have flipped it from `yyyy-MM-dd` to `M/d/yyyy`
+  // in the wild (see CodeRabbit thread on PR #39). If that ever happens
+  // again the dismiss key, `shiftIsoDate` input, and `new Date()` parser
+  // would all silently break.
+  const year = local.getFullYear()
+  const month = String(local.getMonth() + 1).padStart(2, '0')
+  const day = String(local.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+/**
+ * "Memory Lane" Sunday digest card. Renders only on local Sunday, only when
+ * heatmap data has loaded, and only when the user has not dismissed it for
+ * this week. Surfaces:
+ *
+ * - Total things done in the last 7 days
+ * - Best day of the week (date + count)
+ * - Top categories the user touched
+ *
+ * Voice follows DESIGN.md §Voice (quiet companion, never KPI grading). When
+ * the week was zero, the card says that this is fine too instead of suppressing entirely — the digest is meant to reassure
+ * on rest weeks too (north star: self-affirmation, never failure framing).
+ *
+ * Dismiss is scoped to the calendar week via a localStorage key keyed on
+ * the local Sunday's ISO date. Next Sunday gets a fresh key automatically.
+ *
+ * @example
+ * <SundayDigestCard dataByDate={dataByDate} hidden={!activity.hasData} />
+ */
+export const SundayDigestCard = function SundayDigestCard({
+  dataByDate,
+  hidden,
+  now,
+}: SundayDigestCardProps) {
+  const isMounted = useMounted()
+
+  // Derive calendar keys per render so a re-render after midnight can move the
+  // card to the new local day without storing a stale Date object.
+  const today = now ?? new Date()
+  const isSunday = today.getDay() === SUNDAY_DAY_INDEX
+  const sundayIso = localSundayIso(today)
+  const weekKey = `${DISMISS_KEY_PREFIX}${sundayIso}`
+
+  // Render-time dismiss read (post-mount only) avoids hydration mismatch —
+  // server can't know what's in client localStorage, so we treat the card
+  // as visible during SSR and let the post-mount state correct if needed.
+  const [dismissedAt, setDismissedAt] = useState<string | null>(null)
+  const dismissed = isMounted
+    ? dismissedAt === weekKey || readDismissed(weekKey)
+    : false
+
+  // Derive the stats once per `dataByDate` / local Sunday key.
+  //
+  // Pass the local Sunday's YYYY-MM-DD key straight to
+  // `aggregateLastSevenDays`, which now anchors on a local-day key (L3). The
+  // visibility window (local Sunday) and the data window stay in lockstep, so
+  // a JST Sunday-morning recap includes Sunday's data instead of mis-bucketing
+  // it as the prior UTC (Saturday) day.
+  const weekStats = aggregateLastSevenDays(dataByDate, sundayIso)
+  const bestDay = pickBestDay(dataByDate, sundayIso)
+
+  const handleDismiss = (): void => {
+    writeDismissed(weekKey)
+    setDismissedAt(weekKey)
+  }
+
+  if (!isMounted) return null
+  if (hidden) return null
+  if (!isSunday) return null
+  if (dismissed) return null
+  // Note: an empty `dataByDate` does NOT suppress the card — a fully
+  // quiet week is exactly the case that "That is fine too." was written for (DESIGN.md north star:
+  // self-affirmation, never failure framing).
+
+  return (
+    <HomeSection aria-label="A quiet Sunday recap">
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="type-h3">A quiet Sunday recap</h2>
+          <p className="type-body text-foreground">
+            {weekStats.totalCompleted === 0
+              ? 'No finished lines this week. That is fine too.'
+              : `${describeDayCount(weekStats.totalCompleted)} this week.`}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Dismiss the Sunday recap until next week"
+          onClick={handleDismiss}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
+
+      {bestDay ? (
+        <p className="text-sm text-muted-foreground">
+          Fullest day:{' '}
+          <span className="text-foreground">
+            {formatCalendarDay(bestDay.date, 'longWithWeekday')},
+          </span>{' '}
+          <span>{describeDayCount(bestDay.count)}</span>
+        </p>
+      ) : null}
+
+      {weekStats.topCategories.length > 0 && (
+        <CategoryTotals
+          categories={weekStats.topCategories}
+          label="Top categories this week"
+        />
+      )}
+    </HomeSection>
+  )
+}

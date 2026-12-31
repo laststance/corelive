@@ -2,7 +2,7 @@
 
 import { Check, Monitor, Moon, Sun } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 
 import { cn } from '../cn'
 import { getThemePreview } from '../themes/preview'
@@ -19,6 +19,10 @@ import { ToggleGroup, ToggleGroupItem } from './toggle-group'
 export interface ThemeSelectorProps {
   /** Host theme store: next-themes on the web, the preload preferences on the desktop. */
   persistence: ThemePersistence
+  /** One sentence below "Palette", for a host whose previews need an explanation. */
+  paletteHint?: string
+  /** The device as its owner calls it, for the sentence about its light or dark setting. */
+  device?: string
 }
 
 /** Label + icon for each mode-axis option (shared with the sidebar quick-switch). */
@@ -34,7 +38,7 @@ export const MODE_META: Record<
 /**
  * Two-axis theme picker for the Settings page: a mode toggle (Light / Dark /
  * System) plus a family grid whose cards preview each family's real tokens at the
- * current mode. System is offered only for the Default family (design Fork A —
+ * current mode. System is on only for the Default family (design Fork A —
  * every other family, Warm Cathedral included, is an explicit choice); while a
  * non-Default palette is active a helper line explains how to follow the device
  * setting. Picks flow through `useThemeAxis`, which maps the (family, mode) pair
@@ -47,22 +51,46 @@ export const MODE_META: Record<
  */
 export const ThemeSelector = function ThemeSelector({
   persistence,
+  paletteHint,
+  device = 'your device',
 }: ThemeSelectorProps) {
   const {
     family,
     mode,
+    isSystem,
     resolvedMode,
     availableModes,
     families,
     selectMode,
+    setMode,
     selectFamily,
     mounted,
   } = deriveThemeAxis(persistence)
+
+  // Trying a palette must not cost the choice to follow the Mac: going back to Default restores it.
+  const wasSystem = useRef(false)
+  const chooseMode = (value: string): void => {
+    // A press on the mode that is on already sends an empty value, which changes nothing.
+    if (value === '') return
+    wasSystem.current = false
+    selectMode(value)
+  }
+  const chooseFamily = (value: string): void => {
+    if (value === 'default' && wasSystem.current) {
+      wasSystem.current = false
+      setMode('system')
+      return
+    }
+    wasSystem.current ||= isSystem
+    selectFamily(value)
+  }
 
   // System only exists for Default, so every other palette gets the helper line.
   const showSystemHint = family !== 'default'
   // Per-instance id so aria-describedby never points at another picker's hint.
   const systemHintId = useId()
+  /** True while an arrow key moves the focus through the modes. */
+  const followsFocus = useRef(false)
 
   return (
     // The "Theme" CardTitle collapsed into the APPEARANCE section `<h2>`
@@ -74,7 +102,7 @@ export const ThemeSelector = function ThemeSelector({
       {!mounted ? (
         <div
           aria-hidden
-          className="bg-muted/50 h-48 animate-pulse rounded-md"
+          className="bg-muted/50 h-[26rem] rounded-md motion-safe:animate-pulse"
         />
       ) : (
         <>
@@ -84,17 +112,29 @@ export const ThemeSelector = function ThemeSelector({
             <ToggleGroup
               type="single"
               value={mode}
-              onValueChange={selectMode}
+              onValueChange={chooseMode}
+              // An arrow key chooses, like in the palettes below and in every other radio group.
+              onKeyDown={({ key }) => {
+                followsFocus.current = key.startsWith('Arrow')
+              }}
+              onKeyUp={() => {
+                followsFocus.current = false
+              }}
               className="min-h-11 w-full"
               aria-label="Theme mode"
               aria-describedby={showSystemHint ? systemHintId : undefined}
             >
-              {availableModes.map((modeChoice) => {
+              {(['light', 'dark', 'system'] as const).map((modeChoice) => {
                 const { label, Icon } = MODE_META[modeChoice]
                 return (
                   <ToggleGroupItem
                     key={modeChoice}
                     value={modeChoice}
+                    // It stays in sight, so nobody has to search for it, and the sentence of the picker says why it is off.
+                    disabled={!availableModes.includes(modeChoice)}
+                    onFocus={() => {
+                      if (followsFocus.current) chooseMode(modeChoice)
+                    }}
                     aria-label={label}
                     data-testid={`theme-mode-${modeChoice}`}
                     className="flex-1 gap-1.5"
@@ -105,22 +145,21 @@ export const ThemeSelector = function ThemeSelector({
                 )
               })}
             </ToggleGroup>
-            {/* Non-Default palettes have no System mode; name both steps, since
-                picking Default alone keeps the current Light/Dark choice. */}
-            {showSystemHint && (
-              <p id={systemHintId} className="type-small text-muted-foreground">
-                To follow your device&apos;s light or dark setting, choose the
-                Default palette, then select System.
-              </p>
-            )}
           </div>
 
           {/* Family axis — each card previews the family at the current mode. */}
           <div className="space-y-3">
-            <Label className="settings-label">Palette</Label>
+            <div className="space-y-1">
+              <Label className="settings-label">Palette</Label>
+              {paletteHint ? (
+                <p className="type-small text-muted-foreground">
+                  {paletteHint}
+                </p>
+              ) : null}
+            </div>
             <RadioGroup
               value={family}
-              onValueChange={selectFamily}
+              onValueChange={chooseFamily}
               aria-label="Theme palette"
               className="settings-theme-grid auto-rows-fr gap-3"
             >
@@ -154,7 +193,7 @@ export const ThemeSelector = function ThemeSelector({
                         className="h-12 w-full"
                       />
 
-                      <span className="type-body flex min-h-10 items-center justify-between gap-1 font-medium leading-5">
+                      <span className="type-body flex min-h-6 items-center justify-between gap-1 font-medium leading-5">
                         <span className="min-w-0 break-words">{label}</span>
                         <span className="size-4 shrink-0">
                           {isActive && (
@@ -167,6 +206,20 @@ export const ThemeSelector = function ThemeSelector({
                 )
               })}
             </RadioGroup>
+            {/* Non-Default palettes have no System mode; name both steps, since picking Default alone
+                keeps the current Light/Dark choice. Below the palettes it moves none of them. */}
+            {/* Its room is always there, so nothing below moves when it comes. */}
+            <div className="min-h-10 sm:min-h-5">
+              {showSystemHint && (
+                <p
+                  id={systemHintId}
+                  className="type-small text-muted-foreground"
+                >
+                  To follow {device}&apos;s light or dark setting, choose the
+                  Default palette, then select System.
+                </p>
+              )}
+            </div>
           </div>
         </>
       )}

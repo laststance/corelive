@@ -208,14 +208,6 @@
 }
 
 @layer utilities {
-  /* Cathedral-lit halo — soft ring tinted with --primary, used on full-day surfaces */
-  /* (DayDetailDialog state C, StreakBadge tier 4, YearInReview biggest day) */
-  .cathedral-lit {
-    box-shadow:
-      0 0 0 1px oklch(from var(--primary) l c h / 22%),
-      0 0 48px -12px oklch(from var(--primary) l c h / 35%);
-  }
-
   /* Expand a small control's hit area to ≥24px (WCAG 2.5.8 AA) via a transparent
      ::before, without changing its visual size — used on the 16px todo checkbox
      so the global Checkbox stays untouched (DESIGN.md D12). */

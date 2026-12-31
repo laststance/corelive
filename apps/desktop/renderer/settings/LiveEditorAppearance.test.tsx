@@ -4,7 +4,10 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { LiveEditorAppearance } from './LiveEditorAppearance'
+import {
+  EditorTextSettings,
+  FinishedLineSettings,
+} from './LiveEditorAppearance'
 import { renderWithSettings } from './settingsTestkit'
 import type { FakeSettingsOptions } from './settingsTestkit'
 
@@ -16,9 +19,13 @@ async function renderLiveEditorAppearance(
   overrides: FakeSettingsOptions['settings'] = {},
 ) {
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<LiveEditorAppearance />, {
-    settings: overrides,
-  })
+  const { fake } = await renderWithSettings(
+    <>
+      <EditorTextSettings />
+      <FinishedLineSettings />
+    </>,
+    { settings: overrides },
+  )
   return { saved: () => fake.stored.settings, user }
 }
 
@@ -121,6 +128,61 @@ describe('LiveEditorAppearance — editor presentation', () => {
     )
   })
 
+  // Value: protects=seeing which color is chosen; fails_when=no choice is marked while a color of one's own is on; no_claim=the color picker of macOS.
+  test('"Custom" is the marked choice for a color of one\'s own, and starts with a gray', async () => {
+    // Arrange
+    const { saved, user } = await renderLiveEditorAppearance()
+
+    // Act
+    await user.click(screen.getByRole('radio', { name: 'Custom' }))
+
+    // Assert
+    await waitFor(() => expect(saved().liveEditorTextColor).toBe('#757575'))
+    expect(screen.getByRole('radio', { name: 'Custom' })).toBeChecked()
+  })
+
+  // Value: protects=a way back after trying things; fails_when=one of the three stays changed, or the button is there with nothing to restore; no_claim=none beyond protects.
+  test('"Reset text" brings back font, size and color, and then goes away', async () => {
+    // Arrange
+    const { saved, user } = await renderLiveEditorAppearance({
+      liveEditorFontFamily: 'serif',
+      liveEditorFontSize: 22,
+      liveEditorTextColor: '#123456',
+    })
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Reset text' }))
+
+    // Assert
+    await waitFor(() =>
+      expect(saved()).toMatchObject({
+        liveEditorFontFamily: 'sans',
+        liveEditorFontSize: 16,
+        liveEditorTextColor: 'var(--foreground)',
+      }),
+    )
+    expect(screen.queryByRole('button', { name: 'Reset text' })).toBeNull()
+  })
+
+  // Value: protects=a way back after moving a slider; fails_when=the time stays, or the button is there with nothing to reset; no_claim=none beyond protects.
+  test('"Reset" beside a changed time brings back the time of a new person', async () => {
+    // Arrange
+    const { saved, user } = await renderLiveEditorAppearance({
+      liveEditorToastDurationMs: 8000,
+    })
+
+    // Act
+    await user.click(
+      screen.getByRole('button', { name: 'Reset Show Undo for' }),
+    )
+
+    // Assert
+    await waitFor(() => expect(saved().liveEditorToastDurationMs).toBe(5000))
+    expect(
+      screen.queryByRole('button', { name: 'Reset Show Undo for' }),
+    ).toBeNull()
+  })
+
   test('keeps finished LiveEditor lines in place by default — clear-on-complete starts off', async () => {
     // Arrange / Act — a fresh install keeps the on-concept behavior.
     await renderLiveEditorAppearance()
@@ -137,7 +199,7 @@ describe('LiveEditorAppearance — editor presentation', () => {
 
     // Assert — the copy stays true for every installed app version (updates can be postponed).
     const description = screen.getByText(
-      'Once you finish a line, tuck it away after the undo moment — so the page clears as you go. Off keeps finished lines in place until you delete them.',
+      'Takes a line out of the note after you finish it. Details and Your year keep it. Off leaves finished lines in the note until you delete them.',
     )
     expect(description).toBeVisible()
     expect(description.textContent).not.toMatch(/strike|struck/i)
@@ -170,15 +232,15 @@ describe('LiveEditorAppearance — editor presentation', () => {
     expect(clearDelaySlider).toHaveAttribute('aria-valuemax', '5000')
   })
 
-  test('reads out the LiveEditor clear delay in milliseconds when it is non-zero', async () => {
+  test('reads out the LiveEditor clear delay in seconds when it is non-zero', async () => {
     // Arrange / Act
     await renderLiveEditorAppearance({
       liveEditorClearOnComplete: true,
       liveEditorClearDelayMs: 1500,
     })
 
-    // Assert — the numeric readout names the exact linger in ms.
-    expect(screen.getByText('1500 ms')).toBeInTheDocument()
+    // Assert
+    expect(screen.getByText('1.5 seconds')).toBeInTheDocument()
   })
 
   test('reads out the LiveEditor clear delay as Instant at zero', async () => {
@@ -188,9 +250,9 @@ describe('LiveEditorAppearance — editor presentation', () => {
       liveEditorClearDelayMs: 0,
     })
 
-    // Assert — "Instant" shows in BOTH the numeric readout and the left
-    // end-label at zero, so it appears exactly twice.
-    expect(screen.getAllByText('Instant')).toHaveLength(2)
+    // Assert
+    expect(screen.getByText('Instant')).toBeInTheDocument()
+    expect(screen.queryByText('0 seconds')).not.toBeInTheDocument()
   })
 
   test('disables the clear-delay slider and nudges to enable it while clear-on-complete is off', async () => {
@@ -246,12 +308,12 @@ describe('LiveEditorAppearance — editor presentation', () => {
     expect(toastDurationSlider).toHaveAttribute('aria-valuemax', '10000')
   })
 
-  test('reads out the LiveEditor toast duration in milliseconds', async () => {
+  test('reads out how long Undo is shown in seconds', async () => {
     // Arrange / Act
     await renderLiveEditorAppearance({ liveEditorToastDurationMs: 6000 })
 
-    // Assert — the numeric readout names the exact duration in ms.
-    expect(screen.getByText('6000 ms')).toBeInTheDocument()
+    // Assert
+    expect(screen.getByText('6 seconds')).toBeInTheDocument()
   })
 
   test('keeps the toast-duration slider enabled even when clear-on-complete is off', async () => {
@@ -296,9 +358,9 @@ test('writing sliders expose their names and related helper text to assistive te
   )
   expect(
     screen.getByRole('slider', {
-      name: 'LiveEditor completion feedback duration',
+      name: 'Show Undo for',
     }),
   ).toHaveAccessibleDescription(
-    'How long the Undo button stays beside your writing. In Details you can undo at any time.',
+    'How long Undo stands below the note. In Details you can undo at any time.',
   )
 })

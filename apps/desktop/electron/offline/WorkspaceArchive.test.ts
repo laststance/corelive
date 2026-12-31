@@ -495,13 +495,17 @@ describe('Undo has no time limit', () => {
       const old = add('Archived, 9 days old')
       workspace.completions[old] = completion({
         id: old,
+        title: 'Archived report',
         completedAt: now - 9 * DAY,
       })
       workspace.retiredCompletions[add('Retired, 1 day old')] = retired({
         completedAt: now - DAY,
       })
       workspace.retiredCompletions[add('Archived and retired, 30 days old')] =
-        retired({ completedAt: now - 30 * DAY })
+        retired({
+          title: 'Read the archived mail',
+          completedAt: now - 30 * DAY,
+        })
       const undone = add('Undone')
       workspace.completions[undone] = completion({
         id: undone,
@@ -533,6 +537,19 @@ describe('Undo has no time limit', () => {
       'Retired, 1 day old',
       'Archived, 9 days old',
       'Archived and retired, 30 days old',
+    ])
+
+    // Act
+    const found = await service.undoable({
+      offset: 0,
+      limit: 1,
+      search: ' ARCHIVED ',
+    })
+
+    // Assert: in any case, in the workspace and in the archive, and counted beyond the page.
+    expect(found.total).toBe(2)
+    expect(found.completions.map((entry) => names[entry.id])).toEqual([
+      'Archived, 9 days old',
     ])
   })
 

@@ -1,11 +1,12 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import LoginPage from '@/app/login/[[...login]]/page'
-import SignUpPage from '@/app/sign-up/[[...sign-up]]/page'
+import LoginPage from '@/app/(account)/login/[[...login]]/page'
+import SignUpPage from '@/app/(account)/sign-up/[[...sign-up]]/page'
 
 // Without storage Clerk stays in this state for ever.
 vi.mock('@clerk/nextjs', () => ({
+  ClerkFailed: () => null,
   SignIn: () => null,
   SignUp: () => null,
   useUser: () => ({ user: undefined, isLoaded: false }),

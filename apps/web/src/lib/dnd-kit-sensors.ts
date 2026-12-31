@@ -1,5 +1,4 @@
 import {
-  KeyboardSensor,
   PointerActivationConstraints,
   PointerSensor,
   type Sensors,
@@ -57,6 +56,8 @@ function createSkillTreeActivationConstraints(event: PointerEvent) {
 
 /**
  * Preserves skill-tree mouse and touch activation behavior on the latest API.
+ * There is no sensor for the keyboard: it moved a line ten pixels per press, and the checkboxes of the
+ * panel do the same work with a few keys.
  * @returns The shared sensor list consumed by DragDropProvider.
  * @example
  * <DragDropProvider sensors={skillTreeSensors} />
@@ -65,5 +66,4 @@ export const skillTreeSensors: Sensors = [
   PointerSensor.configure({
     activationConstraints: createSkillTreeActivationConstraints,
   }),
-  KeyboardSensor,
 ]

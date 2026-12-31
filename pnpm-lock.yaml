@@ -392,9 +392,6 @@ importers:
       '@tanstack/react-query-persist-client':
         specifier: ^5.108.9
         version: 5.108.9(@tanstack/react-query@5.108.9(@types/react@19.3.4)(react@19.3.1))(@types/react@19.3.4)(react@19.3.1)
-      '@uiw/react-heat-map':
-        specifier: ^2.3.5
-        version: 2.3.5(@babel/runtime@7.29.20)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@vercel/functions':
         specifier: ^4.0.7
         version: 4.0.7(ws@8.23.4)
@@ -3252,13 +3249,6 @@ packages:
   '@typescript/typescript6@6.0.2':
     resolution: {integrity: sha512-mbCddXd+jm7hfx7w2YU64/Av4/NqqeG3GoRZgxPcgoTxYjhrcfJRw9ULch71SS4G+Q3bOXFhRvPqjguN0Hyp5w==}
     hasBin: true
-
-  '@uiw/react-heat-map@2.3.5':
-    resolution: {integrity: sha512-cmSkQ5zBhvS484Em15SqVIirI5DshEaqGgzX8hVU/Gklsshuq0VErw4wEi8F43BuaiRua0b32qCoyDVADntQYw==}
-    peerDependencies:
-      '@babel/runtime': '>=7.10.0'
-      react: '>=16.9.0'
-      react-dom: '>=16.9.0'
 
   '@unrs/resolver-binding-android-arm-eabi@1.13.0':
     resolution: {integrity: sha512-60E5mvmIiW+i1E/HYeSX4iE4A8s9NJSGYPu7UM0DJght1c2tTkWwuyDyAwzsEXhKM/XbbndfnTiXdfrf27d2hw==}
@@ -9166,12 +9156,6 @@ snapshots:
   '@typescript/typescript6@6.0.2':
     dependencies:
       '@typescript/old': typescript@6.0.3
-
-  '@uiw/react-heat-map@2.3.5(@babel/runtime@7.29.20)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
-    dependencies:
-      '@babel/runtime': 7.29.20
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
 
   '@unrs/resolver-binding-android-arm-eabi@1.13.0':
     optional: true

@@ -1,3 +1,5 @@
+import type { AgentChange, AgentList } from '@corelive/desktop-contract/agents'
+import type { AppPlace } from '@corelive/desktop-contract/app-place'
 import type {
   AccountStatus,
   SignInStartResult,
@@ -55,6 +57,8 @@ export const GENERAL_CATEGORY: LocalCategory = {
 
 /** Options of {@link createFakeSettingsApi}. */
 export interface FakeSettingsOptions {
+  /** The section that main remembers from an earlier window. */
+  lastSection?: string
   settings?: Partial<OfflinePreferences['settings']>
   theme?: string
   categories?: LocalCategory[]
@@ -65,8 +69,12 @@ export interface FakeSettingsOptions {
   account?: Partial<AccountStatus>
   /** The Sync details payload main would return. */
   syncDetails?: OfflineSyncDetails
-  /** What main's login-item query reports for Start at Login. */
+  /** What main's login-item query reports for Start at login. */
   openAtLogin?: boolean
+  /** The agents that main finds (default: none, in the installed app). */
+  agents?: Partial<AgentList>
+  /** Where the app runs (default: the Applications folder). */
+  place?: AppPlace
 }
 
 /**
@@ -88,6 +96,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
   let syncDetails = options.syncDetails ?? EMPTY_SYNC_DETAILS
   const listeners = new Set<() => void>()
   const hiddenListeners = new Set<() => void>()
+  const placeListeners = new Set<(place: AppPlace) => void>()
   const snapshot = (): SettingsSnapshot =>
     options.phase === 'opening'
       ? { phase: 'opening', generation: 1, account }
@@ -170,6 +179,23 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       open: vi.fn(async () => true),
     },
     app: { getVersion: vi.fn(async () => '0.0.0') },
+    place: {
+      read: vi.fn(
+        async (): Promise<AppPlace> =>
+          options.place ?? {
+            needsMove: false,
+            isMoving: false,
+            message: null,
+          },
+      ),
+      move: vi.fn(async () => undefined),
+      onChanged: vi.fn((listener: (place: AppPlace) => void) => {
+        placeListeners.add(listener)
+        return (): void => {
+          placeListeners.delete(listener)
+        }
+      }),
+    },
     updater: {
       checkForUpdates: vi.fn(async () => true),
       quitAndInstall: vi.fn(async () => true),
@@ -192,6 +218,25 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       getChromeExtension: vi.fn(async () => false),
       setChromeExtension: vi.fn(async () => true),
       showChromeExtensionFolder: vi.fn(async () => true),
+      openDocumentation: vi.fn(async () => undefined),
+      lastSection: vi.fn(
+        async (section: string | null) =>
+          section ?? options.lastSection ?? null,
+      ),
+    },
+    agents: {
+      list: vi.fn(async (): Promise<AgentList> => ({
+        place: 'ready',
+        isShellSilent: false,
+        helper: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+        agents: [],
+        ...options.agents,
+      })),
+      change: vi.fn(async (): Promise<AgentChange> => {
+        throw new Error('Tell the test what the agent answers')
+      }),
+      openInstallPage: vi.fn(async () => true),
+      copy: vi.fn(async () => true),
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: vi.fn(async () => false),
@@ -215,6 +260,10 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
     api,
     hideWindow(): void {
       for (const listener of hiddenListeners) listener()
+    },
+    /** Tells the window where the app is now, like main during the move. */
+    setPlace(next: AppPlace): void {
+      for (const listener of placeListeners) listener(next)
     },
     /** The preferences main would have persisted. */
     stored,

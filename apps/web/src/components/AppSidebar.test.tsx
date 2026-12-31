@@ -17,13 +17,13 @@ const navigation = vi.hoisted(() => ({
 vi.mock('next/navigation', () => navigation)
 // Sidebar tests inspect the rendered destinations without mounting a Next router.
 vi.mock('next/link', () => ({ default: 'a' }))
-vi.mock('@/app/(main)/home/_components/Category', () => ({
+vi.mock('@/app/(account)/(main)/home/_components/Category', () => ({
   Category: () => null,
 }))
-vi.mock('@/app/(main)/home/_components/CategoryManageDialog', () => ({
+vi.mock('@/app/(account)/(main)/home/_components/CategoryManageDialog', () => ({
   CategoryManageDialog: () => null,
 }))
-vi.mock('@/app/(main)/home/_components/LogoutButton', () => ({
+vi.mock('@/app/(account)/(main)/home/_components/LogoutButton', () => ({
   LogoutButton: () => null,
 }))
 vi.mock('@/components/ThemeSelectorMenuItem', () => ({
@@ -51,7 +51,7 @@ describe('AppSidebar', () => {
     render(
       <SidebarProvider>
         <AppSidebar />
-        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+        <section id="journal" tabIndex={-1} aria-label="Journal" />
       </SidebarProvider>,
     )
     const dashboard = screen.getByRole('link', { name: 'Dashboard' })
@@ -81,7 +81,7 @@ describe('AppSidebar', () => {
     render(
       <SidebarProvider>
         <AppSidebar />
-        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+        <section id="journal" tabIndex={-1} aria-label="Journal" />
       </SidebarProvider>,
     )
 
@@ -105,7 +105,7 @@ describe('AppSidebar', () => {
     render(
       <SidebarProvider>
         <AppSidebar />
-        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+        <section id="journal" tabIndex={-1} aria-label="Journal" />
       </SidebarProvider>,
     )
     const journal = screen.getByRole('link', { name: 'Journal' })
@@ -116,9 +116,7 @@ describe('AppSidebar', () => {
 
     // Assert
     expect(scrollIntoView).toHaveBeenCalledTimes(2)
-    expect(
-      screen.getByRole('region', { name: 'Completion journal' }),
-    ).toHaveFocus()
+    expect(screen.getByRole('region', { name: 'Journal' })).toHaveFocus()
   })
 
   test('marks Settings as the current page and keeps Dashboard unmarked there', () => {

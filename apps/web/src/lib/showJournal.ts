@@ -13,3 +13,18 @@ export function showJournal(): void {
   journal?.scrollIntoView()
   journal?.focus({ preventScroll: true })
 }
+
+/** Element id of the journal's search field. */
+export const JOURNAL_SEARCH_ELEMENT_ID = 'journal-search'
+
+/**
+ * Scrolls to the journal and puts the caret into its search field, with the old search selected.
+ * The Search button in the page header and the `/` key call it.
+ * @example focusJournalSearch()
+ */
+export function focusJournalSearch(): void {
+  document.getElementById(JOURNAL_ELEMENT_ID)?.scrollIntoView()
+  const field = document.getElementById(JOURNAL_SEARCH_ELEMENT_ID)
+  field?.focus({ preventScroll: true })
+  if (field instanceof HTMLInputElement) field.select()
+}

@@ -13,6 +13,7 @@ import {
 } from './qa-fixture-cli'
 import { listenOnLoopback, serveBuiltFile } from './qa-fixture-server'
 import {
+  IN_APPLICATIONS,
   SETTINGS_FIXTURE_STATES,
   SETTINGS_STATE_NAMES,
 } from './qa-fixture-states'
@@ -88,6 +89,7 @@ function bridgeSource(): string {
 const STATES = ${JSON.stringify(SETTINGS_FIXTURE_STATES)};
 const SETTINGS = ${JSON.stringify(settings)};
 const WORKSPACE = ${JSON.stringify(workspace)};
+const IN_APPLICATIONS = ${JSON.stringify(IN_APPLICATIONS)};
 const requested = new URLSearchParams(location.search).get('state');
 const name = requested ?? STATES[0].name;
 const spec = STATES.find((state) => state.name === name);
@@ -105,6 +107,7 @@ if (!spec) {
 } else {
   let account = { state:'never-attached', boundEmail:null, signedInEmail:null, waitingCount:0, needsALookCount:0, lastSyncedAt:null, pendingConnect:null, firstUpload:null, signIn:'idle', ...spec.account };
   const stored = { revision: 1, settings: SETTINGS, theme: 'system' };
+  const agents = spec.agents ?? { place: 'ready', helper: '', agents: [] };
   const listeners = new Set();
   const emit = () => { for (const listener of listeners) listener(); };
   const done = async (result) => {
@@ -141,6 +144,7 @@ if (!spec) {
     syncDetails: async () => ({ rows: spec.rows ?? [], history: [], migrationSummary: null, preservedBackups: [], dashboardOnlyCount: 0, recoveryCopyCount: 0 }),
     config: { get: async (_path, fallback) => fallback, set: async () => true, open: async () => true },
     app: { getVersion: async () => '0.0.0' },
+    place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
       checkForUpdates: async () => true,
       quitAndInstall: async () => true,
@@ -155,6 +159,20 @@ if (!spec) {
       getChromeExtension: async () => false,
       setChromeExtension: async () => true,
       showChromeExtensionFolder: async () => true,
+      openDocumentation: async () => undefined,
+      lastSection: async (section) => section,
+    },
+    agents: {
+      list: async () => structuredClone(agents),
+      change: async (id, isWanted) => {
+        // Long enough to see it on a video.
+        await sleep(spec.agentAnswer === 'pending' ? 2 ** 31 - 1 : 900);
+        const agent = agents.agents.find((known) => known.id === id);
+        if (!spec.agentAnswer) agent.connection = { state: isWanted ? 'on' : 'off' };
+        return { agent: structuredClone(agent), failure: spec.agentAnswer ?? null };
+      },
+      openInstallPage: async () => true,
+      copy: async () => true,
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () => false,
@@ -168,7 +186,7 @@ if (!spec) {
       show: async () => {},
       getOpacity: async () => 1,
       setOpacity: async (value) => value,
-      getShortcut: async () => '',
+      getShortcut: async () => 'Alt+Space',
       setShortcut: async () => true,
       getShortcutSecondary: async () => '',
       setShortcutSecondary: async () => true,
@@ -184,10 +202,10 @@ if (!spec) {
     return null;
   };
   window.addEventListener('load', async () => {
-    if (name !== 'application') {
+    if (name !== 'application' && (spec.agents || !spec.place)) {
       const menu = await waitForControl(() => document.querySelector('select[aria-label="Current settings section"]'));
       if (!menu) return;
-      menu.value = 'Account';
+      menu.value = spec.agents ? 'AI agents' : 'Account';
       menu.dispatchEvent(new Event('change', { bubbles: true }));
     }
     for (const source of spec.drive ?? []) {

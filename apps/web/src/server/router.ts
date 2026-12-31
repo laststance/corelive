@@ -1,4 +1,4 @@
-import { whoami } from './procedures/account'
+import { deleteAccount, whoami } from './procedures/account'
 import {
   listCategories,
   createCategory,
@@ -30,12 +30,23 @@ import {
   getUnassignedPoolPage,
   removeSkill,
   renameSkill,
+  restoreSkill,
+  startFromCategories,
+  clearStartedSkills,
   unassignTask,
 } from './procedures/skillTree'
+import {
+  listUnsortedLines,
+  moveAssignments,
+  sortByCategory,
+  sortLines,
+  takeOut,
+} from './procedures/skillTreeLines'
 
 export const router = {
   account: {
     whoami,
+    delete: deleteAccount,
   },
   dashboardAppearance: {
     get: getDashboardAppearance,
@@ -71,6 +82,14 @@ export const router = {
     addSkill,
     renameSkill,
     removeSkill,
+    restoreSkill,
+    startFromCategories,
+    clearStartedSkills,
+    listUnsortedLines,
+    sortLines,
+    sortByCategory,
+    takeOut,
+    moveAssignments,
   },
 }
 

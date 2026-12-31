@@ -74,6 +74,8 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
   // ──────────────────────────────────────────────────────────────────────────
   'app-version': z.tuple([]),
   'app-quit': z.tuple([]),
+  'app-place': z.tuple([]),
+  'app-move': z.tuple([]),
 
   // ──────────────────────────────────────────────────────────────────────────
   // Configuration
@@ -167,9 +169,15 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
   'settings:getLoginItemSettings': z.tuple([]),
   // Reset Settings popover to default size + re-anchor to tray; no arguments.
   'settings:resetPopoverSize': z.tuple([]),
+  'settings:openDocumentation': z.tuple([]),
+  'settings:lastSection': z.tuple([z.string().max(40).nullable()]),
   'settings:getChromeExtension': z.tuple([]),
   'settings:setChromeExtension': z.tuple([z.boolean()]),
   'settings:showChromeExtensionFolder': z.tuple([]),
+  'agents:list': z.tuple([]),
+  'agents:change': z.tuple([z.string().max(40), z.boolean()]),
+  'agents:openInstallPage': z.tuple([z.string().max(40)]),
+  'agents:copy': z.tuple([z.string().max(8192)]),
 
   // ──────────────────────────────────────────────────────────────────────────
   // LiveEditor

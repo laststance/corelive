@@ -1,85 +1,49 @@
 'use client'
 
-/**
- * @fileoverview Route-level error boundary for the App Router.
- *
- * Replaces Next.js's stark default screen ("This page couldn't load") with a
- * quiet, on-brand recovery card so any client-side render or effect throw
- * degrades gracefully instead of blanking the whole app. React renders this in
- * place of a crashed page subtree (e.g. an outdated Electron preload missing a
- * method); without it, the nearest boundary is the scary built-in global-error.
- *
- * @module app/error
- */
-import { House, RotateCcw } from 'lucide-react'
-import { type ReactElement } from 'react'
-
-import { Button } from '@/components/ui/button'
+import { MessageCard } from '@/components/MessageCard'
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
-import { useCycleEffect } from '@/hooks/use-cycle-effect'
-import { log } from '@/lib/logger'
-
-interface RouteErrorProps {
-  /** The error React caught while rendering the page subtree. */
-  error: Error & { digest?: string }
-  /** Re-renders the crashed segment to retry after a transient failure. */
-  reset: () => void
-}
+  PageFailureActions,
+  PageFailureNote,
+  PageFailureText,
+  usePageFailure,
+  type PageFailureProps,
+} from '@/components/PageFailure'
 
 /**
- * Gentle recovery card shown when a page throws, with a one-tap retry — keeps
- * the quiet-companion voice (reassure, never alarm) so a crash never reads as
- * the user's failure. Rendered automatically by Next.js as the route boundary.
+ * Stands in for a page outside the Dashboard that failed, such as sign-in.
  *
- * @param props - Next.js error-boundary props
- * @param props.error - The caught error (digest is set for server errors)
- * @param props.reset - Retries rendering the crashed segment
- * @returns A reassuring card with a "Try again" retry plus a "Start page"
- *   hard-navigation escape (reset() alone dead-ends on deterministic throws —
- *   e.g. a stale preload — so the secondary action leaves the broken route and
- *   reloads a fresh bundle)
+ * Next.js renders it. `(main)/error.tsx` does the same beside the sidebar, and `global-error.tsx`
+ * catches a failure of the root layout. The way out is the start page, because the Dashboard would send
+ * a person who is not signed in back to the page that failed.
  * @example
- * // Rendered automatically by Next.js when a page subtree throws.
+ * // Rendered by Next.js when a page throws.
  */
-const RouteError = function RouteError({
-  error,
-  reset,
-}: RouteErrorProps): ReactElement {
-  // Surface the real error to logs/telemetry; the UI stays calm and vague.
-  useCycleEffect(() => {
-    log.error('Page boundary caught a client error:', error)
-  }, [error])
+const RouteError = function RouteError(props: PageFailureProps) {
+  const { titleRef, isConnectionLost, isTrying, hasFailedAgain, tryAgain } =
+    usePageFailure(props)
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <Card className="max-w-md">
-        <CardHeader>
-          <CardTitle>Give that another try</CardTitle>
-          <CardDescription>
-            Something hiccuped while loading this view. Your data is safe — give
-            it another go.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          <Button onClick={reset} className="gap-2">
-            <RotateCcw className="h-4 w-4" />
-            Try again
-          </Button>
-          {/* A fresh document can recover from a broken router or stale bundle. */}
-          <Button variant="outline" asChild className="gap-2">
-            <a href="/">
-              <House aria-hidden className="h-4 w-4" />
-              Start page
-            </a>
-          </Button>
-        </CardContent>
-      </Card>
+    <div ref={titleRef}>
+      <MessageCard
+        title="This page could not open"
+        actions={
+          <PageFailureActions
+            isTrying={isTrying}
+            hasFailedAgain={hasFailedAgain}
+            onTryAgain={tryAgain}
+            exits={[
+              { href: '/', label: 'Start page' },
+              { href: '/home', label: 'Go to Dashboard' },
+            ]}
+          />
+        }
+        note={<PageFailureNote digest={props.error.digest} />}
+      >
+        <PageFailureText
+          hasFailedAgain={hasFailedAgain}
+          isConnectionLost={isConnectionLost}
+        />
+      </MessageCard>
     </div>
   )
 }

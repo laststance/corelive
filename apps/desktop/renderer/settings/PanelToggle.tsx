@@ -4,8 +4,7 @@
  * @fileoverview One self-contained panel toggle row + the descriptor registry
  * the rows are driven by.
  *
- * The two panel booleans live apart in Settings — the Spaces toggle under
- * Application, the LiveEditor keep-on-top pin in the LiveEditor section. Each
+ * They stand together in Settings ▸ LiveEditor ▸ Window. Each
  * row owns its own {@link usePanelSetting} (per-method skew guard, Arch-2), so an
  * outdated preload missing one setter hides only that row instead of the whole
  * section.
@@ -13,7 +12,6 @@
  * @module components/electron/PanelToggle
  */
 
-import { Label } from '@corelive/live-editor/ui/label'
 import { Switch } from '@corelive/live-editor/ui/switch'
 import { useId, type ReactElement, type ReactNode } from 'react'
 
@@ -22,6 +20,7 @@ import {
   type PanelSettingConfig,
 } from './hooks/usePanelSetting'
 import { showMessage } from './lib/showMessage'
+import { SettingRow } from './SettingRow'
 
 /**
  * LiveEditor keep-on-top pin (default OFF — a dump surface you summon, not one
@@ -70,8 +69,8 @@ export const LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING: PanelSettingConfig = {
 }
 
 /**
- * Show-on-all-Spaces visibility for LiveEditor (default OFF), surfaced under the
- * Application section since it is app-wide chrome.
+ * Show-on-all-Spaces visibility for LiveEditor (default OFF), shown in Settings ▸
+ * LiveEditor ▸ Window. The ⋯ menu of LiveEditor has the same switch.
  */
 export const VISIBLE_ON_ALL_WORKSPACES_SETTING: PanelSettingConfig = {
   defaultValue: false,
@@ -135,44 +134,36 @@ export const PanelToggle = function PanelToggle({
   }
 
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <Label htmlFor={switchId} className="settings-label">
-            {label}
-          </Label>
-          {description && (
+    <SettingRow
+      id={switchId}
+      label={label}
+      description={description}
+      note={
+        <>
+          {note}
+          {error && (
             <p
-              id={`${switchId}-description`}
-              className="type-small leading-5 text-muted-foreground"
+              // The window can be lower than this row, and nobody looks below its edge.
+              ref={showMessage}
+              role="alert"
+              className="text-xs text-destructive"
             >
-              {description}
+              {error}
             </p>
           )}
-        </div>
-        <Switch
-          className="shrink-0"
-          id={switchId}
-          aria-label={ariaLabel}
-          aria-describedby={description ? `${switchId}-description` : undefined}
-          checked={value}
-          // Disabled until the saved value loads (so a tap can't act on the
-          // default) and while a save is in flight, plus any caller condition.
-          disabled={disabled || isSaving || !isReady}
-          onCheckedChange={handleCheckedChange}
-        />
-      </div>
-      {note}
-      {error && (
-        <p
-          // The window can be lower than this row, and nobody looks below its edge.
-          ref={showMessage}
-          role="alert"
-          className="text-xs text-destructive"
-        >
-          {error}
-        </p>
-      )}
-    </div>
+        </>
+      }
+    >
+      <Switch
+        id={switchId}
+        aria-label={ariaLabel}
+        aria-describedby={description ? `${switchId}-description` : undefined}
+        checked={value}
+        // Disabled until the saved value loads (so a tap can't act on the
+        // default) and while a save is in flight, plus any caller condition.
+        disabled={disabled || isSaving || !isReady}
+        onCheckedChange={handleCheckedChange}
+      />
+    </SettingRow>
   )
 }

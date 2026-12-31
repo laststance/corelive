@@ -16,11 +16,18 @@
  */
 import { useRef, useState } from 'react'
 
-import { KEYBINDING_CONFLICT_MESSAGE } from '../lib/keybinding'
+import { formatAcceleratorForDisplay } from '../../formatAcceleratorForDisplay'
 import { log } from '../lib/log'
 
-/** Error copy shown when the IPC call throws (vs. the conflict message on `false`). */
-const SHORTCUT_SAVE_FAILED_MESSAGE = 'Failed to update shortcut'
+/** Says that macOS refused a shortcut, because another app has it.
+ * @example describeConflict('CommandOrControl+3') // => 'Another app uses ⌘3. Choose other keys.'
+ */
+const describeConflict = (accelerator: string): string =>
+  `Another app uses ${formatAcceleratorForDisplay(accelerator, 'darwin')}. Choose other keys.`
+
+/** Error copy shown when the IPC call throws (vs. {@link describeConflict} on `false`). */
+const SHORTCUT_SAVE_FAILED_MESSAGE =
+  'Could not change the shortcut. Please try again.'
 
 interface UseShortcutCaptureOptions {
   /**
@@ -29,6 +36,8 @@ interface UseShortcutCaptureOptions {
    * substituted), or `undefined` when no desktop bridge is present.
    */
   persist: (accelerator: string) => Promise<boolean | undefined>
+  /** Says why these keys must not become the shortcut, before anything is saved; null when they may. */
+  refuse?: (accelerator: string) => string | null
   /** Surface (or clear, with `null`) an error in the consumer's own error slot. */
   onError: (message: string | null) => void
 }
@@ -63,6 +72,7 @@ interface UseShortcutCapture {
  */
 export function useShortcutCapture({
   persist,
+  refuse,
   onError,
 }: UseShortcutCaptureOptions): UseShortcutCapture {
   const [shortcut, setShortcut] = useState('')
@@ -78,8 +88,10 @@ export function useShortcutCapture({
   const capture = async (accelerator: string): Promise<void> => {
     // The capture box commits on key-press (no blur), so the optimistic update +
     // registration + rollback all run here.
+    const refusal = refuse?.(accelerator) ?? null
+    onError(refusal)
+    if (refusal !== null) return
     setShortcut(accelerator)
-    onError(null)
     try {
       const ok = await persist(accelerator)
       if (ok === undefined) {
@@ -93,7 +105,7 @@ export function useShortcutCapture({
       }
       if (ok === false) {
         // Already registered elsewhere (or substituted) — revert to last accepted.
-        onError(KEYBINDING_CONFLICT_MESSAGE)
+        onError(describeConflict(accelerator))
         setShortcut(lastGoodShortcutRef.current)
         return
       }

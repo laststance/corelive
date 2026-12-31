@@ -362,6 +362,7 @@ describe('the finished lines of a day', () => {
         id: 'a0000000-0000-4000-8000-000000000001',
         title: null,
         completedAt: 1_798_426_800_000,
+        timezone: null,
         categoryId: null,
       },
     ])

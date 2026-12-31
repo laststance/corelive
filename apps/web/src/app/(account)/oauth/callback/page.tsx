@@ -1,0 +1,321 @@
+'use client'
+
+import { useUser } from '@clerk/nextjs'
+import { useSearchParams } from 'next/navigation'
+import { Suspense, useRef, useState } from 'react'
+import { match } from 'ts-pattern'
+
+import { OAuthError } from '@/components/auth/OAuthError'
+import { SignInProgress } from '@/components/auth/SignInProgress'
+import { MessageCard } from '@/components/MessageCard'
+import { Button } from '@/components/ui/button'
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { log } from '@/lib/logger'
+
+/**
+ * OAuth Callback Page - Browser-to-Electron Bridge with Sign-In Token
+ *
+ * This page is loaded in the system browser after Clerk completes OAuth.
+ * It fetches a sign-in token and passes it to Electron via deep link.
+ *
+ * Flow:
+ * 1. User completes OAuth in browser → Clerk creates session in browser
+ * 2. This page calls /api/oauth/create-signin-token to get a one-time token
+ * 3. Token is passed to Electron via deep link: corelive://oauth/callback?token=xxx
+ * 4. Electron WebView uses token with signIn.create({ strategy: 'ticket', ticket: token })
+ * 5. WebView now has its own authenticated session
+ *
+ * Why is this needed?
+ * - Google OAuth blocks WebView authentication (403: disallowed_useragent)
+ * - Clerk session in browser cannot be shared with Electron WebView (separate cookie storage)
+ * - Sign-in tokens allow creating a new session in the WebView
+ */
+
+type CallbackStatus =
+  | 'loading'
+  | 'creating-token'
+  | 'redirecting'
+  | 'success'
+  | 'error'
+  | 'return-error'
+
+/**
+ * Requests a fresh native sign-in ticket for the automatic callback or explicit browser retry.
+ * Keeps the short-lived return URL out of DOM attributes and logs.
+ * @param state - The native OAuth attempt that must receive this ticket.
+ * @returns A private state-bound URL and local deadlines for a synchronous native return.
+ * @throws When the server cannot issue a usable sign-in ticket.
+ * @example const returnUrl = await requestDesktopReturn('pending-oauth-state')
+ */
+async function requestDesktopReturn(
+  state: string,
+): Promise<{ url: string; validUntil: number; wallClockDeadline: number }> {
+  // Count network time against the ticket lifetime without comparing different machines' clocks.
+  const requestedAt = performance.now()
+  const requestedAtWallClock = Date.now()
+  const response = await fetch('/api/oauth/create-signin-token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  })
+  // Keep issuance failures visible as recoverable browser errors.
+  if (!response.ok) {
+    // An expired browser session needs a new sign-in, not repeated ticket requests.
+    if (response.status === 401) {
+      throw new Error(
+        'Your browser sign-in expired. Start sign-in again from CoreLive. Or sign in again here, and CoreLive opens by itself.',
+        { cause: 401 },
+      )
+    }
+    throw new Error(
+      'Could not prepare your return to CoreLive. Please try again.',
+    )
+  }
+  const payload: unknown = await response.json().catch(() => null)
+  if (!payload || typeof payload !== 'object') {
+    throw new Error(
+      'Could not prepare your return to CoreLive. Please try again.',
+    )
+  }
+  const token = 'token' in payload ? payload.token : undefined
+  const expiresInSeconds =
+    'expiresInSeconds' in payload ? payload.expiresInSeconds : undefined
+  // Reject malformed tickets before attempting the custom protocol.
+  if (
+    typeof token !== 'string' ||
+    token === '' ||
+    typeof expiresInSeconds !== 'number' ||
+    !Number.isFinite(expiresInSeconds) ||
+    expiresInSeconds <= 0 ||
+    expiresInSeconds > 60
+  ) {
+    throw new Error(
+      'Could not prepare your return to CoreLive. Please try again.',
+    )
+  }
+  const validUntil = requestedAt + expiresInSeconds * 1000
+  // macOS browsers can pause the monotonic clock during sleep; either local clock may expire the ticket.
+  const wallClockDeadline = requestedAtWallClock + expiresInSeconds * 1000
+  // A very slow request can consume the ticket before it is safe to return to the app.
+  if (
+    validUntil <= performance.now() + 5000 ||
+    wallClockDeadline <= Date.now() + 5000
+  ) {
+    throw new Error('That took too long. Please try again.')
+  }
+  // Desktop sign-in requires a short-lived ticket bound to the pending native OAuth attempt.
+  return {
+    // eslint-disable-next-line browser-security/no-credentials-in-query-params -- State-bound Clerk ticket is consumed only by the app's custom protocol.
+    url: `corelive://oauth/callback?state=${encodeURIComponent(state)}&token=${encodeURIComponent(token)}`,
+    validUntil,
+    wallClockDeadline,
+  }
+}
+
+const OAuthCallbackContent = function OAuthCallbackContent() {
+  const searchParams = useSearchParams()
+  const email = useUser().user?.emailAddresses[0]?.emailAddress
+  const state = searchParams.get('state')
+  const error = searchParams.get('error')
+  const errorDescription = searchParams.get('error_description')
+  const [status, setStatus] = useState<CallbackStatus>('loading')
+  const [errorMessage, setErrorMessage] = useState<string>('')
+  const [returnRefreshed, setReturnRefreshed] = useState(false)
+  const recoveryContent = useRef<HTMLDivElement>(null)
+  const preparedReturn = useRef<Awaited<
+    ReturnType<typeof requestDesktopReturn>
+  > | null>(null)
+
+  // Restore keyboard position after a retry replaces the loading state.
+  useCycleEffect(() => {
+    if (
+      status === 'return-error' ||
+      (status === 'success' && returnRefreshed)
+    ) {
+      recoveryContent.current
+        ?.querySelector<HTMLButtonElement>('button')
+        ?.focus()
+    }
+  }, [status, returnRefreshed])
+
+  useCycleEffect(() => {
+    let isMounted = true
+    let redirectTimer: number | undefined
+    let successTimer: number | undefined
+
+    // Handle OAuth error from Clerk
+    if (error) {
+      setStatus('error')
+      log.error('The sign-in came back with an error:', {
+        error,
+        errorDescription,
+      })
+      setErrorMessage(
+        'The sign-in was stopped or refused. Go back to CoreLive and press “Continue in your browser” again.',
+      )
+      return
+    }
+
+    // Validate required parameters
+    if (!state) {
+      setStatus('error')
+      setErrorMessage(
+        'This sign-in link is not complete. Go back to CoreLive and press “Continue in your browser” again.',
+      )
+      return
+    }
+
+    // Fetch sign-in token and redirect to Electron
+    const createTokenAndRedirect = async (): Promise<void> => {
+      try {
+        if (!isMounted) return
+
+        setStatus('creating-token')
+
+        const desktopReturn = await requestDesktopReturn(state)
+
+        if (!isMounted) return
+
+        preparedReturn.current = desktopReturn
+        setStatus('redirecting')
+
+        // Redirect to Electron app via deep link
+        // Small delay to show UI update
+        redirectTimer = window.setTimeout(() => {
+          window.location.assign(desktopReturn.url)
+        }, 100)
+
+        // After a short delay, show success message
+        // (User may need to manually return to app if deep link doesn't auto-focus)
+        successTimer = window.setTimeout(() => {
+          if (!isMounted) return
+          setStatus('success')
+        }, 2000)
+      } catch (err) {
+        if (!isMounted) return
+
+        console.error('OAuth callback error:', err)
+        setStatus(
+          err instanceof Error && err.cause === 401 ? 'error' : 'return-error',
+        )
+        setErrorMessage(
+          err instanceof Error
+            ? err.message
+            : 'Could not prepare your return to CoreLive. Please try again.',
+        )
+      }
+    }
+
+    void createTokenAndRedirect()
+
+    return (): void => {
+      isMounted = false
+      if (redirectTimer !== undefined) window.clearTimeout(redirectTimer)
+      if (successTimer !== undefined) window.clearTimeout(successTimer)
+    }
+  }, [state, error, errorDescription])
+
+  // External-protocol navigation must happen directly inside the click gesture.
+  const reopenDesktopApp = (): void => {
+    if (!state) return
+    const desktopReturn = preparedReturn.current
+    // A still-valid ticket avoids awaiting network work before native navigation.
+    if (
+      desktopReturn &&
+      desktopReturn.validUntil > performance.now() + 5000 &&
+      desktopReturn.wallClockDeadline > Date.now() + 5000
+    ) {
+      window.location.assign(desktopReturn.url)
+      return
+    }
+
+    setStatus('creating-token')
+    // An expired ticket needs another explicit click after its replacement is ready.
+    void requestDesktopReturn(state)
+      .then((freshReturn) => {
+        preparedReturn.current = freshReturn
+        setReturnRefreshed(true)
+        setStatus('success')
+      })
+      .catch((retryError: unknown) => {
+        setErrorMessage(
+          retryError instanceof Error
+            ? retryError.message
+            : 'Could not prepare your return to CoreLive. Please try again.',
+        )
+        setStatus(
+          retryError instanceof Error && retryError.cause === 401
+            ? 'error'
+            : 'return-error',
+        )
+      })
+  }
+
+  return (
+    <div ref={recoveryContent} aria-live="polite">
+      {match(status)
+        .with('loading', 'creating-token', () => <SignInProgress />)
+        .with('redirecting', () => (
+          <SignInProgress title="Opening CoreLive…">
+            Allow your browser to open CoreLive if it asks.
+          </SignInProgress>
+        ))
+        .with('success', () => (
+          <MessageCard
+            title="You are signed in"
+            product="CoreLive"
+            actions={
+              <Button type="button" onClick={reopenDesktopApp}>
+                Open CoreLive
+              </Button>
+            }
+          >
+            {email ? (
+              <p className="wrap-anywhere">
+                CoreLive for Mac uses the account{' '}
+                <span className="font-medium text-foreground">{email}</span>. If
+                this is not yours, sign out in CoreLive ▸ Settings ▸ Account.
+              </p>
+            ) : null}
+            <p>
+              {returnRefreshed
+                ? 'It is ready again. Press Open CoreLive.'
+                : 'CoreLive should be open now, and you can close this tab. If it did not open, press the button.'}
+            </p>
+          </MessageCard>
+        ))
+        .with('error', 'return-error', (failure) => (
+          <OAuthError
+            title={
+              failure === 'return-error'
+                ? 'Could not return to CoreLive'
+                : 'Sign-in did not work'
+            }
+            errorMessage={errorMessage}
+            onRetry={failure === 'return-error' ? reopenDesktopApp : undefined}
+            // An expired browser sign-in can be renewed right here; it comes back to this page.
+            signInHref={
+              failure === 'error' && state && !error
+                ? `/login?redirect_url=${encodeURIComponent(`/oauth/callback?state=${encodeURIComponent(state)}`)}`
+                : undefined
+            }
+          />
+        ))
+        .exhaustive()}
+    </div>
+  )
+}
+
+/**
+ * OAuth Callback Page with Suspense wrapper.
+ *
+ * useSearchParams() requires Suspense boundary in Next.js App Router.
+ */
+const OAuthCallbackPage = function OAuthCallbackPage() {
+  return (
+    <Suspense fallback={<SignInProgress />}>
+      <OAuthCallbackContent />
+    </Suspense>
+  )
+}
+
+export default OAuthCallbackPage

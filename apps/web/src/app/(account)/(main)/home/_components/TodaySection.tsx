@@ -1,0 +1,412 @@
+'use client'
+
+import { useInfiniteQuery } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
+import { useRef } from 'react'
+import { match } from 'ts-pattern'
+
+import { MacDownloadLink } from '@/components/MacDownloadLink'
+import { Button } from '@/components/ui/button'
+import { Kbd } from '@/components/ui/kbd'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
+import type { useHeatmapData } from '@/hooks/useHeatmapData'
+import { useLocalDayKey } from '@/hooks/useLocalDayKey'
+import { COMPLETED_JOURNAL_INITIAL_OFFSET } from '@/lib/constants/completed'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
+import { formatClockTime } from '@/lib/formatClockTime'
+import { getLocalDay } from '@/lib/getLocalDay'
+import { isFocusFree } from '@/lib/isFocusFree'
+import { orpc } from '@/lib/orpc/client-query'
+import { getUnfilteredCompletedJournalInput } from '@/lib/utils/getUnfilteredCompletedJournalInput'
+
+import { describeDayCount } from './describeDayCount'
+import { FinishedLineRow } from './FinishedLineRow'
+import { getDayState } from './getDayState'
+import { HomeSection, HomeSectionHeader } from './HomeSection'
+
+/** More lines would push the year below the first screen; the day dialog has them all. */
+const SHOWN_LINES = 5
+
+/** The way from an account without any finished line to the first one.
+ * {@link TodaySection} shows it in place of today's lines.
+ * @example <FirstSteps />
+ */
+function FirstSteps() {
+  return (
+    <div className="space-y-5">
+      <ol className="space-y-3">
+        {[
+          <>
+            On your Mac, write a line in CoreLive and press <Kbd>⌘</Kbd>{' '}
+            <Kbd>Enter</Kbd>.
+          </>,
+          <>
+            Open Settings ▸ Account in CoreLive, and sign in with this account.
+          </>,
+          <>Press Connect this Mac. What you have finished comes here.</>,
+        ].map((step, index) => (
+          <li key={index} className="flex gap-3">
+            <span
+              aria-hidden="true"
+              className="flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs tabular-nums"
+            >
+              {index + 1}
+            </span>
+            <span className="type-body leading-6">{step}</span>
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button asChild>
+          <MacDownloadLink>
+            <Download aria-hidden="true" />
+          </MacDownloadLink>
+        </Button>
+        <p className="type-small text-muted-foreground">
+          You have it already? Start with the first step.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The first answer of the Dashboard: what the person finished today, in their own words.
+ *
+ * {@link Dashboard} puts it above the year. The lines come from the first page of the unfiltered
+ * journal, which the server sends with the page, so a search in the address does not empty it. The
+ * number comes from the year, because the page holds ten lines at most.
+ * @param today - What {@link useToday} knows.
+ * @param onOpenDay - Opens the dialog of a day.
+ * @param onRetryAll - Set when nothing on the page could load; one button then stands for all of them.
+ * @example <TodaySection today={useToday(activity)} onOpenDay={openDay} />
+ */
+export function TodaySection({
+  today: { day, journal, lines, count, isCountExact, lastDay, ...today },
+  onOpenDay,
+  onRetryAll,
+}: {
+  today: ReturnType<typeof useToday>
+  onOpenDay: (day: string) => void
+  onRetryAll?: () => void
+}) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const isLoaded = journal.data !== undefined
+  const isOutdated = journal.isError || journal.isPaused
+  /** Asks again, and keeps the keyboard in this section when the button goes away. */
+  const retry = async (button: HTMLButtonElement): Promise<void> => {
+    if (journal.isFetching) return
+    if (onRetryAll) onRetryAll()
+    const result = await journal.refetch({ cancelRefetch: false })
+    if (result.isSuccess && isFocusFree(button)) headingRef.current?.focus()
+  }
+
+  return (
+    <HomeSection aria-labelledby="today-heading" aria-busy={!isLoaded}>
+      <HomeSectionHeader
+        title={
+          <h2
+            id="today-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            className="type-h3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Today
+          </h2>
+        }
+        description={
+          <>
+            <time dateTime={day}>
+              {formatCalendarDay(day, 'longWithWeekday')}
+            </time>
+            {today.lastReceivedAt ? (
+              <LastReceived at={today.lastReceivedAt} day={day} />
+            ) : null}
+            {/* The second line that a phone will need. */}
+            {today.isYearLoading ? (
+              <span aria-hidden="true" className="block sm:hidden">
+                {'\u00A0'}
+              </span>
+            ) : null}
+          </>
+        }
+        actions={
+          count > SHOWN_LINES ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenDay(day)}
+            >
+              {isCountExact ? `Show all ${count}` : 'Show all'}
+            </Button>
+          ) : null
+        }
+      />
+      {match({
+        isNewAccount: today.isNewAccount,
+        isLoaded,
+        isOutdated,
+        hasLines: lines.length > 0,
+        isCounted: count > 0,
+      })
+        .with({ isNewAccount: true }, () => (
+          <>
+            <p className="type-h2">Your first finished line shows up here.</p>
+            <FirstSteps />
+          </>
+        ))
+        .with({ isLoaded: true, hasLines: true }, () => (
+          <>
+            <TodayCount count={count} isExact={isCountExact} />
+            {isOutdated ? (
+              <TodayUnavailable
+                journal={journal}
+                hasLines
+                onRetry={(button) => void retry(button)}
+              />
+            ) : null}
+            <ul className="divide-y border-t">
+              {lines.slice(0, SHOWN_LINES).map((entry) => (
+                <li key={`${entry.source}-${entry.id}`}>
+                  <FinishedLineRow entry={entry} />
+                </li>
+              ))}
+            </ul>
+          </>
+        ))
+        // The number can be here a moment before its lines.
+        .with({ isLoaded: true, isCounted: true, isOutdated: false }, () => (
+          <>
+            <TodayCount count={count} isExact />
+            <p role="status" className="text-sm text-muted-foreground">
+              The lines are on their way.
+            </p>
+          </>
+        ))
+        // An old answer without a line of today does not mean that there is none.
+        .with({ isOutdated: true }, () => (
+          <TodayUnavailable
+            journal={journal}
+            isEverything={onRetryAll !== undefined}
+            onRetry={(button) => void retry(button)}
+          />
+        ))
+        .with({ isLoaded: true }, () => (
+          <OpenDay lastDay={lastDay} onOpenDay={onOpenDay} />
+        ))
+        .otherwise(() => (
+          <TodayPlaceholder />
+        ))}
+    </HomeSection>
+  )
+}
+
+/**
+ * Puts together what the journal and the year know about today.
+ * {@link Dashboard} calls it, because the sections below also need to know whether anything loaded.
+ * @example const { count, lines } = useToday(activity)
+ */
+export function useToday(activity: ReturnType<typeof useHeatmapData>) {
+  const day = useLocalDayKey()
+  const isClerkQueryReady = useClerkQueryReady()
+  const journal = useInfiniteQuery({
+    ...orpc.completed.journal.infiniteOptions({
+      input: getUnfilteredCompletedJournalInput,
+      initialPageParam: COMPLETED_JOURNAL_INITIAL_OFFSET,
+      getNextPageParam: (lastPage) => lastPage.nextOffset,
+    }),
+    enabled: isClerkQueryReady,
+  })
+  const newestPage = journal.data?.pages[0]
+  const newest = newestPage?.entries ?? []
+  const lines = newest.filter(
+    ({ completedAt }) => getLocalDay(completedAt) === day,
+  )
+  const countInYear = activity.isCurrentDay
+    ? (activity.dataByDate.get(day)?.count ?? 0)
+    : 0
+
+  return {
+    day,
+    journal,
+    lines,
+    // One of the two answers can be a moment older than the other.
+    count: Math.max(lines.length, countInYear),
+    // Without the year, a page full of today's lines says nothing about the ones after it.
+    isCountExact:
+      activity.isCurrentDay ||
+      lines.length < newest.length ||
+      newestPage?.hasMore !== true,
+    lastDay: newest[0] ? getLocalDay(newest[0].completedAt) : null,
+    lastReceivedAt: activity.lastReceivedAt,
+    isYearLoading: activity.isLoading,
+    isNewAccount:
+      newestPage?.total === 0 && activity.hasData && activity.total === 0,
+  }
+}
+
+/** Says when the newest line arrived, so an empty evening can be told from a Mac that sent nothing.
+ * @param at - ISO time of the server.
+ * @param day - Today, whose date does not need to be named.
+ * @example <LastReceived at="2026-12-31T06:52:00.000Z" day="2026-12-31" />
+ */
+function LastReceived({ at, day }: { at: string; day: string }) {
+  const instant = new Date(at)
+  const receivedDay = getLocalDay(instant)
+  const prefix =
+    receivedDay === day ? '' : `${formatCalendarDay(receivedDay, 'short')}, `
+  return (
+    <span className="max-sm:block">
+      <span aria-hidden="true" className="max-sm:hidden">
+        {' · '}
+      </span>
+      Your Mac last sent a line {receivedDay === day ? 'at ' : 'on '}
+      <time dateTime={at}>{`${prefix}${formatClockTime(instant)}`}</time>
+    </span>
+  )
+}
+
+/** The number of today with the color and the name of such a day.
+ * @param isExact - False while only the first lines are known.
+ * @example <TodayCount count={5} isExact />
+ */
+function TodayCount({ count, isExact }: { count: number; isExact: boolean }) {
+  const state = getDayState(count, true)
+  return (
+    <p
+      aria-live="polite"
+      className="type-h2 flex flex-wrap items-baseline gap-x-3 gap-y-1"
+    >
+      {isExact ? describeDayCount(count) : `${count} or more finished lines`}
+      <span className="type-body flex items-center gap-2 text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className="size-3.5 rounded-[3px] border"
+          style={{ backgroundColor: state.bandToken }}
+        />
+        {state.name}
+      </span>
+    </p>
+  )
+}
+
+/** A day without a line yet, and the way to the last day that has one.
+ * @example <OpenDay lastDay="2026-12-29" onOpenDay={openDay} />
+ */
+function OpenDay({
+  lastDay,
+  onOpenDay,
+}: {
+  lastDay: string | null
+  onOpenDay: (day: string) => void
+}) {
+  return (
+    <>
+      <p aria-live="polite" className="type-h2">
+        Nothing finished yet today
+      </p>
+      <div className="space-y-3 text-sm text-muted-foreground">
+        <p className="max-w-prose">
+          {lastDay
+            ? `The day is still open. Your last finished line is from ${formatCalendarDay(lastDay, 'longWithWeekday')}.`
+            : 'The day is still open.'}{' '}
+          <span className="block">
+            Lines from your Mac show up here by themselves while CoreLive is
+            connected.
+          </span>
+        </p>
+        {lastDay ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="text-foreground"
+            onClick={() => onOpenDay(lastDay)}
+          >
+            Open that day
+          </Button>
+        ) : null}
+      </div>
+    </>
+  )
+}
+
+/** Today could not be read, now or for as long as the browser is offline.
+ * @param hasLines - Lines from the last answer are on screen below.
+ * @param isEverything - Nothing else on the page could load either.
+ * @example <TodayUnavailable journal={journal} onRetry={retry} />
+ */
+function TodayUnavailable({
+  journal,
+  hasLines = false,
+  isEverything = false,
+  onRetry,
+}: {
+  journal: Pick<
+    ReturnType<typeof useToday>['journal'],
+    'isPaused' | 'isFetching'
+  >
+  hasLines?: boolean
+  isEverything?: boolean
+  onRetry: (button: HTMLButtonElement) => void
+}) {
+  if (journal.isPaused)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {hasLines
+          ? 'You are offline. These are the last loaded lines.'
+          : 'You are offline. Today shows up when you are back online.'}
+      </p>
+    )
+  const label = isEverything ? 'Retry all' : 'Retry today'
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <p role="status" className="text-sm text-muted-foreground">
+        {match({ hasLines, isEverything })
+          .with(
+            { hasLines: true },
+            () => 'Today could not refresh. These are the last loaded lines.',
+          )
+          .with(
+            { isEverything: true },
+            () =>
+              'The Dashboard could not reach the server. Check your connection. Nothing was changed.',
+          )
+          .otherwise(() => 'Today could not load. Nothing was changed.')}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        aria-disabled={journal.isFetching}
+        onClick={(event) => onRetry(event.currentTarget)}
+      >
+        {journal.isFetching ? 'Retrying…' : label}
+      </Button>
+    </div>
+  )
+}
+
+/** Keeps the room of a day with five lines while today loads, so nothing below jumps.
+ * {@link TodaySection} and the first paint of {@link Dashboard} show it.
+ * @example <TodayPlaceholder />
+ */
+export function TodayPlaceholder() {
+  return (
+    <div aria-hidden="true" className="space-y-5">
+      <Skeleton className="h-9 w-56" />
+      <div className="divide-y border-t">
+        {Array.from({ length: SHOWN_LINES }, (_, index) => (
+          // The height of one FinishedLineRow, which has a second line on a phone.
+          <div
+            key={index}
+            className="flex h-[67px] items-center gap-3 first:h-[66px] sm:h-[43px] sm:first:h-[42px]"
+          >
+            <Skeleton className="size-4" />
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="ml-auto h-4 w-24" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

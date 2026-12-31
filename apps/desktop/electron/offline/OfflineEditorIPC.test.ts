@@ -15,7 +15,10 @@ vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn() },
   clipboard: { writeText: vi.fn() },
   dialog: { showSaveDialog: vi.fn() },
-  shell: { openExternal: vi.fn(async () => undefined) },
+  shell: {
+    openExternal: vi.fn(async () => undefined),
+    showItemInFolder: vi.fn(),
+  },
 }))
 vi.mock('../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -122,6 +125,7 @@ function createFixture() {
     canLeaveWithoutRenderer: vi.fn(() => true),
     retrySync: vi.fn(),
     syncDetails: vi.fn(),
+    filesFolder: '/Users/writer/Library/Application Support/CoreLive/offline',
     details: vi.fn(async () => ({ total: 0, records: [] })),
     year: vi.fn(async () => ({
       days: [{ day: '2026-12-31', count: 1 }],
@@ -873,4 +877,60 @@ test('a start of LiveEditor that was called off does not open the year at the ne
   expect(editor.webContents.send.mock.calls).toEqual([
     ['offline-editor-revealed'],
   ])
+})
+
+// Value: protects=opening Settings from the menu of LiveEditor; fails_when=nothing opens, or a page that is not the editor can open windows; no_claim=the Settings window itself.
+test('the editor page opens Settings, and no other page can', async () => {
+  // Arrange
+  const { handler, windows, event, settingsEvent } = createFixture()
+  const openSettings = handler('offline-editor-open-settings')
+
+  // Act
+  await openSettings(event)
+
+  // Assert
+  expect(windows.openSettings).toHaveBeenCalledOnce()
+  await expect(openSettings(settingsEvent)).rejects.toThrow()
+  expect(windows.openSettings).toHaveBeenCalledOnce()
+})
+
+// Value: protects=reaching files that did not open; fails_when=Finder shows another folder, or a page that is not the editor can open Finder; no_claim=Finder itself.
+test('the editor page shows its files in Finder, and no other page can', async () => {
+  // Arrange
+  const { shell } = await import('electron')
+  const { handler, event, settingsEvent } = createFixture()
+  const showFiles = handler('offline-editor-show-files')
+
+  // Act
+  await showFiles(event)
+
+  // Assert
+  expect(shell.showItemInFolder).toHaveBeenCalledExactlyOnceWith(
+    '/Users/writer/Library/Application Support/CoreLive/offline',
+  )
+  await expect(showFiles(settingsEvent)).rejects.toThrow()
+  expect(shell.showItemInFolder).toHaveBeenCalledOnce()
+})
+
+// Value: protects=letters typed while CoreLive quits; fails_when=opening the app again in that moment opens the note for typing, although nothing saves it any more; no_claim=how long a quit takes.
+test('a window that is shown again while CoreLive quits stays closed for typing', () => {
+  // Arrange
+  const { ipc, controller, editor } = createFixture()
+  Object.assign(controller, { isShuttingDown: true })
+
+  // Act
+  ipc.shown()
+
+  // Assert
+  expect(editor.webContents.send).not.toHaveBeenCalled()
+
+  // Act: the quit was refused.
+  Object.assign(controller, { isShuttingDown: false })
+  ipc.shown()
+
+  // Assert
+  expect(editor.webContents.send).toHaveBeenCalledExactlyOnceWith(
+    'offline-editor-shown',
+    undefined,
+  )
 })

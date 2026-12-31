@@ -814,7 +814,12 @@ export class WorkspaceService {
    * @returns The page, and how many there are in all.
    * @example const { total, completions } = await service.undoable({ offset: 0, limit: 20 })
    */
-  async undoable(page: { offset: number; limit: number }): Promise<{
+  async undoable(page: {
+    offset: number
+    limit: number
+    /** Leaves only the lines that contain this text, in any case. */
+    search?: string | undefined
+  }): Promise<{
     total: number
     completions: OfflineCompletion[]
   }> {
@@ -831,8 +836,13 @@ export class WorkspaceService {
     ])
       for (const [id, record] of Object.entries(source ?? {}))
         records.set(id, record)
+    const search = page.search?.trim().toLocaleLowerCase() ?? ''
     const undoable = [...records]
-      .filter(([, record]) => isUndoable(record))
+      .filter(
+        ([, record]) =>
+          isUndoable(record) &&
+          (record.title ?? '').toLocaleLowerCase().includes(search),
+      )
       .sort(
         ([leftId, left], [rightId, right]) =>
           right.completedAt - left.completedAt || (leftId < rightId ? -1 : 1),
@@ -1476,7 +1486,7 @@ export class WorkspaceService {
     }
   }
 
-  /** Replaces a note with the text of its file and selects it. The replaced text stays under Preserved writing.
+  /** Replaces a note with the text of its file and selects it. The replaced text stays under Recovery copies.
    * @example this.loadFile(state, command)
    */
   private loadFile(
@@ -1912,13 +1922,48 @@ export class WorkspaceService {
     draft.rows.splice(index, 1)
   }
 
+  /**
+   * Makes a restored line the anchor of the cleared lines that stood beside it.
+   *
+   * {@link removeCompletedRow} gave all cleared lines in a row the same line above and below. Without this,
+   * several Undos would put each line on the wrong side of the one before it.
+   * Of two lines with the same number the one that was finished first stood above.
+   * @param restoredRowId - The new row of the restored line.
+   * @example this.anchorNeighbors(state, completion, restored.id)
+   */
+  private anchorNeighbors(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+    restoredRowId: string,
+  ): void {
+    for (const [id, other] of Object.entries(state.completions)) {
+      if (
+        id === completion.id ||
+        !other.cleared ||
+        other.restored ||
+        other.categoryId !== completion.categoryId
+      )
+        continue
+      const stoodAbove =
+        other.lineIndex < completion.lineIndex ||
+        (other.lineIndex === completion.lineIndex &&
+          other.completedAt <= completion.completedAt)
+      // Replace the entry rather than mutate it: forked states share unchanged records.
+      if (stoodAbove && other.nextRowId === completion.nextRowId)
+        state.completions[id] = { ...other, nextRowId: restoredRowId }
+      if (!stoodAbove && other.previousRowId === completion.previousRowId)
+        state.completions[id] = { ...other, previousRowId: restoredRowId }
+    }
+  }
+
   /** Restores one captured occurrence without replacing an edited or identical neighboring line.
    * Undo and an explicit cancelled-conflict repair share this preservation boundary.
    * Uses surviving occurrence identities after edits, category merges and restart;
    * an old numeric position cannot identify the same writing context.
-   * @example this.restoreCapturedRow(draft, completion)
+   * @example this.restoreCapturedRow(state, draft, completion)
    */
   private restoreCapturedRow(
+    state: OfflineWorkspace,
     draft: OfflineDraft,
     completion: OfflineCompletion,
   ): void {
@@ -1955,9 +2000,13 @@ export class WorkspaceService {
               ? previous + 1
               : draft.rows.length
       const restored = { id: this.nextId(), text: completion.rawText }
-      draft.rows.splice(index, 0, restored)
+      // An empty note is one empty row, which would stay above the line as a gap.
+      const isEmptyNote = draft.rows.length === 1 && draft.rows[0]?.text === ''
+      if (isEmptyNote) draft.rows = [restored]
+      else draft.rows.splice(index, 0, restored)
       // The old line can still be in another note with new text; the worker names the note with this one.
       completion.lineId = restored.id
+      this.anchorNeighbors(state, completion, restored.id)
     }
   }
 
@@ -1976,7 +2025,7 @@ export class WorkspaceService {
     if (completion.cancelled)
       throw new WorkspaceCommandError('record-unavailable')
 
-    // Both versions are given up here, so the text that only the other one has stays under Preserved writing.
+    // Both versions are given up here, so the text that only the other one has stays under Recovery copies.
     if (
       completion.remote &&
       completion.remote.title !== completion.title &&
@@ -1986,7 +2035,7 @@ export class WorkspaceService {
 
     const draft = this.noteOf(state, completion)
 
-    this.restoreCapturedRow(draft, completion)
+    this.restoreCapturedRow(state, draft, completion)
 
     // A category that the old format lost has no place on the dashboard, and the cancellation would wait forever.
     completion.categoryId = openCategory(
@@ -2394,7 +2443,8 @@ export class WorkspaceService {
     if (remote.cancelled && command.choice === 'local') {
       // Restore writing for a deliberate new Keep; never resurrect the cancelled identity.
       const draft = this.noteOf(state, completion)
-      if (!completion.restored) this.restoreCapturedRow(draft, completion)
+      if (!completion.restored)
+        this.restoreCapturedRow(state, draft, completion)
       draft.revision++
       completion.restored = true
     }

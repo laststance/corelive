@@ -1,0 +1,804 @@
+import { format } from 'date-fns'
+import { ChevronRight } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
+import type * as React from 'react'
+import { Suspense, useMemo, useRef, useState } from 'react'
+import type { DateRange } from 'react-day-picker'
+import { match } from 'ts-pattern'
+
+import { MacDownloadLink } from '@/components/MacDownloadLink'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
+import { useLocalDayKey } from '@/hooks/useLocalDayKey'
+import {
+  COMPLETED_JOURNAL_PAGE_SIZE,
+  COMPLETED_JOURNAL_SEARCH_MAX_LENGTH,
+} from '@/lib/constants/completed'
+import { LOCAL_DAY_QUERY_ANCHOR_TIME } from '@/lib/constants/date'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
+import { isFocusFree } from '@/lib/isFocusFree'
+import {
+  JOURNAL_ELEMENT_ID,
+  JOURNAL_SEARCH_ELEMENT_ID,
+} from '@/lib/showJournal'
+import { toLocalDayKey } from '@/lib/toLocalDayKey'
+import {
+  resolveCompletedJournalDateRange,
+  type CompletedPeriod,
+} from '@/lib/utils/resolveCompletedJournalDateRange'
+import {
+  CompletedJournalSearchSchema,
+  type DayDetailTask,
+} from '@/server/schemas/completed'
+
+import { CompletedJournalRow, getJournalRowId } from './CompletedJournalRow'
+import {
+  CompletedTodosFilters,
+  type CompletedFilterCategory,
+} from './CompletedTodosFilters'
+import { describeDayCount } from './describeDayCount'
+import { describePeriod } from './describePeriod'
+import { HomeSection, HomeSectionHeader } from './HomeSection'
+import {
+  readJournalLink,
+  readJournalPeriod,
+  updateJournalUrl,
+} from './journalLink'
+import { openDay } from './openDay'
+import { useJournalLinkFocus } from './useJournalLinkFocus'
+import { useJournalPagination } from './useJournalPagination'
+import { useMarkedSearch } from './useMarkedSearch'
+
+interface CompletedTodosProps {
+  /** Dashboard categories, or undefined until the category list is available. */
+  categories: readonly CompletedFilterCategory[] | undefined
+  /** Whether the first activity snapshot has rendered above this journal. */
+  hasActivityData?: boolean
+  /** How many lines a whole day has; the loaded rows can end in the middle of one. */
+  countByDay?: (day: string) => number | undefined
+  /** One "Retry all" above stands for the journal too. */
+  isRetriedAbove?: boolean
+}
+
+/** Connects the search field with the reason why its text cannot be searched. */
+const SEARCH_ERROR_ID = 'journal-search-error'
+
+/**
+ * The name of the journal, how many lines it shows, and a way out of a narrowed category.
+ * {@link CompletedTodosContent} puts it into the header of the section.
+ * @param data - The loaded pages, or undefined until the first one arrives.
+ * @param isFiltered - Whether a period, category or search narrows the journal.
+ * @param narrowedCategoryName - A category that a period or a search narrows further.
+ * @param onShowWholeCategory - Drops the period and the search.
+ * @example <JournalHeading data={data} isFiltered={false} onShowWholeCategory={showAll} />
+ */
+function JournalHeading({
+  data,
+  isFiltered,
+  narrowedCategoryName,
+  onShowWholeCategory,
+}: {
+  data: ReturnType<typeof useJournalPagination>['query']['data']
+  isFiltered: boolean
+  narrowedCategoryName?: string
+  onShowWholeCategory: () => void
+}) {
+  const total = data?.pages[0]?.total
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-3">
+      <h2 id="journal-heading" className="type-h3">
+        Journal
+      </h2>
+      {total === undefined ? null : (
+        <p
+          aria-live="polite"
+          className="type-small tabular-nums text-muted-foreground"
+        >
+          {`${describeDayCount(total)} ${isFiltered ? 'in this view' : 'in all'}`}
+        </p>
+      )}
+      {narrowedCategoryName ? (
+        <button
+          type="button"
+          className="type-small pointer-coarse:min-h-11 cursor-pointer rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={onShowWholeCategory}
+        >
+          Show all in {narrowedCategoryName}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/** The search of the journal; it asks the server only when it is submitted.
+ * @param errorId - Element that says why the text cannot be searched.
+ * @example <JournalSearch value="milk" isInvalid={false} onChange={setText} onClear={showAll} onSubmit={applySearch} />
+ */
+function JournalSearch({
+  ref,
+  value,
+  isInvalid,
+  errorId,
+  onChange,
+  onClear,
+  onSubmit,
+}: {
+  ref: React.Ref<HTMLInputElement>
+  value: string
+  isInvalid: boolean
+  errorId?: string
+  onChange: (value: string) => void
+  onClear: () => void
+  onSubmit: (value: string) => void
+}) {
+  return (
+    <form
+      role="search"
+      aria-label="Finished lines"
+      className="flex w-full items-center gap-2 lg:w-80"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit(value)
+      }}
+    >
+      <Input
+        ref={ref}
+        id={JOURNAL_SEARCH_ELEMENT_ID}
+        type="search"
+        aria-label="Search finished lines"
+        aria-invalid={isInvalid || undefined}
+        aria-describedby={errorId}
+        placeholder="Search"
+        autoComplete="off"
+        maxLength={COMPLETED_JOURNAL_SEARCH_MAX_LENGTH}
+        value={value}
+        onChange={({ target, nativeEvent }) => {
+          onChange(target.value)
+          // The x of the field and Escape empty it at once and name no way of typing. That is a wish to
+          // see everything again; deleting letter by letter still waits for Enter.
+          const isTyped =
+            nativeEvent instanceof InputEvent && nativeEvent.inputType !== ''
+          if (target.value === '' && !isTyped) onClear()
+        }}
+      />
+      <Button type="submit" variant="outline">
+        Search
+      </Button>
+    </form>
+  )
+}
+
+/** One quiet message in place of the rows: nothing found, offline, or a link that does not fit.
+ * @example <JournalMessage role="status">This category is gone.</JournalMessage>
+ */
+function JournalMessage(props: React.ComponentProps<'p'>) {
+  return <p {...props} className="type-body max-w-prose py-6" />
+}
+
+/** Names the filters around a search, for the sentence about an empty result.
+ * @returns Nothing when no category and no period is set.
+ * @example describeScope('Work', 'week', undefined) // => 'Work, This week'
+ */
+function describeScope(
+  categoryName: string | undefined,
+  period: CompletedPeriod,
+  range: DateRange | undefined,
+): string {
+  return [
+    categoryName,
+    period === 'all' ? undefined : describePeriod(period, range),
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+/** No rows: either the filters hide them, or the account has none yet.
+ * {@link CompletedTodosContent} shows it below the filters.
+ * @param scope - The category and the period that the search looked in, or nothing.
+ * @param onSearchEverywhere - Keeps the search and drops the category and the period.
+ * @example <JournalEmpty isFiltered search="milk" scope="Work" onSearchEverywhere={widen} onClear={clearFilters} />
+ */
+function JournalEmpty({
+  isFiltered,
+  search,
+  scope,
+  onSearchEverywhere,
+  onClear,
+}: {
+  isFiltered: boolean
+  search: string
+  scope: string
+  onSearchEverywhere: () => void
+  onClear: () => void
+}) {
+  if (!isFiltered)
+    return (
+      <div className="space-y-1 py-6">
+        <p className="type-body font-medium">Your year starts here</p>
+        <p className="text-sm text-muted-foreground">
+          Every line you finish in <MacDownloadLink variant="text" /> is kept
+          here with its day.
+        </p>
+      </div>
+    )
+  return (
+    <div className="space-y-4 py-6">
+      <div className="space-y-1">
+        <p className="type-body font-medium">
+          {search
+            ? 'No finished line matches'
+            : 'No finished lines in this view'}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {match({ hasSearch: search !== '', hasScope: scope !== '' })
+            .with(
+              { hasSearch: true, hasScope: true },
+              () => `“${search}” is not in ${scope}.`,
+            )
+            .with(
+              { hasSearch: true },
+              () =>
+                `“${search}” is in no line. The search reads the words of the lines, not the names of categories.`,
+            )
+            .otherwise(() => 'Your full history is still here.')}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {search && scope ? (
+          <Button type="button" variant="outline" onClick={onSearchEverywhere}>
+            Search everywhere
+          </Button>
+        ) : null}
+        <Button type="button" variant="outline" onClick={onClear}>
+          Clear filters
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** The first rows did not come; the button tries again.
+ * {@link CompletedTodosContent} shows it only while no row is on screen.
+ * @example <JournalFailure fetchStatus="idle" isRetriedAbove={false} onRetry={retryInitialPage} />
+ */
+function JournalFailure({
+  fetchStatus,
+  isRetriedAbove,
+  onRetry,
+}: {
+  fetchStatus: 'fetching' | 'paused' | 'idle'
+  isRetriedAbove: boolean
+  onRetry: (button: HTMLButtonElement) => void
+}) {
+  if (isRetriedAbove && fetchStatus !== 'paused')
+    return (
+      <p className="py-2 text-sm text-muted-foreground">
+        The journal could not load either.
+      </p>
+    )
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 py-6">
+      <p role="status" className="type-body">
+        {match(fetchStatus)
+          .with(
+            'paused',
+            () => 'The journal will retry when you’re back online.',
+          )
+          .with('fetching', () => 'Retrying journal…')
+          .with(
+            'idle',
+            () => 'The journal could not load. Nothing was changed.',
+          )
+          .exhaustive()}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        aria-disabled={fetchStatus !== 'idle'}
+        onClick={(event) => onRetry(event.currentTarget)}
+      >
+        Retry journal
+      </Button>
+    </div>
+  )
+}
+
+/** What stands below the last loaded row: more on the way, a retry, or the end.
+ * @param pagination - Loads the next page when the mark at the end comes into view.
+ * @param isLong - Whether there was more than one page, so that the end is worth a word.
+ * @example <JournalEnd pagination={pagination} isLong isFiltered={false} />
+ */
+function JournalEnd({
+  pagination,
+  isLong,
+  isFiltered,
+}: {
+  pagination: ReturnType<typeof useJournalPagination>
+  isLong: boolean
+  isFiltered: boolean
+}) {
+  const {
+    query: { hasNextPage, isFetchingNextPage, fetchStatus },
+    retryButtonRef,
+    observerRef,
+    requestNextPage,
+    needsRetry,
+  } = pagination
+  return (
+    <>
+      {isFetchingNextPage ? (
+        <div className="flex justify-center p-4">
+          <div className="size-6 rounded-full border-2 border-primary border-t-transparent motion-safe:animate-spin" />
+        </div>
+      ) : null}
+      {needsRetry ? (
+        <div className="flex items-center justify-center gap-3 py-4">
+          <p role="status" className="text-sm text-muted-foreground">
+            {isFetchingNextPage
+              ? 'Loading more finished lines…'
+              : 'More finished lines could not load.'}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            ref={retryButtonRef}
+            aria-disabled={fetchStatus !== 'idle'}
+            onClick={requestNextPage}
+          >
+            Retry loading more
+          </Button>
+        </div>
+      ) : null}
+      {/* Intersection observer target */}
+      {hasNextPage ? <div ref={observerRef} className="h-1" /> : null}
+      {!hasNextPage && isLong ? (
+        <div className="p-4 text-center text-sm text-muted-foreground">
+          {isFiltered
+            ? 'That is everything in this view.'
+            : 'That is every finished line.'}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+/** One day of the journal: its date, which opens the day, how many lines it has, and the loaded ones.
+ * @param count - Lines of the whole day, or undefined when the number does not fit the rows.
+ * @example <JournalDay day="2026-12-30" entries={entries} count={5} />
+ */
+function JournalDay({
+  day,
+  entries,
+  count,
+}: {
+  day: string
+  entries: DayDetailTask[]
+  count: number | undefined
+}) {
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-4 border-b">
+        <h3 className="min-w-0">
+          <button
+            type="button"
+            className="pointer-coarse:min-h-11 -mx-2 min-h-9 cursor-pointer rounded-md px-2 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            title="Open this day"
+            onClick={() => openDay(day)}
+          >
+            {formatCalendarDay(day, 'longWithWeekday')}
+            <ChevronRight
+              aria-hidden="true"
+              className="ml-1 inline size-4 text-muted-foreground"
+            />
+          </button>
+        </h3>
+        {/* The number can be a moment older than the rows; a smaller one would be wrong. */}
+        {count !== undefined && count >= entries.length ? (
+          <p className="type-small shrink-0 tabular-nums text-muted-foreground">
+            {describeDayCount(count)}
+          </p>
+        ) : null}
+      </div>
+      <div className="divide-y">
+        {entries.map((entry) => (
+          // Todo and Completed rows have separate id sequences, so the id alone can repeat.
+          <CompletedJournalRow key={getJournalRowId(entry)} entry={entry} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Groups journal entries under the local calendar day they were completed on, newest day first.
+ * {@link CompletedTodosContent} calls it for the pages loaded so far.
+ * @param entries - Loaded entries, newest first.
+ * @returns Pairs of a YYYY-MM-DD day and its entries.
+ * @example groupEntriesByDay(entries) // => [['2026-12-30', [entry]], ['2026-12-29', [entry, entry]]]
+ */
+function groupEntriesByDay(
+  entries: DayDetailTask[],
+): [day: string, entries: DayDetailTask[]][] {
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const entriesByDay = new Map<string, DayDetailTask[]>()
+  for (const entry of entries) {
+    const day = toLocalDayKey(entry.completedAt, browserZone)
+    entriesByDay.set(day, [...(entriesByDay.get(day) ?? []), entry])
+  }
+  return [...entriesByDay].sort(([left], [right]) => right.localeCompare(left))
+}
+
+/**
+ * Renders the searchable completion journal on Home and bounds its URL-dependent content.
+ * @param props - Loaded categories for the filter bar.
+ * @returns The stable Completed Tasks card across loading, error, empty, filtered-empty, and populated states.
+ * @example
+ * <CompletedTodos categories={categories} />
+ */
+export function CompletedTodos(props: CompletedTodosProps) {
+  return (
+    // A viewport of height keeps the journal's top edge reachable while a new filter loads its rows.
+    <div className="min-h-svh min-w-0 border-t">
+      <Suspense
+        fallback={
+          <HomeSection aria-busy="true">
+            <h2 className="type-h3">Journal</h2>
+            <p className="type-small text-muted-foreground">
+              Loading finished lines…
+            </p>
+          </HomeSection>
+        }
+      >
+        <CompletedTodosContent {...props} />
+      </Suspense>
+    </div>
+  )
+}
+
+/**
+ * Turns the period in the address into the dates that the server filters by.
+ *
+ * The Date instances stay the same between unrelated renders, because they are part of the query key.
+ * A new local day moves "This week" and the other relative periods on by itself.
+ * @example const { period, dateRange } = useJournalPeriod(searchParams)
+ */
+function useJournalPeriod(searchParams: Pick<URLSearchParams, 'get'>) {
+  const { period, from, to } = readJournalPeriod(searchParams)
+  const localDayKey = useLocalDayKey()
+  const customDateRange = useMemo(
+    (): DateRange | undefined =>
+      from && to
+        ? {
+            from: new Date(`${from}${LOCAL_DAY_QUERY_ANCHOR_TIME}`),
+            to: new Date(`${to}${LOCAL_DAY_QUERY_ANCHOR_TIME}`),
+          }
+        : undefined,
+    [from, to],
+  )
+  const dateRange = useMemo(
+    () =>
+      resolveCompletedJournalDateRange(
+        period,
+        new Date(`${localDayKey}${LOCAL_DAY_QUERY_ANCHOR_TIME}`),
+        customDateRange,
+      ),
+    [customDateRange, localDayKey, period],
+  )
+  return { period, customDateRange, dateRange }
+}
+
+/**
+ * Asks for the first rows again and keeps the message on screen until an answer is there.
+ * {@link CompletedTodosContent} gives it to {@link JournalFailure}.
+ * @returns Whether this view is being retried, and the action of the button.
+ * @example const { isRetrying, retryInitialPage } = useInitialRetry(pagination, journalRef)
+ */
+function useInitialRetry(
+  pagination: ReturnType<typeof useJournalPagination>,
+  journalRef: React.RefObject<HTMLElement | null>,
+) {
+  const {
+    query: { fetchStatus, refetch },
+    viewKey,
+  } = pagination
+  const [retryingView, setRetryingView] = useState<string | null>(null)
+  const retryInitialPage = async (button: HTMLButtonElement): Promise<void> => {
+    if (fetchStatus !== 'idle') return
+    setRetryingView(viewKey)
+    try {
+      const result = await refetch({ cancelRefetch: false })
+      // Keep the reader's place if they moved elsewhere while the request was pending.
+      if (result.isSuccess && isFocusFree(button)) {
+        journalRef.current?.focus({ preventScroll: true })
+      }
+    } finally {
+      setRetryingView((pending) => (pending === viewKey ? null : pending))
+    }
+  }
+
+  return { isRetrying: retryingView === viewKey, retryInitialPage }
+}
+
+/** Names only the filters that are set, because every other shape would be another query key.
+ * @example getJournalScope(null, true, 'milk', {}) // => { search: 'milk' }
+ */
+function getJournalScope(
+  categoryId: number | null,
+  includeSubcategories: boolean,
+  search: string,
+  dateRange: ReturnType<typeof resolveCompletedJournalDateRange>,
+) {
+  return {
+    ...(categoryId === null ? {} : { categoryId, includeSubcategories }),
+    ...(search === '' ? {} : { search }),
+    ...dateRange,
+  }
+}
+
+/** Joins the loaded pages, newest line first. A page from an older saved cache can lack its rows.
+ * @example getLoadedEntries(undefined) // => []
+ */
+function getLoadedEntries(
+  data: ReturnType<typeof useJournalPagination>['query']['data'],
+): DayDetailTask[] {
+  return (
+    data?.pages.flatMap((page) =>
+      !page || !Array.isArray(page.entries) ? [] : page.entries,
+    ) ?? []
+  )
+}
+
+function CompletedTodosContent({
+  categories,
+  hasActivityData = true,
+  countByDay,
+  isRetriedAbove = false,
+}: CompletedTodosProps) {
+  const journalRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const isClerkQueryReady = useClerkQueryReady()
+  const searchParams = useSearchParams()
+  const {
+    search,
+    invalidSearch,
+    taskFilter,
+    unsupportedFilter,
+    unavailableCategory,
+    canLoadJournal,
+    availableCategories,
+    categoryId,
+  } = readJournalLink(searchParams, categories)
+  const [draft, setDraft] = useState({ search, value: search })
+  // Keep the input in sync with links and Back/Forward while typing stays local.
+  if (draft.search !== search) {
+    setDraft({ search, value: search })
+  }
+  const { period, customDateRange, dateRange } = useJournalPeriod(searchParams)
+  const [directOnlyCategoryId, setDirectOnlyCategoryId] = useState<
+    number | null
+  >(null)
+  // Moving to a different category restores the default scope, including via Back/Forward.
+  if (directOnlyCategoryId !== null && directOnlyCategoryId !== categoryId) {
+    setDirectOnlyCategoryId(null)
+  }
+  const includeSubcategories = directOnlyCategoryId === null
+
+  useJournalLinkFocus(
+    journalRef,
+    hasActivityData,
+    search !== '' || taskFilter !== null,
+  )
+
+  useMarkedSearch(journalRef, canLoadJournal ? search : '')
+  const isFiltered = period !== 'all' || categoryId !== null || search !== ''
+
+  const pagination = useJournalPagination(
+    getJournalScope(categoryId, includeSubcategories, search, dateRange),
+    isClerkQueryReady && canLoadJournal,
+    journalRef,
+  )
+  const {
+    query: { data, fetchStatus, isLoading, isError },
+    viewKey,
+  } = pagination
+
+  const { isRetrying, retryInitialPage } = useInitialRetry(
+    pagination,
+    journalRef,
+  )
+
+  const allEntries = getLoadedEntries(data)
+  const entriesByDay = groupEntriesByDay(allEntries)
+
+  const applySearch = (value: string): void => {
+    const parsed = CompletedJournalSearchSchema.safeParse(value)
+    if (!parsed.success) return
+
+    updateJournalUrl({ search: parsed.data })
+    setDraft({ search, value: parsed.data })
+  }
+
+  const clearFilters = (): void => {
+    setDirectOnlyCategoryId(null)
+    updateJournalUrl({
+      search: '',
+      category: '',
+      filter: '',
+      period: '',
+      from: '',
+      to: '',
+    })
+    setDraft({ search, value: '' })
+    searchInputRef.current?.focus()
+  }
+
+  /** Keeps the category and drops what narrows it, so the number in the sidebar comes true. */
+  const showWholeCategory = (): void => {
+    setDirectOnlyCategoryId(null)
+    updateJournalUrl({ search: '', filter: '', period: '', from: '', to: '' })
+    setDraft({ search, value: '' })
+    journalRef.current?.focus({ preventScroll: true })
+  }
+
+  /** Looks for the same words without the category and the period. */
+  const searchEverywhere = (): void => {
+    updateJournalUrl({ category: '', period: '', from: '', to: '' })
+    searchInputRef.current?.focus()
+  }
+
+  const selectedCategory = availableCategories.find(
+    ({ id }) => id === categoryId,
+  )
+  const journalContent = match({
+    invalidSearch,
+    unsupportedFilter,
+    unavailableCategory,
+    waitingForConnection: fetchStatus === 'paused' && data === undefined,
+    hasEntries: allEntries.length > 0,
+    // A failed background refetch keeps the already-loaded history on screen;
+    // the error block is only for "nothing loaded at all".
+    isError: (isError && data === undefined) || isRetrying,
+    isLoading,
+  })
+    .with({ unsupportedFilter: true }, () => (
+      <JournalMessage role="status">
+        {taskFilter === 'pending'
+          ? 'Open lines are in CoreLive for Mac. The journal has finished ones.'
+          : 'This link asks for something the journal does not have.'}{' '}
+        Clear filters to see your finished lines.
+      </JournalMessage>
+    ))
+    .with({ invalidSearch: true }, () => (
+      <JournalMessage id={SEARCH_ERROR_ID} role="status">
+        Edit your search to use up to {COMPLETED_JOURNAL_SEARCH_MAX_LENGTH}{' '}
+        characters of plain text, or clear filters.
+      </JournalMessage>
+    ))
+    .with({ unavailableCategory: true }, () => (
+      <JournalMessage role="status">
+        This category is unavailable. Choose another category or clear filters.
+      </JournalMessage>
+    ))
+    .with({ isError: true }, () => (
+      <JournalFailure
+        fetchStatus={fetchStatus}
+        isRetriedAbove={isRetriedAbove}
+        onRetry={(button) => void retryInitialPage(button)}
+      />
+    ))
+    .with({ waitingForConnection: true }, () => (
+      <JournalMessage role="status">
+        The journal will load when you’re back online.
+      </JournalMessage>
+    ))
+    .with({ isLoading: true }, () => (
+      <div>
+        <p role="status" className="sr-only">
+          Loading finished lines…
+        </p>
+        <Skeleton className="h-96" />
+      </div>
+    ))
+    .with({ hasEntries: false }, () => (
+      <JournalEmpty
+        isFiltered={isFiltered}
+        search={search}
+        scope={describeScope(selectedCategory?.name, period, customDateRange)}
+        onSearchEverywhere={searchEverywhere}
+        onClear={clearFilters}
+      />
+    ))
+    .otherwise(() => (
+      <div key={viewKey} className="space-y-6">
+        {entriesByDay.map(([day, entries]) => (
+          <JournalDay
+            key={day}
+            day={day}
+            entries={entries}
+            // With a filter, the number of the whole day would not fit the rows.
+            count={isFiltered ? undefined : countByDay?.(day)}
+          />
+        ))}
+
+        <JournalEnd
+          pagination={pagination}
+          isLong={allEntries.length > COMPLETED_JOURNAL_PAGE_SIZE}
+          isFiltered={isFiltered}
+        />
+      </div>
+    ))
+
+  return (
+    <HomeSection
+      ref={journalRef}
+      id={JOURNAL_ELEMENT_ID}
+      tabIndex={-1}
+      className="scroll-mt-16 outline-none first:pt-8"
+      aria-labelledby="journal-heading"
+      aria-busy={fetchStatus === 'fetching'}
+    >
+      <HomeSectionHeader
+        title={
+          <JournalHeading
+            // An old answer says nothing about a link that cannot be read.
+            data={canLoadJournal ? data : undefined}
+            isFiltered={isFiltered}
+            narrowedCategoryName={
+              period !== 'all' || search !== ''
+                ? selectedCategory?.name
+                : undefined
+            }
+            onShowWholeCategory={showWholeCategory}
+          />
+        }
+        description="Every finished line, newest first. To change or undo one, open Details in CoreLive for Mac."
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <JournalSearch
+          ref={searchInputRef}
+          value={draft.value}
+          errorId={
+            invalidSearch && !unsupportedFilter ? SEARCH_ERROR_ID : undefined
+          }
+          isInvalid={invalidSearch}
+          onChange={(value) => setDraft({ search, value })}
+          onClear={() => applySearch('')}
+          onSubmit={applySearch}
+        />
+        <CompletedTodosFilters
+          categories={availableCategories}
+          period={period}
+          categoryId={categoryId}
+          includeSubcategories={includeSubcategories}
+          hasSearch={search !== '' || unsupportedFilter || unavailableCategory}
+          onIncludeSubcategoriesChange={(include) =>
+            setDirectOnlyCategoryId(include ? null : categoryId)
+          }
+          customDateRange={customDateRange}
+          onPeriodChange={(nextPeriod) =>
+            updateJournalUrl({
+              period: nextPeriod === 'all' ? '' : nextPeriod,
+              from: '',
+              to: '',
+            })
+          }
+          onCategoryChange={(nextCategoryId) =>
+            updateJournalUrl({ category: nextCategoryId?.toString() ?? '' })
+          }
+          onCustomDateRangeChange={(range) => {
+            if (!range.from || !range.to) return
+            updateJournalUrl({
+              period: 'custom',
+              from: format(range.from, 'yyyy-MM-dd'),
+              to: format(range.to, 'yyyy-MM-dd'),
+            })
+          }}
+          onClear={clearFilters}
+        />
+      </div>
+      {journalContent}
+    </HomeSection>
+  )
+}

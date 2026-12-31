@@ -6,6 +6,12 @@
  *
  * @module qa-fixture-states
  */
+import type {
+  AgentChange,
+  AgentConnection,
+  AgentList,
+} from '@corelive/desktop-contract/agents'
+import type { AppPlace } from '@corelive/desktop-contract/app-place'
 import type { SyncDetailRow } from '@corelive/desktop-contract/category-sync'
 import type {
   AccountStatus,
@@ -20,11 +26,25 @@ export interface EditorFixtureSpec {
     | 'session-expired'
     | 'attached'
     | 'year'
+    | 'outside-applications'
     | 'recovery'
   /** One-line description printed by `--help`. */
   description: string
   /** Text that must be visible before a screenshot counts as ready (DX3). */
   readyText: string
+}
+
+/** What main says while CoreLive runs from the DMG. */
+export const OUTSIDE_APPLICATIONS: AppPlace = {
+  needsMove: true,
+  isMoving: false,
+  message: 'CoreLive is not in your Applications folder yet.',
+}
+/** What main says in the Applications folder, where nobody has to act. */
+export const IN_APPLICATIONS: AppPlace = {
+  needsMove: false,
+  isMoving: false,
+  message: null,
 }
 
 /** Every editor fixture, in `--fixture all` order. The first is the default. */
@@ -45,19 +65,25 @@ export const EDITOR_FIXTURES: readonly EditorFixtureSpec[] = [
     name: 'session-expired',
     description:
       'Bound and attached, but the session expired unexpectedly; the footer asks to sign in to sync (DA2)',
-    readyText: 'Sign in to sync completions',
+    readyText: 'Your session ended. Sign in to sync.',
   },
   {
     name: 'attached',
     description:
       'Bound and syncing against the in-process fake, with several categories and drafts',
-    readyText: 'completion updates',
+    readyText: 'Synced with CoreLive Dashboard',
   },
   {
     name: 'year',
     description:
       '"Your year" without an account: 365 days of finished lines, most of them in the archive',
     readyText: 'In the last 365 days',
+  },
+  {
+    name: 'outside-applications',
+    description:
+      'CoreLive runs from the DMG and the first line is finished; the line below the note offers the move',
+    readyText: 'CoreLive is not in your Applications folder yet.',
   },
   {
     name: 'recovery',
@@ -91,6 +117,12 @@ interface SettingsStateSpec {
   signIn?: 'opened' | 'offline'
   /** `signOut` and `clearAgain` result of the stub. */
   signOut?: StubbedSignOut
+  /** What Settings ▸ AI agents finds; the page then opens this section instead of Account. */
+  agents?: AgentList
+  /** What an agent answers to a press; without it, the press works. */
+  agentAnswer?: 'pending' | AgentChange['failure']
+  /** Where the app runs, {@link IN_APPLICATIONS} by default. */
+  place?: AppPlace
 }
 
 const BOUND_EMAIL = 'writer@example.com'
@@ -105,18 +137,57 @@ const OPEN_SYNC_DETAILS = '^(Sync details|\\d+ changes? needs? a look)$'
 const ROW_BASE: Pick<SyncDetailRow, 'dashboardValue' | 'macValue' | 'actions'> =
   { dashboardValue: null, macValue: null, actions: [] }
 
+/** Builds the list of {@link SettingsStateSpec.agents} from the state of each agent. */
+const agentsWith = (
+  states: Record<
+    'claude' | 'codex' | 'gemini' | 'antigravity' | 'devin',
+    AgentConnection
+  >,
+  place: AgentList['place'] = 'ready',
+): AgentList => ({
+  place,
+  isShellSilent: false,
+  helper: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+  agents: [
+    { id: 'claude', name: 'Claude Code', alsoReads: null, hint: null },
+    { id: 'codex', name: 'Codex', alsoReads: null, hint: null },
+    {
+      id: 'gemini',
+      name: 'Gemini CLI',
+      alsoReads: null,
+      hint: 'Gemini CLI uses CoreLive in folders that you trust.',
+    },
+    { id: 'antigravity', name: 'Antigravity CLI', alsoReads: null, hint: null },
+    { id: 'devin', name: 'Devin CLI', alsoReads: 'claude', hint: null },
+  ].map((agent) => ({
+    ...agent,
+    connection: states[agent.id as keyof typeof states],
+  })),
+})
+const ON: AgentConnection = { state: 'on' }
+const OFF: AgentConnection = { state: 'off' }
+const MISSING: AgentConnection = { state: 'missing' }
+
 /** Every Settings state, in `--screenshots` order. The first is the default. */
 export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'application',
     description: 'Default Settings view with the Dock icon switch first',
-    readyText: 'Hide App Icon',
+    readyText: 'Hide app icon',
     account: {},
+  },
+  {
+    name: 'outside-applications',
+    description:
+      'CoreLive runs from the DMG; the move stands in place of the settings that need the Applications folder',
+    readyText: 'CoreLive is not in your Applications folder yet.',
+    account: {},
+    place: OUTSIDE_APPLICATIONS,
   },
   {
     name: 'account-never-attached',
     description: 'Account A: never attached; Sign in is the one action',
-    readyText: 'Sign in to also see it on the Dashboard',
+    readyText: 'CoreLive works without an account',
     account: {},
   },
   {
@@ -155,7 +226,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'connect-uploading',
     description: 'First upload progress after Connect this Mac',
-    readyText: 'to your Dashboard',
+    readyText: 'to CoreLive Dashboard',
     account: { ...ATTACHED, firstUpload: { state: 'uploading', count: 3 } },
   },
   {
@@ -176,7 +247,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'signout-residual',
     description: 'Signed out, but some sign-in data could not be cleared',
-    readyText: "Some sign-in data couldn't be cleared",
+    readyText: 'Some sign-in data could not be cleared',
     account: ATTACHED,
     drive: ['^Sign out$', '^Sign out$'],
     signOut: {
@@ -197,7 +268,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'signin-unreachable',
     description: 'The sign-in page could not be reached',
-    readyText: "Couldn't reach the sign-in page",
+    readyText: 'Could not reach the sign-in page',
     account: { signIn: 'unreachable' },
   },
   {
@@ -210,7 +281,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'sync-details-rows',
     description: 'Sync details with one row of every type',
-    readyText: 'Waiting for the Dashboard to confirm a change',
+    readyText: 'Waiting for CoreLive Dashboard to confirm a change',
     account: { ...ATTACHED, needsALookCount: 8 },
     rows: [
       {
@@ -285,8 +356,9 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   },
   {
     name: 'category-refusal',
-    description: 'A category change the Dashboard refused, kept on this Mac',
-    readyText: "Couldn't apply a change. It was kept on this Mac.",
+    description:
+      'A category change CoreLive Dashboard refused, kept on this Mac',
+    readyText: 'Could not apply a change. It was kept on this Mac.',
     account: { ...ATTACHED, needsALookCount: 1 },
     rows: [
       {
@@ -300,6 +372,87 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
       },
     ],
     drive: [OPEN_SYNC_DETAILS],
+  },
+  {
+    name: 'agents',
+    description: 'AI agents with every state that an agent can be in',
+    readyText: 'Another agent',
+    account: {},
+    agents: agentsWith({
+      claude: ON,
+      codex: {
+        state: 'other',
+        app: '~/Downloads/CoreLive.app',
+      },
+      gemini: { state: 'unreadable', file: '~/.gemini/settings.json' },
+      antigravity: MISSING,
+      devin: OFF,
+    }),
+  },
+  {
+    name: 'agents-connected',
+    description: 'AI agents right after the press on Connect',
+    readyText: 'Start a new session in Gemini CLI and ask:',
+    account: {},
+    agents: agentsWith({
+      claude: MISSING,
+      codex: MISSING,
+      gemini: OFF,
+      antigravity: MISSING,
+      devin: MISSING,
+    }),
+    drive: ['^Connect$'],
+  },
+  {
+    name: 'agents-working',
+    description: 'AI agents while a command runs (never ends in this fixture)',
+    readyText: 'Connecting…',
+    account: {},
+    agents: agentsWith({
+      claude: OFF,
+      codex: OFF,
+      gemini: MISSING,
+      antigravity: MISSING,
+      devin: MISSING,
+    }),
+    drive: ['^Connect$'],
+    agentAnswer: 'pending',
+  },
+  {
+    name: 'agents-failed',
+    description: 'AI agents after an agent refused the change',
+    readyText: 'did not make the change',
+    account: {},
+    agents: agentsWith({
+      claude: OFF,
+      codex: OFF,
+      gemini: MISSING,
+      antigravity: MISSING,
+      devin: MISSING,
+    }),
+    drive: ['^Connect$'],
+    agentAnswer: {
+      reason: 'refused',
+      command:
+        'claude mcp add --scope user --transport stdio corelive -- /Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+    },
+  },
+  {
+    name: 'agents-outside-applications',
+    description: 'AI agents while CoreLive runs from the Downloads folder',
+    readyText: 'CoreLive is not in your Applications folder yet',
+    account: {},
+    agents: agentsWith(
+      {
+        claude: { state: 'other', app: '/Applications/CoreLive.app' },
+        codex: OFF,
+        gemini: MISSING,
+        antigravity: OFF,
+        devin: OFF,
+      },
+      'outside-applications',
+    ),
+    place: OUTSIDE_APPLICATIONS,
   },
 ]
 

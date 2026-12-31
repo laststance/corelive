@@ -50,6 +50,20 @@
       "when": 1795086215484,
       "tag": "0006_dashboard_appearance",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798721997555,
+      "tag": "0007_deleted_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798736846429,
+      "tag": "0008_skill_tree_finished_lines",
+      "breakpoints": true
     }
   ]
 }

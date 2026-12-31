@@ -11,6 +11,8 @@
 // Shared Types
 // ============================================================================
 
+import type { AgentChange, AgentList } from './agents'
+import type { AppPlace } from './app-place'
 import type { OfflineAuthRequest, OfflineAuthResult } from './offline-auth'
 import type {
   OfflineFlushRequest,
@@ -354,6 +356,16 @@ export interface IPCChannels extends OfflineIPCChannels {
     request: void
     response: void
   }
+  /** Where the running app is; see `electron/applicationsFolder.ts`. */
+  'app-place': {
+    request: void
+    response: AppPlace
+  }
+  /** Moves the app to the Applications folder and starts it there. */
+  'app-move': {
+    request: void
+    response: void
+  }
 
   // ──────────────────────────────────────────────────────────────────────────
   // Auto Updater
@@ -393,7 +405,7 @@ export interface IPCChannels extends OfflineIPCChannels {
     response: { openAtLogin: boolean }
   }
   /**
-   * Reset the Settings popover window to its default size (360×380) and
+   * Reset the Settings popover window to its default size (640×560) and
    * re-anchor it to the tray icon. Called from the "Restore default size"
    * button in ElectronSettingsPage. Takes no arguments; returns true on success.
    */
@@ -402,6 +414,10 @@ export interface IPCChannels extends OfflineIPCChannels {
     response: boolean
   }
   /** Whether Chrome may start CoreLive's helper for the CoreLive extension. */
+  /** Keeps the open section of Settings in memory; null only asks for it. */
+  'settings:lastSection': { request: string | null; response: string | null }
+  /** Opens the documentation in the default browser. */
+  'settings:openDocumentation': { request: void; response: void }
   'settings:getChromeExtension': {
     request: void
     response: boolean
@@ -413,6 +429,26 @@ export interface IPCChannels extends OfflineIPCChannels {
   /** Shows the extension's files in Finder, for "Load unpacked" in Chrome. */
   'settings:showChromeExtensionFolder': {
     request: void
+    response: boolean
+  }
+  /** The AI agents on this Mac and whether they start the helper of this app. */
+  'agents:list': {
+    request: void
+    response: AgentList
+  }
+  /** Connects (true) or disconnects (false) one agent through its own command. */
+  'agents:change': {
+    request: [string, boolean]
+    response: AgentChange
+  }
+  /** Opens the page where an agent can be installed. The window sends no address. */
+  'agents:openInstallPage': {
+    request: string
+    response: boolean
+  }
+  /** Copies a command or a question, because the bundled windows get no clipboard permission. */
+  'agents:copy': {
+    request: string
     response: boolean
   }
 }
@@ -430,6 +466,7 @@ export interface IPCEventChannels {
   'offline-editor-open-year': boolean
   'settings-window-changed': void
   'settings-window-hidden': void
+  'app-place-changed': AppPlace
   'offline-auth-request': OfflineAuthRequest
   // Sent by {@link OAuthManager}; received in preload-shared/auth-oauth-bridge.ts.
   'oauth-error': { error: string }

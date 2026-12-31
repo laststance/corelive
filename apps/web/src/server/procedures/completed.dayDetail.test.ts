@@ -253,4 +253,55 @@ describeIfDb('completed.getDayDetail local-day bucketing (L3)', () => {
         .size,
     ).toBe(3)
   })
+
+  // Value: protects=the review of a year that has ended, and the earlier years on the Dashboard; fails_when=a line outside the asked year counts, one at its edge is lost, or the account does not say where it begins; no_claim=what the browser draws.
+  test('an earlier window ends on the asked local day and says where the account begins', async () => {
+    // Arrange: Tokyo midnights around the year 2025.
+    const clerkId = freshClerkId()
+    for (const [title, instant] of [
+      ['last minute of 2024', '2024-12-31T14:59:00.000Z'],
+      ['first minute of 2025', '2024-12-31T15:00:00.000Z'],
+      ['last minute of 2025', '2025-12-31T14:59:00.000Z'],
+      ['first minute of 2026', '2025-12-31T15:00:00.000Z'],
+    ] as const)
+      await seedCompletionAt(clerkId, title, new Date(instant))
+    const startedAt = Date.now()
+
+    // Act
+    const year = await call(
+      getHeatmap,
+      { days: 365, timezone: 'Asia/Tokyo', through: '2025-12-31' },
+      authContext(clerkId),
+    )
+
+    // Assert
+    expect(year.throughDate).toBe('2025-12-31')
+    expect(year.total).toBe(2)
+    expect(year.data.map(({ date }) => date).sort()).toEqual([
+      '2025-01-01',
+      '2025-12-31',
+    ])
+    expect(year.firstDay).toBe('2024-12-31')
+    // The lines were stored now, whatever time they have themselves.
+    expect(
+      Math.abs(Date.parse(year.lastReceivedAt ?? '') - startedAt),
+    ).toBeLessThan(60_000)
+  })
+
+  test('a window that would end in the future ends today, and an empty account has no edges', async () => {
+    // Arrange
+    const clerkId = freshClerkId()
+
+    // Act
+    const view = await call(
+      getHeatmap,
+      { days: 7, timezone: 'UTC', through: '9999-12-31' },
+      authContext(clerkId),
+    )
+
+    // Assert
+    expect(view.throughDate).toBe(new Date().toISOString().slice(0, 10))
+    expect(view.firstDay).toBeNull()
+    expect(view.lastReceivedAt).toBeNull()
+  })
 })

@@ -19,6 +19,10 @@
  * @example
  *   pnpm test -- proxy
  */
+import { readdirSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+
+import { unstable_doesMiddlewareMatch } from 'next/experimental/testing/server'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 /**
@@ -105,5 +109,54 @@ describe('proxy route protection', () => {
     // matcher is live and protecting the rest of the app.
     expect(result?.status).toBe(307)
     expect(result?.headers.get('location')).toContain('/login')
+  })
+})
+
+/** Every address under a folder of `src/app`, from the folders that hold a page. */
+function listPagePaths(group: string): string[] {
+  const root = join(process.cwd(), 'src/app', group)
+  return readdirSync(root, { recursive: true, encoding: 'utf-8' })
+    .filter((file) => basename(file) === 'page.tsx')
+    .map((file) =>
+      dirname(file)
+        .split('/')
+        // Groups are not part of an address, and a catch-all also answers without its part.
+        .filter((part) => !/^[([.]/.test(part))
+        .join('/'),
+    )
+    .map((path) => `/${path}`)
+}
+
+describe('where the sign-in check runs', () => {
+  test('every page with an account, and the API, passes through it', async () => {
+    // Arrange
+    const { config } = await import('./proxy')
+    const paths = [...listPagePaths('(account)'), '/api/orpc/account/whoami']
+    expect(paths).toContain('/home')
+    expect(paths).toContain('/oauth/callback')
+
+    // Act
+    const unchecked = paths.filter(
+      (path) => !unstable_doesMiddlewareMatch({ config, url: path }),
+    )
+
+    // Assert
+    expect(unchecked).toEqual([])
+  })
+
+  test('whoever reads a public page meets no sign-in service', async () => {
+    // Arrange
+    const { config } = await import('./proxy')
+    const paths = [...listPagePaths('(site)'), '/download/mac', '/sitemap.xml']
+    expect(paths).toContain('/')
+    expect(paths).toContain('/download')
+
+    // Act
+    const checked = paths.filter((path) =>
+      unstable_doesMiddlewareMatch({ config, url: path }),
+    )
+
+    // Assert
+    expect(checked).toEqual([])
   })
 })

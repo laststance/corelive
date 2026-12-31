@@ -13,11 +13,14 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
+import {
+  THEME_OWNER_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+} from '@/lib/constants/theme'
 import { createClient } from '@/lib/orpc/create-client'
 import { normalizeThemePreference } from '@/lib/themes/registry'
 
 const appearance = createClient().dashboardAppearance
-const browserOwnerKey = 'corelive-dashboard-theme-owner'
 const AccountThemeWriter = createContext<((value: string) => void) | undefined>(
   undefined,
 )
@@ -29,17 +32,30 @@ export function useDashboardThemeWriter() {
   return useContext(AccountThemeWriter)
 }
 
+/** What happened to the last theme that a person chose here. */
+export type ThemeSaveStatus =
+  'idle' | 'pending' | 'paused' | 'success' | 'error'
+
+const AccountThemeStatus = createContext<ThemeSaveStatus>('idle')
+
+/** Tells the Theme section of Settings whether the account has the choice.
+ * @example const status = useDashboardThemeStatus() // => 'success'
+ */
+export function useDashboardThemeStatus(): ThemeSaveStatus {
+  return useContext(AccountThemeStatus)
+}
+
 /** Imports a browser's previous preference when this account has no saved theme.
  * A previous account's color selection must not initialize the next person's account.
  * @example const firstTheme=legacyBrowserTheme(userId)
  */
 function legacyBrowserTheme(userId: string): DashboardTheme {
   try {
-    const prior = window.localStorage.getItem(browserOwnerKey)
+    const prior = window.localStorage.getItem(THEME_OWNER_STORAGE_KEY)
     return prior && prior !== userId
       ? 'system'
       : normalizeThemePreference(
-          window.localStorage.getItem('corelive-theme') ?? 'system',
+          window.localStorage.getItem(THEME_STORAGE_KEY) ?? 'system',
         )
   } catch {
     return 'system'
@@ -88,7 +104,9 @@ function BoundAppearance({
     onSuccess: (result) => queryClient.setQueryData(key, result),
     onError: () => {
       toast.error(
-        'Could not save the dashboard appearance. Choose the theme again to retry.',
+        saved.data
+          ? 'The theme could not be saved, so your old one is back. Choose it again.'
+          : 'The theme could not be saved. It stays only until you leave this page.',
       )
     },
     onSettled: async () => {
@@ -103,7 +121,7 @@ function BoundAppearance({
     if (!visibleTheme) return
     // Storage can be disabled in a browser; the authenticated account still owns the preference.
     try {
-      window.localStorage.setItem(browserOwnerKey, userId)
+      window.localStorage.setItem(THEME_OWNER_STORAGE_KEY, userId)
     } catch {
       /* Browser storage is optional. */
     }
@@ -119,7 +137,12 @@ function BoundAppearance({
         choice.mutate(selected)
       }}
     >
-      {children}
+      <AccountThemeStatus.Provider
+        // A paused save waits for the connection, for as long as that takes.
+        value={choice.isPaused ? 'paused' : choice.status}
+      >
+        {children}
+      </AccountThemeStatus.Provider>
     </AccountThemeWriter.Provider>
   )
 }

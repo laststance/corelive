@@ -1,0 +1,66 @@
+import '@corelive/live-editor/styles/settings.css'
+
+import type { Metadata } from 'next'
+import type * as React from 'react'
+
+/**
+ * Settings Page
+ *
+ * Theme, account and keys of the website, inside the shared sidebar shell.
+ * CoreLive for Mac has its own Settings window; the last section says so.
+ *
+ * @module app/(account)/(main)/settings/page
+ */
+import { PageHeader } from '@/app/(account)/(main)/_components/PageHeader'
+import { HelpTopic } from '@/app/(account)/(main)/_components/PageHelp'
+import { PAGE_WIDTH_CLASS } from '@/app/(account)/(main)/_components/pageWidth'
+import { AccountSettings } from '@/components/settings/AccountSettings'
+import { AppearanceSettings } from '@/components/settings/AppearanceSettings'
+import { KeyboardSettings } from '@/components/settings/KeyboardSettings'
+import { MacSettings } from '@/components/settings/MacSettings'
+import { Kbd } from '@/components/ui/kbd'
+
+export const metadata: Metadata = {
+  title: 'Settings',
+  description: 'Theme, account and keys of CoreLive Dashboard.',
+}
+
+/**
+ * Settings page component.
+ *
+ * @returns The four sections of the page
+ */
+const SettingsPage = function SettingsPage(): React.ReactNode {
+  return (
+    <>
+      <PageHeader
+        title="Settings"
+        help={
+          <>
+            <HelpTopic question="Where are the settings of LiveEditor?">
+              On your Mac. Open CoreLive and press <Kbd>⌘</Kbd> <Kbd>,</Kbd>.
+              This page changes only the website.
+            </HelpTopic>
+            <HelpTopic question="Why does my palette not follow light and dark?">
+              Only the Default palette does. Choose Default, then System.
+            </HelpTopic>
+            <HelpTopic question="How do I change my password or my address?">
+              Press Manage account.
+            </HelpTopic>
+            <HelpTopic question="Can I take my finished lines with me?">
+              Yes. Download as text gives you one file with all of them.
+            </HelpTopic>
+          </>
+        }
+      />
+      <div className={PAGE_WIDTH_CLASS}>
+        <AppearanceSettings />
+        <AccountSettings />
+        <KeyboardSettings />
+        <MacSettings />
+      </div>
+    </>
+  )
+}
+
+export default SettingsPage

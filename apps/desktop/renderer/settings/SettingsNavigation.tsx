@@ -1,32 +1,47 @@
+import { Button } from '@corelive/live-editor/ui/button'
 import {
   AppWindow,
   BellRing,
+  Bot,
   ChevronsUpDown,
   CircleUserRound,
   Download,
   Folder,
+  ListChecks,
+  ListPlus,
   NotebookPen,
   Palette,
-  Settings2,
 } from 'lucide-react'
 import {
   createContext,
   useContext,
   useSyncExternalStore,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react'
 
 const sections = [
   { name: 'Application', icon: AppWindow },
   { name: 'LiveEditor', icon: NotebookPen },
+  { name: 'Finished lines', icon: ListChecks },
+  { name: 'Daily lines', icon: ListPlus },
   { name: 'Appearance', icon: Palette },
-  { name: 'Shortcuts & Sound', icon: BellRing },
+  { name: 'Shortcuts & sound', icon: BellRing },
   { name: 'Categories', icon: Folder },
+  { name: 'AI agents', icon: Bot },
   { name: 'Updates', icon: Download },
   { name: 'Account', icon: CircleUserRound },
 ] as const
 
 type Section = (typeof sections)[number]
+
+/** Finds a section by its name, for the one that main remembers.
+ * @example findSection('Account') // => 'Account'
+ */
+export const findSection = (
+  name: string | null,
+): SettingsSectionName | undefined =>
+  sections.find((section) => section.name === name)?.name
 export type SettingsSectionName = Section['name']
 const CurrentSection = createContext<SettingsSectionName | 'standalone' | null>(
   'standalone',
@@ -66,63 +81,126 @@ export function useSettingsSectionVisible(name: SettingsSectionName): boolean {
 }
 
 /**
- * Keeps the current section visible in the bundled Settings window and retains its children's state.
- * A null section means Sync details covers those controls.
+ * Shows where you are in the bundled Settings window and leads to the other sections.
+ *
+ * From 520px on, all sections stand at the left. A narrower window has a menu at the top instead.
+ * Both change the same section, so nothing is lost when the window changes its size. Children stay
+ * mounted. A null section means that {@link cover} stands in the place of those controls.
  *
  * @example
  * <SettingsNavigation section={section} onSelect={setSection}>{controls}</SettingsNavigation>
  */
 export function SettingsNavigation({
   children,
+  cover,
   section,
   onSelect,
+  unsaved = null,
 }: {
   children: ReactNode
+  /** Sync details, which stands in the place of the controls while no section is selected. */
+  cover?: ReactNode
   section: SettingsSectionName | null
   onSelect: (section: SettingsSectionName) => void
+  /** A section whose changes still wait for Save. */
+  unsaved?: SettingsSectionName | null
 }) {
-  const selected = sections.find(({ name }) => name === section) ?? sections[0]
+  // Sync details belongs to Account and leads back there.
+  const current = section ?? 'Account'
+  const selected = sections.find(({ name }) => name === current) ?? sections[0]
   const Icon = selected.icon
+  const select = (name: SettingsSectionName): void => {
+    onSelect(name)
+    window.scrollTo(0, 0)
+  }
+  /** The sections are one stop of the Tab key; the arrow keys go through them.
+   * @example <nav onKeyDown={moveWithArrows} />
+   */
+  const moveWithArrows = (event: KeyboardEvent<HTMLElement>): void => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    // The menu of a narrow window has its own arrow keys.
+    if (step === undefined || !(event.target instanceof HTMLButtonElement))
+      return
+    event.preventDefault()
+    const next = sections[sections.indexOf(selected) + step]
+    const button =
+      step === 1
+        ? event.target.nextElementSibling
+        : event.target.previousElementSibling
+    if (!next || !(button instanceof HTMLButtonElement)) return
+    select(next.name)
+    button.focus()
+  }
   return (
     <CurrentSection value={section}>
-      <div hidden={section === null}>
+      <div className="min-[520px]:grid min-[520px]:grid-cols-[192px_minmax(0,1fr)]">
         <nav
           aria-label="Settings sections"
-          className="sticky top-0 z-10 -mx-4 mb-4 flex items-center gap-2 border-b bg-background px-4 py-2 text-sm font-medium"
+          data-covered={section === null || undefined}
+          onKeyDown={moveWithArrows}
+          // A narrow window has only the menu here, and Sync details its own way back.
+          className="data-covered:max-[519px]:hidden sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background px-4 py-2 text-sm font-medium min-[520px]:h-dvh min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2"
         >
-          <Settings2 aria-hidden="true" className="size-4 shrink-0" />
-          <span>Settings</span>
-          <span aria-hidden="true" className="text-muted-foreground">
-            /
-          </span>
-          <label className="relative inline-flex min-w-0 items-center rounded-lg bg-muted">
+          <h1 className="font-semibold min-[520px]:px-2.5 min-[520px]:py-2">
+            Settings
+          </h1>
+          {sections.map(({ name, icon: SectionIcon }) => (
+            <Button
+              key={name}
+              variant="ghost"
+              aria-current={name === current ? 'page' : undefined}
+              tabIndex={name === current ? 0 : -1}
+              className="justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
+              onClick={() => select(name)}
+            >
+              <SectionIcon
+                aria-hidden="true"
+                className="text-muted-foreground"
+              />
+              {name}
+              {name === unsaved && (
+                <span className="ml-auto text-xs font-normal text-muted-foreground">
+                  Not saved
+                </span>
+              )}
+            </Button>
+          ))}
+          <label
+            hidden={section === null}
+            className="relative inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden"
+          >
             <Icon
               aria-hidden="true"
-              className="pointer-events-none absolute left-2 size-4"
+              className="pointer-events-none absolute left-2.5 size-4"
             />
             <select
               aria-label="Current settings section"
-              className="min-h-11 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pl-8 pr-7 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+              className="pointer-coarse:min-h-11 min-h-9 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pl-9 pr-8 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
               value={selected.name}
               onChange={(event) => {
-                const section = sections[event.currentTarget.selectedIndex]
-                if (section) {
-                  onSelect(section.name)
-                  window.scrollTo(0, 0)
-                }
+                const next = sections[event.currentTarget.selectedIndex]
+                if (next) select(next.name)
               }}
             >
               {sections.map(({ name }) => (
-                <option key={name}>{name}</option>
+                <option key={name} value={name}>
+                  {name === unsaved ? `${name} (not saved)` : name}
+                </option>
               ))}
             </select>
             <ChevronsUpDown
               aria-hidden="true"
-              className="pointer-events-none absolute right-2 size-3.5"
+              className="pointer-events-none absolute right-2.5 size-3.5"
             />
           </label>
         </nav>
-        {children}
+        {cover && <div className="min-w-0">{cover}</div>}
+        <div
+          hidden={section === null}
+          className="mx-auto w-full max-w-2xl px-4 pb-10 pt-5 min-[520px]:px-6"
+        >
+          {children}
+        </div>
       </div>
     </CurrentSection>
   )

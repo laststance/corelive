@@ -15,7 +15,7 @@
  * completions a day, the two warmest levels never appeared in a whole year.
  */
 
-/** Discrete heatmap level, coolest (0, rest) to warmest (4, cathedral lit). */
+/** Discrete heatmap level, coolest (0, rest) to warmest (4, very full day). */
 export type Intensity = 0 | 1 | 2 | 3 | 4
 
 /** Min completions for the L2 "good day" band; below it (1) is L1 "started". */
@@ -24,7 +24,7 @@ export const HEATMAP_GOOD_DAY_MIN = 2
 /** Min completions for the L3 "full day" band (2–3 stays L2 "good day"). */
 export const HEATMAP_FULL_DAY_MIN = 4
 
-/** Min completions for the L4 "cathedral lit" band (4–6 stays L3 "full day"). */
+/** Min completions for the L4 "very full day" band (4–6 stays L3 "full day"). */
 export const HEATMAP_CATHEDRAL_MIN = 7
 
 /**
@@ -41,16 +41,15 @@ export const HEATMAP_LEVEL_TOKENS = [
 ] as const
 
 /**
- * Maps a day's completion count to its heatmap intensity level. Thresholds match
- * @uiw/react-heat-map's `panelColors` bucketing in ContributionGraph, so a
- * heatmap cell and the DayDetailDialog band always show the same level.
+ * Maps a day's completion count to its heatmap intensity level. The heatmap cells and the
+ * DayDetailDialog band both call it, so they always show the same level.
  * @param dayCount - Completed tasks on the day (raw count, repetition included)
  * @returns
  * - 0 when no completions (rest day)
  * - 1 for 1 (started)
  * - 2 for 2–3 (good day)
  * - 3 for 4–6 (full day)
- * - 4 for 7+ (cathedral lit)
+ * - 4 for 7+ (very full day)
  * @example
  * getHeatmapIntensityFromCount(0)  // => 0
  * getHeatmapIntensityFromCount(3)  // => 2

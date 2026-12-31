@@ -7,7 +7,7 @@ import { orpc } from '@/lib/orpc/client-query'
 
 import { useCycleEffect } from './use-cycle-effect'
 
-const STORAGE_KEY = 'corelive-selected-category'
+export const SELECTED_CATEGORY_STORAGE_KEY = 'corelive-selected-category'
 
 /**
  * Set of listeners that are notified when the selected category changes.
@@ -30,7 +30,7 @@ const emitChange = (): void => {
  */
 const getSnapshot = (): number | null => {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
+    const stored = localStorage.getItem(SELECTED_CATEGORY_STORAGE_KEY)
     if (stored === null) return null
     const parsed = Number(stored)
     return Number.isInteger(parsed) && parsed > 0 ? parsed : null
@@ -54,7 +54,7 @@ const subscribe = (callback: () => void): (() => void) => {
 
   // Also listen for cross-tab changes via StorageEvent
   const handleStorage = (event: StorageEvent): void => {
-    if (event.key === STORAGE_KEY) {
+    if (event.key === SELECTED_CATEGORY_STORAGE_KEY) {
       callback()
     }
   }
@@ -95,9 +95,9 @@ export function useSelectedCategory(): [
   const setSelectedCategoryId = useCallback((id: number | null) => {
     try {
       if (id === null) {
-        localStorage.removeItem(STORAGE_KEY)
+        localStorage.removeItem(SELECTED_CATEGORY_STORAGE_KEY)
       } else {
-        localStorage.setItem(STORAGE_KEY, String(id))
+        localStorage.setItem(SELECTED_CATEGORY_STORAGE_KEY, String(id))
       }
     } catch {
       // localStorage unavailable (e.g. private browsing quota exceeded)

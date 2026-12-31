@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./journal-search": "./src/journal-search.ts",
+    "./app-place": "./src/app-place.ts",
     "./ipc": "./src/ipc.ts",
+    "./agents": "./src/agents.ts",
     "./electron-api": "./src/electron-api.ts",
     "./client": "./src/client.ts",
     "./completion-history": "./src/completion-history.ts",

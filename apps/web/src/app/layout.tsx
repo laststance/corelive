@@ -1,10 +1,9 @@
-import { ClerkProvider } from '@clerk/nextjs'
 import type { Metadata } from 'next'
 import type * as React from 'react'
 
 import '@/globals.css'
 
-import { ApplicationProviders } from '@/providers/ApplicationProviders'
+import { RootProviders } from '@/providers/RootProviders'
 
 export const metadata: Metadata = {
   // Shared links and canonical addresses need a full address; corelive.app redirects here.
@@ -14,7 +13,7 @@ export const metadata: Metadata = {
     default: 'CoreLive Dashboard',
   },
   description:
-    'Revisit your completed tasks and see how your activity adds up over the year.',
+    'See what you finished today, and every finished line of the year.',
 }
 
 interface RootLayoutProps {
@@ -23,15 +22,13 @@ interface RootLayoutProps {
 
 const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
   return (
-    <ClerkProvider>
-      <html lang="en" suppressHydrationWarning>
-        {/* No font-family class: the stock shadcn/Tailwind system stacks apply
-            (`--font-sans` / `--font-mono` defaults); no web font is loaded. */}
-        <body className="mx-auto min-h-screen antialiased">
-          <ApplicationProviders>{children}</ApplicationProviders>
-        </body>
-      </html>
-    </ClerkProvider>
+    <html lang="en" suppressHydrationWarning>
+      {/* No font-family class: the stock shadcn/Tailwind system stacks apply
+          (`--font-sans` / `--font-mono` defaults); no web font is loaded. */}
+      <body className="mx-auto min-h-screen antialiased">
+        <RootProviders>{children}</RootProviders>
+      </body>
+    </html>
   )
 }
 

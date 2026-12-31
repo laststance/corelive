@@ -2,22 +2,33 @@ import { ORPCError, os } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { z } from 'zod'
 
-import { DashboardContent } from '@/app/(main)/home/_components/DashboardContent'
-import { AppSidebar } from '@/components/AppSidebar'
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { DashboardContent } from '@/app/(account)/(main)/home/_components/DashboardContent'
+import MainLayout from '@/app/(account)/(main)/layout'
+import SettingsPage from '@/app/(account)/(main)/settings/page'
+import { SkillTreeView } from '@/app/(account)/(main)/skill-tree/SkillTreeView'
 import {
   CATEGORY_DELETE_NOT_FOUND_REASON,
   type CategoryWithCount,
 } from '@/server/schemas/category'
 
+import { createAccount, type FixtureCategory } from './accountFixture'
 import { createActivityFixture } from './activityFixture'
+import { createAppearanceFixture } from './appearanceFixture'
 import { installFixtureHistoryNotifications } from './navigation'
+import { createSkillTreeFixture } from './skillTreeFixture'
 
 /** Synthetic user id shared by every seeded category; never a real account. */
 const SYNTHETIC_USER_ID = 1
 
 /** oRPC endpoint prefix the browser client posts to (`create-client.ts`). */
 const ORPC_PREFIX = '/api/orpc'
+/** How long `?network=slow` holds every answer. */
+const SLOW_ANSWER_MS = 8000
+/** The categories of the small default account. */
+const DEFAULT_CATEGORIES: FixtureCategory[] = [
+  { id: 1, name: 'General', color: 'blue' },
+  { id: 2, name: 'Reading', color: 'green' },
+]
 const installedHomeWindows = new WeakSet<Window>()
 
 /**
@@ -29,25 +40,23 @@ const installedHomeWindows = new WeakSet<Window>()
 type DeleteMode = 'ok' | 'pending' | 'destination-gone' | 'source-gone'
 
 /**
- * Builds one seeded category row with the list endpoint's shape.
- * @param id - Row id; 1 is the default `General` category.
- * @param name - Display name.
- * @param isDefault - Whether the row is the undeletable default.
+ * Builds one seeded category row with the list endpoint's shape. The first one cannot be deleted.
  * @returns A category row as `category.list` returns it.
- * @example seedCategory(2, 'Reading', false) // => { id: 2, name: 'Reading', … }
+ * @example seedCategory({ id: 2, name: 'Reading', color: 'green' }) // => { id: 2, name: 'Reading', … }
  */
-function seedCategory(
-  id: number,
-  name: string,
-  isDefault: boolean,
-): CategoryWithCount {
+function seedCategory({
+  id,
+  name,
+  color,
+  parentId,
+}: FixtureCategory): CategoryWithCount {
   const createdAt = new Date('2026-11-01T09:00:00.000Z')
   return {
     id,
     name,
-    color: isDefault ? 'blue' : 'green',
-    isDefault,
-    parentId: null,
+    color,
+    isDefault: id === 1,
+    parentId: parentId ?? null,
     userId: SYNTHETIC_USER_ID,
     createdAt,
     updatedAt: createdAt,
@@ -74,6 +83,16 @@ function toDeleteMode(value: string | null): DeleteMode {
 }
 
 /**
+ * Picks the page that the shared layout shows for `?view=`.
+ * @example renderPage('skill-tree') // => <SkillTreeView />
+ */
+function renderPage(view: string | null): React.ReactNode {
+  if (view === 'skill-tree') return <SkillTreeView />
+  if (view === 'appearance') return <SettingsPage />
+  return <DashboardContent />
+}
+
+/**
  * Routes the browser's `/api/orpc` calls to an in-page fake router and renders the Dashboard
  * with its sidebar, activity and journal, so the `?view=home` QA page needs no sign-in or database.
  * Called by `main.tsx` before the first render.
@@ -92,13 +111,20 @@ export function installHomeFixture(parameters: URLSearchParams): {
     throw new Error('The Home QA fixture is already installed in this window')
   }
   const deleteMode = toDeleteMode(parameters.get('delete'))
-  const general = seedCategory(1, 'General', true)
-  const reading = seedCategory(2, 'Reading', false)
-  const categories = new Map([
-    [general.id, general],
-    [reading.id, reading],
-  ])
-  const activity = createActivityFixture(categories, parameters)
+  const network = parameters.get('network')
+  const view = parameters.get('view')
+  const account = createAccount(parameters.get('activity'))
+  const categories = new Map(
+    (account?.categories ?? DEFAULT_CATEGORIES).map((category) => [
+      category.id,
+      seedCategory(category),
+    ]),
+  )
+  const activity = createActivityFixture(
+    categories,
+    parameters,
+    account?.sessions,
+  )
   const pendingDeletes = new Set<() => void>()
   let installed = true
   const resumeDeleteWaiters = (): void => {
@@ -144,7 +170,7 @@ export function installHomeFixture(parameters: URLSearchParams): {
               message: 'The Home QA fixture was uninstalled',
             })
           const source = categories.get(input.id)
-          const destinationId = input.targetCategoryId ?? general.id
+          const destinationId = input.targetCategoryId ?? 1
           if (deleteMode === 'source-gone' || !source)
             throw new ORPCError('NOT_FOUND', {
               message: 'Category not found',
@@ -176,13 +202,25 @@ export function installHomeFixture(parameters: URLSearchParams): {
         }),
     },
     completed: activity.completed,
+    dashboardAppearance: createAppearanceFixture(),
+    skillTree: createSkillTreeFixture(categories, parameters),
   }
   const handler = new RPCHandler(router)
   const realFetch = window.fetch
   const fixtureFetch: typeof realFetch = async (input, init) => {
     const request = new Request(input, init)
     // Only the app's own oRPC endpoint is faked; everything else is a real request.
-    if (!new URL(request.url).pathname.startsWith(ORPC_PREFIX))
+    const { pathname } = new URL(request.url)
+    if (!pathname.startsWith(ORPC_PREFIX))
+      return realFetch.call(window, input, init)
+    if (network === 'fail') return new Response('Unavailable', { status: 503 })
+    if (network === 'slow')
+      await new Promise((resolve) => setTimeout(resolve, SLOW_ANSWER_MS))
+    // The Vite server answers the theme of the Settings view, so two browsers can share one account.
+    if (
+      view === 'appearance' &&
+      pathname.startsWith(`${ORPC_PREFIX}/dashboardAppearance`)
+    )
       return realFetch.call(window, input, init)
     const { matched, response } = await handler.handle(request, {
       prefix: ORPC_PREFIX,
@@ -217,14 +255,7 @@ export function installHomeFixture(parameters: URLSearchParams): {
     get pendingDeleteCount() {
       return pendingDeletes.size
     },
-    element: (
-      <SidebarProvider>
-        <AppSidebar />
-        <SidebarInset>
-          <DashboardContent />
-        </SidebarInset>
-      </SidebarProvider>
-    ),
+    element: <MainLayout>{renderPage(view)}</MainLayout>,
     uninstall: (): void => {
       if (!installed) return
       installed = false

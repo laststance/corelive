@@ -1,6 +1,8 @@
+import { ORPCError } from '@orpc/client'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import {
   dehydrate,
+  HydrationBoundary,
   useIsRestoring,
   useMutation,
   useQuery,
@@ -18,6 +20,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { PERSISTED_QUERY_STORAGE_KEY } from '@/lib/constants/query'
+import { markAccountDeleted } from '@/lib/deletedAccountMark'
 import { createQueryClient } from '@/lib/query/createQueryClient'
 
 /** What Clerk says: nothing until it has loaded, then the account or null. */
@@ -61,6 +64,21 @@ function RestoredJournal({
           : 'Empty'}
     </span>
   )
+}
+
+/** Removes the kept queries as another tab does, and waits until this tab has heard it. @example `await act(forgetInAnotherTab)` */
+async function forgetInAnotherTab(): Promise<void> {
+  localStorage.removeItem(PERSISTED_QUERY_STORAGE_KEY)
+  const [otherTab, witness] = Array.from(
+    { length: 2 },
+    () => new BroadcastChannel('corelive-queries-forgotten'),
+  )
+  await new Promise((resolve) => {
+    witness?.addEventListener('message', resolve)
+    otherTab?.postMessage(null)
+  })
+  otherTab?.close()
+  witness?.close()
 }
 
 /** Starts a held mutation against the current client, exposing the session-swap boundary used by sign-out. @example `<PendingWrite write={heldWrite} capture={capture} />` */
@@ -418,6 +436,172 @@ describe('QueryClientProvider persistence', () => {
     expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
     await act(async () => resolve({ title: 'Second person', savedAt }))
     expect(await screen.findByText(/^Second person/)).toBeVisible()
+  })
+
+  // Value: protects=the lines of a deleted or signed-out account while a second tab is open; fails_when=that tab writes its copy back; no_claim=that a real browser sends the event to its other tabs.
+  test('lines that another tab has forgotten are not written back by this tab', async () => {
+    // Arrange: this tab has restored and kept the lines, then the account is deleted in another tab
+    const first = render(page(async () => ({ title: 'Private line', savedAt })))
+    expect(await screen.findByText(/^Private line/)).toBeVisible()
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    first.unmount()
+    render(page(async () => Promise.reject(new Error('Signed out'))))
+    expect(await screen.findByText(/^Private line/)).toBeVisible()
+    const client = [...clients].at(-1)
+
+    // Act: the browser tells this tab, and something here changes later
+    await act(async () => {
+      await forgetInAnotherTab()
+      await vi.advanceTimersByTimeAsync(2000)
+      client?.setQueryData(['anything'], 'later')
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+
+    // Assert
+    expect(await screen.findByText('Empty')).toBeVisible()
+    expect(
+      localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY) ?? '',
+    ).not.toContain('Private line')
+  })
+
+  // Value: protects=the lines of a deleted account in a tab that heard nothing of the deletion; fails_when=it keeps them after the browser has forgotten them; no_claim=what stays on the screen of that tab.
+  test.each([
+    ['was still loading', 0],
+    ['had just read them', 500],
+  ])(
+    'a tab that %s when the account was deleted keeps no line',
+    async (_name, deletedAfterMs) => {
+      // Arrange
+      const { promise, resolve } = Promise.withResolvers<{
+        savedAt: Date
+        title: string
+      }>()
+      authState.userId = `user_deleted_after_${deletedAfterMs}`
+      if (deletedAfterMs === 0) markAccountDeleted(authState.userId)
+      render(page(async () => promise))
+      await act(async () => resolve({ title: 'Private line', savedAt }))
+
+      // Act: the first write waits for up to a second
+      await act(async () => vi.advanceTimersByTimeAsync(deletedAfterMs))
+      markAccountDeleted(authState.userId)
+      await act(async () => vi.advanceTimersByTimeAsync(2000))
+
+      // Assert
+      expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
+    },
+  )
+
+  // Value: protects=the lines of a deleted account on a shared screen; fails_when=lines that came with the page stay on it after the deletion; no_claim=that the server refuses the next request.
+  test.each([
+    ['while it was loading', 'before'],
+    ['after it had loaded', 'later'],
+    ['while its tab slept', 'asleep'],
+  ])(
+    'lines that came with a page leave it when the account is deleted %s',
+    async (_name, moment) => {
+      // Arrange
+      const onServer = createQueryClient()
+      onServer.setQueryData(queryKey, { title: 'Private line', savedAt })
+      authState.userId = `user_deleted_${moment}`
+      if (moment === 'before') markAccountDeleted(authState.userId)
+
+      // Act
+      render(
+        <QueryClientProvider>
+          <HydrationBoundary state={dehydrate(onServer)}>
+            <RestoredJournal
+              fetchJournal={async () => Promise.reject(new Error('Refused'))}
+            />
+          </HydrationBoundary>
+        </QueryClientProvider>,
+      )
+      if (moment === 'later') {
+        expect(await screen.findByText(/^Private line/)).toBeVisible()
+        markAccountDeleted(authState.userId)
+        await act(forgetInAnotherTab)
+      }
+      if (moment === 'asleep') {
+        expect(await screen.findByText(/^Private line/)).toBeVisible()
+        markAccountDeleted(authState.userId)
+        act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      }
+      await act(async () => vi.advanceTimersByTimeAsync(2000))
+
+      // Assert
+      expect(screen.getByText('Empty')).toBeVisible()
+      expect(
+        localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY) ?? '',
+      ).not.toContain('Private line')
+    },
+  )
+
+  // Value: protects=the lines of a deleted account in a tab that has no mark and heard nothing, and the lines of everybody whose sign-in only has to be renewed; fails_when=the first tab goes on with its lines, or the second one loses them; no_claim=how the server knows a deleted account.
+  test.each([
+    { answer: 'the sign-in ran out', isDeleted: false, shown: /^Private line/ },
+    { answer: 'the account was deleted', isDeleted: true, shown: /^Empty/ },
+  ])(
+    'a tab that wakes up and hears that $answer shows $shown',
+    async ({ isDeleted, shown }) => {
+      // Arrange
+      authState.userId = 'user_who_slept'
+      const fetchJournal = vi
+        .fn()
+        .mockResolvedValueOnce({ title: 'Private line', savedAt })
+        .mockRejectedValue(
+          new ORPCError('UNAUTHORIZED', {
+            data: isDeleted ? { isAccountDeleted: true } : undefined,
+          }),
+        )
+      render(page(fetchJournal))
+      expect(await screen.findByText(/^Private line/)).toBeVisible()
+      await act(async () => vi.advanceTimersByTimeAsync(120_000))
+
+      // Act
+      await act(async () => {
+        window.dispatchEvent(new Event('visibilitychange'))
+        await vi.advanceTimersByTimeAsync(3000)
+      })
+
+      // Assert
+      expect(fetchJournal.mock.calls.length).toBeGreaterThan(1)
+      expect(screen.getByText(shown)).toBeVisible()
+      expect(
+        (localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY) ?? '').includes(
+          'Private line',
+        ),
+      ).toBe(!isDeleted)
+    },
+  )
+
+  // Value: protects=the lines of a deleted account in a browser that takes no cookie; fails_when=they come back, or the tab asks the server without end; no_claim=that somebody can sign in there.
+  test('a tab whose browser refuses the mark forgets a deleted account once', async () => {
+    // Arrange
+    authState.userId = 'user_without_cookies'
+    vi.spyOn(document, 'cookie', 'set').mockImplementation(() => {})
+    const fetchJournal = vi
+      .fn()
+      .mockResolvedValueOnce({ title: 'Private line', savedAt })
+      .mockRejectedValue(
+        new ORPCError('UNAUTHORIZED', { data: { isAccountDeleted: true } }),
+      )
+    render(page(fetchJournal))
+    expect(await screen.findByText(/^Private line/)).toBeVisible()
+    await act(async () => vi.advanceTimersByTimeAsync(120_000))
+
+    // Act
+    await act(async () => {
+      window.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
+
+    // Assert
+    expect(screen.getByText(/^Empty/)).toBeVisible()
+    expect(
+      localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY) ?? '',
+    ).not.toContain('Private line')
+    // The first answer, one refusal, and one more question with its three retries.
+    expect(fetchJournal.mock.calls.length).toBeLessThanOrEqual(6)
+    vi.restoreAllMocks()
   })
 
   // Value: protects=the same as above, before Clerk has loaded; fails_when=kept queries show while nobody knows whose they are; no_claim=none beyond protects.

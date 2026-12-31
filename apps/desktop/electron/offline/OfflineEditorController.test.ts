@@ -490,6 +490,8 @@ test.each(['after', 'before', 'queued'] as const)(
       yearDay: async (generation, query) =>
         controller.yearDay(generation, query),
       signIn: async () => undefined,
+      openSettings: async () => undefined,
+      showFiles: async () => undefined,
       syncDetails: async () => ({
         rows: [],
         history: [],
@@ -3420,4 +3422,26 @@ test('signing out while another account is signed in leaves the binding, outbox 
   expect(after.binding).toEqual(before.binding)
   expect(after.outbox).toEqual(before.outbox)
   expect(fixture.controller.accountStatus().state).toBe('signed-out')
+})
+
+// Value: protects=the note during a quit; fails_when=nobody can tell that the notes are closing, or a refused quit keeps the note closed for typing; no_claim=what LiveEditor does with it, which OfflineEditorIPC covers.
+test('a quit is known from its start, and a refused one is over', async () => {
+  // Arrange
+  const { controller, requestFlush } = await createFixture()
+  await controller.initialize()
+  const seen: boolean[] = []
+  requestFlush.mockImplementation(async () => {
+    seen.push(controller.isShuttingDown)
+    return seen.length > 1
+  })
+
+  // Act
+  const isRefusedOver = !(await controller.shutdown())
+  seen.push(controller.isShuttingDown)
+  await controller.shutdown()
+
+  // Assert
+  expect(isRefusedOver).toBe(true)
+  expect(seen).toEqual([true, false, true])
+  expect(controller.isShuttingDown).toBe(true)
 })

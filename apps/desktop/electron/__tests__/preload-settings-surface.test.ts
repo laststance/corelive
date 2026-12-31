@@ -37,6 +37,7 @@ test('the bundled Settings document receives exactly the named capability groups
   expect(key).toBe('settingsAPI')
   expect(Object.keys(api).sort()).toEqual([
     'account',
+    'agents',
     'app',
     'categories',
     'config',
@@ -44,6 +45,7 @@ test('the bundled Settings document receives exactly the named capability groups
     'liveEditor',
     'onChanged',
     'onHidden',
+    'place',
     'platform',
     'preferences',
     'settings',

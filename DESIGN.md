@@ -127,8 +127,7 @@ components:
   note-field:
     textColor: '{colors.ink}'
     typography: '{typography.note}'
-    rounded: '{rounded.lg}'
-    padding: '12px'
+    padding: '16px 20px'
   heatmap-cell:
     backgroundColor: '{colors.day-0}'
     size: '12px to 32px'
@@ -172,19 +171,19 @@ The palette is black, white, and the grays between them, plus one warm ramp for 
 
 ### The days
 
-- **Day 0 to Day 4** (`--hm-0` to `--hm-4`): the five levels of the heatmap. The number of completions decides the level.
+- **Day 0 to Day 4** (`--hm-0` to `--hm-4`): the five levels of the heatmap. The number of finished lines decides the level.
 
-| Completions on the day | Level | Name          |
-| ---------------------- | ----- | ------------- |
-| 0                      | 0     | rest day      |
-| 1                      | 1     | started       |
-| 2 to 3                 | 2     | good day      |
-| 4 to 6                 | 3     | full day      |
-| 7 or more              | 4     | cathedral lit |
+| Finished lines on the day | Level | Name          |
+| ------------------------- | ----- | ------------- |
+| 0                         | 0     | rest day      |
+| 1                         | 1     | started       |
+| 2 to 3                    | 2     | good day      |
+| 4 to 6                    | 3     | full day      |
+| 7 or more                 | 4     | very full day |
 
 ### Named Rules
 
-**The Heatmap Cathedral Rule.** The level depends on the count of completions and on nothing else. The same task done twice counts twice. A cell is 12px to 32px wide. On every theme the two hottest levels have a hue between 20 and 70, and `generate-theme-css.test.ts` fails otherwise.
+**The Heatmap Cathedral Rule.** The level depends on the count of finished lines and on nothing else. The same line finished twice counts twice. A cell is 12px to 32px wide, and at least 16px on a touch screen. A finger that hits the day beside the one it means goes there with one press in the open day, so the cell is the one control below 44px. On every theme the two hottest levels have a hue between 20 and 70, and `generate-theme-css.test.ts` fails otherwise.
 
 **The Days Only Rule.** Warm color never decorates. A button, a badge, or a background uses the neutral tokens and never `--hm-*`. `no-hardcoded-amber.test.ts` fails when an orange value stands outside the heatmap or outside a theme that is meant to have it.
 
@@ -217,13 +216,19 @@ There is one family for everything people read, and a second one for numbers tha
 
 ## Layout
 
-Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. LiveEditor has 12px around its content and 8px between its rows.
+Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 20px from the edge: the name of the category, the note, the lists, and the line below.
 
-The Dashboard has a sidebar and one column that is at most 1180px wide with 16px on each side. The page title starts where the text of the cards starts. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
+The Dashboard has a sidebar and one column that is at most 1180px wide, with 16px on each side and 24px from `sm`. Titles, text, and lines share one left edge. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
 
-LiveEditor opens at 480 by 640px, and its screens have to work at 320px too.
+The Dashboard answers three questions from top to bottom: what I finished today, what my year looks like, and where a line from before is. Its sections are Today, Activity, the last 7 or 30 days, and the Journal. The list of lines comes before every chart, because the words of a person say more than a number.
+
+LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 640 by 560px with its sections at the left. Under 520px, a menu at the top takes their place.
 
 ### Named Rules
+
+**The One Page Rule.** The sections of a page stand on the page with 32px and a 1px line between them. They have no box. A card is for something that stands alone: a dialog, an error, or a choice such as a palette.
+
+**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves.
 
 **The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.
 
@@ -239,7 +244,7 @@ Surfaces are flat. A 1px border separates a card from the page, and dark mode ad
 
 ## Shapes
 
-Corners are gently rounded: 6px for small parts, 8px for buttons and inputs, 10px for the note field, and 14px for cards. A full circle is for switches, avatars, and slider handles. Borders are 1px in the line color. A colored border on one side of a box is not part of this system.
+Corners are gently rounded: 6px for small parts, 8px for buttons and inputs, 10px for the frame of a segmented control, and 14px for cards. A full circle is for switches, avatars, and slider handles. Borders are 1px in the line color. A colored border on one side of a box is not part of this system.
 
 ## Components
 
@@ -269,7 +274,17 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app. The caret is the focus sign, so the field has no ring and no border change when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it.
+
+One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window.
+
+One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back.
+
+A finished line is closed. Someone who goes on typing at its end gets a new line. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
+
+### Settings
+
+Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
 
 ### The note on the start page
 
@@ -277,7 +292,7 @@ A visitor can use it without an account. It has the text field and the strike of
 
 ### Keys
 
-A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". On a touch screen a button shows no keys.
+A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
 
 ### Answers on public pages
 
@@ -287,11 +302,39 @@ A page that explains a key shows it as `Key`: a 28px high box with a 1px border 
 
 A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border, 8px corners, with a Copy button that answers in place. It breaks after a space or a slash, and never inside a word.
 
+### Agents in Settings
+
+**Settings ▸ AI agents** has one line for each agent: its name, its state in words below the name, and one outlined button at the right, in the same row as every other setting. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
+
 ### The heatmap
 
-One cell is one day, and the grid shows 365 days in weeks. A cell is a button that opens its day. The arrow keys move by day and by week. The best day of each month has a thin ring.
+One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
+
+Where 53 weeks have no room beside each other, they stand in bands below each other: one on a wide screen, two on a tablet, three or four on a phone. No day is ever outside the screen.
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
+
+### The Skill Tree
+
+A skill is one row: a circle, its name, and the number of its finished lines. The skills below another one hang on a branch from its circle. The groups fill the width in columns, one on a phone and three on a wide screen, so no skill is ever outside the screen.
+
+The circle has the color of the heatmap, because it counts the same lines: 0, 1–14, 15–29, 30–49, and 50 or more. The key below the tree says so. The steps have no names, and nothing happens when a skill reaches one.
+
+Skills start as a copy of the categories. The page says so in one sentence and invites a person to rename them to what they got better at.
+
+Every change says what it did, with Undo beside it, in the list where it was made, and on the page once that list is closed. The message takes the place of the sentence that stands there, so nothing moves. Adding all lines by category keeps its Undo after later changes. A skill counts the lines of the skills inside it too, like a category does in the sidebar. A line that leaves a skill goes back to the lines without one, and is never deleted.
+
+### Charts
+
+Bars are neutral, so that only the days have warm color. The dot of a category keeps the color that a person chose for it.
+
+### The move to Applications
+
+A CoreLive that runs from the DMG or from Downloads says so in one quiet sentence below the save line, with an outlined **Move to Applications** beside it. It comes after the first finished line and never before it. It takes no focus and covers no text, and the button keeps the focus while the app moves. After the move, one sentence says that CoreLive arrived, and it goes away after 30 seconds. In Settings the same sentence and button stand in place of the settings that need the Applications folder.
+
+### The window of the DMG
+
+One white picture for light and dark, because Finder writes the names of the icons in black on a picture in both. It holds one sentence and one arrow in ink, and nothing else. `dmg-picture.mjs` draws it at 1x and 2x.
 
 ## Do's and Don'ts
 
@@ -314,14 +357,15 @@ One cell is one day, and the grid shows 365 days in weeks. A cell is a button th
 
 ## Motion
 
-Motion shows what changed and then stops. Today Ember, an optional cell above the note, fills in 400ms when a line is finished. A theme change fades in 200ms. Dialogs and menus fade in or out. With reduced motion, every change is instant.
+Motion shows what changed and then stops. Today Ember, an optional cell above the note, fills in 400ms when a line is finished. A theme change fades in 200ms. Dialogs and menus fade in or out. With reduced motion, every change is instant, and nothing on the page may wait for the end of a transition.
 
 ## Voice
 
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
-- The heatmap says "2 things done — good day". A day without a completion is a "rest day". Your year says "2 finished lines".
-- The first screen says "Write one thing. ⌘ Enter keeps it."
-- An error says what happened, what is safe, and what to press.
+- A line that is done is a **finished line**, on every screen. The app never calls it a task, a keep, a win, or an entry.
+- The heatmap says "2 finished lines, good day". A day without one is a "rest day".
+- The first screen says "Write one thing. ⌘ return finishes it." In the app, a key has the name that is printed on it.
+- An error says what happened, what is safe, and what to press. It promises only what someone has checked.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.
 - Never write "productivity", "crush", "10x", or "you missed a day".

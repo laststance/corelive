@@ -8,6 +8,7 @@
  * @module electron/types/electron-api
  */
 
+import type { AppPlaceAPI } from './app-place'
 import type { ConfigSection, UpdaterStatus, IPCResponse } from './ipc'
 import type { OfflineEditorAPI, SettingsWindowAPI } from './offline-editor-api'
 
@@ -151,11 +152,19 @@ export interface ElectronSettingsAPI {
     IPCResponse<'settings:getLoginItemSettings'>
   >
   /**
-   * Resets the Settings popover window to default size (360×380) and
+   * Resets the Settings popover window to default size (640×560) and
    * re-anchors it to the tray icon.
    * @returns Promise resolving to true on success, false on IPC failure.
    */
   resetPopoverSize: () => Promise<boolean>
+  /**
+   * Remembers the open section of Settings until CoreLive quits, so that a new window starts there.
+   * @param section - The section that was opened, or null to only ask.
+   * @returns Promise resolving to the remembered section, or null before the first one.
+   */
+  lastSection: (section: string | null) => Promise<string | null>
+  /** Opens the documentation of CoreLive in the browser, like Help ▸ Documentation. */
+  openDocumentation: () => Promise<void>
   /**
    * Read whether the CoreLive extension for Chrome may reach this app.
    * @returns Promise resolving to true when Chrome's file for CoreLive exists
@@ -266,11 +275,13 @@ export interface ElectronEnv {
  *
  * Provides:
  * - `workspace.*` — the offline editor's durable workspace commands
+ * - `place.*` — where the app runs, and the move to the Applications folder
  * - `window.*` — frameless panel controls (close/opacity/bounds)
  * - `spaces.*` — macOS Spaces tracking for the panel
  */
 export interface LiveEditorAPI {
   workspace?: OfflineEditorAPI
+  place: AppPlaceAPI
   window: {
     /** Hide the LiveEditor window (kept in memory for fast re-show). */
     close: () => Promise<void>
@@ -280,6 +291,8 @@ export interface LiveEditorAPI {
     setOpacity: (value: number) => Promise<void>
     /** Get current window opacity (already clamped). */
     getOpacity: () => Promise<number>
+    /** The accelerator that shows and hides LiveEditor, or an empty string without one. */
+    getShortcut: () => Promise<string>
     /** Get current window bounds, or null if window is gone. */
     getBounds: () => Promise<{
       x: number
