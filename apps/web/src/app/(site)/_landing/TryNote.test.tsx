@@ -1032,6 +1032,61 @@ test.each([
   } else expect(screen.queryByRole('button', { name: /Redo/ })).toBeNull()
 })
 
+test('a word that the input method takes back leaves nothing behind, and the next one stands below', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  const end = FINISHED_TEXT.length
+
+  // Act: the word is written and deleted again before it is done
+  arrive(field, 'に', 'insertCompositionText', true)
+  field.setSelectionRange(end, end + 1)
+  arrive(field, '', 'insertCompositionText', true)
+  fireEvent.compositionEnd(field)
+
+  // Assert
+  expect(field).toHaveValue(FINISHED_TEXT)
+  arrive(field, 'Run')
+  expect(field).toHaveValue(`${FINISHED_TEXT}\nRun`)
+
+  // Act / Assert: Undo does not bring the word back
+  fireEvent.keyDown(field, { key: 'z', metaKey: true })
+  expect(field).toHaveValue(FINISHED_TEXT)
+})
+
+test('one pasted space is a space, on the next line', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Act
+  arrive(field, ' ', 'insertFromPaste')
+
+  // Assert
+  expect(field).toHaveValue(`${FINISHED_TEXT}\n `)
+})
+
+test('a paste that does not fit keeps the selection, so a shorter one replaces it', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  const start = EXAMPLE_TEXT.length - 'dentist'.length
+  field.focus()
+  field.setSelectionRange(start, EXAMPLE_TEXT.length)
+  fireEvent.select(field)
+  arrive(field, 'a'.repeat(500), 'insertFromPaste')
+
+  // Act
+  arrive(field, 'hairdresser', 'insertFromPaste')
+
+  // Assert
+  expect(field).toHaveValue(EXAMPLE_TEXT.replace('dentist', 'hairdresser'))
+})
+
 test('the main button hears a key right after Undo', async () => {
   // Arrange
   const user = userEvent.setup()

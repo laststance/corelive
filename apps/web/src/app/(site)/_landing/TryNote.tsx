@@ -144,6 +144,7 @@ const deleteWholeMarks = (
  * @param after - The note with it.
  * @param place - Where the finished line ends.
  * @param caret - The caret after it.
+ * @param isTyped - It came from a key, and not from a paste.
  * @returns The note with the text on the next line, or null when something else happened there.
  * @example goOnBelow('- [x] Run', '- [x] RunEat', 9, 12) // => { text: '- [x] Run\nEat', caret: 13 }
  */
@@ -152,6 +153,7 @@ const goOnBelow = (
   after: string,
   place: number,
   caret: number,
+  isTyped = false,
 ): { text: string; caret: number } | null => {
   const end = place + after.length - before.length
   const arrived = after.slice(place, end)
@@ -162,7 +164,7 @@ const goOnBelow = (
   )
     return null
   // The new line stands for the space that somebody types between two things.
-  const words = arrived === ' ' ? '' : arrived
+  const words = isTyped && arrived === ' ' ? '' : arrived
   return {
     text: `${before.slice(0, place)}\n${words}${before.slice(place)}`,
     caret: place + 1 + Math.min(words.length, Math.max(0, caret - place)),
@@ -301,6 +303,8 @@ export function TryNote() {
   const isOnApple = useIsApple()
   /** Where the caret was last, because the button takes the focus from the field. */
   const lastCaretRef = useRef(history.present.caret)
+  /** The end of what was selected last, so that a refused change selects it again. */
+  const lastSelectionEndRef = useRef(history.present.caret)
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
   const undoneAtRef = useRef(-DOUBLE_CLICK_MS)
@@ -309,9 +313,11 @@ export function TryNote() {
   /** A pointer chooses the place of the caret itself. */
   const isPointerRef = useRef(false)
   /** The note before an input method began a word behind a finished line, until it is done with the word. */
-  const composedRef = useRef<{ history: NoteHistory; place: number } | null>(
-    null,
-  )
+  const composedRef = useRef<{
+    history: NoteHistory
+    place: number
+    isRefused: boolean
+  } | null>(null)
   /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
   const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
   const hintId = useId()
@@ -325,6 +331,7 @@ export function TryNote() {
   /** Remembers the caret for the keys and for the label of the button. */
   const moveCaret = (caret: number): void => {
     lastCaretRef.current = caret
+    lastSelectionEndRef.current = caret
     setLabelCaret(caret)
   }
 
@@ -377,7 +384,7 @@ export function TryNote() {
    */
   const leaveFinishedLine = (field: HTMLTextAreaElement): void => {
     if (!isAtNextLine(field)) return
-    // The line break belongs to the word behind it, so one Undo takes both. Browsers name it differently.
+    beginWord(field.selectionStart)
     leavingKindRef.current = 'insertCompositionText'
     document.execCommand('insertText', false, '\n')
     leavingKindRef.current = null
@@ -397,8 +404,19 @@ export function TryNote() {
     nextLineAtRef.current = lineEnd
     // React would put the old text back later, and the caret behind it.
     field.value = note.text
-    field.setSelectionRange(lastCaretRef.current, lastCaretRef.current)
+    field.setSelectionRange(lastCaretRef.current, lastSelectionEndRef.current)
+    if (composedRef.current) composedRef.current.isRefused = true
     setRefused(added === 1 ? 'letter' : 'text')
+  }
+
+  /** Remembers the note before an input method writes behind a finished line. */
+  const beginWord = (place: number): void => {
+    const present = { ...history.present, caret: place }
+    composedRef.current = {
+      history: { ...history, present },
+      place,
+      isRefused: false,
+    }
   }
 
   /** Opens an empty line at the end and puts the caret there. */
@@ -408,6 +426,10 @@ export function TryNote() {
     // An empty note has its empty line already.
     if (note.text !== '') {
       const text = `${note.text.replace(/\n+$/, '')}\n`
+      if (text.length > DEMO_NOTE_MAX_LENGTH) {
+        setRefused('letter')
+        return
+      }
       const caret = text.length
       const next = { note: followText(note, text, caret, Date.now()), caret }
       show(change(history, next, lastCaretRef.current, null))
@@ -508,11 +530,20 @@ export function TryNote() {
                     const isInput = nativeEvent instanceof window.InputEvent
                     const inputType = isInput ? nativeEvent.inputType : ''
                     const kind = leavingKindRef.current ?? inputType
+                    const isComposing = isInput && nativeEvent.isComposing
+                    // Another text came in place of the word that the input method had announced.
+                    if (!isComposing && leavingKindRef.current === null)
+                      composedRef.current = null
                     // Nobody may change the text under an input method, so its word moves when it is done.
-                    if (place !== null && isInput && nativeEvent.isComposing)
-                      composedRef.current = { history, place }
+                    if (place !== null && isComposing) beginWord(place)
                     else if (place !== null) {
-                      const below = goOnBelow(note.text, text, place, caret)
+                      const below = goOnBelow(
+                        note.text,
+                        text,
+                        place,
+                        caret,
+                        kind === 'insertText',
+                      )
                       if (below) {
                         if (below.text.length > DEMO_NOTE_MAX_LENGTH)
                           return refuse(field, added, lineEnd)
@@ -555,26 +586,34 @@ export function TryNote() {
                     if (!splitFinishedLine(rowAt(value, selectionStart).row))
                       setRefused((now) => (now === 'finished' ? null : now))
                     moveCaret(selectionStart)
+                    lastSelectionEndRef.current =
+                      event.currentTarget.selectionEnd
                   }}
                   onCompositionEnd={(event) => {
                     const composed = composedRef.current
                     composedRef.current = null
                     if (!composed) return
                     const field = event.currentTarget
-                    const { history: before, place } = composed
+                    const { history: before, place, isRefused } = composed
+                    const old = before.present.note.text
+                    // With a key before it, the word has its new line already.
                     const below = goOnBelow(
-                      before.present.note.text,
+                      old,
                       field.value,
                       place,
                       field.selectionStart,
-                    )
-                    if (!below) return
-                    // The whole word is one step from the note before it, however long the choice took.
-                    if (below.text.length > DEMO_NOTE_MAX_LENGTH) {
+                    ) ?? { text: field.value, caret: field.selectionStart }
+                    const isTooLong =
+                      isRefused || below.text.length > DEMO_NOTE_MAX_LENGTH
+                    const isCanceled =
+                      below.text.length <= old.length + 1 &&
+                      below.text.trim() === old.trim()
+                    if (isTooLong || isCanceled) {
                       show(before)
-                      setRefused('letter')
+                      if (isTooLong) setRefused('letter')
                       return
                     }
+                    // The whole word is one step from the note before it, however long the choice took.
                     const at = Date.now()
                     const next = {
                       note: followText(
@@ -639,6 +678,8 @@ export function TryNote() {
                       leaveFinishedLine(event.currentTarget)
                     // The browser reports a moved caret later than the next key.
                     lastCaretRef.current = event.currentTarget.selectionStart
+                    lastSelectionEndRef.current =
+                      event.currentTarget.selectionEnd
                     runKeys(event.nativeEvent)
                   }}
                   className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground`}
