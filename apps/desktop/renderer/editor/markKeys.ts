@@ -33,7 +33,8 @@ export function changeOf({
       return data?.endsWith('\n') ? 'lineBreak' : 'insert'
     case 'deleteByCut':
     case 'deleteByDrag':
-      return 'cut'
+      // The clipboard has the text by now, so exactly that text has to go.
+      return null
     default:
       // Undo brings its own text back, and an input method is asked with its first key.
       return inputType.startsWith('delete') ? 'delete' : null

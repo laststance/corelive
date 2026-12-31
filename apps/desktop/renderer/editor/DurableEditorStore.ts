@@ -1,4 +1,7 @@
-import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
+import {
+  HISTORY_LIMIT,
+  type OfflineEditorAPI,
+} from '@corelive/desktop-contract/offline-editor-api'
 import type {
   DraftRow,
   OfflineDraft,
@@ -99,8 +102,6 @@ const REFUSALS: Readonly<Record<string, string>> = {
   'revision-conflict':
     'This record changed. Close the dialog and review its latest details.',
 }
-/** How many finished lines one search for a record reads; main allows no more. */
-const HISTORY_PAGE = 100
 const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
 const rowsText = (rows: DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
@@ -157,6 +158,21 @@ function findRow(rows: DraftRow[], line: UndoneLine): DraftRow | undefined {
   )
 }
 
+/** Takes the mark from a line that somebody goes on writing in while main opens it again.
+ * Its letters are not saved yet. Replayed as they are, they would bring a check mark back that has no record.
+ * @example openPendingRow(buffer, command.completionId)
+ */
+function openPendingRow(buffer: Buffer, completionId: string): void {
+  buffer.edits = buffer.edits.map((edit) => ({
+    ...edit,
+    inserted: edit.inserted.map((row) =>
+      row.completionId === completionId
+        ? { id: row.id, text: row.text.replace('- [x] ', '') }
+        : row,
+    ),
+  }))
+}
+
 /**
  * Owns the bundled editor's live buffer, ordered durable commands and acknowledgement-aware rebase.
  * React subscribes with useSyncExternalStore; the supplied host exposes named operations only.
@@ -191,6 +207,10 @@ export class DurableEditorStore {
     null
   private readonly uncertain = new Map<string, PendingCommand>()
   private readonly completing = new Set<string>()
+  /** Why main refused the last correction, see {@link settleCorrections}. */
+  private correctionRefusal: string | null = null
+  /** The steps of Command+Z that are under way; each one starts with what the one before it left. */
+  private replaying: Promise<unknown> = Promise.resolve()
   private tail: Promise<unknown> = Promise.resolve()
   private queued = 0
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -333,7 +353,8 @@ export class DurableEditorStore {
       range,
       ++buffer.version,
       undefined,
-      this.isKeepMode(),
+      // In a category for notes, a checked line is only text.
+      this.isKeepMode() && !this.isForNotes(buffer.categoryId),
     )
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
@@ -360,28 +381,35 @@ export class DurableEditorStore {
    * Gives the records of corrected lines the words that stand in the note now.
    *
    * It waits until the caret has left a line, because its letters are deleted one by one before the
-   * new ones come. {@link NativeEditor} asks for all of them when a view opens over the note, and
-   * main when the window hides. A line that was deleted meanwhile keeps its record as it was.
+   * new ones come. {@link NativeEditor} asks for all of them when a view opens over the note or another
+   * category does, and main when the window hides. A line that was deleted meanwhile keeps its record as it was.
    * @param openRowId - The row that somebody is still writing in.
    * @example await store.settleCorrections()
    */
   async settleCorrections(openRowId: string | null = null): Promise<void> {
-    const buffer = this.current
-    if (!buffer?.corrected.size || buffer.composing) return
-    for (const { id, text, completionId } of buffer.rows) {
-      if (!completionId || id === openRowId) continue
-      if (!buffer.corrected.delete(completionId)) continue
-      if (getKeepLineIntent(text, 0)?.kind !== 'checked') continue
-      await this.command({
-        type: 'correctWords',
-        commandId: crypto.randomUUID(),
-        completionId,
-      })
+    const ownerId = this.current?.ownerId
+    for (const buffer of this.buffers) {
+      if (buffer.ownerId !== ownerId || buffer.composing) continue
+      for (const { id, text, completionId } of [...buffer.rows]) {
+        if (!completionId || id === openRowId) continue
+        if (!buffer.corrected.has(completionId)) continue
+        if (getKeepLineIntent(text, 0)?.kind !== 'checked') continue
+        // Asked once. A failed one is asked again when the next line is left.
+        buffer.corrected.delete(completionId)
+        this.correctionRefusal = null
+        const isDone = await this.command({
+          type: 'correctWords',
+          commandId: crypto.randomUUID(),
+          completionId,
+        })
+        if (!isDone && this.correctionRefusal !== 'record-unavailable')
+          buffer.corrected.add(completionId)
+      }
+      // What is left has no row any more, or is the line with the caret.
+      const kept = new Set(buffer.rows.map(({ completionId }) => completionId))
+      for (const id of buffer.corrected)
+        if (!kept.has(id)) buffer.corrected.delete(id)
     }
-    // What is left has no row any more, or is the line with the caret.
-    const kept = new Set(buffer.rows.map(({ completionId }) => completionId))
-    for (const id of buffer.corrected)
-      if (!kept.has(id)) buffer.corrected.delete(id)
   }
 
   /** Returns current selection for Details close/focus restoration, including unrendered caret movement.
@@ -640,9 +668,15 @@ export class DurableEditorStore {
    * @example store.completionAt(field.selectionStart)
    */
   completionAt(caret: number): string | null {
+    return this.rowAt(caret)?.completionId ?? null
+  }
+
+  /** Finds the row of the open note at a place.
+   * @example this.rowAt(field.selectionStart)?.text
+   */
+  private rowAt(caret: number): DraftRow | undefined {
     const rows = this.current?.rows ?? []
-    const index = rowsText(rows).slice(0, caret).split('\n').length - 1
-    return rows[index]?.completionId ?? null
+    return rows[rowsText(rows).slice(0, caret).split('\n').length - 1]
   }
 
   /** Finds the finished line at a place in the note with the time it has, so that it can be finished again after Undo.
@@ -650,22 +684,40 @@ export class DurableEditorStore {
    * @example const line = await store.finishedLineAt(0)
    */
   async finishedLineAt(caret: number): Promise<FinishedHere | null> {
-    const id = this.completionAt(caret)
+    const row = this.rowAt(caret)
     const buffer = this.current
-    if (!id || !buffer || this.main.phase !== 'ready') return null
-    const { generation, workspace } = this.main
-    let found = workspace.recentUndo.find((line) => line.id === id)
-    const title = getKeepLineIntent(rowsText(buffer.rows), caret)?.title ?? ''
-    const search = normalizeCompletedTitle(title)
-    // An older line is in the history, where a daily line can stand many times.
-    for (let offset = 0; !found; offset += HISTORY_PAGE) {
+    if (!row?.completionId || !buffer) return null
+    // The record is searched by its words, so it has to have the ones of the note.
+    await this.settleCorrections()
+    if (this.main.phase !== 'ready') return null
+    const id = row.completionId
+    const title = getKeepLineIntent(row.text, 0)?.title ?? ''
+    const found =
+      this.main.workspace.recentUndo.find((line) => line.id === id) ??
+      (await this.findInHistory(id, normalizeCompletedTitle(title))) ??
+      // CoreLive Dashboard can have given it another name.
+      (await this.findInHistory(id, ''))
+    // A record from the archive does not know the row that shows it.
+    return found
+      ? { ...found, lineId: row.id, noteId: buffer.categoryId }
+      : null
+  }
+
+  /** Searches the history of this Mac for one finished line; a daily line can stand there many times.
+   * @example await this.findInHistory(id, 'Take the vitamins')
+   */
+  private async findInHistory(
+    id: string,
+    search: string,
+  ): Promise<UndoneLine | null> {
+    for (let offset = 0; ; offset += HISTORY_LIMIT) {
       const page = await this.host
-        .undoHistory(generation, offset, HISTORY_PAGE, search)
+        .undoHistory(this.main.generation, offset, HISTORY_LIMIT, search)
         .catch(() => null)
-      found = page?.completions.find((line) => line.id === id)
-      if (!page || offset + HISTORY_PAGE >= page.total) break
+      const found = page?.completions.find((line) => line.id === id)
+      if (found) return found
+      if (!page || offset + HISTORY_LIMIT >= page.total) return null
     }
-    return found ? { ...found, noteId: buffer.categoryId } : null
   }
 
   /** Whether the caret still stands where it was after the last finish, or when the note opened, and nothing was typed since.
@@ -734,15 +786,20 @@ export class DurableEditorStore {
   ): Promise<boolean> {
     from.splice(from.indexOf(step), 1)
     to.push(step)
-    const { line } = step
-    const isDone =
-      change === 'finish'
+    const makeChange = async (): Promise<boolean> => {
+      // Read only now: the step before this one can have given the line another record.
+      const { line } = step
+      return change === 'finish'
         ? (await this.finishAgain(line, line.noteId, line.id)) !== 'refused'
-        : await this.command({
+        : this.command({
             type: 'undo',
             commandId: crypto.randomUUID(),
             completionId: line.id,
           })
+    }
+    const replayed = this.replaying.then(makeChange)
+    this.replaying = replayed.catch(() => false)
+    const isDone = await replayed
     // Someone who typed meanwhile has emptied both sides.
     if (!isDone && to.includes(step)) {
       to.splice(to.indexOf(step), 1)
@@ -885,6 +942,8 @@ export class DurableEditorStore {
       return (await this.replay(finish, this.past, this.future, 'open'))
         ? (this.written?.categoryId ?? null)
         : null
+    const buffer = this.current
+    const version = buffer?.version
     const accepted = await this.command({
       type: 'undo',
       commandId: crypto.randomUUID(),
@@ -892,7 +951,8 @@ export class DurableEditorStore {
     })
     if (!accepted) return null
     const noteId = this.written?.categoryId ?? null
-    if (pressed && noteId !== null) {
+    // Letters that were typed meanwhile are what Command+Z has to take back first.
+    if (pressed && noteId !== null && buffer?.version === version) {
       this.past.push({ kind: 'open', line: { ...pressed, noteId } })
       this.future = []
     }
@@ -1172,6 +1232,7 @@ export class DurableEditorStore {
       )
     ) {
       this.uncertain.delete(buffer.ownerId)
+      this.correctionRefusal = reason
       return false
     }
     // A definite revision conflict can rebase a save; an unknown result must keep its command identity.
@@ -1525,6 +1586,7 @@ export class DurableEditorStore {
           )
             this.buffers.delete(other)
       }
+      if (command.type === 'undo') openPendingRow(buffer, command.completionId)
       this.acceptDraft(buffer, record, buffer.acknowledged)
       return
     }

@@ -383,6 +383,7 @@ function PreparedEditor({
 
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
+      await store.settleCorrections()
       if (
         await store.command({
           type: 'select',
@@ -519,8 +520,15 @@ function PreparedEditor({
    * @example await openLine(0)
    */
   const openLine = async (rowStart: number): Promise<void> => {
-    const line = await store.finishedLineAt(rowStart)
-    if (line && (await undo(line, true))) return
+    const id = store.completionAt(rowStart)
+    if (id) {
+      const line = await store.finishedLineAt(rowStart)
+      // Without its time the line opens all the same, but nothing can finish it again as it was.
+      const isOpen = line
+        ? await undo(line, true)
+        : await undo({ id, title: null, completedAt: Date.now() })
+      if (isOpen) return
+    }
     // A mark that was typed, came from a file, or lost its record on another Mac is only text.
     if (store.getSnapshot().save === 'failed') return
     store.dismissRefusal()

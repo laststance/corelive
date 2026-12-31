@@ -148,7 +148,7 @@ export function useEditorInput(options: {
     // Only the browser knows how far a word or a wrapped row goes.
     if (reach) getSelection()?.modify?.('extend', reach[0], reach[1])
     const { selectionStart: from, selectionEnd: to } = field
-    const [start, end] = keepLineMarks(value, from, to, change)
+    const { start, end, kept } = keepLineMarks(value, from, to, change)
     if (start === from && end === to) {
       if (reach) {
         field.setSelectionRange(caret, caret)
@@ -159,6 +159,13 @@ export function useEditorInput(options: {
     }
     field.setSelectionRange(start, end)
     pendingEdit.current = { start, end }
+    if (kept !== '') {
+      // The browser can only change one range, so what nobody chose in it comes back as a step of its own.
+      document.execCommand('insertText', false, kept)
+      field.setSelectionRange(start, start)
+      pendingEdit.current = { start, end: start }
+      return change !== 'delete'
+    }
     // A mark at the edge of the note leaves nothing to delete.
     return change !== 'delete' || start !== end
   }
@@ -211,7 +218,11 @@ export function useEditorInput(options: {
           leaveFinishedLine(event.currentTarget)
         capture(event)
       },
-      onCut: capture,
+      onCut: (event: ClipboardEvent<HTMLTextAreaElement>): void => {
+        // The browser copies the selection only after this, so the clipboard gets what goes away.
+        if (options.hasCheckMarks) spareLineMarks(event.currentTarget, 'cut')
+        capture(event)
+      },
       onDrop: (): void => {
         pendingEdit.current = null
       },

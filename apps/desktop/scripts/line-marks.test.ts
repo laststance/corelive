@@ -247,6 +247,62 @@ describe.skipIf(
     },
   )
 
+  test('joining a row keeps the indentation that nobody chose', async () => {
+    // Arrange
+    await write('One\n  - [x] Two')
+    await select(3)
+
+    // Act
+    await page.keyboard.press('Delete')
+
+    // Assert
+    expect(await note.inputValue()).toBe('One  Two')
+
+    // Act
+    await page.keyboard.press('Meta+z')
+
+    // Assert
+    expect(await note.inputValue()).toBe('One\n  - [x] Two')
+  })
+
+  test('a finished line whose letters are all deleted is an open line for the next words', async () => {
+    // Arrange
+    await write('One\n- [x] Tea')
+
+    // Act
+    for (const key of [
+      'Backspace',
+      'Backspace',
+      'Backspace',
+      'M',
+      'i',
+      'l',
+      'k',
+    ])
+      await page.keyboard.press(key)
+
+    // Assert
+    expect(await note.inputValue()).toBe('One\nMilk')
+  })
+
+  test('a cut takes exactly what the clipboard has, so that it can be put back', async () => {
+    // Arrange
+    await write(NOTE)
+    await select(3, 4)
+
+    // Act
+    await page.keyboard.press('Meta+x')
+
+    // Assert
+    expect(await note.inputValue()).toBe('OneWater the plants\nLast')
+
+    // Act
+    await page.keyboard.press('Meta+v')
+
+    // Assert
+    expect(await note.inputValue()).toBe(NOTE)
+  })
+
   test('the arrow keys step over a mark', async () => {
     // Arrange
     await write(NOTE)

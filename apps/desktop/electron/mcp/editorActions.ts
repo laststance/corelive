@@ -292,8 +292,14 @@ async function runEditorAction(
         },
         args,
       ),
-    list_undoable_completions: async (args) =>
-      controller.undoHistory(generation, args.offset, args.limit),
+    list_undoable_completions: async (args) => {
+      const { total, completions } = await controller.undoHistory(
+        generation,
+        args.offset,
+        args.limit,
+      )
+      return { total, completions }
+    },
     select_category: async (args) =>
       command(
         {

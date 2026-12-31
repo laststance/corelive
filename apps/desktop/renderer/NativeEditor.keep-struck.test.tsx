@@ -107,7 +107,12 @@ function mountEditor(
     command: async () => ({ ok: false, reason: 'unused-in-focus-test' }),
     retry: async () => undefined,
     details: async () => ({ total: 0, records: [] }),
-    undoHistory: async () => ({ total: 0, completions: [] }),
+    undoHistory: async () => ({
+      total: 0,
+      completions: [],
+      waitingIds: [],
+      openedCount: 0,
+    }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
     year: async () => ({ days: [], total: 0, isArchiveUnreadable: false }),
     yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),

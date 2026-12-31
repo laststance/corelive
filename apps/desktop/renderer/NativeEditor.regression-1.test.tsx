@@ -152,7 +152,12 @@ function mountEditor(
     command: async () => ({ ok: false, reason: 'unused-in-focus-test' }),
     retry: async () => undefined,
     details: async () => ({ total: paginated ? 21 : 0, records: [] }),
-    undoHistory: async () => ({ total: 0, completions: [] }),
+    undoHistory: async () => ({
+      total: 0,
+      completions: [],
+      waitingIds: [],
+      openedCount: 0,
+    }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
     year: async () => ({ days: [], total: 0, isArchiveUnreadable: false }),
     yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),
@@ -377,6 +382,8 @@ test('Undo in Details names the note that received the text', async () => {
   const fixture = mountEditor()
   fixture.host.undoHistory = async () => ({
     total: 1,
+    waitingIds: [],
+    openedCount: 0,
     completions: [
       {
         id: '00000000-0000-4000-8000-0000000000d1',
@@ -445,6 +452,8 @@ async function showTwoBooks({
   ]
   host.undoHistory = async () => ({
     total: 1,
+    waitingIds: [],
+    openedCount: 0,
     completions: [
       {
         id: '00000000-0000-4000-8000-0000000000d1',
@@ -1557,6 +1566,8 @@ async function showFinishedLines(
   const [first] = (await fixture.host.undoHistory(1, 0, 20, '')).completions
   fixture.host.undoHistory = async (_generation, offset, limit) => ({
     total: count(),
+    waitingIds: [],
+    openedCount: 0,
     completions: Array.from(
       { length: Math.max(0, Math.min(limit, count() - offset)) },
       (_, index) => ({
@@ -1865,7 +1876,12 @@ test('LiveEditor offers the move below the note when it runs outside Application
       message: 'CoreLive is not in your Applications folder yet.',
     },
   )
-  host.undoHistory = async () => ({ total: 1, completions: [] })
+  host.undoHistory = async () => ({
+    total: 1,
+    completions: [],
+    waitingIds: [],
+    openedCount: 0,
+  })
 
   // Act / Assert
   expect(

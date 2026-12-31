@@ -90,17 +90,17 @@ export function editDraftRows(
   )
     suffix++
   const removed = previous.slice(prefix, previous.length - suffix)
-  // The service follows the same rule when it saves the rows.
-  if (keepsFinishedLines && removed.length === rows.length - suffix - prefix)
-    for (const [index, { completionId, text: before }] of removed.entries()) {
-      const row = rows[prefix + index]!
-      if (
-        completionId &&
-        splitFinishedLine(before) &&
-        splitFinishedLine(row.text)
-      )
-        rows[prefix + index] = { ...row, completionId }
-    }
+  const [before] = removed
+  const after = rows[prefix]
+  if (
+    keepsFinishedLines &&
+    before?.completionId &&
+    after &&
+    removed.length === 1 &&
+    rows.length - suffix - prefix === 1 &&
+    isSameLine(before.text, after.text)
+  )
+    rows[prefix] = { ...after, completionId: before.completionId }
   const edit: DraftEdit = {
     version,
     removedIds: removed.map((row) => row.id),
@@ -110,6 +110,17 @@ export function editDraftRows(
     index: prefix,
   }
   return { rows, edit }
+}
+
+/** Tells whether a changed finished line is still the one that was finished: it begins or ends with the same letter.
+ * Another line that was pasted in its place must not take over its record and its time.
+ * @example isSameLine('- [x] Pay teh rent', '- [x] Pay the rent') // => true
+ */
+function isSameLine(before: string, after: string): boolean {
+  const old = splitFinishedLine(before)?.title
+  const now = splitFinishedLine(after)?.title
+  if (!old || !now) return false
+  return old[0] === now[0] || old.at(-1) === now.at(-1)
 }
 
 /** Replays unacknowledged local edits over a durable clear/Undo/move without overwriting newer writing.

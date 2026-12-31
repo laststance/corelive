@@ -187,7 +187,12 @@ function mountEditor(
     })),
     retry: async () => undefined,
     details: async () => ({ total: 0, records: [] }),
-    undoHistory: async () => ({ total: 0, completions: [] }),
+    undoHistory: async () => ({
+      total: 0,
+      completions: [],
+      waitingIds: [],
+      openedCount: 0,
+    }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
     signIn: async () => undefined,
     openSettings: async () => undefined,

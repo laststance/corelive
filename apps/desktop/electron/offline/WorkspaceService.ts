@@ -1770,9 +1770,12 @@ export class WorkspaceService {
       ),
     )
     // Where finished lines are cleared, new words in one are a new line, which can be finished too.
-    const corrected = state.preferences.settings.liveEditorClearOnComplete
-      ? new Map<string, string>()
-      : correctedLines(draft.rows, command.rows)
+    // In a category for notes, "- [x] " is only text, and nothing of a note may leave the Mac.
+    const corrected =
+      state.preferences.settings.liveEditorClearOnComplete ||
+      isForNotes(state, command.categoryId)
+        ? new Map<string, string>()
+        : correctedLines(draft.rows, command.rows)
     for (const [id, completion] of Object.entries(state.completions)) {
       if (completion.categoryId !== command.categoryId || completion.restored)
         continue
@@ -2431,15 +2434,23 @@ export class WorkspaceService {
     command: Extract<WorkspaceCommand, { type: 'correctWords' }>,
   ): void {
     const completion = this.completion(state, command.completionId)
-    const row = Object.values(state.drafts)
-      .flatMap(({ rows }) => rows)
-      .find(({ completionId }) => completionId === completion.id)
+    const [noteId, row] =
+      Object.entries(state.drafts)
+        .flatMap(([id, { rows }]) => rows.map((each) => [id, each] as const))
+        .find(([, { completionId }]) => completionId === completion.id) ?? []
     const words = row && parseCheckboxLine(row.text, 0)
-    if (!row || !words?.checked || completion.cancelled)
+    if (
+      !row ||
+      !words?.checked ||
+      completion.cancelled ||
+      isForNotes(state, noteId!)
+    )
       throw new WorkspaceCommandError('record-unavailable')
     this.requireNoConflict(state, completion)
     const title = normalizeCompletedTitle(words.title)
     completion.rawText = openedText(row.text, completion.rawText)
+    // It waited to be cleared before the writer chose to keep finished lines, and now it has new words.
+    completion.clearAfter = null
     if (title === completion.title) return
     completion.title = title
     completion.revision =
@@ -2769,16 +2780,55 @@ function checkedText(raw: string): string {
   return markPlainLineCompleted(raw, 0)?.text ?? raw
 }
 
+/** Whether nothing is finished in a category; its text then stays on this Mac, also what looks like a finished line.
+ * @example isForNotes(state, command.categoryId) // => true for a file or a diary
+ */
+const isForNotes = (state: OfflineWorkspace, categoryId: string): boolean =>
+  state.categories.some(({ id, notesOnly }) => id === categoryId && notesOnly)
+
 /** Gives the text that a finished row had before it was finished, with the words it has now.
- * @param raw - What was written when the line was finished; it says whether the row had a `- [ ] `.
- * @example openedText('- [x] Pay the rent', 'Pay teh rent') // => 'Pay the rent'
+ * Finishing a line takes the spaces around its words away. They are only in the raw text, so they come back from
+ * there, except where the writer has typed new ones. Asking again with the result changes nothing.
+ * @param raw - What was written when the line was finished.
+ * @example openedText('- [x] Pay the rent', '  Pay teh rent') // => '  Pay the rent'
+ * @example openedText('- [x] Pay the rent', '- [ ] Pay teh rent') // => '- [ ] Pay the rent'
  */
 function openedText(row: string, raw: string): string {
   if (row === checkedText(raw)) return raw
-  // Only the mark changes, so every other character stays, also spaces at the end.
-  return parseCheckboxLine(raw, 0)
-    ? row.replace('- [x] ', '- [ ] ')
-    : row.replace('- [x] ', '')
+  const markStart = row.indexOf('- [x] ')
+  const indent = row.slice(0, markStart)
+  const written = outerSpaces(row.slice(markStart + '- [x] '.length))
+  const checkbox = parseCheckboxLine(raw, 0)
+  if (!checkbox) {
+    const old = outerSpaces(raw)
+    return (
+      (indent + written.before || old.before) +
+      written.words +
+      (written.after || old.after)
+    )
+  }
+  // A line that was typed with its mark opens without it, as any other one. Its indentation stays when it is finished.
+  const old = outerSpaces(
+    raw.slice(checkbox.leadingWhitespace.length + '- [ ] '.length),
+  )
+  return `${indent}- [ ] ${written.before || old.before}${written.words}${written.after || old.after}`
+}
+
+/** Splits a text from the spaces around it.
+ * @example outerSpaces('  Tea ') // => { before: '  ', words: 'Tea', after: ' ' }
+ */
+function outerSpaces(text: string): {
+  before: string
+  words: string
+  after: string
+} {
+  const words = text.trim()
+  const start = text.indexOf(words)
+  return {
+    before: text.slice(0, start),
+    words,
+    after: text.slice(start + words.length),
+  }
 }
 
 /**

@@ -34,9 +34,15 @@ export interface OfflineDetailsPage {
   total: number
   records: { entry: OutboxEntry; completion: OfflineCompletion }[]
 }
+/** The most finished lines in one {@link OfflineUndoPage}; Details reads its whole list again after each change. */
+export const HISTORY_LIMIT = 1000
 export interface OfflineUndoPage {
   total: number
   completions: OfflineCompletion[]
+  /** Those of {@link completions} that CoreLive Dashboard does not have. Without an account it means nothing. */
+  waitingIds: string[]
+  /** Lines that were opened again and that CoreLive Dashboard still shows as finished. */
+  openedCount: number
 }
 /** The length of the year in "Your year", today included. */
 export const FINISHED_YEAR_DAYS = 365
@@ -385,7 +391,7 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-undo-history': z.tuple([
     generation,
     pageOffset,
-    pageLimit,
+    z.number().int().min(1).max(HISTORY_LIMIT),
     z.string().max(255),
   ]),
   'offline-editor-recovery-copies': pagination,
