@@ -116,7 +116,7 @@ function OfferAfterFirstLine({
   if (!useHasFinishedLine(editor)) return <Line message={null} />
   return (
     <Line message={place.message}>
-      <MoveButton api={api} place={place} className="text-xs" />
+      <MoveButton api={api} place={place} className="text-xs text-foreground" />
     </Line>
   )
 }
