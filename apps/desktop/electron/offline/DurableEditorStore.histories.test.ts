@@ -21,6 +21,7 @@ import type {
   OfflineEditorSnapshot,
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { keepLineMarks, lineMarkAt } from '@corelive/live-editor/line-marks'
 import { expect, test } from 'vitest'
 
 import { DurableEditorStore } from '../../renderer/editor/DurableEditorStore'
@@ -54,7 +55,7 @@ const PIECES = [
   '  ',
   '買う',
   '🌱\n🌱',
-  '- [x] typed',
+  '- [x',
 ]
 
 /** The numbers of one history, always the same for the same one.
@@ -316,7 +317,7 @@ type Step = { finished: number; text: string | null }
 
 /** The words of a note, without its check marks and the spaces that finishing takes away. */
 const wordsOf = (text: string): string =>
-  text.replace(/^[^\S\n]*- \[[ x]\] /gm, '').replace(/[^\S\n]+/g, '')
+  text.replace(/^[^\S\n]*(- \[[ x]\] )+/gm, '').replace(/[^\S\n]+/g, '')
 
 test.each(HISTORIES)(
   'history %i keeps every character and every finished line',
@@ -359,7 +360,11 @@ test.each(HISTORIES)(
     /** One press or a few words. */
     const step = async (): Promise<void> => {
       const before = mac.text()
-      const place = random(before.length + 1)
+      const chosen = random(before.length + 1)
+      // The caret never stands inside a mark.
+      const mark = lineMarkAt(before, chosen)
+      const place =
+        mark && chosen >= mark.start && chosen < mark.end ? mark.end : chosen
       const caret = { start: place, end: place, direction: 'none' as const }
       const { store } = mac
       const kind = random(13)
@@ -372,10 +377,12 @@ test.each(HISTORIES)(
         expect(mac.text()).toBe(after)
         expected.type(before)
       } else if (kind === 3) {
-        const end = Math.min(before.length, place + 1 + random(12))
+        const to = Math.min(before.length, place + 1 + random(12))
         store.setSelection(caret)
-        const after = before.slice(0, place) + before.slice(end)
-        store.edit(after, { start: place, end })
+        const { start, end, kept } = keepLineMarks(before, place, to, 'delete')
+        if (kept !== '') return
+        const after = before.slice(0, start) + before.slice(end)
+        store.edit(after, { start, end })
         expect(mac.text()).toBe(after)
         if (after !== before) expected.type(before)
       } else if (kind <= 5) {
@@ -446,8 +453,11 @@ test.each(HISTORIES)(
       expect(new Set(named.map((row) => row.completionId)).size).toBe(
         named.length,
       )
-      for (const { completionId, text } of named) {
+      for (const { completionId, text } of [...rows, ...others]) {
+        if (!/^\s*- \[x\] /.test(text)) continue
         const words = text.trim().slice('- [x]'.length).trim()
+        // Nobody types a check mark here, so each one has its record.
+        expect(completionId, text).toBeDefined()
         expect(finished.has(completionId!)).toBe(true)
         if (words !== '') expect(finished.get(completionId!)).toBe(words)
       }

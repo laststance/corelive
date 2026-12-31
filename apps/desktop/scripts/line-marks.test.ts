@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import {
+  type CDPSession,
   chromium,
   type Browser,
   type Locator,
@@ -317,6 +318,105 @@ describe.skipIf(
     expect(await note.inputValue()).toBe(
       '- [x] Water the plants\nCall Ada\nLast',
     )
+  })
+
+  // Value: protects=the words and the finish of a line; fails_when=Command+Z writes words from before a finish into the note, or Shift+Command+Z finishes nothing; no_claim=other orders, see DurableEditorStore.histories.test.ts.
+  test('Command+Z opens the line that was just finished, takes nothing else, and leaves typing to the browser', async () => {
+    // Arrange
+    await write('Water the plants')
+    await page.keyboard.press('Meta+Enter')
+    await expect
+      .poll(async () => note.inputValue())
+      .toBe('- [x] Water the plants')
+
+    // Act: the second press has nothing left to take back.
+    await page.keyboard.press('Meta+z')
+    await page.keyboard.press('Meta+z')
+
+    // Assert
+    await expect.poll(async () => note.inputValue()).toBe('Water the plants')
+
+    // Act
+    await page.keyboard.press('Meta+Shift+z')
+
+    // Assert
+    await expect
+      .poll(async () => note.inputValue())
+      .toBe('- [x] Water the plants')
+
+    // Act
+    await page.keyboard.type('Call Ada')
+    await page.keyboard.press('Meta+z')
+
+    // Assert: the browser takes the typing back, in one step or two, and the line stays finished.
+    await expect
+      .poll(async () => note.inputValue())
+      .toMatch(/^- \[x\] Water the plants\n?C?$/)
+  })
+
+  // Value: protects=whole words for somebody who dictates; fails_when=text that comes without a key joins the line that was just finished, or the next letters land inside a word; no_claim=text that another app sets through accessibility, see the pull request.
+  describe('text without a key after a finish', () => {
+    let session: CDPSession
+    beforeAll(async () => {
+      session = await page.context().newCDPSession(page)
+    })
+    afterAll(async () => session.detach())
+
+    /** Composes like dictation: the words grow, and are written at the end. */
+    const compose = async (text: string): Promise<void> => {
+      for (const length of [4, text.length])
+        await session.send('Input.imeSetComposition', {
+          text: text.slice(0, length),
+          selectionStart: length,
+          selectionEnd: length,
+        })
+      await session.send('Input.insertText', { text })
+    }
+    const insert = async (text: string): Promise<void> => {
+      await session.send('Input.insertText', { text })
+    }
+
+    test.each([
+      ['inserted', 'at the end of', 16, insert],
+      ['inserted', 'in the middle of', 5, insert],
+      ['composed', 'at the end of', 16, compose],
+      ['composed', 'in the middle of', 5, compose],
+    ])(
+      '%s words with the caret %s the line stand whole on the next line, and typing goes on behind them',
+      async (_how, _where, caret, bring) => {
+        // Arrange
+        await write('Water the plants\nLast')
+        await select(caret)
+        await page.keyboard.press('Meta+Enter')
+        await expect
+          .poll(async () => note.inputValue())
+          .toBe('- [x] Water the plants\nLast')
+
+        // Act
+        await bring('Dictated words')
+        await page.keyboard.type(' and more')
+
+        // Assert
+        await expect
+          .poll(async () => note.inputValue())
+          .toBe('- [x] Water the plants\nDictated words and more\nLast')
+      },
+    )
+
+    test('words that are inserted before the finish is saved stay whole too', async () => {
+      // Arrange
+      await write('Water the plants')
+
+      // Act
+      await page.keyboard.press('Meta+Enter')
+      await insert('Dictated words')
+      await page.keyboard.type(' and more')
+
+      // Assert
+      await expect
+        .poll(async () => note.inputValue())
+        .toBe('- [x] Water the plants\nDictated words and more')
+    })
   })
 
   describe('a finished line and its record', () => {

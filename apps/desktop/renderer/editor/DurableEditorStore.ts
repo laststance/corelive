@@ -30,7 +30,7 @@ import {
 } from './draftEdits'
 import type { EditorSelection } from './editorInput'
 import { isRefusedBySchema } from './isRefusedBySchema'
-import type { TextEditRange } from './rowIdentity'
+import { findRange, type TextEditRange } from './rowIdentity'
 
 type Buffer = {
   ownerId: string
@@ -411,7 +411,8 @@ export class DurableEditorStore {
   edit(text: string, range?: TextEditRange): void {
     const buffer = this.current
     if (!buffer || this.main.phase !== 'ready') return
-    if (text === rowsText(buffer.rows)) return
+    const before = rowsText(buffer.rows)
+    if (text === before) return
     this.past = []
     this.future = []
     this.hasTyped = true
@@ -424,7 +425,7 @@ export class DurableEditorStore {
     const { rows, edit } = editDraftRows(
       buffer.rows,
       text,
-      range,
+      range ?? findRange(before, text),
       ++buffer.version,
       undefined,
       // In a category for notes, a checked line is only text.
@@ -1268,8 +1269,11 @@ export class DurableEditorStore {
       !buffer.saveFailed &&
       (version <= buffer.acknowledged ||
         !buffer.edits.some((edit) => edit.version <= version))
-    )
+    ) {
+      // Letters that were typed and deleted again leave nothing to save. Their finish is the newest step all the same.
+      buffer.acknowledged = Math.max(buffer.acknowledged, version)
       return true
+    }
     // Even a reverted failed edit needs an ACK to clear main's retained rescue copy.
     const edits = buffer.edits.filter((edit) => edit.version <= version)
     const rows = applyDraftEdits(buffer.base.rows, edits)

@@ -1969,3 +1969,38 @@ test('Return before the first word of a line that is being finished moves the fi
   expect(store.completionAt(1)).not.toBeNull()
   expect(await finishedTitles(worker)).toEqual(['Tea'])
 })
+
+// Value: protects=the record of a line; fails_when=the browser takes back a Return in the middle of it, and the check mark stands there without a record; no_claim=the key, see line-marks.test.ts.
+test('a finished line that was split with Return keeps its record when the browser takes that back', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Water the plants\nLater')
+  await store.completeAt(0)
+  const record = store.completionAt(0)
+  store.edit('- [x] Water\n the plants\nLater', { start: 11, end: 11 })
+
+  // Act
+  store.edit('- [x] Water the plants\nLater')
+  await store.settleCorrections()
+
+  // Assert
+  expect(record).not.toBeNull()
+  expect(store.completionAt(0)).toBe(record)
+  expect(await finishedTitles(worker)).toEqual(['Water the plants'])
+})
+
+// Value: protects=the way back after a slip; fails_when=Command+Z does nothing for a line that was finished right after a letter was typed and deleted; no_claim=none beyond protects.
+test('Command+Z opens a line that was finished after a letter was typed and deleted again', async () => {
+  // Arrange
+  const { store } = await createFixture('Tea')
+  store.edit('Teas', { start: 3, end: 3 })
+  store.edit('Tea', { start: 3, end: 4 })
+  await store.completeAt(0)
+  expect(store.getSnapshot().text).toBe('- [x] Tea')
+
+  // Act
+  const isForLine = await pressUndo(store)
+
+  // Assert
+  expect(isForLine).toBe(true)
+  expect(store.getSnapshot().text).toBe('Tea')
+})

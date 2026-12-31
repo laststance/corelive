@@ -114,3 +114,16 @@ export function createLineRemapper(
     return index + next.length - previous.length
   }
 }
+
+/** Finds what changed when nobody says it, as when the browser takes back a Return in the middle of a line.
+ * @example findRange('Te\na', 'Tea') // => { start: 2, end: 3 }
+ */
+export function findRange(before: string, after: string): TextEditRange {
+  const shorter = Math.min(before.length, after.length)
+  let start = 0
+  while (start < shorter && before[start] === after[start]) start++
+  let kept = 0
+  while (kept < shorter - start && before.at(-1 - kept) === after.at(-1 - kept))
+    kept++
+  return { start, end: before.length - kept }
+}
