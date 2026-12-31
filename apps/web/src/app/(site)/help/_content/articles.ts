@@ -561,7 +561,11 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'You signed in with another account',
-            text: 'A Mac stays with the first account that you connect it with, and sends nothing to another one. Press **Sign out** in **Settings ▸ Account**, and sign out of CoreLive Dashboard in your browser too. Then sign in with the first one.',
+            text: 'A Mac belongs to the first account that you connect it with, and sends nothing to another one while that account exists. Press **Sign out** in **Settings ▸ Account**, and sign out of CoreLive Dashboard in your browser too. Then sign in with the first one.',
+          },
+          {
+            title: 'Settings ▸ Account says that the account was deleted',
+            text: 'Your finished lines are still on this Mac. Press **Sign in** there, sign in with another account, and press **Connect this Mac**. Then a copy of every line that has its text here goes to that account.',
           },
           {
             title: 'Settings ▸ Account says “1 change needs a look”',
@@ -662,7 +666,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               '“Your login shell did not answer” or “CoreLive could not look for agents”',
-            text: 'Your Mac did not say in time which programs it has. Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more.',
+            text: 'Your Mac did not say in time which programs it has. Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more. When it stands below an agent, nothing was changed. Press the button of the agent again. When a command stands there, you can also run it in Terminal. When **Connect** never works, [add CoreLive by hand](/help/ai-agents). When **Disconnect** or **Connect again** never works, open the settings file of the agent, look at the entry `corelive`, and delete it when it starts CoreLive.',
           },
           {
             title: 'The agent is not in the list, such as Cursor',
@@ -1265,7 +1269,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Take the connection away',
-            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it. Devin CLI can use CoreLive as long as Claude Code is connected, so disconnect both.',
+            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it. Devin CLI can use CoreLive as long as Claude Code is connected, so disconnect both. When it says that your login shell did not answer, nothing was changed. [This is what you can do](/help/agent-does-not-connect).',
           },
           {
             title: 'Any other agent',
@@ -1349,7 +1353,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'No. You need one only for CoreLive Dashboard, which shows the lines of all your Macs in the browser.',
         before:
-          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac stays with the first account that you connect, and can never connect to another one.',
+          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac belongs to one account. Another one can take its place only after that account [was deleted](/help/delete-account).',
         stepsTitle: 'Connect an account',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **Account** on the left.',
@@ -1452,7 +1456,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Your writing stays on this Mac, and CoreLive sends nothing more to your account.',
         before:
-          'A Mac stays with the first account that you connect it with. When you sign in with another one later, CoreLive sends nothing.',
+          'A Mac belongs to the first account that you connect it with. When you sign in with another one while that account exists, CoreLive sends nothing.',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **Account** on the left.',
           'Press **Sign out**. CoreLive asks once more, so press **Sign out** again.',
@@ -1475,20 +1479,21 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Press **Delete account** in the Settings of CoreLive Dashboard. The notes and finished lines on your Macs stay there.',
         before:
-          'Nobody can undo this, and a Mac that you connected cannot connect to another account later. If you want to keep the finished lines of the account, press **Download as text** in the same place first. Do that too when a line on your Mac says that its text is on CoreLive Dashboard, because its words are only there.',
+          'Nobody can undo this. If you want to keep the finished lines of the account, press **Download as text** in the same place first. Do that too when a line on your Mac says that its text is on CoreLive Dashboard, because its words are only there.',
         steps: [
           'Open [the Settings of CoreLive Dashboard](/settings), and go to **Account**.',
           'Press **Delete account**. A window shows the email address of the account.',
           'Type `delete` in the field, and press **Delete account** there.',
-          'On each Mac that you connected, press **Sign out** in **Settings ▸ Account**.',
         ],
         worked:
-          'You see the start page of the website, and **Settings ▸ Account** on your Mac shows **Sign in**.',
+          'You see the start page of the website. When a Mac that is still signed in is online, **Settings ▸ Account** there says a little later that the account was deleted.',
         stuck:
           'When it says “Your data is deleted. The sign-in could not be removed. Try again.”, press **Delete account** once more.',
         notes: [
           'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
           'The page about [privacy](/privacy) says what stays after that.',
+          'A Mac on which you had pressed **Sign out** asks nobody. It learns of the deletion when you sign in there.',
+          'To use CoreLive Dashboard again, press **Sign in** in **Settings ▸ Account** on your Mac, and sign in with any account. The same email address works again. CoreLive asks before it sends anything. After **Connect this Mac**, a copy of the finished lines on that Mac goes there. Lines that you had undone stay out, and so do lines without their text.',
         ],
         explains: ['dashboard#settings-delete-account'],
         related: ['sign-out', 'remove', 'account'],
@@ -1611,7 +1616,7 @@ export const TOPICS: readonly Topic[] = [
           'If you want a file with your writing, [make a copy](/help/copy-of-my-writing) before you remove CoreLive.',
         steps: [
           'In **Settings ▸ Application**, turn off **Start at login** and **Chrome extension**.',
-          'If you connected an AI agent, press **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, delete the entry `corelive` in its settings file.',
+          'If you connected an AI agent, press **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, and when **Disconnect** does not work, open the settings file of the agent, look at the entry `corelive`, and delete it when it starts CoreLive.',
           'Quit CoreLive with [[⌘Q]].',
           'In Finder, open the Applications folder, and drag CoreLive to the Trash.',
         ],

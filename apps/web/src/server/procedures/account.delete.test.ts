@@ -25,7 +25,7 @@ import {
 } from '@/db/schema'
 import { deleteAccountData } from '@/server/deletedAccount/deleteAccountData'
 
-import { deleteAccount, whoami } from './account'
+import { deleteAccount, wasDeleted, whoami } from './account'
 import { describeIfDb } from './describeIfDb'
 
 const { deleteUser, getUser } = vi.hoisted(() => ({
@@ -356,5 +356,59 @@ describeIfDb('account.delete', () => {
         await db.select().from(userTable).where(eq(userTable.clerkId, clerkId)),
       ).toEqual([])
     }
+  })
+})
+
+describeIfDb('account.wasDeleted', () => {
+  // Value: protects=a Mac that was off during the deletion, or whose sign-in is gone, learns the truth; fails_when=the answer needs a sign-in, is wrong, or creates an account; no_claim=how the Mac uses the answer.
+  test('tells anybody who has the ID whether the account was deleted, without a sign-in', async () => {
+    // Arrange
+    const ada = signInAsNewAccount()
+    const grace = signInAsNewAccount()
+    const unknown = signInAsNewAccount()
+    await useAccount(ada.clerkId)
+    await useAccount(grace.clerkId)
+    await call(
+      deleteAccount,
+      { confirmation: 'delete', expectedAccountId: ada.clerkId },
+      ada.context,
+    )
+    const nobody = { context: { headers: new Headers() } }
+
+    // Act
+    const answers = [
+      await call(wasDeleted, { accountId: ada.clerkId }, nobody),
+      await call(wasDeleted, { accountId: grace.clerkId }, nobody),
+      await call(wasDeleted, { accountId: unknown.clerkId }, nobody),
+    ]
+
+    // Assert
+    expect(answers).toEqual([
+      { isDeleted: true },
+      { isDeleted: false },
+      { isDeleted: false },
+    ])
+    expect(
+      await db
+        .select()
+        .from(userTable)
+        .where(eq(userTable.clerkId, unknown.clerkId)),
+    ).toEqual([])
+  })
+
+  // Value: protects=the database from questions that no Mac asks; fails_when=an empty or endless ID reaches it; no_claim=none beyond protects.
+  test.each([
+    ['an empty ID', ''],
+    ['an endless ID', 'u'.repeat(65)],
+  ])('%s is refused', async (_name, accountId) => {
+    // Act
+    const attempt = call(
+      wasDeleted,
+      { accountId },
+      { context: { headers: new Headers() } },
+    )
+
+    // Assert
+    await expect(attempt).rejects.toMatchObject({ code: 'BAD_REQUEST' })
   })
 })

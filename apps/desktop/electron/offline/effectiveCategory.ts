@@ -76,3 +76,17 @@ export function categoryThatTookOver(
     ? (state.categories.find((category) => category.isDefault)?.id ?? current)
     : current
 }
+
+/** Finds a category whose note can be opened: the default one for a category that the old format lost.
+ * @example openCategory(state, completion.categoryId)
+ */
+export function openCategory(
+  state: OfflineWorkspace,
+  categoryId: string,
+): string {
+  const isLost = state.categories.some(
+    (category) => category.id === categoryId && category.historical,
+  )
+  const fallback = state.categories.find((category) => category.isDefault)
+  return isLost && fallback ? fallback.id : categoryId
+}

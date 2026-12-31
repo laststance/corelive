@@ -43,6 +43,15 @@ export const AccountWhoamiOutputSchema = z.object({
 })
 export type AccountWhoami = z.infer<typeof AccountWhoamiOutputSchema>
 
+/** What a Mac asks `account.wasDeleted` about the account it belongs to. It needs no sign-in, because a deleted account has none. */
+export const AccountWasDeletedInputSchema = z.object({
+  /** The Clerk ID. */
+  accountId: z.string().min(1).max(64),
+})
+export const AccountWasDeletedOutputSchema = z.object({
+  isDeleted: z.boolean(),
+})
+
 export type SyncCategoryApplyInput = z.infer<
   typeof CategorySyncApplyInputSchema
 >

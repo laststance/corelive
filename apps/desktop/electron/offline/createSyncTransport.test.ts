@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { readAccountFrames } from '../mcp/historyStream'
 
 import {
+  askWasDeleted,
   createMcpAccountClient,
   createSyncTransport,
   isSyncAuthenticationError,
@@ -57,6 +58,34 @@ test('whoami asks the account.whoami procedure with the bearer and returns the v
   expect(fetcher.mock.calls[0]![0]).toBe(
     'https://www.corelive.app/api/orpc/account/whoami',
   )
+})
+
+// Value: protects=the question about a deleted account, which has no sign-in to show; fails_when=it sends a credential, or takes a refusal or a strange answer for a yes; no_claim=when the controller asks.
+test('asks without a sign-in whether an account was deleted, and takes only a clear answer', async () => {
+  // Arrange
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ json: { isDeleted: true } }))
+    .mockResolvedValueOnce(Response.json({ json: { isDeleted: false } }))
+    .mockResolvedValueOnce(Response.json({ json: { accountId: 'user_abc' } }))
+    .mockResolvedValueOnce(new Response('Not found', { status: 404 }))
+  const ask = async () =>
+    askWasDeleted('https://corelive.app', 'user_abc', fetcher)
+
+  // Act
+  const answers = [await ask(), await ask()]
+  const strange = await ask().catch(() => 'no answer')
+  const missing = await ask().catch(() => 'no answer')
+
+  // Assert
+  expect(answers).toEqual([true, false])
+  expect([strange, missing]).toEqual(['no answer', 'no answer'])
+  const [url, init] = fetcher.mock.calls[0]!
+  expect(url).toBe('https://www.corelive.app/api/orpc/account/wasDeleted')
+  expect(new Headers(init?.headers).has('Authorization')).toBe(false)
+  expect(JSON.parse(String(init?.body))).toMatchObject({
+    json: { accountId: 'user_abc' },
+  })
 })
 
 test.each(['rpc', 'plain'] as const)(

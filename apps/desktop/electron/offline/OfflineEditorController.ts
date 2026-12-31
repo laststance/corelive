@@ -54,6 +54,8 @@ type ControllerOptions = {
   broker: Pick<TokenBroker, 'acquire' | 'reset' | 'revoke'>
   transport: (token: string) => CompletionSyncTransport
   mcpClient?: (token: string) => McpAccountClient
+  /** Asks the server, without a sign-in, whether an account was deleted. */
+  wasDeleted: (accountId: string) => Promise<boolean>
   /** Pre-offline plaintext notes, imported once by the v1 migration (D7). */
   legacyNotes: () => Record<string, string>
   requestFlush: (generation: number) => Promise<boolean>
@@ -74,6 +76,9 @@ type ControllerOptions = {
 
 /** Sign-out's remote revoke bound (D3 step 3). */
 const REMOTE_REVOKE_TIMEOUT_MS = 5000
+
+/** How long the server's "no" about a deleted account is believed while sync does not work. */
+const NOT_DELETED_MS = 60 * 60 * 1000
 
 /**
  * Owns the device workspace, the optional account attachment and background synchronization.
@@ -147,8 +152,66 @@ export class OfflineEditorController {
           this.invalidateMcpAccount()
         this.loopStatus = status
         this.publishSync()
+        // An account that is gone looks like a lost connection or like a sign-in that ran out.
+        if (status === 'idle') this.nextDeletionCheck = 0
+        if (status === 'offline' || status === 'sign-in-required')
+          void this.checkDeletion()
       },
     })
+  }
+
+  /** When a sync that does not work may ask again whether the account was deleted. */
+  private nextDeletionCheck = 0
+
+  /**
+   * Finds out why the connected account cannot sync. The sync loop reports each pass that failed, and
+   * only the first one after a good one asks; a "no" then counts for {@link NOT_DELETED_MS}.
+   * @example void this.checkDeletion()
+   */
+  private async checkDeletion(): Promise<void> {
+    const accountId = this.registryState?.attachedAccountId
+    const now = Date.now()
+    if (!accountId || now < this.nextDeletionCheck) return
+    this.nextDeletionCheck = now + NOT_DELETED_MS
+    // Without an answer the next pass asks again.
+    if ((await this.learnDeletion(accountId)) === null)
+      this.nextDeletionCheck = 0
+  }
+
+  /**
+   * Asks the server about an account and remembers a "yes": sync ends, and another account may connect.
+   * The notes, the finished lines and the binding stay as they are until somebody presses Connect.
+   * @param accountId - The account that this Mac belongs to.
+   * @returns
+   * - true when it was deleted, and that is on the disk
+   * - false when it was not
+   * - null when nobody knows: no answer, or the disk refused it
+   * @example if (await this.learnDeletion('user_123')) await this.offerConnect(who)
+   */
+  private async learnDeletion(accountId: string): Promise<boolean | null> {
+    if (this.isDeleted(accountId)) return true
+    try {
+      if (!(await this.options.wasDeleted(accountId))) return false
+      await this.withSessionLock(async () => {
+        const isAttached = this.registryState?.attachedAccountId === accountId
+        this.registryState = await this.registry.update({
+          deletedAccountId: accountId,
+          ...(isAttached ? { attachedAccountId: null } : {}),
+        })
+        if (!isAttached) return
+        this.invalidateMcpAccount()
+        await this.loop.stop()
+        this.signedIn = null
+        this.firstUpload = null
+        this.pendingEmail = null
+        this.loopStatus = 'idle'
+      })
+      this.options.log?.('ACCOUNT_DELETED')
+      this.publishSync()
+      return true
+    } catch {
+      return null
+    }
   }
 
   /** The email stored at Connect time, used until the binding carries it. */
@@ -447,12 +510,17 @@ export class OfflineEditorController {
     const who = await this.verifyIdentity(clerkId)
     // A session end during the identity round trip wins, even one that already finished.
     const context = this.context
-    if (!who || !context || epoch !== this.signOutEpoch) return
-    const bound = await context.worker.call('binding', null)
+    if (!context || epoch !== this.signOutEpoch) return
+    const known = await context.worker.call('binding', null)
+    const previous = known?.accountId ?? this.registryState?.attachedAccountId
+    // A deleted account can still have its sign-in, when Clerk failed; then nobody confirms who it is.
+    const isUnclear = who ? previous !== who.clerkId : previous === clerkId
+    if (previous && isUnclear) await this.learnDeletion(previous)
+    if (!who) return
     // The decision commits under the session lock, so it lands wholly before or is dropped by a
     // session end that began meanwhile; network waits never hold the lock.
     await this.withSessionLock(async () =>
-      this.commitSession(who, bound, epoch),
+      this.commitSession(who, context, epoch),
     )
     this.publishSync()
   }
@@ -460,22 +528,23 @@ export class OfflineEditorController {
   /**
    * Writes {@link handleSession}'s routing decision unless a session end began since it was queued.
    * @param who - The verified identity.
-   * @param bound - The workspace binding read before taking the lock.
+   * @param context - The workspace. Its binding is read here, because Connect may just have changed it.
    * @param epoch - {@link signOutEpoch} when the notification arrived.
-   * @example await this.withSessionLock(async () => this.commitSession(who, bound, epoch))
+   * @example await this.withSessionLock(async () => this.commitSession(who, context, epoch))
    */
   private async commitSession(
     who: { clerkId: string; email: string | null },
-    bound: { accountId: string } | null,
+    context: AccountContext,
     epoch: number,
   ): Promise<void> {
     if (epoch !== this.signOutEpoch) return
+    const bound = await context.worker.call('binding', null)
     const attached = this.registryState?.attachedAccountId
     if (attached !== who.clerkId) this.invalidateMcpAccount()
     this.signedIn = who
     // A Connect that attached before the first sync pass wrote its binding still counts as bound.
     const boundTo = bound?.accountId ?? attached ?? null
-    if (!boundTo) {
+    if (!boundTo || this.isDeleted(boundTo)) {
       // DA4/EA2b: an unbound Mac waits for Connect; nothing is sent to the sync endpoints.
       await this.offerConnect(who)
     } else if (boundTo === who.clerkId) {
@@ -495,6 +564,13 @@ export class OfflineEditorController {
       // With no binding written yet the Mac is still unbound, so the new account may Connect.
       if (!bound) await this.offerConnect(who)
     }
+  }
+
+  /** Whether the server has said that this account was deleted.
+   * @example if (this.isDeleted(binding.accountId)) return 'account-deleted'
+   */
+  private isDeleted(accountId: string): boolean {
+    return this.registryState?.deletedAccountId === accountId
   }
 
   /**
@@ -612,7 +688,8 @@ export class OfflineEditorController {
 
   /**
    * Attaches the pending account after the user pressed Connect this Mac (DA4, EA2b). The binding
-   * is written by the first sync pass; nothing was sent before this.
+   * is written by the first sync pass; nothing was sent before this. A Mac that belonged to a deleted
+   * account forgets that one first, so all of its finished lines count as never sent.
    * @param promptId - The prompt shown by {@link accountStatus}.
    * @returns Whether that prompt was accepted.
    * @example if (await controller.connect(promptId)) showUploading()
@@ -623,9 +700,12 @@ export class OfflineEditorController {
     if (!pending || !context || this.sessionEnding) return false
     const epoch = this.signOutEpoch
     const bound = await context.worker.call('binding', null)
-    if (bound && bound.accountId !== pending.accountId) return false
+    const deletedId =
+      bound && this.isDeleted(bound.accountId) ? bound.accountId : null
+    if (bound && !deletedId && bound.accountId !== pending.accountId)
+      return false
     // DA4: the progress count is every unsent keep, archived history included.
-    const total = await context.worker.call('pendingTotal', null)
+    let total = await context.worker.call('pendingTotal', null)
     // Commits under the session lock: a session end that began meanwhile wins, and a newer sign-in
     // that replaced the prompt is never attached under the old account.
     const accepted = await this.withSessionLock(async () => {
@@ -636,16 +716,28 @@ export class OfflineEditorController {
         !this.matchingConnectPrompt(promptId)
       )
         return false
+      if (deletedId) {
+        const view = await context.worker.call('forgetAccount', {
+          accountId: deletedId,
+        })
+        this.publishView(view, context.generation)
+        // The lines that the deleted account had count as never sent now.
+        total = await context.worker.call('pendingTotal', null)
+      }
       this.firstUpload = total > 0 ? { state: 'uploading', count: total } : null
       this.pendingEmail = pending.displayEmail || null
       this.registryState = await this.registry.update({
         attachedAccountId: pending.accountId,
+        deletedAccountId: null,
         pendingConnect: null,
         signOutPending: false,
       })
       return true
     })
     if (!accepted) return false
+    // Nothing is there before the first pass is through, and an answer about another account says nothing here.
+    this.loopStatus = 'syncing'
+    this.nextDeletionCheck = 0
     this.loop.wake()
     this.publishSync()
     return true
@@ -686,7 +778,8 @@ export class OfflineEditorController {
   }
 
   /**
-   * Classifies the account relationship: attached, signed out with a binding, or another account.
+   * Classifies the account relationship: attached, signed out with a binding, another account, or an
+   * account that was deleted.
    * @param binding - The workspace binding, or null before the first attach.
    * @returns The {@link AccountState} shown by Settings ▸ Account.
    * @example const state = this.accountState(view?.binding ?? null)
@@ -694,6 +787,7 @@ export class OfflineEditorController {
   private accountState(binding: { accountId: string } | null): AccountState {
     if (this.isAttached()) return 'attached'
     if (!binding) return 'never-attached'
+    if (this.isDeleted(binding.accountId)) return 'account-deleted'
     const isOtherAccount =
       this.signedIn !== null && this.signedIn.clerkId !== binding.accountId
     return isOtherAccount ? 'other-account' : 'signed-out'
@@ -716,7 +810,9 @@ export class OfflineEditorController {
       signedInEmail:
         state === 'other-account' ? (this.signedIn?.email ?? null) : null,
       waitingCount: view?.pendingCount ?? 0,
-      needsALookCount: view?.needsALookCount ?? 0,
+      // Nobody can compare a change with an account that is gone.
+      needsALookCount:
+        state === 'account-deleted' ? 0 : (view?.needsALookCount ?? 0),
       lastSyncedAt: binding?.lastSyncedAt ?? null,
       pendingConnect: pending
         ? { displayEmail: pending.displayEmail, promptId: pending.promptId }
@@ -1310,7 +1406,11 @@ export class OfflineEditorController {
     const base = {
       waitingCount: view.pendingCount,
       lastSyncedAt: view.binding?.lastSyncedAt ?? null,
-      boundEmail: view.binding?.displayEmail ?? null,
+      // For LiveEditor, a Mac whose account is gone is a Mac without an account.
+      boundEmail:
+        view.binding && !this.isDeleted(view.binding.accountId)
+          ? view.binding.displayEmail
+          : null,
     }
     if (!this.isAttached()) return { state: 'local-only', ...base }
     switch (this.loopStatus) {

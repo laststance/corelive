@@ -157,6 +157,7 @@ type RequestOf<Type extends WorkspaceWorkerRequest['type']> = Extract<
 >
 
 type CategorySyncType =
+  | 'forgetAccount'
   | 'reconcile'
   | 'categoryPending'
   | 'markCategorySent'
@@ -227,10 +228,14 @@ async function dispatch(request: WorkspaceWorkerRequest): Promise<unknown> {
           request.input.receipts,
         ),
       )
-    case 'markSynced':
-      return view(
-        await service.markSynced(request.input.accountId, request.input.at),
+    case 'markSynced': {
+      const synced = await service.markSynced(
+        request.input.accountId,
+        request.input.at,
       )
+      if (service.hasUnarchivedLines()) scheduleArchive(true)
+      return view(synced)
+    }
     case 'checkpoint': {
       const state = await service.checkpoint(
         request.input.accountId,
@@ -251,6 +256,12 @@ async function dispatchCategorySync(
   request: RequestOf<CategorySyncType | ReadType | HistoryType>,
 ): Promise<unknown> {
   switch (request.type) {
+    case 'forgetAccount': {
+      const forgotten = await service.forgetAccount(request.input.accountId)
+      // The view counts old lines only after they were read.
+      await service.pendingTotal()
+      return view(forgotten)
+    }
     case 'reconcile':
       return view(await service.reconcileCategories(request.input))
     case 'categoryPending':
