@@ -51,11 +51,31 @@ test('saving sends the typed lines without blank rows, for the chosen category',
     expect.objectContaining({
       type: 'dailyLinesSet',
       categoryId: '00000000-0000-4000-8000-000000000003',
-      lines: ['Run', 'Read 10 pages'],
+      lines: ['Run', '  Read 10 pages'],
     }),
   )
-  expect(field).toHaveValue('Run\nRead 10 pages')
+  expect(field).toHaveValue('Run\n  Read 10 pages')
   expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+})
+
+// Value: protects=a daily line written with spaces before it; fails_when=the form cuts them before it saves; no_claim=what the note shows, which dailyLines covers.
+test('the spaces before a line are saved with it', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+  })
+  await user.click(screen.getByRole('textbox', { name: 'Daily lines' }))
+  await user.paste('Plan\n  - [ ] Read the plan  \n')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(fake.api.categories.command).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ lines: ['Plan', '  - [ ] Read the plan'] }),
+  )
 })
 
 test('the saved list is shown, and an unchanged form cannot be saved', async () => {

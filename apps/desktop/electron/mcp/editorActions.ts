@@ -243,9 +243,8 @@ async function runEditorAction(
       )
     },
     record_completed_task: async (args) => {
-      const categoryId = requireCategory(
-        args.categoryId ?? workspace.selectedCategoryId,
-      )
+      // The workspace checks the category itself: a repeated request must succeed also after it is gone.
+      const categoryId = args.categoryId ?? workspace.selectedCategoryId
       const completionId = args.completionId ?? randomUUID()
       return command(
         {
@@ -259,7 +258,10 @@ async function runEditorAction(
             : Date.now(),
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         },
-        { completionId, categoryId },
+        // Whether a repeated request without a category went to the one selected now is not known here.
+        args.completionId && args.categoryId === undefined
+          ? { completionId }
+          : { completionId, categoryId },
       )
     },
     undo_completion: async (args) => command({ type: 'undo', ...args }, args),

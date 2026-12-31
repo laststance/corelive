@@ -1653,6 +1653,30 @@ describe('A finished task can move to another category', () => {
     },
   )
 
+  // Value: protects=an agent that lost the answer before the category was deleted; fails_when=it is told that nothing was recorded; no_claim=the agent itself.
+  test('the same task sent again succeeds also when its category is gone', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({
+        id,
+        categoryId: categoryUuid(1),
+        originalCategoryId: categoryUuid(2),
+        rawText: 'Send the invoice',
+      })
+      workspace.categoryMoves = { [categoryUuid(2)]: categoryUuid(1) }
+      workspace.categories = workspace.categories.filter(
+        (category) => category.id !== categoryUuid(2),
+      )
+      delete workspace.drafts[categoryUuid(2)]
+    })
+
+    // Act
+    await service.execute(record(categoryUuid(2)))
+
+    // Assert
+    expect(Object.keys((await file.read()).completions)).toEqual([id])
+  })
+
   // Value: protects=clearing a finished line after its task moved; fails_when=CoreLive says it is cleared and the line stays; no_claim=none beyond protects.
   test('the finished line of a task that was retired can be cleared after a move', async () => {
     // Arrange
