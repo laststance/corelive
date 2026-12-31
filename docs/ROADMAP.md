@@ -6,6 +6,25 @@
 
 **Web role (since #215/#216, 2026-11-03):** sign-in, the read-only Home dashboard, Appearance and category management. Category management stays on the web by decision (#216 U1 and C30). The desktop is account-optional and is the only writing surface; the desktop-only toggles (Today Ember) are not on the web. Requests to the retired editor URLs (`/write`, `/live-editor` and `/braindump`) return 404.
 
+## Direction — decided 2026-12-31 (#253)
+
+**CoreLive keeps one line at a time, and the finished lines are the product.** It is not a task manager like Linear and not a note archive like Obsidian. The writing side stays as small as it is; new work goes into what a finished line gives back.
+
+The owner asked to take the recommended answer and was not there to talk it through, so the check below can change it.
+
+- **Ruled out:** due dates, priorities, states, assignees, boards; links between notes, tags, a graph, a vault, plugins.
+- **Taken from the other two, and finished:** categories inside categories, and text files with Markdown highlighting in categories for notes (#246, #247). These notes are a place to think beside the loop, not a second product.
+
+**Check, two weeks after the first desktop release that has #246 and #247.** Save a backup on the release day and one on the check day (`save_workspace_backup`), then compare:
+
+| What the two weeks show                                                 | What it means                                                   |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Finished lines per day stay or grow                                     | The direction holds                                             |
+| Most new writing is in categories for notes, and few lines are finished | CoreLive is used as a note app: look at the Obsidian side again |
+| Many lines are open in both backups (the same row id)                   | The missing piece is on the task side                           |
+
+Three questions only the owner can answer belong to the check: Which line was good to see again, and where? What went into another app although CoreLive was open? If one screen could stay besides the editor, which one?
+
 Design record: [docs/design/roadmap-2026-09-no-login-live-editor.md](design/roadmap-2026-09-no-login-live-editor.md) (office-hours 2026-09-02, approved; eng review 2026-09-02, D1–D16 folded; design review 2026-09-04, DR1–DR10 folded, 14 tasks). Superseded by #215: the web LiveEditor it planned was removed.
 
 ## Now
@@ -15,11 +34,12 @@ Design record: [docs/design/roadmap-2026-09-no-login-live-editor.md](design/road
 
 ## Next
 
-- Nothing decided. The next thing comes from the Later list, in that order.
+- **Look back in LiveEditor itself:** the finished lines of one day, without opening the browser. Details already lists what was finished on this Mac, 20 on a page; a day is what is missing.
 
 ## Later
 
-- skill-tree: keep or delete, decided by the criterion.
+- **Finished things from elsewhere:** a merged pull request becomes a finished line. Chrome (#249) and AI agents (`record_completed_task`) can add them already.
+- **skill-tree: kept until the check above.** It only takes tasks from the old web to-do list, so nothing new comes in. If the owner has not used it by then, it goes; if they have, it gets the lines finished in CoreLive for Mac.
 
 ## Completed maintenance — 2026-10-05
 
