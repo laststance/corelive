@@ -35,7 +35,7 @@ export type Step =
     }
 
 /** Something that can go wrong after the steps. */
-export interface Trouble {
+interface Trouble {
   /** What a person sees then, as a question with marks. */
   sign: string
   /** What helps. */

@@ -79,11 +79,15 @@ const named = (page: Page, name: string, exact = false): Locator =>
 async function firstSeen(matches: Locator): Promise<Locator | null> {
   for (const match of await matches.all()) {
     const isSeen = await match.evaluate((element) => {
-      const { x, y, width, height } = element.getBoundingClientRect()
+      const box = element.getBoundingClientRect()
       // The page of Chrome keeps its controls in trees of their own, and each one knows only its own.
-      const tree = element.getRootNode() as Document | ShadowRoot
-      const top = tree.elementFromPoint(x + width / 2, y + height / 2)
-      return top !== null && (element.contains(top) || top.contains(element))
+      const inFront = (
+        element.getRootNode() as Document | ShadowRoot
+      ).elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return (
+        inFront !== null &&
+        (inFront.contains(element) || element.contains(inFront))
+      )
     })
     if (isSeen) return match
   }

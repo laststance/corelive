@@ -306,6 +306,16 @@ In the list of all pages, each topic opens and closes, and only the topic of the
 
 The first text that names a place in Settings has a quiet line below it that says how Settings opens (`settingsHint.ts` adds it). **Open it in full size** is only below a picture that is drawn smaller than it is.
 
+### Steps, pictures and troubles in the help
+
+A number on a picture is the number of the step that names this control, and every control that a step names and the picture shows has its number. A step that asks for another window has a small picture of its own below its text. Windows of CoreLive, CoreLive Dashboard and Chrome are real. Windows of Finder, Safari and macOS are drawn (`drawings.ts`), because a real one would show somebody's Mac, and the line below says "A drawing."
+
+After the steps stands one line with a check mark, **It worked when:**, and below it one line for each thing that can go wrong. It starts in bold with what a person sees, as a question, and goes on with what helps. There is no "If not".
+
+On a page that lists names, the filter stands above the picture, and the picture goes away while somebody filters. Rows that few people look for are folded below the title of their part. A word of the filter and a link to such a row open them.
+
+A link to another website has an arrow and opens a new tab, so that the steps stay open.
+
 ### Text to take along
 
 A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border, 8px corners, with a Copy button that answers in place. It breaks after a space or a slash, and never inside a word.

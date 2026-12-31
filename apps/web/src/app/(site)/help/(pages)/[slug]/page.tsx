@@ -326,12 +326,12 @@ function Ways({ ways }: { ways: readonly Way[] }) {
                 ))}
               </dl>
             )}
-            {worked && <Worked text={worked} />}
             {picture && (
               <div className="pt-2">
                 <HelpPicture name={picture} />
               </div>
             )}
+            {worked && <Worked text={worked} />}
           </section>
         ),
       )}
