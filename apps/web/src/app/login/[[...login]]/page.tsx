@@ -56,7 +56,7 @@ function resolvePostLoginPath(search: string, origin: string): string {
 }
 
 /**
- * Login Page with Electron Email/Password Support
+ * The login form, with email and password in Electron. {@link Page} shows it.
  *
  * In web browsers: Shows Clerk's standard SignIn component
  * In Electron: Shows email/password form with Google OAuth fallback
@@ -71,7 +71,7 @@ function resolvePostLoginPath(search: string, origin: string): string {
  * navigation can leave this page spinning when middleware previously failed
  * the handshake and bounced a protected route back to /login?redirect_url=...
  */
-const Page = function Page() {
+const LoginForm = function LoginForm() {
   const isElectron = useIsElectron()
   const { user, isLoaded } = useUser()
 
@@ -121,11 +121,20 @@ const Page = function Page() {
           </div>
         </div>
       ) : (
-        <NeedsStorage>
-          <Login forceRedirectUrl={postLoginPath} />
-        </NeedsStorage>
+        <Login forceRedirectUrl={postLoginPath} />
       )}
     </div>
+  )
+}
+
+/**
+ * The `/login` page. Clerk never finishes loading without storage, so the form would only spin.
+ */
+const Page = function Page() {
+  return (
+    <NeedsStorage>
+      <LoginForm />
+    </NeedsStorage>
   )
 }
 

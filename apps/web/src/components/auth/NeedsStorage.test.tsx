@@ -1,35 +1,51 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { NeedsStorage } from './NeedsStorage'
+import LoginPage from '@/app/login/[[...login]]/page'
+import SignUpPage from '@/app/sign-up/[[...sign-up]]/page'
+
+// Without storage Clerk stays in this state for ever.
+vi.mock('@clerk/nextjs', () => ({
+  SignIn: () => null,
+  SignUp: () => null,
+  useUser: () => ({ user: undefined, isLoaded: false }),
+}))
+vi.mock('@/components/auth/ElectronLoginForm', () => ({
+  ElectronLoginForm: () => null,
+  useIsElectron: () => false,
+}))
+vi.mock('@/components/auth/ElectronSignUpForm', () => ({
+  ElectronSignUpForm: () => null,
+}))
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
 
-// Value: protects=knowing why nobody can sign in; fails_when=the form waits for ever in a browser that blocks cookies and site data; no_claim=what Clerk does there, which browser QA covers.
-test('a browser that denies its storage gets the reason instead of the form', () => {
+// Value: protects=knowing why nobody can sign in; fails_when=the page waits for ever in a browser that blocks cookies and site data; no_claim=what Clerk does there, which browser QA covers.
+test.each([
+  { path: '/login', Page: LoginPage },
+  { path: '/sign-up', Page: SignUpPage },
+])('$path says why it cannot work without storage', ({ Page }) => {
   // Arrange
   vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
     throw new DOMException('The operation is insecure.', 'SecurityError')
   })
 
   // Act
-  render(<NeedsStorage>Sign-in form</NeedsStorage>)
+  render(<Page />)
 
   // Assert
   expect(screen.getByRole('alert')).toHaveTextContent(
     'This browser blocks cookies and site data, and CoreLive needs them to sign you in. Allow them for this site, then reload the page.',
   )
-  expect(screen.queryByText('Sign-in form')).toBeNull()
 })
 
-test('with storage the form shows', () => {
+test('with storage the login page waits for Clerk without a warning', () => {
   // Arrange / Act
-  render(<NeedsStorage>Sign-in form</NeedsStorage>)
+  render(<LoginPage />)
 
   // Assert
-  expect(screen.getByText('Sign-in form')).toBeVisible()
   expect(screen.queryByRole('alert')).toBeNull()
 })
