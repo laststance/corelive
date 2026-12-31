@@ -73,7 +73,6 @@ export default async function HelpPage() {
               (title) => title !== PROBLEM_TOPIC,
             ),
             LOOK_IT_UP,
-            PROBLEM_TOPIC,
           ].map((title) => (
             <li key={title}>
               <a href={`#${anchorFor(title)}`} className={QUESTION_LINK_CLASS}>

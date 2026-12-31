@@ -77,6 +77,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         <InlineText text={answer} />
       </p>
 
+      {article.before && <BeforeYouStart text={article.before} />}
       <ArticleBody article={article} />
 
       <section aria-labelledby="also-useful" className="mt-12 border-t pt-8">
@@ -120,7 +121,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
 /** The picture, the steps and everything that belongs to them. */
 function ArticleBody({ article }: { article: Article }) {
-  const { before, stepsTitle, steps, ways, notes, picture } = article
+  const { stepsTitle, steps, ways, notes, picture } = article
   const isWide = picture !== undefined && isWidePicture(picture)
   return (
     // The picture comes before the steps on a phone, and is beside them on a wide screen.
@@ -142,7 +143,6 @@ function ArticleBody({ article }: { article: Article }) {
         </div>
       )}
       <div className="max-w-[34rem] space-y-8 lg:col-start-1">
-        {before && <BeforeYouStart text={before} />}
         {steps && (
           <section aria-labelledby="steps">
             <h2 id="steps" className={stepsTitle ? 'type-h3 mb-4' : 'sr-only'}>
@@ -265,7 +265,7 @@ function BeforeYouStart({ text }: { text: string }) {
   return (
     <section
       aria-labelledby="before-you-start"
-      className="flex gap-3 rounded-lg border p-4"
+      className="mt-8 flex max-w-[34rem] gap-3 rounded-lg border p-4"
     >
       <TriangleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
       <div>
