@@ -82,6 +82,8 @@ const popup = await startPopup()
 try {
   for (const colorScheme of ['light', 'dark']) {
     const editor = await startLiveEditor()
+    // A failed step must not leave the server of the fixture behind.
+    process.once('exit', editor.stop)
     const context = await browser.newContext({
       viewport: { width: 480, height: 400 },
       deviceScaleFactor: 2,
@@ -102,6 +104,7 @@ try {
     await page.waitForTimeout(6500)
     await save(page, `live-editor-${colorScheme}.webp`)
     await context.close()
+    process.off('exit', editor.stop)
     editor.stop()
 
     const popupContext = await browser.newContext({

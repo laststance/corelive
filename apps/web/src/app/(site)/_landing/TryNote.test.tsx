@@ -105,6 +105,24 @@ test('a visitor writes a line of their own, and the button finishes the line wit
   expect(readToday()).toEqual(['8:13 PM | Run 5 km'])
 })
 
+test('the caret stands behind the finished line at once, so the next word lands there', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  field.setSelectionRange(EXAMPLE_TEXT.length, EXAMPLE_TEXT.length)
+
+  // Act
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Assert: no frame has passed, as for a fast writer
+  expect(field.value).toBe(FINISHED_TEXT)
+  expect([field.selectionStart, field.selectionEnd]).toEqual([
+    FINISHED_TEXT.length,
+    FINISHED_TEXT.length,
+  ])
+})
+
 test('the keys on another control belong to that control', () => {
   // Arrange
   render(
@@ -155,6 +173,66 @@ test('a text that is too long is refused as a whole, and the page says so', () =
   ).toBeVisible()
 })
 
+test('a full note can still be shortened after a line was finished', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole('textbox')
+  fireEvent.change(field, { target: { value: 'a'.repeat(500) } })
+  fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true })
+  expect(field).toHaveValue(`- [x] ${'a'.repeat(500)}`)
+
+  // Act
+  fireEvent.change(field, { target: { value: `- [x] ${'a'.repeat(499)}` } })
+
+  // Assert
+  expect(field).toHaveValue(`- [x] ${'a'.repeat(499)}`)
+})
+
+test('a double click finishes one line and does nothing else', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+
+  // Act
+  await user.dblClick(screen.getByRole('button', { name: /Finish this line/ }))
+
+  // Assert
+  expect(screen.getByRole('textbox')).toHaveValue(FINISHED_TEXT)
+  expect(screen.getByRole('button', { name: 'Undo' })).toBeVisible()
+})
+
+test('the keys also work while the button of the note has the focus', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  const field = screen.getByRole('textbox')
+  await user.clear(field)
+  await user.type(field, 'Call Ada{Enter}Run 5 km')
+  await user.click(screen.getByRole('button', { name: /Finish this line/ }))
+
+  // Act
+  fireEvent.keyDown(screen.getByRole('button', { name: /Finish this line/ }), {
+    key: 'Enter',
+    metaKey: true,
+  })
+
+  // Assert
+  expect(field).toHaveValue('- [x] Call Ada\n- [x] Run 5 km')
+})
+
+test('Undo leaves the focus on the button that goes on', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  await user.click(screen.getByRole('button', { name: /Finish this line/ }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(screen.getByRole('button', { name: /Finish this line/ })).toHaveFocus()
+})
+
 test('an empty note is a rest day', () => {
   // Arrange
   render(<TryNote />)
@@ -179,6 +257,7 @@ test('without scripts the note is readable, and no button is shown that does not
     [...page.querySelectorAll('s')].map((line) => line.textContent),
   ).toEqual(['Water the plants', 'Reply to the landlord', 'Fix the login test'])
   expect(page.textContent).toContain('Book the dentist')
-  expect(page.querySelector('button')).toBeNull()
+  // It holds its place, so that the page does not jump, but nobody can see or press it.
+  expect(page.querySelector('button')).toHaveClass('invisible')
   expect(page.querySelector('textarea')).toBeNull()
 })

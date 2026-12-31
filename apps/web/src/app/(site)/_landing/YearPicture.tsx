@@ -26,9 +26,10 @@ export function YearPicture({ todayLevel }: { todayLevel: Intensity }) {
     <svg
       role="img"
       aria-label="A made-up year in CoreLive: one square for each day, warmer with more finished lines. The last square is today."
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      // One more unit on each side keeps the outline of today whole.
+      viewBox={`-1 -1 ${WIDTH + 2} ${HEIGHT + 2}`}
       preserveAspectRatio="xMaxYMid slice"
-      className="h-28 w-full [mask-image:linear-gradient(to_right,transparent,black_2rem)] md:h-auto md:[mask-image:none]"
+      className="h-24 w-full [mask-image:linear-gradient(to_right,transparent,black_2rem)] md:h-auto md:[mask-image:none]"
     >
       {[...EARLIER_DAYS, todayLevel].map((level, day) => {
         const isToday = day === EARLIER_DAYS.length

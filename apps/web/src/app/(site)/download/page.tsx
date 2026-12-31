@@ -168,17 +168,18 @@ export default async function DownloadPage() {
         </Fact>
         <Fact term="Where your writing is">
           On your Mac. You can write without an account and without a
-          connection. If you connect CoreLive Dashboard, the text, time, and
-          category of each finished line go to your account. Notes and files
-          stay on the Mac.
+          connection. If you connect CoreLive Dashboard, your finished lines go
+          to your account with their times, also the earlier ones, and so do the
+          names and colors of your categories. The text of your notes and files
+          stays on the Mac.
         </Fact>
         <Fact term="How it is checked">
           The app is signed, and Apple has checked it for harmful software. That
           check is called notarization.
         </Fact>
         <Fact term="Updates">
-          CoreLive looks for a new version by itself and asks before it installs
-          one.
+          CoreLive looks for a new version by itself and asks before it
+          downloads one.
         </Fact>
         <Fact term="This version">
           {release

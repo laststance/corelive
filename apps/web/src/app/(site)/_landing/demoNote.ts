@@ -30,8 +30,9 @@ export const DEMO_NOTE_MAX_LENGTH = 500
 /**
  * Makes the list follow a changed text.
  *
- * {@link TryNote} calls it for every edit. A line keeps its time while its title is the same, and
- * also when only the title changed. A line that is finished for the first time gets `now`.
+ * {@link TryNote} calls it for every edit. Rows before and after the edited place keep their times.
+ * Between them, a line keeps its time while its title is the same, or when only titles changed.
+ * Every other finished line is new and gets `now`.
  * @param note - The note before the edit.
  * @param text - The whole text after the edit.
  * @param now - The current time in milliseconds.
@@ -46,18 +47,35 @@ export function followText(
   const titles = parseAllCheckboxes(text)
     .filter((line) => line.checked)
     .map((line) => line.title)
-  const known = [...note.finished]
-  const matched = titles.map((title) => {
-    const index = known.findIndex((line) => line.title === title)
-    return index < 0 ? undefined : known.splice(index, 1)[0]
+  const shorter = Math.min(titles.length, note.finished.length)
+  let start = 0
+  while (start < shorter && titles[start] === note.finished[start]?.title)
+    start++
+  let end = 0
+  while (
+    end < shorter - start &&
+    titles.at(-1 - end) === note.finished.at(-1 - end)?.title
+  )
+    end++
+
+  const edited = titles.slice(start, titles.length - end)
+  const old = note.finished.slice(start, note.finished.length - end)
+  const isOnlyRenamed = edited.length === old.length
+  const unused = [...old]
+  const matched = edited.map((title) => {
+    const index = unused.findIndex((line) => line.title === title)
+    return index < 0 ? undefined : unused.splice(index, 1)[0]
   })
   return {
     text,
-    finished: titles.map((title, index) => {
-      // A row without a match is a renamed line while old rows are left, and else a new one.
-      const line = matched[index] ?? known.shift()
-      return { title, finishedAt: line ? line.finishedAt : now }
-    }),
+    finished: [
+      ...note.finished.slice(0, start),
+      ...edited.map((title, index) => {
+        const line = matched[index] ?? (isOnlyRenamed ? unused.shift() : null)
+        return { title, finishedAt: line ? line.finishedAt : now }
+      }),
+      ...note.finished.slice(note.finished.length - end),
+    ],
   }
 }
 
@@ -77,11 +95,25 @@ export function finishLine(
 ): { note: DemoNote; caret: number } | null {
   const intent = getKeepLineIntent(note.text, caret)
   if (!intent || intent.kind === 'checked') return null
-  const end = intent.completedText
+  const textUntilLine = intent.completedText
     .split('\n')
     .slice(0, intent.lineIndex + 1)
-    .join('\n').length
-  return { note: followText(note, intent.completedText, now), caret: end }
+    .join('\n')
+  // The place in the list is known here, so an equal line elsewhere keeps its own time.
+  const place = parseAllCheckboxes(textUntilLine).filter(
+    (line) => line.checked,
+  ).length
+  return {
+    note: {
+      text: intent.completedText,
+      finished: [
+        ...note.finished.slice(0, place - 1),
+        { title: intent.title, finishedAt: now },
+        ...note.finished.slice(place - 1),
+      ],
+    },
+    caret: textUntilLine.length,
+  }
 }
 
 /**

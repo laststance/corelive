@@ -92,3 +92,42 @@ test('a line that moves inside the note keeps its time', () => {
     { title: 'Run', finishedAt: NOON },
   ])
 })
+
+test('a line finished above an equal one gets its own time', () => {
+  // Arrange
+  const note: DemoNote = {
+    text: 'Run\n- [x] Run',
+    finished: [{ title: 'Run', finishedAt: NOON }],
+  }
+
+  // Act / Assert
+  expect(finishLine(note, 3, LATER)?.note.finished).toEqual([
+    { title: 'Run', finishedAt: LATER },
+    { title: 'Run', finishedAt: NOON },
+  ])
+})
+
+test('renaming one of two equal lines keeps both times in place', () => {
+  // Arrange
+  const note: DemoNote = {
+    text: '- [x] Run\n- [x] Run',
+    finished: [
+      { title: 'Run', finishedAt: NOON },
+      { title: 'Run', finishedAt: LATER },
+    ],
+  }
+
+  // Act / Assert
+  expect(followText(note, '- [x] Run 5 km\n- [x] Run', LATER).finished).toEqual(
+    [
+      { title: 'Run 5 km', finishedAt: NOON },
+      { title: 'Run', finishedAt: LATER },
+    ],
+  )
+})
+
+test('a finished line pasted over the whole example is new, and not from earlier', () => {
+  expect(followText(EXAMPLE_NOTE, '- [x] Call Ada', NOON).finished).toEqual([
+    { title: 'Call Ada', finishedAt: NOON },
+  ])
+})

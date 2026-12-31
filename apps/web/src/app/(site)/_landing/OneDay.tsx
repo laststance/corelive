@@ -9,8 +9,8 @@ import editorLight from './pictures/live-editor-light.webp'
 
 /** The lines that the moments of the day finish, as the last moment lists them. */
 const FINISHED_LINES = [
-  { time: '9:05 AM', title: 'Water the plants', category: 'Home' },
-  { time: '9:20 AM', title: 'Reply to the landlord', category: 'Home' },
+  { time: '9:05 AM', title: 'Water the plants', category: 'General' },
+  { time: '9:20 AM', title: 'Reply to the landlord', category: 'General' },
   { time: '11:20 AM', title: 'How houseplants drink', category: 'Reading' },
   { time: '2:10 PM', title: 'Fix the login test', category: 'Work' },
 ] as const
@@ -32,12 +32,14 @@ function AppPicture({
   light,
   dark,
   alt,
+  ...size
 }: {
   light: StaticImageData
   dark: StaticImageData
   alt: string
+  width: number
+  height: number
 }) {
-  const size = { width: light.width / 2, height: light.height / 2 }
   const frame = 'h-auto max-w-full rounded-xl border shadow-lg'
   return (
     <>
@@ -128,22 +130,24 @@ export function OneDay() {
         One day with CoreLive
       </h2>
       <p className="type-lead mt-3 max-w-[50ch] text-pretty text-muted-foreground">
-        The day is made up. The pictures are the real app.
+        The day is made up. The first two pictures are the real app.
       </p>
       <ol className="mt-10 border-b">
         <Moment
           time="9:05 AM"
-          title="A key brings the note, over any app"
+          title="A key brings the note, from any app"
           picture={
             <AppPicture
               light={editorLight}
               dark={editorDark}
+              width={480}
+              height={400}
               alt="LiveEditor with two finished lines, Water the plants and Reply to the landlord, and the open line Book the dentist"
             />
           }
         >
           Press <Key>⌥</Key> <Key>Space</Key>, write what you do now, and finish
-          it. The same keys put the note away, and you are back in your work.
+          it. The same keys put the note away.
         </Moment>
         <Moment
           time="11:20 AM"
@@ -152,13 +156,16 @@ export function OneDay() {
             <AppPicture
               light={popupLight}
               dark={popupDark}
+              width={340}
+              height={293}
               alt="The CoreLive popup in Chrome with the title of the page, a category, and the button Add to finished"
             />
           }
         >
-          In Chrome, <Key>⌥</Key> <Key>⇧</Key> <Key>K</Key> adds the page to
-          your finished lines. You turn the extension on in the settings of
-          CoreLive.
+          In Chrome, <Key>⌥</Key> <Key>⇧</Key> <Key>K</Key> opens a small window
+          with the page, and Enter adds it to your finished lines. You set the
+          extension up once, with a switch in CoreLive and a folder that you
+          drop into Chrome.
         </Moment>
         <Moment
           time="2:10 PM"
