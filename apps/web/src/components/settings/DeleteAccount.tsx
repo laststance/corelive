@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useForgetQueries } from '@/hooks/useForgetQueries'
+import { markAccountDeleted } from '@/lib/deletedAccountMark'
 import { orpc } from '@/lib/orpc/client-query'
 import { DELETE_ACCOUNT_CONFIRMATION } from '@/server/schemas/account'
 
@@ -85,8 +86,9 @@ export function DeleteAccount({
       .catch(() => null)
     if (!result) return
     // The data is gone now, also when the sign-in is left.
-    // Its mark comes first, so that no other tab writes its lines after this one has removed them.
     forgetAccountInBrowser(askedFor)
+    // The mark comes first, so that no other tab writes its lines after this one has removed them.
+    markAccountDeleted(askedFor)
     forgetQueries()
     if (!result.isSignInDeleted) return
     try {

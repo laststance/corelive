@@ -79,8 +79,9 @@ test('the typed word deletes the account and leads to the start page', async () 
   expect({ ...window.localStorage }).toEqual({
     'corelive.yir-shown-year.user_grace': '2026',
     'corelive.local-note.v1': 'user_ada: a draft',
+    // Tells the other tabs of this browser to keep nothing more of the account.
+    corelive_deleted_user_ada: '1',
   })
-  // Tells the other tabs of this browser to keep nothing more of the account.
   expect(document.cookie).toBe('corelive_deleted_user_ada=1')
 })
 

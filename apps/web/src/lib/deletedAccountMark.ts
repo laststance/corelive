@@ -1,10 +1,11 @@
 import { ORPCError } from '@orpc/client'
 
+import { openStorage } from '@/lib/openStorage'
 import { AccountDeletedDataSchema } from '@/server/schemas/account'
 
-/** One cookie for each account, so that deleting a second one keeps the mark of the first. */
-const markOf = (clerkId: string): string => `corelive_deleted_${clerkId}=1`
-/** What this tab knows itself, because a browser may refuse or drop the cookie. */
+/** One mark for each account, so that deleting a second one keeps the mark of the first. */
+const markOf = (clerkId: string): string => `corelive_deleted_${clerkId}`
+/** What this tab knows itself. */
 const deletedAccounts = new Set<string>()
 /** The longest time that browsers keep a cookie. A tab from before the deletion is not that old. */
 const MARK_MAX_AGE_SECONDS = 400 * 24 * 60 * 60
@@ -12,19 +13,26 @@ const MARK_MAX_AGE_SECONDS = 400 * 24 * 60 * 60
 /**
  * Marks an account as deleted in this browser, for tabs that heard nothing of it.
  *
- * It is a cookie, because localStorage can be full. The account never comes back, so nobody takes the
- * mark away. The deletion calls it, and every tab that learns of it from the server.
+ * The mark stands in a cookie and in localStorage: a browser can refuse or drop the first, and the
+ * second can be full. The account never comes back, so nobody takes the mark away. The deletion calls
+ * it, and every tab that learns of it from the server.
  * @param clerkId - Clerk ID of the deleted account.
  * @example markAccountDeleted('user_123')
  */
 export function markAccountDeleted(clerkId: string): void {
   deletedAccounts.add(clerkId)
   document.cookie = [
-    markOf(clerkId),
+    `${markOf(clerkId)}=1`,
     'path=/',
     `max-age=${MARK_MAX_AGE_SECONDS}`,
     'samesite=lax',
   ].join('; ')
+  try {
+    openStorage()?.setItem(markOf(clerkId), '1')
+  } catch {
+    // It is full, and the cookie has the mark. Never make room here: old drafts that exist nowhere
+    // else may be in it.
+  }
 }
 
 /**
@@ -38,7 +46,8 @@ export function markAccountDeleted(clerkId: string): void {
 export function isAccountMarkedDeleted(clerkId: string): boolean {
   return (
     deletedAccounts.has(clerkId) ||
-    document.cookie.split('; ').includes(markOf(clerkId))
+    document.cookie.split('; ').includes(`${markOf(clerkId)}=1`) ||
+    openStorage()?.getItem(markOf(clerkId)) === '1'
   )
 }
 
