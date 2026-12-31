@@ -63,9 +63,14 @@ function lineAtCaret(text: string, caret: number): number {
  * @example canFinishAt('- [x] Ship it', 13, 13) // => false
  */
 export function canFinishAt(text: string, start: number, end: number): boolean {
-  return start === end
-    ? isOpen(rowAt(text, lineAtCaret(text, start)).row)
-    : text.slice(start, end).split('\n').some(isOpen)
+  if (start === end) return isOpen(rowAt(text, lineAtCaret(text, start)).row)
+  // A selection means each whole line that it touches, like in the store.
+  const from = rowAt(text, start).start
+  const last = rowAt(text, Math.max(start, end - 1))
+  return text
+    .slice(from, last.start + last.row.length)
+    .split('\n')
+    .some(isOpen)
 }
 
 /**

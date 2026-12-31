@@ -1685,3 +1685,35 @@ test('a refusal goes away with its dialog when a file is opened', async () => {
   expect(screen.queryAllByText(/not on this Mac any more/)).toEqual([])
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
 })
+
+// Value: protects=knowing that the recovery copy is open; fails_when=the message goes away with the recovery screen, or comes back in a later session; no_claim=what main restores.
+test('the note says once that the recovery copy is open', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { host, publish } = mountEditor()
+  await screen.findByRole('textbox', { name: 'Write one thing' })
+  const ready = await host.snapshot()
+  if (ready.phase !== 'ready') throw new Error('The fixture is open')
+  // Main shows the notes before it answers.
+  host.recover = async () => {
+    publish({ ...ready, generation: 3 })
+    return true
+  }
+  act(() => publish({ phase: 'recovery', generation: 2, canRecover: true }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Preview recovery copy' }),
+  )
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Use this copy' }))
+
+  // Assert
+  expect(await screen.findByText('Your recovery copy is open.')).toBeVisible()
+
+  // Act
+  act(() => publish({ ...ready, generation: 4 }))
+
+  // Assert
+  await screen.findByRole('textbox', { name: 'Write one thing' })
+  expect(screen.queryByText('Your recovery copy is open.')).toBeNull()
+})

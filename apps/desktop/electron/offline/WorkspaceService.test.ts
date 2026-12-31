@@ -417,6 +417,36 @@ describe('offline writing and completion transactions', () => {
     ).toEqual(state.drafts[category1])
   })
 
+  // Value: protects=the order of a list that was finished from the bottom; fails_when=the last line comes back above the one before it; no_claim=none beyond protects.
+  test('lines that were finished from the bottom come back in their order', async () => {
+    // Arrange
+    const fixture = await createWorkspace('P\nA\nB', true)
+    const last = randomUUID()
+    await fixture.service.execute(
+      completionCommand(await fixture.file.read(), last, 2),
+    )
+    await fixture.service.clearDue()
+    await fixture.service.execute(
+      completionCommand(await fixture.file.read(), completionA, 1),
+    )
+    let state = await fixture.service.clearDue()
+
+    // Act
+    for (const completionId of [completionA, last])
+      state = await fixture.service.execute({
+        type: 'undo',
+        commandId: randomUUID(),
+        completionId,
+      })
+
+    // Assert
+    expect(state.drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      'P',
+      'A',
+      'B',
+    ])
+  })
+
   // Value: protects=a note without gaps; fails_when=a line that comes back into an empty note stands below an empty row; no_claim=a note with other rows, whose order the tests around cover.
   test('Undo puts a line back as the first row of a note that is empty', async () => {
     // Arrange

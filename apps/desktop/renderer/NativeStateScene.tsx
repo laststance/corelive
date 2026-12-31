@@ -21,13 +21,13 @@ export function NativeStateScene({
   snapshot,
   host,
   close,
-  onRecovered = () => undefined,
+  onRecovering = () => undefined,
 }: {
   snapshot: Exclude<OfflineEditorSnapshot, { phase: 'ready' }>
   host: OfflineEditorAPI
   close: () => Promise<void>
-  /** The recovery copy is about to open, which the note says when this screen is gone. */
-  onRecovered?: () => void
+  /** The recovery copy was chosen (true) or did not open (false). The note says it when this screen is gone. */
+  onRecovering?: (isRecovering: boolean) => void
 }) {
   const [preview, setPreview] = useState<OfflineRecoveryPreview | null>(null)
   const [busy, setBusy] = useState(false)
@@ -153,7 +153,7 @@ export function NativeStateScene({
           host={host}
           generation={snapshot.generation}
           run={run}
-          onRecovered={onRecovered}
+          onRecovering={onRecovering}
           onCancel={() => setPreview(null)}
         />
       )}
@@ -180,7 +180,7 @@ function RecoveryPreview({
   host,
   generation,
   run,
-  onRecovered,
+  onRecovering,
   onCancel,
 }: {
   preview: OfflineRecoveryPreview
@@ -190,7 +190,7 @@ function RecoveryPreview({
   host: OfflineEditorAPI
   generation: number
   run: (operation: () => Promise<unknown>, success?: string) => Promise<void>
-  onRecovered: () => void
+  onRecovering: (isRecovering: boolean) => void
   onCancel: () => void
 }) {
   const { timezone } = useLocalDay()
@@ -266,8 +266,10 @@ function RecoveryPreview({
           disabled={busy}
           onClick={() =>
             void run(async () => {
-              const isOpen = await host.recover(generation)
-              if (isOpen) onRecovered()
+              // The notes can be open before the answer is here.
+              onRecovering(true)
+              const isOpen = await host.recover(generation).catch(() => false)
+              if (!isOpen) onRecovering(false)
               return isOpen
             }, 'Your recovery copy is open.')
           }

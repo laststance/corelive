@@ -12,13 +12,16 @@ import { useLayoutEffect, useRef } from 'react'
  * Chromium keeps its undo steps when a script changes the text. A step from before the change would
  * then write old words into the new text, so this lets it undo and redo only what was typed since.
  * @param fieldId - The id of the textarea.
- * @example <FieldText fieldId={id} text={state.text} />
+ * @param noteId - The note that is open. Another one starts without steps, also when its text is the same.
+ * @example <FieldText fieldId={id} noteId={categoryId} text={state.text} />
  */
 export function FieldText({
   fieldId,
+  noteId,
   text,
 }: {
   fieldId: string
+  noteId: string | null
   text: string
 }): null {
   /** What the browser can take back and bring again in the text that this wrote last. */
@@ -29,6 +32,11 @@ export function FieldText({
     field.value = text
     history.current = { writtenText: field.value, isTyped: false, undone: 0 }
   })
+  useLayoutEffect(() => {
+    const field = document.getElementById(fieldId)
+    if (field instanceof HTMLTextAreaElement)
+      history.current = { writtenText: field.value, isTyped: false, undone: 0 }
+  }, [fieldId, noteId])
   useLayoutEffect(() => {
     const field = document.getElementById(fieldId)
     if (!(field instanceof HTMLTextAreaElement)) return

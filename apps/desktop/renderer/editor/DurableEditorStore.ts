@@ -109,6 +109,8 @@ export interface UndoneLine {
   title: string | null
   /** The words as they were typed. The title can have another name from CoreLive Dashboard. */
   rawText?: string
+  /** The row that had the words; it is a new one after the line had cleared away. */
+  lineId?: string
   completedAt: number
   timezone?: string | null
   /** Where the line was listed, which can differ from the note with its text. */
@@ -118,6 +120,24 @@ export interface UndoneLine {
 /** A line that was finished in this window, for Command+Z. */
 interface FinishedHere extends UndoneLine {
   noteId: string
+}
+
+/**
+ * Finds the open row that Undo gave its words back, for {@link DurableEditorStore.finishAgain}.
+ * Its own row comes first, then the exact words, then the title: two rows can have the same title.
+ * @example findRow(rows, line)?.id
+ */
+function findRow(rows: DraftRow[], line: UndoneLine): DraftRow | undefined {
+  const open = rows.filter(({ completionId }) => completionId === undefined)
+  return (
+    open.find(({ id }) => id === line.lineId) ??
+    open.find(({ text }) => text === line.rawText) ??
+    open.find(
+      ({ text }) =>
+        normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
+        line.title,
+    )
+  )
 }
 
 /**
@@ -507,12 +527,16 @@ export class DurableEditorStore {
 
   /** Finishes every open line that a selection touches, from the top.
    * Each line is saved by itself, so a failure in between keeps the ones before it.
-   * @returns How many lines there were to finish.
-   * @example await store.completeLines(field.selectionStart, field.selectionEnd)
+   * @returns Whether there was an open line, and the ids of the completions that were saved.
+   * @example const { finished } = await store.completeLines(field.selectionStart, field.selectionEnd)
    */
-  async completeLines(start: number, end: number): Promise<number> {
+  async completeLines(
+    start: number,
+    end: number,
+  ): Promise<{ hasOpenLine: boolean; finished: string[] }> {
     const buffer = this.current
-    if (!buffer) return 0
+    const finished: string[] = []
+    if (!buffer) return { hasOpenLine: false, finished }
     let offset = 0
     const open = buffer.rows.filter(({ text }) => {
       const rowStart = offset
@@ -524,10 +548,17 @@ export class DurableEditorStore {
     for (const { id } of open) {
       // An earlier line can clear itself away meanwhile, which moves the ones below it.
       const index = buffer.rows.findIndex((row) => row.id === id)
-      if (this.current === buffer && index >= 0)
-        await this.completeAt(lineStartOffset(rowsText(buffer.rows), index))
+      if (this.current !== buffer || index < 0) continue
+      const caret = lineStartOffset(rowsText(buffer.rows), index)
+      const completionId = crypto.randomUUID()
+      const time = {
+        completionId,
+        completedAt: Date.now(),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }
+      if (await this.completeAt(caret, time)) finished.push(completionId)
     }
-    return open.length
+    return { hasOpenLine: open.length > 0, finished }
   }
 
   /** Whether nothing was typed since the last finish in the open note, or since it opened.
@@ -568,45 +599,49 @@ export class DurableEditorStore {
    * Lines with the same words are equal, so any open one of them will do.
    * @param line - The line as it was listed before Undo.
    * @param noteId - The note that got its text, from {@link undo}.
-   * @returns False when the line is no longer there or could not be saved.
+   * @returns
+   * - `finished`: as it was before Undo
+   * - `in-note`: finished, but in the category of the note, because the other one refused it
+   * - `refused`: the line is no longer there or could not be saved
    * @example await store.finishAgain(line, noteId)
    */
-  async finishAgain(line: UndoneLine, noteId: string): Promise<boolean> {
+  async finishAgain(
+    line: UndoneLine,
+    noteId: string,
+  ): Promise<'finished' | 'in-note' | 'refused'> {
     const time = {
       completionId: crypto.randomUUID(),
       completedAt: line.completedAt,
       timezone:
         line.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
-    const isLine = ({ text, completionId }: DraftRow): boolean =>
-      completionId === undefined &&
-      (text === line.rawText ||
-        normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
-          line.title)
     const isFinished =
       this.current?.categoryId === noteId
-        ? await this.finishRow(isLine, time)
-        : await this.finishRowElsewhere(isLine, time, noteId)
+        ? await this.finishRow(line, time)
+        : await this.finishRowElsewhere(line, time, noteId)
+    if (!isFinished) return 'refused'
     // The text can stand in another note than the line belongs to, after "Change category".
-    if (isFinished && line.categoryId && line.categoryId !== noteId)
-      await this.command({
+    const isMoved =
+      !line.categoryId ||
+      line.categoryId === noteId ||
+      (await this.command({
         type: 'moveCompletion',
         commandId: crypto.randomUUID(),
         completionId: time.completionId,
         categoryId: line.categoryId,
-      })
-    return isFinished
+      }))
+    return isMoved ? 'finished' : 'in-note'
   }
 
   /** Finishes a row of the open note, for {@link finishAgain}.
-   * @example await this.finishRow((row) => row.text === 'Ship it', time)
+   * @example await this.finishRow(line, time)
    */
   private async finishRow(
-    isLine: (row: DraftRow) => boolean,
+    line: UndoneLine,
     time: FinishTime,
   ): Promise<boolean> {
     const rows = this.current?.rows ?? []
-    const index = rows.findIndex(isLine)
+    const index = rows.findIndex(({ id }) => id === findRow(rows, line)?.id)
     return (
       index >= 0 &&
       this.completeAt(lineStartOffset(rowsText(rows), index), time)
@@ -614,17 +649,17 @@ export class DurableEditorStore {
   }
 
   /** Finishes a row of a note that is not open, for {@link finishAgain}. Only the answer to Undo shows its rows.
-   * @example await this.finishRowElsewhere((row) => row.text === 'Ship it', time, noteId)
+   * @example await this.finishRowElsewhere(line, time, noteId)
    */
   private async finishRowElsewhere(
-    isLine: (row: DraftRow) => boolean,
+    line: UndoneLine,
     time: FinishTime,
     noteId: string,
   ): Promise<boolean> {
     if (this.written?.categoryId !== noteId || this.isForNotes(noteId))
       return false
     const { rows, revision } = this.written.draft
-    const row = rows.find(isLine)
+    const row = findRow(rows, line)
     if (!row) return false
     return this.command({
       type: 'complete',
@@ -1082,6 +1117,7 @@ export class DurableEditorStore {
     this.finishedSinceTyping.push({
       id: command.completionId,
       title: noticeTitle ?? null,
+      lineId: command.rowId,
       completedAt: command.completedAt,
       timezone: command.timezone,
       noteId: command.categoryId,

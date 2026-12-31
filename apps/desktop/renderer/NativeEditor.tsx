@@ -65,7 +65,12 @@ export function NativeEditor({
   }>({ view: 'note', generation: 0 })
   /** View ▸ Your Year was chosen before the notes were open. */
   const [isYearWanted, setIsYearWanted] = useState(false)
-  const [isRecovered, setIsRecovered] = useState(false)
+  /** The writer chose the recovery copy; its notes are not open yet. */
+  const [isRecovering, setIsRecovering] = useState(false)
+  /** The session that began with a recovery copy, whose note says so once. */
+  const [recoveredGeneration, setRecoveredGeneration] = useState<number | null>(
+    null,
+  )
   const isOpening = snapshot.main.phase === 'opening'
   const onOpenYearEarly = useEffectEvent(() => {
     if (isOpening) setIsYearWanted(true)
@@ -86,6 +91,10 @@ export function NativeEditor({
     setIsYearWanted(false)
     setOpened({ view: 'year', generation: snapshot.main.generation })
   }
+  if (isRecovering && snapshot.main.phase === 'ready') {
+    setIsRecovering(false)
+    setRecoveredGeneration(snapshot.main.generation)
+  }
   if (snapshot.main.phase !== 'ready') {
     const id = `${snapshot.main.generation}-${snapshot.main.phase}`
     return (
@@ -94,7 +103,7 @@ export function NativeEditor({
         snapshot={snapshot.main}
         host={store.host}
         close={async () => api.window.close()}
-        onRecovered={() => setIsRecovered(true)}
+        onRecovering={setIsRecovering}
       />
     )
   }
@@ -107,7 +116,7 @@ export function NativeEditor({
       state={snapshot}
       main={snapshot.main}
       view={opened.generation === generation ? opened.view : 'note'}
-      isRecovered={isRecovered}
+      isRecovered={recoveredGeneration === generation}
       onView={(view) => setOpened({ view, generation })}
     />
   )
@@ -256,16 +265,18 @@ function PreparedEditor({
       // The result of an earlier Undo beside the new line would read as one result.
       setFeedback(null)
       if (start !== end) {
-        void store.completeLines(start, end).then((count) => {
-          if (count === 0) answer('There is no open line in the selection.')
-          if (count > 1)
-            setFeedback({
-              text: `${count} lines finished. They stay with today.`,
-              origin: 'note',
-              expiresAt: Date.now() + settings.liveEditorToastDurationMs,
-              onUndo: () => void undoLast(count),
-            })
-        })
+        void store
+          .completeLines(start, end)
+          .then(({ hasOpenLine, finished }) => {
+            if (!hasOpenLine) answer('There is no open line in the selection.')
+            if (finished.length > 1)
+              setFeedback({
+                text: `${finished.length} lines finished. They stay with today.`,
+                origin: 'note',
+                expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+                onUndo: () => void undoTogether(finished),
+              })
+          })
         return
       }
       const intent = getKeepLineIntent(value, caret)
@@ -330,24 +341,25 @@ function PreparedEditor({
     line: UndoneLine,
     noteId: string,
   ): Promise<void> => {
-    const isFinished = await store.finishAgain(line, noteId)
+    const result = await store.finishAgain(line, noteId)
     setFeedback({
-      text: isFinished
-        ? 'Finished again, with its old time.'
-        : 'Could not finish it again. Its text is safe in your note.',
+      text: {
+        finished: 'Finished again, with its old time.',
+        'in-note':
+          'Finished again, with its old time. Its category could not be changed.',
+        refused: 'Could not finish it again. Its text is safe in your note.',
+      }[result],
       origin: view,
       undoneBy: document.activeElement,
     })
   }
 
   /** Takes back the lines that were finished together, from the last to the first. */
-  const undoLast = async (count: number): Promise<void> => {
+  const undoTogether = async (finished: string[]): Promise<void> => {
     setFeedback(null)
     let opened = 0
-    for (; opened < count; opened++) {
-      const line = store.lastFinish()
-      if (!line || (await store.undo(line.id)) === null) break
-    }
+    for (const id of [...finished].reverse())
+      if ((await store.undo(id)) !== null) opened++
     setFeedback({
       text:
         opened === 1

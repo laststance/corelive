@@ -1923,34 +1923,36 @@ export class WorkspaceService {
   }
 
   /**
-   * Makes a restored line the anchor of the cleared lines that stood above it.
+   * Makes a restored line the anchor of the cleared lines that stood beside it.
    *
-   * {@link removeCompletedRow} gave all cleared lines in a row the same next line. Without this,
-   * several Undos from the last to the first would put each line below the one before it.
+   * {@link removeCompletedRow} gave all cleared lines in a row the same line above and below. Without this,
+   * several Undos would put each line on the wrong side of the one before it.
    * Of two lines with the same number the one that was finished first stood above.
    * @param restoredRowId - The new row of the restored line.
-   * @example this.anchorAbove(state, completion, restored.id)
+   * @example this.anchorNeighbors(state, completion, restored.id)
    */
-  private anchorAbove(
+  private anchorNeighbors(
     state: OfflineWorkspace,
     completion: OfflineCompletion,
     restoredRowId: string,
   ): void {
     for (const [id, other] of Object.entries(state.completions)) {
+      if (
+        id === completion.id ||
+        !other.cleared ||
+        other.restored ||
+        other.categoryId !== completion.categoryId
+      )
+        continue
       const stoodAbove =
         other.lineIndex < completion.lineIndex ||
         (other.lineIndex === completion.lineIndex &&
           other.completedAt <= completion.completedAt)
-      if (
-        id !== completion.id &&
-        other.cleared &&
-        !other.restored &&
-        other.categoryId === completion.categoryId &&
-        other.nextRowId === completion.nextRowId &&
-        stoodAbove
-      )
-        // Replace the entry rather than mutate it: forked states share unchanged records.
+      // Replace the entry rather than mutate it: forked states share unchanged records.
+      if (stoodAbove && other.nextRowId === completion.nextRowId)
         state.completions[id] = { ...other, nextRowId: restoredRowId }
+      if (!stoodAbove && other.previousRowId === completion.previousRowId)
+        state.completions[id] = { ...other, previousRowId: restoredRowId }
     }
   }
 
@@ -2004,7 +2006,7 @@ export class WorkspaceService {
       else draft.rows.splice(index, 0, restored)
       // The old line can still be in another note with new text; the worker names the note with this one.
       completion.lineId = restored.id
-      this.anchorAbove(state, completion, restored.id)
+      this.anchorNeighbors(state, completion, restored.id)
     }
   }
 

@@ -1013,3 +1013,142 @@ test('after Retry the caret is in the note again', async () => {
   await waitFor(() => expect(line()).toHaveTextContent('Saved on this Mac'))
   expect(note).toHaveFocus()
 })
+
+// Value: protects=finished lines that Undo does not mean; fails_when=Undo for several lines counts back from the newest finish of another note; no_claim=none beyond protects.
+test('Undo for several lines opens exactly those, also after a look at another note', async () => {
+  // Arrange: two lines finished together here, and then two in another category.
+  const { user, note, line, host } = await openEditor({
+    notes: { 1: 'A\nB', 2: 'C\nD' },
+  })
+  act(() => note.setSelectionRange(0, 3))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await within(line()).findByText('2 lines finished. They stay with today.')
+  const undo = within(line()).getByRole('button', { name: 'Undo' })
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: /Category 2/ }))
+  await waitFor(() => expect(note).toHaveValue('C\nD'))
+
+  // Act
+  await user.click(undo)
+
+  // Assert
+  await within(line()).findByText('2 lines are open again.')
+  expect(note).toHaveValue('C\nD')
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
+})
+
+// Value: protects=a count that is true; fails_when=a line that was refused is counted as finished; no_claim=why main refuses.
+test('of several lines, only those that were saved are counted', async () => {
+  // Arrange
+  const { user, note, line, command } = await openEditor({
+    notes: { 1: 'A\nB\nC' },
+  })
+  const send = command.getMockImplementation()!
+  let completions = 0
+  command.mockImplementation(async (generation, input) => {
+    if (input.type === 'complete' && ++completions === 2)
+      return { ok: false, reason: 'invalid-row' }
+    return send(generation, input)
+  })
+  act(() => note.setSelectionRange(0, 5))
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Assert
+  expect(
+    await within(line()).findByText('2 lines finished. They stay with today.'),
+  ).toBeVisible()
+  expect(note).toHaveValue('- [x] A\nB\n- [x] C')
+})
+
+// Value: protects=the writing of one note from another; fails_when=Command+Z in a note with the same text may still undo steps of the note before; no_claim=what the browser would write.
+test('another note starts without the undo steps of the one before, also with the same text', async () => {
+  // Arrange: a text typed and deleted, so both notes are empty.
+  const { user, note } = await openEditor({ notes: { 2: '' } })
+  await user.keyboard('private{Backspace>7/}')
+  expect(note).toHaveValue('')
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: /Category 2/ }))
+  await waitFor(() =>
+    expect(
+      screen.getByRole('combobox', { name: /Writing category/ }),
+    ).toHaveTextContent('Category 2'),
+  )
+
+  // Act
+  const mayUndo = note.dispatchEvent(
+    new InputEvent('beforeinput', {
+      inputType: 'historyUndo',
+      cancelable: true,
+    }),
+  )
+
+  // Assert
+  expect(mayUndo).toBe(false)
+})
+
+// Value: protects=the line that was meant; fails_when=Shift+Command+Z finishes another line with the same words; no_claim=none beyond protects.
+test('Shift+Command+Z finishes the same line again and not its twin', async () => {
+  // Arrange
+  const { user, note } = await openEditor({ notes: { 1: 'Ship\n- [ ] Ship' } })
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('Ship\n- [x] Ship'))
+  await user.keyboard('{Meta>}z{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('Ship\n- [ ] Ship'))
+
+  // Act
+  await user.keyboard('{Meta>}{Shift>}Z{/Shift}{/Meta}')
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('Ship\n- [x] Ship'))
+})
+
+// Value: protects=knowing where a line is; fails_when="Finish again" says that all is as before although the category was refused; no_claim=why main refuses.
+test('"Finish again" says when the category of the line could not be set', async () => {
+  // Arrange
+  const { user, note, command } = await openEditor({ notes: { 2: '' } })
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  await user.click(
+    await within(details).findByRole('button', { name: 'Change category' }),
+  )
+  await user.click(await screen.findByRole('button', { name: 'Move' }))
+  await within(details).findByText('Category 2')
+  await user.click(await within(details).findByRole('button', { name: 'Undo' }))
+  const send = command.getMockImplementation()!
+  command.mockImplementation(async (generation, input) =>
+    input.type === 'moveCompletion'
+      ? { ok: false, reason: 'category-unavailable' }
+      : send(generation, input),
+  )
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Finish again' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Finished again, with its old time. Its category could not be changed.',
+    ),
+  ).toBeVisible()
+})
+
+// Value: protects=an offer that is there when the key works; fails_when=a selection inside a line hides the button; no_claim=none beyond protects.
+test('"Finish the line" is offered for a selection of only the space in a line', async () => {
+  // Arrange
+  const { note, line } = await openEditor({ notes: { 1: 'Buy milk' } })
+
+  // Act
+  act(() => {
+    note.setSelectionRange(3, 4)
+    document.dispatchEvent(new Event('selectionchange'))
+  })
+
+  // Assert
+  expect(
+    within(line()).getByRole('button', { name: /^Finish the line/ }),
+  ).toBeVisible()
+})
