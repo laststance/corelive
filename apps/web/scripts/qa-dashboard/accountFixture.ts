@@ -21,7 +21,7 @@ const FULL_CATEGORIES: FixtureCategory[] = [
   { id: 1, name: 'General', color: 'blue' },
   { id: 2, name: 'Work', color: 'violet' },
   { id: 3, name: 'Client site', color: 'violet', parentId: 2 },
-  { id: 4, name: 'Newsletter', color: 'rose', parentId: 2 },
+  { id: 4, name: 'Newsletter', color: 'violet', parentId: 2 },
   { id: 5, name: 'Home', color: 'green' },
   { id: 6, name: 'Garden', color: 'green', parentId: 5 },
   { id: 7, name: '勉強', color: 'amber' },
@@ -89,7 +89,7 @@ const FULL_TITLES: Readonly<Record<number, readonly string[]>> = {
   6: ['Water the tomatoes', 'Plant the bulbs', 'Cut the hedge'],
   7: ['数学の復習を一章', '図書館に本を返す', 'ノートを清書する'],
   8: ['英単語を30個', '英語の記事をひとつ読む', '発音の練習を15分'],
-  9: ['Walk for 30 minutes', 'Stretch after lunch', 'Book the dentist'],
+  9: ['Walk for 30 minutes', 'Stretch for ten minutes', 'Book the dentist'],
   10: [
     'Read 20 pages',
     'Finish the chapter on rivers',
@@ -178,12 +178,18 @@ function createYear(
       { length: count },
       () => 8 * 60 + Math.floor(next() * 13 * 60),
     ).sort((left, right) => right - left)
+    // Nobody finishes the same thing twice a day, as long as there is another one.
+    const usedTitles = new Set<string>()
     for (const minute of minutes) {
       const known = (
         isWeekend ? WEEKEND_CATEGORIES : WEEKDAY_CATEGORIES
       ).filter((id) => titles[id])
       const categoryId = pick(known)
-      sessions.push([daysAgo, categoryId, pick(titles[categoryId]!), minute])
+      const all = titles[categoryId]!
+      const unused = all.filter((title) => !usedTitles.has(title))
+      const title = pick(unused.length > 0 ? unused : all)
+      usedTitles.add(title)
+      sessions.push([daysAgo, categoryId, title, minute])
     }
   }
   return sessions

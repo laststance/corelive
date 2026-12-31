@@ -91,6 +91,11 @@ export const DASHBOARD: ReferencePage = {
       title: 'Today and your year',
       entries: [
         {
+          name: 'Write a line in CoreLive',
+          text: 'Opens LiveEditor on this Mac. You write there, and each line that you finish shows up here when the Mac is connected. On a phone or a PC the button says where to write.',
+          words: 'new add create',
+        },
+        {
           name: 'Search',
           mark: 3,
           text: 'Goes to the journal, with the search field ready. [[/]] does the same.',

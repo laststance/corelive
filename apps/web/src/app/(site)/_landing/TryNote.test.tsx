@@ -27,7 +27,10 @@ function readToday(): string[] {
 
 /** The event of a typed letter, before the field has it. React hears this older name of it. */
 function typedLetter(data: string): Event {
-  return Object.assign(new Event('textInput', { bubbles: true }), { data })
+  return Object.assign(
+    new Event('textInput', { bubbles: true, cancelable: true }),
+    { data },
+  )
 }
 
 beforeEach(() => {
@@ -43,14 +46,14 @@ afterEach(() => {
 test('the first press of the keys finishes the open line, without a click before it', () => {
   // Arrange
   render(<TryNote />)
-  expect(screen.getByText('3 things done')).toBeVisible()
+  expect(screen.getByText('3 finished lines')).toBeVisible()
 
   // Act
   fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true })
 
   // Assert
   expect(screen.getByRole('textbox')).toHaveValue(FINISHED_TEXT)
-  expect(screen.getByText('4 things done')).toBeVisible()
+  expect(screen.getByText('4 finished lines')).toBeVisible()
   expect(readToday()).toEqual([
     'earlier | Water the plants',
     'earlier | Reply to the landlord',
@@ -80,7 +83,7 @@ test('the button does the same, and then offers another line and the way back', 
   render(<TryNote />)
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Finish this line/ }))
+  await user.click(screen.getByRole('button', { name: /Finish the line/ }))
 
   // Assert
   expect(screen.getByRole('textbox')).toHaveValue(FINISHED_TEXT)
@@ -93,7 +96,7 @@ test('the button does the same, and then offers another line and the way back', 
 
   // Assert
   expect(screen.getByRole('textbox')).toHaveValue(EXAMPLE_TEXT)
-  expect(screen.getByText('3 things done')).toBeVisible()
+  expect(screen.getByText('3 finished lines')).toBeVisible()
 })
 
 test('a visitor writes a line of their own, and the button finishes the line with the caret', async () => {
@@ -105,7 +108,7 @@ test('a visitor writes a line of their own, and the button finishes the line wit
   // Act
   await user.clear(field)
   await user.type(field, 'Call Ada{Enter}Run 5 km')
-  await user.click(screen.getByRole('button', { name: /Finish this line/ }))
+  await user.click(screen.getByRole('button', { name: /Finish the line/ }))
 
   // Assert: the first line is still open
   expect(field).toHaveValue('Call Ada\n- [x] Run 5 km')
@@ -201,7 +204,7 @@ test('a double click finishes one line and does nothing else', async () => {
   render(<TryNote />)
 
   // Act
-  await user.dblClick(screen.getByRole('button', { name: /Finish this line/ }))
+  await user.dblClick(screen.getByRole('button', { name: /Finish the line/ }))
 
   // Assert
   expect(screen.getByRole('textbox')).toHaveValue(FINISHED_TEXT)
@@ -216,7 +219,7 @@ test('the keys also work while the button of the note has the focus', async () =
   await user.clear(field)
   await user.type(field, 'Call Ada{Enter}Run 5 km')
   await user.tab()
-  expect(screen.getByRole('button', { name: /Finish this line/ })).toHaveFocus()
+  expect(screen.getByRole('button', { name: /Finish the line/ })).toHaveFocus()
 
   // Act
   await user.keyboard('{Meta>}{Enter}{/Meta}')
@@ -236,7 +239,7 @@ test('the button never finishes another line than the one with the caret', async
   await user.keyboard('{Meta>}{Enter}{/Meta}')
 
   // Assert
-  expect(screen.queryByRole('button', { name: /Finish this line/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: /Finish the line/ })).toBeNull()
   await user.click(screen.getByRole('button', { name: 'Write another line' }))
   expect(field).toHaveValue(`${EXAMPLE_TEXT}\n- [x] Call Ada\n`)
 })
@@ -264,12 +267,12 @@ test('⌘Z takes a finished line back, and ⇧⌘Z finishes it again', () => {
   // Act / Assert
   fireEvent.keyDown(field, { key: 'z', metaKey: true })
   expect(field).toHaveValue(EXAMPLE_TEXT)
-  expect(screen.getByText('3 things done')).toBeVisible()
+  expect(screen.getByText('3 finished lines')).toBeVisible()
 
   // Act / Assert
   fireEvent.keyDown(field, { key: 'Z', metaKey: true, shiftKey: true })
   expect(field).toHaveValue(FINISHED_TEXT)
-  expect(screen.getByText('4 things done')).toBeVisible()
+  expect(screen.getByText('4 finished lines')).toBeVisible()
 })
 
 test('Undo stays after more writing, and goes back step by step', async () => {
@@ -292,13 +295,13 @@ test('Undo leaves the focus on the button that goes on', async () => {
   // Arrange
   const user = userEvent.setup()
   render(<TryNote />)
-  await user.click(screen.getByRole('button', { name: /Finish this line/ }))
+  await user.click(screen.getByRole('button', { name: /Finish the line/ }))
 
   // Act
   await user.click(screen.getByRole('button', { name: /Undo/ }))
 
   // Assert
-  expect(screen.getByRole('button', { name: /Finish this line/ })).toHaveFocus()
+  expect(screen.getByRole('button', { name: /Finish the line/ })).toHaveFocus()
 })
 
 test('an empty note is a rest day', () => {
@@ -385,7 +388,7 @@ test('Redo beside Undo makes the change again without a keyboard', async () => {
   // Arrange
   const user = userEvent.setup()
   render(<TryNote />)
-  await user.click(screen.getByRole('button', { name: /Finish this line/ }))
+  await user.click(screen.getByRole('button', { name: /Finish the line/ }))
   await user.click(screen.getByRole('button', { name: /Undo/ }))
 
   // Act
@@ -510,6 +513,8 @@ test('a click behind another finished line corrects that line, also right after 
   fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
   const end = '- [x] Water the plants'.length
   field.setSelectionRange(end, end)
+  fireEvent.select(field)
+  fireEvent.click(field)
 
   // Act
   fireEvent(field, typedLetter('!'))
@@ -518,6 +523,157 @@ test('a click behind another finished line corrects that line, also right after 
   expect(insertText).not.toHaveBeenCalled()
   Reflect.deleteProperty(document, 'execCommand')
 })
+
+// Value: protects=a visitor who clicks behind the last finished line and writes gets a new line; fails_when=the letters stick to the finished words ("Water the plantsCall mum"); no_claim=where the browser puts the caret for a real click
+test('a click behind the last finished line goes on with the next line', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  // The visitor reads another line first, so the caret has left the end.
+  field.setSelectionRange(8, 8)
+  fireEvent.select(field)
+  fireEvent.click(field)
+  fireEvent(field, typedLetter('x'))
+  expect(insertText).not.toHaveBeenCalled()
+
+  // Act
+  field.setSelectionRange(FINISHED_TEXT.length, FINISHED_TEXT.length)
+  fireEvent.select(field)
+  fireEvent.click(field)
+  fireEvent(field, typedLetter('C'))
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+// Value: protects=the same for a line that ends with a space or has empty rows below it; fails_when=only the exact end of the text counts; no_claim=where a real click lands
+test.each([
+  ['a space at its end', '- [x] Call Ada ', 15],
+  ['empty rows below it', '- [x] Call Ada\n\n', 14],
+])(
+  'a click behind the last finished line goes on with the next line, also with %s',
+  (_name, text, caret) => {
+    // Arrange
+    const insertText = vi.fn()
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: insertText,
+    })
+    render(<TryNote />)
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+    fireEvent.change(field, { target: { value: text } })
+
+    // Act
+    field.setSelectionRange(caret, caret)
+    fireEvent.select(field)
+    fireEvent.click(field)
+    fireEvent(field, typedLetter('C'))
+
+    // Assert
+    expect(insertText).toHaveBeenCalledExactlyOnceWith(
+      'insertText',
+      false,
+      '\n',
+    )
+    Reflect.deleteProperty(document, 'execCommand')
+  },
+)
+
+// Value: protects=a click behind a line above corrects it, even when that line was finished last; fails_when=the place of the last finish outlives the click; no_claim=where a real click lands
+test('a click behind the line that was finished last corrects it when another line stands below', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(field, { target: { value: 'Call Ada\n- [x] Run 5 km' } })
+  field.setSelectionRange(8, 8)
+  fireEvent.select(field)
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  expect(field).toHaveValue('- [x] Call Ada\n- [x] Run 5 km')
+
+  // Act
+  fireEvent.click(field)
+  fireEvent(field, typedLetter('!'))
+
+  // Assert
+  expect(field.selectionStart).toBe('- [x] Call Ada'.length)
+  expect(insertText).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test('a letter that does not fit behind the last line leaves no empty row and says why', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  const almostFull = `- [x] ${'a'.repeat(493)}`
+  fireEvent.change(field, { target: { value: almostFull } })
+  field.setSelectionRange(499, 499)
+  fireEvent.select(field)
+  fireEvent.click(field)
+
+  // Act
+  const letter = typedLetter('C')
+  fireEvent(field, letter)
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  expect(letter.defaultPrevented).toBe(true)
+  expect(field).toHaveValue(almostFull)
+  expect(
+    screen.getByText(
+      'This note is full at 500 characters. Delete a line to go on.',
+    ),
+  ).toBeVisible()
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test.each([
+  ['a space, which the line break stands for', 1],
+  ['the first key of a Japanese word, which would find no room', 0],
+])(
+  'with room for one more character, %s goes in as far as it fits',
+  (what, lineBreaks) => {
+    // Arrange
+    const insertText = vi.fn()
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: insertText,
+    })
+    render(<TryNote />)
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+    fireEvent.change(field, {
+      target: { value: `- [x] ${'a'.repeat(493)}` },
+    })
+    field.setSelectionRange(499, 499)
+    fireEvent.select(field)
+    fireEvent.click(field)
+
+    // Act
+    if (what.startsWith('a space')) fireEvent(field, typedLetter(' '))
+    else fireEvent.keyDown(field, { key: 'Process', keyCode: 229 })
+
+    // Assert
+    expect(insertText).toHaveBeenCalledTimes(lineBreaks)
+    Reflect.deleteProperty(document, 'execCommand')
+  },
+)
 
 test('a paste that does not fit leaves no empty line behind', () => {
   // Arrange
@@ -546,7 +702,7 @@ test('the keys on the empty row below a line finish that line, as in the app', (
   render(<TryNote />)
   const field = screen.getByRole<HTMLTextAreaElement>('textbox')
   fireEvent.change(field, { target: { value: `${EXAMPLE_TEXT}\n` } })
-  expect(screen.getByRole('button', { name: /Finish this line/ })).toBeVisible()
+  expect(screen.getByRole('button', { name: /Finish the line/ })).toBeVisible()
 
   // Act
   fireEvent.keyDown(field, { key: 'Enter', metaKey: true })

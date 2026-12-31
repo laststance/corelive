@@ -156,7 +156,7 @@ function TodaySummary({ count }: { count: number }) {
         <p role="status" className="type-small text-muted-foreground">
           {count === 0
             ? 'Rest day'
-            : `${count} ${count === 1 ? 'thing' : 'things'} done`}
+            : `${count} finished ${count === 1 ? 'line' : 'lines'}`}
         </p>
       </div>
     </div>
@@ -273,6 +273,11 @@ export function TryNote() {
     if (result) show(change(history, result, lastCaretRef.current, null))
   }
 
+  /** Tells whether the next letters belong on a new line, because the caret is where a finished line ends. */
+  const isAtNextLine = (field: HTMLTextAreaElement): boolean =>
+    field.selectionStart === field.selectionEnd &&
+    field.selectionStart === nextLineAtRef.current
+
   /**
    * Starts a new line for whoever goes on writing behind the line that they just finished, as the app does.
    * The browser inserts the line break itself, so the change arrives like a typed one.
@@ -280,12 +285,7 @@ export function TryNote() {
    * @returns Whether a new line was started.
    */
   const leaveFinishedLine = (field: HTMLTextAreaElement): boolean => {
-    const { selectionStart, selectionEnd } = field
-    if (
-      selectionStart !== selectionEnd ||
-      selectionStart !== nextLineAtRef.current
-    )
-      return false
+    if (!isAtNextLine(field)) return false
     document.execCommand('insertText', false, '\n')
     return true
   }
@@ -401,6 +401,17 @@ export function TryNote() {
                   onBeforeInput={(event: InputEvent<HTMLTextAreaElement>) => {
                     const { data } = event
                     if (isEditorComposing(event) || !data) return
+                    // Without room for the line break and the letters, an empty row would stay behind.
+                    // A space needs no room, because the line break takes its place.
+                    if (
+                      isAtNextLine(event.currentTarget) &&
+                      note.text.length + 1 + data.trim().length >
+                        DEMO_NOTE_MAX_LENGTH
+                    ) {
+                      event.preventDefault()
+                      setRefused('letter')
+                      return
+                    }
                     const isLeft =
                       !data.startsWith('\n') &&
                       leaveFinishedLine(event.currentTarget)
@@ -419,6 +430,12 @@ export function TryNote() {
                       field.selectionStart === field.selectionEnd
                     )
                       field.setSelectionRange(title, title)
+                    const caret = field.selectionStart
+                    // Whoever clicks behind the last line goes on writing. Behind another finished line they correct it.
+                    nextLineAtRef.current =
+                      field.value.slice(caret).trim() === ''
+                        ? nextLineAt(field.value, caret)
+                        : null
                   }}
                   onPaste={(event) => {
                     const pasted = event.clipboardData.getData('text/plain')
@@ -431,7 +448,12 @@ export function TryNote() {
                   }}
                   onKeyDown={(event) => {
                     // An input method takes this key before any letter arrives, so its new line has to be there now.
-                    if (event.keyCode === 229 && !event.nativeEvent.isComposing)
+                    // Without room for a letter behind it, it would stay behind as an empty row.
+                    if (
+                      event.keyCode === 229 &&
+                      !event.nativeEvent.isComposing &&
+                      note.text.length + 1 < DEMO_NOTE_MAX_LENGTH
+                    )
                       leaveFinishedLine(event.currentTarget)
                     // The browser reports a moved caret later than the next key.
                     lastCaretRef.current = event.currentTarget.selectionStart
@@ -469,7 +491,7 @@ export function TryNote() {
                 `Write ${note.text === '' ? 'a' : 'another'} line`
               ) : (
                 <>
-                  Finish this line
+                  Finish the line
                   {/* A finger has no use for the keys. */}
                   <span className="pointer-coarse:hidden ml-1 inline-flex gap-1">
                     <Modifier />
@@ -491,10 +513,6 @@ export function TryNote() {
               >
                 <Undo2 />
                 Undo
-                <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
-                  <Modifier />
-                  <Key>Z</Key>
-                </span>
               </Button>
             )}
             {history.future.length > 0 && (
@@ -510,11 +528,6 @@ export function TryNote() {
               >
                 <Redo2 />
                 Redo
-                <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
-                  <Key sign="⇧">shift</Key>
-                  <Modifier />
-                  <Key>Z</Key>
-                </span>
               </Button>
             )}
             <p
@@ -530,7 +543,7 @@ export function TryNote() {
               {refused === 'text' &&
                 `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
               {refused === null &&
-                'This note is only for trying: a reload brings the example back.'}
+                'Enter is the return key of a Mac. This note is only for trying: a reload brings the example back.'}
             </p>
           </div>
         </div>

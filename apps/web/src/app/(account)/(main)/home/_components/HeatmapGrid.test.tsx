@@ -130,3 +130,39 @@ test('days before the first line of the account are no rest days', () => {
   ).toBeVisible()
   expect(screen.getByLabelText('December 3, 2026, rest day')).toBeVisible()
 })
+
+// Value: protects=the ring says something; fails_when=the first day of a month with a line is called its fullest; no_claim=months that are over (calcMonthlyMaxDates.test.ts).
+test('the only day of this month with a line has no ring, and with a second one the fullest has', () => {
+  // Arrange
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 11, 31, 21))
+  const draw = (days: Map<string, HeatmapDay>) =>
+    render(
+      <HeatmapGrid
+        firstMonday="2026-12-28"
+        firstDay="2026-12-28"
+        lastDay="2026-12-31"
+        dataByDate={days}
+        layout={{ rectSize: 12, space: 2, width: 770, height: 118 }}
+        tabStopDay="2026-12-31"
+        onSelectDay={onSelectDay}
+        onFocusDay={vi.fn()}
+      />,
+    ).container.querySelectorAll('circle').length
+  const today = { date: '2026-12-31', count: 5, categories: [] }
+
+  // Act
+  const ringsAlone = draw(new Map([['2026-12-31', today]]))
+  cleanup()
+  const ringsWithAnother = draw(
+    new Map([
+      ['2026-12-31', today],
+      ['2026-12-29', { date: '2026-12-29', count: 1, categories: [] }],
+    ]),
+  )
+  vi.useRealTimers()
+
+  // Assert
+  expect(ringsAlone).toBe(0)
+  expect(ringsWithAnother).toBe(1)
+})
