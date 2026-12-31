@@ -160,7 +160,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Reset',
-          text: 'Appears beside the value of a slider. For **Window opacity**, it sets 100%. For **Clear delay** and **Show Undo for**, it brings back the first value, after you changed it.',
+          text: 'Appears beside the value of a slider. For **Window opacity**, it sets 100%. For **Clear delay** and **Show Undo for**, it brings back the first value, after you changed it. For **Clear delay**, **Clear finished lines** has to be on.',
         },
       ],
     },

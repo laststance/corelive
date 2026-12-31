@@ -71,7 +71,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     entries: [
       {
         keys: [OWN_KEYS.toggleLiveEditor],
-        text: 'Shows LiveEditor, or hides it. CoreLive starts with these keys.',
+        text: 'Shows LiveEditor, or hides it, while CoreLive is open. These are the keys until you choose others.',
       },
     ],
   },

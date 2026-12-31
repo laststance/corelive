@@ -146,7 +146,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'change-a-finished-line',
         question: 'Can I change a finished line or its time?',
         answer:
-          'You can change its category at any time. To change its words, you finish it again, and it gets a new time. For another time, CoreLive has no button.',
+          'You can change its category at any time. To change its words, you finish it again, and it gets a new time. CoreLive has no button for another time, unless **Details** offers **Correct time**.',
         ways: [
           {
             title: 'Change its category',
@@ -386,7 +386,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               'You opened a file again, and its text took the place of yours',
-            text: 'Press **Details**, and look under “Recovery copies”. CoreLive keeps your text there. **Restore writing** adds it to the end of a note, below the text of the file.',
+            text: 'Press **Details**, and look under “Recovery copies”. CoreLive keeps your text there. Press **Restore writing**, and then **Confirm**. Your text is then at the end of the note, below the text of the file.',
           },
         ],
         worked:
@@ -415,7 +415,7 @@ export const TOPICS: readonly Topic[] = [
         worked:
           'You are in another app, press the keys, and the CoreLive window opens.',
         stuck:
-          'When the new keys do nothing either, another app may have them too. Try other ones. If none works, [tell us](/help/report-a-problem).',
+          'When Settings says “Another app uses” and the keys, it keeps the old ones, so press others. When new keys still do nothing, try other ones too. If none works, [tell us](/help/report-a-problem).',
         notes: [
           'Turn on **Start at login** in **Settings ▸ Application**, and CoreLive opens each time you log in to your Mac.',
           '[[⌘/]] lists the keys you chose. It cannot tell whether another app uses them too.',
@@ -473,7 +473,7 @@ export const TOPICS: readonly Topic[] = [
         worked:
           'The button no longer says **Not saved**, and **Details** says “Saved on this Mac”.',
         stuck:
-          'When **Retry** does not help and your Mac has free space, keep your copy in the other app. Restart your Mac, and open CoreLive again.',
+          'When **Retry** does not help and your Mac has free space, keep your copy in the other app. CoreLive does not quit while something is not saved. So open the Apple menu, choose __Force Quit…__, and end CoreLive there. Then restart your Mac, and open CoreLive again.',
         notes: [
           'In Settings, “Not saved” beside **Daily lines** means only that you have not pressed **Save** there yet.',
           '**Copy writing** copies the open note. **Copy unsaved categories** copies all notes that are not saved, each with the name of its category.',
@@ -528,7 +528,11 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '**Details** says that a line needs your decision',
-            text: 'You see the reason below the line, and a button that helps. When “Your session ended” is there, press **Sign in**. In a wide window, the button **Details** has an exclamation mark then.',
+            text: 'You see the reason below the line, and a button that helps. In a wide window, the button **Details** has an exclamation mark then.',
+          },
+          {
+            title: '**Details** says “Your session ended”',
+            text: 'Press **Sign in** there. After that, CoreLive sends the lines that wait.',
           },
           {
             title: 'You signed in with another account',
@@ -540,7 +544,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Settings ▸ Account says that lines wait',
-            text: 'They go to your account when you are online. The page also says when CoreLive last checked. When they still wait after a restart of CoreLive, [tell us](/help/report-a-problem).',
+            text: 'They go to your account when you are online. The page also says when CoreLive last checked. When they still wait, press **Details**, because a line may need your decision. If none does, restart CoreLive. If they wait after that too, [tell us](/help/report-a-problem).',
           },
         ],
         worked:
@@ -1117,7 +1121,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When the notes are not there, quit CoreLive. Rename the folder `offline` in the folder `CoreLive` to `offline-empty`, because CoreLive may have made it new. Then put the folder from the old Mac in again. Its name has to be `offline`.',
         notes: [
-          'Fonts, colors and Daily lines come along. Set the other settings again: all of **Application** and **Shortcuts & sound**, and in **LiveEditor** the opacity and the three switches for the window.',
+          'Fonts, colors, **Finished lines** and **Daily lines** come along. Set these again: all of **Application** and **Shortcuts & sound**, and in **LiveEditor** the opacity and the three switches for the window. Connect your AI agents again too.',
           'If you use an account, open **Details** on the new Mac, and press **Sign in**.',
         ],
         related: ['where-is-my-writing', 'account', 'copy-of-my-writing'],
@@ -1279,7 +1283,7 @@ export const TOPICS: readonly Topic[] = [
           },
           'Open the file `mcp.json` in Cursor. If it is not there, make a new text file in Cursor, and save it there with this name.',
           {
-            text: 'When the file is empty, paste all of this.',
+            text: 'When the file is empty or has no entry yet, put this in place of all that is in it.',
             copy: [
               {
                 what: 'the whole file for Cursor',
@@ -1334,7 +1338,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           'The text of your notes and files stays on this Mac. A file that you opened has a category with its name, and that name goes to your account.',
           'With **Not now**, nothing is sent.',
-          'You can [delete the account](/help/delete-account) at any time. [This is what it keeps](/privacy).',
+          'You can [delete the account](/help/delete-account) at any time, but this Mac cannot connect to another one after that. [This is what it keeps](/privacy).',
           'An account with a password works too. Sign in at [corelive.app](/login) in your browser first, and then press **Continue in your browser** in CoreLive.',
           'Without a connection you can go on writing. Finished lines wait on your Mac until you are online.',
         ],
@@ -1407,19 +1411,21 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Press **Delete account** in the Settings of CoreLive Dashboard. The notes and finished lines on your Macs stay there.',
         before:
-          'Nobody can undo this. If you want to keep the finished lines of the account, press **Download as text** in the same place first.',
+          'Nobody can undo this, and a Mac that you connected cannot connect to another account later. If you want to keep the finished lines of the account, press **Download as text** in the same place first.',
         steps: [
           'Open [the Settings of CoreLive Dashboard](/settings), and go to **Account**.',
           'Press **Delete account**. A window shows the email address of the account.',
           'Type `delete` in the field, and press **Delete account** there.',
+          'On each Mac that you connected, press **Sign out** in **Settings ▸ Account**.',
         ],
         worked:
-          'You see the start page of the website, and you are signed out.',
+          'You see the start page of the website, and **Settings ▸ Account** on your Mac shows **Sign in**.',
         stuck:
           'When it says “Your data is deleted. The sign-in could not be removed. Try again.”, press **Delete account** once more.',
         notes: [
           'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
-          'The page about [privacy](/privacy) says what CoreLive keeps, and for how long.',
+          'The page about [privacy](/privacy) says what stays after that.',
+          'When a line on your Mac says that its text is on CoreLive Dashboard, only the file from **Download as text** keeps its words.',
         ],
         explains: ['dashboard#settings-delete-account'],
         related: ['sign-out', 'remove', 'account'],
