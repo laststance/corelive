@@ -1276,21 +1276,21 @@ export const TOPICS: readonly Topic[] = [
               },
             ],
           },
-          'Rename the folder `offline` to `offline-newest`. It holds all that you have now.',
+          'Rename the folder `offline` to `offline-newest`. It holds all that you have now. If there is an `offline-newest` already, you did not finish the last time, so [go back to your newest notes](/help/older-notes#go-back-to-your-newest-notes) first.',
           'Open Time Machine while this window is in front. Go back to a day when your writing was there, click `offline`, and click __Restore__. If you have a copy of your own, hold [[⌥]] and drag it into this window instead.',
           'If you use an account, take your Mac off the internet, so that CoreLive sends nothing from the older notes.',
           'Open CoreLive. Copy what you miss, and paste it into another app, such as TextEdit.',
         ],
         worked: 'You see the notes of that day.',
         stuck:
-          'If the notes are empty, look at the name of the older folder. It has to be exactly `offline`. If there was an `offline-newest` already, you did not finish the last time, so go back to your newest notes first.',
+          'If the notes are empty, look at the name of the older folder. It has to be exactly `offline`.',
         ways: [
           {
             title: 'Go back to your newest notes',
             text: 'You can do this at any time, also after half of the steps above.',
             steps: [
-              'Quit CoreLive, and go to the same folder in Finder.',
-              'Rename `offline` to `offline-older`. If there is no `offline`, go on with the next step.',
+              'Quit CoreLive, and go to the same folder in Finder. If there is no `offline-newest` in it, your newest notes are in place already, and you are done.',
+              'Rename `offline` to `offline-older`, or to another name if there is one already. If there is no `offline`, go on with the next step.',
               'Rename `offline-newest` to `offline`.',
               'Go online again, open CoreLive, and paste your text into a note.',
             ],

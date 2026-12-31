@@ -515,7 +515,7 @@ test('looking at older notes keeps the newest ones, and leads back to them at an
   expect(there).toHaveLength(6)
   expect(there[0]).toBe('1Quit CoreLive with ⌘command Q.')
   expect(there[2]).toBe(
-    '3Rename the folder offline to offline-newest. It holds all that you have now.',
+    '3Rename the folder offline to offline-newest. It holds all that you have now. If there is an offline-newest already, you did not finish the last time, so go back to your newest notes first.',
   )
   expect(there[3]).toMatch(
     /hold ⌥option and drag it into this window instead\.$/,
@@ -525,8 +525,8 @@ test('looking at older notes keeps the newest ones, and leads back to them at an
   )
   expect(there[5]).toMatch(/^6Open CoreLive\./)
   expect(stepsIn('Go back to your newest notes')).toEqual([
-    '1Quit CoreLive, and go to the same folder in Finder.',
-    '2Rename offline to offline-older. If there is no offline, go on with the next step.',
+    '1Quit CoreLive, and go to the same folder in Finder. If there is no offline-newest in it, your newest notes are in place already, and you are done.',
+    '2Rename offline to offline-older, or to another name if there is one already. If there is no offline, go on with the next step.',
     '3Rename offline-newest to offline.',
     '4Go online again, open CoreLive, and paste your text into a note.',
   ])

@@ -272,23 +272,27 @@ export function PartMenu({
  */
 export function PartBar({ parts }: { parts: readonly Part[] }) {
   const [isListGone, setIsListGone] = useState(false)
+  const bar = useRef<HTMLDivElement>(null)
 
   useCycleEffect(() => {
     const list = document.getElementById(PART_LIST_ID)
     if (!list) return
-    const watch = new IntersectionObserver(([entry]) =>
-      setIsListGone(
+    const watch = new IntersectionObserver(([entry]) => {
+      const isGone =
         entry !== undefined &&
-          !entry.isIntersecting &&
-          entry.boundingClientRect.top < 0,
-      ),
-    )
+        !entry.isIntersecting &&
+        entry.boundingClientRect.top < 0
+      // The bar is about to go away, and the focus with it. The list has the same links.
+      if (!isGone && bar.current?.contains(document.activeElement))
+        list.querySelector('a')?.focus({ preventScroll: true })
+      setIsListGone(isGone)
+    })
     watch.observe(list)
     return (): void => watch.disconnect()
   }, [])
 
   return (
-    <div className="top-15 sticky z-10 h-0 lg:top-0 xl:hidden">
+    <div ref={bar} className="top-15 sticky z-10 h-0 lg:top-0 xl:hidden">
       {isListGone && (
         <div className="relative border-b bg-background max-lg:-mx-4 max-lg:px-1">
           <PartMenu parts={parts} titleClassName="max-w-[calc(100vw-5rem)]" />

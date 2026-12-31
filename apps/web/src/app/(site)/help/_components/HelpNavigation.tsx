@@ -85,6 +85,9 @@ export function HelpNavigation({
     const { current: shownList } = list
     const current = shownList?.querySelector('[aria-current]')
     if (!shownList || !current) return
+    // Somebody may have closed the topic by hand, and the open page has to stay in sight.
+    const topic = current.closest('details')
+    if (topic) topic.open = true
     // Room from an earlier page would be counted again.
     shownList.style.paddingBottom = ''
     // Only the list moves: `scrollIntoView` would move the page too.
@@ -136,7 +139,9 @@ export function HelpNavigation({
         key={pathname}
         className="group shrink-0 lg:hidden"
         onToggle={(event) => {
-          // The list is longer than the screen, so it opens where the person is.
+          // React also reports the topics inside, which open and close by themselves.
+          if (event.target !== event.currentTarget) return
+          // The list can be longer than the screen, so it opens where the person is.
           const pages = event.currentTarget.querySelector('nav')
           const current = pages?.querySelector<HTMLElement>('[aria-current]')
           if (!event.currentTarget.open || !pages || !current) return
