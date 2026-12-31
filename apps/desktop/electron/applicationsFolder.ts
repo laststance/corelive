@@ -186,7 +186,7 @@ export function createApplicationsFolder({
 
   /** Quits for the CoreLive in another place, which then says why it opened. */
   const leaveTo = async (other: string, reason: string): Promise<boolean> => {
-    if (!(await prepareQuit())) return stayUnsaved()
+    if (!(await prepareQuit().catch(() => false))) return stayUnsaved()
     config.set(NOTICE_PATH, reason)
     openAfterQuit(other)
     app.quit()
