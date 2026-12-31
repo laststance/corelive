@@ -80,6 +80,8 @@ export const SkillTreeView = function SkillTreeView() {
   const [checked, setChecked] = useState<ReadonlyMap<TodoId, UnsortedItem>>(
     new Map(),
   )
+  /** What was checked when it was added. After an undo it is checked again, most likely for another skill. */
+  const lastAdded = useRef(new Map<TodoId, UnsortedItem>())
   const [chosenSkillId, setChosenSkillId] = useState<SkillNodeId | null>(null)
   /** News about the last change. With `skillId` it belongs into the list of that skill. */
   const [notice, setNotice] = useState<SkillTreeNotice | null>(null)
@@ -106,11 +108,25 @@ export const SkillTreeView = function SkillTreeView() {
     tree,
     baseState,
     setNotice,
-    onAnswered: (todoIds) =>
+    onAnswered: (todoIds) => {
+      for (const todoId of todoIds) {
+        const item = checked.get(todoId)
+        if (item) lastAdded.current.set(todoId, item)
+        // It was not checked this time, so the undo of this change must not check it.
+        else lastAdded.current.delete(todoId)
+      }
       setChecked(
         (current) =>
           new Map([...current].filter(([todoId]) => !todoIds.includes(todoId))),
-      ),
+      )
+    },
+    onTakenBack: (todoIds) => {
+      const items = todoIds.flatMap((todoId) => {
+        const item = lastAdded.current.get(todoId)
+        return item ? [[todoId, item] as const] : []
+      })
+      setChecked((current) => new Map([...current, ...items]))
+    },
   })
   const {
     addSkill,
@@ -337,6 +353,9 @@ export const SkillTreeView = function SkillTreeView() {
             <p>
               Skills start as your categories. Rename them to what you got
               better at.
+              {unsortedCount > 0 && canvasNodes.length > 0
+                ? ' Add all by category puts each line into the skill with the name of its category.'
+                : null}
             </p>
           </SkillNotice>
           <SkillTreeActions

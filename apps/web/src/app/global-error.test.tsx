@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -117,5 +117,46 @@ describe('GlobalError (root-layout error boundary)', () => {
     const page = screen.getByRole('alert').closest('html[lang="en"]')
     expect(page?.getAttribute('data-mode') ?? null).toBe(mode)
     window.localStorage.removeItem('corelive-theme')
+  })
+
+  // Value: protects=the last page always leaves one more try; fails_when=a retry that throws at once leaves the button on "Trying…" for good; no_claim=a retry that helps, because the page is gone then.
+  test('"Try again" can be pressed again after a retry that failed at once', async () => {
+    // Arrange
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const swallow = (event: ErrorEvent): void => event.preventDefault()
+    window.addEventListener('error', swallow)
+    const retry = vi.fn(() => {
+      throw new Error('The same again')
+    })
+    render(<GlobalError error={new Error('boom')} retry={retry} />)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    act(() => vi.advanceTimersByTime(5_000))
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    )
+    expect(screen.getByText(/Trying again did not help yet/)).toBeVisible()
+    window.removeEventListener('error', swallow)
+    vi.useRealTimers()
+  })
+
+  test('says that the connection is gone only as long as it is', () => {
+    // Arrange
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const isOnline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    render(<GlobalError error={new Error('boom')} retry={vi.fn()} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('You are offline.')
+
+    // Act
+    isOnline.mockReturnValue(true)
+    fireEvent(window, new Event('online'))
+
+    // Assert
+    expect(screen.getByRole('alert')).not.toHaveTextContent('You are offline.')
   })
 })

@@ -128,13 +128,17 @@ export function HeatmapGrid({
   const described = days.find(({ day }) => day === describedDay)
   const describedCount = dataByDate.get(describedDay ?? '')?.count ?? 0
   const today = useLocalDayKey()
-  // At the start of a month one day alone is not the fullest of anything.
-  const [onlyDay, ...otherDays] = [...dataByDate]
-    .filter(
-      ([day, { count }]) => day.startsWith(today.slice(0, 7)) && count > 0,
-    )
+  // One day alone is not the fullest of anything, also when its month is over.
+  const daysWithLines = [...dataByDate]
+    .filter(([, { count }]) => count > 0)
     .map(([day]) => day)
-  if (onlyDay && otherDays.length === 0) monthPeaks.delete(onlyDay)
+  for (const peak of monthPeaks)
+    if (
+      !daysWithLines.some(
+        (day) => day !== peak && day.slice(0, 7) === peak.slice(0, 7),
+      )
+    )
+      monthPeaks.delete(peak)
   /** Names a day without a line.
    * @example nameEmptyDay('2026-12-31') // => 'rest day'
    */

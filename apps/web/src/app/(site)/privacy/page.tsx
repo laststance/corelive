@@ -115,7 +115,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What is stored when I sign in?',
         answer:
-          'Cookies that keep you signed in, one with your time zone, and one that remembers the sidebar. The browser also keeps a copy of your finished lines and categories, so that CoreLive Dashboard opens faster. The copy goes away when you log out.',
+          'Cookies that keep you signed in, one with your time zone, and one that remembers the sidebar. The browser also keeps a copy of your finished lines and categories, so that CoreLive Dashboard opens faster. The copy goes away when you sign out.',
       },
     ],
   },

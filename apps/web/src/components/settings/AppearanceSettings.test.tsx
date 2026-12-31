@@ -89,7 +89,7 @@ test('Account names who is signed in, opens the account, and logs out', async ()
 
   // Act
   await userEvent.click(screen.getByRole('button', { name: 'Manage account' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
 
   // Assert
   expect(clerk.openUserProfile).toHaveBeenCalledTimes(1)

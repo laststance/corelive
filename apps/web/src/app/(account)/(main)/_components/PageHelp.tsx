@@ -1,6 +1,6 @@
 'use client'
 
-import { CircleHelp } from 'lucide-react'
+import { ChevronDown, CircleHelp } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { useReturnFocus } from '@/app/(account)/(main)/home/_components/useReturnFocus'
@@ -90,7 +90,7 @@ const KEYS = [
   { keys: ['Esc'], action: 'Close what is open' },
 ] as const
 
-/** One question with its answer.
+/** One question; its answer opens below it, so that all questions fit on the screen.
  * @example <HelpTopic question="What is a finished line?">A line that you finished.</HelpTopic>
  */
 export function HelpTopic({
@@ -101,10 +101,18 @@ export function HelpTopic({
   children: ReactNode
 }) {
   return (
-    <section className="space-y-1.5">
-      <h3 className="text-sm font-semibold">{question}</h3>
-      <div className="text-sm leading-6 text-muted-foreground">{children}</div>
-    </section>
+    <details className="group border-b">
+      <summary className="pointer-coarse:min-h-11 -mx-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <h3>{question}</h3>
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+        />
+      </summary>
+      <div className="pb-3 text-sm leading-6 text-muted-foreground">
+        {children}
+      </div>
+    </details>
   )
 }
 
@@ -149,7 +157,7 @@ function KeyList({ about }: { about: 'days' | 'skills' }) {
  *
  * {@link PageHeader} renders it, so help is one press away on every page.
  * @param about - What the page shows. Without days, the colors and keys of the heatmap are left out.
- * @param children - Questions about the page that is open; they come first.
+ * @param children - Questions about the page that is open; they follow the ones that everybody has first.
  * @example <PageHelp />
  */
 export function PageHelp({
@@ -207,8 +215,8 @@ export function PageHelp({
               What you see here, where it comes from, and the keys.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-5">
-            {children}
+          <div>
+            {/* What everybody asks first, then the page that is open. */}
             <HelpTopic question="What is a finished line?">
               A line that you finished with <Kbd>⌘</Kbd> <Kbd>Enter</Kbd> in
               CoreLive for Mac. It stays with its day.
@@ -218,6 +226,12 @@ export function PageHelp({
               press Connect this Mac. The text, time and category of each
               finished line are sent. Your notes and files stay on the Mac.
             </HelpTopic>
+            <HelpTopic question="Why do my lines not arrive?">
+              Look at Settings ▸ Account in CoreLive on your Mac. It says
+              whether the Mac is connected, and Sync details lists what waits.
+              Lines of a Mac without a connection arrive when it is back.
+            </HelpTopic>
+            {children}
             <HelpTopic question="How do I change or undo one?">
               Open Details in CoreLive for Mac. Undo and Change category are
               there, and this page follows by itself.
@@ -244,7 +258,7 @@ export function PageHelp({
             ) : null}
             {/* A phone has no keys; a tablet with a keyboard is no touch screen first. */}
             {isTouch ? null : (
-              <section className="space-y-1.5">
+              <section className="space-y-1.5 border-b py-4">
                 <h3
                   ref={keysRef}
                   tabIndex={-1}
