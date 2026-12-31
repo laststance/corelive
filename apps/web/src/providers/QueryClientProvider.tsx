@@ -55,10 +55,7 @@ function keepQueries(
     onRestored()
     return () => undefined
   }
-  /** Set when the server says so, because the browser may refuse to keep the mark. */
-  let isRefused = false
-  const isDeleted = (): boolean =>
-    isRefused || isAccountMarkedDeleted(accountId)
+  const isDeleted = (): boolean => isAccountMarkedDeleted(accountId)
   let isCurrent = true
   let stopSaving = (): void => undefined
   const options = {
@@ -104,7 +101,6 @@ function keepQueries(
   const stopWatching = queryClient.getQueryCache().subscribe(({ query }) => {
     if (isDeleted() || !isRefusedAsDeleted(query.state.fetchFailureReason))
       return
-    isRefused = true
     markAccountDeleted(accountId)
     void queryClient.resetQueries()
   })

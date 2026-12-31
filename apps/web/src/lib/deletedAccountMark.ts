@@ -4,6 +4,8 @@ import { AccountDeletedDataSchema } from '@/server/schemas/account'
 
 /** One cookie for each account, so that deleting a second one keeps the mark of the first. */
 const markOf = (clerkId: string): string => `corelive_deleted_${clerkId}=1`
+/** What this tab knows itself, because a browser may refuse or drop the cookie. */
+const deletedAccounts = new Set<string>()
 /** The longest time that browsers keep a cookie. A tab from before the deletion is not that old. */
 const MARK_MAX_AGE_SECONDS = 400 * 24 * 60 * 60
 
@@ -11,11 +13,12 @@ const MARK_MAX_AGE_SECONDS = 400 * 24 * 60 * 60
  * Marks an account as deleted in this browser, for tabs that heard nothing of it.
  *
  * It is a cookie, because localStorage can be full. The account never comes back, so nobody takes the
- * mark away. {@link DeleteAccount} calls it.
+ * mark away. The deletion calls it, and every tab that learns of it from the server.
  * @param clerkId - Clerk ID of the deleted account.
  * @example markAccountDeleted('user_123')
  */
 export function markAccountDeleted(clerkId: string): void {
+  deletedAccounts.add(clerkId)
   document.cookie = [
     markOf(clerkId),
     'path=/',
@@ -33,7 +36,10 @@ export function markAccountDeleted(clerkId: string): void {
  * @example isAccountMarkedDeleted('user_123') // => true
  */
 export function isAccountMarkedDeleted(clerkId: string): boolean {
-  return document.cookie.split('; ').includes(markOf(clerkId))
+  return (
+    deletedAccounts.has(clerkId) ||
+    document.cookie.split('; ').includes(markOf(clerkId))
+  )
 }
 
 /**

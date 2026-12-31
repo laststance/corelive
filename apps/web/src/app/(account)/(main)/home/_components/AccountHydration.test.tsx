@@ -51,23 +51,36 @@ test.each([
   },
 )
 
-// Value: protects=the lines of a deleted account while Clerk still knows its sign-in; fails_when=a page that the server made before the deletion arrives later and shows them; no_claim=how such a page arrives.
-test('a page that arrives after the account was deleted shows none of its lines', () => {
-  // Arrange
-  Object.assign(clerk, { isLoaded: true, userId: 'user_1' })
-  markAccountDeleted('user_1')
-  const server = new QueryClient()
-  server.setQueryData(['journal'], 'Plan')
+// Value: protects=the lines of a deleted account while Clerk still knows its sign-in; fails_when=a page that the server made before the deletion arrives later, or comes back with the Back button, and shows them; no_claim=how such a page arrives.
+test.each([
+  { browser: 'a browser', userId: 'user_3', takesCookies: true },
+  {
+    browser: 'a browser that refuses the mark',
+    userId: 'user_4',
+    takesCookies: false,
+  },
+])(
+  'a page of a deleted account shows none of its lines in $browser',
+  ({ userId, takesCookies }) => {
+    // Arrange
+    Object.assign(clerk, { isLoaded: true, userId })
+    if (!takesCookies)
+      vi.spyOn(document, 'cookie', 'set').mockImplementation(() => {})
+    markAccountDeleted(userId)
+    const server = new QueryClient()
+    server.setQueryData(['journal'], 'Plan')
 
-  // Act
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <AccountHydration accountId="user_1" state={dehydrate(server)}>
-        <Journal />
-      </AccountHydration>
-    </QueryClientProvider>,
-  )
+    // Act
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AccountHydration accountId={userId} state={dehydrate(server)}>
+          <Journal />
+        </AccountHydration>
+      </QueryClientProvider>,
+    )
 
-  // Assert
-  expect(screen.getByText('Empty')).toBeVisible()
-})
+    // Assert
+    expect(screen.getByText('Empty')).toBeVisible()
+    vi.restoreAllMocks()
+  },
+)

@@ -476,13 +476,14 @@ describe('QueryClientProvider persistence', () => {
         savedAt: Date
         title: string
       }>()
-      if (deletedAfterMs === 0) markAccountDeleted('user_1')
+      authState.userId = `user_deleted_after_${deletedAfterMs}`
+      if (deletedAfterMs === 0) markAccountDeleted(authState.userId)
       render(page(async () => promise))
       await act(async () => resolve({ title: 'Private line', savedAt }))
 
       // Act: the first write waits for up to a second
       await act(async () => vi.advanceTimersByTimeAsync(deletedAfterMs))
-      markAccountDeleted('user_1')
+      markAccountDeleted(authState.userId)
       await act(async () => vi.advanceTimersByTimeAsync(2000))
 
       // Assert
@@ -501,7 +502,8 @@ describe('QueryClientProvider persistence', () => {
       // Arrange
       const onServer = createQueryClient()
       onServer.setQueryData(queryKey, { title: 'Private line', savedAt })
-      if (moment === 'before') markAccountDeleted('user_1')
+      authState.userId = `user_deleted_${moment}`
+      if (moment === 'before') markAccountDeleted(authState.userId)
 
       // Act
       render(
@@ -515,12 +517,12 @@ describe('QueryClientProvider persistence', () => {
       )
       if (moment === 'later') {
         expect(await screen.findByText(/^Private line/)).toBeVisible()
-        markAccountDeleted('user_1')
+        markAccountDeleted(authState.userId)
         await act(forgetInAnotherTab)
       }
       if (moment === 'asleep') {
         expect(await screen.findByText(/^Private line/)).toBeVisible()
-        markAccountDeleted('user_1')
+        markAccountDeleted(authState.userId)
         act(() => void document.dispatchEvent(new Event('visibilitychange')))
       }
       await act(async () => vi.advanceTimersByTimeAsync(2000))
@@ -535,12 +537,13 @@ describe('QueryClientProvider persistence', () => {
 
   // Value: protects=the lines of a deleted account in a tab that has no mark and heard nothing, and the lines of everybody whose sign-in only has to be renewed; fails_when=the first tab goes on with its lines, or the second one loses them; no_claim=how the server knows a deleted account.
   test.each([
-    { answer: 'the account was deleted', isDeleted: true, shown: /^Empty/ },
     { answer: 'the sign-in ran out', isDeleted: false, shown: /^Private line/ },
+    { answer: 'the account was deleted', isDeleted: true, shown: /^Empty/ },
   ])(
     'a tab that wakes up and hears that $answer shows $shown',
     async ({ isDeleted, shown }) => {
       // Arrange
+      authState.userId = 'user_who_slept'
       const fetchJournal = vi
         .fn()
         .mockResolvedValueOnce({ title: 'Private line', savedAt })
@@ -573,6 +576,7 @@ describe('QueryClientProvider persistence', () => {
   // Value: protects=the lines of a deleted account in a browser that takes no cookie; fails_when=they come back, or the tab asks the server without end; no_claim=that somebody can sign in there.
   test('a tab whose browser refuses the mark forgets a deleted account once', async () => {
     // Arrange
+    authState.userId = 'user_without_cookies'
     vi.spyOn(document, 'cookie', 'set').mockImplementation(() => {})
     const fetchJournal = vi
       .fn()
