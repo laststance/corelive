@@ -9,7 +9,7 @@ import { ClosingDownload } from '../_components/ClosingDownload'
 import { CodeLine } from '../_components/CodeLine'
 import { DownloadButton } from '../_components/DownloadButton'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
-import { TEXT_LINK_CLASS } from '../_components/textLink'
+import { STANDALONE_LINK_CLASS, TEXT_LINK_CLASS } from '../_components/textLink'
 import yearDark from '../_landing/pictures/year-dark.webp'
 import yearLight from '../_landing/pictures/year-light.webp'
 import { CORELIVE_SENTENCE } from '../sentence'
@@ -26,8 +26,12 @@ export const metadata: Metadata = {
   alternates: { canonical: '/download' },
 }
 
-/** The three steps as one command, one row for each part. The address always gives the newest file. */
+/**
+ * The three steps as one command, one row for each part. The address always gives the newest file.
+ * It is for the first install only: `ditto` over an older app would leave files of both versions.
+ */
 const INSTALL_COMMAND = [
+  'test ! -e /Applications/CoreLive.app',
   'curl -fL -o /tmp/CoreLive.dmg https://corelive.app/download/mac',
   'hdiutil attach -quiet -nobrowse -mountpoint /tmp/CoreLive /tmp/CoreLive.dmg',
   'ditto /tmp/CoreLive/CoreLive.app /Applications/CoreLive.app',
@@ -84,12 +88,12 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           question: 'What stays when I remove the app?',
           answer: (
             <>
-              First turn off what works with it, such as the Chrome extension or
-              an AI agent:{' '}
+              Your writing. It is in the folder below until you delete it.
+              Before you remove the app, turn off what works with it:{' '}
               <Link href="/help/remove" className={TEXT_LINK_CLASS}>
                 how to remove CoreLive
               </Link>
-              . Your writing stays in this folder until you delete it.
+              .
               <CodeLine label="Copy the folder">
                 ~/Library/Application Support/CoreLive
               </CodeLine>
@@ -130,7 +134,9 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           answer: (
             <>
               Yes. This command downloads the newest version, copies it to
-              Applications, and opens it.
+              Applications, and opens it. When CoreLive is there already, it
+              changes nothing. Open CoreLive then: it looks for a new version by
+              itself, and asks before it downloads one.
               <CodeLine label="Copy the command">{INSTALL_COMMAND}</CodeLine>
             </>
           ),
@@ -150,7 +156,7 @@ export default async function DownloadPage() {
           <h1 className="type-hero text-balance">CoreLive for Mac</h1>
           <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
             {CORELIVE_SENTENCE} It is free.{' '}
-            <Link href="/#done-notepad" className={TEXT_LINK_CLASS}>
+            <Link href="/#done-notepad" className={STANDALONE_LINK_CLASS}>
               What is a done notepad?
             </Link>
           </p>
@@ -158,13 +164,18 @@ export default async function DownloadPage() {
             <DownloadButton release={release} />
           </div>
         </div>
-        <AppPicture
-          light={yearLight}
-          dark={yearDark}
-          width={400}
-          height={492}
-          alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
-        />
+        <figure>
+          <AppPicture
+            light={yearLight}
+            dark={yearDark}
+            width={400}
+            height={492}
+            alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
+          />
+          <figcaption className="type-small mt-3 text-muted-foreground">
+            The real app, with a made-up year.
+          </figcaption>
+        </figure>
       </div>
 
       <h2

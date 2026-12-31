@@ -13,7 +13,7 @@ import type { MacRelease } from '../download/latestMacRelease'
 import { ALL_RELEASES_URL } from '../download/releasesUrl'
 import { useIsSafari } from '../download/useIsSafari'
 
-import { TEXT_LINK_CLASS } from './textLink'
+import { STANDALONE_LINK_CLASS, TEXT_LINK_CLASS } from './textLink'
 
 /** The address a phone or a PC hands over to the Mac; short enough to type there. */
 const DOWNLOAD_PAGE_ADDRESS = 'corelive.app/download'
@@ -69,7 +69,7 @@ function NeededMac() {
   return (
     <p>
       Needs an M1 chip or later and macOS 13 or later, not an Intel Mac.{' '}
-      <Link href="/download#which-mac" className={TEXT_LINK_CLASS}>
+      <Link href="/download#which-mac" className={STANDALONE_LINK_CLASS}>
         Which Mac do I need?
       </Link>
     </p>

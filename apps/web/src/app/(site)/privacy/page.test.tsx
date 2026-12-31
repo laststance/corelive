@@ -23,6 +23,7 @@ test('a visitor learns what an account holds, who can read it and how to delete 
     'On this website',
     'Who else has it',
     'Delete it',
+    'Changes',
     'Ask us',
   ])
   expect(
@@ -34,7 +35,7 @@ test('a visitor learns what an account holds, who can read it and how to delete 
   const answer = screen.getByText('How do I delete my account?').nextSibling
   expect(answer).toBeVisible()
   expect(answer?.textContent).toBe(
-    'To keep a copy of your finished lines, press Download as text first, in the settings of CoreLive Dashboard. Then press Delete account there. Nobody can undo that. The notes and finished lines on your Macs stay. Only the words of a line that says “The text of this line is on CoreLive Dashboard” are gone. Every step',
+    'To keep a copy of your finished lines, press Download as text first, in the settings of CoreLive Dashboard. Then press Delete account there. Nobody can undo that. The notes and finished lines on your Macs stay. Some older lines say “The text of this line is on CoreLive Dashboard”. Their words are only in the account, and then they are gone. Every step',
   )
   expect(screen.getByRole('link', { name: 'Every step' })).toHaveAttribute(
     'href',
@@ -56,10 +57,28 @@ test('a visitor reaches each part of the page by its own address', () => {
     '#website',
     '#others',
     '#delete',
+    '#changes',
     '#ask',
   ])
   for (const link of links)
     expect(
       container.querySelector(link.getAttribute('href')!)?.textContent,
     ).toContain(link.textContent)
+})
+
+test('a visitor learns what the Chrome extension reads, and where the folder is', () => {
+  // Arrange / Act
+  const { container } = render(<PrivacyPage />)
+
+  // Assert
+  expect(
+    screen.getByText(
+      'Nothing, until you press its button. Then it reads the title and the address of the page that you look at, and Add to finished makes a finished line of both. A name and a password in front of the address, the part behind #, and a few codes that only say where you came from are left out. The rest stays as the site wrote it. Like every finished line, it goes to your account when you connect one.',
+    ),
+  ).toBeVisible()
+  const folder = container.querySelector('#folder')
+  expect(folder).toHaveTextContent('~/Library/Application Support/CoreLive')
+  expect(
+    screen.getByRole('link', { name: 'the folder of CoreLive' }),
+  ).toHaveAttribute('href', '#folder')
 })

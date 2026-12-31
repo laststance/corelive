@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { AnswerGroups, type AnswerGroup } from '../_components/AnswerGroups'
 import { CodeLine } from '../_components/CodeLine'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
-import { TEXT_LINK_CLASS } from '../_components/textLink'
+import { STANDALONE_LINK_CLASS, TEXT_LINK_CLASS } from '../_components/textLink'
 import { REPOSITORY_URL } from '../download/releasesUrl'
 
 export const metadata: Metadata = {
@@ -16,8 +16,14 @@ export const metadata: Metadata = {
   alternates: { canonical: '/privacy' },
 }
 
-/** Day of the last change of the facts below. Change it together with them. */
-const LAST_CHANGED = { iso: '2027-01-01', text: 'January 1, 2027' }
+/** What changed for a reader, newest first. A change of the facts below adds a day here. */
+const CHANGES = [
+  {
+    iso: '2027-01-01',
+    day: 'January 1, 2027',
+    what: 'The first version of this page.',
+  },
+] as const
 
 /** Every change of this page, for whoever wants to know what is different. */
 const HISTORY_URL = `${REPOSITORY_URL}/commits/main/apps/web/src/app/(site)/privacy/page.tsx`
@@ -53,6 +59,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
     id: 'mac',
     answers: [
       {
+        id: 'folder',
         question: 'What stays on the Mac?',
         answer: (
           <>
@@ -68,7 +75,12 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What does the app send without an account?',
         answer:
-          'One question to GitHub, shortly after the start and every four hours: is there a new version? The question carries a random number that stays the same. The updater adds it, CoreLive does not use it, and it does not say who you are. The app has no analytics and sends no crash reports.',
+          'One question to GitHub, shortly after the start and every four hours: is there a new version? The question carries a random number of the updater, which stays the same. CoreLive does not use it, and it does not say who you are. The app has no analytics and sends no crash reports.',
+      },
+      {
+        question: 'What does the Chrome extension take?',
+        answer:
+          'Nothing, until you press its button. Then it reads the title and the address of the page that you look at, and Add to finished makes a finished line of both. A name and a password in front of the address, the part behind #, and a few codes that only say where you came from are left out. The rest stays as the site wrote it. Like every finished line, it goes to your account when you connect one.',
       },
       {
         question: 'What about AI agents?',
@@ -87,12 +99,12 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
           'The text, time, time zone, and category of each finished line, also of the earlier ones. The names and colors of your categories. A random number that stands for the Mac.',
       },
       {
-        question: 'What else is in it?',
+        question: 'What else is in my account?',
         answer:
           'Your email address and the name that you signed up with, your skills, and the theme that you chose.',
       },
       {
-        question: 'What never goes there?',
+        question: 'What never goes to my account?',
         answer:
           'The text of your notes and files, your daily lines, and the settings of the app.',
       },
@@ -139,9 +151,9 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         question: 'Who can read my finished lines?',
         answer: (
           <>
-            You, and the people who run CoreLive at Laststance.io, because the
-            account is not encrypted against them. CoreLive gives them to nobody
-            else. You can check that in{' '}
+            You, and the people who run CoreLive at Laststance.io, who can read
+            them in the database. CoreLive gives them to nobody else. You can
+            check that in{' '}
             <a href={REPOSITORY_URL} className={TEXT_LINK_CLASS}>
               the source code
             </a>
@@ -165,8 +177,9 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
               in the settings of CoreLive Dashboard
             </Link>
             . Then press Delete account there. Nobody can undo that. The notes
-            and finished lines on your Macs stay. Only the words of a line that
-            says “The text of this line is on CoreLive Dashboard” are gone.{' '}
+            and finished lines on your Macs stay. Some older lines say “The text
+            of this line is on CoreLive Dashboard”. Their words are only in the
+            account, and then they are gone.{' '}
             <Link href="/help/delete-account" className={TEXT_LINK_CLASS}>
               Every step
             </Link>
@@ -174,7 +187,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         ),
       },
       {
-        question: 'What stays after that?',
+        question: 'What stays after I delete my account?',
         answer:
           'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. A Mac that was connected asks with that number whether the account was deleted. Your browser keeps it too, so that it does not show your lines again. Your sign-in at Clerk goes last. If that does not work, the page says so, and you press Delete account again. Neon’s earlier states of the database hold the account for 30 days at most.',
       },
@@ -183,11 +196,11 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         answer: (
           <>
             Download as text, in the settings of CoreLive Dashboard, gives you
-            every finished line in one file. On your Mac, this folder has
-            everything but the files that you saved elsewhere.
-            <CodeLine label="Copy the folder with your data">
-              ~/Library/Application Support/CoreLive
-            </CodeLine>
+            every finished line in one file. On your Mac,{' '}
+            <a href="#folder" className={TEXT_LINK_CLASS}>
+              the folder of CoreLive
+            </a>{' '}
+            has everything but the files that you saved elsewhere.
           </>
         ),
       },
@@ -199,11 +212,34 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
             <Link href="/help/remove" className={TEXT_LINK_CLASS}>
               remove CoreLive
             </Link>
-            , and then delete this folder. All your notes go with it. Files that
-            you saved elsewhere stay.
-            <CodeLine label="Copy the folder to delete">
-              ~/Library/Application Support/CoreLive
-            </CodeLine>
+            , and then delete{' '}
+            <a href="#folder" className={TEXT_LINK_CLASS}>
+              its folder
+            </a>
+            . All your notes go with it. Files that you saved elsewhere stay.
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    title: 'Changes',
+    id: 'changes',
+    answers: [
+      {
+        question: 'What changed on this page?',
+        answer: (
+          <>
+            <ul className="space-y-1.5">
+              {CHANGES.map(({ iso, day, what }) => (
+                <li key={iso}>
+                  <time dateTime={iso}>{day}</time>: {what}
+                </li>
+              ))}
+            </ul>
+            <a href={HISTORY_URL} className={TEXT_LINK_CLASS}>
+              Every word that changed, on GitHub
+            </a>
           </>
         ),
       },
@@ -217,12 +253,12 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         question: 'Who can I ask?',
         answer: (
           <>
-            The people who make CoreLive, in the{' '}
-            <a href={`${REPOSITORY_URL}/issues`} className={TEXT_LINK_CLASS}>
-              list of problems on GitHub
-            </a>
-            . You need a GitHub account for that, and everyone can read it, so
-            leave out your email address and your lines.
+            The people who make CoreLive, in public on GitHub. Leave out your
+            email address and your lines there, because everybody can read it.{' '}
+            <Link href="/help/report-a-problem" className={TEXT_LINK_CLASS}>
+              How to report a problem, and what you can do without a GitHub
+              account
+            </Link>
           </>
         ),
       },
@@ -240,10 +276,9 @@ export default function PrivacyPage() {
         when you connect one.
       </p>
       <p className="type-small mt-4 text-muted-foreground">
-        Last changed on{' '}
-        <time dateTime={LAST_CHANGED.iso}>{LAST_CHANGED.text}</time>.{' '}
-        <a href={HISTORY_URL} className={TEXT_LINK_CLASS}>
-          See each change
+        Last changed on <time dateTime={CHANGES[0].iso}>{CHANGES[0].day}</time>.{' '}
+        <a href="#changes" className={TEXT_LINK_CLASS}>
+          What changed
         </a>
       </p>
       <nav aria-label="On this page" className="mt-8">
@@ -264,6 +299,11 @@ export default function PrivacyPage() {
         </ul>
       </nav>
       <AnswerGroups groups={ANSWER_GROUPS} heading="h2" />
+      <p className="type-body mt-6 lg:hidden">
+        <a href="#top" className={STANDALONE_LINK_CLASS}>
+          Back to the top
+        </a>
+      </p>
     </div>
   )
 }
