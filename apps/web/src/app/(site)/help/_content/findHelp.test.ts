@@ -88,6 +88,7 @@ test.each([
   ['log in', 'Do I need an account?'],
   ['cannot sign in', 'Do I need an account?'],
   ['sign out', 'What happens when I sign out?'],
+  ['remove account', 'How do I delete my account?'],
   ['search my notes', 'How do I find an old line?'],
   ['security', 'Where is my writing?'],
   ['midnight', 'How do I get the same lines every day?'],
@@ -265,6 +266,10 @@ test.each([
   ['undo', 'undo', ''],
   // One of its parts is about restoring, but not about a backup.
   ['restore backup', 'bring-writing-back', ''],
+  // The steps for the app stand above the part that deletes all writing, and so does the warning.
+  ['Finder Trash', 'remove', ''],
+  // "Connected" and "Not connected" both have the word.
+  ['agent not connected', 'agent-does-not-connect', ''],
 ])('%s leads to the right place of %s', (query, slug, part) => {
   // Arrange
   const entries = listSearchEntries()

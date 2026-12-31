@@ -977,7 +977,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Move a line',
-            text: 'A finished line: click **Details**, and **Change category** beside it. Its words stay in the old note. An open line: select it, cut it with [[⌘X]], open the other note, and paste it there with [[⌘V]].',
+            text: 'A finished line: click **Details**, and **Change category** beside it. Its words stay in the old note. An open line: select it, and copy it with [[⌘C]]. Open the other note, click where the line should stand, and paste it with [[⌘V]]. Then delete it in the first note.',
           },
           {
             title: 'Rename a category',
@@ -1903,7 +1903,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         related: ['dashboard', 'sign-out', 'where-is-my-writing'],
         words:
-          'cannot sign in log in login account password register google email sync cloud privacy private',
+          'sign in, log in, cannot sign in, login account password register google email sync cloud privacy private',
       },
       {
         slug: 'dashboard',
@@ -2199,6 +2199,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Delete your writing too',
+            text: 'Nobody can bring it back after that, so [make a copy](/help/copy-of-my-writing) first.',
             picture: 'folder-of-apps',
             steps: [
               {

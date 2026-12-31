@@ -82,7 +82,7 @@ export interface Article {
   explains?: readonly string[]
   /** Slugs of articles, or `reference/…` with an optional `#anchor`. */
   related: readonly string[]
-  /** Other words that people search for. */
+  /** Other words that people search for. A phrase that belongs to this article alone stands in front, with a comma behind it. */
   words: string
 }
 

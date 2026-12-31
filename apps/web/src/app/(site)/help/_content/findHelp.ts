@@ -142,8 +142,8 @@ function fitOf(word: string, typed: string): number {
 interface Prepared {
   entry: SearchEntry
   title: string
-  /** The other words in one text, for a phrase such as "sign in". */
-  words: string
+  /** Phrases such as "sign in", where the small word is what counts. */
+  phrases: string[]
   keys: string
   titleWords: string[]
   otherWords: string[]
@@ -160,7 +160,10 @@ function prepare(entry: SearchEntry): Prepared {
   const made: Prepared = {
     entry,
     title: comparable(title),
-    words: comparable(words),
+    phrases: words
+      .split(',')
+      .slice(0, -1)
+      .map((phrase) => comparable(phrase.trim())),
     keys: comparable(keys),
     titleWords: wordsOf(title),
     otherWords: wordsOf(words),
@@ -230,7 +233,7 @@ function findAt(
     // "sign in" and "sign out" have the same subject, and only the whole phrase tells them apart.
     const isWhole =
       typed.length > 1 &&
-      (ready.title.includes(whole) || ready.words.includes(whole))
+      (ready.title.includes(whole) || ready.phrases.includes(whole))
     return {
       entry,
       scores,
@@ -343,21 +346,26 @@ export function addressFor(
   words: readonly string[],
 ): string {
   const lines = more.split('\n')
-  const known = countWords(`${title} ${detail}`, words)
-  const best = parts
+  const textOf = (from: number, to?: number): string =>
+    lines.slice(from, to).join(' ')
+  // The steps come before the parts, and a person who looks for them should not skip a warning there.
+  const known = countWords(
+    `${title} ${detail} ${textOf(0, parts[0]?.[1])}`,
+    words,
+  )
+  const fitting = parts
     .map(([id, first], index) => ({
       id,
-      count: countWords(
-        lines.slice(first, parts[index + 1]?.[1]).join(' '),
-        words,
-      ),
-      // Of two parts with the words, the one that has them in its title is about them.
+      count: countWords(textOf(first, parts[index + 1]?.[1]), words),
       inTitle: countWords(lines[first] ?? '', words),
     }))
     // A part with only some of the words can be about something else.
     .filter(({ count }) => count > known && count === words.length)
-    .toSorted((left, right) => right.inTitle - left.inTitle)[0]
-  return best ? `${href}#${best.id}` : href
+  const most = Math.max(...fitting.map(({ inTitle }) => inTitle))
+  // Of several parts with the words, the one that has them in its title is about them. Two such parts,
+  // as "Connected" and "Not connected", are for the person to choose from.
+  const [best, other] = fitting.filter(({ inTitle }) => inTitle === most)
+  return best && !other ? `${href}#${best.id}` : href
 }
 
 /**

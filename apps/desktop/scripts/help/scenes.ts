@@ -77,7 +77,7 @@ const folderWith = (...meant: string[]): { drawing: string } => ({
       { name: 'config.json', isFile: true as const },
       ...meant.map((name) => ({ name, isMeant: true as const })),
       { name: 'Preferences', isFile: true as const },
-    ].toSorted((one, other) => one.name.localeCompare(other.name, 'en')),
+    ].sort((one, other) => one.name.localeCompare(other.name, 'en')),
   ),
 })
 const FOLDER_WIDTH = 340
