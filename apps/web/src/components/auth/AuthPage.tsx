@@ -152,7 +152,11 @@ function AuthForm({ flow }: { flow: AuthFlow }): ReactNode {
   return (
     // A form that cannot load needs no room; its help would stand below the screen.
     <div
-      className={cn(FORM_HEIGHT[flow], 'has-[[data-auth-unavailable]]:min-h-0')}
+      className={cn(
+        FORM_HEIGHT[flow],
+        // The steps after the first one are shorter, and so is the help when no form comes.
+        'has-[.cl-card:not(.cl-signIn-start,.cl-signUp-start)]:min-h-0 has-[[data-auth-unavailable]]:min-h-0',
+      )}
     >
       <div
         ref={formRef}
@@ -271,7 +275,7 @@ function FormTroubleText({
 /** Room of each form, so that nothing below it moves when the form arrives. */
 const FORM_HEIGHT: Record<AuthFlow, string> = {
   'sign-in': 'min-h-[27.5rem] pointer-coarse:min-h-[30.5rem]',
-  'sign-up': 'min-h-[42.25rem] pointer-coarse:min-h-[46.25rem]',
+  'sign-up': 'min-h-[43.5rem] pointer-coarse:min-h-[49.75rem]',
 }
 
 /** Finds the query with `redirect_url`. Clerk's link from one form to the other puts it behind the `#`.
@@ -307,10 +311,16 @@ function ClerkForm({ flow }: { flow: AuthFlow }) {
     handedOver = { names: {}, until: 0 }
     delete leftBehind[flow]
   })
+  // Clerk loads the form itself after its script, and draws nothing until it is there.
+  const props = {
+    forceRedirectUrl: nextPath,
+    fallback: <AuthLoading flow={flow} isLeaving={false} />,
+    ...names,
+  }
   return flow === 'sign-in' ? (
-    <SignIn forceRedirectUrl={nextPath} {...names} />
+    <SignIn {...props} />
   ) : (
-    <SignUp path="/sign-up" forceRedirectUrl={nextPath} {...names} />
+    <SignUp path="/sign-up" {...props} />
   )
 }
 

@@ -14,8 +14,8 @@ const ANSWER_SELECTOR =
 /** After the button is ready again, a next step or a reason shows up well within this time. */
 const ANSWER_WITHIN_MS = 1_200
 
-/** A request that turns longer than this is stuck, and Clerk keeps every field locked meanwhile. */
-const SLOW_AFTER_MS = 10_000
+/** After this time a person wonders whether anything happens. Clerk keeps every field locked meanwhile. */
+const SLOW_AFTER_MS = 5_000
 
 /** Clerk draws a mistake 100 ms after its answer. After this pause all of them are there. */
 const ANSWER_SETTLES_MS = 180
@@ -32,12 +32,20 @@ export type FormTrouble = 'slow' | 'google' | 'form' | 'stuck'
 /** The request starts with the press, and the button turns a moment later. */
 const PRESS_BEFORE_TURN_MS = 500
 
+/** Everything that Clerk writes a reason into. */
+const PLACE_SELECTOR = '.cl-formField, .cl-otpCodeField, .cl-alert'
+
 /** The requests of the two forms. Others, such as the statistics of Clerk, may fail without harm. */
 const FORM_REQUEST = /\/v1\/client\/sign_(?:in|up)s/
 
 /** Which step of the form is on screen. */
-const readStep = (root: HTMLElement): string =>
-  root.querySelector('.cl-headerTitle')?.textContent ?? ''
+const readStep = (root: HTMLElement): string => {
+  const title = root.querySelector('.cl-headerTitle')
+  // Behind its stand-in the form is there and hidden, and nothing in it can get the focus yet.
+  return title?.closest('[style*="display: none"]')
+    ? ''
+    : (title?.textContent ?? '')
+}
 
 /**
  * Finishes what a form from another package leaves open: where the keyboard is, who reports an empty
@@ -74,8 +82,10 @@ export function useFormCare(
     let awaitsReason = false
     let focusBeforeReason: Element | null = null
     /** The reasons that stood in the form when the button was pressed. Clerk leaves an old one in its place. */
-    let reasonsBefore = new Map<Element, string>()
+    let reasonsBefore = new WeakMap<Element, string>()
     let hasTypedSince = false
+    /** Fields with other words than the ones that the last answer is about. */
+    let typedSince = new WeakSet<HTMLInputElement>()
     /** Whether somebody has left the form with a press beside it, so that nothing may call them back. */
     let hasLeft = false
     /** The field that somebody left by a press that has not ended yet. */
@@ -83,7 +93,16 @@ export function useFormCare(
     let leaveTimer: ReturnType<typeof setTimeout> | undefined
     /** Whether the last request got no answer. An old mistake says nothing about it. */
     let isRequestLost = false
+    /** Whether the browser has the end of the last request. The button of some steps stops turning before. */
+    let isRequestDone = false
+    /** Whether the last press got an answer, also one that Clerk has taken away again since. */
+    let isAnswered = true
+    /** Whether the last answer was about the password. */
+    let isPasswordRefused = false
+    /** What the server said about a field. Clerk writes "Long enough." over a password that the server refused. */
+    const serverReasons = new WeakMap<HTMLInputElement, string>()
     let requestedAt = 0
+    let hasAsked = false
     /** What the page says right now, and where. */
     let reported: { trouble: FormTrouble; isGoogle: boolean } | null = null
     let place: Element | null = null
@@ -105,6 +124,10 @@ export function useFormCare(
         if (wasLoading) report('stuck', button, isGoogleButton(button))
       }, ANSWER_WITHIN_MS)
     }
+    /** Whether this browser tells how a request ended. */
+    const knowsRequests =
+      typeof PerformanceResourceTiming !== 'undefined' &&
+      'responseStatus' in PerformanceResourceTiming.prototype
     const requests =
       typeof PerformanceObserver === 'undefined'
         ? null
@@ -115,10 +138,11 @@ export function useFormCare(
                 entry instanceof PerformanceResourceTiming &&
                 FORM_REQUEST.test(entry.name) &&
                 // An earlier request says nothing about this one.
-                entry.startTime >= requestedAt - PRESS_BEFORE_TURN_MS &&
-                entry.responseStatus === 0
-              )
-                noteLostRequest()
+                entry.startTime >= requestedAt - PRESS_BEFORE_TURN_MS
+              ) {
+                isRequestDone = true
+                if (entry.responseStatus === 0) noteLostRequest()
+              }
           })
     let silenceTimer: ReturnType<typeof setTimeout> | undefined
     let slowTimer: ReturnType<typeof setTimeout> | undefined
@@ -186,6 +210,8 @@ export function useFormCare(
       if (field.matches('.cl-alert')) return field.textContent
       const reason = field.querySelector(ANSWER_SELECTOR)
       if (!reason || getComputedStyle(reason).visibility === 'hidden') return ''
+      // Only the fields of the forms have such a link; the one for a code has none.
+      if (!field.matches('.cl-formField')) return reason.textContent
       const linked = field
         .querySelector('input')
         ?.getAttribute('aria-describedby')
@@ -195,12 +221,10 @@ export function useFormCare(
     }
     const readReasons = (): Map<Element, string> =>
       new Map(
-        [...root.querySelectorAll('.cl-formField, .cl-alert')].flatMap(
-          (field) => {
-            const reason = readReason(field)
-            return reason ? [[field, reason] as const] : []
-          },
-        ),
+        [...root.querySelectorAll(PLACE_SELECTOR)].flatMap((field) => {
+          const reason = readReason(field)
+          return reason ? [[field, reason] as const] : []
+        }),
       )
 
     const hasNewReason = (): boolean =>
@@ -228,16 +252,25 @@ export function useFormCare(
       if (isRequestLost && !hasNewReason()) return
       for (const input of root.querySelectorAll('input')) {
         const field = input.closest('.cl-formField')
-        if (!field) continue
+        // The answer is about other words than the ones that stand there now.
+        if (!field || typedSince.has(input)) continue
         field.removeAttribute('data-edited')
         if (corrected.delete(input) && readReason(field) !== '')
           input.setAttribute('aria-invalid', 'true')
         // The button for Google sends nothing of the form.
-        if (!isGoogle) checkField(input)
+        if (isGoogle) continue
+        if (!isPasswordRefused) serverReasons.delete(input)
+        checkField(input)
       }
+      markReasons()
       if (!awaitsReason) return
       awaitsReason = false
-      if (!hasMovedOn(focusBeforeReason)) findFirstWrong()?.focus()
+      if (hasMovedOn(focusBeforeReason)) return
+      findFirstWrong()?.focus()
+      // A reason for the whole form stands at its top, on a phone above the screen.
+      const alert = root.querySelector('.cl-alert')
+      if (alert && reasonsBefore.get(alert) !== readReason(alert))
+        void alert.scrollIntoView({ block: 'nearest' })
     }
 
     const isGoogleButton = (button: HTMLElement | null): boolean =>
@@ -263,6 +296,10 @@ export function useFormCare(
       (document.activeElement !== document.body &&
         document.activeElement !== focusAtAnswer)
 
+    /** Whether a new password is chosen here, which the server can refuse. */
+    const isPasswordNew = (): boolean =>
+      hasRules() || root.querySelector('.cl-signIn-resetPassword') !== null
+
     const readNote = (input: HTMLInputElement): string | undefined =>
       hasRules() ? SIGN_UP_NOTES[input.name] : undefined
 
@@ -275,7 +312,7 @@ export function useFormCare(
         ? checkSignUpField(input.name, input.value)
         : null
     const checkField = (input: HTMLInputElement): void =>
-      showHint(input, findRule(input))
+      showHint(input, findRule(input) ?? serverReasons.get(input) ?? null)
 
     /** Gives the focus a place when a redraw has thrown it out. */
     const placeFocus = (isNewStep: boolean): void => {
@@ -295,58 +332,116 @@ export function useFormCare(
       }
     }
 
-    /** Waits for an answer after the button stops turning, and reports when none comes. */
+    /** Begins to watch a press: everything that is said from here on belongs to it.
+     * @example startAsking(button)
+     */
+    const startAsking = (button: HTMLElement | null): void => {
+      pressed = button
+      askedStep = readStep(root)
+      reasonsBefore = new WeakMap(readReasons())
+      isRequestLost = false
+      isAnswered = false
+      isPasswordRefused = false
+      isRequestDone = false
+      requestedAt = performance.now()
+      hasAsked = true
+      hasTypedSince = false
+      typedSince = new WeakSet()
+      hasLeft = false
+      awaitsReason = false
+      clearTimeout(silenceTimer)
+      clearTimeout(settleTimer)
+      clearReport()
+    }
+
+    /** Shows the answer to the last press, and says so when none comes. */
+    const awaitAnswer = (): void => {
+      const button = pressed
+      const isGoogle = isGoogleButton(button)
+      const focusAtAnswer = document.activeElement
+      awaitsReason = !isGoogle
+      focusBeforeReason = focusAtAnswer
+      clearTimeout(silenceTimer)
+      clearTimeout(settleTimer)
+      // Until then the old mistake is still in the page, hidden because its field has been corrected.
+      settleTimer = setTimeout(() => settleAnswer(isGoogle), ANSWER_SETTLES_MS)
+      const endSilence = (): void => {
+        awaitsReason = false
+        if (isAnswered || hasAnswer(isGoogle)) return
+        const isUnderWay = knowsRequests && !isRequestDone
+        if (isUnderWay && performance.now() - requestedAt < SLOW_AFTER_MS) {
+          silenceTimer = setTimeout(endSilence, ANSWER_WITHIN_MS)
+          return
+        }
+        if (isUnderWay) {
+          report('slow', button, isGoogle)
+          return
+        }
+        report(isGoogle ? 'google' : 'form', button, isGoogle)
+        if (!hasMovedOn(focusAtAnswer)) button?.focus()
+      }
+      silenceTimer = setTimeout(endSilence, ANSWER_WITHIN_MS)
+    }
+
+    /** Follows the button that turns. Some steps turn so shortly that nobody sees it; see markPressed. */
     const watchAnswer = (): void => {
       const turning = root.querySelector('.cl-loading')
       const isLoading = turning !== null || (wasLoading && isLocked())
       if (isLoading && !wasLoading) {
         const button =
           turning?.closest('button') ?? turning?.querySelector('button') ?? null
-        pressed = button
-        const isGoogle = isGoogleButton(button)
-        askedStep = readStep(root)
-        reasonsBefore = readReasons()
-        isRequestLost = false
-        requestedAt = performance.now()
-        hasTypedSince = false
-        hasLeft = false
-        awaitsReason = false
+        // The press on a button of a form has begun this already.
+        const isKnown =
+          pressed !== null &&
+          pressed === button &&
+          performance.now() - requestedAt < PRESS_BEFORE_TURN_MS
+        if (!isKnown) startAsking(button)
         clearTimeout(silenceTimer)
         clearTimeout(settleTimer)
-        clearReport()
         slowTimer = setTimeout(() => {
           if (!asksForProof() && !isRequestLost)
-            report('slow', button, isGoogle)
+            report('slow', button, isGoogleButton(button))
         }, SLOW_AFTER_MS)
       }
       if (!isLoading && wasLoading) {
-        const button = pressed
-        pressed = null
-        const isGoogle = isGoogleButton(button)
-        const focusAtAnswer = document.activeElement
         clearTimeout(slowTimer)
         clearTimeout(stuckTimer)
         clearReport()
-        awaitsReason = !isGoogle
-        focusBeforeReason = focusAtAnswer
-        // Until then the old mistake is still in the page, hidden because its field has been corrected.
-        settleTimer = setTimeout(
-          () => settleAnswer(isGoogle),
-          ANSWER_SETTLES_MS,
-        )
-        silenceTimer = setTimeout(() => {
-          awaitsReason = false
-          if (hasAnswer(isGoogle)) return
-          report(isGoogle ? 'google' : 'form', button, isGoogle)
-          if (!hasMovedOn(focusAtAnswer)) button?.focus()
-        }, ANSWER_WITHIN_MS)
+        awaitAnswer()
       }
       wasLoading = isLoading
+      // An old reason that still stands there counts only if it stays; see the timer above.
+      if (!isLoading && (readStep(root) !== askedStep || hasNewReason()))
+        isAnswered = true
       if (reported === null) return
       const { trouble, isGoogle } = reported
       // An answer can come after all.
       if (!isLoading && hasAnswer(isGoogle)) clearReport()
       else if (place?.isConnected === false) report(trouble, null, isGoogle)
+    }
+
+    /** Keeps what the server says about a password. Clerk shows it for less than half a second. */
+    const keepPasswordReason = (): void => {
+      const input = root.querySelector<HTMLInputElement>(
+        '.cl-formField input[name="password"]',
+      )
+      const field = input?.closest('.cl-formField')
+      if (!input || !field || !isPasswordNew() || wasLoading) return
+      const reason = readReason(field)
+      if (reason === '' || typedSince.has(input) || !hasAsked) return
+      isPasswordRefused = true
+      serverReasons.set(input, reason)
+      showHint(input, reason)
+    }
+
+    /** Marks the fields with a reason, which takes the place of the note below them. */
+    const markReasons = (): void => {
+      for (const field of root.querySelectorAll('[data-note]'))
+        field.toggleAttribute(
+          'data-wrong',
+          !field.matches('[data-edited], [data-untouched]') &&
+            readReason(field) !== '',
+        )
     }
 
     /** Shows a reason that Clerk gives while somebody types, such as two passwords that differ. The sign-up form
@@ -377,6 +472,21 @@ export function useFormCare(
           field.setAttribute('data-untouched', '')
       }
       for (const form of root.querySelectorAll('form')) form.noValidate = true
+      // Clerk calls a refused password fine again as soon as it is long enough.
+      for (const input of root.querySelectorAll(
+        '[data-hint] input[aria-invalid="false"]',
+      ))
+        input.setAttribute('aria-invalid', 'true')
+      // It also links its praise to the field, and a screen reader would read that in place of the reason.
+      for (const input of root.querySelectorAll(
+        '[data-hint] input[aria-describedby]',
+      )) {
+        const linked = root.querySelector(
+          `[id="${input.getAttribute('aria-describedby')}"]`,
+        )
+        if (!linked?.matches('.cl-formFieldErrorText'))
+          input.removeAttribute('aria-describedby')
+      }
       for (const alert of root.querySelectorAll('.cl-alert:not([role])'))
         alert.setAttribute('role', 'alert')
       const nextStep = readStep(root)
@@ -388,6 +498,9 @@ export function useFormCare(
         field.setAttribute('autocapitalize', 'none')
         field.setAttribute('autocorrect', 'off')
         field.setAttribute('spellcheck', 'false')
+        // The keyboard of a phone then has an @.
+        if (field.getAttribute('name') === 'identifier')
+          field.setAttribute('inputmode', 'email')
       }
       root
         .querySelector('.cl-identityPreviewEditButton')
@@ -395,12 +508,15 @@ export function useFormCare(
       if (nextStep !== '') step = nextStep
       placeFocus(isNewStep)
       watchAnswer()
+      keepPasswordReason()
       showNewReasons()
+      markReasons()
     }
 
     const markEdited = ({ target }: Event): void => {
       if (!(target instanceof HTMLInputElement)) return
       hasTypedSince = true
+      typedSince.add(target)
       // The same rule broken again is read out again only when the words were gone in between.
       onHint('')
       const field = target.closest('.cl-formField')
@@ -409,17 +525,52 @@ export function useFormCare(
         field.setAttribute('data-edited', '')
       }
       const wasWrong = target.getAttribute('aria-invalid') === 'true'
+      serverReasons.delete(target)
       showHint(target, null)
+      markReasons()
       if (!wasWrong) return
       // The red text is hidden from here on, so a screen reader must not call the field wrong either.
       target.setAttribute('aria-invalid', 'false')
       corrected.add(target)
     }
 
+    /** Finds the button that a press on Enter stands for.
+     * @example findSubmit(event.target)
+     */
+    const findSubmit = (form: EventTarget | null): HTMLElement | null =>
+      form instanceof Element
+        ? form.querySelector<HTMLElement>(
+            '.cl-formButtonPrimary, [type="submit"]',
+          )
+        : null
+
     /** From the first press on, a mistake is a mistake in every field. */
-    const markPressed = (): void => {
+    const markPressed = (event: Event): void => {
       for (const field of root.querySelectorAll('[data-untouched]'))
         field.removeAttribute('data-untouched')
+      const form = event.target
+      // Only a field of this form that can be corrected may stop it.
+      const address =
+        form instanceof HTMLFormElement
+          ? form.querySelector<HTMLInputElement>(
+              'input[name="emailAddress"], input[name="identifier"]',
+            )
+          : null
+      if (!address || address.disabled || findRule(address) === null) {
+        startAsking(
+          (event instanceof SubmitEvent ? event.submitter : null) ??
+            findSubmit(form),
+        )
+        awaitAnswer()
+        return
+      }
+      // No server can make an address out of this, so nothing leaves the browser.
+      event.preventDefault()
+      event.stopPropagation()
+      clearReport()
+      for (const input of root.querySelectorAll('input')) checkField(input)
+      onHint(findRule(address) ?? '')
+      findFirstWrong()?.focus()
     }
 
     const checkLeft = (input: HTMLInputElement): void => {
@@ -452,7 +603,12 @@ export function useFormCare(
 
     const observer = new MutationObserver(care)
     observer.observe(root, {
-      attributeFilter: ['aria-invalid', 'class', 'disabled'],
+      attributeFilter: [
+        'aria-describedby',
+        'aria-invalid',
+        'class',
+        'disabled',
+      ],
       characterData: true,
       childList: true,
       subtree: true,
