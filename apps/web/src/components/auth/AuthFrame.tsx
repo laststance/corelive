@@ -54,15 +54,9 @@ export function AuthFrame({
           <div className="type-small mt-6 space-y-3 border-t pt-4 text-muted-foreground">
             {/* Somebody who comes back knows this already. */}
             {flow === 'sign-up' ? (
-              <>
-                <p className="text-pretty">
-                  Next: connect your Mac. The Dashboard shows you how.
-                </p>
-                <p className="text-pretty">
-                  A file that you opened on your Mac is a category here, with
-                  the name of the file.
-                </p>
-              </>
+              <p className="text-pretty">
+                Next: connect your Mac. The Dashboard shows you how.
+              </p>
             ) : null}
             <SignInHelp topic={flow} />
             <p className="flex flex-wrap gap-x-4">

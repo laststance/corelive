@@ -49,7 +49,7 @@ test('a visitor reads the version, the size and the Mac it needs before the down
   expect(screen.getAllByText('Version 0.33.0, 128 MB')[0]).toBeVisible()
   expect(
     screen
-      .getAllByRole('link', { name: 'Which Mac do I have?' })
+      .getAllByRole('link', { name: 'Which Mac do I need?' })
       .map((link) => link.getAttribute('href')),
   ).toEqual(Array(4).fill('/download#which-mac'))
   expect(screen.getByText('CoreLive-0.33.0-arm64.dmg')).toBeVisible()
@@ -67,7 +67,7 @@ test.each([
       '2. Open CoreLive',
       '3. Write a line and press ⌘ Enter',
     ],
-    /Double-click CoreLive in that window, or drag it to Applications first/,
+    /Double-click CoreLive in that window\. Or drag it to Applications first, which updates need\./,
   ],
   [
     'Safari',

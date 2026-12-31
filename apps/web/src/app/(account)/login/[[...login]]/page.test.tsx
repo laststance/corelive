@@ -14,8 +14,8 @@ const { signInProps } = vi.hoisted(() => ({
 }))
 
 vi.mock('@clerk/nextjs', () => ({
-  // Capture what the page hands Clerk's <SignIn>; the widget itself is not under test.
-  SignIn: (props: Record<string, unknown>) => {
+  // Capture what the page hands Clerk's <SignIn>; the widget itself is not under test. Its stand-in is only a look.
+  SignIn: ({ fallback: _, ...props }: Record<string, unknown>) => {
     signInProps.current = props
     return <div data-testid="sign-in" />
   },
