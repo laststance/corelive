@@ -2169,7 +2169,6 @@ export const TOPICS: readonly Topic[] = [
         related: [
           'reference/mac-settings#updates-check-for-updates',
           'requirements',
-          'report-a-problem',
         ],
         words:
           'upgrade update install download release latest which version do i have number about',

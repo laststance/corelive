@@ -6,6 +6,7 @@ export const MENUS: ReferencePage = {
   title: 'Menus',
   text: 'All items of the menu bar at the top of the screen, and of the CoreLive icon on its right side.',
   unit: ['menu item', 'menu items'],
+  picture: 'menu-bar-icon',
   groups: [
     {
       title: 'CoreLive',

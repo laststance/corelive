@@ -174,6 +174,8 @@ export interface ReferenceEntry {
 export interface ReferenceGroup {
   title: string
   text?: string
+  /** Few people look for these, so the page shows them only after a click, or for a word of the filter. */
+  isRare?: true
   entries: readonly ReferenceEntry[]
 }
 

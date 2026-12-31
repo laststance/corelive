@@ -61,8 +61,15 @@ export default async function ReferencePage({ params }: ReferencePageProps) {
         count: entries.length,
       }))}
     >
-      {page.groups.map(({ title, text, entries }) => (
-        <ReferenceRows key={title} title={title} text={text}>
+      {page.groups.map(({ title, text, isRare, entries }) => (
+        <ReferenceRows
+          key={title}
+          title={title}
+          text={text}
+          folded={
+            isRare ? `Show these ${entries.length} ${page.unit[1]}` : undefined
+          }
+        >
           {entries.map((entry) => (
             <ReferenceRow
               key={entry.name}

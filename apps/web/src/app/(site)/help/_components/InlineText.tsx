@@ -60,14 +60,23 @@ function Pieces({ text }: { text: string }) {
         if (piece.href.startsWith('http'))
           return (
             <Fragment key={key}>
-              <a href={piece.href} className={TEXT_LINK_CLASS}>
+              {/* The steps stay open beside the page that they are about. */}
+              <a
+                href={piece.href}
+                target="_blank"
+                rel="noopener"
+                className={TEXT_LINK_CLASS}
+              >
                 {piece.text}
                 <ArrowUpRight
                   aria-hidden="true"
                   className="ml-0.5 inline size-[0.9em] align-[-0.05em]"
                 />
               </a>
-              <span className="sr-only"> (on another website)</span>
+              <span className="sr-only">
+                {' '}
+                (on another website, in a new tab)
+              </span>
             </Fragment>
           )
         return piece.href.startsWith('/') && !piece.href.includes('#') ? (
