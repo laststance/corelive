@@ -45,10 +45,10 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Download it, open it, and write your first line. After that, CoreLive moves to your Applications folder with one press.',
         steps: [
-          '[Download CoreLive](/download). When Safari asks, press __Allow__.',
-          'In Safari, click Downloads in the Dock, and then CoreLive. In another browser, open the file, and then CoreLive in the window that appears. When macOS asks, press __Open__.',
+          '[Download CoreLive](/download). When Safari asks, click __Allow__.',
+          'In Safari, click Downloads in the Dock, and then CoreLive. In another browser, open the file, and then CoreLive in the window that appears. When macOS asks, click __Open__.',
           'Write one thing, and press [[⌘ Enter]].',
-          'Press **Move to Applications** below the note. CoreLive moves there, and opens again with the same text.',
+          'Click **Move to Applications** below the note. CoreLive moves there, and opens again with the same text.',
         ],
         ways: [
           {
@@ -59,10 +59,10 @@ export const TOPICS: readonly Topic[] = [
         worked:
           'CoreLive is in your Applications folder, and your line is crossed out.',
         stuck:
-          'When a message appears: [What if CoreLive does not open?](/help/does-not-open)',
+          'If a message appears: [What if CoreLive does not open?](/help/does-not-open)',
         notes: [
           '**Start at login**, updates, the Chrome extension and AI agents need CoreLive in the Applications folder.',
-          'macOS can ask for the name and password of an administrator, when your account may not change that folder.',
+          'macOS can ask for the name and password of an administrator, if your account may not change that folder.',
         ],
         picture: 'move-to-applications',
         explains: [
@@ -130,19 +130,19 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Press [[⌘Z]] right after you finish it, or **Undo** below the note. Later, **Undo** is beside the line in **Details**. There is no time limit.',
         steps: [
-          'Press **Details** at the top of the window.',
-          'Find the line under “Finished lines”. The newest one is at the top. When there are more than 20, you can type a word into **Search finished lines**.',
-          'Press **Undo** beside it. The line is open again in its note.',
+          'Click **Details** at the top of the window.',
+          'Find the line under “Finished lines”. The newest one is at the top. If there are more than 20, you can type a word into **Search finished lines**.',
+          'Click **Undo** beside it. The line is open again in its note.',
         ],
         worked: 'The line is in its note again, and it is open.',
         stuck:
-          'Your year has the same buttons: press **Your year**, and click the day. When the line is not there either: [Where did my line go?](/help/line-is-gone)',
+          'Your year has the same buttons: click **Your year**, and click the day. If the line is not there either: [Where did my line go?](/help/line-is-gone)',
         stepsTitle: 'Bring back a line from earlier',
         notes: [
           `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
-          'When a line is only in the wrong category, press **Change category** instead. Its time stays.',
+          'If a line is only in the wrong category, click **Change category** instead. Its time stays.',
           'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or **Finish again** in **Details**. The line has its old time.',
-          'When **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
+          'If **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
         ],
         picture: 'details',
         explains: [
@@ -166,25 +166,25 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Change its category',
-            text: 'Press **Details** at the top of the window, and **Change category** beside the line. Its time stays.',
+            text: 'Click **Details** at the top of the window, and **Change category** beside the line. Its time stays.',
           },
           {
             title: 'Change its words',
-            text: 'When you only change the words in the note, **Details** and **Your year** keep the old ones. So bring the line back first.',
+            text: 'If you only change the words in the note, **Details** and **Your year** keep the old ones. So bring the line back first.',
             steps: [
-              'Press **Details**, and **Undo** beside the line. The line is open again in its note.',
-              'Press **Back to note**. When the line went back into another note, press **View** instead.',
+              'Click **Details**, and **Undo** beside the line. The line is open again in its note.',
+              'Click **Back to note**. If the line went back into another note, click **View** instead.',
               'Change the words.',
               'Press [[⌘ Enter]]. The line now has the time of this moment.',
             ],
           },
           {
             title: 'Change its time, or add a line for yesterday',
-            text: 'Only when CoreLive Dashboard does not accept a time, **Details** has **Correct time** for it. An [AI agent](/help/ai-agents) that you connected can add a line for yesterday. It can change the time only for a line of the last two days that is not in your account yet.',
+            text: 'Only if CoreLive Dashboard does not accept a time, **Details** has **Correct time** for it. An [AI agent](/help/ai-agents) that you connected can add a line for yesterday. It can change the time only for a line of the last two days that is not in your account yet.',
           },
         ],
         stuck:
-          'When the line is not on the first page of **Details**, press **Next** below the list, or [find it another way](/help/find-a-line).',
+          'If the line is not on the first page of **Details**, click **Next** below the list, or [find it another way](/help/find-a-line).',
         picture: 'two-finished-lines',
         explains: ['live-editor#details-change-category'],
         related: [
@@ -199,20 +199,20 @@ export const TOPICS: readonly Topic[] = [
         slug: 'find-a-line',
         question: 'How do I find an old line?',
         answer:
-          'Press **Details**, and look through your finished lines. When you have more than 20, you can search them for a word.',
+          'Click **Details**, and look through your finished lines. If you have more than 20, you can search them for a word.',
         ways: [
           {
             title: 'You know a word',
-            text: 'Press **Details** at the top of the window. The field **Search finished lines** is there when you have more than 20 of them. It looks through all finished lines of this Mac.',
+            text: 'Click **Details** at the top of the window. The field **Search finished lines** is there if you have more than 20 of them. It looks through all finished lines of this Mac.',
             picture: 'search-lines',
           },
           {
             title: 'You know the day',
-            text: 'Press **Your year** at the top of the window, and click the day. It has the last 365 days.',
+            text: 'Click **Your year** at the top of the window, and click the day. It has the last 365 days.',
           },
           {
             title: 'You finished it on another Mac',
-            text: 'Open [CoreLive Dashboard](/help/dashboard), and press **Search**. It has the lines of all Macs that you connected.',
+            text: 'Open [CoreLive Dashboard](/help/dashboard), and click **Search**. It has the lines of all Macs that you connected.',
           },
           {
             title: 'The line is still open',
@@ -220,7 +220,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         stuck:
-          'When the line is in none of these places: [Where did my line go?](/help/line-is-gone)',
+          'If the line is in none of these places: [Where did my line go?](/help/line-is-gone)',
         explains: [
           'dashboard#today-and-your-year-search',
           'dashboard#the-journal-the-search-field',
@@ -236,13 +236,13 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Press [[⌘Y]] in CoreLive. Each cell is one of the last 365 days, and its color is stronger when you finished more lines.',
         steps: [
-          'Press **Your year** at the top of the window, or [[⌘Y]].',
+          'Click **Your year** at the top of the window, or [[⌘Y]].',
           'Click a cell. Below, you see the lines of that day with their time and category.',
-          'Press **Back to note** to go on writing.',
+          'Click **Back to note** to go on writing.',
         ],
         worked: 'You see a cell for each of the last 365 days.',
         stuck:
-          'When a line is missing, you may have finished it on another Mac. [CoreLive Dashboard](/help/dashboard) shows the lines of all Macs that you connect.',
+          'If a line is missing, you may have finished it on another Mac. [CoreLive Dashboard](/help/dashboard) shows the lines of all Macs that you connect.',
         notes: [
           'Each line there has **Undo**, as in **Details**. With a second category, it has **Change category** too.',
           'It needs no account, and it shows the lines you finished on this Mac.',
@@ -272,7 +272,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'You finish a line, and it leaves the note after a moment.',
         stuck:
-          'Lines that you finished before you turned it on stay. Delete them like any text. When a new one stays too long, move **Clear delay** to the left.',
+          'Lines that you finished before you turned it on stay. Delete them like any text. If a new one stays too long, move **Clear delay** to the left.',
         notes: [
           'When you turn it off again, lines that have left do not come back by themselves. **Undo** in **Details** brings one back, and it is open then.',
           'A line that left the note is still in **Details** and in **Your year**.',
@@ -306,9 +306,10 @@ export const TOPICS: readonly Topic[] = [
             group: 'No message',
             title: 'Nothing happens when you open it',
             steps: [
-              'Open CoreLive once more from the Applications folder. When it was open without a window, the window comes back now.',
+              'Open CoreLive once more from the Applications folder. If it was open without a window, the window comes back now.',
               'If you see no window, restart your Mac, and open CoreLive again.',
-              'If that does not help, open the Apple menu, choose __Force Quit…__, and end CoreLive when it is in the list. What it could not save is lost then. After that, [download CoreLive](/download), and drag it to the Applications folder again. When Finder asks, choose __Replace__.',
+              'If that does not help, open the Apple menu, and choose __Force Quit…__. If CoreLive is in the list, end it there. Writing that it could not save is lost with that.',
+              '[Download CoreLive](/download), and drag it to the Applications folder again. If Finder asks, choose __Replace__.',
             ],
           },
           {
@@ -317,7 +318,7 @@ export const TOPICS: readonly Topic[] = [
             text: 'Wait a minute first. What CoreLive has not saved yet is lost when you go on.',
             steps: [
               'Open the Apple menu at the top left of the screen, and choose __Force Quit…__',
-              'Choose CoreLive, and press __Force Quit__. When CoreLive is not in the list, restart your Mac.',
+              'Choose CoreLive, and click __Force Quit__. If CoreLive is not in the list, restart your Mac.',
               'Open CoreLive again.',
             ],
           },
@@ -325,7 +326,7 @@ export const TOPICS: readonly Topic[] = [
             group: 'A message from macOS',
             title:
               '__“CoreLive” is an app downloaded from the Internet. Are you sure you want to open it?__',
-            text: 'Press __Open__. macOS asks this once for each app that you download.',
+            text: 'Click __Open__. macOS asks this once for each app that you download.',
           },
           {
             group: 'A message from macOS',
@@ -358,7 +359,7 @@ export const TOPICS: readonly Topic[] = [
           {
             group: 'A message from CoreLive',
             title: "“Couldn't open” and the name of a window",
-            text: 'The window is LiveEditor or Settings. Press **Retry**. If the message comes back, press **Close**, and quit CoreLive with [[⌘Q]]. When it does not quit, open the Apple menu, choose __Force Quit…__, and end it there. After that, [download CoreLive](/download), and drag it to the Applications folder again.',
+            text: 'The window is LiveEditor or Settings. Click **Retry**. If the message comes back, click **Close**, and quit CoreLive with [[⌘Q]]. If it does not quit, open the Apple menu, choose __Force Quit…__, and end it there. After that, [download CoreLive](/download), and drag it to the Applications folder again.',
           },
           {
             group: 'A message from CoreLive',
@@ -440,7 +441,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               'You opened a file again, and its text took the place of yours',
-            text: 'Press **Details**, and look under “Recovery copies”. CoreLive keeps your text there. Press **Restore writing**, and then **Confirm**. Your text is then at the end of the note, below the text of the file.',
+            text: 'Click **Details**, and look under “Recovery copies”. CoreLive keeps your text there. Click **Restore writing**, and then **Confirm**. Your text is then at the end of the note, below the text of the file.',
           },
         ],
         worked:
@@ -457,7 +458,7 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Choose other keys',
         steps: [
           'If it still does nothing, press [[⌘,]] in CoreLive, and choose **Shortcuts & sound** on the left.',
-          'Press the button beside **Shortcut**. When it says “Click to set”, the shortcut was off.',
+          'Click the button beside **Shortcut**. If it says “Click to set”, the shortcut was off.',
           'Press other keys on your keyboard, for example [[⇧]], [[⌥]] and [[Space]] together.',
         ],
         ways: [
@@ -469,7 +470,7 @@ export const TOPICS: readonly Topic[] = [
         worked:
           'You are in another app, press the keys, and the CoreLive window opens.',
         stuck:
-          'When Settings says “Another app uses” and the keys, it keeps the old ones, so press others. When new keys still do nothing, try other ones too. If none works, [tell us](/help/report-a-problem).',
+          'If Settings says “Another app uses” and the keys, it keeps the old ones, so press others. If new keys still do nothing, try other ones too. If none works, [tell us](/help/report-a-problem).',
         notes: [
           'Turn on **Start at login** in **Settings ▸ Application**, and CoreLive opens each time you log in to your Mac.',
           '[[⌘/]] lists the keys you chose. It cannot tell whether another app uses them too.',
@@ -498,7 +499,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Open the menu at the top left, and choose **Manage categories…** there.',
               'Click the category, and turn off **For notes**.',
-              'Press **Save**, and close the menu with [[esc]].',
+              'Click **Save**, and close the menu with [[esc]].',
               'Click in the line, and press [[⌘ Enter]].',
             ],
           },
@@ -506,7 +507,7 @@ export const TOPICS: readonly Topic[] = [
         worked:
           'You press [[⌘ Enter]], and the words of the line are crossed out. With **Clear finished lines** on, the line leaves the note.',
         stuck:
-          'When it still makes a new line, look at the name of the category at the top left. You may be in another one.',
+          'If it still makes a new line, look at the name of the category at the top left. You may be in another one.',
         picture: 'category-form',
         related: ['notes', 'finish-a-line', 'categories'],
         words: 'command return not working finish complete check off broken',
@@ -519,17 +520,17 @@ export const TOPICS: readonly Topic[] = [
         before:
           'Do not quit CoreLive yet. What is not saved is only in this window.',
         steps: [
-          'Press **Not saved** at the top of the window. It is the **Details** button, which says this as long as something is not saved.',
-          'Press **Retry**.',
-          'If it still says **Not saved**, press **Copy writing**, and paste the text into another app. When you wrote in several categories, press **Copy unsaved categories** instead.',
-          'Check in __System Settings ▸ General ▸ Storage__ that your Mac has free space, and press **Retry** again.',
+          'Click **Not saved** at the top of the window. It is the **Details** button, which says this as long as something is not saved.',
+          'Click **Retry**.',
+          'If it still says **Not saved**, click **Copy writing**, and paste the text into another app. If you wrote in several categories, click **Copy unsaved categories** instead.',
+          'Check in __System Settings ▸ General ▸ Storage__ that your Mac has free space, and click **Retry** again.',
         ],
         worked:
           'The button no longer says **Not saved**, and **Details** says “Saved on this Mac”.',
         stuck:
-          'When **Retry** does not help and your Mac has free space, keep your copy in the other app. CoreLive does not quit while something is not saved. So open the Apple menu, choose __Force Quit…__, and end CoreLive there. Then restart your Mac, and open CoreLive again.',
+          'If **Retry** does not help and your Mac has free space, keep your copy in the other app. CoreLive does not quit while something is not saved. So open the Apple menu, choose __Force Quit…__, and end CoreLive there. Then restart your Mac, and open CoreLive again.',
         notes: [
-          'In Settings, “Not saved” beside **Daily lines** means only that you have not pressed **Save** there yet.',
+          'In Settings, “Not saved” beside **Daily lines** means only that you have not clicked **Save** there yet.',
           '**Copy writing** copies the open note. **Copy unsaved categories** copies all notes that are not saved, each with the name of its category.',
         ],
         picture: 'attention',
@@ -551,15 +552,15 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'CoreLive could not open the file with your notes. The file is still on your Mac, and nothing was deleted.',
         steps: [
-          'Press **Retry**. It tries to open the original files once more, and changes nothing in them.',
-          'If the message stays, press **Export files**, and save the file. Now you have everything as it is.',
-          'Press **Preview recovery copy**. You see the newest good copy and its date. What you wrote after that date may be missing in it.',
-          'If it is the right one, press **Use this copy**. The files that did not open stay on your Mac too.',
+          'Click **Retry**. It tries to open the original files once more, and changes nothing in them.',
+          'If the message stays, click **Export files**, and save the file. Now you have everything as it is.',
+          'Click **Preview recovery copy**. You see the newest good copy and its date. What you wrote after that date may be missing in it.',
+          'If it is the right one, click **Use this copy**. The files that did not open stay on your Mac too.',
         ],
         worked:
           'You see your notes again. **Details** has your finished lines.',
         stuck:
-          'When you do not see **Preview recovery copy**, CoreLive found no copy that it can open. Restart your Mac, and look once more. Then [bring back an older folder](/help/bring-writing-back) from Time Machine or from a copy of your own. When you have none, keep the exported file, and [tell us](/help/report-a-problem). Do not add the file to your report. The list is public, and your writing is in the file.',
+          'If you do not see **Preview recovery copy**, CoreLive found no copy that it can open. Restart your Mac, and look once more. Then [open the notes of an earlier day](/help/older-notes) from Time Machine or from a copy of your own. If you have none, keep the exported file, and [tell us](/help/report-a-problem). Do not add the file to your report. The list is public, and your writing is in the file.',
         notes: [
           '**Close** only hides the window, and changes nothing. **Show in Finder** shows the files.',
         ],
@@ -580,44 +581,44 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'You see “Sign in” in Settings ▸ Account',
-            text: 'This Mac is not connected. Press **Sign in**, and then **Connect this Mac**. [These are the steps](/help/account). A Mac that was connected before connects again by itself.',
+            text: 'This Mac is not connected. Click **Sign in**, and then **Connect this Mac**. [These are the steps](/help/account). A Mac that was connected before connects again by itself.',
           },
           {
             title: '**Details** says that a line needs your decision',
             terms: [
               {
                 name: '“Its category was deleted. Choose where to keep it.”',
-                text: 'Press **Choose category**, and choose another one.',
+                text: 'Click **Choose category**, and choose another one.',
               },
               {
                 name: '“CoreLive Dashboard did not accept its time. Check the date and time.”',
-                text: 'Press **Correct time**, and enter when you finished the line. It cannot be in the future.',
+                text: 'Click **Correct time**, and enter when you finished the line. It cannot be in the future.',
               },
               {
                 name: '“It was changed here and on CoreLive Dashboard. Choose the version to keep.”',
-                text: 'Press **Compare versions**. You see both, and keep one.',
+                text: 'Click **Compare versions**. You see both, and keep one.',
               },
               {
                 name: '“An earlier change has to arrive first. Retry the sync.”',
-                text: 'Press **Retry sync**.',
+                text: 'Click **Retry sync**.',
               },
             ],
           },
           {
             title: '**Details** says “Your session ended”',
-            text: 'Press **Sign in** there. After that, CoreLive sends the lines that wait.',
+            text: 'Click **Sign in** there. After that, CoreLive sends the lines that wait.',
           },
           {
             title: 'You signed in with another account',
-            text: 'A Mac stays with the first account that you connect it with, and sends nothing to another one. Press **Sign out** in **Settings ▸ Account**, and log out of CoreLive Dashboard in your browser too. Then sign in with the first one.',
+            text: 'A Mac stays with the first account that you connect it with, and sends nothing to another one. Click **Sign out** in **Settings ▸ Account**, and log out of CoreLive Dashboard in your browser too. Then sign in with the first one.',
           },
           {
             title: 'Settings ▸ Account says “1 change needs a look”',
-            text: 'A category of this Mac did not reach your account, and the lines in it wait for that. Press “1 change needs a look”. You see what happened, and what you can do.',
+            text: 'A category of this Mac did not reach your account, and the lines in it wait for that. Click “1 change needs a look”. You see what happened, and what you can do.',
           },
           {
             title: 'Settings ▸ Account says that lines wait',
-            text: 'They go to your account when you are online. The page also says when CoreLive last checked. When they still wait, press **Details**, because a line may need your decision. If none does, restart CoreLive. If they wait after that too, [tell us](/help/report-a-problem).',
+            text: 'They go to your account when you are online. The page also says when CoreLive last checked. If they still wait, click **Details**, because a line may need your decision. If none does, restart CoreLive. If they wait after that too, [tell us](/help/report-a-problem).',
           },
         ],
         worked:
@@ -637,12 +638,12 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: '“Open CoreLive and try again.”',
-            text: 'CoreLive could not start in time. Open it. Then close the small window, and press the CoreLive button in the toolbar of Chrome again.',
+            text: 'CoreLive could not start in time. Open it. Then close the small window, and click the CoreLive button in the toolbar of Chrome again.',
           },
           {
             title:
               '“Turn on “Chrome extension” in CoreLive → Settings → Application.”',
-            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Application**. Turn it on, close the small window, and press the CoreLive button in the toolbar again.',
+            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Application**. Turn it on, close the small window, and click the CoreLive button in the toolbar again.',
           },
           {
             title: '“Open a web page first.”',
@@ -655,12 +656,12 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               '“CoreLive did not answer. Press again; the page is added only once.”',
-            text: 'Press **Add to finished** again.',
+            text: 'Click **Add to finished** again.',
           },
           {
             title:
               '“CoreLive could not list your categories. Try again.” or “CoreLive could not add this page.”',
-            text: 'Close the small window, and press the CoreLive button in the toolbar again.',
+            text: 'Close the small window, and click the CoreLive button in the toolbar again.',
           },
         ],
         worked:
@@ -687,21 +688,21 @@ export const TOPICS: readonly Topic[] = [
             group: 'Below the name of the agent',
             title: '“Not connected”',
             steps: [
-              'Press **Connect** beside the agent.',
-              'When the agent refuses or does not answer in time, CoreLive shows a command. Press **Copy** beside it.',
+              'Click **Connect** beside the agent.',
+              'If the agent refuses or does not answer in time, CoreLive shows a command. Click **Copy** beside it.',
               'Open the app Terminal, paste the command, and press [[Enter]]. There you see why the agent refused.',
             ],
           },
           {
             group: 'Below the name of the agent',
             title: '“Not installed”',
-            text: 'CoreLive did not find the agent on this Mac. Press **Install page**, and install it. Then go back to CoreLive, and open Settings again with [[⌘,]]. CoreLive looks again. If it still says “Not installed”, quit CoreLive, and open it once more. After that, you can [add CoreLive by hand](/help/ai-agents#any-other-agent).',
+            text: 'CoreLive did not find the agent on this Mac. Click **Install page**, and install it. Then go back to CoreLive, and open Settings again with [[⌘,]]. CoreLive looks again. If it still says “Not installed”, quit CoreLive, and open it once more. After that, you can [add CoreLive by hand](/help/ai-agents#any-other-agent).',
           },
           {
             group: 'Below the name of the agent',
             title:
               '“Connected to another copy of CoreLive”, or “has something else under the name corelive”',
-            text: 'The agent would start another program than the CoreLive that is open. Press **Connect again**. This CoreLive then takes the place of the other entry.',
+            text: 'The agent would start another program than the CoreLive that is open. Click **Connect again**. This CoreLive then takes the place of the other entry.',
           },
           {
             group: 'Below the name of the agent',
@@ -711,18 +712,13 @@ export const TOPICS: readonly Topic[] = [
           {
             group: 'Below the name of the agent',
             title: '“CoreLive cannot read” and the name of a file',
-            text: 'This file holds the settings of the agent. It may have a mistake in it, for example a missing comma or bracket.',
-            steps: [
-              'Open the app Terminal. Type `open -e`, a space, and the name of the file as Settings shows it. Press [[Enter]], and TextEdit opens the file.',
-              'Look for the mistake, correct it, and save the file.',
-              'Go back to CoreLive, and open Settings again with [[⌘,]]. CoreLive reads the file each time.',
-            ],
+            text: 'This file holds the settings of the agent. It may have a mistake in it, for example a missing comma or bracket. Make a copy of the file, and correct it in the editor that you use for code. Then go back to CoreLive, and open Settings again with [[⌘,]]. CoreLive reads the file each time.',
           },
           {
             group: 'Above the list',
             title:
               '“CoreLive is not in your Applications folder yet”, or “This is not the CoreLive in your Applications folder”',
-            text: 'Press **Move to Applications**. CoreLive moves there, and opens again. Then connect the agent.',
+            text: 'Click **Move to Applications**. CoreLive moves there, and opens again. Then connect the agent.',
           },
           {
             group: 'Above the list',
@@ -734,12 +730,9 @@ export const TOPICS: readonly Topic[] = [
             group: 'Not in the list',
             title: 'You use another agent, such as Cursor',
             steps: [
-              'Go to the end of **Settings ▸ AI agents**. There is a command below “Another agent”. When you see **Move to Applications** there, press it first.',
-              'Compare it with the command for CoreLive in the settings of your agent. Both have to be the same.',
-              {
-                text: 'Open the app Terminal, and run this. It only looks for CoreLive, and changes nothing. When all is well, it answers with the path that stands behind `ls`. When CoreLive is in the Applications folder of your home folder, write `~` in front of the path. When it says `No such file or directory`, [download CoreLive](/download), and drag it to the Applications folder.',
-                copy: [{ what: 'the command', text: `ls ${AGENT_COMMAND}` }],
-              },
+              'Go to the end of **Settings ▸ AI agents**. There is a command below “Another agent”. If you see **Move to Applications** there, click it first.',
+              'Click **Copy** beside the command.',
+              'Compare it with the command for CoreLive in the settings of your agent. If they differ, paste the one from CoreLive there.',
               'Restart the agent.',
             ],
           },
@@ -767,15 +760,15 @@ export const TOPICS: readonly Topic[] = [
           'Everybody can read your report. Leave your email address and private writing out of the text and out of pictures.',
         stepsTitle: 'Write a report',
         steps: [
-          `Look through [the list](${REPOSITORY_URL}/issues) of reports. **Help ▸ Report Issue** in CoreLive opens it too. When your problem is there already, add what you saw.`,
+          `Look through [the list](${REPOSITORY_URL}/issues) of reports. **Help ▸ Report Issue** in CoreLive opens it too. If your problem is there already, add what you saw.`,
           `If not, [start a new report](${NEW_REPORT_URL}). It has the questions in it already: what you did, what happened, and what you expected.`,
-          'Add the version of CoreLive. It is in **Settings ▸ Updates**. When CoreLive does not open, click it once in the Applications folder, and choose __File ▸ Get Info__ in Finder.',
+          'Add the version of CoreLive. It is in **Settings ▸ Updates**. If CoreLive does not open, click it once in the Applications folder, and choose __File ▸ Get Info__ in Finder.',
           'Give the report a title, and send it.',
         ],
         worked:
           'Your report has a number. GitHub tells you when somebody answers.',
         stuck:
-          'When GitHub asks you to sign in, do that first. The report with its questions opens after it.',
+          'If GitHub asks you to sign in, do that first. The report with its questions opens after it.',
         ways: [
           {
             title: 'You have no GitHub account, but one from Google or Apple',
@@ -812,14 +805,14 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Click the name of the category at the top left. If you have made none yet, it is General.',
           'Choose **New category…**, and give it a name and a color.',
-          'Press **Create**. The menu closes, and the empty note is open.',
+          'Click **Create**. The menu closes, and the empty note is open.',
           'Write.',
         ],
         worked: 'The name at the top left is the one of your new category.',
         stuck:
-          'When the old name is still there, open the menu again, and choose your new category in the list.',
+          'If the old name is still there, open the menu again, and choose your new category in the list.',
         notes: [
-          'To give a finished line another category, press **Details**, and **Change category** beside it. Its words stay in the old note. To move an open line, cut it, open the other note, and paste it there.',
+          'To give a finished line another category, click **Details**, and **Change category** beside it. Its words stay in the old note. To move an open line, cut it, open the other note, and paste it there.',
           'Under **Inside**, you choose the category that the new one goes into, such as Garden into Home. There are two levels.',
           'To rename or delete a category, choose **Manage categories…** and click it. When you delete one, you choose which category gets its writing.',
           'General keeps its name, and it cannot be deleted.',
@@ -843,12 +836,12 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Click the name of the category at the top left, and choose **New category…** there.',
           'Give it a name, and turn on **For notes**.',
-          'Press **Create**.',
+          'Click **Create**.',
         ],
         ways: [
           {
             title: 'A category that you have already',
-            text: 'Choose **Manage categories…** in the same menu, and click the category. Turn on **For notes**, press **Save**, and close the menu with [[esc]].',
+            text: 'Choose **Manage categories…** in the same menu, and click the category. Turn on **For notes**, click **Save**, and close the menu with [[esc]].',
           },
           {
             title: 'Headings, bold words and links',
@@ -858,7 +851,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'You press [[⌘ Enter]] in the note, and a new line starts.',
         stuck:
-          'When the line is finished instead, **For notes** is off. Turn it on with **Manage categories…** in the same menu.',
+          'If the line is finished instead, **For notes** is off. Turn it on with **Manage categories…** in the same menu.',
         picture: 'notes-form',
         explains: [
           'mac-settings#categories-for-notes',
@@ -876,14 +869,14 @@ export const TOPICS: readonly Topic[] = [
           'Press [[⌘,]] to open Settings, and choose **Daily lines** on the left.',
           'Write one line in each row of **Daily lines**.',
           'Choose the category under **Add to**.',
-          'Press **Save**. The lines for today are in the note at once.',
+          'Click **Save**. The lines for today are in the note at once.',
         ],
         worked: 'The lines are at the end of the note of that category.',
         stuck:
-          'When a line is not at the end, look higher up in the note. A line that is still open from another day is not added a second time.',
+          'If a line is not at the end, look higher up in the note. A line that is still open from another day is not added a second time.',
         notes: [
-          'The lines come at midnight, at the end of the note. When CoreLive is closed, they come when you open it.',
-          `There is room for ${DAILY_LINES_MAX} lines. To stop, empty the list and press **Save**.`,
+          'The lines come at midnight, at the end of the note. If CoreLive is closed, they come when you open it.',
+          `There is room for ${DAILY_LINES_MAX} lines. To stop, empty the list and click **Save**.`,
         ],
         picture: 'settings-daily-lines',
         explains: [
@@ -910,7 +903,7 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Use other keys',
         steps: [
           'Press [[⌘,]] in CoreLive, and choose **Shortcuts & sound** on the left.',
-          'Press the button beside **Shortcut**.',
+          'Click the button beside **Shortcut**.',
           'Press the new keys on your keyboard. [[esc]] cancels, and [[delete]] turns the shortcut off. Settings calls that key Backspace.',
         ],
         worked:
@@ -961,7 +954,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         stuck:
-          'When you do not see the window at all: [Where did my window go?](/help/window-is-gone)',
+          'If you do not see the window at all: [Where did my window go?](/help/window-is-gone)',
         explains: [
           'mac-settings#liveeditor-keep-on-top',
           'mac-settings#liveeditor-show-on-all-desktops',
@@ -997,7 +990,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'The icon is gone, and your shortcut still opens CoreLive.',
         stuck:
-          'When you do not find CoreLive any more: [Where did my window go?](/help/window-is-gone)',
+          'If you do not find CoreLive any more: [Where did my window go?](/help/window-is-gone)',
         notes: [
           'Try your shortcut before you hide both icons.',
           'Without both icons, CoreLive keeps running, and your shortcut still opens it.',
@@ -1068,7 +1061,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Keep a sound, but another one',
-            text: 'Choose one of the ten under **Which sound**, and press **Preview** to hear it.',
+            text: 'Choose one of the ten under **Which sound**, and click **Preview** to hear it.',
           },
         ],
         worked: 'The window opens without a sound.',
@@ -1111,12 +1104,12 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'You want the new text of a file that another app changed',
-            text: 'CoreLive does not notice the change by itself. Open the file again with [[⌘O]]. When your note changed too, CoreLive asks: **Load the File** or **Keep My Text**.',
+            text: 'CoreLive does not notice the change by itself. Open the file again with [[⌘O]]. If your note changed too, CoreLive asks: **Load the File** or **Keep My Text**.',
           },
         ],
         worked: 'Another app shows your text when you open the file there.',
         stuck:
-          'CoreLive opens only plain text. When a file does not open, it may be a picture, a PDF or a Word file, or a text from a very old program. Open it there, and save it as UTF-8. A text with more than 51,000 characters is too long.',
+          'CoreLive opens only plain text. If a file does not open, it may be a picture, a PDF or a Word file, or a text from a very old program. Open it there, and save it as UTF-8. A text with more than 51,000 characters is too long.',
         notes: [
           'The new category is marked **For notes**. To finish lines in it, [turn off For notes](/help/enter-starts-a-new-line).',
           'In the file, a finished line has `- [x]` in front of it.',
@@ -1148,10 +1141,9 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'Finder shows the folder with your writing.',
         stuck:
-          'When Finder does not find the folder, open CoreLive once. It makes the folder then.',
+          'If Finder does not find the folder, open CoreLive once. It makes the folder then.',
         notes: [
-          'For a copy that CoreLive can open again, quit CoreLive. In this Finder window, choose __Go ▸ Enclosing Folder__. Now you see the folder `offline`. Hold [[⌥]], and drag it to another place.',
-          'To get your text out, [make a copy of all your writing](/help/copy-of-my-writing), or [save one note as a file](/help/files).',
+          '[Make a copy of all your writing](/help/copy-of-my-writing), or [save one note as a file](/help/files).',
           'Time Machine copies this folder with the rest of your Mac. [This is how writing comes back from it](/help/bring-writing-back).',
           'The text of your notes stays on your Mac, unless you export it or connect an AI agent that reads it.',
         ],
@@ -1163,21 +1155,48 @@ export const TOPICS: readonly Topic[] = [
         slug: 'copy-of-my-writing',
         question: 'How do I make a copy of all my writing?',
         answer:
-          'Press **Export writing** at the end of **Details**. You get one file with everything. Other programs can read it, but CoreLive cannot bring your notes back from it.',
-        steps: [
-          'Press **Details** at the top of the window, and go to the end of the page.',
-          'Press **Export writing**.',
-          'Choose where to save the file.',
+          'Copy the folder `offline`. CoreLive can open it again. For other programs, **Export writing** in **Details** makes one file with all of your text.',
+        ways: [
+          {
+            title: 'A copy that CoreLive can open again',
+            steps: [
+              'Quit CoreLive with [[⌘Q]].',
+              {
+                text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
+                copy: [
+                  {
+                    what: 'the folder',
+                    text: '~/Library/Application Support/CoreLive/',
+                  },
+                ],
+              },
+              'Hold [[⌥]], and drag the folder `offline` to another place, such as another disk.',
+            ],
+            worked:
+              'The folder is in the other place, and it is still here too.',
+          },
+          {
+            title: 'One file for other programs',
+            text: 'CoreLive cannot bring your notes back from this file. It is in JSON, a common form for data.',
+            steps: [
+              'Click **Details** at the top of the window, and go to the end of the page.',
+              'Click **Export writing**, and choose where to save the file.',
+            ],
+            worked: 'The file is in the place that you chose.',
+            picture: 'export',
+          },
+          {
+            title: 'One note as a text file',
+            text: 'Open the note, and choose **File ▸ Save to File As…** in the menu bar. After that, [[⌘S]] writes to this file.',
+          },
+          {
+            title: 'Copies that your Mac makes by itself',
+            text: 'Turn on Time Machine in __System Settings ▸ General ▸ Time Machine__. It copies the folder `offline` with the rest of your Mac.',
+          },
         ],
-        worked: 'The file is in the place that you chose.',
-        stuck:
-          'When you do not see the button, scroll down in **Details**. It is below all finished lines.',
         notes: [
-          'The file is in JSON, a common form for data.',
-          'For one note as a text file, use **File ▸ Save to File As…** in the menu bar. After that, [[⌘S]] writes to this file.',
-          'For a backup that CoreLive can open again, use Time Machine, or copy [the folder with your writing](/help/where-is-my-writing). [This is how writing comes back from a copy](/help/bring-writing-back).',
+          '[This is how writing comes back from a copy](/help/bring-writing-back).',
         ],
-        picture: 'export',
         explains: ['live-editor#details-export-writing'],
         related: ['bring-writing-back', 'new-mac', 'files'],
         words: 'backup export back up json save download archive',
@@ -1190,15 +1209,15 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'It was a finished line',
-            text: 'You need no copy. Press **Details**, and **Undo** beside the line. [More about Undo](/help/undo)',
+            text: 'You need no copy. Click **Details**, and **Undo** beside the line. [More about Undo](/help/undo)',
           },
           {
             title: 'A file or another version took its place',
             text: 'CoreLive keeps your text when you choose **Load the File**, and when you choose between two versions of a finished line.',
             steps: [
-              'Press **Details** at the top of the window, and look for “Recovery copies” below your finished lines. When it is not there, CoreLive kept nothing, or you restored it already.',
-              'Press **Restore writing** below the text.',
-              'Choose a category, and press **Confirm**.',
+              'Click **Details** at the top of the window, and look for “Recovery copies” below your finished lines. If it is not there, CoreLive kept nothing, or you restored it already.',
+              'Click **Restore writing** below the text.',
+              'Choose a category, and click **Confirm**.',
             ],
             worked:
               'Your text is at the end of the note of that category, below what was there.',
@@ -1213,31 +1232,12 @@ export const TOPICS: readonly Topic[] = [
             ],
           },
           {
-            title: 'You have an older copy of the folder, or Time Machine',
-            text: 'You look at the notes of an earlier day, copy what you miss, and go back to your newest notes. None of the steps deletes a folder.',
-            steps: [
-              'Quit CoreLive with [[⌘Q]]. If you connected an AI agent, end its sessions first, because it can open CoreLive again.',
-              {
-                text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
-                copy: [
-                  {
-                    what: 'the folder',
-                    text: '~/Library/Application Support/CoreLive/',
-                  },
-                ],
-              },
-              'Rename the folder `offline` to `offline-newest`. It holds all that you have now. When there is an `offline-newest` already, you did not finish these steps the last time. Do steps 6 and 7 first, and then begin again.',
-              'Put the older folder `offline` in its place. With Time Machine: open Time Machine while this window is in front, go back to a day when your writing was there, click `offline`, and press __Restore__. With a copy of your own, hold [[⌥]] and drag it there, so that your copy stays where it is. The name has to be exactly `offline`.',
-              'If you use an account, take your Mac off the internet now, so that CoreLive sends nothing from the older notes. Open CoreLive. You see the notes of that day. Copy what you miss, and paste it into another app, such as TextEdit.',
-              'Quit CoreLive. Rename `offline` to `offline-older`, or to another name when there is one already. Then rename `offline-newest` to `offline`.',
-              'Go online again, open CoreLive, and paste your text into a note.',
-            ],
-            worked:
-              'You see your newest notes, and the text from the older ones is in them again.',
+            title: 'You have Time Machine, or a copy of the folder `offline`',
+            text: 'You can look at the notes of an earlier day, copy what you miss, and go back to your newest notes. [These are the steps](/help/older-notes).',
           },
           {
             title: 'CoreLive says “Your writing needs recovery”',
-            text: '[Use the copy that CoreLive offers](/help/needs-recovery) first. When it offers none, do the first five steps above, stay with the older notes, and go online again. CoreLive then goes on from them, also with your account. Rename `offline-newest` to `offline-damaged`, and keep it. It has the writing that did not open.',
+            text: '[Use the copy that CoreLive offers](/help/needs-recovery) first. If it offers none, [open the notes of an earlier day](/help/older-notes).',
           },
           {
             title: 'You have a file from **Export writing**',
@@ -1250,17 +1250,82 @@ export const TOPICS: readonly Topic[] = [
             worked: 'The line is in your note again.',
           },
         ],
-        worked: 'You see your text in a note again.',
         stuck:
-          'Without a copy, CoreLive cannot bring back a text that you deleted earlier. It keeps no older versions of a note.',
-        notes: [
-          'To have a copy the next time, turn on Time Machine in __System Settings ▸ General ▸ Time Machine__. It copies the folder with your writing too.',
-          'When you are done, the folder `offline-older` stays on your Mac. CoreLive does not use it. Never delete `offline-newest`, because it has your newest writing.',
-        ],
+          'Without a copy, CoreLive cannot bring back a text that you deleted earlier. It keeps no older versions of a note. [Make a copy](/help/copy-of-my-writing) for the next time.',
         explains: ['live-editor#details-restore-writing'],
-        related: ['line-is-gone', 'copy-of-my-writing', 'where-is-my-writing'],
+        related: ['line-is-gone', 'older-notes', 'copy-of-my-writing'],
         words:
-          'restore recover backup recovery time machine lost get back deleted earlier export import json folder offline revert history undelete',
+          'restore recover backup recovery lost get back deleted earlier export import json folder offline revert undelete',
+      },
+      {
+        slug: 'older-notes',
+        question: 'How do I open my notes of an earlier day?',
+        answer:
+          'Put an older copy of the folder `offline` in its place, copy what you miss, and put the newest one back. No step deletes a folder.',
+        before:
+          'You need Time Machine, or [a copy of the folder](/help/copy-of-my-writing) that you made. If you connected an AI agent, end its sessions first, because it can open CoreLive while you work.',
+        stepsTitle: 'Look at the older notes',
+        steps: [
+          'Quit CoreLive with [[⌘Q]].',
+          {
+            text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
+            copy: [
+              {
+                what: 'the folder',
+                text: '~/Library/Application Support/CoreLive/',
+              },
+            ],
+          },
+          'Rename the folder `offline` to `offline-newest`. It holds all that you have now.',
+          'Open Time Machine while this window is in front. Go back to a day when your writing was there, click `offline`, and click __Restore__. If you have a copy of your own, hold [[⌥]] and drag it into this window instead.',
+          'If you use an account, take your Mac off the internet, so that CoreLive sends nothing from the older notes.',
+          'Open CoreLive. Copy what you miss, and paste it into another app, such as TextEdit.',
+        ],
+        worked: 'You see the notes of that day.',
+        stuck:
+          'If the notes are empty, look at the name of the older folder. It has to be exactly `offline`. If there was an `offline-newest` already, you did not finish the last time, so go back to your newest notes first.',
+        ways: [
+          {
+            title: 'Go back to your newest notes',
+            text: 'You can do this at any time, also after half of the steps above.',
+            steps: [
+              'Quit CoreLive, and go to the same folder in Finder.',
+              'Rename `offline` to `offline-older`. If there is no `offline`, go on with the next step.',
+              'Rename `offline-newest` to `offline`.',
+              'Go online again, open CoreLive, and paste your text into a note.',
+            ],
+            worked:
+              'You see your newest notes, and the text from the older ones is in them again.',
+          },
+          {
+            title: 'What each folder holds',
+            terms: [
+              {
+                name: '`offline`',
+                text: 'The notes that you see in CoreLive. It opens no folder with another name.',
+              },
+              {
+                name: '`offline-newest`',
+                text: 'Your newest notes, while you look at older ones. Never delete it.',
+              },
+              {
+                name: '`offline-older`',
+                text: 'The older notes, after you are done. CoreLive does not use it.',
+              },
+            ],
+          },
+          {
+            title: 'Your newest notes do not open at all',
+            text: 'Then stay with the older ones, and go online again. CoreLive goes on from them, also with your account. Rename `offline-newest` to `offline-damaged`, and keep it. It has the writing that did not open.',
+          },
+        ],
+        related: [
+          'bring-writing-back',
+          'needs-recovery',
+          'where-is-my-writing',
+        ],
+        words:
+          'time machine history version previous yesterday restore backup folder offline',
       },
       {
         slug: 'new-mac',
@@ -1308,10 +1373,10 @@ export const TOPICS: readonly Topic[] = [
         worked:
           'You see your notes, and **Your year** has your finished lines.',
         stuck:
-          'When the notes are not there, quit CoreLive. Rename the folder `offline` in the folder `CoreLive` to `offline-empty`, because CoreLive may have made it new. Then put the folder from the old Mac in again. Its name has to be `offline`.',
+          'If the notes are not there, quit CoreLive. Rename the folder `offline` in the folder `CoreLive` to `offline-empty`, because CoreLive may have made it new. Then put the folder from the old Mac in again. Its name has to be `offline`.',
         notes: [
           'Fonts, colors, **Finished lines** and **Daily lines** come along. Set these again: all of **Settings ▸ Application** and **Settings ▸ Shortcuts & sound**, and in **Settings ▸ LiveEditor** the opacity and the three switches for the window. Connect your AI agents again too.',
-          'If you use an account, open **Details** on the new Mac, and press **Sign in**.',
+          'If you use an account, open **Details** on the new Mac, and click **Sign in**.',
         ],
         related: ['where-is-my-writing', 'account', 'copy-of-my-writing'],
         words:
@@ -1326,12 +1391,12 @@ export const TOPICS: readonly Topic[] = [
         slug: 'chrome',
         question: 'How do I add a page from Chrome?',
         answer:
-          'Add the CoreLive extension once. Then press its button on a page you read, and the page is in your finished lines of today.',
+          'Add the CoreLive extension once. Then click its button on a page you read, and the page is in your finished lines of today.',
         stepsTitle: 'Add the extension once',
         steps: [
-          'In CoreLive, open **Settings ▸ Application**. When you see **Move to Applications** there, press it first.',
+          'In CoreLive, open **Settings ▸ Application**. If you see **Move to Applications** there, click it first.',
           'Open **How to add it to Chrome**.',
-          'Press **Show extension folder**. Finder shows the folder.',
+          'Click **Show extension folder**. Finder shows the folder.',
           {
             text: 'Paste this into the address bar of Chrome.',
             copy: [{ what: 'the address', text: 'chrome://extensions' }],
@@ -1344,22 +1409,22 @@ export const TOPICS: readonly Topic[] = [
           {
             title: 'Add the page you read',
             steps: [
-              'Press the CoreLive button in the toolbar of Chrome, or [[⌥⇧K]]. If you do not see the button, click the puzzle piece in the toolbar first.',
+              'Click the CoreLive button in the toolbar of Chrome, or press [[⌥⇧K]]. If you do not see the button, click the puzzle piece in the toolbar first.',
               'Change the text under **Finished line** or the **Category**, if you like.',
-              'Press **Add to finished**. The page is in **Details** and in **Your year**, with its title and address. It is not written into a note.',
+              'Click **Add to finished**. The page is in **Details** and in **Your year**, with its title and address. It is not written into a note.',
             ],
             worked:
-              'The small window says “Added to” with the name of the category. When it says something else: [Why can’t Chrome add the page?](/help/chrome-does-not-add)',
+              'The small window says “Added to” with the name of the category. If it says something else: [Why can’t Chrome add the page?](/help/chrome-does-not-add)',
             picture: 'chrome',
           },
         ],
         worked:
           'Chrome shows CoreLive on that page, and the switch in CoreLive is on.',
         stuck:
-          'When CoreLive is not on that page, check that __Developer mode__ is on, and drag the whole folder `chrome-extension` onto the page again.',
+          'If CoreLive is not on that page, check that __Developer mode__ is on, and drag the whole folder `chrome-extension` onto the page again.',
         notes: [
-          'When CoreLive is not open, it starts by itself in the background.',
-          'To take the extension out of Chrome, press __Remove__ on the same page `chrome://extensions`.',
+          'If CoreLive is not open, it starts by itself in the background.',
+          'To take the extension out of Chrome, click __Remove__ on the same page `chrome://extensions`.',
         ],
         picture: 'settings-chrome',
         explains: [
@@ -1377,14 +1442,14 @@ export const TOPICS: readonly Topic[] = [
         slug: 'ai-agents',
         question: 'How do I connect an AI agent?',
         answer:
-          'Press **Connect** in **Settings ▸ AI agents**. Then the agent can read and change your notes and finished lines.',
+          'Click **Connect** in **Settings ▸ AI agents**. Then the agent can read and change your notes and finished lines.',
         before:
-          'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust, and [copy the folder with your writing](/help/where-is-my-writing) first. [It can bring your notes back](/help/bring-writing-back).',
+          'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust, and [copy your writing](/help/copy-of-my-writing) first.',
         stepsTitle: 'Connect an agent',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **AI agents** on the left. If you do not see it, your CoreLive is older: [get the newest version](/help/updates).',
-          'When you see **Move to Applications** there, press it first.',
-          'Press **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
+          'If you see **Move to Applications** there, click it first.',
+          'Click **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
           {
             text: 'Start a new session in the agent, and ask it something.',
             copy: [{ what: 'the question', text: 'What did I finish today?' }],
@@ -1396,46 +1461,17 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'What it says below the name of an agent',
-            terms: [
-              {
-                name: '“Connected”',
-                text: 'The agent can use CoreLive in every new session. Gemini CLI does so only in folders that you trust.',
-              },
-              {
-                name: '“Not connected”',
-                text: 'Press **Connect**. Devin CLI also uses the connection of Claude Code, and then it says so here.',
-              },
-              {
-                name: '“Not installed”',
-                text: 'CoreLive did not find the agent on this Mac. If you do not have it, **Install page** opens the page of its maker.',
-              },
-              {
-                name: '“Connected to another copy of CoreLive”',
-                text: 'The agent starts a CoreLive in another folder. **Connect again** changes that.',
-              },
-              {
-                name: '“has something else under the name corelive”',
-                text: 'Another entry has the name. **Connect again** puts CoreLive in its place.',
-              },
-              {
-                name: '“did not say whether it is connected”',
-                text: 'Close Settings, open it again with [[⌘,]], and choose **AI agents**. CoreLive then asks the agent again.',
-              },
-              {
-                name: '“CoreLive cannot read” and the name of a file',
-                text: 'The settings file of the agent has a mistake in it, so CoreLive changes nothing there. Correct the file first.',
-              },
-            ],
+            text: '“Connected” means that the agent can use CoreLive in every new session. Gemini CLI does so only in folders that you trust. For “Not connected”, “Not installed”, “Connected to another copy of CoreLive”, “has something else under the name corelive”, “did not say whether it is connected” and “CoreLive cannot read”, [this is what to do](/help/agent-does-not-connect).',
           },
           {
             title: 'Take the connection away',
-            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it. Devin CLI can use CoreLive as long as Claude Code is connected, so disconnect both.',
+            text: 'Click **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it. Devin CLI can use CoreLive as long as Claude Code is connected, so disconnect both.',
           },
           {
             title: 'Any other agent',
             steps: [
               {
-                text: 'MCP is a common way for agents to use other programs. Add this command to your agent as an MCP server with the name `corelive`. It is in Settings too, below “Another agent”. Copy it from there when CoreLive is in another Applications folder.',
+                text: 'MCP is a common way for agents to use other programs. Add this command to your agent as an MCP server with the name `corelive`. It is in Settings too, below “Another agent”. Copy it from there if CoreLive is in another Applications folder.',
                 copy: [{ what: 'the command', text: AGENT_COMMAND }],
               },
             ],
@@ -1466,7 +1502,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Add one entry to its file `mcp.json`, and restart Cursor. Then it can read and change your notes and finished lines.',
         before:
-          'CoreLive does not ask before each step of an agent, and it keeps no copy of a note that an agent replaces. [Copy the folder with your writing](/help/where-is-my-writing) first. [It can bring your notes back](/help/bring-writing-back).',
+          'CoreLive does not ask before each step of an agent, and it keeps no copy of a note that an agent replaces. [Copy your writing](/help/copy-of-my-writing) first.',
         steps: [
           {
             text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
@@ -1498,7 +1534,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'You ask Cursor what you finished today, and it knows.',
         stuck:
-          'Compare the file with the text here. When it is the same: [Why does my AI agent not find CoreLive?](/help/agent-does-not-connect)',
+          'Compare the file with the text here. If it is the same: [Why does my AI agent not find CoreLive?](/help/agent-does-not-connect)',
         notes: ['To take the connection away, delete the entry from the file.'],
         related: [
           'ai-agents',
@@ -1517,19 +1553,19 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Connect an account',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **Account** on the left.',
-          'Press **Sign in**, and then **Continue in your browser** in the new window.',
-          'Sign in with Google in your browser. Then the window of CoreLive closes by itself, or it says “You are signed in”. Press **Open LiveEditor** in that case.',
-          'Open Settings again, choose **Account**, and press **Connect this Mac**.',
+          'Click **Sign in**, and then **Continue in your browser** in the new window.',
+          'Sign in with Google in your browser. Then the window of CoreLive closes by itself, or it says “You are signed in”. Click **Open LiveEditor** in that case.',
+          'Open Settings again, choose **Account**, and click **Connect this Mac**.',
         ],
         worked:
           '**Settings ▸ Account** says “Up to date”, or that your lines are on CoreLive Dashboard.',
         stuck:
-          'When nothing happens in the browser, press **Open browser again** in CoreLive. When the sign-in does not work, **Trouble signing in?** below the form has answers. When you are connected and only a line is missing: [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
+          'If nothing happens in the browser, click **Open browser again** in CoreLive. If the sign-in does not work, **Trouble signing in?** below the form has answers. If you are connected and only a line is missing: [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
         notes: [
           'The text of your notes and files stays on this Mac. A file that you opened has a category with its name, and that name goes to your account.',
           'With **Not now**, nothing is sent.',
           'You can [delete the account](/help/delete-account) at any time. [This is what it keeps](/privacy).',
-          'An account with a password works too. Sign in at [corelive.app](/login) in your browser first, and then press **Continue in your browser** in CoreLive.',
+          'An account with a password works too. Sign in at [corelive.app](/login) in your browser first, and then click **Continue in your browser** in CoreLive.',
           'Without a connection you can go on writing. Finished lines wait on your Mac until you are online.',
         ],
         picture: 'settings-account',
@@ -1555,10 +1591,10 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'You see today at the top, and your year below it.',
         stuck:
-          'When you see a sign-in page, sign in with the same account as in CoreLive. When a line is missing: [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
+          'If you see a sign-in page, sign in with the same account as in CoreLive. If a line is missing: [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
         notes: [
-          'To save a day as a picture, click the day, and press **Save as image**.',
-          'Each cell of the year is one day. When you have older lines, the arrow to the left above the year (**Earlier year**) shows the 365 days before. [Your year in CoreLive for Mac](/help/your-year) shows the same without an account.',
+          'To save a day as a picture, click the day, and click **Save as image**.',
+          'Each cell of the year is one day. If you have older lines, the arrow to the left above the year (**Earlier year**) shows the 365 days before. [Your year in CoreLive for Mac](/help/your-year) shows the same without an account.',
           'The **Journal** lists all finished lines. You can search it, or choose a period and a category.',
           '**Download as text** in its Settings saves all of your finished lines in one file.',
           '[Skill Tree](/help/skill-tree) shows your finished lines by skill.',
@@ -1580,23 +1616,23 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Fill it',
         steps: [
           'Open [Skill Tree](/skill-tree) in CoreLive Dashboard.',
-          'If you have no skills yet, press **Make a skill for each category**, or make your own with **Add skill**.',
-          'Press **Add all by category**. Each finished line goes into the skill with the name of its category.',
+          'If you have no skills yet, click **Make a skill for each category**, or make your own with **Add skill**.',
+          'Click **Add all by category**. Each finished line goes into the skill with the name of its category.',
         ],
         ways: [
           {
             title: 'Add single lines',
-            text: 'Press the button that says how many finished lines have no skill. Check the lines, choose a skill, and press **Add**. With a mouse, you can also drag a line onto a skill.',
+            text: 'Click the button that says how many finished lines have no skill. Check the lines, choose a skill, and click **Add**. With a mouse, you can also drag a line onto a skill.',
           },
           {
             title: 'Take lines out, or move them',
-            text: 'Press the skill, and check the lines. Then press **Take out** or **Move to…**.',
+            text: 'Click the skill, and check the lines. Then click **Take out** or **Move to…**.',
           },
         ],
         worked:
           'The number of a skill grows, and its circle has a stronger color.',
         stuck:
-          'When a line stays without a skill, no skill has the name of its category. Make one with that name, or add the line by hand.',
+          'If a line stays without a skill, no skill has the name of its category. Make one with that name, or add the line by hand.',
         notes: [
           'A line in a skill stays in the journal and on your Mac as it is.',
           'Right after a change, **Undo** takes it back.',
@@ -1616,14 +1652,14 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Your writing stays on this Mac, and CoreLive sends nothing more to your account.',
         before:
-          'A Mac stays with the first account that you connect it with. When you sign in with another one later, CoreLive sends nothing.',
+          'A Mac stays with the first account that you connect it with. If you sign in with another one later, CoreLive sends nothing.',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **Account** on the left.',
-          'Press **Sign out**. CoreLive asks once more, so press **Sign out** again.',
+          'Click **Sign out**. CoreLive asks once more, so click **Sign out** again.',
         ],
         worked: '**Settings ▸ Account** shows **Sign in** again.',
         stuck:
-          'When it says “You are still signed in, because LiveEditor could not save your writing”, press **Open LiveEditor**, and [save your writing](/help/not-saved) first. When you see **Clear again**, press it.',
+          'If it says “You are still signed in, because LiveEditor could not save your writing”, click **Open LiveEditor**, and [save your writing](/help/not-saved) first. If you see **Clear again**, click it.',
         notes: [
           'What is already in your account stays there, until you [delete the account](/help/delete-account).',
           'You can go on writing and finishing lines. When you sign in to the same account again, CoreLive sends what you finished in the meantime.',
@@ -1637,19 +1673,19 @@ export const TOPICS: readonly Topic[] = [
         slug: 'delete-account',
         question: 'How do I delete my account?',
         answer:
-          'Press **Delete account** in the Settings of CoreLive Dashboard. The notes and finished lines on your Macs stay there.',
+          'Click **Delete account** in the Settings of CoreLive Dashboard. The notes and finished lines on your Macs stay there.',
         before:
-          'Nobody can undo this, and a Mac that you connected cannot connect to another account later. If you want to keep the finished lines of the account, press **Download as text** in the same place first. Do that too when a line on your Mac says that its text is on CoreLive Dashboard, because its words are only there.',
+          'Nobody can undo this, and a Mac that you connected cannot connect to another account later. If you want to keep the finished lines of the account, click **Download as text** in the same place first. Do that too if a line on your Mac says that its text is on CoreLive Dashboard, because its words are only there.',
         steps: [
           'Open [the Settings of CoreLive Dashboard](/settings), and go to **Account**.',
-          'Press **Delete account**. A window shows the email address of the account.',
-          'Type `delete` in the field, and press **Delete account** there.',
-          'On each Mac that you connected, press **Sign out** in **Settings ▸ Account**.',
+          'Click **Delete account**. A window shows the email address of the account.',
+          'Type `delete` in the field, and click **Delete account** there.',
+          'On each Mac that you connected, click **Sign out** in **Settings ▸ Account**.',
         ],
         worked:
           'You see the start page of the website, and **Settings ▸ Account** on your Mac shows **Sign in**.',
         stuck:
-          'When it says “Your data is deleted. The sign-in could not be removed. Try again.”, press **Delete account** once more.',
+          'If it says “Your data is deleted. The sign-in could not be removed. Try again.”, click **Delete account** once more.',
         notes: [
           'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
           'The page about [privacy](/privacy) says what stays after that.',
@@ -1677,7 +1713,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'You see a chip from Apple, and macOS 13 or higher.',
         stuck:
-          'When your macOS is older than 13, open the Apple menu, choose __System Preferences…__, and then __Software Update__.',
+          'If your macOS is older than 13, open the Apple menu, choose __System Preferences…__, and then __Software Update__.',
         notes: [
           'There is no CoreLive for a Mac with an Intel chip.',
           'There is no CoreLive for Windows, Linux, iPhone, iPad or Android. [CoreLive Dashboard](/help/dashboard) opens in any browser.',
@@ -1739,18 +1775,18 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'CoreLive looks for a new version by itself, and asks before it downloads one.',
         steps: [
-          'Press [[⌘,]] to open Settings, choose **Updates** on the left, and press **Check for updates**. It also says when you have the newest version.',
-          'When a new version is there, press **Download Now**.',
-          'When the download is done, press **Restart Now**, or **Restart to update** in **Settings ▸ Updates**. CoreLive saves your writing first.',
+          'Press [[⌘,]] to open Settings, choose **Updates** on the left, and click **Check for updates**. It also says if you have the newest version.',
+          'If a new version is there, click **Download Now**.',
+          'When the download is done, click **Restart Now**, or **Restart to update** in **Settings ▸ Updates**. CoreLive saves your writing first.',
         ],
         worked: '**Settings ▸ Updates** shows the new version.',
         stuck:
-          'When the update does not work, quit CoreLive with [[⌘Q]], [download it](/download), and put it into the Applications folder again. When Finder asks, choose __Replace__. Your writing stays on your Mac.',
+          'If the update does not work, quit CoreLive with [[⌘Q]], [download it](/download), and put it into the Applications folder again. When Finder asks, choose __Replace__. Your writing stays on your Mac.',
         notes: [
           'Which version do you have? Press [[⌘,]] in CoreLive, and choose **Updates**. In an older CoreLive, choose **CoreLive ▸ About CoreLive**.',
-          '**CoreLive ▸ Check for Updates...** does the same, but it says nothing when there is no new version.',
-          'When CoreLive is not in the Applications folder yet, it first offers to move there, because it can update itself only there. With **Not Now**, everything stays as it is.',
-          'When you press **Later**, CoreLive asks again another time. After the download, it installs the new version when you quit.',
+          '**CoreLive ▸ Check for Updates...** does the same, but it says nothing if there is no new version.',
+          'If CoreLive is not in the Applications folder yet, it first offers to move there, because it can update itself only there. With **Not Now**, everything stays as it is.',
+          'If you click **Later**, CoreLive asks again another time. After the download, it installs the new version when you quit.',
         ],
         picture: 'settings-updates',
         explains: [
@@ -1776,7 +1812,7 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Remove the app',
         steps: [
           'In **Settings ▸ Application**, turn off **Start at login** and **Chrome extension**.',
-          'If you connected an AI agent, press **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, delete the entry `corelive` in its settings file.',
+          'If you connected an AI agent, click **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, delete the entry `corelive` in its settings file.',
           'Quit CoreLive with [[⌘Q]].',
           'In Finder, open the Applications folder, and drag CoreLive to the Trash.',
         ],
@@ -1799,7 +1835,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'CoreLive is not in the Applications folder any more.',
         stuck:
-          'When macOS says that CoreLive is open, click its icon at the top right of the screen, and choose **Quit**. When there is no icon, open CoreLive once more, and press [[⌘Q]].',
+          'If macOS says that CoreLive is open, click its icon at the top right of the screen, and choose **Quit**. If there is no icon, open CoreLive once more, and press [[⌘Q]].',
         notes: [
           'Copies in Time Machine, files you saved, and lines in your account stay. You can [delete the account](/help/delete-account) too.',
           'The extension stays in Chrome until you remove it on the page `chrome://extensions`.',

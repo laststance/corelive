@@ -1,4 +1,5 @@
 import { splitAtBreaks } from '@corelive/live-editor/ui/splitAtBreaks'
+import { ArrowUpRight } from 'lucide-react'
 import Link from 'next/link'
 import { Fragment } from 'react'
 
@@ -64,6 +65,13 @@ function Pieces({ text }: { text: string }) {
           // The browser itself has to follow an address with a row in it, so that the row gets the focus.
           <a key={key} href={piece.href} className={TEXT_LINK_CLASS}>
             {piece.text}
+            {piece.href.startsWith('http') && (
+              // It leaves this website.
+              <ArrowUpRight
+                aria-hidden="true"
+                className="ml-0.5 inline size-[0.9em] align-[-0.05em]"
+              />
+            )}
           </a>
         )
       case 'text':

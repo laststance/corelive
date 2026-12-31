@@ -9,11 +9,11 @@ import { TEXT_LINK_CLASS } from '../../../_components/textLink'
 import { BackToHelp } from '../../_components/BackToHelp'
 import { HelpPicture, isWidePicture } from '../../_components/HelpPicture'
 import { InlineText } from '../../_components/InlineText'
-import { PartList, type Part } from '../../_components/PartList'
+import { PartBar, PartList, type Part } from '../../_components/PartList'
 import { ReportMissing } from '../../_components/ReportMissing'
 import { Steps, StepText } from '../../_components/Steps'
 import { ARTICLES, nameOfPage, PROBLEM_TOPIC, TOPICS } from '../../_content'
-import { anchorFor, PART_LIST_ID } from '../../_content/anchors'
+import { anchorFor } from '../../_content/anchors'
 import { plainText } from '../../_content/parseInline'
 import { withSettingsHint } from '../../_content/settingsHint'
 import type { Article, Way } from '../../_content/types'
@@ -107,11 +107,15 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           isInText
         />
       )}
-      <div className="min-w-0">
-        <ArticleBody
-          article={article}
-          hasWayBack={parts.length > PARTS_WITHOUT_WAY_BACK}
-        />
+      <div
+        className={cn(
+          'min-w-0',
+          // The bar with the name of the part stands below the search, and a title has to stay below both.
+          isLong && '[--bar:6.75rem] lg:[--bar:3rem] xl:[--bar:0rem]',
+        )}
+      >
+        {isLong && <PartBar parts={parts} />}
+        <ArticleBody article={article} />
 
         <section aria-labelledby="also-useful" className="mt-12 border-t pt-8">
           <h2 id="also-useful" className="type-h3">
@@ -161,9 +165,6 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   )
 }
 
-/** With more parts than this, the list is far away, so each part ends with a way back to it. */
-const PARTS_WITHOUT_WAY_BACK = 4
-
 /** Tells whether a person looks for one of the parts, and does not read them one after the other. */
 const isAboutCases = ({ steps, ways = [] }: Article): boolean =>
   !steps && ways.length > 2
@@ -191,14 +192,7 @@ function partsOf(article: Article): Part[] {
 }
 
 /** The picture, the steps and everything that belongs to them. */
-function ArticleBody({
-  article,
-  hasWayBack,
-}: {
-  article: Article
-  /** On a narrow screen, each part ends with a link to the list of all parts. */
-  hasWayBack: boolean
-}) {
+function ArticleBody({ article }: { article: Article }) {
   const { stepsTitle, steps, ways, picture, notes = [] } = article
   const isBeside = picture !== undefined && !isWidePicture(picture)
   return (
@@ -241,7 +235,7 @@ function ArticleBody({
       <div className="max-w-[34rem] space-y-8 lg:col-start-1">
         {/* The sign belongs to the last step, wherever that is. */}
         {steps && <Signs article={article} />}
-        {ways && <Ways ways={ways} hasWayBack={hasWayBack} />}
+        {ways && <Ways ways={ways} />}
         {!steps && <Signs article={article} />}
         {notes.length > 0 && (
           <section aria-labelledby="good-to-know">
@@ -255,11 +249,6 @@ function ArticleBody({
                 </li>
               ))}
             </ul>
-            {hasWayBack && !isAboutCases(article) && (
-              <div className="mt-3">
-                <WayBack />
-              </div>
-            )}
           </section>
         )}
       </div>
@@ -268,13 +257,7 @@ function ArticleBody({
 }
 
 /** Parts with a title of their own. A person looks for the one that fits, so they have no numbers. */
-function Ways({
-  ways,
-  hasWayBack,
-}: {
-  ways: readonly Way[]
-  hasWayBack: boolean
-}) {
+function Ways({ ways }: { ways: readonly Way[] }) {
   return (
     <div className="divide-y border-t">
       {ways.map(({ title, text, steps, terms, worked, picture }) => (
@@ -328,21 +311,9 @@ function Ways({
               <HelpPicture name={picture} />
             </div>
           )}
-          {hasWayBack && <WayBack />}
         </section>
       ))}
     </div>
-  )
-}
-
-/** Leads from the end of a part to the list of all parts, on a screen where the list scrolls away. */
-function WayBack() {
-  return (
-    <p className="type-body xl:hidden">
-      <a href={`#${PART_LIST_ID}`} className={FURTHER_LINK_CLASS}>
-        Back to the list
-      </a>
-    </p>
   )
 }
 

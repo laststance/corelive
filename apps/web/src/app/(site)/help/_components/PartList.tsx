@@ -7,8 +7,6 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 
-import { PART_LIST_ID } from '../_content/anchors'
-
 import { useShownRows } from './ShownRows'
 
 /** One part of a long page. */
@@ -24,6 +22,9 @@ export interface Part {
 
 /** A part is the current one from the moment its heading is this far from the top, below the bars there. */
 const READING_LINE_PX = 170
+
+/** The address of the list in the text of an article, for {@link PartBar}. */
+const PART_LIST_ID = 'parts'
 
 /** From this width, which Tailwind calls `xl`, the list stands beside the text. */
 const BESIDE_THE_TEXT = '(min-width: 1280px)'
@@ -168,14 +169,12 @@ export function PartList({
   return (
     <nav
       ref={list}
-      // "Back to the list" leads here.
       id={isInText ? PART_LIST_ID : undefined}
-      tabIndex={isInText ? -1 : undefined}
       aria-label={label}
       className={cn(
-        'self-start rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring xl:sticky xl:top-12 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto',
+        'self-start xl:sticky xl:top-12 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto',
         isInText
-          ? 'max-xl:-mx-3 max-xl:mt-8 max-xl:max-w-[34rem] max-xl:scroll-mt-[calc(var(--bar)+1rem)]'
+          ? 'max-xl:-mx-3 max-xl:mt-8 max-xl:max-w-[34rem]'
           : 'max-xl:hidden',
       )}
     >
@@ -210,9 +209,16 @@ export function PartList({
  *
  * `RowFilter` shows it next to its field, in the bar that stays at the top.
  * @param parts - The parts in the order of the page.
+ * @param titleClassName - How much room the name of the part has.
  * @example <PartMenu parts={[{ title: 'File', id: 'file', count: 5 }]} />
  */
-export function PartMenu({ parts: allParts }: { parts: readonly Part[] }) {
+export function PartMenu({
+  parts: allParts,
+  titleClassName = 'max-w-32',
+}: {
+  parts: readonly Part[]
+  titleClassName?: string
+}) {
   const { parts, current } = useParts(allParts)
   const menu = useRef<HTMLDetailsElement>(null)
   const close = (): void => {
@@ -231,7 +237,7 @@ export function PartMenu({ parts: allParts }: { parts: readonly Part[] }) {
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         {/* On a long page, the button says where a person is. */}
-        <span className="max-w-32 truncate">
+        <span className={cn('truncate', titleClassName)}>
           {parts.find(({ id }) => id === current)?.title ?? 'On this page'}
         </span>
         <span className="sr-only">, on this page</span>
@@ -253,5 +259,41 @@ export function PartMenu({ parts: allParts }: { parts: readonly Part[] }) {
         </ul>
       </nav>
     </details>
+  )
+}
+
+/**
+ * Says which part of a long article a person reads, and leads to the others, on a screen where the
+ * list of {@link PartList} scrolls away.
+ *
+ * The article page puts it above the parts. It takes no room, so nothing moves when it comes.
+ * @param parts - The parts in the order of the page.
+ * @example <PartBar parts={[{ title: 'Steps', id: 'steps' }]} />
+ */
+export function PartBar({ parts }: { parts: readonly Part[] }) {
+  const [isListGone, setIsListGone] = useState(false)
+
+  useCycleEffect(() => {
+    const list = document.getElementById(PART_LIST_ID)
+    if (!list) return
+    const watch = new IntersectionObserver(([entry]) =>
+      setIsListGone(
+        entry !== undefined &&
+          !entry.isIntersecting &&
+          entry.boundingClientRect.top < 0,
+      ),
+    )
+    watch.observe(list)
+    return (): void => watch.disconnect()
+  }, [])
+
+  return (
+    <div className="top-15 sticky z-10 h-0 lg:top-0 xl:hidden">
+      {isListGone && (
+        <div className="relative border-b bg-background max-lg:-mx-4 max-lg:px-1">
+          <PartMenu parts={parts} titleClassName="max-w-[calc(100vw-5rem)]" />
+        </div>
+      )}
+    </div>
   )
 }

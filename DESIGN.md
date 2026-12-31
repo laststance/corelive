@@ -300,7 +300,7 @@ A page that explains a key shows it as `Key`: a 28px high box with a 1px border 
 
 ### Long articles of the help
 
-An article with three parts or more has a list of them, unless a picture stands beside its steps. From 1280px the list stays beside the text, 236px wide, and marks the part that a person reads. On a narrower screen it stands before the parts, as underlined links. There, each part below the steps ends with **Back to the list** when the article has more than four. The list is never on a page twice.
+An article with three parts or more has a list of them, unless a picture stands beside its steps. From 1280px the list stays beside the text, 236px wide, and marks the part that a person reads. On a narrower screen it stands before the parts, as underlined links. Once it has scrolled away, a bar at the top names the part and opens the same list.
 
 The first text that names a place in Settings has a quiet line below it that says how Settings opens (`settingsHint.ts` adds it). **Open it in full size** is only below a picture that is drawn smaller than it is.
 

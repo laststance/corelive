@@ -101,7 +101,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(51)
+  expect(pages).toHaveLength(52)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -140,7 +140,7 @@ test('an article gives the answer in one sentence, then the steps, and then the 
   )
   const article = screen.getByRole('article')
   expect(within(article).getAllByRole('listitem')[0]).toHaveTextContent(
-    'Press Details at the top of the window.',
+    'Click Details at the top of the window.',
   )
   // One picture for light and one for dark; the style sheet shows one of them.
   expect(
@@ -329,7 +329,7 @@ test('an article that names a place in Settings says how to open Settings', asyn
 // to Settings stands far below the text that names it, or on an article that needs none; no_claim=whether the key
 // itself is right, which `pnpm check:help` looks up on the page of all keys.
 test.each([
-  ['delete-account', /^On each Mac that you connected, press Sign out/],
+  ['delete-account', /^On each Mac that you connected, click Sign out/],
   ['remove', /^In Settings\s▸ Application, turn off/],
   ['window-is-gone', /^Turn off Hide when switching apps/],
   ['new-mac', /^Fonts, colors, Finished lines and Daily lines come along/],
@@ -371,6 +371,7 @@ test('every article with three parts or more has a list that leads to each of th
     'agent-does-not-connect': 'What fits',
     'ai-agents': 'On this page',
     'bring-writing-back': 'What fits',
+    'copy-of-my-writing': 'What fits',
     chrome: 'On this page',
     'chrome-does-not-add': 'What fits',
     'does-not-open': 'What fits',
@@ -380,6 +381,7 @@ test('every article with three parts or more has a list that leads to each of th
     'line-is-gone': 'What fits',
     'missing-in-dashboard': 'What fits',
     'new-mac': 'On this page',
+    'older-notes': 'On this page',
     remove: 'On this page',
     'report-a-problem': 'On this page',
     'shortcut-does-nothing': 'On this page',
@@ -392,7 +394,7 @@ test('every article with three parts or more has a list that leads to each of th
   const found: Record<string, string> = {}
 
   for (const { slug, notes } of ARTICLES) {
-    // Act: without the frame, because 45 frames take longer than a test may
+    // Act: without the frame, because 46 frames take longer than a test may
     render(await visitArticle(slug))
     const list = screen.queryByRole('navigation')
 
@@ -420,27 +422,59 @@ test('every article with three parts or more has a list that leads to each of th
   expect(found).toEqual(long)
 })
 
-// Value: protects=a person on a phone who opened the wrong part; fails_when=there is no way back to the list;
-// no_claim=that the link is hidden on a wide screen, where the list stays in view.
-test('each part of an article with many cases leads back to the list', async () => {
+// Value: protects=a person on a phone in the middle of a long article; fails_when=nothing says which part this is, or
+// the way to the other parts is gone once the list has scrolled away; no_claim=how a real browser scrolls, which the
+// check in a browser covers.
+test('once the list of parts has scrolled away, a bar names the part and leads to the others', async () => {
+  // Arrange
+  /** Tells the page that the list is above the window. The links of Next.js watch other elements. */
+  let scrollListAway = (): void => undefined
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      private readonly report: IntersectionObserverCallback
+      constructor(report: IntersectionObserverCallback) {
+        this.report = report
+      }
+      observe(element: Element): void {
+        if (element.id !== 'parts') return
+        const entry = {
+          isIntersecting: false,
+          boundingClientRect: new DOMRect(0, -400, 300, 200),
+        }
+        scrollListAway = (): void =>
+          this.report(
+            [entry as unknown as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          )
+      }
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
+  onTestFinished(() => {
+    vi.unstubAllGlobals()
+  })
+  const user = userEvent.setup()
+  render(await visitArticle('chrome-does-not-add'))
+  expect(screen.getAllByRole('navigation')).toHaveLength(1)
+
   // Act
-  show('/help/chrome-does-not-add', await visitArticle('chrome-does-not-add'))
+  act(() => scrollListAway())
+  // Without a layout every title is at the top of the window, so the last part is the current one.
+  const name = screen.getByText(
+    '“CoreLive could not list your categories. Try again.” or “CoreLive could not add this page.”',
+    { selector: 'summary span' },
+  )
+  await user.click(name)
 
   // Assert
-  const back = screen.getAllByRole('link', { name: 'Back to the list' })
-  expect(back).toHaveLength(6)
+  expect(name).toBeVisible()
   expect(
-    document.querySelector(back[0]!.getAttribute('href')!),
-  ).toHaveAccessibleName('What fits')
-  cleanup()
-
-  // Act: this one has steps first, and "Good to know" is a part of it
-  show('/help/ai-agents', await visitArticle('ai-agents'))
-
-  // Assert
-  expect(
-    screen.getAllByRole('link', { name: 'Back to the list' }),
-  ).toHaveLength(4)
+    within(
+      screen.getByRole('navigation', { name: 'On this page' }),
+    ).getAllByRole('link'),
+  ).toHaveLength(6)
 })
 
 // Value: protects=a person without a GitHub account; fails_when=the article sends them only to a page where they
@@ -468,37 +502,34 @@ test('the article about reports says what works without a GitHub account', async
 
 // Value: protects=somebody's newest notes while an older copy is open; fails_when=the steps delete or replace the
 // newest folder, or never bring it back; no_claim=that Finder or Time Machine work as described.
-test('bringing writing back keeps the newest notes and ends with them', async () => {
+test('looking at older notes keeps the newest ones, and leads back to them at any time', async () => {
   // Act
-  show('/help/bring-writing-back', await visitArticle('bring-writing-back'))
+  show('/help/older-notes', await visitArticle('older-notes'))
 
   // Assert
-  const way = screen.getByRole('region', {
-    name: 'You have an older copy of the folder, or Time Machine',
-  })
-  const steps = within(way)
-    .getAllByRole('listitem')
-    .map((step) => step.textContent)
-  const inOrder = [
-    /^1Quit CoreLive with ⌘command Q\. If you connected an AI agent, end its sessions first/,
-    /^2In Finder, open the Go menu/,
-    /^3Rename the folder offline to offline-newest\./,
-    /^4Put the older folder offline in its place\..*hold ⌥option and drag it there, so that your copy stays/,
-    /^5If you use an account, take your Mac off the internet now.*Open CoreLive\. You see the notes of that day\./,
-    /^6Quit CoreLive\. Rename offline to offline-older.*Then rename offline-newest to offline\.$/,
-    /^7Go online again, open CoreLive, and paste your text into a note\.$/,
-  ]
-  expect(steps).toHaveLength(inOrder.length)
-  for (const [index, text] of inOrder.entries())
-    expect(steps[index]).toMatch(text)
-  // Whoever stays with the older notes keeps the newest ones too.
-  expect(
-    screen.getByRole('region', {
-      name: 'CoreLive says “Your writing needs recovery”',
-    }),
-  ).toHaveTextContent(
-    /stay with the older notes.*Rename offline-newest to offline-damaged, and keep it/,
+  const stepsIn = (name: string): (string | null)[] =>
+    within(screen.getByRole('region', { name }))
+      .getAllByRole('listitem')
+      .map((step) => step.textContent)
+  const there = stepsIn('Look at the older notes')
+  expect(there).toHaveLength(6)
+  expect(there[0]).toBe('1Quit CoreLive with ⌘command Q.')
+  expect(there[2]).toBe(
+    '3Rename the folder offline to offline-newest. It holds all that you have now.',
   )
+  expect(there[3]).toMatch(
+    /hold ⌥option and drag it into this window instead\.$/,
+  )
+  expect(there[4]).toMatch(
+    /^5If you use an account, take your Mac off the internet/,
+  )
+  expect(there[5]).toMatch(/^6Open CoreLive\./)
+  expect(stepsIn('Go back to your newest notes')).toEqual([
+    '1Quit CoreLive, and go to the same folder in Finder.',
+    '2Rename offline to offline-older. If there is no offline, go on with the next step.',
+    '3Rename offline-newest to offline.',
+    '4Go online again, open CoreLive, and paste your text into a note.',
+  ])
 })
 
 test('a part of an article has a link that a person can send', async () => {
@@ -735,7 +766,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(45)
+  expect(listArticles()).toHaveLength(46)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -755,8 +786,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 45 questions, 6 lists, 274 names of screens and menus, 102 tools and 27 keys.
-  expect(entries).toHaveLength(454)
+  // 46 questions, 6 lists, 274 names of screens and menus, 102 tools and 27 keys.
+  expect(entries).toHaveLength(455)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

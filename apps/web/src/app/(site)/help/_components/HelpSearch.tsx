@@ -255,7 +255,10 @@ export function HelpSearch({ className }: { className?: string }) {
       >
         <Search aria-hidden="true" />
         Search the help
-        <span aria-hidden="true" className="pointer-coarse:hidden ml-auto">
+        <span
+          aria-hidden="true"
+          className="pointer-coarse:hidden ml-auto max-sm:hidden"
+        >
           ⌘K
         </span>
       </Button>

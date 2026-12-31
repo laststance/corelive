@@ -96,7 +96,7 @@ test.each([
   ['without an account', 'Do I need an account?'],
   ['category form', 'How do I sort lines into categories?'],
   ['restore backup', 'How do I bring my writing back from a copy?'],
-  ['time machine', 'How do I bring my writing back from a copy?'],
+  ['time machine', 'How do I open my notes of an earlier day?'],
   ['crash', 'What if CoreLive does not open?'],
   ["Couldn't open LiveEditor", 'What if CoreLive does not open?'],
   [
