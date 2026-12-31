@@ -1,4 +1,4 @@
-import { ORPCError } from '@orpc/client'
+import { MalformedResponseError, ORPCError } from '@orpc/client'
 import {
   onlineManager,
   QueryClient,
@@ -17,6 +17,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
 
+import { explainRefusal } from './components/SkillNameDialog'
 import { SkillTreeView } from './SkillTreeView'
 
 // Value: protects=checked tasks end up under the chosen skill, once each, and focus stays usable;
@@ -179,6 +180,15 @@ afterEach(() => {
   onlineManager.setOnline(true)
   cleanup()
 })
+
+/** An answer that a host or gateway sends instead of the app.
+ * @example gatewayAnswer(504)
+ */
+function gatewayAnswer(status: number): MalformedResponseError {
+  return new MalformedResponseError({
+    response: { status, headers: {}, body: undefined },
+  })
+}
 
 /** Renders the page and waits for its skills. */
 async function openPage() {
@@ -604,37 +614,32 @@ test('without skills the page says what to do, and checked tasks cannot be assig
   expect(server.received).toEqual([])
 })
 
-// Value: protects=closing the dialog and knowing what happened without a connection; fails_when=the name waits for a connection, with Cancel off and no word about it; no_claim=how the browser notices that it is offline.
+// Value: protects=closing the dialog and knowing what happened without a connection; fails_when=the name waits for a connection or a sign-in token, with no word about it; no_claim=how the browser notices that it is offline.
 test('without a connection a new name is not sent, the dialog says so and can be closed', async () => {
-  // Arrange
+  // Arrange — nothing would ever answer.
   const user = await openPage()
+  server.beforeSkillAnswer = new Promise(() => undefined)
   await user.click(screen.getByRole('button', { name: 'Add skill' }))
   onlineManager.setOnline(false)
-  server.refuse = () => {
-    throw new TypeError('Failed to fetch')
-  }
 
   // Act
-  await user.keyboard('Git{Enter}')
+  await user.keyboard('Cooking{Enter}')
 
   // Assert
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    "Couldn't confirm that change. Check your skills, then try again.",
+    "You're offline, so nothing was saved. Try again when you're back online.",
   )
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 // Value: protects=noticing that a skill was not removed; fails_when=the press does nothing and says nothing; no_claim=none beyond protects.
-test('without a connection "Remove" says that it could not be confirmed', async () => {
+test('without a connection "Remove" says that nothing was saved', async () => {
   // Arrange
   const user = await openPage()
+  server.beforeSkillAnswer = new Promise(() => undefined)
   await user.click(screen.getByRole('button', { name: /^Git,/ }))
-  server.assigned.push({ id: 101, nodeId: 1, todoId: 101 })
   onlineManager.setOnline(false)
-  server.refuse = () => {
-    throw new TypeError('Failed to fetch')
-  }
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Remove' }))
@@ -642,9 +647,51 @@ test('without a connection "Remove" says that it could not be confirmed', async 
   // Assert
   await waitFor(() =>
     expect(toastError).toHaveBeenCalledExactlyOnceWith(
-      "Couldn't confirm that change. Check your skills, then try again.",
+      "You're offline, so nothing was saved. Try again when you're back online.",
     ),
   )
+})
+
+// Value: protects=removing a second skill while the first answer hangs; fails_when=the press is ignored without a word; no_claim=none beyond protects.
+test('another skill can be removed while one is still being removed', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: /^Git,/ }))
+  server.beforeSkillAnswer = new Promise(() => undefined)
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+  await user.keyboard('{Escape}')
+  server.beforeSkillAnswer = Promise.resolve()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: /^APIs,/ }))
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^APIs,/ })).toBeNull(),
+  )
+})
+
+// Value: protects=knowing whether a change was saved; fails_when=a refusal sounds like a lost answer, or the other way round; no_claim=which server sends which answer.
+test.each([
+  {
+    answer: 'no answer',
+    failure: new TypeError('Failed to fetch'),
+    message: "Couldn't confirm that change. Check your skills, then try again.",
+  },
+  {
+    answer: 'a gateway that gave up',
+    failure: gatewayAnswer(504),
+    message: "Couldn't confirm that change. Check your skills, then try again.",
+  },
+  {
+    answer: 'a host that refuses',
+    failure: gatewayAnswer(429),
+    message: "Couldn't save that change — try again.",
+  },
+])('after $answer it says: $message', ({ failure, message }) => {
+  // Arrange / Act / Assert
+  expect(explainRefusal(failure)).toBe(message)
 })
 
 // Value: protects=leaving a dialog whose answer never comes; fails_when=Escape is ignored, the late answer closes the next dialog, or its refusal is lost; no_claim=how long a browser waits.
@@ -663,10 +710,10 @@ test('a dialog can be closed while it saves, and its late refusal leaves the nex
   await user.keyboard('Cooking')
   answer()
 
-  // Assert
+  // Assert — without the stored name: somebody else can be signed in by then.
   await waitFor(() =>
     expect(toastError).toHaveBeenCalledExactlyOnceWith(
-      'There\'s already a skill called "Git".',
+      "Couldn't save that change — try again.",
     ),
   )
   expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Cooking')
@@ -702,4 +749,23 @@ test('after a refused name the field has the focus', async () => {
 
   // Assert
   expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+})
+
+// Value: protects=closing the dialog with the keyboard; fails_when=a refusal takes the focus from "Cancel", so Enter sends the name again; no_claim=none beyond protects.
+test('a refusal leaves the focus on "Cancel"', async () => {
+  // Arrange
+  const user = await openPage()
+  const { promise, resolve: answer } = Promise.withResolvers<void>()
+  server.beforeSkillAnswer = promise
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  await user.keyboard('git{Enter}')
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+
+  // Act
+  answer()
+  await screen.findByRole('alert')
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
 })

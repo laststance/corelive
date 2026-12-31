@@ -1,7 +1,8 @@
-import { HydrationBoundary } from '@tanstack/react-query'
+import { auth } from '@clerk/nextjs/server'
 
 import { prefetchHomeBootstrap } from '@/server/prefetchHomeBootstrap'
 
+import { AccountHydration } from './_components/AccountHydration'
 import { DashboardContent } from './_components/DashboardContent'
 
 /**
@@ -10,12 +11,15 @@ import { DashboardContent } from './_components/DashboardContent'
  * keys from the hydrated cache. A failed prefetch falls back to client requests.
  */
 const DashboardPage = async function DashboardPage() {
-  const dehydratedHomeState = await prefetchHomeBootstrap()
+  const [{ userId }, dehydratedHomeState] = await Promise.all([
+    auth(),
+    prefetchHomeBootstrap(),
+  ])
 
   return (
-    <HydrationBoundary state={dehydratedHomeState}>
+    <AccountHydration accountId={userId} state={dehydratedHomeState}>
       <DashboardContent />
-    </HydrationBoundary>
+    </AccountHydration>
   )
 }
 

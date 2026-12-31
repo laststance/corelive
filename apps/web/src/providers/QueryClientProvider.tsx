@@ -133,7 +133,7 @@ export const QueryClientProvider = function QueryClientProvider({
             queryClient: createQueryClient(),
             generation: session.generation + 1,
           }
-        : // Before an account the client holds only what the server sent with this page.
+        : // Nobody's answers are in it yet.
           { ...session, accountId },
     )
 

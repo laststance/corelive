@@ -10,5 +10,7 @@ test('a name counts as the same with other letters, spaces around it or a mark o
 
   // Act / Assert
   expect(normalizeSkillName(typed)).toBe(normalizeSkillName(copied))
+  // A capital J with this mark has no character of its own, the small one has.
+  expect(normalizeSkillName('J\u030C')).toBe(normalizeSkillName('\u01F0'))
   expect(normalizeSkillName('Git')).not.toBe(normalizeSkillName('Gif'))
 })

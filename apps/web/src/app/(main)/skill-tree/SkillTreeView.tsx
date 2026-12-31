@@ -6,7 +6,11 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  onlineManager,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import {
   useId,
   useOptimistic,
@@ -26,7 +30,11 @@ import { orpc } from '@/lib/orpc/client-query'
 
 import { ConstellationCanvas } from './components/ConstellationCanvas'
 import { DragOverlayCard } from './components/DragOverlayCard'
-import { explainRefusal, SkillNameDialog } from './components/SkillNameDialog'
+import {
+  explainRefusal,
+  NO_CONNECTION,
+  SkillNameDialog,
+} from './components/SkillNameDialog'
 import { UnassignedTasksPanel } from './components/UnassignedTasksPanel'
 import { buildSkillTreeCanvasData } from './lib/buildSkillTreeCanvasData'
 import { cacheAssignment, cacheRemoval } from './lib/cacheAssignment'
@@ -137,8 +145,11 @@ export const SkillTreeView = function SkillTreeView() {
 
   /** After every answer: another tab can have sorted tasks, and a refused change means an old list. */
   const changeOptions = {
-    // Without a connection it fails at once; waiting for one would say nothing.
+    // Without a connection it fails at once. Waiting for one, or for a sign-in token, would say nothing.
     networkMode: 'always',
+    onMutate: (): void => {
+      if (!onlineManager.isOnline()) throw NO_CONNECTION
+    },
     onSuccess: showChangedTree,
     onSettled: () => void refreshAssignments(),
   } as const
@@ -162,7 +173,8 @@ export const SkillTreeView = function SkillTreeView() {
    */
   const handleRemove = async (nodeId: SkillNodeId): Promise<void> => {
     // A second press would be told that the skill is gone.
-    if (removeMutation.isPending) return
+    if (removeMutation.isPending && removeMutation.variables.nodeId === nodeId)
+      return
     const pressedButton = document.activeElement
     try {
       await removeMutation.mutateAsync({ nodeId })

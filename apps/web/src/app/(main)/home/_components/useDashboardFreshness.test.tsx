@@ -189,6 +189,49 @@ describe('useDashboardFreshness', () => {
     client.clear()
   })
 
+  // Value: protects=the "Retry journal" button; fails_when=every refresh reads a journal that never loaded, and the button comes and goes; no_claim=none beyond protects.
+  test('leaves a journal that never loaded to its Retry button', async () => {
+    // Arrange
+    const client = mountFreshness()
+    client.setQueryData(orpc.completed.heatmap.key(), { total: 1 })
+    const readJournal = vi.fn(async () => {
+      throw new Error('Network error')
+    })
+    const stop = new QueryObserver(client, {
+      queryKey: orpc.completed.journal.key(),
+      queryFn: readJournal,
+    }).subscribe(() => undefined)
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+    expect(readJournal).toHaveBeenCalledOnce()
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 3))
+
+    // Assert
+    expect(readJournal).toHaveBeenCalledOnce()
+    stop()
+    client.clear()
+  })
+
+  // Value: protects=a change that "Retry activity" brought; fails_when=only the heatmap shows it and the journal stays old; no_claim=none beyond protects.
+  test('reads the journal when something else has refreshed the heatmap', async () => {
+    // Arrange
+    const client = mountFreshness()
+    const heatmapKey = orpc.completed.heatmap.key()
+    const journalKey = orpc.completed.journal.key()
+    client.setQueryData(heatmapKey, { total: 1 })
+    client.setQueryData(journalKey, { page: 'old' })
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS))
+    expect(client.getQueryState(journalKey)?.isInvalidated).toBe(false)
+
+    // Act
+    client.setQueryData(heatmapKey, { total: 2 })
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS))
+
+    // Assert
+    expect(client.getQueryState(journalKey)?.isInvalidated).toBe(true)
+  })
+
   test('does not refresh while the document is hidden', async () => {
     // Arrange
     setVisibility('hidden')

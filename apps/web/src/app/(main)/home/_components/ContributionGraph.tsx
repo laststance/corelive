@@ -259,7 +259,9 @@ export const ContributionGraph = function ContributionGraph({
   const lastDay = throughDate ?? today
   // The server counts these days, the last one included.
   const firstDay = shiftIsoDate(lastDay, 1 - HOME_HEATMAP_DAYS)
-  const endDate = new Date(`${lastDay}T00:00:00`)
+  // Noon exists on every day. A midnight can be missing when the clocks change, and the library
+  // would then place every later day an hour late and drop the last one.
+  const endDate = new Date(`${lastDay}T12:00:00`)
   const startDate = getWeekStart(firstDay)
 
   const weekCount = getHeatmapWeekCount(startDate, endDate)
@@ -679,11 +681,11 @@ export function calculateHeatmapLayout(
 /**
  * Finds the Sunday that starts the first week column of the heatmap.
  * @param firstDay - Oldest day in the grid.
- * @returns That day's Sunday, at local midnight.
+ * @returns That day's Sunday, at local noon like the end of the grid.
  * @example getWeekStart('2025-12-31') // => Sunday, December 28, 2025
  */
 function getWeekStart(firstDay: string): Date {
-  const sunday = new Date(`${firstDay}T00:00:00`)
+  const sunday = new Date(`${firstDay}T12:00:00`)
   sunday.setDate(sunday.getDate() - sunday.getDay())
   return sunday
 }

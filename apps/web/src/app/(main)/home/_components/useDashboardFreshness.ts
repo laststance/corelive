@@ -31,12 +31,18 @@ export function useDashboardFreshness(
 
   useCycleEffect(() => {
     let isRefreshInFlight = false
+    /** What Home showed when its journal was read last. */
+    let journalSignature: string | null = null
 
     const handleWake = (): void => {
       // Hidden tabs skip; a pending refresh absorbs overlapping triggers.
       if (isRefreshInFlight || document.visibilityState !== 'visible') return
       isRefreshInFlight = true
-      refreshDashboardViews(queryClient)
+      journalSignature ??= readDashboardChangeSignature(queryClient)
+      refreshDashboardViews(queryClient, journalSignature)
+        .then((signature) => {
+          journalSignature = signature
+        })
         .catch(() => {
           // A failed refresh must not wedge the guard; the next trigger retries.
         })
@@ -57,8 +63,8 @@ export function useDashboardFreshness(
 }
 
 /**
- * Re-reads Home's single-request views, then the completed journal only when they changed or an
- * open journal is still out of date, which is what a failed read leaves.
+ * Re-reads Home's single-request views, then the completed journal only when they changed since
+ * the journal was read last.
  *
  * Invalidating an active infinite query refetches every page it has loaded, so
  * a journal scrolled deep into history would cost one request per page on
@@ -69,12 +75,16 @@ export function useDashboardFreshness(
  * which always refreshes the journal.
  *
  * @param queryClient - The client whose Home queries are refreshed.
- * @returns Resolves after the cheap views reconcile and, when they changed, the journal too.
+ * @param journalSignature - What {@link readDashboardChangeSignature} said when the journal was read.
+ * @returns The signature that the journal stands for now: the old one when it could not be read, so
+ *   the next refresh tries again.
  * @example
- * await refreshDashboardViews(queryClient) // journal refetched only if the heatmap or categories moved
+ * signature = await refreshDashboardViews(queryClient, signature) // journal refetched only if the heatmap or categories moved
  */
-async function refreshDashboardViews(queryClient: QueryClient): Promise<void> {
-  const signatureBeforeRefresh = readDashboardChangeSignature(queryClient)
+async function refreshDashboardViews(
+  queryClient: QueryClient,
+  journalSignature: string,
+): Promise<string> {
   const refresh = Promise.all([
     queryClient.invalidateQueries({ queryKey: orpc.category.list.key() }),
     queryClient.invalidateQueries({ queryKey: orpc.completed.heatmap.key() }),
@@ -90,18 +100,17 @@ async function refreshDashboardViews(queryClient: QueryClient): Promise<void> {
     .catch(() => undefined)
 
   await refresh
-  const journalKey = orpc.completed.journal.key()
-  const isJournalOutOfDate = queryClient
-    .getQueryCache()
-    .findAll({ queryKey: journalKey, type: 'active' })
-    .some(({ state }) => state.isInvalidated)
+  const signature = readDashboardChangeSignature(queryClient)
   // Unchanged heatmap and categories mean no completion moved: skip the per-page journal refetch.
-  if (
-    !isJournalOutOfDate &&
-    readDashboardChangeSignature(queryClient) === signatureBeforeRefresh
-  )
-    return
-  await queryClient.invalidateQueries({ queryKey: journalKey })
+  if (signature === journalSignature) return signature
+  const queryKey = orpc.completed.journal.key()
+  await queryClient.invalidateQueries({ queryKey })
+  const isRead = queryClient
+    .getQueryCache()
+    .findAll({ queryKey, type: 'active' })
+    // One that never loaded has its own Retry button, which another try would take away.
+    .every(({ state }) => state.data === undefined || state.status !== 'error')
+  return isRead ? signature : journalSignature
 }
 
 /**

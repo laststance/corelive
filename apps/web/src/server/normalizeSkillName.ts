@@ -6,5 +6,6 @@
  * @example normalizeSkillName(' Git ') // => 'git'
  */
 export function normalizeSkillName(name: string): string {
-  return name.trim().normalize('NFC').toLowerCase()
+  // Some letters get a character of their own only as small ones.
+  return name.trim().toLowerCase().normalize('NFC')
 }
