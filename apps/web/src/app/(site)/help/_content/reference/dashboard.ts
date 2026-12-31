@@ -41,13 +41,12 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: '+',
-          mark: 2,
           covers: ['Add category'],
           text: 'Opens a small form for a new category.',
         },
         {
           name: 'Manage categories',
-          mark: 3,
+          mark: 2,
           text: 'Opens the window with all categories.',
         },
         {
@@ -93,7 +92,7 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: 'Search',
-          mark: 4,
+          mark: 3,
           text: 'Goes to the journal, with the search field ready. [[/]] does the same.',
         },
         {
@@ -101,8 +100,8 @@ export const DASHBOARD: ReferencePage = {
           text: 'Opens today with all of its lines. It appears when today has many.',
         },
         {
-          name: 'A day of the heatmap',
-          mark: 5,
+          name: 'A day in Activity',
+          mark: 4,
           covers: [],
           text: 'Opens the day with its finished lines. Point at it to see how many there are.',
           fromData: [
@@ -132,7 +131,6 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: '7 days, 30 days',
-          mark: 6,
           covers: ['Days to show'],
           text: 'How many days the chart shows.',
           choices: ['7 days', '30 days'],
@@ -326,7 +324,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Palette',
-          text: 'The colors of the pages and of the heatmap.',
+          text: 'The colors of the pages and of the days in Activity.',
           choices: Object.values(THEME_FAMILY_LABEL),
           starts: 'Default',
         },

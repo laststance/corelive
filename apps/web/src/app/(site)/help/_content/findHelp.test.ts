@@ -43,7 +43,7 @@ test.each([
   ['cmd +', 'Zoom In'],
   ['cmd -', 'Zoom Out'],
   ['cmd+z', 'Undo'],
-  ['←', '← →: Goes to the week before or after.'],
+  ['←', '← or →: Goes to the week before or after.'],
   ['set_editor_opacity', 'Change how solid the window is'],
   ['mcp', 'How do I connect an AI agent?'],
   ["can't chrome", 'Why can’t Chrome add the page?'],

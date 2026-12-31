@@ -4,10 +4,14 @@ import { Check, Copy } from 'lucide-react'
 import { Fragment, useState } from 'react'
 
 import { cn } from '../cn'
+import { useCycleEffect } from '../hooks/use-cycle-effect'
 import { useMounted } from '../hooks/use-mounted'
 
 import { Button } from './button'
 import { splitAtBreaks } from './splitAtBreaks'
+
+/** After this, the button says "Copy" again, so that two of them do not both say "Copied". */
+const COPIED_MS = 3000
 
 const copyInBrowser = async (text: string): Promise<void> =>
   navigator.clipboard.writeText(text)
@@ -36,6 +40,12 @@ export function CodeLine({
 }) {
   const isScripted = useMounted()
   const [result, setResult] = useState<'copied' | 'failed' | null>(null)
+
+  useCycleEffect(() => {
+    if (result !== 'copied') return
+    const timer = setTimeout(() => setResult(null), COPIED_MS)
+    return (): void => clearTimeout(timer)
+  }, [result])
 
   /** Copies the text, or says how to do it by hand when that is refused. */
   const press = async (): Promise<void> => {

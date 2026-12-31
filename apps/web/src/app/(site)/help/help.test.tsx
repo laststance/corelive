@@ -218,7 +218,7 @@ test('moving to a new Mac keeps the folder that is there already', async () => {
       .slice(2, 4),
   ).toEqual([
     '3Rename the folder offline there to offline-old. What you wrote on this Mac stays in it, but CoreLive does not show it.',
-    '4Drag the folder offline from the old Mac into the same folder.',
+    '4Drag the folder offline from the old Mac into the folder CoreLive, beside offline-old.',
   ])
   expect(part).not.toHaveTextContent('Replace')
 })
@@ -308,6 +308,21 @@ test('an article leads to the ones before and after it, but a problem does not',
 
   // Assert
   expect(screen.queryByText('Next:')).toBeNull()
+})
+
+test('an article that names a place in Settings says how to open Settings', async () => {
+  // Act: this one has no step for it
+  show('/help/window-is-gone', await visitArticle('window-is-gone'))
+
+  // Assert
+  expect(screen.getByText(/^To open Settings, press/)).toBeVisible()
+  cleanup()
+
+  // Act: the first step of this one says it already
+  show('/help/sound', await visitArticle('sound'))
+
+  // Assert
+  expect(screen.queryByText(/^To open Settings, press/)).toBeNull()
 })
 
 test('a part of an article has a link that a person can send', async () => {
@@ -485,6 +500,19 @@ test('an address without a page gives the 404 page with a search and a way back'
   vi.mocked(usePathname).mockReturnValue('/helpful')
   render(<NotFound />)
   expect(screen.queryByRole('button', { name: 'Search the help' })).toBeNull()
+})
+
+test('an address with a space is a search for its words', () => {
+  // Arrange
+  vi.mocked(usePathname).mockReturnValue('/help/xyz%20abc')
+
+  // Act
+  render(<NotFound />)
+
+  // Assert
+  expect(
+    screen.getByRole('button', { name: 'Search for “xyz abc”' }),
+  ).toBeVisible()
 })
 
 test('the 404 page searches for the words of an address that looks like no page', async () => {
@@ -790,6 +818,14 @@ test('the 404 page offers the page whose address looks most like the wrong one',
     'href',
     '/help/reference/keys',
   )
+  cleanup()
+
+  // Act: a typing mistake in one of two words
+  vi.mocked(usePathname).mockReturnValue('/help/reference/setings')
+  render(<NotFound />)
+
+  // Assert
+  expect(screen.getByText(/Did you look for/)).toHaveTextContent('Settings')
   cleanup()
 
   // Act: one word of a longer address says nothing about what a person wanted

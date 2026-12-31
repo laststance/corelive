@@ -311,7 +311,7 @@ const SPOKEN_NAMES: Readonly<Record<string, string>> = {
   'Current settings section': 'at the top',
   'Writing category': 'at the top left',
   Hana: 'Your name',
-  November: 'A day of the heatmap',
+  November: 'A day in Activity',
   'Connect Codex': 'Press **Connect** beside',
 }
 

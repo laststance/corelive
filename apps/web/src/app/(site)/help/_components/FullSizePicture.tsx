@@ -14,6 +14,8 @@ import { cn } from '@/lib/utils'
 import { AppPicture } from '../../_components/AppPicture'
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 
+import { FINGER_ROOM_CLASS } from './fingerRoom'
+
 /**
  * Opens a picture at its own size over the page, so that a person can read the small text in it and
  * is back with Escape.
@@ -48,7 +50,7 @@ export function FullSizePicture({
     opener.current = event.currentTarget
     setIsOpen(true)
   }
-  const linkClass = cn(TEXT_LINK_CLASS, 'pointer-coarse:py-3')
+  const linkClass = cn(TEXT_LINK_CLASS, FINGER_ROOM_CLASS)
   return (
     <>
       <a
@@ -71,7 +73,7 @@ export function FullSizePicture({
             event.preventDefault()
             opener.current?.focus()
           }}
-          className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] sm:w-fit sm:max-w-[calc(100%-2rem)]"
+          className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] sm:w-fit sm:max-w-[calc(100%-2rem)]"
         >
           <DialogTitle className="type-body pr-8 font-medium">
             {title}

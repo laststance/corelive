@@ -149,16 +149,26 @@ async function findBadges(page: Page, marks: Scene['marks']): Promise<Badge[]> {
     // A section on the left can have the same name as the field in it.
     const [, kind, own] = /^(field|section):(.+)$/.exec(name) ?? []
     // "Undo" is also in the name of another button, so the whole name comes first.
-    const target =
+    const control =
       (own
         ? page.getByRole(kind === 'field' ? 'textbox' : 'button', { name: own })
         : null) ??
       (await firstSeen(named(page, name, true))) ??
-      (await firstSeen(named(page, name))) ??
-      page.getByText(name, { exact: true }).first()
-    const box = await target.boundingBox()
-    if (!box) throw new Error(`Nothing to mark for ${name}.`)
-    badges.push({ number, box })
+      (await firstSeen(named(page, name)))
+    const target = control ?? page.getByText(name, { exact: true }).first()
+    const found = await target.boundingBox()
+    if (!found) throw new Error(`Nothing to mark for ${name}.`)
+    // A title has no edge of its own, so the line ends a little before its first letter.
+    const space = control ? 0 : 6
+    badges.push({
+      number,
+      box: {
+        x: found.x - space,
+        y: found.y - space,
+        width: found.width + 2 * space,
+        height: found.height + 2 * space,
+      },
+    })
   }
   return badges
 }

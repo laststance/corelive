@@ -11,6 +11,15 @@ import { isAlmost, LETTERS_FOR_A_GUESS, wordsOf } from '../_content/findHelp'
 import { HelpSearch } from './HelpSearch'
 import { openHelpSearch } from './openHelpSearch'
 
+/** Writes `%20` as the space that it is. An address that no browser can read stays as it is. */
+function readAddress(address: string): string {
+  try {
+    return decodeURIComponent(address)
+  } catch {
+    return address
+  }
+}
+
 /**
  * Helps a person on with an address of the help that is not there: the page whose address looks most
  * like it, or a search for its words.
@@ -26,7 +35,7 @@ export function WrongHelpAddress({
   pages: readonly { href: string; title: string }[]
 }) {
   const wrong = wordsOf(
-    (usePathname() ?? '')
+    readAddress(usePathname() ?? '')
       .replace(/^\/help(\/reference)?\b/, '')
       .replace(/[/-]/g, ' '),
   )
@@ -36,7 +45,8 @@ export function WrongHelpAddress({
       const known = right.filter((word) =>
         wrong.some(
           (typed) =>
-            typed.startsWith(word) ||
+            // "nothing" is no longer form of "not".
+            (word.length > 3 && typed.startsWith(word)) ||
             word.startsWith(typed) ||
             (typed.length >= LETTERS_FOR_A_GUESS && isAlmost(word, typed)),
         ),
@@ -46,8 +56,8 @@ export function WrongHelpAddress({
         share: known.length / Math.max(right.length, wrong.length),
       }
     })
-    // One word of three is no reason to think of a page.
-    .filter(({ share }) => share > 0.5)
+    // One word of three is no reason to think of a page. One of two is, as in `/help/reference/setings`.
+    .filter(({ share }) => share >= 0.5)
     .sort((left, right) => right.share - left.share)
   return (
     <div className="space-y-3 pt-3 text-foreground">

@@ -129,9 +129,21 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   )
 }
 
+const WAY_TO_SETTINGS = 'To open Settings, press [[⌘,]] in CoreLive.'
+
+/** Tells whether an article names a place in Settings, and does not say how to get there. */
+const needsWayToSettings = (article: Article): boolean => {
+  const text = JSON.stringify(article)
+  return text.includes('Settings ▸') && !text.includes('[[⌘,]]')
+}
+
 /** The picture, the steps and everything that belongs to them. */
 function ArticleBody({ article }: { article: Article }) {
-  const { stepsTitle, steps, ways, notes, picture } = article
+  const { stepsTitle, steps, ways, picture } = article
+  const notes = [
+    ...(needsWayToSettings(article) ? [WAY_TO_SETTINGS] : []),
+    ...(article.notes ?? []),
+  ]
   const isBeside = picture !== undefined && !isWidePicture(picture)
   return (
     // A small picture is beside the steps. On a phone, and for a wide one, it comes after them, so that
@@ -171,7 +183,7 @@ function ArticleBody({ article }: { article: Article }) {
         )}
         {ways && <Ways ways={ways} />}
         {!steps && <Signs article={article} />}
-        {notes && (
+        {notes.length > 0 && (
           <section aria-labelledby="good-to-know">
             <h2 id="good-to-know" className="type-h3">
               Good to know
@@ -306,7 +318,7 @@ function BeforeYouStart({ text }: { text: string }) {
 }
 
 /** More cases than this need a list of them first, so that a person finds the one that fits. */
-const CASES_WITHOUT_LIST = 5
+const CASES_WITHOUT_LIST = 4
 
 /** Links to the cases below, for an article that has many of them. */
 function CaseList({ cases }: { cases: readonly Way[] }) {

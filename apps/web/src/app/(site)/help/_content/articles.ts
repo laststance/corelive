@@ -80,7 +80,7 @@ export const TOPICS: readonly Topic[] = [
           'You need no account and no connection. CoreLive saves while you type.',
           'You can also write many lines first, and finish them later in any order.',
         ],
-        picture: 'finished-line',
+        picture: 'first-line',
         explains: ['live-editor#around-your-writing-the-note'],
         related: ['finish-a-line', 'undo', 'categories', 'open-from-any-app'],
         words:
@@ -151,7 +151,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'change-a-finished-line',
         question: 'Can I change a finished line or its time?',
         answer:
-          'You can change its category at any time. To change its words, you finish it again, and it gets a new time. CoreLive has no button for another time, unless **Details** offers **Correct time**.',
+          'You can change its category at any time. To change its words, you finish it again, and it gets a new time. For its time, CoreLive has no button.',
         ways: [
           {
             title: 'Change its category',
@@ -169,7 +169,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Change its time, or add a line for yesterday',
-            text: 'CoreLive has no button for that. An [AI agent](/help/ai-agents) that you connected can add a line for yesterday. It can change the time only for a line of the last two days that is not in your account yet.',
+            text: 'Only when CoreLive Dashboard does not accept a time, **Details** has **Correct time** for it. An [AI agent](/help/ai-agents) that you connected can add a line for yesterday. It can change the time only for a line of the last two days that is not in your account yet.',
           },
         ],
         stuck:
@@ -379,7 +379,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'You deleted it earlier',
-            text: 'CoreLive keeps no old versions of a note. The line may still be in a copy: in Time Machine, in a file that you saved, or in one from **Export writing**.',
+            text: 'CoreLive keeps no old versions of a note. The line may still be in a copy: in a file that you saved, in one from [Export writing](/help/copy-of-my-writing), or in Time Machine. Open the file, copy the line, and paste it into your note.',
           },
           {
             title: 'It was finished',
@@ -510,8 +510,10 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked:
           'You see your notes again. **Details** has your finished lines.',
+        stuck:
+          'When you do not see **Preview recovery copy**, there is no good copy. Keep the exported file, and [tell us](/help/report-a-problem). Do not add the file to your report. The list is public, and your writing is in the file.',
         notes: [
-          'When there is no good copy, you do not see **Preview recovery copy**. Keep the exported file, and [tell us](/help/report-a-problem). Do not add the file to your report. The list is public, and your writing is in the file.',
+          '**Close** only hides the window, and changes nothing. **Show in Finder** shows the files.',
         ],
         picture: 'recovery',
         explains: [
@@ -534,7 +536,24 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '**Details** says that a line needs your decision',
-            text: 'You see the reason below the line, and a button that helps. In a wide window, the button **Details** has an exclamation mark then.',
+            terms: [
+              {
+                name: '“Its category was deleted. Choose where to keep it.”',
+                text: 'Press **Choose category**, and choose another one.',
+              },
+              {
+                name: '“CoreLive Dashboard did not accept its time. Check the date and time.”',
+                text: 'Press **Correct time**, and enter when you finished the line. It cannot be in the future.',
+              },
+              {
+                name: '“It was changed here and on CoreLive Dashboard. Choose the version to keep.”',
+                text: 'Press **Compare versions**. You see both, and keep one.',
+              },
+              {
+                name: '“An earlier change has to arrive first. Retry the sync.”',
+                text: 'Press **Retry sync**.',
+              },
+            ],
           },
           {
             title: '**Details** says “Your session ended”',
@@ -634,7 +653,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '“CoreLive cannot read” and the name of a file',
-            text: 'The settings file of the agent has a mistake in it. Correct the file, and open Settings again.',
+            text: 'The settings file of the agent has a mistake in it, such as a missing comma or bracket. Correct it in a text editor, and open Settings again.',
           },
           {
             title: '“CoreLive is not in your Applications folder yet”',
@@ -643,7 +662,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               '“Your login shell did not answer” or “CoreLive could not look for agents”',
-            text: 'Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more.',
+            text: 'Your Mac did not say in time which programs it has. Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more.',
           },
           {
             title: 'The agent is not in the list, such as Cursor',
@@ -678,7 +697,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'report-a-problem',
         question: 'How do I report a problem?',
         answer:
-          'Write it into the list of known problems on GitHub. You need a free GitHub account for that.',
+          'Write it into the list of known problems on GitHub, the website where the code of CoreLive is. You need a free GitHub account for that.',
         before:
           'The list is public. Do not write your email address there, and leave private writing out of your pictures.',
         steps: [
@@ -1015,7 +1034,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked: 'Another app shows your text when you open the file there.',
         stuck:
-          'CoreLive opens only plain text. When a file does not open, it may be a picture, a PDF or a Word file, or a text that another program saved in an old form. A text with more than 51,000 characters is too long.',
+          'CoreLive opens only plain text. When a file does not open, it may be a picture, a PDF or a Word file, or a text from a very old program. Open it there, and save it as UTF-8. A text with more than 51,000 characters is too long.',
         notes: [
           'The new category is marked **For notes**. To finish lines in it, [turn off For notes](/help/enter-starts-a-new-line).',
           'In the file, a finished line has `- [x]` in front of it.',
@@ -1101,7 +1120,7 @@ export const TOPICS: readonly Topic[] = [
                   },
                 ],
               },
-              'Copy the folder `offline` to a USB stick, or send it with AirDrop.',
+              'Copy the folder `offline` to a USB stick, or send it with AirDrop. It holds your writing.',
             ],
           },
           {
@@ -1118,7 +1137,7 @@ export const TOPICS: readonly Topic[] = [
                 ],
               },
               'Rename the folder `offline` there to `offline-old`. What you wrote on this Mac stays in it, but CoreLive does not show it.',
-              'Drag the folder `offline` from the old Mac into the same folder.',
+              'Drag the folder `offline` from the old Mac into the folder `CoreLive`, beside `offline-old`.',
               'Open CoreLive.',
             ],
           },
@@ -1199,7 +1218,7 @@ export const TOPICS: readonly Topic[] = [
         before:
           'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust, and [copy your writing](/help/copy-of-my-writing) first.',
         steps: [
-          'Press [[⌘,]] to open Settings, and choose **AI agents** on the left. If you do not see it, your CoreLive is older. Use the command at the end of this page then.',
+          'Press [[⌘,]] to open Settings, and choose **AI agents** on the left. If you do not see it, your CoreLive is older. Use [the command at the end of this page](/help/ai-agents#any-other-agent) then.',
           'When you see **Move to Applications** there, press it first.',
           'Press **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
           {
@@ -1291,9 +1310,11 @@ export const TOPICS: readonly Topic[] = [
           },
           'Open the file `mcp.json` in Cursor. If it is not there, make a new text file in Cursor, and save it there with this name.',
           {
-            text: 'When the file is empty or has no entry yet, put this in place of all that is in it.',
+            text: 'Paste one of these two texts.',
             copy: [
               {
+                label:
+                  'The file is empty or has no entry yet: put this in place of all that is in it.',
                 what: 'the whole file for Cursor',
                 text: JSON.stringify(
                   { mcpServers: { corelive: AGENT_ENTRY } },
@@ -1301,12 +1322,9 @@ export const TOPICS: readonly Topic[] = [
                   2,
                 ),
               },
-            ],
-          },
-          {
-            text: 'When it has other entries already, paste this instead, right behind `"mcpServers": {`. The comma at its end belongs to it.',
-            copy: [
               {
+                label:
+                  'The file has other entries: put this right behind the first two brackets, before them. The comma at its end belongs to it.',
                 what: 'the entry for Cursor',
                 text: `"corelive": ${JSON.stringify(AGENT_ENTRY, null, 2)},`,
               },
@@ -1331,7 +1349,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'No. You need one only for CoreLive Dashboard, which shows the lines of all your Macs in the browser.',
         before:
-          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac stays with the first account that you connect.',
+          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac stays with the first account that you connect, and can never connect to another one.',
         stepsTitle: 'Connect an account',
         steps: [
           'Press [[⌘,]] to open Settings, and choose **Account** on the left.',
@@ -1346,7 +1364,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           'The text of your notes and files stays on this Mac. A file that you opened has a category with its name, and that name goes to your account.',
           'With **Not now**, nothing is sent.',
-          'You can [delete the account](/help/delete-account) at any time, but this Mac cannot connect to another one after that. [This is what it keeps](/privacy).',
+          'You can [delete the account](/help/delete-account) at any time. [This is what it keeps](/privacy).',
           'An account with a password works too. Sign in at [corelive.app](/login) in your browser first, and then press **Continue in your browser** in CoreLive.',
           'Without a connection you can go on writing. Finished lines wait on your Mac until you are online.',
         ],
@@ -1457,7 +1475,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Press **Delete account** in the Settings of CoreLive Dashboard. The notes and finished lines on your Macs stay there.',
         before:
-          'Nobody can undo this, and a Mac that you connected cannot connect to another account later. If you want to keep the finished lines of the account, press **Download as text** in the same place first.',
+          'Nobody can undo this, and a Mac that you connected cannot connect to another account later. If you want to keep the finished lines of the account, press **Download as text** in the same place first. Do that too when a line on your Mac says that its text is on CoreLive Dashboard, because its words are only there.',
         steps: [
           'Open [the Settings of CoreLive Dashboard](/settings), and go to **Account**.',
           'Press **Delete account**. A window shows the email address of the account.',
@@ -1471,7 +1489,6 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
           'The page about [privacy](/privacy) says what stays after that.',
-          'When a line on your Mac says that its text is on CoreLive Dashboard, only the file from **Download as text** keeps its words.',
         ],
         explains: ['dashboard#settings-delete-account'],
         related: ['sign-out', 'remove', 'account'],
@@ -1560,7 +1577,7 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Press **Check for updates** in **Settings ▸ Updates**. It also says when you have the newest version.',
           'When a new version is there, press **Download Now**.',
-          'When the download is done, press **Restart Now**. CoreLive saves your writing first.',
+          'When the download is done, press **Restart Now**, or **Restart to update** in **Settings ▸ Updates**. CoreLive saves your writing first.',
         ],
         worked: '**Settings ▸ Updates** shows the new version.',
         stuck:

@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils'
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import { HELP_VERSION } from '../_content/version'
 
+import { FINGER_ROOM_CLASS } from './fingerRoom'
+
 /**
  * The last lines of a help page: where to go when the answer was not there, and which CoreLive it is
  * about. An older one has other buttons, so the pages seem wrong to a person who has it.
@@ -35,7 +37,7 @@ export function ReportMissing({
         some names are different.{' '}
         <Link
           href="/help/updates#good-to-know"
-          className={cn(TEXT_LINK_CLASS, 'pointer-coarse:py-3 inline-block')}
+          className={cn(TEXT_LINK_CLASS, FINGER_ROOM_CLASS)}
         >
           Which one do I have?
         </Link>

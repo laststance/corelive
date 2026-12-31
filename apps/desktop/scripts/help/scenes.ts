@@ -256,14 +256,7 @@ export const PICTURE_SCENES: Readonly<
     width: 820,
     height: 1400,
     steps: [{ press: 'Escape' }],
-    marks: {
-      1: 'Hana',
-      2: 'Add category',
-      3: 'Manage categories',
-      4: 'Search',
-      5: 'November',
-      6: '7 days',
-    },
+    marks: { 1: 'Hana', 2: 'Manage categories', 3: 'Search', 4: 'November' },
   },
   'settings-chrome': {
     window: 'settings',
@@ -368,6 +361,6 @@ export const PICTURE_SCENES: Readonly<
     state: 'signout-confirm',
     height: 460,
     steps: [],
-    marks: { 1: 'Account', 2: 'Sign out' },
+    marks: { 1: 'Account' },
   },
 }

@@ -215,25 +215,25 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Skill Tree',
-    text: 'Skill Tree holds only tasks from the old web to-do list, and no lines from CoreLive for Mac. To read it, this Mac has to be connected with an account.',
+    text: 'An agent can read your Skill Tree, but it can move only tasks from the old web to-do list. You put finished lines into skills yourself, on the page Skill Tree. This Mac has to be connected with an account.',
     tools: [
       {
         name: 'read_skill_tree',
         title: 'Read the Skill Tree',
-        text: 'Reads your skills and their tasks. When you have no tree yet, it makes one from your categories.',
+        text: 'Reads your skills and what is in them. When you have no tree yet, it makes one from your categories.',
         ask: 'Which skills are in my Skill Tree?',
       },
       {
         name: 'list_unassigned_skill_tasks',
         title: 'List tasks without a skill',
-        text: 'Reads the tasks that belong to no skill yet.',
+        text: 'Reads the old tasks that belong to no skill yet.',
         ask: 'Which tasks have no skill?',
         onlyReads: true,
       },
       {
         name: 'assign_task_to_skill',
         title: 'Give a task a skill',
-        text: 'Puts a task under one of your skills.',
+        text: 'Puts an old task under one of your skills.',
         ask: 'Put ‘Read chapter 3’ under Reading in the Skill Tree.',
       },
       {

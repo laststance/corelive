@@ -139,7 +139,11 @@ export function PartMenu({ parts: allParts }: { parts: readonly Part[] }) {
       }}
     >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        On this page
+        {/* On a long page, the button says where a person is. */}
+        <span className="max-w-32 truncate">
+          {parts.find(({ id }) => id === current)?.title ?? 'On this page'}
+        </span>
+        <span className="sr-only">, on this page</span>
         <ChevronDown
           aria-hidden="true"
           className="size-4 text-muted-foreground group-open:rotate-180"

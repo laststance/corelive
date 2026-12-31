@@ -156,7 +156,7 @@ export function nameOfPage(target: string): string {
 }
 
 /**
- * Lists every address of the help, with the anchors of the reference pages.
+ * Lists every address of the help, with the anchors of the reference pages and of the parts of an article.
  *
  * The sitemap uses the addresses without an anchor, and `check-help.ts` checks links with them.
  * @returns Paths that start with `/help`.
@@ -166,6 +166,9 @@ export function helpAddresses(): string[] {
   return [
     '/help',
     ...ARTICLES.map(({ slug }) => `/help/${slug}`),
+    ...ARTICLES.flatMap(({ slug, ways = [] }) =>
+      ways.map(({ title }) => `/help/${slug}#${anchorFor(title)}`),
+    ),
     ...REFERENCE_SUMMARIES.map(({ slug }) => `/help/reference/${slug}`),
     ...REFERENCE_PAGES.flatMap(({ slug, groups }) =>
       groups.flatMap(({ title, entries }) =>

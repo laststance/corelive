@@ -36,7 +36,7 @@ const seconds = (milliseconds: number): number => milliseconds / 1000
 export const MAC_SETTINGS: ReferencePage = {
   slug: 'mac-settings',
   title: 'Settings',
-  text: 'Press [[⌘,]] in CoreLive for Mac to open Settings. LiveEditor is the name of the window you write in. A change works at once. Only Daily lines and categories have a Save button.',
+  text: 'Press [[⌘,]] in CoreLive for Mac to open Settings. LiveEditor is the name of the window you write in. A change works at once, except where you see a Save button.',
   unit: ['setting or button', 'settings and buttons'],
   groups: [
     {
@@ -80,9 +80,9 @@ export const MAC_SETTINGS: ReferencePage = {
           text: 'Shows the folder with the extension in Finder. You drop this folder into Chrome once.',
         },
         {
-          name: 'Open',
+          name: 'Documentation: Open',
           covers: ['Open'],
-          text: 'Beside **Documentation**, it opens this help in your browser.',
+          text: 'Opens this help in your browser.',
           words: 'documentation help website',
         },
         {
@@ -384,12 +384,12 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         { name: 'Back to Account', text: 'Closes the page.' },
         {
-          name: 'Use …',
+          name: 'Use “…”',
           covers: ['Use'],
           text: 'Keeps the value of this Mac. The button shows the value.',
         },
         {
-          name: 'Keep …',
+          name: 'Keep “…”',
           covers: ['Keep'],
           text: 'Keeps the value of CoreLive Dashboard. The button shows the value.',
         },

@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { CodeLine } from './CodeLine'
 
@@ -29,6 +29,27 @@ test('the button copies the folder letter by letter and says so', async () => {
   expect(screen.getByRole('code')).toHaveTextContent(
     '~/Library/Application Support/CoreLive',
   )
+})
+
+test('after a moment the button says "Copy" again, so that only one of two says "Copied"', async () => {
+  // Arrange
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  onTestFinished(() => void vi.useRealTimers())
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+  render(<CodeLine label="Copy the folder">~/Library</CodeLine>)
+  const button = screen.getByRole('button', { name: 'Copy the folder' })
+
+  // Act
+  await user.click(button)
+
+  // Assert
+  expect(button).toHaveTextContent('Copied')
+
+  // Act
+  act(() => vi.advanceTimersByTime(3_000))
+
+  // Assert
+  expect(button).toHaveTextContent(/^Copy$/)
 })
 
 test('when the browser refuses, the visitor learns how to copy it by hand', async () => {

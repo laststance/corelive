@@ -109,7 +109,7 @@ const PICTURES: Readonly<
   'dashboard-parts': {
     light: dashboardPartsLight,
     dark: dashboardPartsDark,
-    alt: 'CoreLive Dashboard with numbers on its parts. 1 Your name, 2 the plus, 3 Manage categories, 4 Search, 5 a day of the heatmap, 6 the choice of 7 or 30 days.',
+    alt: 'CoreLive Dashboard with numbers on its parts. 1 Your name, 2 Manage categories, 3 Search, 4 a day in Activity.',
     says: 'The numbers are the ones in the list below.',
   },
   'notes-form': {
@@ -333,8 +333,8 @@ export function HelpPicture({ name }: { name: PictureName }) {
       <figcaption className="type-small mt-3 text-pretty text-muted-foreground">
         {says}
         {light.width / PIXELS_PER_POINT > SMALL_FROM && (
-          // A wide picture has its own size on a wide screen, and needs no link there.
-          <span className={cn(isWidePicture(name) && 'md:hidden')}>
+          // A picture of Settings has its own size on a wide screen, and needs no link there.
+          <span className={cn(name.startsWith('settings-') && 'md:hidden')}>
             {' '}
             <FullSizePicture
               {...{ light, dark, alt }}

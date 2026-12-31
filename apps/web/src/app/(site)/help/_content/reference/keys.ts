@@ -143,15 +143,15 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     entries: [
       {
         keys: ['←', '→'],
-        text: 'Goes to the week before or after in the heatmap, and to the day before or after in an open day.',
+        text: 'Goes to the week before or after in Activity, and to the day before or after in an open day.',
       },
       {
         keys: ['↑', '↓'],
-        text: 'Goes to the day before or after, in the heatmap.',
+        text: 'Goes to the day before or after, in Activity.',
       },
       {
         keys: ['Home', 'End'],
-        text: 'Goes to the first or the last day of the heatmap.',
+        text: 'Goes to the first or the last day in Activity.',
       },
       { keys: ['Enter', 'Space'], text: 'Opens the day.' },
       {
