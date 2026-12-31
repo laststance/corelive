@@ -119,7 +119,7 @@ describe('deriveThemeTokens — classification map', () => {
     const tokens = deriveThemeTokens(SAMPLE_LIGHT)
 
     // Assert — fixed-identity tokens emit the cathedral value unchanged
-    expect(tokens['--destructive']).toBe('oklch(0.6 0.2 25)')
+    expect(tokens['--destructive']).toBe('oklch(0.55 0.2 25)')
     expect(tokens['--chart-1']).toBe('oklch(0.62 0.16 50)')
   })
 

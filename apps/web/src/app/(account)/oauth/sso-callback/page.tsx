@@ -14,6 +14,8 @@ import { SignInProgress } from '@/components/auth/SignInProgress'
 const SSOCallbackContent = function SSOCallbackContent() {
   const state = useSearchParams().get('state')
   const nextUrl = `/oauth/callback?state=${encodeURIComponent(state || '')}`
+  // Without these Clerk goes on with its own pages, from which no way leads back to the Mac app.
+  const query = new URLSearchParams({ redirect_url: nextUrl }).toString()
 
   return (
     <>
@@ -21,6 +23,15 @@ const SSOCallbackContent = function SSOCallbackContent() {
       <AuthenticateWithRedirectCallback
         signInForceRedirectUrl={nextUrl}
         signUpForceRedirectUrl={nextUrl}
+        signInUrl={`/login?${query}`}
+        signUpUrl={`/sign-up?${query}`}
+        firstFactorUrl={`/login/factor-one?${query}`}
+        secondFactorUrl={`/login/factor-two?${query}`}
+        resetPasswordUrl={`/login/reset-password?${query}`}
+        signInProtectCheckUrl={`/login/protect-check?${query}`}
+        continueSignUpUrl={`/sign-up/continue?${query}`}
+        verifyEmailAddressUrl={`/sign-up/verify-email-address?${query}`}
+        signUpProtectCheckUrl={`/sign-up/protect-check?${query}`}
       />
     </>
   )

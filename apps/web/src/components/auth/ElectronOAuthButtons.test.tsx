@@ -235,7 +235,28 @@ describe('ElectronOAuthButtons', () => {
 
     // Assert
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'The sign-in is still open in your browser. Close that tab, or finishing there signs you in.',
+      'The sign-in is still open in your browser. To stop it, close that browser tab.',
     )
+  })
+
+  // Value: protects=somebody who chose the wrong Google account finds help where it happens; fails_when=the waiting step has no help; no_claim=that the help fits into the window.
+  test('has help while the browser has the sign-in', async () => {
+    // Arrange
+    vi.useFakeTimers()
+    plantOAuthBridge({ success: true })
+    render(<ElectronOAuthButtons />)
+
+    // Act
+    fireEvent.click(
+      screen.getByRole('button', { name: /continue in your browser/i }),
+    )
+    await act(async () => vi.advanceTimersByTimeAsync(2_000))
+    vi.useRealTimers()
+    fireEvent.click(screen.getByText('Trouble signing in?'))
+
+    // Assert
+    expect(
+      screen.getByText('The browser took the wrong account.'),
+    ).toBeVisible()
   })
 })

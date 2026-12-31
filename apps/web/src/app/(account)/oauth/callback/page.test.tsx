@@ -96,7 +96,7 @@ test('shows a recoverable error when the browser cannot issue a fresh native tic
   // Assert
   expect(
     await screen.findByText(
-      'Could not prepare your return to CoreLive. Please try again.',
+      'You are signed in, but CoreLive did not open yet. Please try again.',
     ),
   ).toBeVisible()
   expect(
