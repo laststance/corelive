@@ -147,6 +147,23 @@ test('without a connection the person stays signed in and learns that it did not
   expect(signOut).not.toHaveBeenCalled()
 })
 
+// Value: protects=nobody is told a guess about a deletion; fails_when=a server that failed is taken for a lost connection, or for "nothing was deleted"; no_claim=what the server has deleted.
+test('a server that fails is not called a lost connection', async () => {
+  // Arrange
+  deleteOnServer.mockRejectedValue(new ORPCError('INTERNAL_SERVER_ERROR'))
+  const user = await openDialog()
+
+  // Act
+  await user.type(screen.getByRole('textbox'), 'delete{Enter}')
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'CoreLive had a problem, so your account may or may not be deleted. It is not your connection. Try again; a second time does no harm.',
+    ),
+  ).toBeVisible()
+})
+
 test('Cancel closes the dialog, and the word has to be typed again', async () => {
   // Arrange
   const user = await openDialog()

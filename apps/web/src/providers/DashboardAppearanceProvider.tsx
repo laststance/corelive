@@ -3,6 +3,7 @@
 import { useAuth } from '@clerk/nextjs'
 import type { DashboardTheme } from '@corelive/desktop-contract/dashboard-appearance'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
 import {
   createContext,
@@ -12,6 +13,7 @@ import {
   type ReactNode,
 } from 'react'
 import { toast } from 'sonner'
+import { match } from 'ts-pattern'
 
 import {
   THEME_OWNER_STORAGE_KEY,
@@ -34,7 +36,14 @@ export function useDashboardThemeWriter() {
 
 /** What happened to the last theme that a person chose here. */
 export type ThemeSaveStatus =
-  'idle' | 'pending' | 'paused' | 'success' | 'error'
+  | 'idle'
+  | 'pending'
+  | 'paused'
+  | 'success'
+  /** The theme from before is back. */
+  | 'error'
+  /** The account's theme never loaded, so the choice stays on screen until the page is left. */
+  | 'error-kept'
 
 const AccountThemeStatus = createContext<ThemeSaveStatus>('idle')
 
@@ -43,6 +52,16 @@ const AccountThemeStatus = createContext<ThemeSaveStatus>('idle')
  */
 export function useDashboardThemeStatus(): ThemeSaveStatus {
   return useContext(AccountThemeStatus)
+}
+
+const RetryAccountTheme = createContext<(() => void) | null>(null)
+
+/** Sends the theme that could not be saved once more. The Theme section of Settings offers it.
+ * @returns Null while nothing has failed.
+ * @example const retry = useDashboardThemeRetry()
+ */
+export function useDashboardThemeRetry(): (() => void) | null {
+  return useContext(RetryAccountTheme)
 }
 
 /** Imports a browser's previous preference when this account has no saved theme.
@@ -72,6 +91,7 @@ function BoundAppearance({
   userId: string
   children: ReactNode
 }) {
+  const pathname = usePathname()
   const { theme, setTheme } = useTheme()
   const queryClient = useQueryClient()
   const key = ['dashboardAppearance', userId] as const
@@ -102,17 +122,27 @@ function BoundAppearance({
     mutationFn: async (newTheme: DashboardTheme) =>
       appearance.set({ theme: newTheme, expectedAccountId: userId }),
     onSuccess: (result) => queryClient.setQueryData(key, result),
-    onError: () => {
+    onError: (_error, failedTheme) => {
+      // Settings says it beside the palettes. The account menu can change the theme on every page.
+      if (pathname === '/settings') return
       toast.error(
         saved.data
-          ? 'The theme could not be saved, so your old one is back. Choose it again.'
+          ? 'The theme could not be saved, so your old one is back.'
           : 'The theme could not be saved. It stays only until you leave this page.',
+        { action: { label: 'Try again', onClick: () => save(failedTheme) } },
       )
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: key, exact: true })
     },
   })
+  /** Shows a theme at once and sends it to the account. */
+  const save = (value: DashboardTheme): void => {
+    if (value !== theme) setTheme(value)
+    choice.mutate(value)
+  }
+  // The answer can get lost after the account has the theme; the next read tells.
+  const hasFailed = choice.isError && saved.data?.theme !== choice.variables
   const visibleTheme = choice.isPending ? choice.variables : saved.data?.theme
   const applyAccountTheme = useEffectEvent((value: DashboardTheme) => {
     if (value !== theme) setTheme(value)
@@ -131,17 +161,25 @@ function BoundAppearance({
 
   return (
     <AccountThemeWriter.Provider
-      value={(value) => {
-        const selected = normalizeThemePreference(value)
-        if (selected !== theme) setTheme(selected)
-        choice.mutate(selected)
-      }}
+      value={(value) => save(normalizeThemePreference(value))}
     >
       <AccountThemeStatus.Provider
         // A paused save waits for the connection, for as long as that takes.
-        value={choice.isPaused ? 'paused' : choice.status}
+        value={match({
+          isPaused: choice.isPaused,
+          hasFailed,
+          hasSaved: saved.data !== undefined,
+        })
+          .with({ isPaused: true }, () => 'paused' as const)
+          .with({ hasFailed: true, hasSaved: true }, () => 'error' as const)
+          .with({ hasFailed: true }, () => 'error-kept' as const)
+          .otherwise(() => (choice.isError ? 'success' : choice.status))}
       >
-        {children}
+        <RetryAccountTheme.Provider
+          value={hasFailed ? (): void => save(choice.variables) : null}
+        >
+          {children}
+        </RetryAccountTheme.Provider>
       </AccountThemeStatus.Provider>
     </AccountThemeWriter.Provider>
   )

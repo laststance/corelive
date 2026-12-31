@@ -27,6 +27,7 @@ vi.mock('@/providers/DashboardAppearanceProvider', () => ({
   ),
   useDashboardThemeWriter: () => undefined,
   useDashboardThemeStatus: () => 'idle',
+  useDashboardThemeRetry: () => null,
 }))
 vi.mock('@clerk/nextjs', () => ({
   useUser: () => ({ user: null }),

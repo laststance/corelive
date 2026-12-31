@@ -42,6 +42,8 @@ interface HeatmapGridProps {
   firstDay: string
   lastDay: string
   dataByDate: Map<string, HeatmapDay>
+  /** Day of the first finished line of the account. Nobody rested on the days before it. */
+  startDay?: string | null
   layout: { height: number; rectSize: number; space: number; width: number }
   /** The one day that Tab reaches; the arrow keys move it. */
   tabStopDay: string
@@ -103,6 +105,7 @@ export function HeatmapGrid({
   firstDay,
   lastDay,
   dataByDate,
+  startDay = null,
   layout,
   tabStopDay,
   onSelectDay,
@@ -125,6 +128,13 @@ export function HeatmapGrid({
   const described = days.find(({ day }) => day === describedDay)
   const describedCount = dataByDate.get(describedDay ?? '')?.count ?? 0
   const today = useLocalDayKey()
+  /** Names a day without a line.
+   * @example nameEmptyDay('2026-12-31') // => 'rest day'
+   */
+  const nameEmptyDay = (day: string): string =>
+    startDay !== null && day < startDay
+      ? 'before your first line'
+      : getDayState(0, day === today).name
 
   return (
     <div className="relative" style={{ width, height }}>
@@ -168,13 +178,24 @@ export function HeatmapGrid({
                 width={rectSize}
                 height={rectSize}
                 rx={2}
+                // A day with one line differs little from a rest day by its color. The edge tells them apart.
+                // Today has the strongest one, so that nobody has to count from the end.
+                stroke={
+                  day === today
+                    ? 'var(--foreground)'
+                    : count > 0
+                      ? 'var(--control-border)'
+                      : undefined
+                }
+                strokeWidth={day === today ? 1.5 : 1}
                 data-day={day}
                 data-date={`${year}/${month}/${date}`}
                 fill={HEATMAP_LEVEL_TOKENS[level]}
+                fillOpacity={startDay !== null && day < startDay ? 0.35 : 1}
                 role="button"
                 tabIndex={day === tabStopDay ? 0 : -1}
-                aria-label={`${formatCalendarDay(day)}, ${count ? describeDayCount(count) : getDayState(0, day === today).name}`}
-                className="cursor-pointer outline-none focus-visible:stroke-foreground focus-visible:[stroke-width:2px]"
+                aria-label={`${formatCalendarDay(day)}, ${count ? describeDayCount(count) : nameEmptyDay(day)}`}
+                className="cursor-pointer outline-none focus-visible:stroke-foreground focus-visible:[stroke-width:3.5px]"
                 onClick={() => onSelectDay(day)}
                 onPointerEnter={({ pointerType }) => {
                   // A finger opens the day; a tooltip under it would take the tap.
@@ -226,7 +247,7 @@ export function HeatmapGrid({
             <p>
               {describedCount
                 ? `${describeDayCount(describedCount)}, ${getDayState(describedCount).name}`
-                : getDayState(0, described.day === today).name}
+                : nameEmptyDay(described.day)}
             </p>
           </TooltipContent>
         </Tooltip>

@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch'
 import { useIsCoarsePointer } from '@/hooks/useIsCoarsePointer'
 import { setSingleKeysOn, useSingleKeysOn } from '@/lib/singleKeys'
 
+import { SettingsRow } from './SettingsRow'
 import { SettingsSection } from './SettingsSection'
 
 /**
@@ -31,26 +32,33 @@ export function KeyboardSettings() {
       title="Keyboard"
       description="The keys of this website, in this browser."
     >
-      <div className="space-y-5">
-        <div className="flex items-start justify-between gap-6">
-          <div className="space-y-1">
-            <Label htmlFor={switchId} className="settings-label">
-              Single-letter keys
-            </Label>
-            <p id={hintId} className="type-small text-muted-foreground">
-              <Kbd>/</Kbd> searches, <Kbd>?</Kbd> opens Help, <Kbd>J</Kbd> and{' '}
-              <Kbd>K</Kbd> change the day. Turn them off if you dictate to your
-              computer.
-            </p>
-          </div>
-          <Switch
-            id={switchId}
-            aria-describedby={hintId}
-            checked={areSingleKeysOn}
-            onCheckedChange={setSingleKeysOn}
-            className="relative after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
-          />
-        </div>
+      <SettingsRow
+        title={
+          <Label htmlFor={switchId} className="settings-label">
+            Single keys
+          </Label>
+        }
+        description={
+          <p id={hintId}>
+            <Kbd>?</Kbd> opens Help on every page. On the Dashboard,{' '}
+            <Kbd>/</Kbd> searches, and <Kbd>J</Kbd> and <Kbd>K</Kbd> change the
+            day. Turn them off if you dictate to your computer.
+          </p>
+        }
+      >
+        <Switch
+          id={switchId}
+          aria-describedby={hintId}
+          checked={areSingleKeysOn}
+          onCheckedChange={setSingleKeysOn}
+          className="relative after:absolute after:left-1/2 after:top-1/2 after:size-11 after:-translate-x-1/2 after:-translate-y-1/2"
+        />
+      </SettingsRow>
+      <SettingsRow
+        className="pb-0"
+        title={<h3 className="settings-label">All keys</h3>}
+        description="The list opens in Help."
+      >
         <Button
           type="button"
           variant="outline"
@@ -58,7 +66,7 @@ export function KeyboardSettings() {
         >
           Show all keys
         </Button>
-      </div>
+      </SettingsRow>
     </SettingsSection>
   )
 }

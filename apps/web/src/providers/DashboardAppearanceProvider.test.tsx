@@ -15,7 +15,11 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import { useNextThemesPersistence } from '@/hooks/useThemeAxis'
 
-import { DashboardAppearanceProvider } from './DashboardAppearanceProvider'
+import {
+  DashboardAppearanceProvider,
+  useDashboardThemeRetry,
+  useDashboardThemeStatus,
+} from './DashboardAppearanceProvider'
 import { ThemeProvider } from './ThemeProvider'
 
 const account = vi.hoisted(() => ({
@@ -40,11 +44,15 @@ vi.mock('@/lib/orpc/create-client', () => ({
 
 function AppearanceControls() {
   const { value, setValue } = useNextThemesPersistence()
+  const status = useDashboardThemeStatus()
+  const retry = useDashboardThemeRetry()
   return (
     <>
       <output data-testid="theme">{value}</output>
       <button onClick={() => setValue('harbor-dark')}>Use Harbor dark</button>
       <button onClick={() => setValue('light')}>Use light</button>
+      <p>Status: {status}</p>
+      {retry ? <button onClick={retry}>Try again</button> : null}
     </>
   )
 }
@@ -237,4 +245,61 @@ test('refetching a dashboard displays a new agent-selected theme and switching a
     { theme: 'system', initializeOnly: true, expectedAccountId: 'account-b' },
     expect.anything(),
   )
+})
+
+// Value: protects=the second try sends what has failed; fails_when=an undo that could not be saved is retried as the theme before it; no_claim=the words of Settings (AppearanceSettings.retry.test.tsx).
+test('trying again after a failed undo sends the theme of the undo', async () => {
+  // Arrange
+  let remote: DashboardTheme = 'light'
+  account.get.mockImplementation(async () => ({ theme: remote }))
+  account.set.mockImplementationOnce(async () => {
+    remote = 'harbor-dark'
+    return { theme: remote }
+  })
+  openDashboard()
+  await waitFor(() =>
+    expect(screen.getByTestId('theme')).toHaveTextContent('light'),
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Use Harbor dark' }))
+  await screen.findByText('Status: success')
+  account.set.mockRejectedValueOnce(new Error('offline'))
+  fireEvent.click(screen.getByRole('button', { name: 'Use light' }))
+  await screen.findByText('Status: error')
+  account.set.mockImplementationOnce(async ({ theme }) => {
+    remote = theme
+    return { theme }
+  })
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  // Assert
+  await screen.findByText('Status: success')
+  expect(account.set).toHaveBeenLastCalledWith({
+    expectedAccountId: 'account-a',
+    theme: 'light',
+  })
+  expect(screen.getByTestId('theme')).toHaveTextContent('light')
+})
+
+test('a theme that was saved although its answer got lost is not called unsaved', async () => {
+  // Arrange
+  let remote: DashboardTheme = 'light'
+  account.get.mockImplementation(async () => ({ theme: remote }))
+  account.set.mockImplementationOnce(async () => {
+    remote = 'harbor-dark'
+    throw new Error('The answer got lost')
+  })
+  openDashboard()
+  await waitFor(() =>
+    expect(screen.getByTestId('theme')).toHaveTextContent('light'),
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Use Harbor dark' }))
+
+  // Assert
+  expect(await screen.findByText('Status: success')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  expect(screen.getByTestId('theme')).toHaveTextContent('harbor-dark')
 })
