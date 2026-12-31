@@ -2,6 +2,7 @@ import {
   DashboardAppearanceSchema,
   GetDashboardAppearanceSchema,
   SetDashboardAppearanceSchema,
+  toKnownTheme,
 } from '@corelive/desktop-contract/dashboard-appearance'
 import { eq, sql } from 'drizzle-orm'
 
@@ -27,7 +28,10 @@ export const getDashboardAppearance = authMiddleware
       .from(dashboardAppearanceTable)
       .where(eq(dashboardAppearanceTable.userId, context.user.id))
       .limit(1)
-    return preference ?? { theme: null }
+    if (!preference) return { theme: null }
+    return input?.knowsPalettesThatFollow
+      ? preference
+      : { theme: toKnownTheme(preference.theme) }
   })
 
 /** Stores an explicit selection or atomically preserves the winning selection during browser migration.
@@ -51,5 +55,8 @@ export const setDashboardAppearance = authMiddleware
         },
       })
       .returning(theme)
-    return requireRow(saved, 'dashboardAppearance.set')
+    const row = requireRow(saved, 'dashboardAppearance.set')
+    return input.knowsPalettesThatFollow
+      ? row
+      : { theme: toKnownTheme(row.theme) }
   })

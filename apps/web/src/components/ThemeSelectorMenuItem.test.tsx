@@ -61,10 +61,10 @@ describe('ThemeSelectorMenuItem', () => {
     expect(
       screen.getByRole('menuitemradio', { name: 'Default' }),
     ).toHaveAttribute('aria-checked', 'false')
-    // Non-Default palettes have no System mode.
+    // Every palette can follow the device.
     expect(
-      screen.queryByRole('menuitemradio', { name: 'System' }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('menuitemradio', { name: 'System' }),
+    ).toHaveAttribute('aria-checked', 'false')
   })
 
   test('checks System and Default while following the device setting', async () => {

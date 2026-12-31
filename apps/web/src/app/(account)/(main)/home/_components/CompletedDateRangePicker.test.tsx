@@ -81,3 +81,31 @@ test('returning to period choices discards the draft custom completion range', a
   // Assert
   expect(onDateRangeChange).toHaveBeenCalledExactlyOnceWith(null)
 })
+
+test('an old month is two choices away, and the calendar begins with the first line', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(
+    <CompletedDateRangePicker
+      visible
+      dateRange={{ from: undefined }}
+      fallbackMonth={new Date('2026-09-01T12:00:00')}
+      today={new Date('2026-09-07T12:00:00')}
+      startMonth={new Date('2024-02-10T12:00:00')}
+      onDateRangeChange={vi.fn()}
+      onCancel={vi.fn()}
+      onApply={vi.fn()}
+    />,
+  )
+  const [month, year] = screen.getAllByRole('combobox')
+
+  // Act
+  await user.selectOptions(year!, '2024')
+  await user.selectOptions(month!, 'Mar')
+
+  // Assert
+  expect(screen.getByRole('grid', { name: 'March 2024' })).toBeVisible()
+  expect(
+    [...(year as HTMLSelectElement).options].map(({ value }) => value),
+  ).toEqual(['2024', '2025', '2026'])
+})

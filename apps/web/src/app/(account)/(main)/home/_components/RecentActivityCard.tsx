@@ -82,6 +82,7 @@ export function RecentActivityCard({
             <time dateTime={start}>{formatCalendarDay(start)}</time>
             {' – '}
             <time dateTime={end}>{formatCalendarDay(end)}</time>
+            {total > 0 ? '. Choose a bar to read its day.' : null}
           </p>
         }
         actions={

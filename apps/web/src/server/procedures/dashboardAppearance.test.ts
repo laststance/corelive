@@ -146,6 +146,42 @@ describeIfDb('account-owned dashboard appearance', () => {
       theme: 'graphite-dark',
     })
   })
+
+  // Value: protects=released Mac apps and open tabs, which do not know a palette that follows the device; fails_when=they get a value that they cannot read, or their answer changes what is stored; no_claim=what they draw.
+  test('a palette that follows the device is "system" for a caller that does not know it', async () => {
+    // Arrange
+    const owner = await account()
+    await call(
+      setDashboardAppearance,
+      { theme: 'harbor-system', knowsPalettesThatFollow: true },
+      owner,
+    )
+
+    // Act
+    const forOldCaller = await call(getDashboardAppearance, undefined, owner)
+    const forWebsite = await call(
+      getDashboardAppearance,
+      { knowsPalettesThatFollow: true },
+      owner,
+    )
+    const afterOldTab = await call(
+      setDashboardAppearance,
+      { theme: 'light', initializeOnly: true },
+      owner,
+    )
+
+    // Assert
+    expect(forOldCaller).toEqual({ theme: 'system' })
+    expect(forWebsite).toEqual({ theme: 'harbor-system' })
+    expect(afterOldTab).toEqual({ theme: 'system' })
+    expect(
+      await call(
+        getDashboardAppearance,
+        { knowsPalettesThatFollow: true },
+        owner,
+      ),
+    ).toEqual({ theme: 'harbor-system' })
+  })
 })
 
 test('a signed-out call cannot read or store a dashboard palette', async () => {

@@ -19,6 +19,8 @@ import { ToggleGroup, ToggleGroupItem } from './toggle-group'
 export interface ThemeSelectorProps {
   /** Host theme store: next-themes on the web, the preload preferences on the desktop. */
   persistence: ThemePersistence
+  /** One sentence below "Mode", for a host where it is not clear what System follows. */
+  modeHint?: string
   /** One sentence below "Palette", for a host whose previews need an explanation. */
   paletteHint?: string
   /** The device as its owner calls it, for the sentence about its light or dark setting. */
@@ -51,6 +53,7 @@ export const MODE_META: Record<
  */
 export const ThemeSelector = function ThemeSelector({
   persistence,
+  modeHint,
   paletteHint,
   device = 'your device',
 }: ThemeSelectorProps) {
@@ -76,6 +79,10 @@ export const ThemeSelector = function ThemeSelector({
     selectMode(value)
   }
   const chooseFamily = (value: string): void => {
+    if (persistence.hasSystemForAll) {
+      selectFamily(value)
+      return
+    }
     if (value === 'default' && wasSystem.current) {
       wasSystem.current = false
       setMode('system')
@@ -86,7 +93,7 @@ export const ThemeSelector = function ThemeSelector({
   }
 
   // System only exists for Default, so every other palette gets the helper line.
-  const showSystemHint = family !== 'default'
+  const showSystemHint = !availableModes.includes('system')
   // Per-instance id so aria-describedby never points at another picker's hint.
   const systemHintId = useId()
   /** True while an arrow key moves the focus through the modes. */
@@ -95,7 +102,7 @@ export const ThemeSelector = function ThemeSelector({
   return (
     // The "Theme" CardTitle collapsed into the APPEARANCE section `<h2>`
     // (design-review flatten); this renders bare under that header.
-    <div className="@container space-y-6">
+    <div className="@container space-y-8">
       {/* Reserve approximate space until next-themes hydrates, so the selected
            state never flashes from the default to the stored theme. The height
            is a close estimate, not an exact match for the loaded picker. */}
@@ -108,7 +115,12 @@ export const ThemeSelector = function ThemeSelector({
         <>
           {/* Mode axis — Light / Dark, plus System for the Default family only. */}
           <div className="space-y-3">
-            <Label className="settings-label">Mode</Label>
+            <div className="space-y-1">
+              <Label className="settings-label">Mode</Label>
+              {modeHint ? (
+                <p className="type-small text-muted-foreground">{modeHint}</p>
+              ) : null}
+            </div>
             <ToggleGroup
               type="single"
               value={mode}
@@ -145,19 +157,6 @@ export const ThemeSelector = function ThemeSelector({
                 )
               })}
             </ToggleGroup>
-            {/* Non-Default palettes have no System mode; name both steps, since picking Default alone
-                keeps the current Light/Dark choice. Its room is always there, so no palette moves. */}
-            <div className="min-h-10 sm:min-h-5">
-              {showSystemHint && (
-                <p
-                  id={systemHintId}
-                  className="type-small text-muted-foreground"
-                >
-                  To follow {device}&apos;s light or dark setting, choose the
-                  Default palette, then select System.
-                </p>
-              )}
-            </div>
           </div>
 
           {/* Family axis — each card previews the family at the current mode. */}
@@ -219,6 +218,22 @@ export const ThemeSelector = function ThemeSelector({
                 )
               })}
             </RadioGroup>
+            {/* Non-Default palettes have no System mode; name both steps, since picking Default alone
+                keeps the current Light/Dark choice. Below the palettes it moves none of them. */}
+            {/* Its room is always there, so nothing below moves when it comes. */}
+            {!persistence.hasSystemForAll && (
+              <div className="min-h-10 sm:min-h-5">
+                {showSystemHint && (
+                  <p
+                    id={systemHintId}
+                    className="type-small text-muted-foreground"
+                  >
+                    To follow {device}&apos;s light or dark setting, choose the
+                    Default palette, then select System.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

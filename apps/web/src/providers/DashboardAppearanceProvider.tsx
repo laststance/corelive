@@ -2,6 +2,10 @@
 
 import { useAuth } from '@clerk/nextjs'
 import type { DashboardTheme } from '@corelive/desktop-contract/dashboard-appearance'
+import {
+  readThemeChoice,
+  toStoredTheme,
+} from '@corelive/live-editor/themes/choice'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePathname } from 'next/navigation'
 import { useTheme } from 'next-themes'
@@ -20,7 +24,6 @@ import {
   THEME_STORAGE_KEY,
 } from '@/lib/constants/theme'
 import { createClient } from '@/lib/orpc/create-client'
-import { normalizeThemePreference } from '@/lib/themes/registry'
 
 const appearance = createClient().dashboardAppearance
 const AccountThemeWriter = createContext<((value: string) => void) | undefined>(
@@ -73,8 +76,8 @@ function legacyBrowserTheme(userId: string): DashboardTheme {
     const prior = window.localStorage.getItem(THEME_OWNER_STORAGE_KEY)
     return prior && prior !== userId
       ? 'system'
-      : normalizeThemePreference(
-          window.localStorage.getItem(THEME_STORAGE_KEY) ?? 'system',
+      : toStoredTheme(
+          readThemeChoice(window.localStorage.getItem(THEME_STORAGE_KEY)),
         )
   } catch {
     return 'system'
@@ -99,7 +102,7 @@ function BoundAppearance({
     queryKey: key,
     queryFn: async ({ signal }) => {
       const previous = await appearance.get(
-        { expectedAccountId: userId },
+        { expectedAccountId: userId, knowsPalettesThatFollow: true },
         { signal },
       )
       if (previous.theme !== null) return previous
@@ -109,6 +112,7 @@ function BoundAppearance({
           theme: legacyBrowserTheme(userId),
           initializeOnly: true,
           expectedAccountId: userId,
+          knowsPalettesThatFollow: true,
         },
         { signal },
       )
@@ -120,7 +124,11 @@ function BoundAppearance({
   const choice = useMutation({
     scope: { id: 'dashboardAppearance-' + userId },
     mutationFn: async (newTheme: DashboardTheme) =>
-      appearance.set({ theme: newTheme, expectedAccountId: userId }),
+      appearance.set({
+        theme: newTheme,
+        expectedAccountId: userId,
+        knowsPalettesThatFollow: true,
+      }),
     onSuccess: (result) => queryClient.setQueryData(key, result),
     onError: (_error, failedTheme) => {
       // Settings says it beside the palettes. The account menu can change the theme on every page.
@@ -161,7 +169,7 @@ function BoundAppearance({
 
   return (
     <AccountThemeWriter.Provider
-      value={(value) => save(normalizeThemePreference(value))}
+      value={(value) => save(toStoredTheme(readThemeChoice(value)))}
     >
       <AccountThemeStatus.Provider
         // A paused save waits for the connection, for as long as that takes.

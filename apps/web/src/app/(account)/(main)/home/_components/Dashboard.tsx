@@ -254,6 +254,7 @@ export const Dashboard = function Dashboard() {
       <CompletedTodos
         categories={categoryData?.categories}
         hasActivityData={activity.hasData}
+        firstDay={activity.firstDay}
         isRetriedAbove={isUnreachable}
         countByDay={
           activity.isCurrentDay

@@ -1,5 +1,5 @@
 import { PenLine } from 'lucide-react'
-import { useId, useRef, useState, useSyncExternalStore } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { Button } from '@/components/ui/button'
@@ -9,27 +9,9 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useIsMac } from '@/hooks/useIsMac'
 import { isMac } from '@/lib/isMac'
-
-/** Brings LiveEditor to the front with the caret in the note, and starts CoreLive first when it is closed.
- * It writes nothing. The app has it in `DeepLinkManager.handleCreateAction`. */
-const OPEN_LIVE_EDITOR_URL = 'corelive://create'
-
-/** The device never changes while the page is open. */
-const subscribeToNothing = () => () => undefined
-
-/** Opens LiveEditor through a link that nobody sees. A visible link would also offer to open the address of the app
- * in a new tab, where a PC has no answer to it.
- * @example openLiveEditor()
- */
-function openLiveEditor(): void {
-  const link = document.createElement('a')
-  link.href = OPEN_LIVE_EDITOR_URL
-  link.hidden = true
-  document.body.append(link)
-  link.click()
-  link.remove()
-}
+import { openLiveEditor } from '@/lib/openLiveEditor'
 
 /**
  * The main button of the Dashboard: it opens LiveEditor on this Mac, because lines are written there.
@@ -43,7 +25,7 @@ export function WriteLineButton() {
   const [isOpen, setIsOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const textId = useId()
-  const isOnMac = useSyncExternalStore(subscribeToNothing, isMac, () => true)
+  const isOnMac = useIsMac()
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>

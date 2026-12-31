@@ -6,7 +6,7 @@ import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { cn } from '@/lib/utils'
 
-import { PageHelp } from './PageHelp'
+import { PageHelp, type HelpSubject } from './PageHelp'
 import { PAGE_WIDTH_CLASS } from './pageWidth'
 
 interface PageHeaderProps {
@@ -20,7 +20,7 @@ interface PageHeaderProps {
   /** Questions about this page, which Help answers first. */
   help?: ReactNode
   /** What the page shows, so Help explains its colors and keys and not the ones of the heatmap. */
-  helpAbout?: 'days' | 'skills'
+  helpAbout?: HelpSubject
 }
 
 /**
