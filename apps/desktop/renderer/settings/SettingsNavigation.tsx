@@ -273,7 +273,7 @@ export function SettingsNavigation({
                     ? 0
                     : -1
                 }
-                className="justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
+                className="pointer-coarse:h-11 h-8 justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
                 style={NO_DRAG_REGION_STYLE}
                 onClick={() => select(name)}
               >
