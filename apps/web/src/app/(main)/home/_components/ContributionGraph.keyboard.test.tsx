@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -164,4 +165,28 @@ test('the buttons beside Activity go to the year before and back', async () => {
   // Assert: nothing is before the first line, so only the way back does something.
   expect(onChange).toHaveBeenCalledTimes(2)
   expect(onChange).toHaveBeenLastCalledWith(0)
+})
+
+// Value: protects=the keyboard after a retry that worked; fails_when=its button goes away and the next Tab starts at the top of the page; no_claim=the request itself.
+test('after a retry that worked the focus is on the heading of Activity', async () => {
+  // Arrange: the button is gone before the answer is looked at, like on the page.
+  const failed = { ...ACTIVITY, hasData: false, isError: true, total: 0 }
+  const { rerender } = render(<ContributionGraph activity={failed} />)
+  const refetch = vi.fn(async () => {
+    rerender(<ContributionGraph activity={ACTIVITY} />)
+    return { isSuccess: true }
+  })
+  rerender(
+    <ContributionGraph
+      activity={{ ...failed, refetch } as unknown as typeof ACTIVITY}
+    />,
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Retry activity' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Activity' })).toHaveFocus(),
+  )
 })

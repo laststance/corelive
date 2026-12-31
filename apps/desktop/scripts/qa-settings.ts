@@ -13,6 +13,7 @@ import {
 } from './qa-fixture-cli'
 import { listenOnLoopback, serveBuiltFile } from './qa-fixture-server'
 import {
+  IN_APPLICATIONS,
   SETTINGS_FIXTURE_STATES,
   SETTINGS_STATE_NAMES,
 } from './qa-fixture-states'
@@ -88,6 +89,7 @@ function bridgeSource(): string {
 const STATES = ${JSON.stringify(SETTINGS_FIXTURE_STATES)};
 const SETTINGS = ${JSON.stringify(settings)};
 const WORKSPACE = ${JSON.stringify(workspace)};
+const IN_APPLICATIONS = ${JSON.stringify(IN_APPLICATIONS)};
 const requested = new URLSearchParams(location.search).get('state');
 const name = requested ?? STATES[0].name;
 const spec = STATES.find((state) => state.name === name);
@@ -142,6 +144,7 @@ if (!spec) {
     syncDetails: async () => ({ rows: spec.rows ?? [], history: [], migrationSummary: null, preservedBackups: [], dashboardOnlyCount: 0, recoveryCopyCount: 0 }),
     config: { get: async (_path, fallback) => fallback, set: async () => true, open: async () => true },
     app: { getVersion: async () => '0.0.0' },
+    place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
       checkForUpdates: async () => true,
       quitAndInstall: async () => true,
@@ -199,7 +202,7 @@ if (!spec) {
     return null;
   };
   window.addEventListener('load', async () => {
-    if (name !== 'application') {
+    if (name !== 'application' && (spec.agents || !spec.place)) {
       const menu = await waitForControl(() => document.querySelector('select[aria-label="Current settings section"]'));
       if (!menu) return;
       menu.value = spec.agents ? 'AI agents' : 'Account';

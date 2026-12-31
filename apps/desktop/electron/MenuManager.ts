@@ -54,6 +54,8 @@ export class MenuManager {
       'open' | 'save' | 'saveAs'
     > | null = () => null,
     private readonly openYear: () => void = () => undefined,
+    /** Asks for the move to the Applications folder; false when CoreLive is there already. */
+    private readonly offerMove: () => boolean = () => false,
   ) {
     this.windowManager = null
     this._configManager = null
@@ -409,6 +411,8 @@ export class MenuManager {
    * @example await menuManager.checkForUpdates()
    */
   async checkForUpdates(): Promise<void> {
+    // From the DMG or from Downloads, CoreLive could not install what it finds.
+    if (this.offerMove()) return
     try {
       const updater = this.getUpdater()
       // Development and incomplete startup have no installed-app updater.

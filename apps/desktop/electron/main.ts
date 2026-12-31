@@ -39,6 +39,10 @@ import {
 import type { WebContents, Event as ElectronEvent } from 'electron'
 
 import { registerAgentHandlers } from './agents/registerAgentHandlers'
+import {
+  createApplicationsFolder,
+  describeThisCopy,
+} from './applicationsFolder'
 import { applyAndSave } from './applyAndSave'
 import type { AutoUpdater as AutoUpdaterType } from './AutoUpdater'
 import { createChromeExtension } from './chromeExtension'
@@ -171,6 +175,15 @@ let configManager: ConfigManager
 let windowStateManager: WindowStateManager
 let windowManager: WindowManager
 let offlineEditor: ReturnType<typeof createOfflineEditor> | null = null
+/** Set before any window opens; null only while the app starts. */
+let applicationsFolder: ReturnType<typeof createApplicationsFolder> | null =
+  null
+/** The one rule for what needs the Applications folder: settings, agents, and the extension for Chrome. */
+const needsMove = (): boolean => applicationsFolder?.place().needsMove === true
+/** The running `CoreLive.app`. */
+const bundle = join(process.resourcesPath, '../..')
+/** Started with its own data folder, as test builds are. */
+const hasOwnDataFolder = app.commandLine.hasSwitch('user-data-dir')
 let mcpOwner: Promise<(() => void) | undefined> | undefined
 let quitAllowed = false
 let quitPending = false
@@ -681,6 +694,7 @@ async function openMcpOwner(
       return autoUpdater
     },
     prepareQuit: prepareForQuit,
+    needsMove,
   }
   return startMcpOwner(
     profileDirectory,
@@ -769,6 +783,16 @@ async function createWindow(background = false): Promise<void> {
       mainDirectory,
       { signOutDevice, isOnline: () => net.isOnline() },
     )
+    const { controller, ipc } = offlineEditor
+    applicationsFolder = createApplicationsFolder({
+      bundle,
+      hasOwnDataFolder,
+      config: configManager,
+      windows: windowManager,
+      saveWriting: async () =>
+        ipc.flushForFile(controller.getSnapshot().generation),
+      prepareQuit: prepareForQuit,
+    })
     setupIPCHandlers()
     // Local readiness is read from disk; optional authentication/sync never blocks startup.
     await offlineEditor.controller.initialize()
@@ -799,6 +823,7 @@ async function createWindow(background = false): Promise<void> {
         () => autoUpdater,
         () => offlineEditor?.noteFiles ?? null,
         () => offlineEditor?.ipc.openYear(),
+        () => applicationsFolder?.offerMove() ?? false,
       )
 
       // The menu bar is companion chrome after main-window retirement (T18):
@@ -814,8 +839,8 @@ async function createWindow(background = false): Promise<void> {
       // The startup preference has been applied. Menu bar changes can now run.
       finishTrayStartup()
 
-      // Only packaged apps have an update target; development and unit-test processes must not create updater timers.
-      if (app.isPackaged) {
+      // Only an app in the Applications folder can replace itself; from the DMG it would find an update for nothing.
+      if (app.isPackaged && app.isInApplicationsFolder()) {
         // Keep updater startup isolated so a failure cannot block the app.
         try {
           const AutoUpdaterCls =
@@ -832,7 +857,7 @@ async function createWindow(background = false): Promise<void> {
           log.error('❌ Failed to initialize AutoUpdater:', autoUpdaterError)
         }
       } else {
-        log.info('AutoUpdater initialization skipped outside packaged builds')
+        log.info('AutoUpdater skipped outside the Applications folder')
       }
       finishUpdaterStartup()
 
@@ -1361,6 +1386,8 @@ function setupIPCHandlers(): void {
 
   // Start at Login IPC handler
   registerNativeSetting('settings:setStartAtLogin', (startAtLogin) => {
+    // macOS would keep a path that goes away with the DMG. Turning it off always works.
+    if (startAtLogin && needsMove()) return false
     try {
       app.setLoginItemSettings({
         openAtLogin: startAtLogin,
@@ -1413,7 +1440,8 @@ function setupIPCHandlers(): void {
     resources: process.resourcesPath,
     home: app.getPath('home'),
     isPackaged: app.isPackaged,
-    hasOwnDataFolder: app.commandLine.hasSwitch('user-data-dir'),
+    isInApplications: !needsMove(),
+    hasOwnDataFolder,
     reveal: (folder) => shell.showItemInFolder(folder),
   })
   void chromeExtension.repair()
@@ -1436,7 +1464,10 @@ function setupIPCHandlers(): void {
     return isShown
   })
 
-  registerAgentHandlers(() => windowManager?.getSettingsWindow() ?? null)
+  registerAgentHandlers(
+    () => windowManager?.getSettingsWindow() ?? null,
+    () => !needsMove(),
+  )
 
   // OAuth IPC handlers for browser-based OAuth flows
   // OAuth IPC handlers (Zod-validated)
@@ -1493,6 +1524,7 @@ function setupIPCHandlers(): void {
 
   // Auto-updater IPC handlers (Zod-validated)
   typedHandle('updater-check-for-updates', async () => {
+    if (applicationsFolder?.offerMove()) return true
     if (autoUpdater) {
       await autoUpdater.manualCheckForUpdates()
       return true
@@ -1546,12 +1578,15 @@ function setupIPCHandlers(): void {
  * - Confusing UX with duplicate windows
  * - Resource waste
  */
-const gotTheLock = app.requestSingleInstanceLock()
+const gotTheLock = app.requestSingleInstanceLock(describeThisCopy(bundle))
 
 if (!gotTheLock) {
   // Another instance is running, quit this one
   app.quit()
 } else {
+  app.on('second-instance', (_event, commandLine, _directory, data) => {
+    void applicationsFolder?.opened(commandLine, data)
+  })
   /**
    * App ready event - fired when Electron has finished initialization.
    * This is where we:

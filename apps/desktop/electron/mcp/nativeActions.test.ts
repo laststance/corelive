@@ -428,6 +428,7 @@ test('an updater still starting after fifteen seconds refuses to download even i
       await startup
       return { startAvailableDownload }
     },
+    needsMove: () => false,
   } as unknown as NativeActionContext
 
   // Act
@@ -706,3 +707,35 @@ test('closing the LiveEditor window with an open dialog names the dialog too', a
   await expect(close).rejects.toMatchObject({ code: 'operation-refused' })
   expect(closeLiveEditor).not.toHaveBeenCalled()
 })
+
+// Value: protects=an agent whose CoreLive runs from the DMG; fails_when=it is told to wait or to try again, which never helps; no_claim=that main refuses, which its handlers decide.
+test.each([
+  [
+    'an update check',
+    { name: 'check_for_updates', args: {} },
+    'updater-unavailable',
+    'CoreLive updates itself only in the Applications folder. Ask the user to press Move to Applications in its Settings.',
+  ],
+  [
+    'Start at Login',
+    { name: 'set_start_at_login', args: { enabled: true } },
+    'operation-refused',
+    'CoreLive starts at login only from the Applications folder. Ask the user to press Move to Applications in its Settings.',
+  ],
+] as const)(
+  'an agent that asks for %s outside Applications learns about the move',
+  async (_label, call, code, nextAction) => {
+    // Arrange
+    registerNativeSetting('settings:setStartAtLogin', () => false)
+    const context = {
+      updater: () => null,
+      needsMove: () => true,
+    } as unknown as NativeActionContext
+
+    // Act
+    const answer = runNativeAction(context, {} as EditorRuntime, call)
+
+    // Assert
+    await expect(answer).rejects.toMatchObject({ code, nextAction })
+  },
+)

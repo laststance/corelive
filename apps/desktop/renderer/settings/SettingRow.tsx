@@ -1,7 +1,7 @@
 import { Button } from '@corelive/live-editor/ui/button'
 import { Label } from '@corelive/live-editor/ui/label'
 import { Slider } from '@corelive/live-editor/ui/slider'
-import { useId, type ReactNode } from 'react'
+import { useId, useRef, type ReactNode } from 'react'
 
 /**
  * One setting: its name and one sentence at the left, its control at the right.
@@ -114,6 +114,7 @@ export function SliderRow({
   step: number
   disabled?: boolean
 }) {
+  const row = useRef<HTMLDivElement>(null)
   /** The slider has one thumb, so only the first value counts. */
   const first =
     (handle: ((value: number) => void) | undefined) =>
@@ -121,7 +122,7 @@ export function SliderRow({
       if (next !== undefined) handle?.(next)
     }
   return (
-    <div className="space-y-1">
+    <div ref={row} className="space-y-1">
       <div className="flex items-center justify-between gap-4">
         <Label htmlFor={id} className="settings-label">
           {label}
@@ -136,6 +137,10 @@ export function SliderRow({
               onClick={() => {
                 onChange(standard)
                 onCommit?.(standard)
+                // The button goes away with its press.
+                row.current
+                  ?.querySelector<HTMLElement>('[role="slider"]')
+                  ?.focus()
               }}
             >
               Reset

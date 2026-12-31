@@ -190,12 +190,14 @@ export const Dashboard = function Dashboard() {
             onChange: setYearsBack,
           }}
           headerAction={
-            // Beside an earlier year, it would open another one than the one on screen.
-            showsYearReviewButton && yearsBack === 0 ? (
+            showsYearReviewButton ? (
               <Button
                 ref={yearReviewButtonRef}
                 type="button"
                 variant="outline"
+                // Beside an earlier year, it would open another one than the one on screen. It keeps its
+                // room, so that the arrows stay below the pointer.
+                className={cn(yearsBack > 0 && 'invisible')}
                 onClick={() => setIsYearReviewOpen(true)}
               >
                 Year in review

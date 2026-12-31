@@ -216,6 +216,11 @@ function mountEditor(
   } satisfies OfflineEditorAPI
   const api: LiveEditorAPI = {
     workspace: host,
+    place: {
+      read: async () => ({ needsMove: false, isMoving: false, message: null }),
+      move: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
@@ -387,7 +392,7 @@ test('a line that is undone or gets another time leaves its day at once', async 
   ).toBeVisible()
 })
 
-test('the arrow keys open the days before and after, Enter goes to the lines and Escape to the button', async () => {
+test('the arrow keys open the days before and after, Enter goes to the lines and Escape to the note', async () => {
   // Arrange
   mountEditor({
     '2026-12-24': [finished(1, 'Wrapped the presents', '2026-12-24T03:00:00Z')],
@@ -412,7 +417,7 @@ test('the arrow keys open the days before and after, Enter goes to the lines and
   ).toHaveFocus()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Your year' })).toHaveFocus()
+  expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
 })
 
 // Value: protects=a held arrow key does not fill the queue of the storage worker, where a kept line would wait;

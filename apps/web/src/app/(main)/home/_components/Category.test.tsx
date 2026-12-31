@@ -105,6 +105,11 @@ test('a category shows every completion its journal link opens, subcategories in
   expect(screen.getByText('3', { exact: false })).toHaveTextContent(
     '3 finished lines',
   )
+  // The tooltip says the same number as the badge.
+  expect(screen.getByRole('link', { name: 'Work' })).toHaveAttribute(
+    'title',
+    'Work: 4 finished lines in all',
+  )
 })
 
 test('choosing a category on Home brings the journal into view and focuses it', () => {

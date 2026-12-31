@@ -386,8 +386,8 @@ export function AccountSection({
     body = (
       <>
         <p>
-          This Mac syncs with <MiddleTruncate text={email} />. Your writing
-          stays on this Mac.
+          You are signed out of <MiddleTruncate text={email} />. Sign in to sync
+          again. Your writing stays on this Mac.
         </p>
         <div className="flex flex-wrap gap-2">{signInButton}</div>
       </>

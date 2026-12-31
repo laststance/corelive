@@ -34,7 +34,7 @@ import {
   RadioGroupItem,
 } from '@corelive/live-editor/ui/radio-group'
 import { Switch } from '@corelive/live-editor/ui/switch'
-import type { ReactElement } from 'react'
+import { useRef, type ReactElement } from 'react'
 
 import { SettingRow, SliderRow } from './SettingRow'
 import { useSettings } from './SettingsProvider'
@@ -43,6 +43,7 @@ import {
   isSameToTheEye,
   parseHex,
   READABLE_CONTRAST,
+  toHex,
   usePageColors,
 } from './textContrast'
 
@@ -54,7 +55,7 @@ const LIVE_EDITOR_CUSTOM_COLOR_FALLBACK = '#000000'
 
 /** The value of the radio button beside the color field; every other value is a color. */
 const CUSTOM_COLOR_CHOICE = 'custom'
-/** The first color of one's own: a gray that can be read on a light and on a dark page. */
+/** The first color of one's own where the colors of the theme cannot be read. */
 const CUSTOM_COLOR_START = '#757575'
 /** What a new person has. */
 const DEFAULT_SETTINGS = UserSettingsStateSchema.parse({})
@@ -84,6 +85,8 @@ export function EditorTextSettings(): ReactElement {
   const { settings, updateSettings } = useSettings()
   const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
     settings
+  const colors = usePageColors()
+  const fontGroup = useRef<HTMLDivElement>(null)
   // The active color is "custom" when it matches none of the themed presets —
   // then no preset radio is selected and the native picker owns the choice.
   const isCustomLiveEditorColor = !LIVE_EDITOR_TEXT_COLOR_PRESETS.some(
@@ -95,7 +98,9 @@ export function EditorTextSettings(): ReactElement {
     liveEditorTextColor,
   )
     ? liveEditorTextColor
-    : LIVE_EDITOR_CUSTOM_COLOR_FALLBACK
+    : colors
+      ? toHex(colors.text)
+      : LIVE_EDITOR_CUSTOM_COLOR_FALLBACK
 
   const handleLiveEditorFontFamilyChange = (value: string): void => {
     // RadioGroup yields a bare string; resolve it against the registry so the id
@@ -109,11 +114,14 @@ export function EditorTextSettings(): ReactElement {
     // RadioGroup values ARE the preset cssValue strings, stored verbatim.
     updateSettings({
       liveEditorTextColor:
-        value === CUSTOM_COLOR_CHOICE ? CUSTOM_COLOR_START : value,
+        value === CUSTOM_COLOR_CHOICE
+          ? colors
+            ? toHex(colors.text)
+            : CUSTOM_COLOR_START
+          : value,
     })
   }
 
-  const colors = usePageColors()
   const customColor = parseHex(liveEditorTextColor)
   // A preset follows the theme, so only a color of one's own can get too close to the page.
   const isHardToRead =
@@ -139,6 +147,7 @@ export function EditorTextSettings(): ReactElement {
       <div className="space-y-2">
         <span className="settings-label">Font</span>
         <RadioGroup
+          ref={fontGroup}
           aria-label="LiveEditor font family"
           value={liveEditorFontFamily}
           onValueChange={handleLiveEditorFontFamilyChange}
@@ -247,7 +256,13 @@ export function EditorTextSettings(): ReactElement {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => updateSettings(DEFAULT_TEXT)}
+          onClick={() => {
+            updateSettings(DEFAULT_TEXT)
+            // The button goes away with its press, so the keyboard goes on at the first of the three settings.
+            fontGroup.current
+              ?.querySelector<HTMLElement>('[role="radio"]')
+              ?.focus()
+          }}
         >
           Reset text
         </Button>

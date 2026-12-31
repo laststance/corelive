@@ -101,9 +101,9 @@ test('state C says this Mac syncs with the bound account and offers Sign in as i
 
   // Assert
   expect(
-    screen.getByText(/This Mac syncs with/).closest('p'),
+    screen.getByText(/You are signed out of/).closest('p'),
   ).toHaveTextContent(
-    'This Mac syncs with raphtalia@example.com. Your writing stays on this Mac.',
+    'You are signed out of raphtalia@example.com. Sign in to sync again. Your writing stays on this Mac.',
   )
   expect(primaryButtons()).toEqual(['Sign in'])
 })
@@ -454,8 +454,8 @@ test('signing out shows a disabled "Signing out…" while it runs, then state C 
     expect(screen.getByRole('button', { name: 'Sign in' })).toHaveFocus(),
   )
   expect(
-    screen.getByText(/This Mac syncs with/).closest('p'),
-  ).toHaveTextContent('This Mac syncs with raphtalia@example.com.')
+    screen.getByText(/You are signed out of/).closest('p'),
+  ).toHaveTextContent('You are signed out of raphtalia@example.com.')
 })
 
 test('returning to Account focuses Sign in when sign-out completed in another section', async () => {

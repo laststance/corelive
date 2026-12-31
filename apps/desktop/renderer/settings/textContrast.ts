@@ -42,6 +42,12 @@ export function parseHex(color: string): Rgb | null {
   ) as unknown as Rgb
 }
 
+/** Writes a color as a field of the type "color" takes it.
+ * @example toHex([255, 0, 10]) // => '#ff000a'
+ */
+export const toHex = (color: Rgb): string =>
+  `#${color.map((value) => value.toString(16).padStart(2, '0')).join('')}`
+
 /** The largest step of one channel that nobody sees between two dots of color. */
 const SAME_COLOR_STEP = 30
 

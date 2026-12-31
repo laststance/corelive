@@ -15,6 +15,7 @@ import {
 } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
+import { keepCaretPlace, readCaretPlace } from './caretPlace'
 import type { CategoryCommandOutcome } from './categoryCopy'
 import {
   applyDraftEdits,
@@ -234,6 +235,7 @@ export class DurableEditorStore {
         // A file save lets the writer go on typing, and what is typed meanwhile is saved as usual.
         if (!request.keepsWriting) {
           this.exitRequestId = request.requestId
+          this.rememberCaret()
           this.publish()
         }
         const release = (): void => this.releaseFlush(request.requestId)
@@ -269,6 +271,20 @@ export class DurableEditorStore {
         })
       }
     }
+  }
+
+  /** Keeps the place of the caret for the next start, because the window may be about to go.
+   * @example this.rememberCaret()
+   */
+  private rememberCaret(): void {
+    if (!this.current) return
+    const { categoryId, rows, selection } = this.current
+    keepCaretPlace({
+      noteId: categoryId,
+      textLength: rowsText(rows).length,
+      start: selection.start,
+      end: selection.end,
+    })
   }
 
   /** Detaches UI subscriptions; native hide keeps this store mounted and uses the flush challenge.
@@ -559,6 +575,16 @@ export class DurableEditorStore {
       if (await this.completeAt(caret, time)) finished.push(completionId)
     }
     return { hasOpenLine: open.length > 0, finished }
+  }
+
+  /** Finds the completion of the finished line at the caret, to offer Undo for it.
+   * @returns Its id, or null for a line that was typed with its mark.
+   * @example store.completionAt(field.selectionStart)
+   */
+  completionAt(caret: number): string | null {
+    const rows = this.current?.rows ?? []
+    const index = rowsText(rows).slice(0, caret).split('\n').length - 1
+    return rows[index]?.completionId ?? null
   }
 
   /** Whether nothing was typed since the last finish in the open note, or since it opened.
@@ -1229,10 +1255,13 @@ export class DurableEditorStore {
     )
     if (!buffer) {
       const { selectedCategoryId, draft } = workspace
+      const { length } = rowsText(draft.rows)
       // Writing goes on at the end of a list of lines. A text in a category for notes opens at its start, as files do.
-      const caret = this.isForNotes(selectedCategoryId)
-        ? 0
-        : rowsText(draft.rows).length
+      const usual = this.isForNotes(selectedCategoryId) ? 0 : length
+      const { start, end } = readCaretPlace(selectedCategoryId, length) ?? {
+        start: usual,
+        end: usual,
+      }
       buffer = {
         ownerId: workspace.ownerId,
         generation,
@@ -1243,7 +1272,7 @@ export class DurableEditorStore {
         finishedVersion: 0,
         acknowledged: 0,
         edits: [],
-        selection: { start: caret, end: caret, direction: 'none' },
+        selection: { start, end, direction: 'none' },
         selectionInputVersion: 0,
         composing: false,
         error: null,

@@ -4,6 +4,8 @@ import { ThemeSelector } from '@corelive/live-editor/ui/ThemeSelector'
 import { ChevronDown } from 'lucide-react'
 import { useRef, useState, useTransition, type ReactNode } from 'react'
 
+import { MoveForSettings, useAppPlace } from '../MoveToApplications'
+
 import { AccountSection } from './account/AccountSection'
 import { SyncDetailsPage } from './account/SyncDetailsPage'
 import { AgentsSection } from './agents/AgentsSection'
@@ -75,6 +77,23 @@ const loadChromeExtension = async (): Promise<boolean> =>
 const saveChromeExtension = async (enabled: boolean): Promise<boolean> =>
   (await window.settingsAPI?.settings.setChromeExtension(enabled)) ?? false
 
+/** The switch that lets the extension reach CoreLive. Outside Applications it only stays to turn it off.
+ * @example <ChromeSwitch canTurnOn />
+ */
+function ChromeSwitch({ canTurnOn }: { canTurnOn: boolean }) {
+  return (
+    <NativeSwitchRow
+      id="chrome-extension"
+      label="Chrome extension"
+      description="Adds the page you read in Chrome to your finished lines. While this is off, CoreLive takes nothing from Chrome."
+      defaultValue={false}
+      load={loadChromeExtension}
+      save={saveChromeExtension}
+      canTurnOn={canTurnOn}
+    />
+  )
+}
+
 /** One numbered step of setting up the Chrome extension.
  * @example <Step number={1}>Open the folder of the extension.</Step>
  */
@@ -105,6 +124,8 @@ function Step({ number, children }: { number: number; children: ReactNode }) {
 export const ElectronSettingsPage = function ElectronSettingsPage() {
   const { api, saveFailed } = useSettings()
   const themePersistence = useThemePersistence()
+  const place = useAppPlace(api.place)
+  const needsMove = place?.needsMove === true
   const [isResettingPopoverSize, startResetSizeTransition] = useTransition()
   const [view, setView] = useState<SettingsSectionName | 'sync-details'>(
     'Application',
@@ -223,57 +244,61 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     defaultValue={false}
                     load={loadStartAtLogin}
                     save={saveStartAtLogin}
+                    canTurnOn={!needsMove}
                   />
                 </SettingsGroup>
-                <SettingsGroup title="Chrome">
-                  <NativeSwitchRow
-                    id="chrome-extension"
-                    label="Chrome extension"
-                    description="Adds the page you read in Chrome to your finished lines. While this is off, CoreLive takes nothing from Chrome."
-                    defaultValue={false}
-                    load={loadChromeExtension}
-                    save={saveChromeExtension}
-                  />
-                  {/* Needed once, so it does not stand between the settings of every day. */}
-                  <details className="group/steps">
-                    <summary className="type-small -mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-                      How to add it to Chrome
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 text-muted-foreground group-open/steps:rotate-180"
-                      />
-                    </summary>
-                    <ol className="space-y-4 pt-3">
-                      <Step number={1}>
-                        <div className="settings-action-row flex items-center justify-between gap-4">
-                          <span>Open the folder of the extension.</span>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void showExtensionFolder()}
-                          >
-                            Show extension folder
-                          </Button>
-                        </div>
-                        {isFolderMissing && (
-                          <p role="alert" className="text-xs text-destructive">
-                            Could not open the folder. Install CoreLive again
-                            from its download page.
-                          </p>
-                        )}
-                      </Step>
-                      <Step number={2}>
-                        In Chrome, open the page{' '}
-                        <span className="select-all font-medium">
-                          chrome://extensions
-                        </span>
-                        , turn on Developer mode, and drop the folder there.
-                        This window waits for you.
-                      </Step>
-                      <Step number={3}>Turn on the switch above.</Step>
-                    </ol>
-                  </details>
-                </SettingsGroup>
+                {needsMove ? (
+                  <SettingsGroup title="Applications folder">
+                    <MoveForSettings api={api.place} place={place} />
+                    <ChromeSwitch canTurnOn={false} />
+                  </SettingsGroup>
+                ) : (
+                  <SettingsGroup title="Chrome">
+                    <ChromeSwitch canTurnOn />
+                    {/* Needed once, so it does not stand between the settings of every day. */}
+                    <details className="group/steps">
+                      <summary className="type-small -mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                        How to add it to Chrome
+                        <ChevronDown
+                          aria-hidden="true"
+                          className="size-4 text-muted-foreground group-open/steps:rotate-180"
+                        />
+                      </summary>
+                      <ol className="space-y-4 pt-3">
+                        <Step number={1}>
+                          <div className="settings-action-row flex items-center justify-between gap-4">
+                            <span>Open the folder of the extension.</span>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void showExtensionFolder()}
+                            >
+                              Show extension folder
+                            </Button>
+                          </div>
+                          {isFolderMissing && (
+                            <p
+                              role="alert"
+                              className="text-xs text-destructive"
+                            >
+                              Could not open the folder. Install CoreLive again
+                              from its download page.
+                            </p>
+                          )}
+                        </Step>
+                        <Step number={2}>
+                          In Chrome, open the page{' '}
+                          <span className="select-all font-medium">
+                            chrome://extensions
+                          </span>
+                          , turn on Developer mode, and drop the folder there.
+                          This window waits for you.
+                        </Step>
+                        <Step number={3}>Turn on the switch above.</Step>
+                      </ol>
+                    </details>
+                  </SettingsGroup>
+                )}
                 <SettingsGroup title="Help">
                   <SettingRow
                     id="documentation"

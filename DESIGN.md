@@ -318,6 +318,14 @@ Where 53 weeks have no room beside each other, they stand in bands below each ot
 
 Bars are neutral, so that only the days have warm color. The dot of a category keeps the color that a person chose for it.
 
+### The move to Applications
+
+A CoreLive that runs from the DMG or from Downloads says so in one quiet sentence below the save line, with an outlined **Move to Applications** beside it. It comes after the first finished line and never before it. It takes no focus and covers no text, and the button keeps the focus while the app moves. After the move, one sentence says that CoreLive arrived, and it goes away after 30 seconds. In Settings the same sentence and button stand in place of the settings that need the Applications folder.
+
+### The window of the DMG
+
+One white picture for light and dark, because Finder writes the names of the icons in black on a picture in both. It holds one sentence and one arrow in ink, and nothing else. `dmg-picture.mjs` draws it at 1x and 2x.
+
 ## Do's and Don'ts
 
 ### Do:

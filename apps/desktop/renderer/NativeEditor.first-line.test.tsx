@@ -173,6 +173,11 @@ async function openEditor({
       getBounds: async () => null,
       setBounds: async () => undefined,
     },
+    place: {
+      read: async () => ({ needsMove: false, isMoving: false, message: null }),
+      move: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     spaces: {
       getVisibleOnAllWorkspaces: async () => false,
       setVisibleOnAllWorkspaces: async (enabled) => enabled,

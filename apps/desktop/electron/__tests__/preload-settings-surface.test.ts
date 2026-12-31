@@ -45,6 +45,7 @@ test('the bundled Settings document receives exactly the named capability groups
     'liveEditor',
     'onChanged',
     'onHidden',
+    'place',
     'platform',
     'preferences',
     'settings',

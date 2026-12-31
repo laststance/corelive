@@ -137,10 +137,14 @@ export function RepairDialog({
     setIsUnsaved(false)
     try {
       if (await store.command(command)) {
+        const result =
+          repair.kind === 'move'
+            ? `Moved to ${nameCategory(main.workspace.categories, shownDestination)}.`
+            : 'Change saved on this Mac.'
         onFeedback(
           main.sync.state === 'local-only'
-            ? 'Change saved on this Mac.'
-            : 'Change saved on this Mac. CoreLive Dashboard gets it with the next sync.',
+            ? result
+            : `${result} CoreLive Dashboard gets it with the next sync.`,
         )
         onClose(true)
       } else {

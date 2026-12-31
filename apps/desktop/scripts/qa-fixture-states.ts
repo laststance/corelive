@@ -11,6 +11,7 @@ import type {
   AgentConnection,
   AgentList,
 } from '@corelive/desktop-contract/agents'
+import type { AppPlace } from '@corelive/desktop-contract/app-place'
 import type { SyncDetailRow } from '@corelive/desktop-contract/category-sync'
 import type {
   AccountStatus,
@@ -25,11 +26,25 @@ export interface EditorFixtureSpec {
     | 'session-expired'
     | 'attached'
     | 'year'
+    | 'outside-applications'
     | 'recovery'
   /** One-line description printed by `--help`. */
   description: string
   /** Text that must be visible before a screenshot counts as ready (DX3). */
   readyText: string
+}
+
+/** What main says while CoreLive runs from the DMG. */
+export const OUTSIDE_APPLICATIONS: AppPlace = {
+  needsMove: true,
+  isMoving: false,
+  message: 'CoreLive is not in your Applications folder yet.',
+}
+/** What main says in the Applications folder, where nobody has to act. */
+export const IN_APPLICATIONS: AppPlace = {
+  needsMove: false,
+  isMoving: false,
+  message: null,
 }
 
 /** Every editor fixture, in `--fixture all` order. The first is the default. */
@@ -63,6 +78,12 @@ export const EDITOR_FIXTURES: readonly EditorFixtureSpec[] = [
     description:
       '"Your year" without an account: 365 days of finished lines, most of them in the archive',
     readyText: 'In the last 365 days',
+  },
+  {
+    name: 'outside-applications',
+    description:
+      'CoreLive runs from the DMG and the first line is finished; the line below the note offers the move',
+    readyText: 'CoreLive is not in your Applications folder yet.',
   },
   {
     name: 'recovery',
@@ -100,6 +121,8 @@ interface SettingsStateSpec {
   agents?: AgentList
   /** What an agent answers to a press; without it, the press works. */
   agentAnswer?: 'pending' | AgentChange['failure']
+  /** Where the app runs, {@link IN_APPLICATIONS} by default. */
+  place?: AppPlace
 }
 
 const BOUND_EMAIL = 'writer@example.com'
@@ -152,6 +175,14 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
     description: 'Default Settings view with the Dock icon switch first',
     readyText: 'Hide app icon',
     account: {},
+  },
+  {
+    name: 'outside-applications',
+    description:
+      'CoreLive runs from the DMG; the move stands in place of the settings that need the Applications folder',
+    readyText: 'CoreLive is not in your Applications folder yet.',
+    account: {},
+    place: OUTSIDE_APPLICATIONS,
   },
   {
     name: 'account-never-attached',
@@ -421,6 +452,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
       },
       'outside-applications',
     ),
+    place: OUTSIDE_APPLICATIONS,
   },
 ]
 

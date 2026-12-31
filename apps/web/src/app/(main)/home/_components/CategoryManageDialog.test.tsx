@@ -847,3 +847,22 @@ test('a change that is not saved stays when another category is pressed', async 
     'Home',
   )
 })
+
+// Value: protects=the keyboard keeps its place after a question that was answered with no; fails_when=the focus falls to the page; no_claim=the place after a deletion, which the message has.
+test('cancelling the deletion of a category returns to its button', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  const remove = screen.getByRole('button', { name: 'Delete Work' })
+  await user.click(remove)
+
+  // Act
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Cancel',
+    }),
+  )
+
+  // Assert
+  await waitFor(() => expect(remove).toHaveFocus())
+})

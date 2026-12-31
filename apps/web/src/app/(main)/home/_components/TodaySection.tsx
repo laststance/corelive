@@ -16,6 +16,7 @@ import { COMPLETED_JOURNAL_INITIAL_OFFSET } from '@/lib/constants/completed'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { formatClockTime } from '@/lib/formatClockTime'
 import { getLocalDay } from '@/lib/getLocalDay'
+import { isFocusFree } from '@/lib/isFocusFree'
 import { orpc } from '@/lib/orpc/client-query'
 import { getUnfilteredCompletedJournalInput } from '@/lib/utils/getUnfilteredCompletedJournalInput'
 
@@ -98,8 +99,7 @@ export function TodaySection({
     if (journal.isFetching) return
     if (onRetryAll) onRetryAll()
     const result = await journal.refetch({ cancelRefetch: false })
-    if (result.isSuccess && document.activeElement === button)
-      headingRef.current?.focus()
+    if (result.isSuccess && isFocusFree(button)) headingRef.current?.focus()
   }
 
   return (

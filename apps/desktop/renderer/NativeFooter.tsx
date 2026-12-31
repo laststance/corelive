@@ -601,7 +601,9 @@ function syncCopy(sync: OfflineSyncStatus): string {
     'local-only': '',
     waiting: pending ? `Offline. ${pending}` : 'Offline',
     syncing: 'Syncing with CoreLive Dashboard…',
-    'sign-in-to-sync': 'Sign in to sync your finished lines',
+    'sign-in-to-sync': sync.boundEmail
+      ? 'Your session ended. Sign in to sync.'
+      : 'Sign in to sync your finished lines',
     synced: pending || 'Synced with CoreLive Dashboard',
   }[sync.state]
 }

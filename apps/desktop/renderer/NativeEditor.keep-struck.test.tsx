@@ -145,6 +145,11 @@ function mountEditor(
   }
   const api: LiveEditorAPI = {
     workspace: host,
+    place: {
+      read: async () => ({ needsMove: false, isMoving: false, message: null }),
+      move: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,

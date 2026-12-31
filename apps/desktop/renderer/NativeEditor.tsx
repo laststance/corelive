@@ -29,6 +29,7 @@ import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
 import { WindowOptions } from './editor/WindowOptions'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
+import { MoveToApplicationsLine } from './MoveToApplications'
 import { NativeDetails } from './NativeDetails'
 import {
   NativeFooter,
@@ -147,8 +148,6 @@ function PreparedEditor({
   const textarea = useRef<HTMLTextAreaElement>(null)
   const detailsButton = useRef<HTMLButtonElement>(null)
   const yearButton = useRef<HTMLButtonElement>(null)
-  /** Closing the year goes back to this button, or to the note when the menu opened it. */
-  const isYearFromButton = useRef(false)
   const [retrying, setRetrying] = useState(false)
   const [hasSeenYear, setHasSeenYear] = useState(view === 'year')
   const [feedback, setFeedback] = useState<ActionFeedback | null>(
@@ -208,14 +207,10 @@ function PreparedEditor({
     flushSync(() => onView('note'))
     textarea.current?.focus()
   }
-  const toggleYear = (isFromButton: boolean): void => {
+  const toggleYear = (): void => {
     if (view !== 'year') {
       setHasSeenYear(true)
-      isYearFromButton.current = isFromButton
       onView('year')
-    } else if (isYearFromButton.current) {
-      onView('note')
-      yearButton.current?.focus()
     } else showNote()
   }
   const onRevealed = useEffectEvent(() => {
@@ -227,7 +222,7 @@ function PreparedEditor({
   const onOpenYear = useEffectEvent((canClose: boolean) => {
     // A form that is open would lose what was typed. The key of the menu also reaches past a dialog.
     if (document.querySelector(POPUP)) return
-    if (canClose || view !== 'year') toggleYear(false)
+    if (canClose || view !== 'year') toggleYear()
   })
   // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
   useEffect(() => store.host.onOpenYear(onOpenYear), [store])
@@ -251,16 +246,21 @@ function PreparedEditor({
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
     hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
-    onChange: (text, range) => store.edit(text, range),
+    onChange: (text, range) => {
+      // Whoever writes has read the answer to the last key.
+      if (feedback?.expiresAt !== undefined) setFeedback(null)
+      store.edit(text, range)
+    },
     onKeep: (field, caret) => {
       if (state.exitPending) return
       const { value, selectionStart: start, selectionEnd: end } = field
       // A key that does nothing without a word looks broken.
-      const answer = (text: string): void =>
+      const answer = (text: string, onUndo?: () => void): void =>
         setFeedback({
           text,
           origin: 'note',
           expiresAt: Date.now() + KEY_ANSWER_MS,
+          ...(onUndo ? { onUndo } : {}),
         })
       // The result of an earlier Undo beside the new line would read as one result.
       setFeedback(null)
@@ -281,8 +281,16 @@ function PreparedEditor({
       }
       const intent = getKeepLineIntent(value, caret)
       if (!intent) answer('Write a line first.')
-      else if (intent.kind === 'checked' && !settings.liveEditorClearOnComplete)
-        answer('This line is finished already.')
+      else if (
+        intent.kind === 'checked' &&
+        !settings.liveEditorClearOnComplete
+      ) {
+        const completionId = store.completionAt(caret)
+        answer(
+          'This line is finished already.',
+          completionId ? () => void undoTogether([completionId]) : undefined,
+        )
+      }
       void store.completeAt(caret)
     },
     onUndoFinish: () => {
@@ -309,8 +317,14 @@ function PreparedEditor({
   useLayoutEffect(() => {
     const field = textarea.current
     // The caret of a list of lines stands at its end, so the end has to be in sight when the note opens.
-    if (field && field.selectionStart === field.value.length)
+    if (!field) return
+    if (field.selectionStart === field.value.length)
       field.scrollTop = field.scrollHeight
+    else if (field === document.activeElement) {
+      // Taking the focus again scrolls to a caret that was kept from the last start.
+      field.blur()
+      field.focus()
+    }
   }, [workspace.selectedCategoryId])
   useEffect(() => {
     if (!state.notice) return
@@ -408,11 +422,8 @@ function PreparedEditor({
       textarea.current?.focus()
   }
   const closeDetails = (): void => {
-    onView('note')
-    // Returning to the entry control preserves keyboard order; the hidden textarea never lost its caret.
-    requestAnimationFrame(() =>
-      (detailsButton.current ?? textarea.current)?.focus(),
-    )
+    // "Back to note" means writing on. A focus on the button would take the next letters, and a space would open Details again.
+    showNote()
   }
   const run = async (
     operation: () => Promise<unknown>,
@@ -463,7 +474,7 @@ function PreparedEditor({
     onDetails: (): void =>
       view === 'details' ? closeDetails() : onView('details'),
     yearButton,
-    onYear: (): void => toggleYear(true),
+    onYear: (): void => toggleYear(),
     feedback,
     onDismiss: (): void => setFeedback(null),
     onSelect: select,
@@ -545,7 +556,10 @@ function PreparedEditor({
       nativeHeader={<NativeHeaderActions {...statusProps} />}
       nativeFooter={
         settings.liveEditorShowStatusBar ? (
-          <NativeFooter {...statusProps} />
+          <div className="shrink-0">
+            <NativeFooter {...statusProps} />
+            <MoveToApplicationsLine api={api.place} store={store} main={main} />
+          </div>
         ) : undefined
       }
       details={
@@ -556,7 +570,7 @@ function PreparedEditor({
             busy={state.busy}
             onUndo={undo}
             onFeedback={(text) => setFeedback({ text, origin: view })}
-            onClose={() => toggleYear(isYearFromButton.current)}
+            onClose={toggleYear}
             onWrite={writeLine}
             error={state.error}
             feedback={feedback}

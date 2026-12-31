@@ -20,6 +20,8 @@ interface NativeSwitchRowProps {
   defaultValue: boolean
   /** Gets every confirmed value, for a page that has to compare two switches. */
   onConfirmed?: (checked: boolean) => void
+  /** False where the setting would not last. The row is left out then, except when it is on and somebody may want it off. */
+  canTurnOn?: boolean
 }
 
 /**
@@ -40,8 +42,11 @@ export function NativeSwitchRow({
   save,
   defaultValue,
   onConfirmed,
+  canTurnOn = true,
 }: NativeSwitchRowProps) {
   const [checked, setChecked] = useState(defaultValue)
+  /** The row stays after it was turned off, so that nobody wonders where it went. */
+  const [wasOn, setWasOn] = useState(false)
   const [isRefused, setIsRefused] = useState(false)
   const isSaving = useRef(false)
   useCycleEffect(() => {
@@ -50,6 +55,7 @@ export function NativeSwitchRow({
       .then((value) => {
         if (!alive) return
         setChecked(value)
+        setWasOn(value)
         onConfirmed?.(value)
       })
       .catch((error: unknown) => log.error(`Failed to load ${id}:`, error))
@@ -75,6 +81,7 @@ export function NativeSwitchRow({
       isSaving.current = false
     }
   }
+  if (!canTurnOn && !wasOn) return null
   return (
     <SettingRow
       id={id}
@@ -96,6 +103,7 @@ export function NativeSwitchRow({
         id={id}
         aria-describedby={`${id}-description`}
         checked={checked}
+        disabled={!canTurnOn && !checked}
         onCheckedChange={(next) => void change(next)}
       />
     </SettingRow>

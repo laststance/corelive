@@ -12,6 +12,7 @@
 // ============================================================================
 
 import type { AgentChange, AgentList } from './agents'
+import type { AppPlace } from './app-place'
 import type { OfflineAuthRequest, OfflineAuthResult } from './offline-auth'
 import type {
   OfflineFlushRequest,
@@ -355,6 +356,16 @@ export interface IPCChannels extends OfflineIPCChannels {
     request: void
     response: void
   }
+  /** Where the running app is; see `electron/applicationsFolder.ts`. */
+  'app-place': {
+    request: void
+    response: AppPlace
+  }
+  /** Moves the app to the Applications folder and starts it there. */
+  'app-move': {
+    request: void
+    response: void
+  }
 
   // ──────────────────────────────────────────────────────────────────────────
   // Auto Updater
@@ -455,6 +466,7 @@ export interface IPCEventChannels {
   'offline-editor-open-year': boolean
   'settings-window-changed': void
   'settings-window-hidden': void
+  'app-place-changed': AppPlace
   'offline-auth-request': OfflineAuthRequest
   // Sent by {@link OAuthManager}; received in preload-shared/auth-oauth-bridge.ts.
   'oauth-error': { error: string }

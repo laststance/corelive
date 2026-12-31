@@ -347,21 +347,38 @@ test('Devin CLI says that it also uses the connection of Claude Code', async () 
 })
 
 // Value: protects=a CoreLive that runs from Downloads; fails_when=it offers a connection that would be lost, or gives the path that goes away; no_claim=none beyond protects.
-test('outside of Applications the section asks for the move first and connects nothing', async () => {
-  // Arrange / Act
-  await renderWithSettings(<AgentsSection />, {
+test('outside of Applications the section offers the move first and connects nothing', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<AgentsSection />, {
     agents: {
       place: 'outside-applications',
       agents: [claude({ state: 'off' })],
     },
+    place: {
+      needsMove: true,
+      isMoving: false,
+      message: 'CoreLive is not in your Applications folder yet.',
+    },
   })
 
+  // Act
+  const move = screen.getByRole('button', { name: 'Move to Applications' })
+  await user.click(move)
+
   // Assert
+  expect(fake.api.place.move).toHaveBeenCalledTimes(1)
+  expect(fake.api.agents.change).not.toHaveBeenCalled()
   expect(
-    screen.getByText(/CoreLive is not in your Applications folder yet/),
+    screen.getByText('CoreLive is not in your Applications folder yet.'),
+  ).toBeVisible()
+  expect(
+    screen.getByText(
+      'An agent would lose CoreLive here. Connect your agents after the move.',
+    ),
   ).toBeVisible()
   expect(within(rowOf('Claude Code')).getByText('Not connected')).toBeVisible()
-  expect(screen.queryAllByRole('button')).toEqual([])
+  expect(screen.queryAllByRole('button')).toEqual([move])
 })
 
 // Value: protects=what a person has to know before connecting, and every agent that is not in the list; fails_when=a sentence or the command is missing; no_claim=none beyond protects.

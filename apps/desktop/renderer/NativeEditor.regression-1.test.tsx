@@ -3,6 +3,7 @@
 // Found by /qa on 2026-10-22
 // Report: .gstack/qa-reports/run-20261021T164545Z-offline-editor/scope.md
 import '@testing-library/jest-dom/vitest'
+import type { AppPlace } from '@corelive/desktop-contract/app-place'
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import type {
@@ -55,6 +56,7 @@ function mountEditor(
   syncStatus: OfflineSyncStatus = LOCAL_ONLY_SYNC,
   placeholderName?: string,
   selectPlaceholder = false,
+  place: AppPlace = { needsMove: false, isMoving: false, message: null },
 ) {
   const shown = new Set<Parameters<OfflineEditorAPI['onShown']>[0]>()
   const fileOpened = new Set<() => void>()
@@ -197,6 +199,11 @@ function mountEditor(
   }
   const api: LiveEditorAPI = {
     workspace: host,
+    place: {
+      read: async () => place,
+      move: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
@@ -1167,7 +1174,9 @@ test('changing a Details page keeps keyboard focus in the panel so Escape return
   const field = await screen.findByRole('textbox', { name: 'Write one thing' })
   expect(field).toBeVisible()
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Details' })).toHaveFocus(),
+    expect(
+      screen.getByRole('textbox', { name: 'Write one thing' }),
+    ).toHaveFocus(),
   )
 })
 
@@ -1220,7 +1229,7 @@ test('hidden routine status retains writing, recovery access and the caret acros
   })
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toBe(field)
   expect(field).toBeVisible()
-  await waitFor(() => expect(details).toHaveFocus())
+  await waitFor(() => expect(field).toHaveFocus())
 })
 
 test('the LiveEditor header leaves its empty control-row space available for window dragging', () => {
@@ -1330,7 +1339,7 @@ test('a local-only Mac shows only the save line and no sync line', async () => {
   const status = screen.getByLabelText('Writing status')
   expect(screen.getAllByText('Saved on this Mac')[0]).toBeVisible()
   expect(status.querySelectorAll('p')).toHaveLength(1)
-  expect(screen.queryByText(/Sign in to sync your finished lines/)).toBeNull()
+  expect(screen.queryByText(/Sign in to sync/)).toBeNull()
   expect(screen.queryByText(/completion update/)).toBeNull()
 })
 
@@ -1346,7 +1355,7 @@ test('Sign in to sync completions appears only for the sign-in-to-sync state', a
 
   // Assert
   expect(screen.getByLabelText('Writing status')).toHaveTextContent(
-    'Sign in to sync your finished lines',
+    'Your session ended. Sign in to sync.',
   )
 })
 
@@ -1716,4 +1725,98 @@ test('the note says once that the recovery copy is open', async () => {
   // Assert
   await screen.findByRole('textbox', { name: 'Write one thing' })
   expect(screen.queryByText('Your recovery copy is open.')).toBeNull()
+})
+
+// Value: protects=the offer in the real window; fails_when=LiveEditor does not show the line, or the caret leaves the note for it; no_claim=what the line says in each case, which its own test covers.
+test('LiveEditor offers the move below the note when it runs outside Applications', async () => {
+  // Arrange
+  const { host } = mountEditor(
+    'ready',
+    false,
+    false,
+    true,
+    'light',
+    LOCAL_ONLY_SYNC,
+    undefined,
+    false,
+    {
+      needsMove: true,
+      isMoving: false,
+      message: 'CoreLive is not in your Applications folder yet.',
+    },
+  )
+  host.undoHistory = async () => ({ total: 1, completions: [] })
+
+  // Act / Assert
+  expect(
+    await screen.findByRole('button', { name: 'Move to Applications' }),
+  ).toBeVisible()
+  expect(
+    screen.getByText('CoreLive is not in your Applications folder yet.'),
+  ).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
+})
+
+// Value: protects=writing on where one stopped, for example after the move to Applications; fails_when=a restart puts the caret at an end of the note, or into a text that has changed since; no_claim=that the storage of the app lives over a restart, which was tried in the real app.
+test('after a restart the caret stands where it was, unless the text has changed', async () => {
+  // Arrange
+  const first = mountEditor()
+  const note = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  const { length } = note.value
+  expect(length).toBeGreaterThan(3)
+  act(() => note.setSelectionRange(2, 2))
+  fireEvent.select(note)
+  act(() => first.flush('quit'))
+  cleanup()
+
+  // Act
+  mountEditor()
+
+  // Assert
+  const reopened = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  expect([reopened.selectionStart, reopened.selectionEnd]).toEqual([2, 2])
+  cleanup()
+
+  // Act: the note that was kept had another text.
+  localStorage.setItem(
+    'corelive-caret',
+    JSON.stringify({
+      noteId: '00000000-0000-4000-8000-0000000000a1',
+      textLength: 40,
+      start: 2,
+      end: 2,
+    }),
+  )
+  mountEditor()
+
+  // Assert
+  const changed = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  expect(changed.selectionStart).toBe(length)
+  localStorage.clear()
+})
+
+// Value: protects=writing on after a look into Details; fails_when=the focus goes to a button, where the next letters are lost and a space opens Details again; no_claim=none beyond protects.
+test('"Back to note" leads to the note, and the next letters land there', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  mountEditor()
+  const note = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  const before = note.value
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Back to note' }))
+  await user.keyboard('!')
+
+  // Assert
+  expect(note).toHaveFocus()
+  expect(note.value).toHaveLength(before.length + 1)
 })

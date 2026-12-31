@@ -2,6 +2,7 @@ import type { AgentChange, AgentList } from '@corelive/desktop-contract/agents'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { useRef, useState } from 'react'
 
+import { MoveBeforeAgents } from '../../MoveToApplications'
 import { runNowAndOnWindowFocus } from '../lib/runNowAndOnWindowFocus'
 import { SettingsGroup } from '../SettingRow'
 import { useSettingsSectionVisible } from '../SettingsNavigation'
@@ -14,8 +15,8 @@ import { CopyText } from './CopyText'
 /** What stands above the list where agents cannot be connected. */
 const PLACE_NOTICES: Record<AgentList['place'], string | null> = {
   ready: null,
-  'outside-applications':
-    'CoreLive is not in your Applications folder yet, and an agent would lose it here. Quit CoreLive, drag it to Applications in the Finder, and open it there. Then connect your agents.',
+  // {@link MoveBeforeAgents} says it, with its button.
+  'outside-applications': null,
   'test-build': 'This test build shows the agents and changes none of them.',
 }
 
@@ -89,8 +90,15 @@ export function AgentsSection() {
         <div role="status" className="type-small leading-5 empty:hidden">
           {notice && <p>{notice}</p>}
         </div>
+        {list?.place === 'outside-applications' && (
+          <MoveBeforeAgents api={api.place} />
+        )}
         {list && (
           <>
+            <p className="type-small leading-5 text-muted-foreground">
+              A connected agent can read and change your notes, finished lines,
+              categories and settings. CoreLive does not ask before each step.
+            </p>
             <ul className="space-y-4">
               {list.agents.map((agent) => (
                 <AgentRowItem
@@ -105,10 +113,6 @@ export function AgentsSection() {
                 />
               ))}
             </ul>
-            <p className="type-small leading-5 text-muted-foreground">
-              A connected agent can read and change your notes, finished lines,
-              categories and settings. CoreLive does not ask before each step.
-            </p>
           </>
         )}
       </SettingsGroup>
