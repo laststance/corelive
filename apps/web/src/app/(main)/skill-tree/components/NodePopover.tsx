@@ -9,6 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useIsMobile } from '@/hooks/use-mobile'
 
 import { describeAssignedCount } from '../lib/describeAssignedCount'
 import type { SkillNodeName, TodoId } from '../lib/domain-types'
@@ -50,13 +51,15 @@ export function NodePopover({
   children,
 }: NodePopoverProps) {
   const headingId = useId()
+  const isMobile = useIsMobile()
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         aria-labelledby={headingId}
-        side="right"
+        // A phone has no room beside the circle.
+        side={isMobile ? 'bottom' : 'right'}
         sideOffset={8}
         collisionPadding={16}
       >

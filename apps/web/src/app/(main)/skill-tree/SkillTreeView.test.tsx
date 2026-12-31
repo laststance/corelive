@@ -394,6 +394,25 @@ test('a typed name becomes a new skill, and focus returns to "Add skill"', async
   expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
 })
 
+// Value: protects=tasks that another tab sorted meanwhile; fails_when=the page offers one again as unassigned, or shows its skill empty; no_claim=none beyond protects.
+test('after a change of skills both lists show what another tab has sorted', async () => {
+  // Arrange
+  const user = await openPage()
+  server.assigned.push({ id: 101, nodeId: 1, todoId: 101 })
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  await user.keyboard('Cooking{Enter}')
+
+  // Assert
+  expect(
+    await screen.findByRole('button', { name: '3 unassigned tasks' }),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Git, 1 task assigned' }),
+  ).toBeVisible()
+})
+
 // Value: protects=a refused name; fails_when=the dialog closes, the typed text is gone, or nobody says why; no_claim=when the server refuses.
 test('a name that is taken stays in the field with the reason below it', async () => {
   // Arrange

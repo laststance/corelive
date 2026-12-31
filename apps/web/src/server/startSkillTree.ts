@@ -7,7 +7,7 @@ import {
   skillNodeTable,
   skillTreeTable,
 } from '@/db/schema'
-import { runTransaction } from '@/db/transaction'
+import type { runTransaction } from '@/db/transaction'
 import { normalizeSkillName } from '@/server/normalizeSkillName'
 import { placeGroups, SKILL_LIMIT } from '@/server/skillPlaces'
 
@@ -133,54 +133,48 @@ function groupCategoryNames(
 /**
  * Turns a tree with the old fixed skills into the owner's own, once.
  *
- * {@link getMyTree} calls it when it meets {@link OLD_TEMPLATE_KEY}. Skills with tasks stay with all
- * of them; the untouched ones held nothing a person had made.
- * @param treeId - The tree to turn.
- * @example await convertTemplateTree(tree.id)
+ * The skill procedures call it when they meet {@link OLD_TEMPLATE_KEY}, before they read or change a
+ * skill. Skills with tasks stay with all of them; the untouched ones held nothing a person had made.
+ * @param tx - The transaction that holds the lock on the tree's row.
+ * @param tree - The locked tree.
+ * @example await convertTemplateTree(tx, tree)
  */
-export async function convertTemplateTree(treeId: number): Promise<void> {
-  await runTransaction(async (tx) => {
-    const [tree] = await tx
-      .select()
-      .from(skillTreeTable)
-      .where(eq(skillTreeTable.id, treeId))
-      .for('update')
-    // Another tab was faster.
-    if (tree?.templateKey !== OLD_TEMPLATE_KEY) return
+export async function convertTemplateTree(
+  tx: Transaction,
+  tree: { id: number; userId: number },
+): Promise<void> {
+  // Locked, so a task that is being assigned right now is either seen below or refused.
+  const skills = await tx
+    .select({ id: skillNodeTable.id, name: skillNodeTable.name })
+    .from(skillNodeTable)
+    .where(eq(skillNodeTable.skillTreeId, tree.id))
+    .orderBy(asc(skillNodeTable.id))
+    .for('update')
+  const used = await tx
+    .selectDistinct({ nodeId: nodeAssignmentTable.nodeId })
+    .from(nodeAssignmentTable)
+    .where(
+      inArray(
+        nodeAssignmentTable.nodeId,
+        skills.map(({ id }) => id),
+      ),
+    )
+  const usedIds = new Set(used.map(({ nodeId }) => nodeId))
+  const keptSkills = skills.filter(({ id }) => usedIds.has(id))
 
-    // Locked, so a task that is being assigned right now is either seen below or refused.
-    const skills = await tx
-      .select({ id: skillNodeTable.id, name: skillNodeTable.name })
-      .from(skillNodeTable)
-      .where(eq(skillNodeTable.skillTreeId, treeId))
-      .orderBy(asc(skillNodeTable.id))
-      .for('update')
-    const used = await tx
-      .selectDistinct({ nodeId: nodeAssignmentTable.nodeId })
-      .from(nodeAssignmentTable)
-      .where(
-        inArray(
-          nodeAssignmentTable.nodeId,
-          skills.map(({ id }) => id),
-        ),
-      )
-    const usedIds = new Set(used.map(({ nodeId }) => nodeId))
-    const keptSkills = skills.filter(({ id }) => usedIds.has(id))
-
-    // Lines first: their foreign keys do not cascade.
-    await tx.delete(nodeEdgeTable).where(eq(nodeEdgeTable.skillTreeId, treeId))
-    await tx
-      .delete(skillNodeTable)
-      .where(
-        and(
-          eq(skillNodeTable.skillTreeId, treeId),
-          notInArray(skillNodeTable.id, [...usedIds]),
-        ),
-      )
-    await tx
-      .update(skillTreeTable)
-      .set({ name: SKILL_TREE_NAME, templateKey: null })
-      .where(eq(skillTreeTable.id, treeId))
-    await startSkillNodes(tx, tree, keptSkills)
-  })
+  // Lines first: their foreign keys do not cascade.
+  await tx.delete(nodeEdgeTable).where(eq(nodeEdgeTable.skillTreeId, tree.id))
+  await tx
+    .delete(skillNodeTable)
+    .where(
+      and(
+        eq(skillNodeTable.skillTreeId, tree.id),
+        notInArray(skillNodeTable.id, [...usedIds]),
+      ),
+    )
+  await tx
+    .update(skillTreeTable)
+    .set({ name: SKILL_TREE_NAME, templateKey: null })
+    .where(eq(skillTreeTable.id, tree.id))
+  await startSkillNodes(tx, tree, keptSkills)
 }

@@ -269,6 +269,32 @@ describeIfDb("a person's own skills (real PostgreSQL)", () => {
     expect(nextVisit).toEqual(converted)
   })
 
+  // Value: protects=a skill typed on a page that still shows the old tree from its cache; fails_when=the next visit removes it with the untouched fixed skills; no_claim=how long a page keeps its cache.
+  test('a skill added to an old tree is still there after the next visit', async () => {
+    // Arrange
+    const { clerkId, userId } = await arrangeAccount([{ name: 'Home' }])
+    const old = await arrangeOldTree(userId)
+
+    // Act
+    await call(addSkill, { name: 'Cooking' }, as(clerkId))
+    const lateRename = call(
+      renameSkill,
+      { nodeId: old.git, name: 'Reviews' },
+      as(clerkId),
+    )
+
+    // Assert — "Git" was untouched and went away with the change.
+    await expect(lateRename).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'Skill not found',
+    })
+    expect(namesOf(await call(getMyTree, undefined, as(clerkId)))).toEqual([
+      'General',
+      'Home',
+      'Cooking',
+    ])
+  })
+
   // Value: protects=two tabs that open the page together; fails_when=every category appears twice; no_claim=none beyond protects.
   test('two visits at the same moment change an old tree only once', async () => {
     // Arrange

@@ -243,10 +243,10 @@ export const getMyTree = authMiddleware
           }
         }
       }
-      if (tree.templateKey === OLD_TEMPLATE_KEY) {
-        await convertTemplateTree(tree.id)
-        return await readWrittenTree(db, tree.id)
-      }
+      if (tree.templateKey === OLD_TEMPLATE_KEY)
+        return await runTransaction(async (tx) =>
+          readWrittenTree(tx, (await lockTree(tx, context.user.id)).id),
+        )
       return tree
     } catch (error) {
       if (error instanceof ORPCError) throw error
@@ -487,6 +487,31 @@ export const unassignTask = authMiddleware
     }
   })
 
+/**
+ * Locks a person's tree until the transaction ends, and turns an old one into their own first.
+ *
+ * {@link getMyTree} calls it for a tree with the old fixed skills. {@link changeSkills} calls it
+ * always: a page can still show an old tree from its cache, and a skill added there would go with
+ * the untouched ones at the next read.
+ * @param tx - The transaction.
+ * @param userId - The person's database ID.
+ * @returns The locked tree.
+ * @throws `NOT_FOUND` for an account without a tree.
+ * @example const tree = await lockTree(tx, context.user.id)
+ */
+async function lockTree(tx: SkillTransaction, userId: number) {
+  const [tree] = await tx
+    .select()
+    .from(skillTreeTable)
+    .where(eq(skillTreeTable.userId, userId))
+    .for('update')
+  if (!tree)
+    throw new ORPCError('NOT_FOUND', { message: 'Skill Tree not found' })
+  // Another tab can have done it while this one waited for the lock.
+  if (tree.templateKey === OLD_TEMPLATE_KEY) await convertTemplateTree(tx, tree)
+  return tree
+}
+
 /** The skills of a tree whose row is locked, so names and places cannot change meanwhile. */
 interface LockedTree {
   id: number
@@ -512,13 +537,7 @@ async function changeSkills(
 ) {
   try {
     return await runTransaction(async (tx) => {
-      const [tree] = await tx
-        .select({ id: skillTreeTable.id })
-        .from(skillTreeTable)
-        .where(eq(skillTreeTable.userId, userId))
-        .for('update')
-      if (!tree)
-        throw new ORPCError('NOT_FOUND', { message: 'Skill Tree not found' })
+      const tree = await lockTree(tx, userId)
       const skills = await tx
         .select({
           id: skillNodeTable.id,

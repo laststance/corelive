@@ -94,6 +94,23 @@ export const SkillTreeView = function SkillTreeView() {
   })
 
   /**
+   * Reads both lists again after a change, also after a failed one.
+   * The optimistic state ends with its transition, so callers wait for this; otherwise the old
+   * numbers would show until the answers arrive.
+   * @example await refreshAssignments()
+   */
+  const refreshAssignments = async (): Promise<void> => {
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: orpc.skillTree.getMyTree.key(),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: orpc.skillTree.getUnassignedPool.key(),
+      }),
+    ])
+  }
+
+  /**
    * Shows the tree the server answered a change of skills with.
    * A read that began before the change would bring the old skills back, so it is stopped.
    * @example await showChangedTree(tree)
@@ -106,15 +123,20 @@ export const SkillTreeView = function SkillTreeView() {
     queryClient.setQueryData(queryKey, changedTree)
   }
 
+  /** After every answer: another tab can have sorted tasks, and a refused change means an old list. */
+  const changeOptions = {
+    onSuccess: showChangedTree,
+    onSettled: () => void refreshAssignments(),
+  }
   const addMutation = useMutation(
-    orpc.skillTree.addSkill.mutationOptions({ onSuccess: showChangedTree }),
+    orpc.skillTree.addSkill.mutationOptions(changeOptions),
   )
   const renameMutation = useMutation(
-    orpc.skillTree.renameSkill.mutationOptions({ onSuccess: showChangedTree }),
+    orpc.skillTree.renameSkill.mutationOptions(changeOptions),
   )
   const removeMutation = useMutation(
     orpc.skillTree.removeSkill.mutationOptions({
-      onSuccess: showChangedTree,
+      ...changeOptions,
       onError: (error) => {
         toast.error(explainRefusal(error))
       },
@@ -145,23 +167,6 @@ export const SkillTreeView = function SkillTreeView() {
     if (namedSkill)
       await renameMutation.mutateAsync({ nodeId: namedSkill.id, name })
     else await addMutation.mutateAsync({ name })
-  }
-
-  /**
-   * Reads both lists again after a change, also after a failed one.
-   * The optimistic state ends with its transition, so callers wait for this; otherwise the old
-   * numbers would show until the answers arrive.
-   * @example await refreshAssignments()
-   */
-  const refreshAssignments = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({
-        queryKey: orpc.skillTree.getMyTree.key(),
-      }),
-      queryClient.invalidateQueries({
-        queryKey: orpc.skillTree.getUnassignedPool.key(),
-      }),
-    ])
   }
 
   /**

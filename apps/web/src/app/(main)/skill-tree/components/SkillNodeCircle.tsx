@@ -96,7 +96,8 @@ export function SkillNodeCircle({
             )}
             style={{ backgroundColor: getSkillWarmthColor(node.taskCount) }}
           />
-          <span className="wrap-anywhere absolute left-1/2 top-9 w-max max-w-20 -translate-x-1/2 text-center text-xs leading-tight text-foreground">
+          {/* Five lines are the room above the next circle; the popover shows a longer name whole. */}
+          <span className="wrap-anywhere absolute left-1/2 top-9 line-clamp-5 w-max max-w-20 -translate-x-1/2 text-center text-xs leading-tight text-foreground">
             {/* The background hugs each line, so a long name never covers its neighbor. */}
             <span className="rounded-sm bg-background box-decoration-clone px-0.5">
               {node.name}
