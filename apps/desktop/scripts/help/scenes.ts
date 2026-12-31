@@ -516,7 +516,7 @@ export const PICTURE_SCENES: Readonly<
     window: 'settings',
     height: 460,
     steps: [open('Appearance')],
-    marks: { 1: 'Appearance', 2: 'Mode', 3: 'Palette' },
+    marks: { 1: 'Appearance', 2: 'Palette', 3: 'Mode' },
   },
   'settings-shortcuts': {
     window: 'settings',

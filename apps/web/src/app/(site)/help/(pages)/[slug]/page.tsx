@@ -117,7 +117,11 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         <PartList
           parts={parts}
           {...(isAboutCases(article)
-            ? { title: 'Go to the one that fits', label: 'What fits' }
+            ? {
+                title: 'Go to the one that fits',
+                label: 'What fits',
+                isChoice: true,
+              }
             : {})}
           isInText
         />

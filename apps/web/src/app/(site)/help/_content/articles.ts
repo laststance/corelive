@@ -216,7 +216,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Change its words',
-            text: '**Details** and **Your year** keep the words that you finished. So bring the line back, and finish it again.',
+            text: '**Details** and **Your year** keep the words that you finished. So bring the line back, and finish it again. It gets a new time then, and the old one is lost.',
             steps: [
               'Click **Details**, and **Undo** beside the line. The line is open again in its note.',
               'Click **Back to note**. If the line went back into another note, click **View** instead.',
@@ -263,7 +263,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'You know the day',
-            text: 'Click **Your year** at the top of the window, and click the day. It has the last 365 days.',
+            text: 'Click **Your year** at the top of the window, and click the day. It has the last 365 days. Older lines are in **Details**.',
           },
           {
             title: 'You finished it on another Mac',
@@ -381,7 +381,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Open CoreLive once more from the Applications folder. If it was open without a window, the window comes back now.',
               'If you see no window, restart your Mac, and open CoreLive again.',
-              'If that does not help, open the Apple menu, and choose __Force Quit…__ If CoreLive is in the list, click it, and click __Force Quit__. Writing that it could not save is lost then.',
+              'If that does not help, end CoreLive. Writing that it could not save is lost then. Open the Apple menu, and choose __Force Quit…__ If CoreLive is in the list, click it, and click __Force Quit__.',
               '[Download CoreLive](/download), and drag it to the Applications folder again. If Finder asks, choose __Replace__.',
             ],
           },
@@ -612,6 +612,7 @@ export const TOPICS: readonly Topic[] = [
               'Click **Save**, and close the menu with [[esc]].',
               'Click in the line, and press [[⌘ Enter]].',
             ],
+            picture: 'category-form',
           },
         ],
         worked:
@@ -622,7 +623,6 @@ export const TOPICS: readonly Topic[] = [
             text: 'Look at the name at the top left. You may be in another category.',
           },
         ],
-        picture: 'category-form',
         related: ['notes', 'finish-a-line', 'categories'],
         words: 'command return not working finish complete check off broken',
       },
@@ -641,10 +641,16 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked:
           'The button no longer says **Not saved**, and **Details** says “Saved on this Mac”.',
-        stuck: [
+        ways: [
           {
-            sign: '**Retry** does not help, and your Mac has free space?',
-            text: 'First look whether the text of all your categories is in the other app, because the next step deletes what is not saved. Then open the Apple menu, choose __Force Quit…__, and end CoreLive there. It does not quit by itself while something is not saved. Restart your Mac, and open CoreLive again.',
+            title: '**Retry** does not help, and your Mac has free space',
+            text: 'What is not saved is lost when you end CoreLive, so copy it first.',
+            steps: [
+              'Look whether the text of all your categories is in the other app.',
+              'Open the Apple menu, and choose __Force Quit…__',
+              'Choose CoreLive, and click __Force Quit__. It does not quit by itself while something is not saved.',
+              'Restart your Mac, and open CoreLive again.',
+            ],
           },
         ],
         notes: [
@@ -709,7 +715,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'You see “Sign in” in Settings ▸ Account',
-            text: 'This Mac is not connected. Click **Sign in**, and then **Connect this Mac**. [These are the steps](/help/account). A Mac that was connected before connects again by itself.',
+            text: 'This Mac is not connected. Click **Sign in**, and then **Connect this Mac**. [These are the steps](/help/account). If this Mac was connected before, it connects again by itself.',
           },
           {
             title: '**Details** says that a line needs your decision',
@@ -919,8 +925,8 @@ export const TOPICS: readonly Topic[] = [
         ],
         ways: [
           {
-            title: 'You have no GitHub account, but one from Google or Apple',
-            text: 'GitHub can make your account from it. Choose Google or Apple on [the page for a new account](https://github.com/signup).',
+            title: 'Sign up with Google or Apple',
+            text: 'You have no GitHub account yet? GitHub can make one from your account at Google or Apple. Choose it on [the page for a new account](https://github.com/signup).',
           },
           {
             title: 'You do not want a GitHub account',
@@ -952,7 +958,10 @@ export const TOPICS: readonly Topic[] = [
           'Every category has its own note. Choose one in the menu at the top left, and write there.',
         steps: [
           'Click the name of the category at the top left. If you have made none yet, it is General.',
-          'Choose **New category…**, and give it a name and a color.',
+          {
+            text: 'Choose **New category…**, and give it a name and a color.',
+            picture: 'categories',
+          },
           {
             text: 'Click **Create**. The menu closes, and the empty note of the new category is open.',
             picture: 'new-category',
@@ -980,10 +989,9 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Put one category into another',
-            text: 'Open the form of the inner one with **Manage categories…**, or make a new one. Under **Inside**, choose the outer one, such as Home for Garden, and click **Save** or **Create**. There are two levels. General, and a category with others in it, cannot go into another one.',
+            text: 'To put Garden into Home, choose **Manage categories…**, and click Garden. Under **Inside**, choose Home, and click **Save**. A new category has **Inside** too. There are two levels. General, and a category with others in it, cannot go into another one.',
           },
         ],
-        picture: 'categories',
         explains: [
           'live-editor#around-your-writing-the-name-of-the-category',
           'live-editor#the-category-menu-new-category',
@@ -1126,7 +1134,7 @@ export const TOPICS: readonly Topic[] = [
             picture: 'window-options',
           },
           {
-            title: 'Gone when you click another app',
+            title: 'Hide it when you click another app',
             text: 'Turn on **Hide when switching apps** in **Settings ▸ LiveEditor**. It comes back when you return to CoreLive, for example with your shortcut.',
           },
           {
@@ -1215,8 +1223,8 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Change the colors of all windows',
         steps: [
           'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **Appearance** on the left.',
-          'Under **Mode**, choose **Light**, **Dark** or **System**. System follows your Mac. You can choose it only with the palette **Default**.',
           'Under **Palette**, choose one of the seven cards.',
+          'Under **Mode**, choose **Light**, **Dark** or **System**. System follows your Mac. You can choose it only with the palette **Default**.',
         ],
         ways: [
           {
@@ -1230,8 +1238,8 @@ export const TOPICS: readonly Topic[] = [
             picture: 'settings-text',
           },
           {
-            title: 'Go back to the first look',
-            text: 'Choose **Default** under **Palette**, and then **System** under **Mode**. For your writing, click **Reset text** in **Settings ▸ LiveEditor**. If you do not see it, your text has its first look already.',
+            title: 'Reset to the default look',
+            text: 'Choose **Default** under **Palette**, and then **System** under **Mode**. For your writing, click **Reset text** in **Settings ▸ LiveEditor**. If you do not see it, your text has the default look already.',
           },
         ],
         worked:
@@ -1329,11 +1337,11 @@ export const TOPICS: readonly Topic[] = [
         stuck: [
           {
             sign: 'The file does not open?',
-            text: 'It is no plain text, for example a picture, a PDF or a Word file. Or it has more than 51,000 characters.',
+            text: 'It is not a plain text file, but for example a picture, a PDF or a Word file. Or it has more than 51,000 characters.',
           },
           {
             sign: 'It is plain text, and it still does not open?',
-            text: 'An old program may have saved it in a form of its own. Open it there, and save it as UTF-8, which is the usual form today.',
+            text: 'An old program may have saved it in an unusual format. Open it there, and save it as UTF-8, which is the usual one today.',
           },
         ],
         notes: [
@@ -1374,7 +1382,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         notes: [
           '[Make a copy of all your writing](/help/copy-of-my-writing), or [save one note as a file](/help/files).',
-          'Time Machine copies this folder with the rest of your Mac. [This is how writing comes back from it](/help/bring-writing-back).',
+          'Time Machine copies this folder with the rest of your Mac. [Bring your writing back from there](/help/bring-writing-back).',
           'The text of your notes stays on your Mac, unless you export it or connect an AI agent that reads it.',
         ],
         picture: 'folder-inside',
@@ -1408,7 +1416,7 @@ export const TOPICS: readonly Topic[] = [
             picture: 'folder',
           },
           {
-            title: 'One file for other programs',
+            title: 'Export everything to one file',
             text: 'CoreLive cannot bring your notes back from this file. It is in JSON, a common form for data.',
             steps: [
               'Click **Details** at the top of the window, and go to the end of the page.',
@@ -1433,7 +1441,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         notes: [
-          '[This is how writing comes back from a copy](/help/bring-writing-back).',
+          '[Bring your writing back from a copy](/help/bring-writing-back).',
         ],
         explains: ['live-editor#details-export-writing'],
         related: ['bring-writing-back', 'new-mac', 'files'],
@@ -1497,7 +1505,7 @@ export const TOPICS: readonly Topic[] = [
         explains: ['live-editor#details-restore-writing'],
         related: ['line-is-gone', 'older-notes', 'copy-of-my-writing'],
         words:
-          'restore recover backup recovery lost get back deleted earlier export import json folder offline revert undelete',
+          'restore backup recover recovery lost get back deleted earlier export import json folder offline revert undelete',
       },
       {
         slug: 'older-notes',
@@ -1743,7 +1751,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         ways: [
           {
-            title: 'What it says below the name of an agent',
+            title: 'What each status means',
             terms: [
               {
                 name: '“Connected”',
@@ -1853,7 +1861,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'No. You need one only for CoreLive Dashboard, which shows the lines of all your Macs in the browser.',
         before:
-          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac belongs to one account. Another one can take its place only after that account [was deleted](/help/delete-account).',
+          'Connecting sends a copy of all your finished lines to your account, with their times and with the names and colors of your categories. A Mac belongs to one account. To switch to another one, you first have to [delete the old one](/help/delete-account).',
         stepsTitle: 'Connect an account',
         steps: [
           'Open Settings with [[⌘,]] or in the ⋯ menu, and choose **Account** on the left.',
@@ -1895,7 +1903,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         related: ['dashboard', 'sign-out', 'where-is-my-writing'],
         words:
-          'account password sign in login log register google email sync cloud privacy private',
+          'cannot sign in log in login account password register google email sync cloud privacy private',
       },
       {
         slug: 'dashboard',
@@ -2010,7 +2018,7 @@ export const TOPICS: readonly Topic[] = [
             text: 'Click **Open LiveEditor**, and [save your writing](/help/not-saved) first.',
           },
           {
-            sign: 'You see **Clear again**?',
+            sign: 'You see the button “Clear again”?',
             text: 'A part of the sign-in is still on this Mac. Click the button to delete it.',
           },
         ],
@@ -2029,7 +2037,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'Click **Delete account** in the Settings of CoreLive Dashboard. The notes and finished lines on your Macs stay there.',
         before:
-          'Nobody can undo this. The finished lines in the account are gone then. The ones on your Macs stay.',
+          'Nobody can undo this. The finished lines in the account are gone then. The ones on your Macs stay, but a few of them may have their words only in the account. Step 2 saves those.',
         steps: [
           'Open [the Settings of CoreLive Dashboard](/settings), and go to **Account**.',
           'Click **Download as text**, and keep the file. Some lines on your Mac can say that their text is on CoreLive Dashboard. Then their words are only in the account, and in this file.',
@@ -2047,7 +2055,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
           'The page about [privacy](/privacy) says what stays after that.',
-          'A Mac on which you had pressed **Sign out** asks nobody. It learns of the deletion when you sign in there.',
+          'A Mac that is signed out learns of the deletion the next time you sign in there.',
           'To use CoreLive Dashboard again, click **Sign in** in **Settings ▸ Account** on your Mac, and sign in with any account. The same email address works again. CoreLive asks before it sends anything. After **Connect this Mac**, a copy of the finished lines on that Mac goes there. Lines that you had undone stay out, and so do lines without their text.',
         ],
         picture: 'delete-account',

@@ -389,6 +389,7 @@ test('every long article has a list that leads to each of them', async () => {
     'agent-does-not-connect': 'What fits',
     'ai-agents': 'On this page',
     'bring-writing-back': 'What fits',
+    categories: 'On this page',
     'change-a-finished-line': 'What fits',
     'copy-of-my-writing': 'What fits',
     chrome: 'On this page',
@@ -1107,6 +1108,42 @@ test('the button of a folded list is only there while nothing is filtered', asyn
   expect(button).not.toBeVisible()
   await user.clear(field)
   expect(button).toBeVisible()
+})
+
+// Value: protects=a person who looks for the case that fits; fails_when=the first case is marked before anybody has got to
+// one, as if it were the answer, or the steps of another article lose their mark; no_claim=the mark while a person scrolls.
+test('a list of cases marks none at the start, and a list of steps marks the first', async () => {
+  // Arrange: a wide window, where the list stands beside the text
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+  onTestFinished(() => void vi.unstubAllGlobals())
+  // No title has got to the line at which a person reads.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 400, 300, 30),
+  )
+  onTestFinished(() => void vi.restoreAllMocks())
+
+  // Act
+  show('/help/window-is-gone', await visitArticle('window-is-gone'))
+
+  // Assert
+  const cases = screen.getByRole('navigation', { name: 'What fits' })
+  expect(within(cases).getAllByRole('link').length).toBeGreaterThan(3)
+  expect(cases.querySelector('[aria-current]')).toBeNull()
+
+  // Act
+  cleanup()
+  show('/help/chrome', await visitArticle('chrome'))
+
+  // Assert
+  expect(
+    screen
+      .getByRole('navigation', { name: 'On this page' })
+      .querySelector('[aria-current]'),
+  ).toHaveTextContent('Add the extension once')
 })
 
 // Value: protects=a person who looks for the message that they see; fails_when=the parts that belong together have no line

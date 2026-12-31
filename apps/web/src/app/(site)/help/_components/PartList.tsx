@@ -71,8 +71,11 @@ function PartLinks({
   ))
 }
 
-/** The parts that the filter leaves, and the one that a person reads now. */
-function useParts(allParts: readonly Part[]) {
+/**
+ * The parts that the filter leaves, and the one that a person reads now.
+ * @param isChoice - Before a person has got to one, none is marked: a mark on the first case looks like an answer.
+ */
+function useParts(allParts: readonly Part[], isChoice = false) {
   const { counts } = useShownRows()
   const parts = useMemo(
     () =>
@@ -83,7 +86,7 @@ function useParts(allParts: readonly Part[]) {
             .filter(({ count }) => count > 0),
     [allParts, counts],
   )
-  const [current, setCurrent] = useState(allParts[0]?.id)
+  const [current, setCurrent] = useState(isChoice ? undefined : allParts[0]?.id)
 
   useCycleEffect(() => {
     let frame = 0
@@ -105,8 +108,9 @@ function useParts(allParts: readonly Part[]) {
               heading.getBoundingClientRect().top >= 0,
           ) ?? (window.scrollY > 0 ? headings.at(-1) : undefined))
         : undefined
-      const heading = pressed ?? passed.at(-1) ?? headings[0]
-      if (heading) setCurrent(heading.id)
+      const heading =
+        pressed ?? passed.at(-1) ?? (isChoice ? undefined : headings[0])
+      setCurrent(heading?.id)
     }
     const onScroll = (): void => {
       cancelAnimationFrame(frame)
@@ -121,7 +125,7 @@ function useParts(allParts: readonly Part[]) {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('hashchange', onScroll)
     }
-  }, [parts])
+  }, [parts, isChoice])
 
   return { parts, current }
 }
@@ -135,6 +139,7 @@ function useParts(allParts: readonly Part[]) {
  * @param title - What stands above the links.
  * @param label - The name of the list for a screen reader.
  * @param isInText - On a narrow screen, the list stands in the text.
+ * @param isChoice - The parts are cases, and a person looks for the one that fits.
  * @example <PartList parts={[{ title: 'File', id: 'file', count: 5 }]} />
  */
 export function PartList({
@@ -142,13 +147,15 @@ export function PartList({
   title = 'On this page',
   label = title,
   isInText = false,
+  isChoice = false,
 }: {
   parts: readonly Part[]
   title?: string
   label?: string
   isInText?: boolean
+  isChoice?: boolean
 }) {
-  const { parts, current } = useParts(allParts)
+  const { parts, current } = useParts(allParts, isChoice)
   const list = useRef<HTMLElement>(null)
   // In the text, the list scrolls away, and a screen reader would say a mark that means nothing.
   const isBeside = useMediaQuery(BESIDE_THE_TEXT) || !isInText
