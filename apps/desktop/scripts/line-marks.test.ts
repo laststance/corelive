@@ -480,6 +480,8 @@ describe.skipIf(
 
     /** Writes a note and finishes the row that has these words. */
     const finish = async (text: string, words: string): Promise<void> => {
+      // The check mark of the last test was at the same place, and two quick clicks there are one press.
+      await page.waitForTimeout(500)
       await write(text)
       await select(text.indexOf(words) + words.length)
       await page.keyboard.press('Meta+Enter')
