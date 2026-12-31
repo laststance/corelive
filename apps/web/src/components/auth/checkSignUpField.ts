@@ -2,13 +2,14 @@
 export const SIGN_UP_NOTES: Readonly<Record<string, string>> = {
   username: 'You can sign in with it. 4 or more letters, digits, - or _.',
   emailAddress: 'We send a code to it.',
+  password: '8 or more characters, and not from a list of stolen passwords.',
 }
 
 /** Says which part of an email address is missing.
  * @example checkAddress('hana@') // => 'The part after @ is missing.'
  */
 function checkAddress(value: string): string | null {
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) return null
+  if (/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]{2,}$/.test(value)) return null
   return /^[^\s@]+@$/.test(value)
     ? 'The part after @ is missing. Example: name@example.com'
     : 'This address is not complete. Example: name@example.com'

@@ -70,7 +70,7 @@ function NeededMac() {
     <p>
       Needs an M1 chip or later and macOS 13 or later, not an Intel Mac.{' '}
       <Link href="/download#which-mac" className={TEXT_LINK_CLASS}>
-        Which Mac do I have?
+        Which Mac do I need?
       </Link>
     </p>
   )

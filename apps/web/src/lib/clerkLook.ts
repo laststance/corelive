@@ -31,13 +31,18 @@ const FORM_LAYOUT = {
   footerItem: '[&_*]:justify-start',
   backRow: 'ml-0 mr-auto justify-start',
   backLink: 'mr-auto',
-  otpCodeField: 'items-start',
+  otpCodeField: 'mx-0 w-full items-start [&>div]:w-full',
   otpCodeFieldInputs: 'justify-start',
+  otpCodeFieldErrorText:
+    'w-full text-left text-[0.8125rem] leading-[1.125rem] [&_svg]:hidden',
+  // It also stands there when the request for a code got lost.
+  otpCodeFieldSuccessText: 'hidden',
+  formResendCodeLink: 'ml-0 mr-auto',
   formFieldLabel: 'text-left',
   // A mistake that is being corrected is not a mistake any more, and a rule that is broken stands below its
   // field at once; see useFormCare.
   formField:
-    '[&:is([data-edited],[data-untouched])_.cl-formFieldErrorText]:hidden [&:is([data-edited],[data-untouched]):not([data-hint])_input]:border-control-border [&:is([data-edited],[data-hint])>span]:hidden [&[data-hint]>div:last-child:not(:first-child)]:hidden [&[data-hint]_.cl-formFieldHintText]:hidden [&[data-hint]_.cl-formFieldInfoText]:hidden [&[data-hint]_input]:border-destructive after:mt-1 after:w-full after:text-pretty after:text-left after:text-[0.8125rem] after:leading-[1.125rem] data-[note]:after:text-muted-foreground data-[note]:after:content-[attr(data-note)] [&[data-hint]]:after:text-destructive [&[data-hint]]:after:content-[attr(data-hint)]',
+    '[&:is([data-edited],[data-untouched])_.cl-formFieldErrorText]:hidden [&:is([data-edited],[data-untouched]):not([data-hint])_input]:border-control-border [&:is([data-edited],[data-hint])>span]:hidden [&[data-hint]>div:last-child:not(:first-child)]:hidden [&[data-hint]_.cl-formFieldHintText]:hidden [&[data-hint]_.cl-formFieldInfoText]:hidden [&[data-hint]_input]:border-destructive after:mt-1 after:w-full after:text-pretty after:text-left after:text-[0.8125rem] after:leading-[1.125rem] [&[data-note]_.cl-formFieldHintText]:hidden [&[data-note]_.cl-formFieldInfoText]:hidden [&[data-note]_.cl-formFieldSuccessText]:hidden [&[data-wrong]:not([data-hint])]:after:hidden data-[note]:after:text-muted-foreground data-[note]:after:content-[attr(data-note)] [&[data-hint]]:after:text-destructive [&[data-hint]]:after:content-[attr(data-hint)]',
   // One look for every mistake, whoever found it.
   formFieldErrorText: 'text-[0.8125rem] leading-[1.125rem] [&_svg]:hidden',
   // Our own help stands below the form. Clerk's page has only a button for an address that nobody reads.
@@ -82,7 +87,8 @@ export const CLERK_APPEARANCE: ClerkProviderProps['appearance'] = {
     socialButtonsBlockButton: OUTLINE_BUTTON,
     alternativeMethodsBlockButton: OUTLINE_BUTTON,
     alternativeMethodsBlockButtonArrow: 'hidden',
-    formFieldInput: `h-9 max-h-none pointer-coarse:h-11 border border-control-border text-sm shadow-xs aria-invalid:border-destructive pointer-coarse:text-base ${FOCUS}`,
+    // The box for "Sign out of all other devices" has the same class as the fields.
+    formFieldInput: `h-9 max-h-none [&[type=checkbox]]:size-4 [&[type=checkbox]]:min-w-4 pointer-coarse:h-11 border border-control-border text-sm shadow-xs aria-invalid:border-destructive pointer-coarse:text-base ${FOCUS}`,
     formFieldInputShowPasswordButton:
       'pointer-coarse:inset-y-0 pointer-coarse:right-0 pointer-coarse:m-0 pointer-coarse:size-11',
     footerActionLink: TEXT_LINK,
@@ -147,7 +153,7 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
     start: {
       title: 'Create a CoreLive Dashboard account',
       subtitle:
-        'Your finished lines go here with their times and categories, the earlier ones too. The text of your notes and files stays on your Mac.',
+        'Your finished lines go here, the earlier ones too, with their times and the names of your categories and opened files. The text of your notes and files stays on your Mac.',
       actionText: 'Already have an account?',
       actionLink: 'Sign in',
     },
@@ -164,7 +170,11 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
   formFieldLabel__username: 'Username',
   formFieldLabel__emailAddress: 'Email address',
   formFieldInputPlaceholder__username: '',
-  formFieldInputPlaceholder__signUpPassword: 'At least 8 characters',
+  formFieldInputPlaceholder__signUpPassword: '',
+  // The label above the field says the same.
+  formFieldInputPlaceholder__emailAddress: '',
+  formFieldInputPlaceholder__emailAddress_username: '',
+  formFieldInputPlaceholder__password: '',
   lastAuthenticationStrategy: 'Last used',
   unstable__errors: {
     form_identifier_not_found:
@@ -174,11 +184,13 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
     form_param_nil__username: 'Enter a username.',
     form_param_nil__email_address: 'Enter your email address.',
     form_param_nil__password: 'Enter a password.',
+    form_param_nil__code: 'Type all digits of the code.',
     form_param_format_invalid: NOT_AN_ADDRESS,
     form_param_format_invalid__email_address:
       'This address is not complete. Example: name@example.com',
     form_password_incorrect:
       'This is not the password of the account. Try again, or press “Forgot password?”.',
+    form_code_incorrect: 'This is not the code. Check it, or send a new one.',
     form_password_pwned:
       'This password is in a public list of stolen passwords. Choose another one.',
     form_password_length_too_short: 'Use at least 8 characters.',
