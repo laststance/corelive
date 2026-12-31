@@ -1106,3 +1106,29 @@ test('without an answer of the shell, the command for Connect removes nothing', 
     command: `${home}/.local/bin/claude mcp add --scope user --transport stdio corelive -- /Applications/CoreLive.app/Contents/Helpers/corelive-mcp`,
   })
 })
+
+// Value: protects=an entry that the person made by hand, in the folder that only Terminal knows; fails_when=Disconnect hands out a command that removes it although nobody has looked at it; no_claim=none beyond protects.
+test('without an answer of the shell, Disconnect hands out no command that removes an entry', async () => {
+  // Arrange: CoreLive sees its own entry in the usual folder, and Terminal uses another folder
+  await install('claude', '.claude.json', { variable: 'CLAUDE_CONFIG_DIR' })
+  await writeAtHome(
+    '.claude.json',
+    '{"mcpServers":{"corelive":{"command":"/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"}}}',
+  )
+  const byHand =
+    '{"mcpServers":{"corelive":{"command":"/Users/ann/bin/notes-server","env":{"MODE":"mine"}}}}'
+  await writeAtHome('mine/.claude.json', byHand)
+  const agents = await open({ shell: 'exit 1' })
+
+  // Act: the person runs in Terminal whatever the row shows
+  const { agent, failure } = await agents.change('claude', false)
+  if (failure?.command)
+    spawnSync('/bin/sh', ['-c', failure.command], {
+      env: { HOME: home, CLAUDE_CONFIG_DIR: join(home, 'mine') },
+    })
+
+  // Assert
+  expect(await readAtHome('mine/.claude.json')).toBe(byHand)
+  expect(failure).toEqual({ reason: 'shell-silent', command: null })
+  expect(agent.connection).toEqual({ state: 'on' })
+})
