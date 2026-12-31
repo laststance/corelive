@@ -1,5 +1,6 @@
 /**
- * Fails when a public page is wider than its window, in Chromium or in WebKit.
+ * Fails when a public page is wider than its window, or when the strikes of the note on the start page
+ * leave their lines, in Chromium or in WebKit.
  *
  * Safari breaks lines by other rules than Chrome, so a check in one browser misses what a visitor of the
  * other one sees. Run it against a production build before a pull request that changes a public page:
@@ -51,6 +52,23 @@ function findOverflow() {
   }
 }
 
+/** Compares the drawn strikes with the rows of the field under them. The field and the strikes are two layers. */
+function findLooseStrikes() {
+  const field = document.querySelector('textarea')
+  if (!field) return 'there is no note'
+  const { top, bottom } = field.getBoundingClientRect()
+  const strikes = [...document.querySelectorAll('[data-finished-title]')].map(
+    (strike) => strike.getBoundingClientRect(),
+  )
+  if (strikes.length === 0) return 'no line has a strike'
+  const loose = strikes.filter(
+    (strike) => strike.top < top || strike.bottom > bottom,
+  )
+  return loose.length === 0
+    ? null
+    : `${loose.length} of ${strikes.length} strikes are outside of the note, the first ${Math.round(loose[0].top - bottom)} px below it`
+}
+
 const paths = await readPaths()
 const problems = []
 for (const engine of [chromium, webkit]) {
@@ -71,6 +89,12 @@ for (const engine of [chromium, webkit]) {
       for (const width of WIDTHS) {
         await page.setViewportSize({ width, height: 900 })
         const { excess, cause } = await page.evaluate(findOverflow)
+        if (path === '/') {
+          await page.locator('textarea').waitFor()
+          const loose = await page.evaluate(findLooseStrikes)
+          if (loose)
+            problems.push(`${engine.name()} ${width} px ${path}: ${loose}`)
+        }
         if (excess > TOLERANCE_PX)
           problems.push(
             `${engine.name()} ${width} px ${path}: ${excess} px too wide, by ${cause}`,
