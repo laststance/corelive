@@ -111,8 +111,9 @@ export const SkillTreeView = function SkillTreeView() {
   }
 
   /**
-   * Shows the tree the server answered a change of skills with.
-   * A read that began before the change would bring the old skills back, so it is stopped.
+   * Shows the skills the server answered a change with.
+   * A read that began before the change would bring the old skills back, so it is stopped. The
+   * tasks stay as they are shown: one can have been assigned while the answer was on its way.
    * @example await showChangedTree(tree)
    */
   const showChangedTree = async (
@@ -120,7 +121,18 @@ export const SkillTreeView = function SkillTreeView() {
   ): Promise<void> => {
     const queryKey = orpc.skillTree.getMyTree.queryKey()
     await queryClient.cancelQueries({ queryKey })
-    queryClient.setQueryData(queryKey, changedTree)
+    queryClient.setQueryData(queryKey, (shownTree) => {
+      const shownNodes = new Map(
+        shownTree?.nodes.map((node) => [node.id, node]),
+      )
+      return {
+        ...changedTree,
+        nodes: changedTree.nodes.map((node) => ({
+          ...node,
+          assignments: shownNodes.get(node.id)?.assignments ?? node.assignments,
+        })),
+      }
+    })
   }
 
   /** After every answer: another tab can have sorted tasks, and a refused change means an old list. */
@@ -266,7 +278,8 @@ export const SkillTreeView = function SkillTreeView() {
     )
   }
 
-  if (!hasAnyCompletedTodos) {
+  // While a name is being typed the page stays, also when the last task leaves the lists.
+  if (!hasAnyCompletedTodos && namedSkill === undefined) {
     return (
       <SkillTreeMessage>
         <span className="block font-medium text-foreground">

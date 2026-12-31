@@ -137,11 +137,13 @@ function groupCategoryNames(
  * skill. Skills with tasks stay with all of them; the untouched ones held nothing a person had made.
  * @param tx - The transaction that holds the lock on the tree's row.
  * @param tree - The locked tree.
+ * @param changedSkillId - A skill the person is changing right now; it stays although it has no tasks.
  * @example await convertTemplateTree(tx, tree)
  */
 export async function convertTemplateTree(
   tx: Transaction,
   tree: { id: number; userId: number },
+  changedSkillId?: number,
 ): Promise<void> {
   // Locked, so a task that is being assigned right now is either seen below or refused.
   const skills = await tx
@@ -160,18 +162,21 @@ export async function convertTemplateTree(
       ),
     )
   const usedIds = new Set(used.map(({ nodeId }) => nodeId))
-  const keptSkills = skills.filter(({ id }) => usedIds.has(id))
+  const keptSkills = skills.filter(
+    ({ id }) => usedIds.has(id) || id === changedSkillId,
+  )
 
   // Lines first: their foreign keys do not cascade.
   await tx.delete(nodeEdgeTable).where(eq(nodeEdgeTable.skillTreeId, tree.id))
-  await tx
-    .delete(skillNodeTable)
-    .where(
-      and(
-        eq(skillNodeTable.skillTreeId, tree.id),
-        notInArray(skillNodeTable.id, [...usedIds]),
+  await tx.delete(skillNodeTable).where(
+    and(
+      eq(skillNodeTable.skillTreeId, tree.id),
+      notInArray(
+        skillNodeTable.id,
+        keptSkills.map(({ id }) => id),
       ),
-    )
+    ),
+  )
   await tx
     .update(skillTreeTable)
     .set({ name: SKILL_TREE_NAME, templateKey: null })

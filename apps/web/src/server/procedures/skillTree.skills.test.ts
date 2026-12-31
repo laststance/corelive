@@ -295,6 +295,31 @@ describeIfDb("a person's own skills (real PostgreSQL)", () => {
     ])
   })
 
+  // Value: protects=the first change on a page that still shows the old tree; fails_when=the skill to rename or remove is gone before it is changed; no_claim=none beyond protects.
+  test('an untouched fixed skill can still be renamed or removed as the first change', async () => {
+    // Arrange
+    const renaming = await arrangeAccount()
+    const renamed = await arrangeOldTree(renaming.userId)
+    const removing = await arrangeAccount()
+    const removed = await arrangeOldTree(removing.userId)
+
+    // Act
+    const afterRename = await call(
+      renameSkill,
+      { nodeId: renamed.git, name: 'Reviews' },
+      as(renaming.clerkId),
+    )
+    const afterRemove = await call(
+      removeSkill,
+      { nodeId: removed.git },
+      as(removing.clerkId),
+    )
+
+    // Assert
+    expect(namesOf(afterRename)).toEqual(['Reviews', 'General'])
+    expect(namesOf(afterRemove)).toEqual(['General'])
+  })
+
   // Value: protects=two tabs that open the page together; fails_when=every category appears twice; no_claim=none beyond protects.
   test('two visits at the same moment change an old tree only once', async () => {
     // Arrange

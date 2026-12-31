@@ -413,6 +413,49 @@ test('after a change of skills both lists show what another tab has sorted', asy
   ).toBeVisible()
 })
 
+// Value: protects=a task assigned while a skill is being removed; fails_when=the older answer takes it off the page and nothing brings it back; no_claim=none beyond protects.
+test('an answer about skills does not hide a task that was assigned meanwhile', async () => {
+  // Arrange — the lists cannot be read again after the assignment.
+  const { user, panel } = await openPanel()
+  await user.click(within(panel).getByRole('checkbox', { name: /Fix login/ }))
+  await user.click(within(panel).getByRole('combobox', { name: 'Assign to' }))
+  await user.click(screen.getByRole('option', { name: 'Git' }))
+  server.isTreeUnreachable = true
+  await user.click(within(panel).getByRole('button', { name: 'Assign 1 task' }))
+  await screen.findByText('1 task assigned to Git.')
+
+  // Act — the answer to the removal knows nothing of the task.
+  await user.click(screen.getByRole('button', { name: /^APIs,/ }))
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^APIs,/ })).toBeNull(),
+  )
+
+  // Assert
+  expect(
+    screen.getByRole('button', { name: 'Git, 1 task assigned' }),
+  ).toBeVisible()
+})
+
+// Value: protects=a typed name while the lists change; fails_when=the page turns into "Nothing to assign yet" and takes the dialog with it; no_claim=none beyond protects.
+test('a refused name stays although no task is left in the lists', async () => {
+  // Arrange — another tab assigned every task, and only that list can be read again.
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  server.assigned = TASKS.map(({ id }) => ({ id, nodeId: 1, todoId: id }))
+  server.isTreeUnreachable = true
+
+  // Act
+  await user.keyboard('git{Enter}')
+
+  // Assert
+  expect(await screen.findByRole('alert')).toBeVisible()
+  expect(
+    await screen.findByText('0 unassigned tasks', { ignore: false }),
+  ).toBeInTheDocument()
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('git')
+})
+
 // Value: protects=a refused name; fails_when=the dialog closes, the typed text is gone, or nobody says why; no_claim=when the server refuses.
 test('a name that is taken stays in the field with the reason below it', async () => {
   // Arrange

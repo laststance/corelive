@@ -62,6 +62,7 @@ export function NodePopover({
         side={isMobile ? 'bottom' : 'right'}
         sideOffset={8}
         collisionPadding={16}
+        className="max-h-(--radix-popover-content-available-height) overflow-y-auto"
       >
         <h2 id={headingId} className="wrap-anywhere text-sm font-medium">
           {name}

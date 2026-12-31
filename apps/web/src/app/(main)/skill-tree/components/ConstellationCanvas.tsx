@@ -38,7 +38,8 @@ interface ConstellationCanvasProps {
  * Draws the skills and the lines between them across the space it gets.
  *
  * {@link SkillTreeView} renders it. Positions are percentages, so it follows the window without
- * measuring. Below 760×700px names would run into each other, so it keeps that size and scrolls.
+ * measuring. Below 760×700px names would run into each other, so it keeps that size and scrolls;
+ * the size is in rem, because the names grow with the browser's font size.
  * @param nodes - Skills with their position and task count.
  * @param edges - Connections between skills.
  * @param openNodeId - Skill whose task list is showing, if any.
@@ -83,7 +84,7 @@ export function ConstellationCanvas({
 
   return (
     <div ref={scrollRef} className="h-full overflow-auto">
-      <div className="relative h-full min-h-[700px] min-w-[760px]">
+      <div className="relative h-full min-h-[43.75rem] min-w-[47.5rem]">
         {/* The margin keeps the outermost names inside the canvas. */}
         <div
           role="group"

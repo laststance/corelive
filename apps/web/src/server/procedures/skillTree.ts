@@ -495,11 +495,16 @@ export const unassignTask = authMiddleware
  * the untouched ones at the next read.
  * @param tx - The transaction.
  * @param userId - The person's database ID.
+ * @param changedSkillId - The skill to change, which an old tree then keeps.
  * @returns The locked tree.
  * @throws `NOT_FOUND` for an account without a tree.
  * @example const tree = await lockTree(tx, context.user.id)
  */
-async function lockTree(tx: SkillTransaction, userId: number) {
+async function lockTree(
+  tx: SkillTransaction,
+  userId: number,
+  changedSkillId?: number,
+) {
   const [tree] = await tx
     .select()
     .from(skillTreeTable)
@@ -508,7 +513,8 @@ async function lockTree(tx: SkillTransaction, userId: number) {
   if (!tree)
     throw new ORPCError('NOT_FOUND', { message: 'Skill Tree not found' })
   // Another tab can have done it while this one waited for the lock.
-  if (tree.templateKey === OLD_TEMPLATE_KEY) await convertTemplateTree(tx, tree)
+  if (tree.templateKey === OLD_TEMPLATE_KEY)
+    await convertTemplateTree(tx, tree, changedSkillId)
   return tree
 }
 
@@ -526,6 +532,7 @@ type SkillTransaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
  * @param action - What the log calls the change when it fails.
  * @param userId - The caller's database ID.
  * @param change - The change; a refusal it throws reaches the caller and nothing is saved.
+ * @param changedSkillId - The skill it is about, unless it is a new one.
  * @returns The whole tree after the change.
  * @throws `NOT_FOUND` for an account without a tree.
  * @example return changeSkills('addSkill', context.user.id, async (tx, tree) => { ... })
@@ -534,10 +541,11 @@ async function changeSkills(
   action: string,
   userId: number,
   change: (tx: SkillTransaction, tree: LockedTree) => Promise<void>,
+  changedSkillId?: number,
 ) {
   try {
     return await runTransaction(async (tx) => {
-      const tree = await lockTree(tx, userId)
+      const tree = await lockTree(tx, userId, changedSkillId)
       const skills = await tx
         .select({
           id: skillNodeTable.id,
@@ -621,14 +629,19 @@ export const renameSkill = authMiddleware
   .input(RenameSkillInputSchema)
   .output(SkillTreeSchema)
   .handler(async ({ input, context }) =>
-    changeSkills('renameSkill', context.user.id, async (tx, tree) => {
-      refuseForeignSkill(tree, input.nodeId)
-      refuseTakenName(tree, input.name, input.nodeId)
-      await tx
-        .update(skillNodeTable)
-        .set({ name: input.name })
-        .where(eq(skillNodeTable.id, input.nodeId))
-    }),
+    changeSkills(
+      'renameSkill',
+      context.user.id,
+      async (tx, tree) => {
+        refuseForeignSkill(tree, input.nodeId)
+        refuseTakenName(tree, input.name, input.nodeId)
+        await tx
+          .update(skillNodeTable)
+          .set({ name: input.name })
+          .where(eq(skillNodeTable.id, input.nodeId))
+      },
+      input.nodeId,
+    ),
   )
 
 /**
@@ -640,32 +653,39 @@ export const removeSkill = authMiddleware
   .input(RemoveSkillInputSchema)
   .output(SkillTreeSchema)
   .handler(async ({ input, context }) =>
-    changeSkills('removeSkill', context.user.id, async (tx, tree) => {
-      refuseForeignSkill(tree, input.nodeId)
-      // Waits for a task that is being assigned here, and makes the next one fail instead of vanish.
-      await tx
-        .select({ id: skillNodeTable.id })
-        .from(skillNodeTable)
-        .where(eq(skillNodeTable.id, input.nodeId))
-        .for('update')
-      const [task] = await tx
-        .select({ id: nodeAssignmentTable.id })
-        .from(nodeAssignmentTable)
-        .where(eq(nodeAssignmentTable.nodeId, input.nodeId))
-        .limit(1)
-      if (task)
-        throw new ORPCError('CONFLICT', {
-          message: 'Move its tasks to another skill first.',
-        })
-      // Lines first: their foreign keys do not cascade.
-      await tx
-        .delete(nodeEdgeTable)
-        .where(
-          or(
-            eq(nodeEdgeTable.fromNodeId, input.nodeId),
-            eq(nodeEdgeTable.toNodeId, input.nodeId),
-          ),
-        )
-      await tx.delete(skillNodeTable).where(eq(skillNodeTable.id, input.nodeId))
-    }),
+    changeSkills(
+      'removeSkill',
+      context.user.id,
+      async (tx, tree) => {
+        refuseForeignSkill(tree, input.nodeId)
+        // Waits for a task that is being assigned here, and makes the next one fail instead of vanish.
+        await tx
+          .select({ id: skillNodeTable.id })
+          .from(skillNodeTable)
+          .where(eq(skillNodeTable.id, input.nodeId))
+          .for('update')
+        const [task] = await tx
+          .select({ id: nodeAssignmentTable.id })
+          .from(nodeAssignmentTable)
+          .where(eq(nodeAssignmentTable.nodeId, input.nodeId))
+          .limit(1)
+        if (task)
+          throw new ORPCError('CONFLICT', {
+            message: 'Move its tasks to another skill first.',
+          })
+        // Lines first: their foreign keys do not cascade.
+        await tx
+          .delete(nodeEdgeTable)
+          .where(
+            or(
+              eq(nodeEdgeTable.fromNodeId, input.nodeId),
+              eq(nodeEdgeTable.toNodeId, input.nodeId),
+            ),
+          )
+        await tx
+          .delete(skillNodeTable)
+          .where(eq(skillNodeTable.id, input.nodeId))
+      },
+      input.nodeId,
+    ),
   )
