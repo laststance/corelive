@@ -328,6 +328,8 @@ export const skillNodeTable = pgTable(
   {
     id: serial('id').primaryKey(),
     skillTreeId: integer('skillTreeId').notNull(),
+    /** The category that the skill started from. The person can give the skill another name, and its lines still find it. */
+    categoryId: integer('categoryId'),
     name: text('name').notNull(),
     description: text('description'),
     icon: text('icon'),
@@ -355,6 +357,14 @@ export const skillNodeTable = pgTable(
     })
       .onUpdate('cascade')
       .onDelete('cascade'),
+    // The skill outlives its category.
+    foreignKey({
+      columns: [table.categoryId],
+      foreignColumns: [categoryTable.id],
+      name: 'SkillNode_categoryId_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('set null'),
   ],
 )
 

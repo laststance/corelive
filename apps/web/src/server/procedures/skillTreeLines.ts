@@ -19,14 +19,17 @@ import {
   categoryTable,
   completedTable,
   nodeAssignmentTable,
-  nodeEdgeTable,
   skillNodeTable,
   todoTable,
 } from '@/db/schema'
 import { runTransaction } from '@/db/transaction'
 import { createModuleLogger } from '@/lib/logger'
 import { getCompletionCategoryPath } from '@/lib/rollupCategoryTotals'
-import { normalizeSkillName } from '@/server/normalizeSkillName'
+import {
+  matchSkills,
+  readSkillCategories,
+  rememberCategories,
+} from '@/server/skillCategories'
 
 import { authMiddleware } from '../middleware/auth'
 import {
@@ -256,71 +259,10 @@ export const sortLines = authMiddleware
   )
 
 /**
- * Finds the skill that stands for each category. {@link sortByCategory} asks it once for all lines.
- *
- * "Work / Meetings" and "Home / Meetings" are two categories, but a tree has each name once. The skill
- * belongs to the one whose parent it stands below. The other one, and a category without a skill of its
- * name, use the skill of their parent, so no line lands in a part of the tree where it does not belong.
- * @returns The skill of each category that has one.
- * @example matchSkills(categories, skills, edges).get(12) // => 3
- */
-function matchSkills(
-  categories: { id: number; name: string; parentId: number | null }[],
-  skills: { id: number; name: string }[],
-  edges: { fromNodeId: number; toNodeId: number }[],
-): Map<number | null, number> {
-  const skillByName = new Map(
-    skills.map((skill) => [normalizeSkillName(skill.name), skill]),
-  )
-  const parentOf = new Map(
-    edges.map(({ fromNodeId, toNodeId }) => [toNodeId, fromNodeId]),
-  )
-  const rootNames = new Set(
-    categories
-      .filter(({ parentId }) => parentId === null)
-      .map(({ name }) => normalizeSkillName(name)),
-  )
-  const matches = new Map<number | null, number>()
-  for (const category of categories) {
-    if (category.parentId !== null) continue
-    const skill = skillByName.get(normalizeSkillName(category.name))
-    if (skill) matches.set(category.id, skill.id)
-  }
-  const children = categories.filter(({ parentId }) => parentId !== null)
-  const matchesOfChildren = new Map<number, number>()
-  for (const category of children) {
-    const name = normalizeSkillName(category.name)
-    const skill = skillByName.get(name)
-    const parentSkill = matches.get(category.parentId)
-    const skillAbove = skill && parentOf.get(skill.id)
-    const namesakes = children.filter(
-      (other) => normalizeSkillName(other.name) === name,
-    )
-    const isInParent = skillAbove !== undefined && skillAbove === parentSkill
-    const isOwn =
-      skill !== undefined &&
-      (isInParent ||
-        (!rootNames.has(name) &&
-          // Without a second category of this name, a person can put the skill anywhere, or rename the one above.
-          (namesakes.length === 1 ||
-            // A skill that was added by hand stands in no other one, and then only its name counts.
-            skillAbove === undefined ||
-            // The skill above has another name now: only the category that lost its parent in this way fits.
-            (parentSkill === undefined &&
-              !namesakes.some(
-                ({ parentId }) => matches.get(parentId) === skillAbove,
-              )))))
-    const match = isOwn ? skill.id : parentSkill
-    if (match !== undefined) matchesOfChildren.set(category.id, match)
-  }
-  return new Map([...matches, ...matchesOfChildren])
-}
-
-/**
- * Puts every line and old task without a skill into the skill with the name of its category.
+ * Puts every line and old task without a skill into the skill of its category.
  *
  * Skills start as a copy of the categories, so for most people this sorts everything with one press.
- * A category without such a skill uses the skill of its parent.
+ * {@link matchSkills} finds them, also after a new name. A category without a skill uses the one of its parent.
  * @returns The new assignments, so that the page can take exactly these back, and which lines stay.
  * @example await call(sortByCategory, undefined, session) // => { assignmentIds: [81, 82], skillCount: 2, leftCount: 0, leftCategories: [] }
  */
@@ -329,26 +271,11 @@ export const sortByCategory = authMiddleware
   .handler(async ({ context }) => {
     const userId = context.user.id
     return changeLines('sortByCategory', userId, async (tx, treeId) => {
-      const skills = await tx
-        .select({ id: skillNodeTable.id, name: skillNodeTable.name })
-        .from(skillNodeTable)
-        .where(eq(skillNodeTable.skillTreeId, treeId))
-      const categories = await tx
-        .select({
-          id: categoryTable.id,
-          name: categoryTable.name,
-          parentId: categoryTable.parentId,
-        })
-        .from(categoryTable)
-        .where(eq(categoryTable.userId, userId))
-      const edges = await tx
-        .select({
-          fromNodeId: nodeEdgeTable.fromNodeId,
-          toNodeId: nodeEdgeTable.toNodeId,
-        })
-        .from(nodeEdgeTable)
-        .where(eq(nodeEdgeTable.skillTreeId, treeId))
-      const skillByCategory = matchSkills(categories, skills, edges)
+      const tree = await readSkillCategories(tx, treeId, userId)
+      const { categories } = tree
+      const { skillByCategory, ownCategories } = matchSkills(tree)
+      // From here on these skills can be renamed, and so can their categories.
+      await rememberCategories(tx, tree.skills, ownCategories)
 
       // The locks let an undo on a Mac wait until its line has a skill, and then take both away.
       const lines = await tx

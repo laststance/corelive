@@ -1675,7 +1675,7 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Open [Skill Tree](/skill-tree) in CoreLive Dashboard.',
           'On your first visit, you see a skill for each category. For a newer category, click **Add skill**. If you removed all skills, click **Make a skill for each category**.',
-          'Click **Add all by category**. Each finished line without a skill goes into the skill with the name of its category. If there is none, it goes into the skill of the category above.',
+          'Click **Add all by category**. Each finished line without a skill goes into the skill of its category, also when you gave the skill another name. If there is none, it goes into the skill of the category above.',
         ],
         ways: [
           {
