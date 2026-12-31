@@ -305,13 +305,19 @@ export function HelpPicture({ name }: { name: PictureName }) {
             {/* On a phone the letters in it are too small to read. */}
             <a
               href={light.src}
-              className={cn(TEXT_LINK_CLASS, 'dark:hidden md:hidden')}
+              className={cn(
+                TEXT_LINK_CLASS,
+                'pointer-coarse:py-3 inline-block dark:hidden md:hidden',
+              )}
             >
               Open it in full size
             </a>
             <a
               href={dark.src}
-              className={cn(TEXT_LINK_CLASS, 'hidden dark:max-md:inline')}
+              className={cn(
+                TEXT_LINK_CLASS,
+                'pointer-coarse:py-3 hidden dark:max-md:inline-block',
+              )}
             >
               Open it in full size
             </a>

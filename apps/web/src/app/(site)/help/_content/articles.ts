@@ -1446,6 +1446,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When the update does not work, quit CoreLive with [[⌘Q]], [download it](/download), and put it into the Applications folder again. When Finder asks, choose __Replace__. Your writing stays on your Mac.',
         notes: [
+          '**Settings ▸ Updates** shows the version you have. In an older CoreLive, **CoreLive ▸ About CoreLive** does.',
           'With **Later** before the download, CoreLive asks again. With **Later** after it, the new version is installed when you quit CoreLive.',
         ],
         picture: 'settings-updates',
@@ -1459,7 +1460,8 @@ export const TOPICS: readonly Topic[] = [
           'requirements',
           'report-a-problem',
         ],
-        words: 'upgrade update install download release latest',
+        words:
+          'upgrade update install download release latest which version do i have number about',
       },
       {
         slug: 'remove',

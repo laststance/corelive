@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 const FIRST_STEPS = [
   'Open CoreLive. If you do not have it yet, [download it](/download).',
   'Write one thing, for example: Water the plants.',
-  'Press [[⌘ Enter]]. CoreLive writes `- [x]` in front, the usual sign for done, and the line stays.',
+  'Press [[⌘ Enter]]. CoreLive puts a check mark in front, and the line stays.',
 ]
 
 /** Thirty links with a strong line below them would be a wall, so the line is as quiet as a border. */
