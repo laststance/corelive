@@ -12,20 +12,33 @@ const RELEASE_REVALIDATE_SECONDS = 300
 /** How long a visitor waits for GitHub before the releases page takes over. */
 const RELEASE_TIMEOUT_MS = 4000
 
-/** The newest DMG, as the download page and the download address need it. */
+/** One file of a release. */
+export interface MacFile {
+  name: string
+  url: string
+  /** Size in bytes. */
+  size: number
+}
+
+/** The newest release, as the download page and the download address need it. */
 export interface MacRelease {
   version: string
-  dmgUrl: string
-  /** Size of the DMG in bytes. */
-  size: number
+  /** For every browser that only saves the file: its window shows the app and the Applications folder. */
+  dmg: MacFile
+  /** For Safari, which unpacks it by itself, so that the app stands in the Downloads folder. */
+  zip: MacFile
   /** The day of the release, as an ISO datetime. */
   releasedAt: string
 }
 
+const SizeSchema = z.coerce.number().int().positive()
+
 const UpdateFileSchema = z.object({
   version: z.string().regex(/^\d+\.\d+\.\d+$/),
   dmgName: z.string().regex(/^CoreLive-[\d.]+-arm64\.dmg$/),
-  size: z.coerce.number().int().positive(),
+  dmgSize: SizeSchema,
+  zipName: z.string().regex(/^CoreLive-[\d.]+-arm64-mac\.zip$/),
+  zipSize: SizeSchema,
   releasedAt: z.iso.datetime(),
 })
 
@@ -35,24 +48,29 @@ const UpdateFileSchema = z.object({
  * electron-builder writes that file, so its few lines are read with patterns and then checked.
  * {@link getLatestMacRelease} calls it after every download of the file.
  * @param text - The whole file.
- * @returns The release, or null when the file has no DMG for Apple silicon or an unknown form.
+ * @returns The release, or null when a file for Apple silicon is missing or the form is unknown.
  * @example parseUpdateFile(text)?.version // => '0.33.0'
  */
 function parseUpdateFile(text: string): MacRelease | null {
   const dmg = /url: (\S+\.dmg)\s+sha512: \S+\s+size: (\d+)/.exec(text)
+  const zip = /url: (\S+\.zip)\s+sha512: \S+\s+size: (\d+)/.exec(text)
   const parsed = UpdateFileSchema.safeParse({
     version: /^version: (\S+)/m.exec(text)?.[1],
     dmgName: dmg?.[1],
-    size: dmg?.[2],
+    dmgSize: dmg?.[2],
+    zipName: zip?.[1],
+    zipSize: zip?.[2],
     releasedAt: /^releaseDate: '?([^'\s]+)/m.exec(text)?.[1],
   })
   if (!parsed.success) return null
-  const { version, dmgName, size, releasedAt } = parsed.data
+  const { version, dmgName, dmgSize, zipName, zipSize, releasedAt } =
+    parsed.data
+  const folder = `${ALL_RELEASES_URL}/download/v${version}`
   return {
     version,
-    size,
     releasedAt,
-    dmgUrl: `${ALL_RELEASES_URL}/download/v${version}/${dmgName}`,
+    dmg: { name: dmgName, url: `${folder}/${dmgName}`, size: dmgSize },
+    zip: { name: zipName, url: `${folder}/${zipName}`, size: zipSize },
   }
 }
 

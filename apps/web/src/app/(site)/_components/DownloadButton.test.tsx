@@ -3,13 +3,30 @@ import userEvent from '@testing-library/user-event'
 import { renderToString } from 'react-dom/server'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import type { MacRelease } from '../download/latestMacRelease'
+
 import { DownloadButton } from './DownloadButton'
 
 const MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-const VERSION = 'Version 0.33.0, 128 MB'
+const CHROME =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36'
+const RELEASE: MacRelease = {
+  version: '0.33.0',
+  releasedAt: '2026-12-31T10:30:00.000Z',
+  dmg: {
+    name: 'CoreLive-0.33.0-arm64.dmg',
+    url: 'https://github.com/laststance/corelive/releases/download/v0.33.0/CoreLive-0.33.0-arm64.dmg',
+    size: 128_018_571,
+  },
+  zip: {
+    name: 'CoreLive-0.33.0-arm64-mac.zip',
+    url: 'https://github.com/laststance/corelive/releases/download/v0.33.0/CoreLive-0.33.0-arm64-mac.zip',
+    size: 122_904_118,
+  },
+}
 
 /** Makes the page believe that it is open on the given device. */
 function visitWith(userAgent: string, touchPoints: number): void {
@@ -26,30 +43,47 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('one press asks for the file on a Mac, and the next step stands where it was pressed', async () => {
-  // Arrange
-  visitWith(MAC, 0)
-  const user = userEvent.setup()
-  render(<DownloadButton version={VERSION} />)
-  const link = screen.getByRole('link', { name: 'Download for Mac' })
-  expect(screen.getByText(VERSION)).toBeVisible()
-  // The test page has no server that could answer with a file.
-  link.addEventListener('click', (event) => event.preventDefault())
+test.each([
+  [
+    'Chrome',
+    CHROME,
+    'Version 0.33.0, 128 MB',
+    /When it is there, open it, and open CoreLive in its window/,
+    'Choose the file that ends in .dmg',
+    'https://github.com/laststance/corelive/releases',
+  ],
+  [
+    'Safari',
+    MAC,
+    'Version 0.33.0, 123 MB',
+    /Press Allow\. Then click Downloads in the Dock, and CoreLive in it/,
+    'Take the disk image',
+    '/download/mac?file=dmg',
+  ],
+])(
+  'one press asks for the file on a Mac, and the next step of %s stands where it was pressed',
+  async (_name, userAgent, version, nextStep, wayOut, address) => {
+    // Arrange
+    visitWith(userAgent, 0)
+    const user = userEvent.setup()
+    render(<DownloadButton release={RELEASE} />)
+    const link = screen.getByRole('link', { name: 'Download for Mac' })
+    expect(screen.getByText(version)).toBeVisible()
+    // The test page has no server that could answer with a file.
+    link.addEventListener('click', (event) => event.preventDefault())
 
-  // Act
-  await user.click(link)
+    // Act
+    await user.click(link)
 
-  // Assert
-  expect(link).toHaveAttribute('href', '/download/mac')
-  expect(
-    screen.getByText(
-      /When it is there, open it, drag CoreLive to Applications/,
-    ),
-  ).toBeVisible()
-  expect(
-    screen.getByRole('link', { name: 'Choose the file that ends in .dmg' }),
-  ).toHaveAttribute('href', 'https://github.com/laststance/corelive/releases')
-})
+    // Assert
+    expect(link).toHaveAttribute('href', '/download/mac')
+    expect(screen.getByText(nextStep)).toBeVisible()
+    expect(screen.getByRole('link', { name: wayOut })).toHaveAttribute(
+      'href',
+      address,
+    )
+  },
+)
 
 test.each([
   ['an iPhone', IPHONE, 5],
@@ -61,7 +95,7 @@ test.each([
     // Arrange
     visitWith(userAgent, touchPoints)
     const user = userEvent.setup()
-    render(<DownloadButton version={VERSION} />)
+    render(<DownloadButton release={RELEASE} />)
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Copy the link' }))
@@ -84,7 +118,7 @@ test('opens the share sheet on a phone that has one, so the address reaches the 
   const user = userEvent.setup()
   const share = vi.fn(async () => {})
   vi.stubGlobal('navigator', Object.assign(navigator, { share }))
-  render(<DownloadButton version={VERSION} />)
+  render(<DownloadButton release={RELEASE} />)
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Share the link' }))
@@ -114,7 +148,7 @@ test.each([
       throw new DOMException('Share failed', errorName)
     })
     vi.stubGlobal('navigator', Object.assign(navigator, { share }))
-    render(<DownloadButton version={VERSION} />)
+    render(<DownloadButton release={RELEASE} />)
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Share the link' }))
@@ -127,7 +161,7 @@ test.each([
 
 test('a phone without scripts gets the address and no button that does nothing', () => {
   // Arrange / Act
-  const html = renderToString(<DownloadButton version={VERSION} />)
+  const html = renderToString(<DownloadButton release={RELEASE} />)
 
   // Assert
   expect(html).toContain('value="corelive.app/download"')
@@ -142,7 +176,7 @@ test('says how to copy the address by hand when the browser refuses', async () =
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
     new DOMException('Write permission denied.', 'NotAllowedError'),
   )
-  render(<DownloadButton version={VERSION} />)
+  render(<DownloadButton release={RELEASE} />)
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Copy the link' }))
@@ -173,7 +207,7 @@ test('a Mac that reports an Intel chip is told so before it gets a file it canno
   )
 
   // Act
-  render(<DownloadButton version={VERSION} />)
+  render(<DownloadButton release={RELEASE} />)
 
   // Assert
   expect(
