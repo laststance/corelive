@@ -114,7 +114,7 @@ describe('qa:offline-editor CLI contract', () => {
 })
 
 describe('qa:settings CLI contract', () => {
-  test('--help lists all 15 settings states', () => {
+  test('--help lists all 20 settings states', () => {
     // Arrange + Act
     const result = runDesktopScript('scripts/qa-settings.ts', ['--help'], {
       QA_FIXTURE_DIST: join(scratch, 'no-build'),
@@ -122,7 +122,7 @@ describe('qa:settings CLI contract', () => {
 
     // Assert
     expect(result.status).toBe(0)
-    expect(SETTINGS_FIXTURE_STATES).toHaveLength(16)
+    expect(SETTINGS_FIXTURE_STATES).toHaveLength(21)
     for (const state of SETTINGS_FIXTURE_STATES)
       expect(result.stdout).toContain(state.name)
   })
@@ -229,7 +229,7 @@ describe.skipIf(!existsSync(builtSettings))(
         ).toBe('Application')
 
         // Act + Assert: each state shows its ready text
-        expect(server.first.states).toHaveLength(16)
+        expect(server.first.states).toHaveLength(21)
         for (const state of SETTINGS_FIXTURE_STATES) {
           await page.goto(`${server.first.url}?state=${state.name}`)
           await page

@@ -287,6 +287,10 @@ A page that explains a key shows it as `Key`: a 28px high box with a 1px border 
 
 A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border, 8px corners, with a Copy button that answers in place. It breaks after a space or a slash, and never inside a word.
 
+### Agents in Settings
+
+**Settings ▸ AI agents** has one line for each agent: its name, its state in words below the name, and one outlined button at the right. Thin lines separate the rows. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
+
 ### The heatmap
 
 One cell is one day, and the grid shows 365 days in weeks. A cell is a button that opens its day. The arrow keys move by day and by week. The best day of each month has a thin ring.

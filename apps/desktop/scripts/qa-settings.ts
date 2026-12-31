@@ -107,6 +107,7 @@ if (!spec) {
 } else {
   let account = { state:'never-attached', boundEmail:null, signedInEmail:null, waitingCount:0, needsALookCount:0, lastSyncedAt:null, pendingConnect:null, firstUpload:null, signIn:'idle', ...spec.account };
   const stored = { revision: 1, settings: SETTINGS, theme: 'system' };
+  const agents = spec.agents ?? { place: 'ready', helper: '', agents: [] };
   const listeners = new Set();
   const emit = () => { for (const listener of listeners) listener(); };
   const done = async (result) => {
@@ -159,6 +160,18 @@ if (!spec) {
       setChromeExtension: async () => true,
       showChromeExtensionFolder: async () => true,
     },
+    agents: {
+      list: async () => structuredClone(agents),
+      change: async (id, isWanted) => {
+        // Long enough to see it on a video.
+        await sleep(spec.agentAnswer === 'pending' ? 2 ** 31 - 1 : 900);
+        const agent = agents.agents.find((known) => known.id === id);
+        if (!spec.agentAnswer) agent.connection = { state: isWanted ? 'on' : 'off' };
+        return { agent: structuredClone(agent), failure: spec.agentAnswer ?? null };
+      },
+      openInstallPage: async () => true,
+      copy: async () => true,
+    },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () => false,
       setVisibleOnAllWorkspaces: async () => true,
@@ -187,10 +200,10 @@ if (!spec) {
     return null;
   };
   window.addEventListener('load', async () => {
-    if (name !== 'application' && !spec.place) {
+    if (name !== 'application' && (spec.agents || !spec.place)) {
       const menu = await waitForControl(() => document.querySelector('select[aria-label="Current settings section"]'));
       if (!menu) return;
-      menu.value = 'Account';
+      menu.value = spec.agents ? 'AI agents' : 'Account';
       menu.dispatchEvent(new Event('change', { bubbles: true }));
     }
     for (const source of spec.drive ?? []) {

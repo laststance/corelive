@@ -125,6 +125,13 @@ export function createSettingsBridge(): SettingsWindowAPI {
       showChromeExtensionFolder: async () =>
         typedInvoke('settings:showChromeExtensionFolder'),
     },
+    agents: {
+      list: async () => typedInvoke('agents:list'),
+      change: async (id, isWanted) =>
+        typedInvoke('agents:change', id, isWanted),
+      openInstallPage: async (id) => typedInvoke('agents:openInstallPage', id),
+      copy: async (text) => typedInvoke('agents:copy', text),
+    },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () =>
         typedInvoke('live-editor-get-visible-on-all-workspaces'),

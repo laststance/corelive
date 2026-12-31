@@ -158,15 +158,47 @@ export function InApplicationsFolder({
   const place = useAppPlace(api)
   if (!place?.needsMove) return <>{children}</>
   return (
+    <MoveOffer api={api} place={place}>
+      Start at Login, the Chrome extension, updates and AI agents need it there.
+    </MoveOffer>
+  )
+}
+
+/**
+ * Asks for the move before agents can be connected, because they keep the path of the app.
+ *
+ * {@link AgentsSection} shows it above its list when main says that this run may not connect them.
+ * @example {list.place === 'outside-applications' && <MoveBeforeAgents api={api.place} />}
+ */
+export function MoveBeforeAgents({ api }: { api: AppPlaceAPI }) {
+  const place = useAppPlace(api)
+  if (!place?.needsMove) return null
+  return (
+    <MoveOffer api={api} place={place}>
+      An agent would lose CoreLive here. Connect your agents after the move.
+    </MoveOffer>
+  )
+}
+
+/** The sentence, the reason and the button, as Settings shows them.
+ * @example <MoveOffer api={api} place={place}>Updates need it there.</MoveOffer>
+ */
+function MoveOffer({
+  api,
+  place,
+  children,
+}: {
+  api: AppPlaceAPI
+  place: AppPlace
+  children: ReactNode
+}) {
+  return (
     <div className="flex flex-col items-start gap-3">
       <div className="space-y-1">
         <p role="status" className="settings-label">
           {place.message}
         </p>
-        <p className="type-small leading-5 text-muted-foreground">
-          Start at Login, the Chrome extension, updates and AI agents need it
-          there.
-        </p>
+        <p className="type-small leading-5 text-muted-foreground">{children}</p>
       </div>
       <MoveButton api={api} place={place} />
     </div>

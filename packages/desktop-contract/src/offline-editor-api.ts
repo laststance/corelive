@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import type { AgentChange, AgentList } from './agents'
 import type { AppPlaceAPI } from './app-place'
 import type { SyncDetailRow } from './category-sync'
 import type {
@@ -217,6 +218,14 @@ export interface SettingsWindowAPI {
   place: AppPlaceAPI
   updater: ElectronUpdaterAPI
   settings: ElectronSettingsAPI
+  /** Settings ▸ AI agents. The page names an agent by its id, and never a path or a command. */
+  agents: {
+    list: () => Promise<AgentList>
+    /** Connects (true) or disconnects (false) one agent. */
+    change: (id: string, isWanted: boolean) => Promise<AgentChange>
+    openInstallPage: (id: string) => Promise<boolean>
+    copy: (text: string) => Promise<boolean>
+  }
   floatingPanels: ElectronPanelsAPI
   liveEditor: LiveEditorSettingsAPI
 }

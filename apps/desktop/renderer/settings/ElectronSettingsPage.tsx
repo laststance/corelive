@@ -8,6 +8,7 @@ import { InApplicationsFolder } from '../MoveToApplications'
 
 import { AccountSection } from './account/AccountSection'
 import { SyncDetailsPage } from './account/SyncDetailsPage'
+import { AgentsSection } from './agents/AgentsSection'
 import { AppUpdateSettings } from './AppUpdateSettings'
 import { DailyLinesSetting } from './DailyLinesSetting'
 import { LiveEditorAppearance } from './LiveEditorAppearance'
@@ -241,6 +242,8 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
               <SettingsSection label="Categories">
                 <OfflineCategoryManagement />
               </SettingsSection>
+
+              <AgentsSection />
 
               <SettingsSection label="Updates">
                 <AppUpdateSettings />

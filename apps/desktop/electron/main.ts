@@ -37,6 +37,7 @@ import {
 } from 'electron'
 import type { WebContents, Event as ElectronEvent } from 'electron'
 
+import { registerAgentHandlers } from './agents/registerAgentHandlers'
 import {
   createApplicationsFolder,
   describeThisCopy,
@@ -176,6 +177,8 @@ let offlineEditor: ReturnType<typeof createOfflineEditor> | null = null
 /** Set before any window opens; null only while the app starts. */
 let applicationsFolder: ReturnType<typeof createApplicationsFolder> | null =
   null
+/** The one rule for what needs the Applications folder: settings, agents, and the extension for Chrome. */
+const needsMove = (): boolean => applicationsFolder?.place().needsMove === true
 /** The running `CoreLive.app`. */
 const bundle = join(process.resourcesPath, '../..')
 /** Started with its own data folder, as test builds are. */
@@ -690,7 +693,7 @@ async function openMcpOwner(
       return autoUpdater
     },
     prepareQuit: prepareForQuit,
-    needsMove: () => applicationsFolder?.place().needsMove === true,
+    needsMove,
   }
   return startMcpOwner(
     profileDirectory,
@@ -1383,7 +1386,7 @@ function setupIPCHandlers(): void {
   // Start at Login IPC handler
   registerNativeSetting('settings:setStartAtLogin', (startAtLogin) => {
     // macOS would keep a path that goes away with the DMG. Turning it off always works.
-    if (startAtLogin && applicationsFolder?.place().needsMove) return false
+    if (startAtLogin && needsMove()) return false
     try {
       app.setLoginItemSettings({
         openAtLogin: startAtLogin,
@@ -1436,7 +1439,7 @@ function setupIPCHandlers(): void {
     resources: process.resourcesPath,
     home: app.getPath('home'),
     isPackaged: app.isPackaged,
-    isInApplications: app.isInApplicationsFolder(),
+    isInApplications: !needsMove(),
     hasOwnDataFolder,
     reveal: (folder) => shell.showItemInFolder(folder),
   })
@@ -1446,6 +1449,11 @@ function setupIPCHandlers(): void {
     chromeExtension.set(enabled),
   )
   typedHandle('settings:showChromeExtensionFolder', chromeExtension.showFolder)
+
+  registerAgentHandlers(
+    () => windowManager?.getSettingsWindow() ?? null,
+    () => !needsMove(),
+  )
 
   // OAuth IPC handlers for browser-based OAuth flows
   // OAuth IPC handlers (Zod-validated)
