@@ -1,6 +1,11 @@
 'use client'
 
-import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
+import {
+  isAtFinishedEnd,
+  lineAtCaret,
+  splitFinishedLine,
+  titleStartAt,
+} from '@corelive/live-editor/checkbox-lines'
 import {
   FinishedCheck,
   FinishedLineChecks,
@@ -75,6 +80,19 @@ const FIRST_HISTORY: NoteHistory = {
   future: [],
   run: null,
 }
+
+/** Finds where the next letter means a new line: right behind the words of a finished one.
+ * @returns The caret, or null when it stands anywhere else.
+ * @example nextLineAt('- [x] Ship it', 13) // => 13
+ */
+const nextLineAt = (text: string, caret: number): number | null =>
+  isAtFinishedEnd(text, caret) ? caret : null
+
+/** Finishes the line that the keys mean: the one with the caret, or the one above an empty row.
+ * @example finishAt(EXAMPLE_NOTE, EXAMPLE_NOTE.text.length, Date.now())
+ */
+const finishAt = (note: DemoNote, caret: number, now: number) =>
+  finishLine(note, lineAtCaret(note.text, caret), now)
 
 /** How long a second click counts as part of the first one and not as a new wish. */
 const DOUBLE_CLICK_MS = 500
@@ -207,11 +225,11 @@ export function TryNote() {
   const lastCaretRef = useRef(history.present.caret)
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
-  /** Where the caret stands behind a line that was just finished: the next letter there means a new line. */
-  const nextLineAtRef = useRef<number | null>(null)
+  /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
+  const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
   const hintId = useId()
   /** The button names what the keys do now, so it follows the line with the caret. */
-  const canFinish = finishLine(note, labelCaret, 0) !== null
+  const canFinish = finishAt(note, labelCaret, 0) !== null
 
   useCycleEffect(() => {
     keptNote.history = history
@@ -236,8 +254,8 @@ export function TryNote() {
     if (next === history) return
     // The field needs the new text before the caret can move, and both have to be done before the
     // next key: a caret that moves later would tear the words of a fast writer apart.
-    const { caret } = next.present
-    nextLineAtRef.current = null
+    const { caret, note: shown } = next.present
+    nextLineAtRef.current = nextLineAt(shown.text, caret)
     flushSync(() => {
       setHistory(next)
       setRefused(null)
@@ -251,24 +269,25 @@ export function TryNote() {
 
   /** Finishes the line with the caret. An empty or finished line changes nothing, as in the app. */
   const finish = (): void => {
-    const result = finishLine(note, lastCaretRef.current, Date.now())
-    if (!result) return
-    show(change(history, result, lastCaretRef.current, null))
-    nextLineAtRef.current = result.caret
+    const result = finishAt(note, lastCaretRef.current, Date.now())
+    if (result) show(change(history, result, lastCaretRef.current, null))
   }
 
   /**
    * Starts a new line for whoever goes on writing behind the line that they just finished, as the app does.
    * The browser inserts the line break itself, so the change arrives like a typed one.
    * @param field - The note, just before new letters arrive.
+   * @returns Whether a new line was started.
    */
-  const leaveFinishedLine = (field: HTMLTextAreaElement): void => {
+  const leaveFinishedLine = (field: HTMLTextAreaElement): boolean => {
     const { selectionStart, selectionEnd } = field
     if (
-      selectionStart === selectionEnd &&
-      selectionStart === nextLineAtRef.current
+      selectionStart !== selectionEnd ||
+      selectionStart !== nextLineAtRef.current
     )
-      document.execCommand('insertText', false, '\n')
+      return false
+    document.execCommand('insertText', false, '\n')
+    return true
   }
 
   /** Opens an empty line at the end and puts the caret there. */
@@ -382,8 +401,24 @@ export function TryNote() {
                   onBeforeInput={(event: InputEvent<HTMLTextAreaElement>) => {
                     const { data } = event
                     if (isEditorComposing(event) || !data) return
-                    if (!data.startsWith('\n'))
+                    const isLeft =
+                      !data.startsWith('\n') &&
                       leaveFinishedLine(event.currentTarget)
+                    // The new line stands for the space that somebody types between two things.
+                    if (isLeft && data.trim() === '') event.preventDefault()
+                  }}
+                  onClick={(event) => {
+                    const field = event.currentTarget
+                    const title = titleStartAt(
+                      field.value,
+                      field.selectionStart,
+                    )
+                    // The check mark covers "- [x] ", so a click on it means the line and not these letters.
+                    if (
+                      title !== null &&
+                      field.selectionStart === field.selectionEnd
+                    )
+                      field.setSelectionRange(title, title)
                   }}
                   onPaste={(event) => {
                     const pasted = event.clipboardData.getData('text/plain')

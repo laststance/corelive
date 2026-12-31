@@ -1,7 +1,9 @@
 import {
   isAtFinishedEnd,
+  isOpenLine,
+  lineAtCaret,
   rowAt,
-  splitFinishedLine,
+  titleStartAt,
 } from '@corelive/live-editor/checkbox-lines'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
 import {
@@ -24,45 +26,19 @@ export interface EditorSelection {
   direction: HTMLTextAreaElement['selectionDirection']
 }
 
-/** Finds where the words of a finished line start when the caret is inside its `- [x] `.
- * @returns The place, or null for every other caret.
- * @example titleStartAt('- [x] Ship it', 3) // => 6
- */
-function titleStartAt(text: string, caret: number): number | null {
-  const { row, start } = rowAt(text, caret)
-  const prefix = splitFinishedLine(row)?.prefix.length ?? 0
-  return caret < start + prefix ? start + prefix : null
-}
-
-/** Tells whether a row has words that are not finished yet.
- * @example isOpen('- [x] Ship it') // => false
- */
-const isOpen = (row: string): boolean =>
-  row.trim() !== '' && splitFinishedLine(row) === null
-
-/** Finds the line that Command+Enter means. Many people press Return after a line by habit, and the
- * empty row it leaves means the line above.
- * @returns A place inside that line. It is the caret itself when nothing better is near.
- * @example lineAtCaret('Water the plants\n', 17) // => 16
- */
-function lineAtCaret(text: string, caret: number): number {
-  if (rowAt(text, caret).row.trim() !== '') return caret
-  const above = text.slice(0, caret).trimEnd().length
-  return isOpen(rowAt(text, above).row) ? above : caret
-}
-
 /** Tells whether Command+Enter would finish a line now, so that nothing offers it where it would not.
  * @example canFinishAt('- [x] Ship it', 13, 13) // => false
  */
 export function canFinishAt(text: string, start: number, end: number): boolean {
-  if (start === end) return isOpen(rowAt(text, lineAtCaret(text, start)).row)
+  if (start === end)
+    return isOpenLine(rowAt(text, lineAtCaret(text, start)).row)
   // A selection means each whole line that it touches, like in the store.
   const from = rowAt(text, start).start
   const last = rowAt(text, Math.max(start, end - 1))
   return text
     .slice(from, last.start + last.row.length)
     .split('\n')
-    .some(isOpen)
+    .some(isOpenLine)
 }
 
 /**

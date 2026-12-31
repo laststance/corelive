@@ -99,7 +99,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
         {
           question: 'How do updates work?',
           answer:
-            'CoreLive looks for a new version by itself and asks before it downloads one.',
+            'In your Applications folder, CoreLive looks for a new version by itself and asks before it downloads one. Anywhere else it cannot update itself, and offers to move there.',
         },
         {
           question: 'Which version is this?',

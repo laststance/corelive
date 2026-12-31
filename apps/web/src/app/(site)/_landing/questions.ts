@@ -24,7 +24,7 @@ export const QUESTION_GROUPS: readonly {
       {
         question: 'What does CoreLive Dashboard add?',
         answer:
-          'Your year in the browser, with the lines of every Mac that you connect. There you also search your finished lines and see how much you did in each category.',
+          'Your year in the browser, with the lines of every Mac that you connect. There you also see how much you did in each category, and give your finished lines to skills.',
       },
       {
         question: 'Does it run on Windows or on a phone?',

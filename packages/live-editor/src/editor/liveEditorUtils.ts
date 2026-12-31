@@ -433,3 +433,31 @@ export function isAtFinishedEnd(text: string, caret: number): boolean {
   const { row, start } = rowAt(text, caret)
   return caret === start + row.length && splitFinishedLine(row) !== null
 }
+
+/** Finds where the words of a finished line start when the caret is inside its `- [x] `.
+ * @returns The place, or null for every other caret.
+ * @example titleStartAt('- [x] Ship it', 3) // => 6
+ */
+export function titleStartAt(text: string, caret: number): number | null {
+  const { row, start } = rowAt(text, caret)
+  const prefix = splitFinishedLine(row)?.prefix.length ?? 0
+  return caret < start + prefix ? start + prefix : null
+}
+
+/** Tells whether a row has words that are not finished yet.
+ * @example isOpenLine('- [x] Ship it') // => false
+ */
+export function isOpenLine(row: string): boolean {
+  return row.trim() !== '' && splitFinishedLine(row) === null
+}
+
+/** Finds the line that Command+Enter means. Many people press Return after a line by habit, and the
+ * empty row it leaves means the line above.
+ * @returns A place inside that line. It is the caret itself when nothing better is near.
+ * @example lineAtCaret('Water the plants\n', 17) // => 16
+ */
+export function lineAtCaret(text: string, caret: number): number {
+  if (rowAt(text, caret).row.trim() !== '') return caret
+  const above = text.slice(0, caret).trimEnd().length
+  return isOpenLine(rowAt(text, above).row) ? above : caret
+}

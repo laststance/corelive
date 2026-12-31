@@ -59,8 +59,8 @@ test.each([
     'Version 0.33.0, 123 MB',
     '/download/mac',
     /Press Allow\. Then click Downloads in the Dock, and CoreLive in it/,
-    'Take the disk image',
-    '/download/mac?file=dmg',
+    'Choose the file that ends in .dmg',
+    'https://github.com/laststance/corelive/releases',
   ],
 ])(
   'one press asks for the file on a Mac, and the next step of %s stands where it was pressed',

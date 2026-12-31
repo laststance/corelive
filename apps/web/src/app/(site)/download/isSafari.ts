@@ -6,13 +6,13 @@
  * @param userAgent - What the browser calls itself.
  * @returns
  * - true for Safari on a Mac
- * - false for Chrome, Edge, Firefox and everything unknown; they get the DMG
+ * - false for Chrome, Edge, Firefox, DuckDuckGo and everything unknown; they get the DMG
  * @example isSafari(navigator.userAgent)
  */
 export function isSafari(userAgent: string): boolean {
   return (
     userAgent.includes('Macintosh') &&
     /Version\/[\d.]+ .*Safari\//.test(userAgent) &&
-    !/Chrom(?:e|ium)|Edg|OPR|FxiOS|CriOS/.test(userAgent)
+    !/Chrom(?:e|ium)|Edg|OPR|FxiOS|CriOS|Ddg/.test(userAgent)
   )
 }

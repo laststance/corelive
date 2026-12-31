@@ -540,3 +540,61 @@ test('a paste that does not fit leaves no empty line behind', () => {
   expect(insertText).not.toHaveBeenCalled()
   Reflect.deleteProperty(document, 'execCommand')
 })
+
+test('the keys on the empty row below a line finish that line, as in the app', () => {
+  // Arrange: many people press Return after a line by habit
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(field, { target: { value: `${EXAMPLE_TEXT}\n` } })
+  expect(screen.getByRole('button', { name: /Finish this line/ })).toBeVisible()
+
+  // Act
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Assert
+  expect(field).toHaveValue(`${FINISHED_TEXT}\n`)
+})
+
+test('a click on a check mark means the words behind it', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  field.setSelectionRange(2, 2)
+
+  // Act
+  fireEvent.click(field)
+
+  // Assert
+  expect(field.selectionStart).toBe('- [x] '.length)
+})
+
+test.each([
+  ['a letter', 'C', false],
+  ['a space, which the new line stands for', ' ', true],
+])('after Redo, %s starts the next line too', (_name, letter, isTaken) => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  fireEvent.keyDown(field, { key: 'z', metaKey: true })
+  fireEvent.keyDown(field, { key: 'z', metaKey: true, shiftKey: true })
+  const typed = Object.assign(
+    new Event('textInput', { bubbles: true, cancelable: true }),
+    { data: letter },
+  )
+
+  // Act
+  fireEvent(field, typed)
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+  expect(typed.defaultPrevented).toBe(isTaken)
+  Reflect.deleteProperty(document, 'execCommand')
+})

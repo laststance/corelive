@@ -199,8 +199,8 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
                 <>
                   Safari asks whether it may download. Press Allow. Then click
                   Downloads in the Dock, and CoreLive in it. Nothing came?{' '}
-                  <a href="/download/mac?file=dmg" className={TEXT_LINK_CLASS}>
-                    Take the disk image
+                  <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
+                    Choose the file that ends in .dmg
                   </a>
                 </>
               ) : (

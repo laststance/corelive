@@ -141,8 +141,8 @@ export function OneDay() {
           picture={<AgentPicture />}
         >
           An agent on your Mac, such as Claude Code or Codex, can write down
-          what it finished for you. You connect it in the settings with one
-          press.{' '}
+          what it finished for you. Once CoreLive is in your Applications
+          folder, you connect it in the settings with one press.{' '}
           <a
             href={`${REPOSITORY_URL}#connect-an-ai-agent`}
             className={TEXT_LINK_CLASS}
