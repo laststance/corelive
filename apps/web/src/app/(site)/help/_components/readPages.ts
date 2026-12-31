@@ -1,7 +1,7 @@
 const READ_PAGES_KEY = 'corelive-help-read'
 
-/** How many pages the search offers again. */
-const READ_PAGES_MAX = 3
+/** More than the search shows, because the start of the help and wrong addresses are among them. */
+const KEPT_PAGES = 10
 
 /**
  * Lists the pages of the help that a person opened in this tab, the newest first.
@@ -27,8 +27,7 @@ export function readPages(): string[] {
 /**
  * Puts a page at the start of the list of {@link readPages}.
  *
- * {@link HelpSearch} calls it on every page of the help. The open page is in the list too, and the
- * search leaves it out.
+ * {@link HelpSearch} calls it on every page of the help, also on the open one.
  * @param path - The address of the page, without a row.
  * @example keepReadPage('/help/undo')
  */
@@ -37,8 +36,7 @@ export function keepReadPage(path: string): void {
   try {
     sessionStorage.setItem(
       READ_PAGES_KEY,
-      // One more than the search shows, because it leaves out the open page.
-      JSON.stringify([path, ...others].slice(0, READ_PAGES_MAX + 1)),
+      JSON.stringify([path, ...others].slice(0, KEPT_PAGES)),
     )
   } catch {
     // Without a storage, the search only has its usual questions.

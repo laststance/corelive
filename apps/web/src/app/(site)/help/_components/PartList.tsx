@@ -6,6 +6,8 @@ import { useMemo, useRef, useState } from 'react'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
 
+import { PART_LIST_ID } from '../_content/anchors'
+
 import { useShownRows } from './ShownRows'
 
 /** One part of a long page. */
@@ -21,9 +23,6 @@ export interface Part {
 
 /** A part is the current one from the moment its heading is this far from the top, below the bars there. */
 const READING_LINE_PX = 170
-
-/** The address of {@link PartList}, for the way back from a part. */
-export const PART_LIST_ID = 'parts'
 
 /** The links of {@link PartList} and {@link PartMenu}. */
 function PartLinks({

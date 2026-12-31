@@ -41,6 +41,9 @@ const FIRST_QUESTIONS = [
   '/help/window-is-gone',
 ]
 
+/** How many of the pages that a person read stand there too. */
+const READ_PAGES_SHOWN = 3
+
 const NOTHING: SearchResult = {
   groups: [],
   isClose: false,
@@ -199,14 +202,15 @@ export function HelpSearch({ className }: { className?: string }) {
       paths.flatMap(
         (path) => index.entries.find(({ href }) => href === path) ?? [],
       )
+    const again = entriesOf(read).slice(0, READ_PAGES_SHOWN)
     return {
       ...NOTHING,
       groups: [
-        { group: 'Pages you read', entries: entriesOf(read) },
+        { group: 'Pages you read', entries: again },
         {
           group: 'Try one of these',
-          entries: entriesOf(
-            FIRST_QUESTIONS.filter((href) => !read.includes(href)),
+          entries: entriesOf(FIRST_QUESTIONS).filter(
+            (entry) => !again.includes(entry),
           ),
         },
       ].filter(({ entries }) => entries.length > 0),

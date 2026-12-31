@@ -130,17 +130,19 @@ test('an open search offers the questions of a first day', async () => {
 })
 
 // Value: protects=a person who goes back and forth between pages; fails_when=the pages they read are not offered, the
-// open page is among them, or one stands there twice; no_claim=other tabs, which keep a list of their own.
+// open page or a wrong address is among them, or one stands there twice; no_claim=other tabs, which keep a list of their own.
 test('an open search offers the pages that a person read before this one', async () => {
   // Arrange
   const user = userEvent.setup()
   serve(Response.json(listSearchEntries()))
   for (const address of [
-    '/help',
+    '/help/free',
     '/help/sound',
     '/help/undo',
     '/help/reference/menus',
     '/help/undo',
+    '/help/nothing',
+    '/help',
     '/help/updates',
   ]) {
     vi.mocked(usePathname).mockReturnValue(address)
