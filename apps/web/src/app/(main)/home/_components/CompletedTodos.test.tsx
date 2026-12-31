@@ -945,12 +945,9 @@ test('an empty history invites the visitor to write in the desktop app and links
     ),
   ).toBeVisible()
   const downloadLink = screen.getByRole('link', {
-    name: 'Get CoreLive for Mac (opens GitHub in a new tab)',
+    name: 'Get CoreLive for Mac (opens in a new tab)',
   })
-  expect(downloadLink).toHaveAttribute(
-    'href',
-    'https://github.com/laststance/corelive/releases/latest',
-  )
+  expect(downloadLink).toHaveAttribute('href', '/download')
   expect(downloadLink).toHaveAttribute('target', '_blank')
   client.clear()
 })

@@ -7,6 +7,8 @@ import '@/globals.css'
 import { ApplicationProviders } from '@/providers/ApplicationProviders'
 
 export const metadata: Metadata = {
+  // Shared links and canonical addresses need a full address; corelive.app redirects here.
+  metadataBase: new URL('https://www.corelive.app'),
   title: {
     template: '%s | CoreLive Dashboard',
     default: 'CoreLive Dashboard',
