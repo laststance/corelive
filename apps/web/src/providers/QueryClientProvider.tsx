@@ -16,7 +16,7 @@ import { useRef, useState } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import {
-  DELETED_ACCOUNT_STORAGE_KEY,
+  deletedAccountKey,
   PERSISTED_QUERY_MAX_AGE_MS,
   PERSISTED_QUERY_STORAGE_KEY,
 } from '@/lib/constants/query'
@@ -50,6 +50,9 @@ function keepQueries(
     onRestored()
     return () => undefined
   }
+  /** Another tab of this browser may delete the account at any time, also while this one is loading. */
+  const isDeleted = (): boolean =>
+    storage.getItem(deletedAccountKey(accountId)) !== null
   let isCurrent = true
   let stopSaving = (): void => undefined
   const options = {
@@ -67,19 +70,20 @@ function keepQueries(
         // It writes up to a second later, when somebody else can be signed in.
         setItem: (key, value) => {
           if (!isCurrent) return
-          // Another tab may have deleted the account meanwhile, or while this one was still loading.
-          if (storage.getItem(DELETED_ACCOUNT_STORAGE_KEY) === accountId)
-            storage.removeItem(key)
+          if (isDeleted()) storage.removeItem(key)
           else storage.setItem(key, value)
         },
       },
     }),
   }
+  if (isDeleted()) storage.removeItem(PERSISTED_QUERY_STORAGE_KEY)
   void persistQueryClientRestore(options)
     // Unreadable queries are gone; the server still has them.
     .catch(() => undefined)
     .then(() => {
       if (!isCurrent) return
+      // The page may hold lines that the server sent before the deletion.
+      if (isDeleted()) void queryClient.resetQueries()
       stopSaving = persistQueryClientSubscribe(options)
       onRestored()
     })

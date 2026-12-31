@@ -465,20 +465,36 @@ describe('QueryClientProvider persistence', () => {
         title: string
       }>()
       if (deletedAfterMs === 0)
-        localStorage.setItem('corelive-deleted-account', 'user_1')
+        localStorage.setItem('corelive-deleted-account.user_1', '')
       render(page(async () => promise))
       await act(async () => resolve({ title: 'Private line', savedAt }))
-      expect(await screen.findByText(/^Private line/)).toBeVisible()
 
       // Act: the first write waits for up to a second
       await act(async () => vi.advanceTimersByTimeAsync(deletedAfterMs))
-      localStorage.setItem('corelive-deleted-account', 'user_1')
+      localStorage.setItem('corelive-deleted-account.user_1', '')
       await act(async () => vi.advanceTimersByTimeAsync(2000))
 
       // Assert
       expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
     },
   )
+
+  // Value: protects=the lines of a deleted account on a shared screen; fails_when=a page that was sent before the deletion shows them once it has loaded; no_claim=that the server refuses the next request.
+  test('a page that was sent before the account was deleted shows no line when it has loaded', async () => {
+    // Arrange
+    const first = render(page(async () => ({ title: 'Private line', savedAt })))
+    expect(await screen.findByText(/^Private line/)).toBeVisible()
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    first.unmount()
+    localStorage.setItem('corelive-deleted-account.user_1', '')
+
+    // Act
+    render(page(async () => Promise.reject(new Error('Signed out'))))
+
+    // Assert
+    expect(await screen.findByText('Empty')).toBeVisible()
+    expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
+  })
 
   // Value: protects=the same as above, before Clerk has loaded; fails_when=kept queries show while nobody knows whose they are; no_claim=none beyond protects.
   test('kept queries wait until Clerk has named the account', async () => {

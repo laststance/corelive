@@ -58,6 +58,7 @@ test('the typed word deletes the account and leads to the start page', async () 
   window.localStorage.setItem('corelive.yir-shown-year.user_ada', '2026')
   window.localStorage.setItem('queries', '{"buster":"v2:user_ada"}')
   window.localStorage.setItem('corelive.yir-shown-year.user_grace', '2026')
+  window.localStorage.setItem('corelive-deleted-account.user_alan', '')
   const user = await openDialog()
   const confirm = screen.getByRole('button', { name: 'Delete account' })
   expect(confirm).toBeDisabled()
@@ -76,7 +77,8 @@ test('the typed word deletes the account and leads to the start page', async () 
   expect({ ...window.localStorage }).toEqual({
     'corelive.yir-shown-year.user_grace': '2026',
     // Tells the other tabs of this browser to keep nothing more of the account.
-    'corelive-deleted-account': 'user_ada',
+    'corelive-deleted-account.user_ada': '',
+    'corelive-deleted-account.user_alan': '',
   })
 })
 
@@ -283,4 +285,27 @@ test('the next person does not start with the theme of the deleted account', asy
 
   // Assert
   expect(window.localStorage.getItem('corelive-theme')).toBeNull()
+})
+
+test('a full browser storage still leads to the start page', async () => {
+  // Arrange
+  const user = await openDialog()
+  const storage = window.localStorage
+  vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
+    length: 0,
+    clear: () => {},
+    key: () => null,
+    getItem: (key) => storage.getItem(key),
+    removeItem: (key) => storage.removeItem(key),
+    setItem: () => {
+      throw new DOMException('full', 'QuotaExceededError')
+    },
+  })
+
+  // Act
+  await user.keyboard('delete{Enter}')
+  vi.restoreAllMocks()
+
+  // Assert
+  expect(signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' })
 })

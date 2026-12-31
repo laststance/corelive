@@ -6,7 +6,11 @@ export const PERSISTED_QUERY_MAX_AGE_MS = QUERY_CACHE_RETENTION_MS
 export const PERSISTED_QUERY_STORAGE_KEY = 'REACT_QUERY_OFFLINE_CACHE'
 
 /**
- * Clerk ID of the account that was deleted last in this browser. No tab may keep its queries any more,
- * also one that was still loading and heard nothing of the deletion. The account never comes back.
+ * Names the browser's mark of a deleted account. No tab may keep or show its queries any more, also one
+ * that was still loading and heard nothing of the deletion. The mark stays, as the account never comes back.
+ * @param clerkId - Clerk ID of the account.
+ * @example storage.getItem(deletedAccountKey('user_123')) !== null // => it was deleted in this browser
  */
-export const DELETED_ACCOUNT_STORAGE_KEY = 'corelive-deleted-account'
+export function deletedAccountKey(clerkId: string): string {
+  return `corelive-deleted-account.${clerkId}`
+}

@@ -1,5 +1,5 @@
 import { SELECTED_CATEGORY_STORAGE_KEY } from '@/hooks/useSelectedCategory'
-import { DELETED_ACCOUNT_STORAGE_KEY } from '@/lib/constants/query'
+import { deletedAccountKey } from '@/lib/constants/query'
 import {
   THEME_OWNER_STORAGE_KEY,
   THEME_STORAGE_KEY,
@@ -31,5 +31,9 @@ export function forgetAccountInBrowser(clerkId: string): void {
     if (key.includes(clerkId) || storage.getItem(key)?.includes(clerkId))
       storage.removeItem(key)
   }
-  storage.setItem(DELETED_ACCOUNT_STORAGE_KEY, clerkId)
+  try {
+    storage.setItem(deletedAccountKey(clerkId), '')
+  } catch {
+    // A full storage takes no copy from another tab either.
+  }
 }
