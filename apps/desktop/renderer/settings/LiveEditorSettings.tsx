@@ -356,6 +356,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
             id={shortcutId}
             value={shortcut}
             ariaLabel="Shortcut"
+            onStart={() => setError('shortcuts', null)}
             ariaDescribedBy={`${shortcutId}-description`}
             onChange={async (accelerator) => {
               // Its reason can be gone with this change.
@@ -375,6 +376,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
               id={secondaryShortcutId}
               value={secondaryShortcut}
               ariaLabel="Second shortcut"
+              onStart={() => setError('secondShortcut', null)}
               ariaDescribedBy={`${secondaryShortcutId}-description`}
               onChange={async (accelerator) => {
                 setError('shortcuts', null)
@@ -384,8 +386,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
           </SettingRow>
         )}
         <p className="type-small leading-5 text-muted-foreground">
-          Click a button, then press the keys. Backspace removes the shortcut,
-          and Esc leaves it as it is.
+          Click a button, then press the keys. Press delete to remove the
+          shortcut, or esc to leave it as it is.
         </p>
       </>
     ),

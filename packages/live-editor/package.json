@@ -35,6 +35,7 @@
     "./themes": "./src/themes/registry.ts",
     "./themes/preview": "./src/themes/preview.ts",
     "./themes/axis": "./src/themes/themeAxis.ts",
+    "./themes/choice": "./src/themes/themeChoice.ts",
     "./theme-tokens": "./src/themes/themeTokens.generated.ts",
     "./theme-transition": "./src/ThemeTransition.tsx",
     "./styles/*": "./src/styles/*",

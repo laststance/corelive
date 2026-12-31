@@ -27,16 +27,15 @@ import {
   LIVE_EDITOR_TOAST_DURATION_STEP_MS,
 } from '@corelive/desktop-contract/live-editor-constants'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
-import { Button } from '@corelive/live-editor/ui/button'
 import { Label } from '@corelive/live-editor/ui/label'
 import {
   RadioGroup,
   RadioGroupItem,
 } from '@corelive/live-editor/ui/radio-group'
 import { Switch } from '@corelive/live-editor/ui/switch'
-import { useRef, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 
-import { SettingRow, SliderRow } from './SettingRow'
+import { ResetButton, SettingRow, SliderRow } from './SettingRow'
 import { useSettings } from './SettingsProvider'
 import {
   contrastRatio,
@@ -59,12 +58,6 @@ const CUSTOM_COLOR_CHOICE = 'custom'
 const CUSTOM_COLOR_START = '#757575'
 /** What a new person has. */
 const DEFAULT_SETTINGS = UserSettingsStateSchema.parse({})
-/** The three settings that "Reset text" brings back. */
-const DEFAULT_TEXT = {
-  liveEditorFontFamily: DEFAULT_SETTINGS.liveEditorFontFamily,
-  liveEditorFontSize: DEFAULT_SETTINGS.liveEditorFontSize,
-  liveEditorTextColor: DEFAULT_SETTINGS.liveEditorTextColor,
-}
 
 /**
  * Writes a duration of the workspace, which is kept in milliseconds, in seconds.
@@ -86,7 +79,6 @@ export function EditorTextSettings(): ReactElement {
   const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
     settings
   const colors = usePageColors()
-  const fontGroup = useRef<HTMLDivElement>(null)
   // The active color is "custom" when it matches none of the themed presets —
   // then no preset radio is selected and the native picker owns the choice.
   const isCustomLiveEditorColor = !LIVE_EDITOR_TEXT_COLOR_PRESETS.some(
@@ -136,18 +128,25 @@ export function EditorTextSettings(): ReactElement {
       colors === null ||
       !isSameToTheEye(colors.accent, colors.text),
   )
-  const isDefaultText =
-    liveEditorFontFamily === DEFAULT_TEXT.liveEditorFontFamily &&
-    liveEditorFontSize === DEFAULT_TEXT.liveEditorFontSize &&
-    liveEditorTextColor === DEFAULT_TEXT.liveEditorTextColor
 
   return (
     <>
       {/* Font family — the three stock faces; each label previews its own. */}
-      <div className="space-y-2">
-        <span className="settings-label">Font</span>
+      <div data-setting className="space-y-2">
+        <div className="flex min-h-5 items-center justify-between gap-4">
+          <span className="settings-label">Font</span>
+          {liveEditorFontFamily !== DEFAULT_SETTINGS.liveEditorFontFamily && (
+            <ResetButton
+              label="Font"
+              onReset={() =>
+                updateSettings({
+                  liveEditorFontFamily: DEFAULT_SETTINGS.liveEditorFontFamily,
+                })
+              }
+            />
+          )}
+        </div>
         <RadioGroup
-          ref={fontGroup}
           aria-label="LiveEditor font family"
           value={liveEditorFontFamily}
           onValueChange={handleLiveEditorFontFamilyChange}
@@ -179,6 +178,7 @@ export function EditorTextSettings(): ReactElement {
         label="Font size"
         name="LiveEditor font size"
         value={liveEditorFontSize}
+        standard={DEFAULT_SETTINGS.liveEditorFontSize}
         valueText={`${liveEditorFontSize}px`}
         min={LIVE_EDITOR_FONT_SIZE_MIN_PX}
         max={LIVE_EDITOR_FONT_SIZE_MAX_PX}
@@ -186,8 +186,20 @@ export function EditorTextSettings(): ReactElement {
         onChange={(size) => updateSettings({ liveEditorFontSize: size })}
       />
       {/* Text color — theme-aware presets, or a custom color (Presets First). */}
-      <div className="space-y-2">
-        <span className="settings-label">Text color</span>
+      <div data-setting className="space-y-2">
+        <div className="flex min-h-5 items-center justify-between gap-4">
+          <span className="settings-label">Text color</span>
+          {liveEditorTextColor !== DEFAULT_SETTINGS.liveEditorTextColor && (
+            <ResetButton
+              label="Text color"
+              onReset={() =>
+                updateSettings({
+                  liveEditorTextColor: DEFAULT_SETTINGS.liveEditorTextColor,
+                })
+              }
+            />
+          )}
+        </div>
         <RadioGroup
           aria-label="LiveEditor text color"
           value={
@@ -252,21 +264,6 @@ export function EditorTextSettings(): ReactElement {
           </p>
         )}
       </div>
-      {!isDefaultText && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            updateSettings(DEFAULT_TEXT)
-            // The button goes away with its press, so the keyboard goes on at the first of the three settings.
-            fontGroup.current
-              ?.querySelector<HTMLElement>('[role="radio"]')
-              ?.focus()
-          }}
-        >
-          Reset text
-        </Button>
-      )}
     </>
   )
 }

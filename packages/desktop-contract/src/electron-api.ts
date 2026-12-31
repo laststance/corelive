@@ -165,6 +165,8 @@ export interface ElectronSettingsAPI {
   lastSection: (section: string | null) => Promise<string | null>
   /** Opens the documentation of CoreLive in the browser, like Help ▸ Documentation. */
   openDocumentation: () => Promise<void>
+  /** Puts the Settings window away. */
+  close: () => Promise<void>
   /**
    * Read whether the CoreLive extension for Chrome may reach this app.
    * @returns Promise resolving to true when Chrome's file for CoreLive exists

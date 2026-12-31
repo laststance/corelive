@@ -1,5 +1,5 @@
-import { normalizeThemePreference } from '@corelive/live-editor/themes'
 import type { ThemePersistence } from '@corelive/live-editor/themes/axis'
+import { resolveTheme } from '@corelive/live-editor/themes/choice'
 import { useSyncExternalStore } from 'react'
 
 import { useSettings } from './SettingsProvider'
@@ -31,13 +31,12 @@ export function useThemePersistence(): ThemePersistence {
     () => false,
   )
   const systemValue = systemIsDark ? 'dark' : 'light'
-  // `system` resolves to the Default pair, the only family that owns light/dark.
-  const preference = normalizeThemePreference(theme)
   return {
     value: theme,
-    resolvedValue: preference === 'system' ? systemValue : preference,
+    resolvedValue: resolveTheme(theme, systemIsDark),
     systemValue,
     setValue: updateTheme,
     mounted: true,
+    hasSystemForAll: true,
   }
 }

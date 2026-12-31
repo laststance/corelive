@@ -76,6 +76,10 @@ export const ThemeSelector = function ThemeSelector({
     selectMode(value)
   }
   const chooseFamily = (value: string): void => {
+    if (persistence.hasSystemForAll) {
+      selectFamily(value)
+      return
+    }
     if (value === 'default' && wasSystem.current) {
       wasSystem.current = false
       setMode('system')
@@ -86,7 +90,7 @@ export const ThemeSelector = function ThemeSelector({
   }
 
   // System only exists for Default, so every other palette gets the helper line.
-  const showSystemHint = family !== 'default'
+  const showSystemHint = !availableModes.includes('system')
   // Per-instance id so aria-describedby never points at another picker's hint.
   const systemHintId = useId()
   /** True while an arrow key moves the focus through the modes. */
@@ -209,17 +213,19 @@ export const ThemeSelector = function ThemeSelector({
             {/* Non-Default palettes have no System mode; name both steps, since picking Default alone
                 keeps the current Light/Dark choice. Below the palettes it moves none of them. */}
             {/* Its room is always there, so nothing below moves when it comes. */}
-            <div className="min-h-10 sm:min-h-5">
-              {showSystemHint && (
-                <p
-                  id={systemHintId}
-                  className="type-small text-muted-foreground"
-                >
-                  To follow {device}&apos;s light or dark setting, choose the
-                  Default palette, then select System.
-                </p>
-              )}
-            </div>
+            {!persistence.hasSystemForAll && (
+              <div className="min-h-10 sm:min-h-5">
+                {showSystemHint && (
+                  <p
+                    id={systemHintId}
+                    className="type-small text-muted-foreground"
+                  >
+                    To follow {device}&apos;s light or dark setting, choose the
+                    Default palette, then select System.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

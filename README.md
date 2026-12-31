@@ -35,10 +35,10 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 
 ## Add the page you read in Chrome
 
-1. In **Settings ▸ Application**, open **How to add it to Chrome** and press **Show extension folder**.
+1. In **Settings ▸ Chrome**, open **How to add it to Chrome** and press **Show extension folder**.
 2. In Chrome, open `chrome://extensions`, and turn on **Developer mode**.
 3. Drop the folder on the page.
-4. Back in **Settings ▸ Application**, turn on **Chrome extension**.
+4. Back in **Settings ▸ Chrome**, turn on **Chrome extension**.
 
 Press the CoreLive button in the toolbar, or `⌥⇧K`, to add the page to your finished lines.
 

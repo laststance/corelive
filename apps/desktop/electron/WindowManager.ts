@@ -63,6 +63,11 @@ const __dirname = path.dirname(__filename)
 // Type Definitions
 // ============================================================================
 
+/** The space between LiveEditor and Settings beside it. */
+const SETTINGS_GAP_PX = 12
+/** How long macOS may take to give the keyboard from one window to the next. */
+const FOCUS_CHANGE_MS = 100
+
 /** How a panel that failed to load is retried, dismissed and parented by {@link WindowManager.recoverPanelFromLoadFailure}. */
 interface PanelLoadRecoveryOptions {
   /** Bundled asset failures need reinstall guidance, never a connectivity instruction. */
@@ -413,6 +418,7 @@ export class WindowManager {
    */
   followAppSwitches(app: Pick<Electron.App, 'on'>): void {
     app.on('did-resign-active', () => {
+      this.hideSettingsOnAppSwitch()
       void this.hideLiveEditorOnAppSwitch().catch((error: unknown) => {
         log.error('Failed to hide LiveEditor on app switch:', error)
       })
@@ -450,6 +456,19 @@ export class WindowManager {
     // Set while the save still runs: coming back at once then cancels the hide.
     this.hiddenByAppSwitch = true
     return hiding
+  }
+
+  /**
+   * Puts Settings away when another app is clicked while LiveEditor has the keyboard.
+   *
+   * Settings itself gets no `blur` then, see {@link createSettingsWindow}. It stays while the writer
+   * follows steps in another app.
+   * @example windowManager.hideSettingsOnAppSwitch()
+   */
+  private hideSettingsOnAppSwitch(): void {
+    const settings = this.settingsWindow
+    if (this.settingsStaysOpen || !settings || settings.isDestroyed()) return
+    if (settings.isVisible()) settings.hide()
   }
 
   /**
@@ -507,8 +526,34 @@ export class WindowManager {
   }
 
   /**
-   * Calculates the position for the settings popover window.
-   * Centers horizontally under the tray icon with screen-edge clamping.
+   * Finds room for Settings beside an open LiveEditor, because most settings change how that looks.
+   * @returns The place at the side with room, the right one first, or null when there is none.
+   * @example const place = this.placeBesideLiveEditor(640, 560)
+   */
+  private placeBesideLiveEditor(
+    width: number,
+    height: number,
+  ): { x: number; y: number } | null {
+    const panel = this.liveEditorWindow
+    if (!panel || panel.isDestroyed() || !panel.isVisible()) return null
+    const editor = panel.getBounds()
+    const { workArea } = screen.getDisplayMatching(editor)
+    const right = editor.x + editor.width + SETTINGS_GAP_PX
+    const left = editor.x - SETTINGS_GAP_PX - width
+    const x =
+      right + width <= workArea.x + workArea.width
+        ? right
+        : left >= workArea.x
+          ? left
+          : null
+    if (x === null) return null
+    const lowest = workArea.y + workArea.height - height
+    return { x, y: Math.max(workArea.y, Math.min(editor.y, lowest)) }
+  }
+
+  /**
+   * Calculates the position for the settings popover window: beside LiveEditor where there is room.
+   * Else it centers horizontally under the tray icon with screen-edge clamping.
    * Falls back to primary display center if tray is unavailable.
    *
    * @param windowWidth - Width of the popover window
@@ -519,6 +564,8 @@ export class WindowManager {
     windowWidth: number,
     windowHeight: number,
   ): { x: number; y: number } {
+    const beside = this.placeBesideLiveEditor(windowWidth, windowHeight)
+    if (beside) return beside
     const trayBounds = this.getTrayBoundsProvider?.()
 
     if (trayBounds) {
@@ -1465,7 +1512,8 @@ export class WindowManager {
       minHeight: SETTINGS_POPOVER_MIN_HEIGHT_PX,
       maxWidth: SETTINGS_POPOVER_MAX_WIDTH_PX,
       maxHeight: SETTINGS_POPOVER_MAX_HEIGHT_PX,
-      movable: false,
+      // It can stand over LiveEditor, whose look it changes.
+      movable: true,
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
@@ -1551,11 +1599,20 @@ export class WindowManager {
 
     // Auto-hide on blur (popover behavior). Skip while the user is dragging a
     // resize handle — the window losing focus mid-resize should not close it.
+    // LiveEditor is no reason to go: there the writer looks at what a setting does.
     this.settingsWindow.on('blur', () => {
       if (this.settingsWindowIsResizing || this.settingsStaysOpen) return
-      if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
-        this.settingsWindow.hide()
+      const hide = (): void => {
+        if (!settings.isDestroyed()) settings.hide()
       }
+      const panel = this.liveEditorWindow
+      if (!panel || panel.isDestroyed() || !panel.isVisible()) return hide()
+      // macOS gives the keyboard to the other window a moment after it took it from this one.
+      setTimeout(() => {
+        const isInLiveEditor = !panel.isDestroyed() && panel.isFocused()
+        const isBack = !settings.isDestroyed() && settings.isFocused()
+        if (!isInLiveEditor && !isBack) hide()
+      }, FOCUS_CHANGE_MS)
     })
     // Someone who came back from another app is done there, so the next click outside hides it again.
     this.settingsWindow.on('focus', () => {
@@ -1600,6 +1657,14 @@ export class WindowManager {
    */
   keepSettingsOpen(): void {
     this.settingsStaysOpen = true
+  }
+
+  /** Puts Settings away, for its close button and the Escape key. Its section and its edits stay for the next time.
+   * @example windowManager.hideSettings()
+   */
+  hideSettings(): void {
+    if (this.settingsWindow && !this.settingsWindow.isDestroyed())
+      this.settingsWindow.hide()
   }
 
   /**

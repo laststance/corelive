@@ -1,3 +1,4 @@
+import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
 import {
   AppWindow,
@@ -11,6 +12,8 @@ import {
   ListPlus,
   NotebookPen,
   Palette,
+  Puzzle,
+  X,
 } from 'lucide-react'
 import {
   createContext,
@@ -20,17 +23,21 @@ import {
   type ReactNode,
 } from 'react'
 
+import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from '../editor/dragRegion'
+
+/** The sections in groups, with a small space above the first one of each: the app, the notes, what is connected, and the rest. */
 const sections = [
-  { name: 'Application', icon: AppWindow },
-  { name: 'LiveEditor', icon: NotebookPen },
-  { name: 'Finished lines', icon: ListChecks },
-  { name: 'Daily lines', icon: ListPlus },
-  { name: 'Appearance', icon: Palette },
-  { name: 'Shortcuts & sound', icon: BellRing },
-  { name: 'Categories', icon: Folder },
-  { name: 'AI agents', icon: Bot },
-  { name: 'Updates', icon: Download },
-  { name: 'Account', icon: CircleUserRound },
+  { name: 'Application', icon: AppWindow, isFirst: false },
+  { name: 'Appearance', icon: Palette, isFirst: false },
+  { name: 'Shortcuts & sound', icon: BellRing, isFirst: false },
+  { name: 'LiveEditor', icon: NotebookPen, isFirst: true },
+  { name: 'Finished lines', icon: ListChecks, isFirst: false },
+  { name: 'Daily lines', icon: ListPlus, isFirst: false },
+  { name: 'Categories', icon: Folder, isFirst: false },
+  { name: 'AI agents', icon: Bot, isFirst: true },
+  { name: 'Chrome', icon: Puzzle, isFirst: false },
+  { name: 'Updates', icon: Download, isFirst: true },
+  { name: 'Account', icon: CircleUserRound, isFirst: false },
 ] as const
 
 type Section = (typeof sections)[number]
@@ -88,13 +95,14 @@ export function useSettingsSectionVisible(name: SettingsSectionName): boolean {
  * mounted. A null section means that {@link cover} stands in the place of those controls.
  *
  * @example
- * <SettingsNavigation section={section} onSelect={setSection}>{controls}</SettingsNavigation>
+ * <SettingsNavigation section={section} onSelect={setSection} onClose={close}>{controls}</SettingsNavigation>
  */
 export function SettingsNavigation({
   children,
   cover,
   section,
   onSelect,
+  onClose,
   unsaved = null,
 }: {
   children: ReactNode
@@ -102,6 +110,8 @@ export function SettingsNavigation({
   cover?: ReactNode
   section: SettingsSectionName | null
   onSelect: (section: SettingsSectionName) => void
+  /** Puts the window away. */
+  onClose: () => void
   /** A section whose changes still wait for Save. */
   unsaved?: SettingsSectionName | null
 }) {
@@ -138,19 +148,25 @@ export function SettingsNavigation({
           aria-label="Settings sections"
           data-covered={section === null || undefined}
           onKeyDown={moveWithArrows}
+          // The window has no frame, so everything between the sections moves it.
+          style={DRAG_REGION_STYLE}
           // A narrow window has only the menu here, and Sync details its own way back.
           className="data-covered:max-[519px]:hidden sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background px-4 py-2 text-sm font-medium min-[520px]:h-dvh min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2"
         >
           <h1 className="font-semibold min-[520px]:px-2.5 min-[520px]:py-2">
             Settings
           </h1>
-          {sections.map(({ name, icon: SectionIcon }) => (
+          {sections.map(({ name, icon: SectionIcon, isFirst }) => (
             <Button
               key={name}
               variant="ghost"
               aria-current={name === current ? 'page' : undefined}
               tabIndex={name === current ? 0 : -1}
-              className="justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
+              className={cn(
+                'justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden',
+                isFirst && 'mt-3',
+              )}
+              style={NO_DRAG_REGION_STYLE}
               onClick={() => select(name)}
             >
               <SectionIcon
@@ -167,6 +183,7 @@ export function SettingsNavigation({
           ))}
           <label
             hidden={section === null}
+            style={NO_DRAG_REGION_STYLE}
             className="relative inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden"
           >
             <Icon
@@ -194,6 +211,18 @@ export function SettingsNavigation({
             />
           </label>
         </nav>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Close Settings"
+          title="Close Settings"
+          // It stays at the corner of the window while the section scrolls below it.
+          className="fixed right-2 top-1.5 z-20 bg-background"
+          style={NO_DRAG_REGION_STYLE}
+          onClick={onClose}
+        >
+          <X aria-hidden="true" />
+        </Button>
         {cover && <div className="min-w-0">{cover}</div>}
         <div
           hidden={section === null}

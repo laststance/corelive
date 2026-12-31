@@ -38,15 +38,15 @@ import { TodayEmberSetting } from './TodayEmberSetting'
 import { useThemePersistence } from './useThemePersistence'
 
 /**
- * Reads the confirmed "hide app icon" value from config.json (#112).
- * @returns Whether the Dock icon is hidden.
+ * Reads whether the Dock shows CoreLive; config.json keeps the opposite, "hideAppIcon" (#112).
+ * @returns Whether the Dock icon is shown.
  */
-const loadHideAppIcon = async (): Promise<boolean> =>
-  (await window.settingsAPI?.config.get('behavior.hideAppIcon', false)) === true
+const loadShowInDock = async (): Promise<boolean> =>
+  (await window.settingsAPI?.config.get('behavior.hideAppIcon', false)) !== true
 
-/** Applies and persists "hide app icon" through main. */
-const saveHideAppIcon = async (hide: boolean): Promise<boolean> =>
-  (await window.settingsAPI?.settings.setHideAppIcon(hide)) ?? false
+/** Applies and persists "show in Dock" through main. */
+const saveShowInDock = async (show: boolean): Promise<boolean> =>
+  (await window.settingsAPI?.settings.setHideAppIcon(!show)) ?? false
 
 /**
  * Reads the confirmed "show in menu bar" value; the key defaults to visible (#216 D5).
@@ -108,12 +108,18 @@ function Step({ number, children }: { number: number; children: ReactNode }) {
   )
 }
 
+/** Puts the window away; main shows the same page the next time.
+ * @example <SettingsNavigation onClose={closeSettings} />
+ */
+const closeSettings = (): void =>
+  void window.settingsAPI?.settings.close().catch(() => undefined)
+
 /**
  * The bundled Settings window's page (#216 D5, DA1).
  *
  * Opens with Application so Dock, menu bar and startup preferences are immediately visible.
- * Account is last. The window hides when another window is clicked, so the open section and its
- * place stay for the next time. Opening Sync details keeps the sections mounted so Back can restore
+ * Account is last. The window hides when another app is clicked, so the open section and its
+ * place stay for the next time. It stays beside LiveEditor, where most settings are seen. Opening Sync details keeps the sections mounted so Back can restore
  * focus without reloading preferences. Controls use the local preload bridge.
  * Mounted inside {@link SettingsProvider} by the bundled Settings entry point.
  *
@@ -131,7 +137,8 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
     'Application',
   )
   const accountHeadingRef = useRef<HTMLHeadingElement>(null)
-  const [isDockIconHidden, setIsDockIconHidden] = useState(false)
+  const [isInDock, setIsInDock] = useState(true)
+  const [hidesOnAppSwitch, setHidesOnAppSwitch] = useState(false)
   const [isInMenuBar, setIsInMenuBar] = useState(true)
   const [sizeAnswer, setSizeAnswer] = useState<string | null>(null)
   const [isFolderMissing, setIsFolderMissing] = useState(false)
@@ -163,6 +170,20 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
     setView(name)
     void window.settingsAPI?.settings.lastSection(name).catch(() => undefined)
   }
+
+  /** Escape puts the window away, unless a dialog, a field or a page over the sections has taken it. */
+  useCycleEffect(() => {
+    const leave = (event: KeyboardEvent): void => {
+      if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !event.isComposing
+      )
+        closeSettings()
+    }
+    window.addEventListener('keydown', leave)
+    return (): void => window.removeEventListener('keydown', leave)
+  }, [])
 
   /** Back restores the Account heading unless an account action already restored focus. */
   const showSettings = (): void => {
@@ -205,6 +226,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
         }
         section={view === 'sync-details' ? null : view}
         onSelect={openSection}
+        onClose={closeSettings}
         unsaved={isDailyLinesChanged ? 'Daily lines' : null}
       >
         <LiveEditorSettings>
@@ -213,13 +235,13 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
               <SettingsSection label="Application">
                 <SettingsGroup title="Icons and start">
                   <NativeSwitchRow
-                    id="hide-app-icon"
-                    label="Hide app icon"
-                    description="Takes the icon out of the Dock."
-                    defaultValue={false}
-                    load={loadHideAppIcon}
-                    save={saveHideAppIcon}
-                    onConfirmed={setIsDockIconHidden}
+                    id="show-in-dock"
+                    label="Show in Dock"
+                    description="Keeps the icon of CoreLive in the Dock."
+                    defaultValue
+                    load={loadShowInDock}
+                    save={saveShowInDock}
+                    onConfirmed={setIsInDock}
                   />
                   <NativeSwitchRow
                     id="show-in-menu-bar"
@@ -230,13 +252,6 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     save={saveShowInMenuBar}
                     onConfirmed={setIsInMenuBar}
                   />
-                  {isDockIconHidden && !isInMenuBar && (
-                    <p role="status" className="type-small leading-5">
-                      {hasShortcut
-                        ? 'CoreLive has no icon on the screen now. Use its shortcut, or open CoreLive from the Applications folder.'
-                        : 'CoreLive has no icon and no shortcut now. Open it from the Applications folder.'}
-                    </p>
-                  )}
                   <NativeSwitchRow
                     id="start-at-login"
                     label="Start at login"
@@ -246,57 +261,18 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     save={saveStartAtLogin}
                     canTurnOn={!needsMove}
                   />
+                  {/* At the end, so that no row moves under the pointer. */}
+                  {!isInDock && !isInMenuBar && (
+                    <p role="status" className="type-small leading-5">
+                      {hasShortcut
+                        ? 'CoreLive has no icon on the screen now. Use its shortcut, or open CoreLive from the Applications folder.'
+                        : 'CoreLive has no icon and no shortcut now. Open it from the Applications folder.'}
+                    </p>
+                  )}
                 </SettingsGroup>
-                {needsMove ? (
+                {needsMove && (
                   <SettingsGroup title="Applications folder">
                     <MoveForSettings api={api.place} place={place} />
-                    <ChromeSwitch canTurnOn={false} />
-                  </SettingsGroup>
-                ) : (
-                  <SettingsGroup title="Chrome">
-                    <ChromeSwitch canTurnOn />
-                    {/* Needed once, so it does not stand between the settings of every day. */}
-                    <details className="group/steps">
-                      <summary className="type-small -mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-                        How to add it to Chrome
-                        <ChevronDown
-                          aria-hidden="true"
-                          className="size-4 text-muted-foreground group-open/steps:rotate-180"
-                        />
-                      </summary>
-                      <ol className="space-y-4 pt-3">
-                        <Step number={1}>
-                          <div className="settings-action-row flex items-center justify-between gap-4">
-                            <span>Open the folder of the extension.</span>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void showExtensionFolder()}
-                            >
-                              Show extension folder
-                            </Button>
-                          </div>
-                          {isFolderMissing && (
-                            <p
-                              role="alert"
-                              className="text-xs text-destructive"
-                            >
-                              Could not open the folder. Install CoreLive again
-                              from its download page.
-                            </p>
-                          )}
-                        </Step>
-                        <Step number={2}>
-                          In Chrome, open the page{' '}
-                          <span className="select-all font-medium">
-                            chrome://extensions
-                          </span>
-                          , turn on Developer mode, and drop the folder there.
-                          This window waits for you.
-                        </Step>
-                        <Step number={3}>Turn on the switch above.</Step>
-                      </ol>
-                    </details>
                   </SettingsGroup>
                 )}
                 <SettingsGroup title="Help">
@@ -347,6 +323,33 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 </SettingsGroup>
               </SettingsSection>
 
+              <SettingsSection label="Appearance">
+                <ThemeSelector
+                  persistence={themePersistence}
+                  device="this Mac"
+                />
+              </SettingsSection>
+
+              <SettingsSection label="Shortcuts & sound">
+                <SettingsGroup title="Show and hide LiveEditor">
+                  {shortcuts}
+                  {!hasShortcut && (
+                    <p role="status" className="type-small leading-5">
+                      No shortcut is set. Open LiveEditor from{' '}
+                      {isInDock
+                        ? 'the Dock'
+                        : isInMenuBar
+                          ? 'its icon in the menu bar'
+                          : 'the Applications folder'}
+                      .
+                    </p>
+                  )}
+                </SettingsGroup>
+                <SettingsGroup title="Sound">
+                  <ShortcutOpeningSoundSetting />
+                </SettingsGroup>
+              </SettingsSection>
+
               <SettingsSection label="LiveEditor">
                 <SettingsGroup title="Text">
                   <EditorTextSettings />
@@ -369,11 +372,17 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   <PanelToggle
                     setting={LIVE_EDITOR_PIN_SETTING}
                     label="Keep on top"
-                    description="LiveEditor stays above your other windows."
+                    description={
+                      hidesOnAppSwitch
+                        ? 'Turn off “Hide when switching apps” to use it. A window that goes away cannot stay on top.'
+                        : 'LiveEditor stays above your other windows.'
+                    }
+                    disabled={hidesOnAppSwitch}
                   />
                   <PanelToggle
                     setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
                     label="Hide when switching apps"
+                    onValue={setHidesOnAppSwitch}
                     description={
                       hasShortcut
                         ? 'LiveEditor goes away when you click another app. Your writing is saved, and its shortcut brings it back.'
@@ -392,37 +401,62 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
               <SettingsSection label="Daily lines">
                 <DailyLinesSetting onChanged={setIsDailyLinesChanged} />
               </SettingsSection>
-              <SettingsSection label="Appearance">
-                <ThemeSelector
-                  persistence={themePersistence}
-                  device="this Mac"
-                />
-              </SettingsSection>
-              <SettingsSection label="Shortcuts & sound">
-                <SettingsGroup title="Show and hide LiveEditor">
-                  {shortcuts}
-                  {!hasShortcut && (
-                    <p role="status" className="type-small leading-5">
-                      No shortcut is set. Open LiveEditor from{' '}
-                      {isDockIconHidden
-                        ? isInMenuBar
-                          ? 'its icon in the menu bar'
-                          : 'the Applications folder'
-                        : 'the Dock'}
-                      .
-                    </p>
-                  )}
-                </SettingsGroup>
-                <SettingsGroup title="Sound">
-                  <ShortcutOpeningSoundSetting />
-                </SettingsGroup>
-              </SettingsSection>
 
               <SettingsSection label="Categories">
                 <OfflineCategoryManagement />
               </SettingsSection>
 
               <AgentsSection />
+
+              <SettingsSection label="Chrome">
+                <ChromeSwitch canTurnOn={!needsMove} />
+                {needsMove ? (
+                  <p className="type-small leading-5">
+                    Chrome finds CoreLive only in your Applications folder. Move
+                    it there in Settings ▸ Application first.
+                  </p>
+                ) : (
+                  // Needed once, so it is closed.
+                  <details className="group/steps">
+                    <summary className="type-small -mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                      How to add it to Chrome
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 text-muted-foreground group-open/steps:rotate-180"
+                      />
+                    </summary>
+                    <ol className="space-y-4 pt-3">
+                      <Step number={1}>
+                        <div className="settings-action-row flex items-center justify-between gap-4">
+                          <span>Open the folder of the extension.</span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void showExtensionFolder()}
+                          >
+                            Show extension folder
+                          </Button>
+                        </div>
+                        {isFolderMissing && (
+                          <p role="alert" className="text-xs text-destructive">
+                            Could not open the folder. Install CoreLive again
+                            from its download page.
+                          </p>
+                        )}
+                      </Step>
+                      <Step number={2}>
+                        In Chrome, open the page{' '}
+                        <span className="select-all font-medium">
+                          chrome://extensions
+                        </span>
+                        , turn on Developer mode, and drop the folder there.
+                        This window waits for you.
+                      </Step>
+                      <Step number={3}>Turn on the switch above.</Step>
+                    </ol>
+                  </details>
+                )}
+              </SettingsSection>
 
               <SettingsSection label="Updates">
                 <AppUpdateSettings />

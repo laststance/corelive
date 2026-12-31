@@ -1457,6 +1457,7 @@ function setupIPCHandlers(): void {
   typedHandle('settings:openDocumentation', async () =>
     shell.openExternal(DOCUMENTATION_URL),
   )
+  typedHandle('settings:close', () => windowManager?.hideSettings())
   typedHandle('settings:showChromeExtensionFolder', () => {
     const isShown = chromeExtension.showFolder()
     // The next steps are in Chrome, and Settings has the words for them.

@@ -17,6 +17,7 @@ import {
 import { DraftRowSchema } from '@corelive/desktop-contract/offline-workspace'
 import { LocalCompletionProjectionSchema } from '@corelive/desktop-contract/offline-workspace-v2'
 import { THEME_IDS } from '@corelive/live-editor/themes'
+import { FAMILY_SYSTEM_IDS } from '@corelive/live-editor/themes/choice'
 import { z } from 'zod'
 
 import {
@@ -333,7 +334,7 @@ export const coreLiveTools = {
     z.strictObject({
       expectedRevision: revision,
       patch: editorPatch,
-      theme: z.enum(['system', ...THEME_IDS]).optional(),
+      theme: z.enum(['system', ...THEME_IDS, ...FAMILY_SYSTEM_IDS]).optional(),
     }),
   ),
   set_editor_opacity: tool(

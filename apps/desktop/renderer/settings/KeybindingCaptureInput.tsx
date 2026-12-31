@@ -37,6 +37,8 @@ interface KeybindingCaptureInputProps {
    * The parent owns persistence (buffer-then-Save, or commit-and-rollback).
    */
   onChange: (accelerator: string) => void
+  /** The next keys are awaited, so a message about the last ones is out of date. */
+  onStart?: () => void
   /** Accessible name — set to the shortcut's human description so `getByLabelText` resolves here. */
   ariaLabel: string
   /** Optional helper text associated with the capture control. */
@@ -93,6 +95,7 @@ function getCaptureLabel(
 export const KeybindingCaptureInput = function KeybindingCaptureInput({
   value,
   onChange,
+  onStart,
   ariaLabel,
   ariaDescribedBy,
   id,
@@ -117,6 +120,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
     if (disabled) return
     loneModifierCandidateRef.current = null
     setIsModifierMissing(false)
+    onStart?.()
     setIsRecording(true)
   }
 

@@ -23,6 +23,7 @@ type Spy = ReturnType<typeof vi.fn>
 interface MockBrowserWindow {
   isDestroyed: Spy
   setVisibleOnAllWorkspaces: Spy
+  setOpacity: Spy
   loadURL: Spy
   show: Spy
   focus: Spy
@@ -51,6 +52,7 @@ vi.mock('electron', () => ({
     const win: MockBrowserWindow = {
       isDestroyed: vi.fn(() => false),
       setVisibleOnAllWorkspaces: vi.fn(),
+      setOpacity: vi.fn(),
       loadURL: vi.fn(),
       show: vi.fn(),
       focus: vi.fn(),
@@ -77,6 +79,9 @@ vi.mock('electron', () => ({
       workArea: { x: 0, y: 0, width: 1920, height: 1080 },
     })),
     getDisplayNearestPoint: vi.fn(() => ({
+      workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+    })),
+    getDisplayMatching: vi.fn(() => ({
       workArea: { x: 0, y: 0, width: 1920, height: 1080 },
     })),
   },
@@ -641,5 +646,107 @@ describe('createSettingsWindow — bundled document (#216 D5)', () => {
       webSecurity: true,
       preload: expect.stringMatching(/preload-settings\.cjs$/),
     })
+  })
+})
+
+describe('Settings beside an open LiveEditor', () => {
+  /** Opens LiveEditor at a place, with Settings after it. */
+  function openBoth(editor: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }) {
+    const windowManager = new WindowManager(SERVER_URL)
+    windowManager.createLiveEditorWindow()
+    const panel = capturedWindows[0]
+    if (!panel) throw new Error('Expected LiveEditor to be created')
+    const state = { hasKeyboard: false }
+    Object.assign(panel.win, {
+      isVisible: vi.fn(() => true),
+      isFocused: vi.fn(() => state.hasKeyboard),
+      getBounds: vi.fn(() => editor),
+    })
+    windowManager.createSettingsWindow()
+    const settings = capturedWindows[1]
+    if (!settings) throw new Error('Expected Settings to be created')
+    Object.assign(settings.win, {
+      isVisible: vi.fn(() => true),
+      isFocused: vi.fn(() => false),
+    })
+    return { windowManager, settings, state }
+  }
+
+  // Value: protects=seeing what a setting does; fails_when=a click on LiveEditor puts Settings away; no_claim=how long macOS takes
+  // to move the keyboard, which the QA in the real app looks at.
+  test('stays when LiveEditor gets the keyboard, and goes when another app does', () => {
+    // Arrange
+    const { windowManager, settings, state } = openBoth({
+      x: 100,
+      y: 100,
+      width: 480,
+      height: 640,
+    })
+    const listeners = new Map<string, () => void>()
+    windowManager.followAppSwitches({
+      on: ((event: string, listener: () => void) =>
+        listeners.set(event, listener)) as never,
+    })
+
+    // Act
+    fireEvent(settings, 'blur')
+    state.hasKeyboard = true
+    vi.advanceTimersByTime(200)
+
+    // Assert
+    expect(settings.win.hide).not.toHaveBeenCalled()
+
+    // Act
+    state.hasKeyboard = false
+    listeners.get('did-resign-active')?.()
+
+    // Assert
+    expect(settings.win.hide).toHaveBeenCalledTimes(1)
+  })
+
+  test('goes when the keyboard leaves for another app and not for LiveEditor', () => {
+    // Arrange
+    const { settings } = openBoth({ x: 100, y: 100, width: 480, height: 640 })
+
+    // Act
+    fireEvent(settings, 'blur')
+    vi.advanceTimersByTime(200)
+
+    // Assert
+    expect(settings.win.hide).toHaveBeenCalledTimes(1)
+  })
+
+  test.each([
+    {
+      where: 'right of LiveEditor',
+      editor: { x: 100, y: 120, width: 480, height: 640 },
+      place: { x: 592, y: 120 },
+    },
+    {
+      where: 'left of it at the right edge of the screen',
+      editor: { x: 1400, y: 120, width: 480, height: 640 },
+      place: { x: 748, y: 120 },
+    },
+    {
+      where: 'higher when it would end below the screen',
+      editor: { x: 100, y: 900, width: 480, height: 180 },
+      place: { x: 592, y: 520 },
+    },
+    {
+      where: 'in the middle of the screen when neither side has room',
+      editor: { x: 500, y: 0, width: 1000, height: 1080 },
+      place: { x: 640, y: 260 },
+    },
+  ])('opens $where', ({ editor, place }) => {
+    // Arrange / Act
+    const { settings } = openBoth(editor)
+
+    // Assert
+    expect(settings.options).toMatchObject({ ...place, movable: true })
   })
 })

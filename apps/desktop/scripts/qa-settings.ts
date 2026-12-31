@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,10 +17,14 @@ import {
   IN_APPLICATIONS,
   SETTINGS_FIXTURE_STATES,
   SETTINGS_STATE_NAMES,
+  USUAL_AGENTS,
 } from './qa-fixture-states'
 
 const COMMAND = 'qa:settings'
 const repo = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..')
+const desktopPackage = JSON.parse(
+  readFileSync(join(repo, 'apps/desktop/package.json'), 'utf8'),
+) as { version: string }
 // QA_FIXTURE_DIST lets tests point the build preflight at a missing directory.
 const ASSETS = join(
   process.env.QA_FIXTURE_DIST ?? join(repo, 'apps/desktop/dist-electron'),
@@ -89,6 +94,7 @@ function bridgeSource(): string {
 const STATES = ${JSON.stringify(SETTINGS_FIXTURE_STATES)};
 const SETTINGS = ${JSON.stringify(settings)};
 const WORKSPACE = ${JSON.stringify(workspace)};
+const USUAL_AGENTS = ${JSON.stringify(USUAL_AGENTS)};
 const IN_APPLICATIONS = ${JSON.stringify(IN_APPLICATIONS)};
 const requested = new URLSearchParams(location.search).get('state');
 const name = requested ?? STATES[0].name;
@@ -107,7 +113,8 @@ if (!spec) {
 } else {
   let account = { state:'never-attached', boundEmail:null, signedInEmail:null, waitingCount:0, needsALookCount:0, lastSyncedAt:null, pendingConnect:null, firstUpload:null, signIn:'idle', ...spec.account };
   const stored = { revision: 1, settings: SETTINGS, theme: 'system' };
-  const agents = spec.agents ?? { place: 'ready', helper: '', agents: [] };
+  const agents = spec.agents ?? structuredClone(USUAL_AGENTS);
+  let isChecked = false;
   const listeners = new Set();
   const emit = () => { for (const listener of listeners) listener(); };
   const done = async (result) => {
@@ -143,12 +150,12 @@ if (!spec) {
     },
     syncDetails: async () => ({ rows: spec.rows ?? [], history: [], migrationSummary: null, preservedBackups: [], dashboardOnlyCount: 0, recoveryCopyCount: 0 }),
     config: { get: async (_path, fallback) => fallback, set: async () => true, open: async () => true },
-    app: { getVersion: async () => '0.0.0' },
+    app: { getVersion: async () => ${JSON.stringify(desktopPackage.version)} },
     place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
-      checkForUpdates: async () => true,
+      checkForUpdates: async () => { await sleep(700); isChecked = true; return true; },
       quitAndInstall: async () => true,
-      getStatus: async () => ({ updateAvailable:false, updateDownloaded:false, downloadProgress:null, isChecking:false, message:null }),
+      getStatus: async () => ({ updateAvailable:false, updateDownloaded:false, downloadProgress:null, isChecking:false, message: isChecked ? 'Update not available' : null }),
     },
     settings: {
       setHideAppIcon: async () => true,
@@ -160,6 +167,7 @@ if (!spec) {
       setChromeExtension: async () => true,
       showChromeExtensionFolder: async () => true,
       openDocumentation: async () => undefined,
+      close: async () => undefined,
       lastSection: async (section) => section,
     },
     agents: {
@@ -176,11 +184,11 @@ if (!spec) {
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () => false,
-      setVisibleOnAllWorkspaces: async () => true,
+      setVisibleOnAllWorkspaces: async (enabled) => enabled,
       getLiveEditorAlwaysOnTop: async () => false,
-      setLiveEditorAlwaysOnTop: async () => true,
+      setLiveEditorAlwaysOnTop: async (enabled) => enabled,
       getLiveEditorHideOnAppSwitch: async () => false,
-      setLiveEditorHideOnAppSwitch: async () => true,
+      setLiveEditorHideOnAppSwitch: async (enabled) => enabled,
     },
     liveEditor: {
       show: async () => {},

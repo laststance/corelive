@@ -152,7 +152,10 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
       className="mx-auto max-w-2xl space-y-8 px-4 pb-10 min-[520px]:px-6"
       onKeyDown={(event) => {
         // An open form in a row takes Escape for itself.
-        if (event.key === 'Escape' && !event.defaultPrevented) onBack()
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        // The next Escape puts the window away.
+        event.preventDefault()
+        onBack()
       }}
     >
       {/* DA13: stays visible while the page scrolls. */}

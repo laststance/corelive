@@ -9,6 +9,7 @@ import {
   THEME_REGISTRY,
 } from './registry'
 import type { ThemeFamilyId, ThemeId, ThemeMode } from './registry'
+import { readThemeChoice, resolveTheme, toStoredTheme } from './themeChoice'
 
 /** Mode axis of the picker: the two real modes plus the OS-managed "system". */
 export type ThemeModeChoice = ThemeMode | 'system'
@@ -31,7 +32,7 @@ export interface ThemeAxis {
   resolvedMode: ThemeMode
   /** The concrete theme id currently applied (e.g. `harbor-dark`). */
   activeId: ThemeId
-  /** Modes offered for the active family — only Default exposes System. */
+  /** Modes offered for the active family — only Default exposes System, except where the host keeps it for all. */
   availableModes: ThemeModeChoice[]
   /** Every family, default-first, for the family axis. */
   families: ThemeFamilyOption[]
@@ -64,6 +65,8 @@ export interface ThemePersistence {
   setValue: (value: string) => void
   /** False until the host store has hydrated on the client. */
   mounted: boolean
+  /** The host keeps `harbor-system` too, so every palette can follow the device. Only the Mac app does. */
+  hasSystemForAll?: boolean
 }
 
 /**
@@ -89,20 +92,26 @@ export function deriveThemeAxis(persistence: ThemePersistence): ThemeAxis {
     systemValue: systemTheme,
     setValue: setTheme,
     mounted,
+    hasSystemForAll = false,
   } = persistence
 
+  const choice = hasSystemForAll ? readThemeChoice(theme) : null
   const normalizedTheme = normalizeThemePreference(theme)
-  const isSystem = normalizedTheme === 'system'
+  const isSystem = choice
+    ? choice.mode === 'system'
+    : normalizedTheme === 'system'
   // Concrete value behind the picker, by precedence:
   // - stored 'system': next-themes' resolved OS mode
   // - unknown raw value that normalizes to System: next-themes' resolvedTheme would
   //   echo the unknown raw string, so use the OS mode (systemTheme) instead
   // - otherwise the normalized id itself
-  const rawActiveId = isSystem
-    ? theme === 'system'
-      ? resolvedTheme
-      : systemTheme
-    : normalizedTheme
+  const rawActiveId = choice
+    ? resolveTheme(theme, systemTheme === 'dark')
+    : isSystem
+      ? theme === 'system'
+        ? resolvedTheme
+        : systemTheme
+      : normalizedTheme
   const activeId: ThemeId = isThemeId(rawActiveId)
     ? rawActiveId
     : DEFAULT_THEME_ID
@@ -113,7 +122,9 @@ export function deriveThemeAxis(persistence: ThemePersistence): ThemeAxis {
 
   // Only the Default family is OS-managed; every other family is an explicit choice.
   const availableModes: ThemeModeChoice[] =
-    family === 'default' ? ['light', 'dark', 'system'] : ['light', 'dark']
+    family === 'default' || hasSystemForAll
+      ? ['light', 'dark', 'system']
+      : ['light', 'dark']
 
   const families = THEME_FAMILY_IDS.map((familyId) => ({
     family: familyId,
@@ -121,6 +132,11 @@ export function deriveThemeAxis(persistence: ThemePersistence): ThemeAxis {
   }))
 
   const setFamily = (nextFamily: ThemeFamilyId): void => {
+    // Where every palette can follow the device, choosing one changes nothing else.
+    if (choice) {
+      setTheme(toStoredTheme({ family: nextFamily, mode: choice.mode }))
+      return
+    }
     // Re-picking Default while on System keeps the OS-managed pairing.
     if (nextFamily === 'default' && isSystem) {
       setTheme('system')
@@ -131,6 +147,10 @@ export function deriveThemeAxis(persistence: ThemePersistence): ThemeAxis {
   }
 
   const setMode = (nextMode: ThemeModeChoice): void => {
+    if (choice) {
+      setTheme(toStoredTheme({ family: choice.family, mode: nextMode }))
+      return
+    }
     // System is OS-managed and family-agnostic → the Default pair.
     if (nextMode === 'system') {
       setTheme('system')

@@ -1,5 +1,7 @@
 import type * as React from 'react'
 
+import { DRAG_REGION_STYLE } from '../editor/dragRegion'
+
 import {
   useSettingsSectionSelected,
   type SettingsSectionName,
@@ -48,6 +50,7 @@ export const SettingsSection = function SettingsSection({
         id={headingId}
         ref={headingRef}
         tabIndex={-1}
+        style={DRAG_REGION_STYLE}
         // In a narrow window the menu above shows this name already.
         className="sr-only rounded text-lg font-semibold outline-none focus:not-sr-only focus-visible:ring-2 focus-visible:ring-ring min-[520px]:not-sr-only"
       >

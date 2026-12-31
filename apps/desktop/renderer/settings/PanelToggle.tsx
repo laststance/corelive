@@ -12,6 +12,7 @@
  * @module components/electron/PanelToggle
  */
 
+import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Switch } from '@corelive/live-editor/ui/switch'
 import { useId, type ReactElement, type ReactNode } from 'react'
 
@@ -98,6 +99,8 @@ interface PanelToggleProps {
   disabled?: boolean
   /** Optional note rendered under the row (e.g. a platform caveat). */
   note?: ReactNode
+  /** Gets each value that is shown, for a page where another setting depends on it. */
+  onValue?: (value: boolean) => void
 }
 
 /**
@@ -118,10 +121,12 @@ export const PanelToggle = function PanelToggle({
   ariaLabel,
   disabled,
   note,
+  onValue,
 }: PanelToggleProps): ReactElement | null {
   const switchId = useId()
   const { value, isReady, isSaving, error, available, apply } =
     usePanelSetting(setting)
+  useCycleEffect(() => onValue?.(value), [onValue, value])
 
   // Hide the row entirely on web / an outdated preload (advisor: degrade a single
   // unavailable toggle by hiding it, never a per-toggle update card).

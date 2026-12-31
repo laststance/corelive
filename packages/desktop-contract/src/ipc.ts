@@ -418,6 +418,7 @@ export interface IPCChannels extends OfflineIPCChannels {
   'settings:lastSection': { request: string | null; response: string | null }
   /** Opens the documentation in the default browser. */
   'settings:openDocumentation': { request: void; response: void }
+  'settings:close': { request: void; response: void }
   'settings:getChromeExtension': {
     request: void
     response: boolean

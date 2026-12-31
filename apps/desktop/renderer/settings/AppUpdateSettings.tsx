@@ -246,10 +246,7 @@ export const AppUpdateSettings = function AppUpdateSettings({
           disabled={isChecking || downloadProgress !== null}
           aria-busy={isChecking}
         >
-          <RefreshCw
-            className={`mr-2 h-4 w-4 ${isChecking ? 'animate-spin' : ''}`}
-            aria-hidden
-          />
+          <RefreshCw className={cn(isChecking && 'animate-spin')} aria-hidden />
 
           {isChecking
             ? 'Checking…'

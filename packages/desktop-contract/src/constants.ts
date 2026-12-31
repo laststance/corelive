@@ -30,7 +30,7 @@ export const AUTH_PATHNAMES: readonly string[] = [
   SIGN_UP_PATHNAME,
 ]
 
-/** Where Help ▸ Documentation and Settings ▸ Application ▸ Documentation lead. */
+/** Where Help ▸ Documentation, Settings ▸ Application ▸ Documentation and ⋯ ▸ Help in LiveEditor lead. */
 export const DOCUMENTATION_URL = 'https://github.com/laststance/corelive#readme'
 
 /**
