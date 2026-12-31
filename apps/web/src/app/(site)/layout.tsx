@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 
 import { SiteFooter } from './_components/SiteFooter'
 import { SiteHeader } from './_components/SiteHeader'
+import { CORELIVE_SENTENCE } from './sentence'
 
 export const metadata: Metadata = {
   title: { template: '%s | CoreLive', default: 'CoreLive' },
-  description:
-    'A small text editor for Mac. Write a line, press Command+Enter, and it is kept with its day.',
+  description: CORELIVE_SENTENCE,
 }
 
 /** Frame of the public pages: the start page and everything a visitor reads without an account. */

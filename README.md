@@ -1,6 +1,6 @@
 # CoreLive
 
-CoreLive is a small text editor for Mac. You write a line and press `⌘ Enter`. The line is finished, and it is kept with its day.
+CoreLive is a small text editor for Mac that keeps every line you finish, with its day. You write a line and press `⌘ Enter`. That is all.
 
 You need no account and no connection. A heatmap shows a year of finished lines when you connect CoreLive Dashboard.
 

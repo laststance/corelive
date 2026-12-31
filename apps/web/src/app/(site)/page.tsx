@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { DownloadButton } from './_components/DownloadButton'
 import { describeDownload } from './download/formatRelease'
 import { getLatestMacRelease } from './download/latestMacRelease'
+import { CORELIVE_SENTENCE } from './sentence'
 
 export const metadata: Metadata = {
   // The root layout would add the name of the Dashboard to a plain title.
@@ -21,8 +22,7 @@ export default async function StartPage() {
           Write a line. Finish it. It stays.
         </h1>
         <p className="max-w-[45ch] text-pretty text-lg text-muted-foreground">
-          CoreLive is a small text editor for Mac. Press ⌘ Enter, and the line
-          is finished and kept with its day.
+          {CORELIVE_SENTENCE} Press ⌘ Enter to finish one.
         </p>
       </div>
       <DownloadButton details={describeDownload(release)} />
