@@ -21,7 +21,7 @@ export function WrongAddress({ help }: { help?: ReactNode }) {
   const pathname = usePathname()
   const isMounted = useMounted()
   const { isLoaded, isSignedIn } = useUser()
-  const isInHelp = isMounted && pathname.startsWith('/help')
+  const isInHelp = isMounted && /^\/help(\/|$)/.test(pathname)
 
   return (
     <MessageCard

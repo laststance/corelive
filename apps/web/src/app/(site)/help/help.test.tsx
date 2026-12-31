@@ -462,7 +462,7 @@ test('an address without a page gives the 404 page with a search and a way back'
   cleanup()
 
   // Act / Assert: another address has nothing to do with the help
-  vi.mocked(usePathname).mockReturnValue('/skil-tree')
+  vi.mocked(usePathname).mockReturnValue('/helpful')
   render(<NotFound />)
   expect(screen.queryByRole('button', { name: 'Search the help' })).toBeNull()
 })
