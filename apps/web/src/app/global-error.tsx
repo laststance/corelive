@@ -21,13 +21,51 @@
  * @module app/global-error
  */
 
-import { type ReactElement, useEffect } from 'react'
+import { type ReactElement, useEffect, useRef, useState } from 'react'
 
 interface GlobalErrorProps {
   /** The error React caught while rendering the root layout subtree. */
   error: Error & { digest?: string }
-  /** Re-renders the whole app shell to retry after a transient failure. */
-  reset: () => void
+  /** Reads the data again and draws the whole page again. */
+  retry: () => void
+}
+
+/**
+ * Colors for a dark screen, laid over the light ones below. It is plain CSS, because the stylesheet of
+ * the app may be what failed. A theme that the person saved beats the setting of the Mac.
+ */
+const DARK_RULES = `
+  body { background-color: #0a0a0a !important; color: #fafafa !important; }
+  .ge-card { background-color: #171717 !important; border-color: #2e2e2e !important; }
+  .ge-text { color: #a3a3a3 !important; }
+  .ge-first { background-color: #e5e5e5 !important; border-color: #e5e5e5 !important; color: #171717 !important; }
+  .ge-second { color: #fafafa !important; border-color: #404040 !important; }
+`
+const STYLES = `
+  :root { color-scheme: light dark; }
+  :root[data-mode='light'] { color-scheme: light; }
+  :root[data-mode='dark'] { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  .ge-button { font-family: inherit; }
+  .ge-button:focus-visible, .ge-link:focus-visible { outline: 2px solid #737373; outline-offset: 2px; }
+  @media (pointer: coarse) { .ge-button { min-height: 44px !important; } .ge-link { display: inline-flex; align-items: center; min-height: 44px; } }
+  @media (prefers-color-scheme: dark) { :root:not([data-mode='light']) { ${DARK_RULES} } }
+  :root[data-mode='dark'] { ${DARK_RULES} }
+`
+
+/** Reads light or dark from the saved theme; "system", nothing and blocked storage follow the Mac.
+ * @example readSavedMode() // => 'dark' for 'harbor-dark'
+ */
+function readSavedMode(): 'light' | 'dark' | undefined {
+  try {
+    const theme = window.localStorage.getItem('corelive-theme') ?? ''
+    if (/(^|-)dark$/.test(theme)) return 'dark'
+    if (/(^|-)light$/.test(theme)) return 'light'
+  } catch {
+    // Blocked storage, or the server: the Mac decides.
+  }
+  return undefined
 }
 
 // Inline, token-free styles: global-error must not depend on globals.css, which
@@ -51,23 +89,45 @@ const cardStyle = {
   maxWidth: '28rem',
   width: '100%',
   border: '1px solid #e5e5e5', // Default --border, oklch(0.922 0 0)
-  borderRadius: '12px',
+  borderRadius: '14px',
   backgroundColor: '#ffffff', // Default --card, oklch(1 0 0); the border lifts it
-  padding: '24px',
+  padding: '32px',
   boxShadow: '0 1px 2px rgba(10, 10, 10, 0.05)',
 }
 
 const titleStyle = {
+  outline: 'none',
   margin: '0 0 8px',
   fontSize: '1.125rem',
   fontWeight: 600,
 }
 
 const descriptionStyle = {
-  margin: '0 0 20px',
-  fontSize: '0.875rem',
+  margin: '0 0 24px',
+  fontSize: '0.9375rem',
+  textWrap: 'pretty' as const,
   lineHeight: 1.6,
   color: '#737373', // Default --muted-foreground, oklch(0.556 0 0); AA on white (4.7:1)
+}
+
+const nameStyle = {
+  margin: '0 0 16px',
+  fontSize: '0.8125rem',
+  fontWeight: 500,
+  color: '#737373',
+}
+
+const noteStyle = {
+  margin: '24px 0 0',
+  fontSize: '0.8125rem',
+  lineHeight: 1.6,
+  color: '#737373',
+}
+
+const linkStyle = {
+  color: 'inherit',
+  textDecoration: 'underline',
+  textUnderlineOffset: '4px',
 }
 
 // Row holding the retry + reload escape side by side.
@@ -86,10 +146,11 @@ const buttonStyle = {
   color: '#fafafa', // Default --primary-foreground, oklch(0.985 0 0)
   fontSize: '0.875rem',
   fontWeight: 500,
-  padding: '8px 16px',
+  minHeight: '36px',
+  padding: '0 16px',
 }
 
-// Quieter outline twin for the secondary "Reload the app" escape.
+// The quieter second way.
 const secondaryButtonStyle = {
   ...buttonStyle,
   backgroundColor: 'transparent',
@@ -121,49 +182,96 @@ function useReportRootError(error: Error & { digest?: string }): void {
 
 /**
  * Last-resort recovery screen shown when the root layout itself throws; renders
- * its own document shell and stays calm in the quiet-companion voice. Rendered
+ * its own document. Rendered
  * automatically by Next.js as the global error boundary.
  *
  * @param props - Next.js error-boundary props
  * @param props.error - The caught error (its `digest` is set for server errors)
- * @param props.reset - Retries rendering the app shell
- * @returns A standalone, reassuring page with a "Try again" retry plus a
- *   "Reload the app" full-reload escape (reset() re-renders the same universal
- *   root layout, so a deterministic throw needs a fresh-bundle reload to clear)
+ * @param props.retry - Reads the data again and draws the page again
+ * @returns A page with "Try again" and "Reload the page"; the second one also replaces an old bundle
  * @example
  * // Rendered automatically by Next.js when the root layout subtree throws.
  */
 const GlobalError = function GlobalError({
   error,
-  reset,
+  retry,
 }: GlobalErrorProps): ReactElement {
   useReportRootError(error)
+  const [isTrying, setIsTrying] = useState(false)
+  const [hasFailedAgain, setHasFailedAgain] = useState(false)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    document.title = 'This site could not open | CoreLive'
+    titleRef.current?.focus()
+  }, [])
 
   return (
-    <html lang="en">
+    <html lang="en" data-mode={readSavedMode()} suppressHydrationWarning>
+      <head>
+        <title>Something went wrong | CoreLive Dashboard</title>
+        <style>{STYLES}</style>
+      </head>
       <body style={pageStyle}>
-        <div style={cardStyle} role="alert">
-          <h1 style={titleStyle}>Give that another try</h1>
-          <p style={descriptionStyle}>
-            Something hiccuped while loading CoreLive. Your data is safe — give
-            it another go.
+        <div style={cardStyle} className="ge-card" role="alert">
+          <p style={nameStyle} className="ge-text">
+            CoreLive Dashboard
+          </p>
+          <h1 ref={titleRef} tabIndex={-1} style={titleStyle}>
+            This site could not open
+          </h1>
+          <p style={descriptionStyle} className="ge-text">
+            Something went wrong while it loaded. Check your connection, then
+            reload the page. A failed page does not delete finished lines.
           </p>
           <div style={actionsStyle}>
-            <button type="button" onClick={reset} style={buttonStyle}>
-              Try again
-            </button>
-            {/* Secondary escape: reset() re-renders the SAME root layout, so a
-                 deterministic throw just re-throws — and going "home" can't help
-                 either, since every route shares this layout. A full reload is
-                 the one move that fetches a fresh bundle (the stale-preload fix). */}
+            {/* A retry draws the same root layout; only a new document fetches a new bundle. */}
             <button
               type="button"
               onClick={() => window.location.reload()}
-              style={secondaryButtonStyle}
+              style={buttonStyle}
+              className="ge-button ge-first"
             >
-              Reload the app
+              Reload the page
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsTrying(true)
+                retry()
+                // This page goes away when the retry helps. If it is still here, it did not.
+                setTimeout(() => {
+                  setIsTrying(false)
+                  setHasFailedAgain(true)
+                }, 1_500)
+              }}
+              disabled={isTrying}
+              style={secondaryButtonStyle}
+              className="ge-button ge-second"
+            >
+              {isTrying ? 'Trying…' : 'Try again'}
             </button>
           </div>
+          {hasFailedAgain ? (
+            <p role="status" style={noteStyle} className="ge-text">
+              Trying again did not help yet. Reload the page.
+            </p>
+          ) : null}
+          <p style={noteStyle} className="ge-text">
+            Does it keep failing?{' '}
+            <a
+              href={`https://github.com/laststance/corelive/issues/new?title=${encodeURIComponent('The site could not open')}${error.digest ? `&body=${encodeURIComponent(`Code: ${error.digest}`)}` : ''}`}
+              style={linkStyle}
+              className="ge-link"
+            >
+              Report it on GitHub
+            </a>
+            {error.digest ? `. Code: ${error.digest}.` : '.'} Or go to the{' '}
+            {/* A new document; the router of this one is broken. */}
+            <a href="/" style={linkStyle} className="ge-link">
+              start page
+            </a>
+            .
+          </p>
         </div>
       </body>
     </html>

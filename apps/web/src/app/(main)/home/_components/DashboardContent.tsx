@@ -1,17 +1,16 @@
 'use client'
 
 import { PageHeader } from '@/app/(main)/_components/PageHeader'
+import { HelpTopic } from '@/app/(main)/_components/PageHelp'
+import { PAGE_WIDTH_CLASS } from '@/app/(main)/_components/pageWidth'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import {
   HOME_SSR_HINT_COOKIE_MAX_AGE_SECONDS,
   HOME_TIMEZONE_COOKIE_NAME,
 } from '@/lib/constants/home'
-import { cn } from '@/lib/utils'
 
 import { Dashboard } from './Dashboard'
-
-/** DESIGN.md's 1180px content width plus the 16px gutter on each side. */
-const CONTENT_WIDTH_CLASS = 'mx-auto w-full max-w-[1212px]'
+import { JournalSearchButton } from './JournalSearchButton'
 
 /** Persists the browser IANA zone when Dashboard opens so the NEXT SSR prefetch builds the exact heatmap key this client reads (first-ever visit falls back to geo/server guessing). @returns Nothing after writing the year-lived cookie. @example `persistViewerTimeZoneCookie() // document.cookie gains "corelive-tz=Asia%2FTokyo"` */
 function persistViewerTimeZoneCookie(): void {
@@ -31,10 +30,35 @@ export const DashboardContent = function DashboardContent() {
 
   return (
     <>
-      <PageHeader title="Dashboard" containerClassName={CONTENT_WIDTH_CLASS} />
-      <div
-        className={cn('flex flex-1 flex-col gap-4 p-4', CONTENT_WIDTH_CLASS)}
-      >
+      <PageHeader
+        title="Dashboard"
+        actions={<JournalSearchButton />}
+        help={
+          <>
+            <HelpTopic question="What do the numbers beside the categories count?">
+              All finished lines of a category, from every year. Press one to
+              see its lines in the Journal.
+            </HelpTopic>
+            <HelpTopic question="What does the ring in some days mean?">
+              It marks the fullest day of its month. Press a day to see what you
+              finished on it.
+            </HelpTopic>
+            <HelpTopic question="Where are the years before?">
+              Press the arrow left beside Activity. It is there as soon as you
+              have lines that are older than a year.
+            </HelpTopic>
+            <HelpTopic question="What does Search look at?">
+              The words of your finished lines. To see one category or some
+              weeks, use the lists beside the search field.
+            </HelpTopic>
+            <HelpTopic question="What is Year in review?">
+              The sums of your year, in December and January. You can save them
+              as an image.
+            </HelpTopic>
+          </>
+        }
+      />
+      <div className={PAGE_WIDTH_CLASS}>
         <Dashboard />
       </div>
     </>

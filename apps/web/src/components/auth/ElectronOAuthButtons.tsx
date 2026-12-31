@@ -2,234 +2,191 @@
 
 import { useUser } from '@clerk/nextjs'
 import { isElectronEnvironment } from '@corelive/desktop-contract/client'
-import { Loader2 } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
+import { ExternalLink, Loader2 } from 'lucide-react'
+import { useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
-import { useReducerState } from '@/hooks/useReducerState'
+import { log } from '@/lib/logger'
+
+import {
+  BROWSER_DID_NOT_OPEN,
+  describeSignInError,
+  NOT_CANCELLED,
+} from './describeSignInError'
+
+/** By then the browser is in front, and the window says what to do there. */
+const BROWSER_OPENS_WITHIN_MS = 2_000
+
+/** The Mac app forgets a started sign-in after this time, so a later answer cannot count. */
+const SIGN_IN_ENDS_AFTER_MS = 10 * 60_000
+
+/** Where the sign-in is, as far as this window can know. */
+type SignInStep =
+  | { name: 'idle' }
+  | { name: 'opening' }
+  | { name: 'waiting' }
+  | { name: 'failed'; reason: string }
 
 /**
- * How long the sign-in CTA may sit at "Opening browser…" before it re-arms
- * itself to the idle, re-pressable state. Covers ABANDONMENT (user closes the
- * browser tab / picks no account), which fires neither a success nor an error
- * event. Recovery is visual-only: a real sign-in completed after this window
- * still lands via the decoupled token path (electron-auth-provider's
- * `onSignInToken` → Clerk session → `user`), up to the main process's 10-minute
- * OAuth state TTL. Sized past a deliberate, read-the-consent-screen sign-in
- * (~10-20s) yet short enough that an abandoned flow recovers promptly; tuned
- * down from 45s after watching the real "Opening browser…" hold in native QA.
- */
-const OAUTH_OPENING_BROWSER_TIMEOUT_MS = 25_000
-
-type OAuthState = {
-  isLoading: boolean
-  error: string | null
-}
-
-type OAuthAction =
-  | { type: 'START_LOADING' }
-  | { type: 'ERROR'; error: string }
-  | { type: 'RESET' }
-
-/**
- * Reduces the native-OAuth start gesture's transient UI state (one provider:
- * Google). START_LOADING on click, ERROR from the main-process event; a
- * success clears loading by masking on the Clerk `user`, not by a dispatch.
- * @param state - Current loading/error state.
- * @param action - Lifecycle event for the in-flight sign-in.
- * @returns The next state.
- * @example
- * oauthReducer({ isLoading: false, error: null }, { type: 'START_LOADING' })
- * // => { isLoading: true, error: null }
- */
-function oauthReducer(state: OAuthState, action: OAuthAction): OAuthState {
-  switch (action.type) {
-    case 'START_LOADING':
-      return { isLoading: true, error: null }
-    case 'ERROR':
-      return { isLoading: false, error: action.error }
-    // Abandonment recovery: dispatched by the "Opening browser…" timeout backstop
-    // when a launched flow fires no success/error event (user closed the browser
-    // tab / picked no account). Returns the CTA to its idle, re-pressable state.
-    case 'RESET':
-      return { isLoading: false, error: null }
-    default:
-      return state
-  }
-}
-
-/**
- * The login window's signed-out sign-in CTA — a single primary-coloured "Sign in
- * with Google" button that launches the system-browser OAuth flow.
+ * Starts the sign-in in the browser and stays useful until it is done.
  *
- * Why Google-only: Google blocks OAuth inside a WebView, so Electron opens the
- * system browser, receives the `corelive://` deep-link callback, and completes
- * the sign-in in-process (Clerk re-renders the panel in place — no navigation).
- * The Electron login forms are already Google-only, so this matches that
- * convention and the approved single-CTA design. It is the ONLY consumer of
- * this module; the capability hook below decides whether to render it at all.
- *
- * @returns The `--primary` sign-in button plus a calm trust/error line beneath it.
- * @example
- * <ElectronOAuthButtons />
+ * Google refuses to sign in inside of an app, so the Mac app opens the browser. The answer comes back
+ * as a `corelive://` link, Clerk reports the person, and the window closes. A closed tab reports nothing,
+ * so after two seconds the window offers to open the browser again. {@link LoginShell} renders it.
+ * @returns The button, and a line that says what happens or what went wrong.
+ * @example <ElectronOAuthButtons />
  */
 export const ElectronOAuthButtons = function ElectronOAuthButtons() {
-  const [state, dispatch] = useReducerState(oauthReducer, {
-    isLoading: false,
-    error: null,
-  })
+  const [step, setStep] = useState<SignInStep>({ name: 'idle' })
+  const retryRef = useRef<HTMLButtonElement>(null)
+  const attemptRef = useRef(0)
   const { user } = useUser()
-
-  // Clear transient state the instant Clerk reports a signed-in user (the token
-  // exchange completed) — the main process closes this login window right after.
-  const isLoading = user ? false : state.isLoading
-  const error = user ? null : state.error
+  const stepName = user ? 'idle' : step.name
 
   useCycleEffect(() => {
     if (!isElectronEnvironment()) return
 
-    // Main-process OAuth error events drive the button back out of its
-    // loading state. There is no matching success event: the OAuth bridge's
-    // `onSuccess` lost its sender in v0.14.0 (the retired main window) and
-    // its listener was deleted in PR #178 as dead code. On success the CTA's
-    // loading state is cleared instead by `isLoading = user ? false : ...`
-    // above, the instant Clerk reports the newly signed-in user.
-    const unsubscribeError = window.electronAPI?.oauth?.onError?.((data) => {
-      dispatch({
-        type: 'ERROR',
-        error:
-          typeof data.error === 'string' ? data.error : 'Authentication failed',
+    const fail = (reason: unknown): void =>
+      setStep({
+        name: 'failed',
+        reason: typeof reason === 'string' ? reason : 'Unknown',
       })
-    })
-
-    // The renderer-side provider re-dispatches token-exchange failures through
-    // this custom event (D2's second error source).
-    const handleCustomError = (event: Event): void => {
-      const customEvent = event as CustomEvent<string>
-      dispatch({
-        type: 'ERROR',
-        error: customEvent.detail || 'Authentication failed',
-      })
-    }
-    window.addEventListener('electron-oauth-error', handleCustomError)
+    const unsubscribeError = window.electronAPI?.oauth?.onError?.((data) =>
+      fail(data.error),
+    )
+    // The provider of the session reports a refused ticket with this event.
+    const handleSessionError = (event: Event): void =>
+      fail(event instanceof CustomEvent ? event.detail : undefined)
+    window.addEventListener('electron-oauth-error', handleSessionError)
 
     return (): void => {
       unsubscribeError?.()
-      window.removeEventListener('electron-oauth-error', handleCustomError)
+      window.removeEventListener('electron-oauth-error', handleSessionError)
     }
   }, [])
 
-  // Abandonment backstop: a launched flow the user walks away from (closes the
-  // browser tab / picks no account) fires no success or error event, so without
-  // this the CTA would sit disabled at "Opening browser…" until the window is
-  // reopened — the retired main window (T18) is no longer a fallback sign-in
-  // path. Keyed on the masked `isLoading`, so a success/error event OR a
-  // signed-in user disarms the timer immediately; only a truly stranded flow
-  // reaches the RESET. Visual-only — see OAUTH_OPENING_BROWSER_TIMEOUT_MS.
   useCycleEffect(() => {
-    if (!isLoading) return
-    const recoveryTimer = setTimeout(() => {
-      dispatch({ type: 'RESET' })
-    }, OAUTH_OPENING_BROWSER_TIMEOUT_MS)
-    return (): void => clearTimeout(recoveryTimer)
-  }, [isLoading])
+    if (stepName !== 'opening' && stepName !== 'waiting') return
+    const timer =
+      stepName === 'opening'
+        ? setTimeout(
+            () => setStep({ name: 'waiting' }),
+            BROWSER_OPENS_WITHIN_MS,
+          )
+        : setTimeout(
+            () => setStep({ name: 'failed', reason: 'expired' }),
+            SIGN_IN_ENDS_AFTER_MS,
+          )
+    return (): void => clearTimeout(timer)
+  }, [stepName])
 
-  // Sync, stable click handler (the Button needs a stable useCallback ref) that
-  // fires the async native-OAuth start as fire-and-forget.
-  const handleGoogleClick = (): void => {
-    void (async () => {
-      if (!window.electronAPI?.oauth) {
-        dispatch({ type: 'ERROR', error: 'OAuth not available' })
-        return
-      }
+  // The pressed button is gone or disabled, so its successor takes the focus.
+  useCycleEffect(() => {
+    if (stepName === 'waiting' && document.activeElement === document.body)
+      retryRef.current?.focus()
+  }, [stepName])
 
-      dispatch({ type: 'START_LOADING' })
-
-      try {
-        const result = await window.electronAPI.oauth.start('google')
-        if (!result.success) {
-          dispatch({
-            type: 'ERROR',
-            error: result.error || 'Failed to start authentication',
-          })
-        }
-        // On success the system browser opens; the onError event (and the
-        // in-place Clerk re-render that masks isLoading) take over from here.
-        //
-        // ABANDONMENT (user closes the tab / picks no account) fires no event, so
-        // the OAUTH_OPENING_BROWSER_TIMEOUT_MS backstop re-arms the CTA — the
-        // retired main window (T18) is no longer a fallback path, so this would
-        // otherwise dead-end at "Opening browser…" until window reopen. A timeout,
-        // not focus-regain: a closed-tab return won't reliably refocus the login
-        // window, and the success path itself refocuses it (OAuthManager) —
-        // focus-regain would misfire on both.
-      } catch {
-        dispatch({ type: 'ERROR', error: 'Failed to start authentication' })
-      }
-    })()
+  const openBrowser = async (): Promise<void> => {
+    attemptRef.current += 1
+    const attempt = attemptRef.current
+    // A slow answer to an older press says nothing about the sign-in that is under way now.
+    const fail = (reason: string): void => {
+      if (attempt === attemptRef.current) setStep({ name: 'failed', reason })
+    }
+    setStep({ name: 'opening' })
+    try {
+      const result = await window.electronAPI?.oauth?.start('google')
+      if (!result?.success) fail(result?.error ?? BROWSER_DID_NOT_OPEN)
+    } catch (error) {
+      log.error('[OAuth] The browser did not open:', error)
+      fail(BROWSER_DID_NOT_OPEN)
+    }
   }
 
-  return (
-    <div className="flex w-full flex-col gap-2">
-      <Button
-        className="w-full gap-2"
-        onClick={handleGoogleClick}
-        disabled={isLoading}
-        aria-busy={isLoading}
-      >
-        {isLoading ? (
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        ) : (
-          <GoogleMark />
-        )}
-        <span>{isLoading ? 'Opening browser…' : 'Sign in with Google'}</span>
-      </Button>
+  /** Forgets the sign-in here and in the Mac app, so the open browser tab cannot finish it any more. */
+  const cancel = async (): Promise<void> => {
+    attemptRef.current += 1
+    const attempt = attemptRef.current
+    setStep({ name: 'idle' })
+    let isForgotten = false
+    try {
+      isForgotten = (await window.electronAPI?.oauth?.cancel?.()) === true
+    } catch (error) {
+      log.error('[OAuth] The sign-in could not be cancelled:', error)
+    }
+    if (!isForgotten && attempt === attemptRef.current)
+      setStep({ name: 'failed', reason: NOT_CANCELLED })
+  }
+  const handleEscape = useEffectEvent(() => void cancel())
+  useCycleEffect(() => {
+    if (stepName !== 'waiting') return
+    const cancelOnEscape = ({ key }: KeyboardEvent): void => {
+      if (key === 'Escape') handleEscape()
+    }
+    window.addEventListener('keydown', cancelOnEscape)
+    return (): void => window.removeEventListener('keydown', cancelOnEscape)
+  }, [stepName])
 
-      {error ? (
-        <p role="alert" className="text-center text-xs text-destructive">
-          {error}
+  if (stepName === 'waiting')
+    return (
+      <div className="space-y-3">
+        <p role="status" className="text-pretty text-sm">
+          <span className="font-medium">Finish in your browser.</span> This
+          window closes when you are signed in. The sign-in stays open for ten
+          minutes.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={retryRef}
+            type="button"
+            variant="outline"
+            className="flex-1 px-2"
+            onClick={() => void openBrowser()}
+          >
+            Open browser again
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            className="px-3"
+            onClick={() => void cancel()}
+          >
+            Cancel
+          </Button>
+        </div>
+      </div>
+    )
+
+  const isOpening = stepName === 'opening'
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        autoFocus
+        className="w-full"
+        onClick={() => void openBrowser()}
+        disabled={isOpening}
+        aria-busy={isOpening}
+      >
+        {isOpening ? (
+          <Loader2 className="motion-safe:animate-spin" aria-hidden="true" />
+        ) : (
+          <ExternalLink aria-hidden="true" />
+        )}
+        {isOpening ? 'Opening browser…' : 'Continue in your browser'}
+      </Button>
+      {step.name === 'failed' && !user ? (
+        <p role="alert" className="type-small text-pretty text-destructive">
+          {describeSignInError(step.reason)}
         </p>
       ) : (
-        <p className="text-center text-xs text-muted-foreground">
-          Opens securely in your browser.
+        <p className="type-small text-pretty text-muted-foreground">
+          It opens Google. With a password instead, sign in at corelive.app in
+          your browser first, then press this button.
         </p>
       )}
     </div>
-  )
-}
-
-/**
- * Google "G" glyph as a single-color mark (inherits `currentColor`, so it reads
- * as `--primary-foreground` on the primary button instead of clashing Google
- * brand colors against the active theme).
- * @returns A 16px monochrome Google logo SVG, hidden from the a11y tree.
- * @example
- * <GoogleMark />
- */
-const GoogleMark = function GoogleMark() {
-  return (
-    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        fill="currentColor"
-        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-      />
-
-      <path
-        fill="currentColor"
-        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-      />
-
-      <path
-        fill="currentColor"
-        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-      />
-
-      <path
-        fill="currentColor"
-        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-      />
-    </svg>
   )
 }
 

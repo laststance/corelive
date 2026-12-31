@@ -22,10 +22,14 @@ const TimeZoneInputSchema = z.string().min(1).max(64).optional()
  * Input schema for the completed tasks heatmap endpoint.
  * @example
  * { days: 365, timezone: 'Asia/Tokyo' } // last 365 local days of activity
+ * { days: 366, through: '2028-12-31' } // the whole year 2028
  */
 export const HeatmapInputSchema = z.object({
-  days: z.number().int().min(1).max(365).default(365),
+  /** 366 holds a leap year. */
+  days: z.number().int().min(1).max(366).default(365),
   timezone: TimeZoneInputSchema,
+  /** Last local day of the window. Without it, or with a day that has not come, the window ends today. */
+  through: z.iso.date().optional(),
 })
 
 /** Parent metadata used by retrospective paths and root totals; endpoint readers derive it from the current hierarchy.
@@ -66,9 +70,16 @@ const HeatmapDaySchema = z.object({
 /**
  * Response schema for the heatmap endpoint.
  * @example
- * { data: [...], streaks: { current: 12, longest: 28 }, total: 89, throughDate: "2026-03-24", contentHash: "9f86d0…" }
+ * { data: [...], streaks: { current: 12, longest: 28 }, total: 89, throughDate: "2026-03-24", contentHash: "9f86d0…", lastReceivedAt: "2026-03-24T06:52:00.000Z", firstDay: "2025-11-02" }
  */
 export const HeatmapResponseSchema = z.object({
+  /**
+   * When the server stored the newest finished line of the account, whatever its own time is. It tells
+   * a quiet day from a Mac that has not sent anything. Null without any line; older servers do not send it.
+   */
+  lastReceivedAt: z.iso.datetime().nullable().optional(),
+  /** Local day of the oldest line of the account, so a reader knows whether earlier windows hold any. */
+  firstDay: z.string().nullable().optional(),
   /**
    * Differs when a completion in the window has another title, time or category than before.
    * The counts alone hide a time that was corrected within one day. Older servers do not send it.

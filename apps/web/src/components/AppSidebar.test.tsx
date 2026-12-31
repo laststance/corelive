@@ -51,7 +51,7 @@ describe('AppSidebar', () => {
     render(
       <SidebarProvider>
         <AppSidebar />
-        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+        <section id="journal" tabIndex={-1} aria-label="Journal" />
       </SidebarProvider>,
     )
     const dashboard = screen.getByRole('link', { name: 'Dashboard' })
@@ -81,7 +81,7 @@ describe('AppSidebar', () => {
     render(
       <SidebarProvider>
         <AppSidebar />
-        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+        <section id="journal" tabIndex={-1} aria-label="Journal" />
       </SidebarProvider>,
     )
 
@@ -105,7 +105,7 @@ describe('AppSidebar', () => {
     render(
       <SidebarProvider>
         <AppSidebar />
-        <section id="journal" tabIndex={-1} aria-label="Completion journal" />
+        <section id="journal" tabIndex={-1} aria-label="Journal" />
       </SidebarProvider>,
     )
     const journal = screen.getByRole('link', { name: 'Journal' })
@@ -116,9 +116,7 @@ describe('AppSidebar', () => {
 
     // Assert
     expect(scrollIntoView).toHaveBeenCalledTimes(2)
-    expect(
-      screen.getByRole('region', { name: 'Completion journal' }),
-    ).toHaveFocus()
+    expect(screen.getByRole('region', { name: 'Journal' })).toHaveFocus()
   })
 
   test('marks Settings as the current page and keeps Dashboard unmarked there', () => {

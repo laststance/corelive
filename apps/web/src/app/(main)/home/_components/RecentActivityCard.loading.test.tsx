@@ -29,9 +29,9 @@ test('before the chart is loaded its caption and the day list are there', async 
   )
 
   // Assert
-  expect(screen.getByText('Daily completions')).toBeVisible()
+  expect(screen.getByText('Finished lines per day')).toBeVisible()
   expect(screen.queryByTestId('daily-completions-chart')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: 'View day' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open day' }))
   expect(window.location.search).toBe('?date=2026-10-01')
 
   // Act
@@ -39,5 +39,5 @@ test('before the chart is loaded its caption and the day list are there', async 
 
   // Assert
   expect(await screen.findByTestId('daily-completions-chart')).toBeVisible()
-  expect(screen.getAllByText('Daily completions')).toHaveLength(1)
+  expect(screen.getAllByText('Finished lines per day')).toHaveLength(1)
 })

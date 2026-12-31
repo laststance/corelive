@@ -257,7 +257,7 @@ export function YearLegend() {
           aria-hidden="true"
           className="size-1.5 rounded-full border border-foreground"
         />
-        Best day of the month
+        Fullest day of the month
       </span>
     </div>
   )

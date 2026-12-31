@@ -4,9 +4,14 @@ import { useClerk, useUser } from '@clerk/nextjs'
 import type { OAuthStrategy } from '@clerk/nextjs/types'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useRef, useState } from 'react'
+import { match } from 'ts-pattern'
 
 import { OAuthError } from '@/components/auth/OAuthError'
+import { SignInProgress } from '@/components/auth/SignInProgress'
+import { MessageCard } from '@/components/MessageCard'
+import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useInitialEffect } from '@/hooks/use-initial-effect'
 
 /**
  * OAuth Start Page - System Browser Entry Point for Electron OAuth
@@ -21,7 +26,7 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
  * 4. Provider redirects back to Clerk
  * 5. Clerk redirects to /oauth/sso-callback first so Clerk can finalize the browser session
  * 6. Clerk then redirects to /oauth/callback to create the one-time Electron sign-in token
- * 6. /oauth/callback page redirects to corelive:// deep link
+ * 7. /oauth/callback page redirects to corelive:// deep link
  *
  * Why is this needed?
  * - Google OAuth blocks WebView authentication (403: disallowed_useragent)
@@ -29,7 +34,11 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
  * - We need to use Clerk's SDK to initiate the OAuth flow properly
  */
 
-type StartStatus = 'loading' | 'starting' | 'error'
+type StartStatus = 'loading' | 'starting' | 'choosing' | 'error'
+
+/** The link of the Mac app carries everything; without it only the app can start again. */
+const INCOMPLETE_LINK =
+  'This sign-in link is not complete. Go back to CoreLive and press “Continue in your browser” again.'
 
 /** Browser callback route that hosts Clerk's redirect callback component. */
 const OAUTH_CALLBACK_ROUTE = '/oauth/sso-callback'
@@ -44,6 +53,7 @@ const OAuthStartContent = function OAuthStartContent() {
   const [status, setStatus] = useState<StartStatus>('loading')
   const [errorMessage, setErrorMessage] = useState<string>('')
   const hasStartedOAuth = useRef(false)
+  const [hasComeBack, setHasComeBack] = useState(cameBackToThisPage)
 
   const provider = searchParams.get('provider') as 'google' | 'github' | null
   const state = searchParams.get('state')
@@ -57,17 +67,22 @@ const OAuthStartContent = function OAuthStartContent() {
     // Validate parameters
     if (!provider || !['google', 'github'].includes(provider)) {
       setStatus('error')
-      setErrorMessage('Invalid provider. Please try again from the app.')
+      setErrorMessage(INCOMPLETE_LINK)
       return
     }
 
     if (!state) {
       setStatus('error')
-      setErrorMessage('Missing state parameter. Please try again from the app.')
+      setErrorMessage(INCOMPLETE_LINK)
       return
     }
 
     if (hasStartedOAuth.current) {
+      return
+    }
+    // Someone who comes back from Google wants something else than Google.
+    if (hasComeBack && !user) {
+      setStatus('choosing')
       return
     }
 
@@ -107,47 +122,86 @@ const OAuthStartContent = function OAuthStartContent() {
           return
         }
         setStatus('error')
-        setErrorMessage(getOAuthStartErrorMessage(err))
+        setErrorMessage(
+          'Your browser could not reach the sign-in. Check your connection and start again in CoreLive, or sign in another way here.',
+        )
       }
     }
 
     void startOAuth()
-  }, [client, isUserLoaded, provider, state, user])
+  }, [client, hasComeBack, isUserLoaded, provider, state, user])
 
-  return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md rounded-lg bg-card p-8 shadow-lg">
-        {(status === 'loading' || status === 'starting') && (
+  // The browser can bring the whole page back from memory, with "Opening Google…" still on it.
+  useInitialEffect(() => {
+    const showChoice = (event: PageTransitionEvent): void => {
+      if (!event.persisted) return
+      hasStartedOAuth.current = false
+      setHasComeBack(true)
+    }
+    window.addEventListener('pageshow', showChoice)
+    return (): void => window.removeEventListener('pageshow', showChoice)
+  })
+
+  const providerName = provider === 'github' ? 'GitHub' : 'Google'
+  // Our own sign-in page also takes a password, and then goes on to the last page of this flow.
+  const signInHref = state
+    ? `/login?redirect_url=${encodeURIComponent(buildOAuthCompleteUrl(state))}`
+    : undefined
+
+  return match(status)
+    .with('error', () => (
+      <OAuthError
+        title="Sign-in did not start"
+        errorMessage={errorMessage}
+        signInHref={signInHref}
+      />
+    ))
+    .with('choosing', () => (
+      <MessageCard
+        title="How do you want to sign in?"
+        product="CoreLive"
+        actions={
           <>
-            <div className="mb-4 flex justify-center">
-              <div className="h-12 w-12 rounded-full border-4 border-border border-t-primary motion-safe:animate-spin" />
-            </div>
-            <h1 className="mb-2 text-center text-xl font-semibold text-foreground">
-              {status === 'loading'
-                ? 'Preparing Authentication'
-                : `Connecting to ${provider === 'google' ? 'Google' : 'GitHub'}`}
-            </h1>
-            <p className="text-center text-muted-foreground">
-              {status === 'loading'
-                ? 'Please wait...'
-                : 'You will be redirected to sign in...'}
-            </p>
+            <Button type="button" onClick={() => setHasComeBack(false)}>
+              Continue with {providerName}
+            </Button>
+            <Button asChild variant="outline">
+              <a href={signInHref}>Use email and password</a>
+            </Button>
           </>
-        )}
+        }
+      >
+        <p>CoreLive opens again when you are signed in.</p>
+      </MessageCard>
+    ))
+    .otherwise(() => (
+      <SignInProgress
+        title={
+          status === 'loading' ? 'Signing you in…' : `Opening ${providerName}…`
+        }
+      >
+        <p>CoreLive opens again when you are signed in.</p>
+        {signInHref && !user ? (
+          <p>
+            <a
+              href={signInHref}
+              className="pointer-coarse:min-h-11 inline-flex items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Use email and password instead
+            </a>
+          </p>
+        ) : null}
+      </SignInProgress>
+    ))
+}
 
-        {status === 'error' && (
-          <OAuthError
-            title="Authentication Error"
-            errorMessage={errorMessage}
-          />
-        )}
-      </div>
-
-      <p className="mt-4 text-center text-xs text-muted-foreground">
-        CoreLive - Task Management for Productivity
-      </p>
-    </div>
-  )
+/** Whether the Back button of the browser opened this page.
+ * @example cameBackToThisPage() // => true after Back on Google's page
+ */
+function cameBackToThisPage(): boolean {
+  if (typeof window === 'undefined') return false
+  const [entry] = performance.getEntriesByType('navigation')
+  return entry !== undefined && 'type' in entry && entry.type === 'back_forward'
 }
 
 /**
@@ -223,13 +277,7 @@ function buildOAuthCompleteUrl(state: string): string {
  */
 const OAuthStartPage = function OAuthStartPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <div className="h-12 w-12 rounded-full border-4 border-border border-t-primary motion-safe:animate-spin" />
-        </div>
-      }
-    >
+    <Suspense fallback={<SignInProgress />}>
       <OAuthStartContent />
     </Suspense>
   )

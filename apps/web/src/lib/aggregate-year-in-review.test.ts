@@ -326,4 +326,34 @@ describe('Year in review button', () => {
     // Assert
     expect(isOffered).toBe(false)
   })
+
+  // Value: protects=looking back in early January; fails_when=the button leaves with December 31; no_claim=the days that the 365-day window has dropped by then.
+  test('stays through January for the year that just ended, and leaves in February', () => {
+    // Arrange
+    const activity = new Map<string, HeatmapDay>([
+      ['2026-12-31', { date: '2026-12-31', count: 5, categories: [] }],
+    ])
+
+    // Act / Assert
+    expect(canReopenYearInReview(activity, '2027-01-31')).toBe(true)
+    expect(canReopenYearInReview(activity, '2027-02-01')).toBe(false)
+  })
+})
+
+// Value: protects=the months and the fullest day of the review; fails_when=another year counts, or a later day takes the place of the first one with the same number; no_claim=how they are drawn.
+test('the review counts each month and names the first of the fullest days', () => {
+  // Arrange
+  const activity = new Map<string, HeatmapDay>([
+    ['2025-12-31', { date: '2025-12-31', count: 9, categories: [] }],
+    ['2026-01-05', { date: '2026-01-05', count: 2, categories: [] }],
+    ['2026-03-02', { date: '2026-03-02', count: 6, categories: [] }],
+    ['2026-03-20', { date: '2026-03-20', count: 6, categories: [] }],
+  ])
+
+  // Act
+  const review = aggregateYearInReview(activity, '2026-12-31')
+
+  // Assert
+  expect(review.months).toEqual([2, 0, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+  expect(review.fullestDay?.date).toBe('2026-03-02')
 })

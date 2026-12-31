@@ -18,6 +18,7 @@ import { type PropsWithChildren, useRef, useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
+import { getLocalTodayIsoDate } from '@/lib/getLocalTodayIsoDate'
 import type { DayDetailTask } from '@/server/schemas/completed'
 
 import { DayDetailDialog } from './DayDetailDialog'
@@ -120,7 +121,9 @@ test('day details group seven entries into Work six and General one with full ch
   })
   // Act
   fireEvent.click(
-    screen.getByRole('button', { name: 'Work: 6 entries, show breakdown' }),
+    screen.getByRole('button', {
+      name: 'Work: 6 finished lines, show breakdown',
+    }),
   )
   // Assert
   const breakdown = screen.getByRole('region', { name: 'Work breakdown' })
@@ -132,7 +135,8 @@ test('day details group seven entries into Work six and General one with full ch
   expect(within(breakdown).getByText('2')).toBeVisible()
   expect(screen.getAllByText('Work / CoreLive')).toHaveLength(3)
   expect(screen.getAllByText(/^Win \d$/)).toHaveLength(7)
-  expect(screen.getByText('General', { selector: 'p' })).toBeVisible()
+  const lines = screen.getByRole('list', { name: 'Finished lines of this day' })
+  expect(within(lines).getByText('General')).toBeVisible()
 })
 
 test('Escape returns keyboard focus to the dashboard control that opened the day', async () => {
@@ -144,7 +148,7 @@ test('Escape returns keyboard focus to the dashboard control that opened the day
     return (
       <>
         <button type="button" onClick={() => setDate('2026-05-11')}>
-          View day
+          Open day
         </button>
         <DayDetailDialog date={date} onOpenChange={() => setDate(null)} />
       </>
@@ -152,7 +156,7 @@ test('Escape returns keyboard focus to the dashboard control that opened the day
   }
 
   render(<Example />, { wrapper: QueryWrapper })
-  const viewDay = screen.getByRole('button', { name: 'View day' })
+  const viewDay = screen.getByRole('button', { name: 'Open day' })
   await user.tab()
   expect(viewDay).toHaveFocus()
 
@@ -183,7 +187,7 @@ test.each(['direct link', 'removed button'] as const)(
           </h2>
           {showButton && (
             <button type="button" onClick={() => setDate('2026-05-11')}>
-              View day
+              Open day
             </button>
           )}
           <DayDetailDialog
@@ -199,7 +203,7 @@ test.each(['direct link', 'removed button'] as const)(
       { wrapper: QueryWrapper },
     )
     if (entry === 'removed button') {
-      await user.click(screen.getByRole('button', { name: 'View day' }))
+      await user.click(screen.getByRole('button', { name: 'Open day' }))
       // Remove the original trigger after the dialog has captured its focus.
       rerender(<Example showButton={false} />)
     }
@@ -219,7 +223,7 @@ test.each(['direct link', 'removed button'] as const)(
   },
 )
 
-test('a day with a single completion says one thing landed', () => {
+test('a day with one finished line says that it counts', () => {
   // Arrange
   client.setQueryData(['2026-05-13'], {
     date: '2026-05-13',
@@ -235,17 +239,17 @@ test('a day with a single completion says one thing landed', () => {
 
   // Assert
   expect(screen.getByRole('heading', { name: 'started' })).toBeVisible()
-  expect(screen.getByText('One thing landed. That counts.')).toBeVisible()
+  expect(screen.getByText('One finished line. It counts.')).toBeVisible()
 })
 
-test('a day with seven completions is shown as cathedral lit', () => {
+test('a day with seven completions is shown as a very full day', () => {
   // Arrange / Act
   render(<DayDetailDialog date="2026-05-11" onOpenChange={vi.fn()} />, {
     wrapper: QueryWrapper,
   })
 
   // Assert
-  expect(screen.getByRole('heading', { name: 'cathedral lit' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'very full day' })).toBeVisible()
 })
 
 test('a failed day can be retried and only its confirmed zero count shows a rest day', async () => {
@@ -326,7 +330,7 @@ test('a refresh failure keeps the selected day’s entries visible and identifie
   // Assert
   expect(
     await screen.findByText(
-      'Day details could not refresh. Showing the last loaded entries.',
+      'Day details could not refresh. Showing the last loaded lines.',
     ),
   ).toBeVisible()
   expect(screen.getByText('Win 1')).toBeVisible()
@@ -359,7 +363,7 @@ test('moving to an uncached day clears the previous day and keeps focus on the n
   await user.click(nextDay)
 
   // Assert
-  expect(screen.getByText('May 12, 2026')).toBeVisible()
+  expect(screen.getByText('Tuesday, May 12, 2026')).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Day details' })).toBeVisible()
   expect(screen.getByText('Loading day details…')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Save as image' })).toBeDisabled()
@@ -370,7 +374,9 @@ test('moving to an uncached day clears the previous day and keeps focus on the n
   await user.keyboard('k')
 
   // Assert
-  expect(screen.getByText('May 11, 2026')).toBeVisible()
+  expect(
+    screen.getByText('Monday, May 11, 2026', { exact: true }),
+  ).toBeVisible()
   expect(screen.getByText('Win 1')).toBeVisible()
   expect(nextDay).toHaveFocus()
 })
@@ -403,4 +409,118 @@ test('closing a day opened from the heatmap returns focus to that day, even afte
 
   // Assert
   await waitFor(() => expect(screen.getByTestId('2026-05-11')).toHaveFocus())
+})
+
+// Value: protects=nobody walks into days that have not come; fails_when=the button or a key leaves today forwards; no_claim=midnight, which useLocalDayKey covers.
+test('the arrow keys go to the day before, and today is the last day', async () => {
+  // Arrange
+  const onNavigate = vi.fn()
+  const today = getLocalTodayIsoDate()
+  client.setQueryData([today], { ...loadedDay, date: today })
+  render(
+    <DayDetailDialog
+      date={today}
+      onOpenChange={vi.fn()}
+      onNavigate={onNavigate}
+    />,
+    { wrapper: QueryWrapper },
+  )
+  const nextDay = screen.getByRole('button', { name: 'Next day' })
+
+  // Act
+  await userEvent.keyboard('{ArrowRight}')
+  await userEvent.click(nextDay)
+
+  // Assert
+  expect(nextDay).toHaveAttribute('aria-disabled', 'true')
+  expect(onNavigate).not.toHaveBeenCalled()
+
+  // Act
+  await userEvent.keyboard('{ArrowLeft}')
+
+  // Assert
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith(-1)
+})
+
+test('an image that cannot be made says so next to its button', async () => {
+  // Arrange
+  vi.mocked(exportDayAsImage).mockRejectedValueOnce(new Error('No canvas'))
+  render(<DayDetailDialog date="2026-05-11" onOpenChange={vi.fn()} />, {
+    wrapper: QueryWrapper,
+  })
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Save as image' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'The image could not be made. Press the button again.',
+    ),
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Save as image' })).toBeEnabled()
+})
+
+// Value: protects=nobody sends the words of a day by accident; fails_when=the picture has the lines without the check, or not with it; no_claim=how the PNG looks, which QA checks.
+test('the image of a day has the lines only after the person asks for them', async () => {
+  // Arrange
+  loadDay.mockResolvedValue(loadedDay)
+  vi.mocked(exportDayAsImage).mockResolvedValue('data:image/png;base64,abc=')
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue()
+  const user = userEvent.setup()
+  render(<DayDetailDialog date="2026-05-11" onOpenChange={vi.fn()} />, {
+    wrapper: QueryWrapper,
+  })
+  const save = screen.getByRole('button', { name: 'Save as image' })
+  await waitFor(() => expect(save).toBeEnabled())
+
+  // Act
+  await user.click(save)
+
+  // Assert
+  expect(vi.mocked(exportDayAsImage).mock.lastCall?.[0].lines).toBeUndefined()
+
+  // Act
+  await user.click(
+    screen.getByRole('checkbox', { name: 'Show the lines in the image' }),
+  )
+  await user.click(save)
+
+  // Assert
+  await waitFor(() =>
+    expect(vi.mocked(exportDayAsImage).mock.lastCall?.[0].lines).toEqual([
+      'Win 1',
+      'Win 2',
+      'Win 3',
+      'Win 4',
+      'Win 5',
+      'Win 6',
+      'Win 7',
+    ]),
+  )
+})
+
+test('the choice of what the image shows waits until the image is made', async () => {
+  // Arrange
+  loadDay.mockResolvedValue(loadedDay)
+  const picture = Promise.withResolvers<string>()
+  vi.mocked(exportDayAsImage).mockReturnValue(picture.promise)
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockReturnValue()
+  const user = userEvent.setup()
+  render(<DayDetailDialog date="2026-05-11" onOpenChange={vi.fn()} />, {
+    wrapper: QueryWrapper,
+  })
+  const save = screen.getByRole('button', { name: 'Save as image' })
+  await waitFor(() => expect(save).toBeEnabled())
+
+  // Act
+  await user.click(save)
+
+  // Assert
+  const choice = screen.getByRole('checkbox', {
+    name: 'Show the lines in the image',
+  })
+  expect(choice).toBeDisabled()
+  await act(async () => picture.resolve('data:image/png;base64,abc='))
+  expect(choice).toBeEnabled()
 })

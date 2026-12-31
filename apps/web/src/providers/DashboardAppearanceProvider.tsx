@@ -29,6 +29,19 @@ export function useDashboardThemeWriter() {
   return useContext(AccountThemeWriter)
 }
 
+/** What happened to the last theme that a person chose here. */
+export type ThemeSaveStatus =
+  'idle' | 'pending' | 'paused' | 'success' | 'error'
+
+const AccountThemeStatus = createContext<ThemeSaveStatus>('idle')
+
+/** Tells the Theme section of Settings whether the account has the choice.
+ * @example const status = useDashboardThemeStatus() // => 'success'
+ */
+export function useDashboardThemeStatus(): ThemeSaveStatus {
+  return useContext(AccountThemeStatus)
+}
+
 /** Imports a browser's previous preference when this account has no saved theme.
  * A previous account's color selection must not initialize the next person's account.
  * @example const firstTheme=legacyBrowserTheme(userId)
@@ -88,7 +101,9 @@ function BoundAppearance({
     onSuccess: (result) => queryClient.setQueryData(key, result),
     onError: () => {
       toast.error(
-        'Could not save the dashboard appearance. Choose the theme again to retry.',
+        saved.data
+          ? 'The theme could not be saved, so your old one is back. Choose it again.'
+          : 'The theme could not be saved. It stays only until you leave this page.',
       )
     },
     onSettled: async () => {
@@ -119,7 +134,12 @@ function BoundAppearance({
         choice.mutate(selected)
       }}
     >
-      {children}
+      <AccountThemeStatus.Provider
+        // A paused save waits for the connection, for as long as that takes.
+        value={choice.isPaused ? 'paused' : choice.status}
+      >
+        {children}
+      </AccountThemeStatus.Provider>
     </AccountThemeWriter.Provider>
   )
 }

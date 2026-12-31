@@ -34,7 +34,7 @@ test('parent totals start collapsed and disclose the matching direct and child c
     <CategoryTotals categories={TOTALS} label="Top categories this week" />,
   )
   const button = screen.getByRole('button', {
-    name: 'Work: 6 entries, show breakdown',
+    name: 'Work: 6 finished lines, show breakdown',
   })
   expect(button).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByRole('region', { name: 'Work breakdown' })).toBeNull()
@@ -71,10 +71,14 @@ test('opening a second parent closes the first and hides zero direct entries', (
   )
   // Act
   fireEvent.click(
-    screen.getByRole('button', { name: 'Work: 6 entries, show breakdown' }),
+    screen.getByRole('button', {
+      name: 'Work: 6 finished lines, show breakdown',
+    }),
   )
   fireEvent.click(
-    screen.getByRole('button', { name: 'Personal: 2 entries, show breakdown' }),
+    screen.getByRole('button', {
+      name: 'Personal: 2 finished lines, show breakdown',
+    }),
   )
   // Assert
   expect(screen.queryByRole('region', { name: 'Work breakdown' })).toBeNull()
@@ -91,7 +95,9 @@ test('removing an opened parent does not leave a stale child breakdown', () => {
     <CategoryTotals categories={TOTALS} label="Day categories" />,
   )
   fireEvent.click(
-    screen.getByRole('button', { name: 'Work: 6 entries, show breakdown' }),
+    screen.getByRole('button', {
+      name: 'Work: 6 finished lines, show breakdown',
+    }),
   )
   // Act
   rerender(
@@ -111,12 +117,12 @@ test('the period breakdown follows its expanded category before the next row', (
   render(
     <CategoryTotals
       categories={TOTALS}
-      label="Completed by category"
+      label="Finished lines by category"
       periodTotal={7}
     />,
   )
   const button = screen.getByRole('button', {
-    name: 'Work: 6 entries, show breakdown',
+    name: 'Work: 6 finished lines, show breakdown',
   })
   button.focus()
 
@@ -128,7 +134,7 @@ test('the period breakdown follows its expanded category before the next row', (
   expect(button).toHaveFocus()
   expect(button).toHaveAttribute('aria-controls', panel.id)
   const rows = screen.getByRole('list', {
-    name: 'Completed by category',
+    name: 'Finished lines by category',
   }).children
   expect(rows[0]).toContainElement(button)
   expect(rows[0]).toContainElement(panel)
