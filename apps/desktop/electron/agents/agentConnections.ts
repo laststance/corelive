@@ -332,13 +332,17 @@ export function createAgentConnections({
       ? agent.command
       : program
     /** Writes the commands for Terminal. */
-    const toCommand = (steps: string[][], join = ' && '): string =>
-      steps.map((step) => toShellLine([name, ...step])).join(join)
+    const toCommand = (steps: string[][]): string =>
+      steps.map((step) => toShellLine([name, ...step])).join(' && ')
     // Terminal may use another folder than the usual one, and only the shell knows it.
     if (terminal.isSilent && agent.settings.variable) {
       const steps = stepsFrom(before)
-      // Only "Connect again" says that something with this name is replaced.
-      const isReplacing = before.connection.state === 'other'
+      // Nobody has looked at that folder, and an entry there can be one that the person made. So only
+      // a Connect that can do nothing but add has a command: the agent refuses a name that it has.
+      const isOnlyAdding =
+        isWanted &&
+        before.connection.state !== 'other' &&
+        agent.refusesKnownName === true
       return {
         agent: toRow(agent, before.connection),
         failure:
@@ -346,11 +350,7 @@ export function createAgentConnections({
             ? null
             : {
                 reason: 'shell-silent',
-                // The entry in the other folder can be one that the person made, so Disconnect names no command.
-                // For "Connect again" it may have none to remove, which must not stop the second step.
-                command: isWanted
-                  ? toCommand(isReplacing ? steps : steps.slice(-1), '; ')
-                  : null,
+                command: isOnlyAdding ? toCommand(steps.slice(-1)) : null,
               },
       }
     }

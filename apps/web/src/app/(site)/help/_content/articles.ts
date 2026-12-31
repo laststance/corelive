@@ -666,7 +666,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               '“Your login shell did not answer” or “CoreLive could not look for agents”',
-            text: 'Your Mac did not say in time which programs it has. Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more. When it stands below an agent, nothing was changed. Press the button of the agent again. After **Connect**, you can also run the command there in Terminal. When **Disconnect** never works, open the settings file of the agent, look at the entry `corelive`, and delete it when it starts CoreLive.',
+            text: 'Your Mac did not say in time which programs it has. Close Settings, and open it again. If the message stays, quit CoreLive, and open it once more. When it stands below an agent, nothing was changed. Press the button of the agent again. When a command stands there, you can also run it in Terminal. When **Connect** never works, [add CoreLive by hand](/help/ai-agents). When **Disconnect** or **Connect again** never works, open the settings file of the agent, look at the entry `corelive`, and delete it when it starts CoreLive.',
           },
           {
             title: 'The agent is not in the list, such as Cursor',
