@@ -1,5 +1,6 @@
 'use client'
 
+import { FinishedCheck } from '@corelive/live-editor/finished-line-checks'
 import { HardDrive } from 'lucide-react'
 import Image from 'next/image'
 import type { ReactNode } from 'react'
@@ -92,7 +93,7 @@ function FinishPicture() {
   return (
     <div className="flex flex-col items-start gap-4">
       <p className="text-2xl">
-        - [x]{' '}
+        <FinishedCheck>{'- [x] '}</FinishedCheck>
         <s className="decoration-muted-foreground decoration-2">Call Ada</s>
       </p>
       <p className="flex gap-1.5">

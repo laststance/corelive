@@ -412,3 +412,24 @@ export function normalizeCompletedTitle(raw: string): LiveEditorCompletedTitle {
   if (trimmed.length <= COMPLETED_TITLE_MAX_LENGTH) return trimmed
   return trimmed.slice(0, COMPLETED_TITLE_MAX_LENGTH)
 }
+
+/** Finds the row that holds the caret, with where it starts.
+ * @example rowAt('One\nTwo', 5) // => { row: 'Two', start: 4 }
+ */
+export function rowAt(
+  text: string,
+  caret: number,
+): { row: string; start: number } {
+  const start = caret === 0 ? 0 : text.lastIndexOf('\n', caret - 1) + 1
+  const end = text.indexOf('\n', caret)
+  return { row: text.slice(start, end < 0 ? undefined : end), start }
+}
+
+/** Tells whether the caret stands right behind the words of a finished line.
+ * Whoever goes on writing there after Command+Enter means the next line.
+ * @example isAtFinishedEnd('- [x] Ship it', 13) // => true
+ */
+export function isAtFinishedEnd(text: string, caret: number): boolean {
+  const { row, start } = rowAt(text, caret)
+  return caret === start + row.length && splitFinishedLine(row) !== null
+}

@@ -1,6 +1,13 @@
 'use client'
 
-import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
+import {
+  isAtFinishedEnd,
+  splitFinishedLine,
+} from '@corelive/live-editor/checkbox-lines'
+import {
+  FinishedCheck,
+  FinishedLineChecks,
+} from '@corelive/live-editor/finished-line-checks'
 import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
 import {
   getHeatmapIntensityFromCount,
@@ -13,6 +20,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type InputEvent,
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
@@ -39,6 +47,13 @@ import { YearPicture } from './YearPicture'
 const FIELD_PADDING_CLASS = 'px-5 sm:px-6'
 const FIELD_FONT_CLASS = 'font-sans'
 const FIELD_FONT_STYLE = { fontSize: '24px', lineHeight: 1.5 }
+
+/** The layers over the field, which draw the strikes and the check marks. */
+const LAYER = {
+  paddingClassName: FIELD_PADDING_CLASS,
+  fontClassName: FIELD_FONT_CLASS,
+  fontStyle: FIELD_FONT_STYLE,
+}
 
 const NOTE_ROWS = 5
 
@@ -84,7 +99,7 @@ function StaticNote({ text }: { text: string }) {
           <span key={index} className="block">
             {finished ? (
               <>
-                {finished.prefix}
+                <FinishedCheck>{finished.prefix}</FinishedCheck>
                 <s className="decoration-muted-foreground decoration-2">
                   {finished.title}
                 </s>
@@ -195,6 +210,8 @@ export function TryNote() {
   const lastCaretRef = useRef(history.present.caret)
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
+  /** Nothing was typed since the last line was finished, so the next letter means a new line. */
+  const isAfterFinishRef = useRef(false)
   const hintId = useId()
   /** The button names what the keys do now, so it follows the line with the caret. */
   const canFinish = finishLine(note, labelCaret, 0) !== null
@@ -237,7 +254,24 @@ export function TryNote() {
   /** Finishes the line with the caret. An empty or finished line changes nothing, as in the app. */
   const finish = (): void => {
     const result = finishLine(note, lastCaretRef.current, Date.now())
-    if (result) show(change(history, result, lastCaretRef.current, null))
+    if (!result) return
+    show(change(history, result, lastCaretRef.current, null))
+    isAfterFinishRef.current = true
+  }
+
+  /**
+   * Starts a new line for whoever goes on writing behind the line that they just finished, as the app does.
+   * The browser inserts the line break itself, so the change arrives like a typed one.
+   * @param field - The note, just before new letters arrive.
+   */
+  const leaveFinishedLine = (field: HTMLTextAreaElement): void => {
+    const { value, selectionStart, selectionEnd } = field
+    if (
+      isAfterFinishRef.current &&
+      selectionStart === selectionEnd &&
+      isAtFinishedEnd(value, selectionStart)
+    )
+      document.execCommand('insertText', false, '\n')
   }
 
   /** Opens an empty line at the end and puts the caret there. */
@@ -312,6 +346,7 @@ export function TryNote() {
                   spellCheck={false}
                   value={note.text}
                   onChange={(event) => {
+                    isAfterFinishRef.current = false
                     const field = event.currentTarget
                     const text = field.value
                     const added = text.length - note.text.length
@@ -331,7 +366,7 @@ export function TryNote() {
                     const at = Date.now()
                     const { nativeEvent } = event
                     const kind =
-                      nativeEvent instanceof InputEvent
+                      nativeEvent instanceof window.InputEvent
                         ? nativeEvent.inputType
                         : ''
                     const next = {
@@ -347,7 +382,20 @@ export function TryNote() {
                   onSelect={(event) => {
                     moveCaret(event.currentTarget.selectionStart)
                   }}
+                  onBeforeInput={(event: InputEvent<HTMLTextAreaElement>) => {
+                    const { data } = event
+                    if (isEditorComposing(event) || !data) return
+                    if (!data.startsWith('\n'))
+                      leaveFinishedLine(event.currentTarget)
+                  }}
+                  onPaste={(event) => {
+                    if (event.clipboardData.getData('text/plain') !== '')
+                      leaveFinishedLine(event.currentTarget)
+                  }}
                   onKeyDown={(event) => {
+                    // An input method takes this key before any letter arrives, so its new line has to be there now.
+                    if (event.keyCode === 229 && !event.nativeEvent.isComposing)
+                      leaveFinishedLine(event.currentTarget)
                     // The browser reports a moved caret later than the next key.
                     lastCaretRef.current = event.currentTarget.selectionStart
                     runKeys(event.nativeEvent)
@@ -356,13 +404,12 @@ export function TryNote() {
                   style={FIELD_FONT_STYLE}
                 />
                 <FinishedLineStrikes
+                  {...LAYER}
                   text={note.text}
                   isMarkdown={false}
                   strikeWidthPx={2}
-                  paddingClassName={FIELD_PADDING_CLASS}
-                  fontClassName={FIELD_FONT_CLASS}
-                  fontStyle={FIELD_FONT_STYLE}
                 />
+                <FinishedLineChecks {...LAYER} text={note.text} />
               </div>
             ) : (
               <StaticNote text={note.text} />
@@ -446,7 +493,7 @@ export function TryNote() {
               {refused === 'text' &&
                 `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
               {refused === null &&
-                'CoreLive marks a finished line with - [x]. This note is only for trying: a reload brings the example back.'}
+                'This note is only for trying: a reload brings the example back.'}
             </p>
           </div>
         </div>

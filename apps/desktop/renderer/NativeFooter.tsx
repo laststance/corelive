@@ -4,6 +4,7 @@ import type {
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { cn } from '@corelive/live-editor/cn'
+import { subscribeToCaret } from '@corelive/live-editor/finished-line-checks'
 import { Button } from '@corelive/live-editor/ui/button'
 import { AlertCircle, CalendarDays, Undo2, X } from 'lucide-react'
 import {
@@ -20,7 +21,6 @@ import type {
   UndoneLine,
 } from './editor/DurableEditorStore'
 import { canFinishAt } from './editor/editorInput'
-import { subscribeToCaret } from './editor/FinishedLineChecks'
 import { finishKeys } from './editor/isApplePlatform'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 

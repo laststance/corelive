@@ -1,4 +1,8 @@
-import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
+import {
+  isAtFinishedEnd,
+  rowAt,
+  splitFinishedLine,
+} from '@corelive/live-editor/checkbox-lines'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
 import {
   useRef,
@@ -18,18 +22,6 @@ export interface EditorSelection {
   start: number
   end: number
   direction: HTMLTextAreaElement['selectionDirection']
-}
-
-/** Finds the row that holds the caret, with where it starts.
- * @example rowAt('One\nTwo', 5) // => { row: 'Two', start: 4 }
- */
-export function rowAt(
-  text: string,
-  caret: number,
-): { row: string; start: number } {
-  const start = caret === 0 ? 0 : text.lastIndexOf('\n', caret - 1) + 1
-  const end = text.indexOf('\n', caret)
-  return { row: text.slice(start, end < 0 ? undefined : end), start }
 }
 
 /** Finds where the words of a finished line start when the caret is inside its `- [x] `.
@@ -126,9 +118,7 @@ export function useEditorInput(options: {
       !options.isAfterFinish?.()
     )
       return false
-    const { row, start } = rowAt(value, selectionStart)
-    if (selectionStart !== start + row.length || !splitFinishedLine(row))
-      return false
+    if (!isAtFinishedEnd(value, selectionStart)) return false
     // Without the place of the edit, rows with the same text would lose their finished mark.
     pendingEdit.current = { start: selectionStart, end: selectionEnd }
     document.execCommand('insertText', false, '\n')
