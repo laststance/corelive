@@ -1518,7 +1518,7 @@ export const TOPICS: readonly Topic[] = [
         worked:
           '**Settings ▸ Account** says “Up to date”, or that your lines are on CoreLive Dashboard.',
         stuck:
-          'When nothing happens in the browser, press **Open browser again** in CoreLive. When you are connected and only a line is missing: [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
+          'When nothing happens in the browser, press **Open browser again** in CoreLive. When the sign-in does not work, **Trouble signing in?** below the form has answers. When you are connected and only a line is missing: [Why is a finished line missing in CoreLive Dashboard?](/help/missing-in-dashboard)',
         notes: [
           'The text of your notes and files stays on this Mac. A file that you opened has a category with its name, and that name goes to your account.',
           'With **Not now**, nothing is sent.',
