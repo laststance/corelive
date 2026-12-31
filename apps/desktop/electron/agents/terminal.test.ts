@@ -1,5 +1,6 @@
-/** @fileoverview Asking a shell and running a program, with the shells that every Mac has. */
+/** @fileoverview Asking a shell and running a program, with the real shells of the machine. */
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,12 +17,17 @@ beforeEach(async () => {
 })
 afterEach(async () => rm(home, { recursive: true, force: true }))
 
+/** Each shell with its start file and its way to set a value. The Linux of the CI has only bash. */
+const SHELLS = (
+  [
+    ['/bin/zsh', '.zshrc', 'export PATH=', 'export CODEX_HOME='],
+    ['/bin/bash', '.bash_profile', 'export PATH=', 'export CODEX_HOME='],
+    ['/bin/tcsh', '.cshrc', 'setenv PATH ', 'setenv CODEX_HOME '],
+  ] as const
+).filter(([shell]) => existsSync(shell))
+
 // Value: protects=the PATH that a person set in the file of an interactive shell; fails_when=a real shell gets the question wrong; no_claim=fish and other shells that are not on every Mac.
-test.each([
-  ['/bin/zsh', '.zshrc', 'export PATH=', 'export CODEX_HOME='],
-  ['/bin/bash', '.bash_profile', 'export PATH=', 'export CODEX_HOME='],
-  ['/bin/tcsh', '.cshrc', 'setenv PATH ', 'setenv CODEX_HOME '],
-])(
+test.each(SHELLS)(
   '%s answers with the values that its start file %s sets',
   async (shell, file, path, codexHome) => {
     // Arrange
@@ -112,7 +118,7 @@ test('a pasted command keeps every word as it is', () => {
 
   // Act
   const line = toShellLine(words)
-  const read = execFileSync('/bin/zsh', ['-f', '-c', line], {
+  const read = execFileSync('/bin/sh', ['-c', line], {
     encoding: 'utf8',
   })
 
@@ -122,20 +128,24 @@ test('a pasted command keeps every word as it is', () => {
 })
 
 // Value: protects=a look at agents when one command is no real program; fails_when=the call rejects, because then the whole list fails; no_claim=none beyond protects.
-test('a file that macOS cannot start counts as not started', async () => {
-  // Arrange
-  const file = join(home, 'agent')
-  await writeFile(file, 'echo there is no line that names a shell\n', {
-    mode: 0o755,
-  })
+// Linux hands such a file to a shell instead.
+test.runIf(process.platform === 'darwin')(
+  'a file that macOS cannot start counts as not started',
+  async () => {
+    // Arrange
+    const file = join(home, 'agent')
+    await writeFile(file, 'echo there is no line that names a shell\n', {
+      mode: 0o755,
+    })
 
-  // Act
-  const result = await runProgram(file, ['mcp'], {
-    cwd: home,
-    env: { PATH: '/usr/bin:/bin' },
-    limitMs: 30_000,
-  })
+    // Act
+    const result = await runProgram(file, ['mcp'], {
+      cwd: home,
+      env: { PATH: '/usr/bin:/bin' },
+      limitMs: 30_000,
+    })
 
-  // Assert
-  expect(result).toEqual({ end: 'not-started' })
-})
+    // Assert
+    expect(result).toEqual({ end: 'not-started' })
+  },
+)
