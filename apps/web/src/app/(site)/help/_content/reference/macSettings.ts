@@ -129,7 +129,7 @@ export const MAC_SETTINGS: ReferencePage = {
           name: 'Window opacity',
           words: 'transparent see through',
           text: `How solid the LiveEditor window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%. The slider in the ⋯ menu of LiveEditor is the same setting.`,
-          starts: '95%',
+          starts: '100%',
         },
         {
           name: 'Show on all desktops',
@@ -160,7 +160,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Reset',
-          text: 'Appears beside the value of a slider. For **Window opacity**, it sets 100%. For **Clear delay** and **Show Undo for**, it brings back the first value, after you changed it. For **Clear delay**, **Clear finished lines** has to be on.',
+          text: 'Appears beside the value of a slider after you changed it, and brings back the first value. For **Clear delay**, **Clear finished lines** has to be on.',
         },
       ],
     },

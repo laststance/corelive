@@ -103,7 +103,7 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'Window opacity',
           text: `How solid the window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%. It is the same slider as in Settings.`,
-          starts: '95%',
+          starts: '100%',
         },
         {
           name: 'Settings…',
