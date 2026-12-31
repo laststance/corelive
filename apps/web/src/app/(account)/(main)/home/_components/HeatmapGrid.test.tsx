@@ -12,13 +12,14 @@ const DAYS = new Map<string, HeatmapDay>([
 const onSelectDay = vi.fn()
 
 /** Draws the year that ends on December 31, 2026 in the smallest size. */
-function renderYear() {
+function renderYear(startDay?: string) {
   return render(
     <HeatmapGrid
       firstMonday="2025-12-29"
       firstDay="2026-01-01"
       lastDay="2026-12-31"
       dataByDate={DAYS}
+      startDay={startDay}
       layout={{ rectSize: 12, space: 2, width: 770, height: 118 }}
       tabStopDay="2026-12-31"
       onSelectDay={onSelectDay}
@@ -116,4 +117,16 @@ test('a rest day names its date in the tooltip', async () => {
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
     'December 3, 2026rest day',
   )
+})
+
+// Value: protects=nobody is told that they rested before they had CoreLive; fails_when=the days before the first line are called rest days; no_claim=how pale they are.
+test('days before the first line of the account are no rest days', () => {
+  // Arrange / Act
+  renderYear('2026-12-02')
+
+  // Assert
+  expect(
+    screen.getByLabelText('December 1, 2026, before your first line'),
+  ).toBeVisible()
+  expect(screen.getByLabelText('December 3, 2026, rest day')).toBeVisible()
 })

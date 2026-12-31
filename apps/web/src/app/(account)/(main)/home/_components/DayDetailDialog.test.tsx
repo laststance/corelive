@@ -524,3 +524,18 @@ test('the choice of what the image shows waits until the image is made', async (
   await act(async () => picture.resolve('data:image/png;base64,abc='))
   expect(choice).toBeEnabled()
 })
+
+test('a day of the heatmap has its name while its lines still load', () => {
+  // Arrange
+  loadDay.mockReturnValue(new Promise(() => undefined))
+
+  // Act
+  render(
+    <DayDetailDialog date="2026-05-12" knownCount={5} onOpenChange={vi.fn()} />,
+    { wrapper: QueryWrapper },
+  )
+
+  // Assert
+  expect(screen.getByRole('dialog', { name: 'full day' })).toBeVisible()
+  expect(screen.getByText('Loading day details…')).toBeVisible()
+})

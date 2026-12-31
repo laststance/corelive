@@ -105,7 +105,7 @@ export const DASHBOARD: ReferencePage = {
           covers: [],
           text: 'Opens the day with its finished lines. Point at it to see how many there are.',
           fromData: [
-            'HeatmapGrid.tsx: `${formatCalendarDay(day)}, ${count ? describeDayCount(count) : getDayState(0, day === today).name}`',
+            'HeatmapGrid.tsx: `${formatCalendarDay(day)}, ${count ? describeDayCount(count) : nameEmptyDay(day)}`',
           ],
         },
         {
@@ -333,6 +333,10 @@ export const DASHBOARD: ReferencePage = {
           text: 'Brings back the theme that you had before your first choice here.',
         },
         {
+          name: 'Try again',
+          text: 'Sends a theme once more that could not be saved.',
+        },
+        {
           name: 'Manage account',
           text: 'Opens your email address, your password, and the devices where you are signed in.',
           words: 'password email security',
@@ -341,6 +345,10 @@ export const DASHBOARD: ReferencePage = {
           name: 'Download as text',
           text: 'Saves one text file with every finished line, its day, time and category.',
           words: 'export download backup',
+        },
+        {
+          name: 'Cancel',
+          text: 'Stops a download that is under way. Nothing is saved.',
         },
         {
           name: 'Delete account',
@@ -352,11 +360,20 @@ export const DASHBOARD: ReferencePage = {
           text: 'Type `delete` here, and the button works.',
         },
         {
-          name: 'Single-letter keys',
+          name: 'Privacy',
+          text: 'Opens the page that says what the account keeps, and for how long.',
+        },
+        {
+          name: 'Single keys',
           text: 'Turns the keys [[/]], [[?]], [[J]] and [[K]] on or off in this browser. Turn them off when you dictate to your computer.',
           starts: 'On',
         },
         { name: 'Show all keys', text: 'Opens **Help** at the list of keys.' },
+        {
+          name: 'Check again',
+          also: ['Checking…'],
+          text: 'Asks once more whether a Mac sends lines to this account. It appears when that could not be checked.',
+        },
       ],
     },
     {

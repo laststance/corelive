@@ -3,7 +3,13 @@
 import { ORPCError } from '@orpc/client'
 import { Check } from 'lucide-react'
 import type * as React from 'react'
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import {
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -87,17 +93,20 @@ export function CategoryParentSelect({
 /**
  * The name of a category with its label and, right below, the reason why it cannot be saved.
  * Creating and editing a category use it, so both check and explain in the same way.
- * @param error - What is wrong with the name, or nothing.
+ * @param error - What is wrong with the name, or why it was not saved, or nothing.
+ * @param isNameWrong - False when a good name could not be saved; then the field is not red.
  * @example <CategoryNameField label="Name" value="Work" error={null} onNameChange={setName} />
  */
 export function CategoryNameField({
   label,
   error,
+  isNameWrong = error !== null,
   onNameChange,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, 'id' | 'onChange'> & {
   label: string
   error: string | null
+  isNameWrong?: boolean
   onNameChange: (name: string) => void
 }) {
   const id = useId()
@@ -109,7 +118,7 @@ export function CategoryNameField({
         id={id}
         autoComplete="off"
         maxLength={30}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={error && isNameWrong ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         onChange={(event) => onNameChange(event.target.value)}
       />
@@ -217,6 +226,7 @@ export function categoryFormError(error: unknown): string {
 /**
  * Shared create form preserves input on failure and only reports a confirmed server category.
  * The "+" in the sidebar and "Manage categories" show the same form.
+ * @param draftRef - Keeps a typed name while the form is closed, for a form that goes away with its popover.
  * @param onCreated - The sidebar closes its popover; management opens a fresh form.
  * @example
  * <CategoryCreationForm categories={categories} onCreated={closePopover} />
@@ -225,11 +235,13 @@ export function CategoryCreationForm({
   categories,
   initialParentId = null,
   autoFocus = initialParentId !== null,
+  draftRef,
   onCreated,
 }: {
   categories: CategoryWithCount[]
   initialParentId?: number | null
   autoFocus?: boolean
+  draftRef?: RefObject<string | null>
   onCreated: (category: CategoryWithCount) => void
 }) {
   const formId = useId()
@@ -241,13 +253,15 @@ export function CategoryCreationForm({
       isOpenRef.current = false
     }
   })
-  const [form, setForm] = useState({
-    name: '',
+  const [form, setForm] = useState(() => ({
+    name: draftRef?.current ?? '',
     parentId: initialParentId,
     // Null until the visitor picks one; the suggestion then follows the parent and the list.
     pickedColor: null as CategoryColor | null,
     error: '',
-  })
+    // Whether the error is about saving and not about the name.
+    isNameFine: false,
+  }))
   const parent = categories.find(
     ({ id, parentId }) => id === form.parentId && parentId === null,
   )
@@ -268,7 +282,9 @@ export function CategoryCreationForm({
       if (validation) setForm((current) => ({ ...current, error: validation }))
       return
     }
-    setForm((current) => ({ ...current, error: '' }))
+    setForm((current) => ({ ...current, error: '', isNameFine: false }))
+    // It is on its way, so the next form starts empty. After a failure it waits again.
+    if (draftRef) draftRef.current = null
     try {
       const category = await createMutation.mutateAsync({
         name: form.name.trim(),
@@ -292,7 +308,16 @@ export function CategoryCreationForm({
         }))
       }
     } catch (failure) {
-      setForm((current) => ({ ...current, error: categoryFormError(failure) }))
+      // Somebody who has typed or emptied the next form meanwhile has decided.
+      if (draftRef) draftRef.current ??= form.name
+      setForm((current) => ({
+        ...current,
+        error: categoryFormError(failure),
+        isNameFine: !(
+          failure instanceof ORPCError &&
+          (failure.code === 'CONFLICT' || failure.code === 'BAD_REQUEST')
+        ),
+      }))
     }
   }
 
@@ -321,10 +346,17 @@ export function CategoryCreationForm({
         autoFocus={autoFocus}
         value={form.name}
         error={error}
+        isNameWrong={!form.isNameFine}
         disabled={createMutation.isPending}
-        onNameChange={(name) =>
-          setForm((current) => ({ ...current, name, error: '' }))
-        }
+        onNameChange={(name) => {
+          if (draftRef) draftRef.current = name
+          setForm((current) => ({
+            ...current,
+            name,
+            error: '',
+            isNameFine: false,
+          }))
+        }}
       />
       <div className="space-y-1.5">
         <Label htmlFor={`${formId}-parent`}>Parent category</Label>
@@ -334,7 +366,12 @@ export function CategoryCreationForm({
           value={form.parentId}
           disabled={createMutation.isPending}
           onChange={(parentId) =>
-            setForm((current) => ({ ...current, parentId, error: '' }))
+            setForm((current) => ({
+              ...current,
+              parentId,
+              error: '',
+              isNameFine: false,
+            }))
           }
         />
       </div>
