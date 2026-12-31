@@ -1,7 +1,7 @@
 'use client'
 
 import { ImageDown } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -28,6 +28,7 @@ export function SaveImageButton({
   detailLabel?: string
 }) {
   const detailId = useId()
+  const newsRef = useRef<HTMLParagraphElement>(null)
   const [withDetails, setWithDetails] = useState(false)
   const [step, setStep] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
     'idle',
@@ -46,6 +47,10 @@ export function SaveImageButton({
       log.warn('Failed to export an image', error)
       setStep('failed')
     }
+    // At the end of a long day the news would stand below the edge of the dialog.
+    requestAnimationFrame(() =>
+      newsRef.current?.scrollIntoView({ block: 'nearest' }),
+    )
   }
 
   return (
@@ -78,7 +83,11 @@ export function SaveImageButton({
         </div>
       ) : null}
       {/* Always present, so a screen reader hears the text when it arrives. */}
-      <p role="status" className="type-small text-muted-foreground">
+      <p
+        ref={newsRef}
+        role="status"
+        className="type-small scroll-mb-6 text-muted-foreground"
+      >
         {step === 'saved' ? 'Saved to your downloads.' : null}
         {step === 'failed'
           ? 'The image could not be made. Press the button again.'

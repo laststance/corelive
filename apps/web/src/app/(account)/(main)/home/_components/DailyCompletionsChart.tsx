@@ -22,6 +22,8 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 
 import { DailyCompletionsFrame } from './DailyCompletionsFrame'
+import { describeDayCount } from './describeDayCount'
+import { getDayState } from './getDayState'
 import type { ActivityDay } from './recentActivity'
 
 const CHART_CONFIG = {
@@ -154,7 +156,9 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
                   typeof date === 'string' ? formatCalendarDay(date) : null
                 }
                 formatter={(value) =>
-                  value === 0 ? 'Rest day' : `${value} finished`
+                  value === 0
+                    ? 'rest day'
+                    : `${describeDayCount(Number(value))}, ${getDayState(Number(value)).name}`
                 }
                 hideIndicator
               />

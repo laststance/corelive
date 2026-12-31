@@ -42,10 +42,15 @@ export function SkillTreeFrame({
               list of their own: changing a skill does not change a category.
             </HelpTopic>
             <HelpTopic question="How do lines get into a skill?">
-              Add all by category puts every line into the skill with the name
-              of its category. To choose yourself, press the button with the
-              number of finished lines without a skill. Check lines there and
-              add them. With a mouse you can also drag them onto a skill.
+              Add all by category puts each line into the skill with the name of
+              its category. To choose yourself, press the button with the number
+              of finished lines without a skill. Check lines there and add them.
+              With a mouse you can also drag them onto a skill.
+            </HelpTopic>
+            <HelpTopic question="Why do some lines stay without a skill?">
+              Add all by category looks for a skill with the name of their
+              category. When you renamed it, choose it yourself: check the lines
+              and add them.
             </HelpTopic>
             <HelpTopic question="How do I change a skill?">
               Press it. You can add lines, give it another name, move it into

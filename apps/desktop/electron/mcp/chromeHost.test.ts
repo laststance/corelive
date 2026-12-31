@@ -102,7 +102,7 @@ test('a page sent again after its category was deleted counts as added', async (
   )
 
   // Assert
-  expect(answer).toEqual({ ok: true, path: 'your finished tasks' })
+  expect(answer).toEqual({ ok: true, path: 'your finished lines' })
 })
 
 // Value: protects=the reason the popup shows; fails_when=a lost answer looks like a refusal, or the reverse; no_claim=which codes the app sends.

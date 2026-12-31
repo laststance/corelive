@@ -10,6 +10,7 @@ import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
 import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import {
@@ -60,7 +61,12 @@ interface CompletedTodosProps {
   countByDay?: (day: string) => number | undefined
   /** One "Retry all" above stands for the journal too. */
   isRetriedAbove?: boolean
+  /** Day of the oldest finished line, or null while it is not known. */
+  firstDay?: string | null
 }
+
+/** A field that stays empty this long is a wish to see everything again. */
+const EMPTY_SHOWS_ALL_AFTER_MS = 1_000
 
 /** Connects the search field with the reason why its text cannot be searched. */
 const SEARCH_ERROR_ID = 'journal-search-error'
@@ -114,12 +120,13 @@ function JournalHeading({
 
 /** The search of the journal; it asks the server only when it is submitted.
  * @param errorId - Element that says why the text cannot be searched.
- * @example <JournalSearch value="milk" isInvalid={false} onChange={setText} onClear={showAll} onSubmit={applySearch} />
+ * @example <JournalSearch value="milk" isInvalid={false} isApplied onChange={setText} onClear={showAll} onSubmit={applySearch} />
  */
 function JournalSearch({
   ref,
   value,
   isInvalid,
+  isApplied,
   errorId,
   onChange,
   onClear,
@@ -128,11 +135,19 @@ function JournalSearch({
   ref: React.Ref<HTMLInputElement>
   value: string
   isInvalid: boolean
+  /** Whether a search hides lines right now, also one that the field does not show any more. */
+  isApplied: boolean
   errorId?: string
   onChange: (value: string) => void
   onClear: () => void
   onSubmit: (value: string) => void
 }) {
+  useCycleEffect(() => {
+    // An empty field that still hides lines would lie. Who types another word does it before the time is up.
+    if (value !== '' || !isApplied) return
+    const timer = setTimeout(onClear, EMPTY_SHOWS_ALL_AFTER_MS)
+    return (): void => clearTimeout(timer)
+  }, [value, isApplied, onClear])
   return (
     <form
       role="search"
@@ -157,7 +172,7 @@ function JournalSearch({
         onChange={({ target, nativeEvent }) => {
           onChange(target.value)
           // The x of the field and Escape empty it at once and name no way of typing. That is a wish to
-          // see everything again; deleting letter by letter still waits for Enter.
+          // see everything again; somebody who deletes letter by letter mostly types another word.
           const isTyped =
             nativeEvent instanceof InputEvent && nativeEvent.inputType !== ''
           if (target.value === '' && !isTyped) onClear()
@@ -383,7 +398,7 @@ function JournalDay({
         <h3 className="min-w-0">
           <button
             type="button"
-            className="pointer-coarse:min-h-11 -mx-2 min-h-9 cursor-pointer rounded-md px-2 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            className="pointer-coarse:min-h-11 -mx-2 min-h-9 cursor-pointer scroll-mt-20 rounded-md px-2 text-left text-sm font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
             title="Open this day"
             onClick={() => openDay(day)}
           >
@@ -554,6 +569,7 @@ function CompletedTodosContent({
   categories,
   hasActivityData = true,
   countByDay,
+  firstDay = null,
   isRetriedAbove = false,
 }: CompletedTodosProps) {
   const journalRef = useRef<HTMLDivElement>(null)
@@ -771,6 +787,7 @@ function CompletedTodosContent({
             invalidSearch && !unsupportedFilter ? SEARCH_ERROR_ID : undefined
           }
           isInvalid={invalidSearch}
+          isApplied={search !== ''}
           onChange={(value) => setDraft({ search, value })}
           onClear={() => applySearch('')}
           onSubmit={applySearch}
@@ -785,6 +802,7 @@ function CompletedTodosContent({
             setDirectOnlyCategoryId(include ? null : categoryId)
           }
           customDateRange={customDateRange}
+          firstDay={firstDay}
           onPeriodChange={(nextPeriod) =>
             updateJournalUrl({
               period: nextPeriod === 'all' ? '' : nextPeriod,

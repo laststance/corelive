@@ -2,6 +2,7 @@
 
 import { ChevronDown, CircleHelp } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
+import { match } from 'ts-pattern'
 
 import { useReturnFocus } from '@/app/(account)/(main)/home/_components/useReturnFocus'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,37 @@ export const DAY_LEVELS = [
 ] as const
 
 const OPEN_HELP_EVENT = 'corelive-open-help'
+
+/** What the page shows that is open. */
+export type HelpSubject = 'days' | 'skills' | 'settings'
+
+/** The article of the full help about each page. */
+const ARTICLES: Record<HelpSubject, { href: string; name: string }> = {
+  days: { href: '/help/dashboard', name: 'More about the Dashboard' },
+  skills: { href: '/help/skill-tree', name: 'More about Skill Tree' },
+  settings: { href: '/help/account', name: 'More about your account' },
+}
+
+const HELP_LINK =
+  'pointer-coarse:min-h-11 inline-flex items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+/** A part of the questions, under its own small title.
+ * @example <HelpGroup title="This page">{questions}</HelpGroup>
+ */
+function HelpGroup({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <section className="pt-4 first:pt-0">
+      <h3 className="pb-1 text-sm text-muted-foreground">{title}</h3>
+      {children}
+    </section>
+  )
+}
 
 /**
  * Opens the Help of the page from a control that stands elsewhere: the account menu, and Settings.
@@ -103,7 +135,7 @@ export function HelpTopic({
   return (
     <details className="group border-b">
       <summary className="pointer-coarse:min-h-11 -mx-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-        <h3>{question}</h3>
+        <h4>{question}</h4>
         <ChevronDown
           aria-hidden="true"
           className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
@@ -118,18 +150,19 @@ export function HelpTopic({
 
 /** Lists the keys, and marks the ones that are turned off.
  * {@link PageHelp} shows it.
- * @param about - Without days, their keys are left out.
+ * @param about - The keys of the other page are left out; Settings, which offers "Show all keys", names all.
  * @example <KeyList about="days" />
  */
-function KeyList({ about }: { about: 'days' | 'skills' }) {
+function KeyList({ about }: { about: HelpSubject }) {
   const areSingleKeysOn = useSingleKeysOn()
   return (
     <dl className="divide-y">
-      {KEYS.filter(
-        (entry) =>
-          !(about === 'days'
-            ? 'isAboutSkills' in entry
-            : 'isAboutDays' in entry),
+      {KEYS.filter((entry) =>
+        match(about)
+          .with('days', () => !('isAboutSkills' in entry))
+          .with('skills', () => !('isAboutDays' in entry))
+          .with('settings', () => true)
+          .exhaustive(),
       ).map(({ keys, action, ...rest }) => (
         <div
           key={action}
@@ -137,6 +170,9 @@ function KeyList({ about }: { about: 'days' | 'skills' }) {
         >
           <dt>
             {action}
+            {about === 'settings' && 'isAboutSkills' in rest
+              ? ', in Skill Tree'
+              : null}
             {'isSingle' in rest && !areSingleKeysOn ? (
               <span className="text-muted-foreground"> (off)</span>
             ) : null}
@@ -156,15 +192,16 @@ function KeyList({ about }: { about: 'days' | 'skills' }) {
  * The Help button of a signed-in page, its dialog, and the `?` key.
  *
  * {@link PageHeader} renders it, so help is one press away on every page.
- * @param about - What the page shows. Without days, the colors and keys of the heatmap are left out.
- * @param children - Questions about the page that is open; they follow the ones that everybody has first.
+ * @param about - What the page shows. It chooses the keys, the colors, and the article of the full help.
+ * @param children - Questions about the page that is open. On Settings they come first, because nobody asks there
+ * what a finished line is.
  * @example <PageHelp />
  */
 export function PageHelp({
   about = 'days',
   children,
 }: {
-  about?: 'days' | 'skills'
+  about?: HelpSubject
   children?: ReactNode
 }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -183,6 +220,33 @@ export function PageHelp({
     window.addEventListener(OPEN_HELP_EVENT, open)
     return (): void => window.removeEventListener(OPEN_HELP_EVENT, open)
   })
+
+  const pageQuestions =
+    children || about === 'days' ? (
+      <HelpGroup title="This page">
+        {children}
+        {about === 'days' ? (
+          <HelpTopic question="What do the colors mean?">
+            <p>The number of finished lines on a day, and nothing else:</p>
+            <ul className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+              {DAY_LEVELS.map(({ count, name }, level) => (
+                <li key={name} className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="size-3.5 rounded-[3px] border"
+                    style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
+                  />
+                  <span className="w-8 font-mono text-xs tabular-nums text-foreground">
+                    {count}
+                  </span>
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </HelpTopic>
+        ) : null}
+      </HelpGroup>
+    ) : null
 
   return (
     <>
@@ -212,53 +276,54 @@ export function PageHelp({
           <DialogHeader>
             <DialogTitle>Help</DialogTitle>
             <DialogDescription>
-              What you see here, where it comes from, and the keys.
+              {isTouch
+                ? 'What you see here, and where it comes from.'
+                : 'What you see here, where it comes from, and the keys.'}
             </DialogDescription>
+            <p className="flex flex-wrap gap-x-4 text-sm">
+              {[
+                ARTICLES[about],
+                { href: '/help', name: 'Search all help' },
+              ].map(({ href, name }) => (
+                <a
+                  key={href}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={HELP_LINK}
+                >
+                  {name}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ))}
+            </p>
           </DialogHeader>
-          <div>
-            {/* What everybody asks first, then the page that is open. */}
-            <HelpTopic question="What is a finished line?">
-              A line that you finished with <Kbd>⌘</Kbd> <Kbd>Enter</Kbd> in
-              CoreLive for Mac. It stays with its day.
-            </HelpTopic>
-            <HelpTopic question="How do finished lines get here?">
-              On your Mac, open Settings ▸ Account in CoreLive, sign in, and
-              press Connect this Mac. The text, time and category of each
-              finished line are sent. Your notes and files stay on the Mac.
-            </HelpTopic>
-            <HelpTopic question="Why do my lines not arrive?">
-              Look at Settings ▸ Account in CoreLive on your Mac. It says
-              whether the Mac is connected, and Sync details lists what waits.
-              Lines of a Mac without a connection arrive when it is back.
-            </HelpTopic>
-            {children}
-            <HelpTopic question="How do I change or undo one?">
-              Open Details in CoreLive for Mac. Undo and Change category are
-              there, and this page follows by itself.
-            </HelpTopic>
-            {about === 'days' ? (
-              <HelpTopic question="What do the colors mean?">
-                <p>The number of finished lines on a day, and nothing else:</p>
-                <ul className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
-                  {DAY_LEVELS.map(({ count, name }, level) => (
-                    <li key={name} className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="size-3.5 rounded-[3px] border"
-                        style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
-                      />
-                      <span className="w-8 font-mono text-xs tabular-nums text-foreground">
-                        {count}
-                      </span>
-                      {name}
-                    </li>
-                  ))}
-                </ul>
+          <div className="flex flex-col">
+            {about === 'settings' ? pageQuestions : null}
+            <HelpGroup title="Finished lines">
+              <HelpTopic question="What is a finished line?">
+                A line that you finished with <Kbd>⌘</Kbd> <Kbd>Enter</Kbd> in
+                CoreLive for Mac. It stays with its day.
               </HelpTopic>
-            ) : null}
+              <HelpTopic question="How do finished lines get here?">
+                On your Mac, open Settings ▸ Account in CoreLive, sign in, and
+                press Connect this Mac. The text, time and category of each
+                finished line are sent. Your notes and files stay on the Mac.
+              </HelpTopic>
+              <HelpTopic question="Why do my lines not arrive?">
+                Look at Settings ▸ Account in CoreLive on your Mac. It says
+                whether the Mac is connected, and Sync details lists what waits.
+                Lines of a Mac without a connection arrive when it is back.
+              </HelpTopic>
+              <HelpTopic question="How do I change or undo a finished line?">
+                Open Details in CoreLive for Mac. Undo and Change category are
+                there, and this page follows by itself.
+              </HelpTopic>
+            </HelpGroup>
+            {about === 'settings' ? null : pageQuestions}
             {/* A phone has no keys; a tablet with a keyboard is no touch screen first. */}
             {isTouch ? null : (
-              <section className="space-y-1.5 border-b py-4">
+              <section className="space-y-1.5 border-b pb-4 pt-5">
                 <h3
                   ref={keysRef}
                   tabIndex={-1}
@@ -274,7 +339,7 @@ export function PageHelp({
                 href={REPORT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="pointer-coarse:min-h-11 inline-flex items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={HELP_LINK}
               >
                 Write to us on GitHub
                 <span className="sr-only"> (opens in a new tab)</span>

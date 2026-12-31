@@ -86,7 +86,7 @@ export default async function StartPage() {
         />
       </section>
 
-      <ClosingDownload release={release} />
+      <ClosingDownload release={release} hasStepsLink />
     </div>
   )
 }

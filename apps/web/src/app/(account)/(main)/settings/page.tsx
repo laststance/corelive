@@ -35,14 +35,16 @@ const SettingsPage = function SettingsPage(): React.ReactNode {
     <>
       <PageHeader
         title="Settings"
+        helpAbout="settings"
         help={
           <>
             <HelpTopic question="Where are the settings of LiveEditor?">
               On your Mac. Open CoreLive and press <Kbd>⌘</Kbd> <Kbd>,</Kbd>.
               This page changes only the website.
             </HelpTopic>
-            <HelpTopic question="Why does my palette not follow light and dark?">
-              Only the Default palette does. Choose Default, then System.
+            <HelpTopic question="How does the website follow light and dark?">
+              Choose System. Every palette has a light and a dark version, and
+              it changes with your device.
             </HelpTopic>
             <HelpTopic question="How do I change my password or my address?">
               Press Manage account.

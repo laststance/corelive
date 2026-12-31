@@ -7,11 +7,16 @@ import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { useHeatmapData } from '@/hooks/useHeatmapData'
+import { useIsMac } from '@/hooks/useIsMac'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { formatClockTime } from '@/lib/formatClockTime'
 import { getLocalDay } from '@/lib/getLocalDay'
+import { openLiveEditor } from '@/lib/openLiveEditor'
 
 import { SettingsSection } from './SettingsSection'
+
+const TEXT_LINK =
+  'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 /**
  * Says whether a Mac sends lines to this account, and where the settings are that a person does not find here.
@@ -21,6 +26,7 @@ import { SettingsSection } from './SettingsSection'
 export function MacSettings() {
   const { lastReceivedAt, hasData, isError, isFetching, refetch } =
     useHeatmapData()
+  const isOnMac = useIsMac()
   /** A new check forgets that the last one failed, and its button must not vanish below the finger. */
   const [hasFailed, setHasFailed] = useState(false)
   if (isError && !hasFailed) setHasFailed(true)
@@ -67,7 +73,7 @@ export function MacSettings() {
         ) : null}
         {lastReceivedAt ? (
           // This Mac is connected, so nobody has to set it up.
-          <div className="type-body space-y-1 text-muted-foreground">
+          <div className="type-small space-y-1 text-muted-foreground">
             <p>
               Press <Kbd>⌘</Kbd> <Kbd>,</Kbd> in CoreLive to open its settings.
             </p>
@@ -75,7 +81,7 @@ export function MacSettings() {
           </div>
         ) : (
           <>
-            <ol className="type-body list-decimal space-y-1 pl-5">
+            <ol className="type-small list-decimal space-y-1 pl-5">
               <li>Open CoreLive on your Mac.</li>
               <li>
                 Press <Kbd>⌘</Kbd> <Kbd>,</Kbd> to open its Settings.
@@ -88,10 +94,21 @@ export function MacSettings() {
             </ol>
           </>
         )}
-        {/* For another Mac too: nobody knows here whether this one has the app. */}
-        <Button asChild variant="outline">
-          <MacDownloadLink />
-        </Button>
+        {lastReceivedAt && isOnMac ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button type="button" variant="outline" onClick={openLiveEditor}>
+              Open CoreLive
+            </Button>
+            {/* Nobody knows here whether this Mac is the one that has the app. */}
+            <p className="type-small text-muted-foreground">
+              Nothing opened? <MacDownloadLink className={TEXT_LINK} />
+            </p>
+          </div>
+        ) : (
+          <Button asChild variant="outline">
+            <MacDownloadLink />
+          </Button>
+        )}
       </div>
     </SettingsSection>
   )

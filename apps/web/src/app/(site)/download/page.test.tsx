@@ -67,7 +67,7 @@ test.each([
       '2. Open CoreLive',
       '3. Write a line and press ⌘ Enter',
     ],
-    /Double-click CoreLive in that window\. Or drag it to Applications first, which updates need\./,
+    /Double-click CoreLive in that window\. It works at once, and later it moves to Applications with one press\./,
   ],
   [
     'Safari',

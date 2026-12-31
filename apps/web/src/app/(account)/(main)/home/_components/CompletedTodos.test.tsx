@@ -1158,3 +1158,29 @@ test('a search without a hit in a category names the category and searches every
   // Assert
   expect(window.location.search).toBe('?search=zebra')
 })
+
+test('a search field that stays empty shows every line again', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?search=Release')
+  journal.mockResolvedValue({ entries: [], total: 0, nextOffset: null })
+  const user = userEvent.setup()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  const field = screen.getByRole('searchbox', { name: 'Search finished lines' })
+  await user.click(field)
+  await user.keyboard('{Backspace>7/}')
+  expect(window.location.search).toBe('?search=Release')
+
+  // Act / Assert: nobody has to press anything.
+  await waitFor(() => expect(window.location.search).toBe(''), {
+    timeout: 3_000,
+  })
+  expect(field).toHaveFocus()
+  client.clear()
+})
