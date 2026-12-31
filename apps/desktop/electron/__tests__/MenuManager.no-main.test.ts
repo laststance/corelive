@@ -300,6 +300,7 @@ describe('MenuManager builds the application menu without a main window', () => 
 // Value: protects=finding the keys that work; fails_when=the window leaves out a file command, names a key that does nothing or a key of another system, or keeps the old key after a change; no_claim=that macOS runs the menu's keys.
 test('the shortcuts window names the keys of the menu and the one chosen for LiveEditor', () => {
   // Arrange
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
   const keys: Record<string, string> = {
     'shortcuts.toggleLiveEditor': 'Shift+Alt+Space',
     'shortcuts.toggleLiveEditorSecondary': '',

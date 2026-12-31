@@ -244,6 +244,7 @@ test.each([
   '"$setting" that cannot be saved is refused, and the window is as before',
   ({ configPath, save, applied, read }) => {
     // Arrange — like the real one, `set` changes the memory also when the file cannot be written.
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
     createdWindows.length = 0
     const { configManager } = createConfigStub({ [configPath]: false })
     const windows = new WindowManager(SERVER_URL, configManager, null)
