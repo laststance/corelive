@@ -67,7 +67,7 @@ test('with the keyboard alone, a person opens the search, finds Daily lines and 
 
   // Assert
   expect(assign).toHaveBeenCalledExactlyOnceWith(
-    '/help/reference/mac-settings#liveeditor-daily-lines',
+    '/help/reference/mac-settings#daily-lines-daily-lines',
   )
   expect(screen.queryByRole('dialog')).toBeNull()
 })
@@ -93,7 +93,7 @@ test('a result on the same page opens after the dialog is gone', async () => {
   // Assert
   await waitFor(() =>
     expect(assign).toHaveBeenCalledExactlyOnceWith(
-      '/help/reference/mac-settings#liveeditor-daily-lines',
+      '/help/reference/mac-settings#daily-lines-daily-lines',
     ),
   )
 })
@@ -134,8 +134,8 @@ test('a person who cannot see the list hears how many results a word has', async
   await user.keyboard('daily lines')
 
   // Assert
-  expect(screen.getAllByRole('option')).toHaveLength(4)
-  expect(screen.getByText('4 results')).toHaveAttribute('role', 'status')
+  expect(screen.getAllByRole('option')).toHaveLength(5)
+  expect(screen.getByText('5 results')).toHaveAttribute('role', 'status')
 })
 
 test('a word without results keeps the text and shows two ways on', async () => {

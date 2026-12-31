@@ -3,6 +3,7 @@
 // Found by /qa on 2026-10-22
 // Report: .gstack/qa-reports/run-20261021T164545Z-offline-editor/scope.md
 import '@testing-library/jest-dom/vitest'
+import type { AppPlace } from '@corelive/desktop-contract/app-place'
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import type {
@@ -55,6 +56,7 @@ function mountEditor(
   syncStatus: OfflineSyncStatus = LOCAL_ONLY_SYNC,
   placeholderName?: string,
   selectPlaceholder = false,
+  place: AppPlace = { needsMove: false, isMoving: false, message: null },
 ) {
   const shown = new Set<Parameters<OfflineEditorAPI['onShown']>[0]>()
   const fileOpened = new Set<() => void>()
@@ -155,6 +157,8 @@ function mountEditor(
     year: async () => ({ days: [], total: 0, isArchiveUnreadable: false }),
     yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),
     signIn: async () => undefined,
+    openSettings: async () => undefined,
+    showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],
       history: [],
@@ -168,6 +172,9 @@ function mountEditor(
     previewRecovery: async () => ({
       workspace: snapshot.workspace,
       savedAt: 0,
+      notes: [],
+      otherTextCount: 0,
+      finishedLines: { count: 0, newest: null },
     }),
     recover: async () => false,
     subscribe: (listener) => {
@@ -192,9 +199,15 @@ function mountEditor(
   }
   const api: LiveEditorAPI = {
     workspace: host,
+    place: {
+      read: async () => place,
+      move: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
+      getShortcut: async () => 'Alt+Space',
       setOpacity: async () => undefined,
       getBounds: async () => null,
       setBounds: async () => undefined,
@@ -479,7 +492,9 @@ test('two categories with the same name are told apart in Details, in its list a
   )
 
   // Assert
-  expect(screen.getByText(/^Reading \/ Books · Completed/)).toBeInTheDocument()
+  expect(
+    screen.getByText('Reading / Books', { ignore: 'option' }),
+  ).toBeInTheDocument()
   const list = screen.getByRole('combobox', { name: 'Destination category' })
   expect(
     within(list)
@@ -547,9 +562,7 @@ test('opening Details again starts at its title, also with an earlier result bel
 
   // Assert
   expect(screen.getByText('Restored to Reading / Books.')).toBeVisible()
-  expect(
-    screen.getByRole('heading', { name: 'Completion details' }),
-  ).toHaveFocus()
+  expect(screen.getByRole('heading', { name: 'Details' })).toHaveFocus()
 })
 
 // Value: protects=knowing that an Undo far down in the list failed; fails_when=the reason stands inside the lists, where scrolling hides it; no_claim=what is visible, because happy-dom has no layout.
@@ -565,7 +578,7 @@ test('the reason for a failed Undo stands below the lists', async () => {
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   // Assert
-  const lists = screen.getByRole('region', { name: 'Completion details' })
+  const lists = screen.getByRole('region', { name: 'Details' })
   // The tooltip tells the row from the header's text for screen readers.
   const reason = await screen.findByTitle(/^That change could not be applied/)
   expect(reason).toHaveTextContent(
@@ -656,9 +669,9 @@ test('a slow Undo leaves the focus alone in Details that was opened again', asyn
   }
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await user.click(screen.getByRole('button', { name: 'Close' }))
+  await user.click(screen.getByRole('button', { name: 'Back to note' }))
   await user.click(await screen.findByRole('button', { name: 'Details' }))
-  const close = screen.getByRole('button', { name: 'Close' })
+  const close = screen.getByRole('button', { name: 'Back to note' })
   close.focus()
 
   // Act
@@ -702,7 +715,7 @@ test('a slow Undo leaves the focus on a button that was pressed after it', async
   })
   await user.click(undo)
   dropFocus(undo)
-  const copy = screen.getByRole('button', { name: 'Copy preserved writing' })
+  const copy = screen.getByRole('button', { name: 'Copy this text' })
   await user.click(copy)
 
   // Act
@@ -804,9 +817,7 @@ test('after "Copied" goes away with its focused button, Escape still closes Deta
 
   // Assert
   expect(screen.queryByText('Copied')).toBeNull()
-  expect(
-    screen.getByRole('heading', { name: 'Completion details' }),
-  ).toHaveFocus()
+  expect(screen.getByRole('heading', { name: 'Details' })).toHaveFocus()
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
   expect(field).toBeVisible()
 })
@@ -817,7 +828,8 @@ test('"Choose category" for a task in a category that is still in use moves only
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
-  const [completion] = (await fixture.host.undoHistory(1, 0, 20)).completions
+  const [completion] = (await fixture.host.undoHistory(1, 0, 20, ''))
+    .completions
   fixture.host.details = async () => ({
     total: 1,
     records: [
@@ -909,7 +921,7 @@ test('after "Retry sync" the focus is back on its button, also when an error wen
   const fixture = mountEditor()
   await showTwoBooks(fixture)
   const { command, undoHistory } = fixture.host
-  const [completion] = (await undoHistory(1, 0, 20)).completions
+  const [completion] = (await undoHistory(1, 0, 20, '')).completions
   fixture.host.details = async () => ({
     total: 1,
     records: [
@@ -993,10 +1005,8 @@ test('a slow Undo that fails leaves a newer result where it is', async () => {
   }
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await user.click(
-    screen.getByRole('button', { name: 'Copy preserved writing' }),
-  )
-  await screen.findByText('Preserved writing copied.')
+  await user.click(screen.getByRole('button', { name: 'Copy this text' }))
+  await screen.findByText('Recovery copy copied.')
 
   // Act
   answer()
@@ -1005,7 +1015,7 @@ test('a slow Undo that fails leaves a newer result where it is', async () => {
   expect(
     await screen.findByTitle(/^That change could not be applied/),
   ).toBeVisible()
-  expect(screen.getByText('Preserved writing copied.')).toBeVisible()
+  expect(screen.getByText('Recovery copy copied.')).toBeVisible()
 })
 
 // Value: protects=finding the note that got the line back; fails_when=the result names a category as it was called before the answer; no_claim=none beyond protects.
@@ -1080,7 +1090,7 @@ test('revealing the editor leaves an open category form and its text alone', asy
   const user = userEvent.setup()
   const fixture = mountEditor()
   await user.click(await screen.findByRole('combobox', { name: /category/i }))
-  await user.click(await screen.findByRole('option', { name: /create/i }))
+  await user.click(await screen.findByRole('option', { name: /new category/i }))
   const name = await screen.findByRole('textbox', { name: /name/i })
   await user.type(name, 'Garden')
 
@@ -1123,7 +1133,7 @@ test('revealing an open Details panel keeps its focus instead of moving to the h
   await screen.findByRole('textbox', { name: 'Write one thing' })
   fireEvent.click(screen.getByRole('button', { name: 'Details' }))
   const heading = await screen.findByRole('heading', {
-    name: 'Completion details',
+    name: 'Details',
   })
   await waitFor(() => expect(heading).toHaveFocus())
 
@@ -1141,7 +1151,12 @@ test('revealing an open Details panel keeps its focus instead of moving to the h
 // Found by /qa on 2026-10-22; Escape failed after returning to the first page.
 test('changing a Details page keeps keyboard focus in the panel so Escape returns to writing', async () => {
   // Arrange
-  mountEditor('ready', true)
+  mountEditor('ready', true, false, true, 'light', {
+    state: 'waiting',
+    waitingCount: 21,
+    lastSyncedAt: null,
+    boundEmail: 'owner@example.com',
+  })
   await screen.findByRole('textbox', { name: 'Write one thing' })
   fireEvent.click(screen.getByRole('button', { name: 'Details' }))
   const next = await screen.findByRole('button', { name: 'Next' })
@@ -1151,13 +1166,17 @@ test('changing a Details page keeps keyboard focus in the panel so Escape return
   fireEvent.click(next)
 
   // Assert
-  const heading = screen.getByRole('heading', { name: 'Completion updates' })
+  const heading = screen.getByRole('heading', {
+    name: '21 finished lines are not on CoreLive Dashboard yet',
+  })
   await waitFor(() => expect(heading).toHaveFocus())
   fireEvent.keyDown(heading, { key: 'Escape' })
   const field = await screen.findByRole('textbox', { name: 'Write one thing' })
   expect(field).toBeVisible()
   await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Details' })).toHaveFocus(),
+    expect(
+      screen.getByRole('textbox', { name: 'Write one thing' }),
+    ).toHaveFocus(),
   )
 })
 
@@ -1205,26 +1224,19 @@ test('hidden routine status retains writing, recovery access and the caret acros
   expect(screen.getByRole('button', { name: 'Copy writing' })).toBeVisible()
   expect(field).not.toBeVisible()
   expect(field).toHaveValue('Unsaved writing')
-  fireEvent.keyDown(
-    screen.getByRole('heading', { name: 'Completion details' }),
-    { key: 'Escape' },
-  )
+  fireEvent.keyDown(screen.getByRole('heading', { name: 'Details' }), {
+    key: 'Escape',
+  })
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toBe(field)
   expect(field).toBeVisible()
-  await waitFor(() => expect(details).toHaveFocus())
+  await waitFor(() => expect(field).toHaveFocus())
 })
 
 test('the LiveEditor header leaves its empty control-row space available for window dragging', () => {
   // Arrange
   const markup = renderToStaticMarkup(
     <SharedEditorSurface
-      windowSettings={{
-        opacity: 1,
-        spacesTrackingEnabled: false,
-        isUpdatingSpacesTracking: false,
-        handleSpacesTrackingChange: vi.fn(),
-        handleOpacityValueChange: vi.fn(),
-      }}
+      windowOptions={null}
       textareaProps={{ value: '', onChange: vi.fn() }}
       categoryCount={1}
       categoryPicker={null}
@@ -1232,7 +1244,6 @@ test('the LiveEditor header leaves its empty control-row space available for win
       nativeHeader={<button type="button">Details</button>}
       isCategoryListPending={false}
       isCategoryListError={false}
-      isMounted
       isLiveEditorConfigReady
       activeCategoryId="00000000-0000-4000-8000-0000000000a1"
       isNoteFieldDisabled={false}
@@ -1244,27 +1255,22 @@ test('the LiveEditor header leaves its empty control-row space available for win
   // Act: inert server markup retains Electron CSS that Happy DOM drops during client style assignment.
   const container = new DOMParser().parseFromString(markup, 'text/html')
   const header = container.querySelector('header')
-  const spaces = header?.querySelector('[role="switch"]')
 
   // Assert: Electron excludes every pixel of a no-drag ancestor, including empty space.
   expect(header?.getAttribute('style')).toBe('-webkit-app-region:drag')
-  expect(spaces?.parentElement?.getAttribute('style')).toBe(
-    '-webkit-app-region:drag',
-  )
-  expect(spaces?.getAttribute('style')).toContain('-webkit-app-region:no-drag')
-  expect(header?.querySelector('label')?.getAttribute('style')).toBe(
+  const groups = [...(header?.children ?? [])]
+  expect(groups.map((group) => group.getAttribute('style'))).toEqual([
     '-webkit-app-region:no-drag',
-  )
-  // A growing label would turn the blank drag area back into an interactive rectangle.
-  expect(header?.querySelector('label')).not.toHaveClass('flex-1')
-  expect(header?.querySelector('label')).not.toHaveClass('grow')
-  expect(
-    header
-      ?.querySelector('[aria-label="Close LiveEditor"]')
-      ?.getAttribute('style'),
-  ).toBe('-webkit-app-region:no-drag')
-  expect(header?.firstElementChild?.getAttribute('style')).toBe(
     '-webkit-app-region:no-drag',
+  ])
+  // A growing group would turn the blank drag area back into an interactive rectangle.
+  for (const group of groups) {
+    expect(group).not.toHaveClass('flex-1')
+    expect(group).not.toHaveClass('grow')
+  }
+  expect(groups[1]).toContainElement(
+    header?.querySelector<HTMLElement>('[aria-label="Close LiveEditor"]') ??
+      null,
   )
 })
 
@@ -1333,7 +1339,7 @@ test('a local-only Mac shows only the save line and no sync line', async () => {
   const status = screen.getByLabelText('Writing status')
   expect(screen.getAllByText('Saved on this Mac')[0]).toBeVisible()
   expect(status.querySelectorAll('p')).toHaveLength(1)
-  expect(screen.queryByText(/Sign in to sync completions/)).toBeNull()
+  expect(screen.queryByText(/Sign in to sync/)).toBeNull()
   expect(screen.queryByText(/completion update/)).toBeNull()
 })
 
@@ -1349,7 +1355,7 @@ test('Sign in to sync completions appears only for the sign-in-to-sync state', a
 
   // Assert
   expect(screen.getByLabelText('Writing status')).toHaveTextContent(
-    'Sign in to sync completions',
+    'Your session ended. Sign in to sync.',
   )
 })
 
@@ -1376,7 +1382,7 @@ test('an attached Mac that is waiting reports its pending completion updates', a
 
   // Assert
   expect(screen.getByLabelText('Writing status')).toHaveTextContent(
-    'Offline · 2 completion updates pending',
+    'Offline. 2 changes wait to sync',
   )
 })
 
@@ -1453,16 +1459,12 @@ test('Move writing never offers a migration placeholder as the destination', asy
   fireEvent.click(await screen.findByRole('button', { name: 'Move writing' }))
 
   // Assert
-  const destination = await screen.findByRole('combobox', {
-    name: /Destination category/,
-  })
-  expect(destination).toBeVisible()
+  const dialog = await screen.findByRole('dialog', { name: 'Move writing' })
+  expect(within(dialog).queryByText('Old import')).toBeNull()
+  expect(within(dialog).queryByRole('combobox')).toBeNull()
   expect(
-    within(destination).queryByRole('option', { name: 'Old import' }),
-  ).toBeNull()
-  expect(
-    screen.getByText(
-      'Create another category first, in Settings > Categories.',
+    within(dialog).getByText(
+      'There is no other category yet. Make one with the menu at the top left, or in Settings ▸ Categories.',
     ),
   ).toBeVisible()
 })
@@ -1482,7 +1484,11 @@ test('Details for a waiting Mac points to offline category management instead of
   fireEvent.click(screen.getByRole('button', { name: 'Details' }))
 
   // Assert
-  expect(await screen.findByText(/Categories work offline\./)).toBeVisible()
+  expect(
+    await screen.findByText(
+      'You are offline. You can write, finish lines and change categories. CoreLive Dashboard gets it all when there is a connection.',
+    ),
+  ).toBeVisible()
   expect(screen.queryByText(/Connect to manage categories/)).toBeNull()
 })
 
@@ -1513,7 +1519,7 @@ test('a list that became shorter than its page shows the last page that has rows
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
-  const [first] = (await fixture.host.undoHistory(1, 0, 20)).completions
+  const [first] = (await fixture.host.undoHistory(1, 0, 20, '')).completions
   let total = 21
   fixture.host.undoHistory = async (_generation, offset, limit) => ({
     total,
@@ -1629,8 +1635,8 @@ test('a chosen destination that is deleted meanwhile has to be chosen again', as
   expect(sent).not.toHaveBeenCalled()
 })
 
-// Value: protects=noticing that a switch in the header did not hold; fails_when=its message is only in Details, which is closed; no_claim=why main refused.
-test('"Follow Spaces" that cannot be saved asks for a look into Details', async () => {
+// Value: protects=noticing that a window option did not hold; fails_when=the switch goes back without a word, or the message is lost with the closed menu; no_claim=why main refused.
+test('"Show on all desktops" that cannot be saved says so beside the switch and in Details', async () => {
   // Arrange
   const user = userEvent.setup()
   const { api } = mountEditor()
@@ -1640,12 +1646,19 @@ test('"Follow Spaces" that cannot be saved asks for a look into Details', async 
 
   // Act
   await user.click(
-    await screen.findByRole('switch', {
-      name: 'Show LiveEditor on all Mac desktops',
-    }),
+    await screen.findByRole('button', { name: 'Window options' }),
+  )
+  await user.click(
+    await screen.findByRole('switch', { name: 'Show on all desktops' }),
   )
 
   // Assert
+  expect(
+    within(screen.getByRole('dialog')).getByRole('alert'),
+  ).toHaveTextContent(
+    'Could not change “Show on all desktops”. It stays as it was. Please try again.',
+  )
+  await user.keyboard('{Escape}')
   await user.click(
     await screen.findByRole('button', {
       name: 'Something needs attention. Open details',
@@ -1653,7 +1666,7 @@ test('"Follow Spaces" that cannot be saved asks for a look into Details', async 
   )
   expect(
     await screen.findByTitle(
-      'Could not change Follow Spaces. Please try again.',
+      'Could not change “Show on all desktops”. It stays as it was. Please try again.',
     ),
   ).toBeVisible()
 })
@@ -1680,4 +1693,130 @@ test('a refusal goes away with its dialog when a file is opened', async () => {
   // Assert
   expect(screen.queryAllByText(/not on this Mac any more/)).toEqual([])
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
+})
+
+// Value: protects=knowing that the recovery copy is open; fails_when=the message goes away with the recovery screen, or comes back in a later session; no_claim=what main restores.
+test('the note says once that the recovery copy is open', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { host, publish } = mountEditor()
+  await screen.findByRole('textbox', { name: 'Write one thing' })
+  const ready = await host.snapshot()
+  if (ready.phase !== 'ready') throw new Error('The fixture is open')
+  // Main shows the notes before it answers.
+  host.recover = async () => {
+    publish({ ...ready, generation: 3 })
+    return true
+  }
+  act(() => publish({ phase: 'recovery', generation: 2, canRecover: true }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Preview recovery copy' }),
+  )
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Use this copy' }))
+
+  // Assert
+  expect(await screen.findByText('Your recovery copy is open.')).toBeVisible()
+
+  // Act
+  act(() => publish({ ...ready, generation: 4 }))
+
+  // Assert
+  await screen.findByRole('textbox', { name: 'Write one thing' })
+  expect(screen.queryByText('Your recovery copy is open.')).toBeNull()
+})
+
+// Value: protects=the offer in the real window; fails_when=LiveEditor does not show the line, or the caret leaves the note for it; no_claim=what the line says in each case, which its own test covers.
+test('LiveEditor offers the move below the note when it runs outside Applications', async () => {
+  // Arrange
+  const { host } = mountEditor(
+    'ready',
+    false,
+    false,
+    true,
+    'light',
+    LOCAL_ONLY_SYNC,
+    undefined,
+    false,
+    {
+      needsMove: true,
+      isMoving: false,
+      message: 'CoreLive is not in your Applications folder yet.',
+    },
+  )
+  host.undoHistory = async () => ({ total: 1, completions: [] })
+
+  // Act / Assert
+  expect(
+    await screen.findByRole('button', { name: 'Move to Applications' }),
+  ).toBeVisible()
+  expect(
+    screen.getByText('CoreLive is not in your Applications folder yet.'),
+  ).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
+})
+
+// Value: protects=writing on where one stopped, for example after the move to Applications; fails_when=a restart puts the caret at an end of the note, or into a text that has changed since; no_claim=that the storage of the app lives over a restart, which was tried in the real app.
+test('after a restart the caret stands where it was, unless the text has changed', async () => {
+  // Arrange
+  const first = mountEditor()
+  const note = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  const { length } = note.value
+  expect(length).toBeGreaterThan(3)
+  act(() => note.setSelectionRange(2, 2))
+  fireEvent.select(note)
+  act(() => first.flush('quit'))
+  cleanup()
+
+  // Act
+  mountEditor()
+
+  // Assert
+  const reopened = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  expect([reopened.selectionStart, reopened.selectionEnd]).toEqual([2, 2])
+  cleanup()
+
+  // Act: the note that was kept had another text.
+  localStorage.setItem(
+    'corelive-caret',
+    JSON.stringify({
+      noteId: '00000000-0000-4000-8000-0000000000a1',
+      textLength: 40,
+      start: 2,
+      end: 2,
+    }),
+  )
+  mountEditor()
+
+  // Assert
+  const changed = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  expect(changed.selectionStart).toBe(length)
+  localStorage.clear()
+})
+
+// Value: protects=writing on after a look into Details; fails_when=the focus goes to a button, where the next letters are lost and a space opens Details again; no_claim=none beyond protects.
+test('"Back to note" leads to the note, and the next letters land there', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  mountEditor()
+  const note = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  const before = note.value
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Back to note' }))
+  await user.keyboard('!')
+
+  // Assert
+  expect(note).toHaveFocus()
+  expect(note.value).toHaveLength(before.length + 1)
 })

@@ -45,8 +45,18 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     entries: [
       {
         keys: ['⌘ Enter'],
-        text: 'Finishes the line you are in.',
+        text: 'Finishes the line you are in, or all lines that you selected.',
         words: 'finish done complete check off',
+      },
+      {
+        keys: ['⌘Z'],
+        text: 'Takes back the line you just finished, or what you just typed.',
+        words: 'undo',
+      },
+      {
+        keys: ['⇧⌘Z'],
+        text: 'Finishes the line again, or brings back what you typed.',
+        words: 'redo',
       },
       { keys: ['Enter'], text: 'Starts a new line.' },
       {
@@ -57,7 +67,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
   },
   {
     title: 'In any app',
-    text: 'You can choose other keys in **Settings ▸ Shortcuts & Sound**.',
+    text: 'You can choose other keys in **Settings ▸ Shortcuts & sound**.',
     entries: [
       {
         keys: [OWN_KEYS.toggleLiveEditor],
@@ -82,9 +92,19 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     ],
   },
   {
+    title: 'In Settings',
+    listenedIn: 'apps/desktop/renderer/settings/',
+    entries: [
+      {
+        keys: ['↑', '↓'],
+        text: 'Goes to the section above or below, in the list on the left.',
+      },
+    ],
+  },
+  {
     title: 'While you set a shortcut',
     listenedIn: 'apps/desktop/renderer/settings/',
-    text: 'The boxes are in **Settings ▸ Shortcuts & Sound**. Click one first.',
+    text: 'The two buttons are in **Settings ▸ Shortcuts & sound**. Click one first.',
     entries: [
       { keys: ['delete'], text: 'Turns the shortcut off.' },
       { keys: ['esc'], text: 'Keeps the shortcut as it was.' },
@@ -140,6 +160,8 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       },
       { keys: ['esc'], text: 'Closes a form, a list or an open day.' },
       { keys: ['⌘B'], text: 'Hides the list on the left, or shows it again.' },
+      { keys: ['/'], text: 'Goes to the search of the journal.' },
+      { keys: ['?'], text: 'Opens **Help**, with the list of these keys.' },
     ],
   },
   {

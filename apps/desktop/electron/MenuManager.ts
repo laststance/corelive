@@ -7,12 +7,13 @@
  * @module electron/MenuManager
  */
 
+import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
 import { app, BrowserWindow, dialog, Menu, shell } from 'electron'
 import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 
 import type { AutoUpdater } from './AutoUpdater'
 import type { ConfigManager } from './ConfigManager'
-import { HELP_URL, WEBSITE_URL } from './constants'
+import { WEBSITE_URL } from './constants'
 import { log } from './logger'
 import { formatNativeBindingForDisplay } from './nativeBinding'
 import type { NoteFiles } from './offline/NoteFiles'
@@ -54,6 +55,8 @@ export class MenuManager {
       'open' | 'save' | 'saveAs'
     > | null = () => null,
     private readonly openYear: () => void = () => undefined,
+    /** Asks for the move to the Applications folder; false when CoreLive is there already. */
+    private readonly offerMove: () => boolean = () => false,
   ) {
     this.windowManager = null
     this._configManager = null
@@ -319,7 +322,7 @@ export class MenuManager {
       {
         label: 'Documentation',
         click: (): void => {
-          shell.openExternal(HELP_URL)
+          shell.openExternal(DOCUMENTATION_URL)
         },
       },
       {
@@ -409,6 +412,8 @@ export class MenuManager {
    * @example await menuManager.checkForUpdates()
    */
   async checkForUpdates(): Promise<void> {
+    // From the DMG or from Downloads, CoreLive could not install what it finds.
+    if (this.offerMove()) return
     try {
       const updater = this.getUpdater()
       // Development and incomplete startup have no installed-app updater.
@@ -521,7 +526,7 @@ Copyright © 2025 CoreLive`,
     const shortcuts = [
       ...this.listShortcuts(),
       '',
-      'You can change the keys for LiveEditor in Settings → Shortcuts & Sound.',
+      'You can change the keys for LiveEditor in Settings → Shortcuts & sound.',
     ]
 
     this.showMenuMessageBox(

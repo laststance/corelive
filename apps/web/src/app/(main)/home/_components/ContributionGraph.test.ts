@@ -4,6 +4,7 @@ import {
   calculateHeatmapLayout,
   getHeatmapWeekCount,
   getNextHeatmapDay,
+  layOutBands,
 } from './ContributionGraph'
 
 /**
@@ -187,4 +188,23 @@ describe('Activity heatmap keyboard movement', () => {
     // Assert
     expect(nextDay).toBeNull()
   })
+})
+
+// Value: protects=a phone and a tablet show every week of the year; fails_when=a week is missing, double or beside the screen; no_claim=the drawing, which QA checks.
+test.each([
+  ['a wide screen', 1180, 12, [53]],
+  ['a tablet', 464, 12, [27, 26]],
+  ['a phone', 358, 16, [18, 18, 17]],
+  ['a small phone', 288, 16, [14, 14, 14, 11]],
+  ['no measurement yet', null, 16, [53]],
+])('on %s the weeks stand in bands that fit', (_, width, cell, weeks) => {
+  // Act
+  const { bands, layout } = layOutBands(width, 53, cell)
+
+  // Assert
+  expect(bands.map((band) => band.weeks)).toEqual(weeks)
+  expect(bands.map((band) => band.firstWeek)).toEqual(
+    weeks.map((_week, index) => index * weeks[0]!),
+  )
+  if (width) expect(layout.width).toBeLessThanOrEqual(width)
 })

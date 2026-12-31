@@ -2,8 +2,8 @@
 import { describe, expect, test } from 'vitest'
 
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
-import { keyboardEventToAccelerator } from './keyboardEventToAccelerator'
-import { keyboardEventToLoneModifierBinding } from './keyboardEventToLoneModifierBinding'
+import { keyboardEventToAccelerator } from './settings/utils/keyboardEventToAccelerator'
+import { keyboardEventToLoneModifierBinding } from './settings/utils/keyboardEventToLoneModifierBinding'
 
 describe('formatAcceleratorForDisplay', () => {
   test('renders Cmd + digit as a tight ⌘ glyph group on macOS', () => {
@@ -19,7 +19,7 @@ describe('formatAcceleratorForDisplay', () => {
     const display = formatAcceleratorForDisplay('Alt+Space', 'darwin')
 
     // Assert
-    expect(display).toBe('⌥Space')
+    expect(display).toBe('⌥ space')
   })
 
   test('orders modifiers Shift-before-Command per Apple HIG', () => {

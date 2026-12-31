@@ -31,6 +31,9 @@ import { ARTICLES, helpAddresses, nameOfPage, TOPICS } from './_content'
 import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
 
+vi.mock('@clerk/nextjs', () => ({
+  useUser: () => ({ isLoaded: true, isSignedIn: false }),
+}))
 vi.mock('../download/latestMacRelease', () => ({
   getReleaseForPage: async () => null,
 }))
@@ -97,7 +100,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(47)
+  expect(pages).toHaveLength(48)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -132,7 +135,7 @@ test('an article gives the answer in one sentence, then the steps, and then the 
     }),
   ).toBeVisible()
   expect(screen.getByText(/There is no time limit\./).textContent).toBe(
-    'Press Details, find the line, and press Undo below it. There is no time limit.',
+    'Press ⌘command Z right after you finish it, or Undo below the note. Later, Undo is beside the line in Details. There is no time limit.',
   )
   const article = screen.getByRole('article')
   expect(within(article).getAllByRole('listitem')[0]).toHaveTextContent(
@@ -150,7 +153,10 @@ test('an article gives the answer in one sentence, then the steps, and then the 
     within(further).getByRole('link', {
       name: 'Undo, in LiveEditor',
     }),
-  ).toHaveAttribute('href', '/help/reference/live-editor#details-undo')
+  ).toHaveAttribute(
+    'href',
+    '/help/reference/live-editor#around-your-writing-undo',
+  )
 })
 
 // Value: protects=every article; fails_when=one cannot be drawn, has no answer, or has no way on; no_claim=whether
@@ -210,7 +216,7 @@ test('moving to a new Mac keeps the folder that is there already', async () => {
       .map((step) => step.textContent)
       .slice(2, 4),
   ).toEqual([
-    '3Rename the folder offline there to offline-old. It keeps what you wrote on this Mac.',
+    '3Rename the folder offline there to offline-old. What you wrote on this Mac stays in it, but CoreLive does not show it.',
     '4Put the folder offline from the old Mac in.',
   ])
   expect(part).not.toHaveTextContent('Replace')
@@ -243,11 +249,13 @@ test('an article with many cases begins with links to them', async () => {
   const list = screen.getByRole('navigation', { name: 'What fits' })
   const [first] = within(list).getAllByRole('link')
   expect(first).toHaveTextContent(
-    'CoreLive is still in the window of the downloaded file',
+    'macOS asks whether you want to open an app from the internet',
   )
   expect(
     document.querySelector(first!.getAttribute('href')!),
-  ).toHaveTextContent('CoreLive is still in the window of the downloaded file')
+  ).toHaveTextContent(
+    'macOS asks whether you want to open an app from the internet',
+  )
 })
 
 test('a warning stands before the steps that need it', async () => {
@@ -321,9 +329,9 @@ test('the settings page explains each setting with its choices and its first val
   expect(row).toHaveTextContent('Default: Sans-serif')
   const [parts] = screen.getAllByRole('navigation', { name: 'On this page' })
   const target = within(parts!)
-    .getByRole('link', { name: /^Shortcuts & Sound/ })
+    .getByRole('link', { name: /^Shortcuts & sound/ })
     .getAttribute('href')!
-  expect(document.querySelector(target)).toHaveTextContent('Shortcuts & Sound')
+  expect(document.querySelector(target)).toHaveTextContent('Shortcuts & sound')
 })
 
 test('the menu page shows the keys beside the items', async () => {
@@ -365,7 +373,9 @@ test('the page of keys starts with the key that finishes a line', () => {
 
   // Assert
   const first = screen.getAllByRole('definition')[0]!
-  expect(first).toHaveTextContent('Finishes the line you are in.')
+  expect(first).toHaveTextContent(
+    'Finishes the line you are in, or all lines that you selected.',
+  )
   expect(first.previousElementSibling).toHaveTextContent('⌘command')
 })
 
@@ -377,19 +387,22 @@ test('an address without a page gives the 404 page with a search and a way back'
   await expect(visitReference('nothing')).rejects.toThrow(
     'NEXT_HTTP_ERROR_FALLBACK;404',
   )
+  vi.mocked(usePathname).mockReturnValue('/help/nothing')
   render(<NotFound />)
   expect(
-    screen.getByRole('heading', { name: 'This page is not there' }),
+    screen.getByRole('heading', { name: 'There is no page at this address' }),
   ).toBeVisible()
+  expect(screen.getByText('/help/nothing')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Search the help' })).toBeVisible()
-  expect(screen.getByRole('link', { name: 'the help' })).toHaveAttribute(
-    'href',
-    '/help',
-  )
-  expect(screen.getByRole('link', { name: 'Fix a problem' })).toHaveAttribute(
-    'href',
-    '/help#fix-a-problem',
-  )
+  expect(
+    screen.getByRole('link', { name: 'all questions of the help' }),
+  ).toHaveAttribute('href', '/help')
+  cleanup()
+
+  // Act / Assert: another address has nothing to do with the help
+  vi.mocked(usePathname).mockReturnValue('/skil-tree')
+  render(<NotFound />)
+  expect(screen.queryByRole('button', { name: 'Search the help' })).toBeNull()
 })
 
 test('search engines get the question, the answer and one address for each page', async () => {
@@ -416,7 +429,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(41)
+  expect(listArticles()).toHaveLength(42)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -436,8 +449,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 41 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(392)
+  // 42 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(429)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -596,11 +609,11 @@ test('a link to a row that the filter hides shows all rows again', async () => {
   show('/help/reference/mac-settings', await visitReference('mac-settings'))
   const field = screen.getByRole('searchbox')
   await user.type(field, 'sound')
-  const row = document.getElementById('liveeditor-daily-lines')!
+  const row = document.getElementById('daily-lines-daily-lines')!
   expect(row).not.toBeVisible()
 
   // Act
-  window.location.hash = '#liveeditor-daily-lines'
+  window.location.hash = '#daily-lines-daily-lines'
   window.dispatchEvent(new HashChangeEvent('hashchange'))
 
   // Assert
@@ -623,7 +636,7 @@ test('the list of parts only has the parts that the filter leaves', async () => 
     within(parts!)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Shortcuts & Sound1'])
+  ).toEqual(['Shortcuts & sound1'])
 })
 
 test('the filter of the keys knows "cmd" and any order of the keys', async () => {
@@ -648,7 +661,7 @@ test('the filter of the keys knows "cmd" and any order of the keys', async () =>
       .getAllByRole('definition')
       .filter(isVisible)
       .map((row) => row.textContent),
-  ).toContain('Finishes the line you are in.')
+  ).toContain('Finishes the line you are in, or all lines that you selected.')
 })
 
 test('the 404 page offers the page whose address looks most like the wrong one', () => {
@@ -671,7 +684,7 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.getByRole('link', { name: 'All keys?' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'All keys' })).toHaveAttribute(
     'href',
     '/help/reference/keys',
   )
@@ -768,10 +781,10 @@ test('a word in a row counts before the title of its part', async () => {
   // Act
   await user.type(field, 'sound')
 
-  // Assert: the part is called "Shortcuts & Sound"
-  expect(document.getElementById('shortcuts-sound-opening-sound')).toBeVisible()
+  // Assert: the part is called "Shortcuts & sound"
+  expect(document.getElementById('shortcuts-sound-which-sound')).toBeVisible()
   expect(
-    document.getElementById('shortcuts-sound-toggle-shortcut'),
+    document.getElementById('shortcuts-sound-second-shortcut'),
   ).not.toBeVisible()
 
   // Act
@@ -780,7 +793,7 @@ test('a word in a row counts before the title of its part', async () => {
 
   // Assert: no row has these words, only the title "In every section"
   expect(
-    document.getElementById('in-every-section-settings-application'),
+    document.getElementById('in-every-section-the-list-of-sections'),
   ).toBeVisible()
 })
 
@@ -789,7 +802,7 @@ test('a row leads to the article that explains it in steps', async () => {
   show('/help/reference/mac-settings', await visitReference('mac-settings'))
 
   // Assert
-  const row = document.getElementById('liveeditor-daily-lines')!
+  const row = document.getElementById('daily-lines-daily-lines')!
   expect(
     within(row).getByRole('link', {
       name: 'How do I get the same lines every day?',
@@ -805,7 +818,7 @@ test('without scripts, the 404 page guesses nothing, because the server does not
   const html = renderToString(<NotFound />)
 
   // Assert
-  expect(html).toContain('This page is not there')
+  expect(html).toContain('There is no page at this address')
   expect(html).not.toContain('Did you look for')
 })
 

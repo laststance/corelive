@@ -9,3 +9,13 @@ export function isApplePlatform(): boolean {
   if (typeof navigator === 'undefined') return true
   return /Mac|iPhone|iPad|iPod/.test(navigator.userAgent)
 }
+
+/**
+ * Names the keys that finish a line, with the word that is printed on the key.
+ *
+ * Every hint in LiveEditor uses it. A Mac keyboard says "return", so "Enter" sends a new person looking.
+ * @example `${finishKeys()} finishes the line` // => '⌘ return finishes the line'
+ */
+export function finishKeys(): string {
+  return isApplePlatform() ? '⌘ return' : 'Ctrl Enter'
+}

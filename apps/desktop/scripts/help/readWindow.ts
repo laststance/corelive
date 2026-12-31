@@ -73,6 +73,7 @@ const PART_KINDS: Readonly<Record<string, Kind>> = {
   DropdownMenuRadioItem: 'choice',
   DropdownMenuSubTrigger: 'action',
   Input: 'field',
+  Kbd: 'passive',
   Link: 'action',
   RadioGroup: 'field',
   RadioGroupItem: 'choice',
@@ -167,6 +168,16 @@ const joined = (parts: Values[]): Values =>
     [''],
   )
 
+/** Tells whether tags stand behind a condition, and nothing when it is false. */
+const isPassing = (expression: ts.Expression): boolean => {
+  const inside = unwrap(expression)
+  return (
+    ts.isBinaryExpression(inside) &&
+    inside.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken &&
+    ts.isJsxElement(unwrap(inside.right))
+  )
+}
+
 /** Leaves out what stands in for missing data, such as `Task #7` in `name ?? `Task #${id}``. */
 const withoutStandIns = (values: Values): Values =>
   values.some((value) => value instanceof Gap)
@@ -207,6 +218,8 @@ export class WindowReader {
   private readonly files = new Map<string, SourceFile>()
   /** Every use of a component, so that a name given from outside can be looked up. */
   private readonly uses = new Map<string, ts.JsxOpeningLikeElement[]>()
+  /** The one item of a list that a template is read for now. */
+  private readonly current = new Map<ts.ParameterDeclaration, unknown>()
   private readonly fileOf = new Map<ts.SourceFile, SourceFile>()
   /** Every control that a window has, over all calls of {@link read}. */
   private readonly reached = new Set<ts.Node>()
@@ -402,6 +415,7 @@ export class WindowReader {
     if (!origin) return PASSIVE_LOCAL_TAG.test(tag) ? 'passive' : null
     const target = this.resolveImport(file, origin.specifier)
     if (target === null || isPart(target)) {
+      if (this.isFilledByOwnPart(file, element)) return 'passive'
       if (PART_KINDS[tag]) return PART_KINDS[tag]
       const isPassive =
         PASSIVE_PARTS.test(tag) ||
@@ -416,6 +430,28 @@ export class WindowReader {
       return reacts || isOwnButton ? 'action' : 'passive'
     }
     return this.exported(target, origin.name)
+  }
+
+  /** `<Button asChild><DownloadLink /></Button>`: the component inside draws the control and has its name. */
+  private isFilledByOwnPart(
+    file: SourceFile,
+    element: ts.JsxOpeningLikeElement,
+  ): boolean {
+    if (!this.hasAttribute(element, 'asChild') || !isAround(element))
+      return false
+    const inside = element.parent.children.find(
+      (child) => ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child),
+    )
+    if (!inside) return false
+    const tag = (
+      ts.isJsxElement(inside) ? inside.openingElement : inside
+    ).tagName.getText()
+    if (!/^[A-Z]/.test(tag)) return false
+    const origin = this.importOf(file, tag)
+    const target = origin && this.resolveImport(file, origin.specifier)
+    return origin
+      ? target !== null && target !== undefined && !isPart(target)
+      : this.componentIn(file, tag) !== null
   }
 
   /** Tells whether a component has tags, or mentions something that has. */
@@ -491,6 +527,7 @@ export class WindowReader {
     const sources: (() => Promise<Values>)[] = [
       ...(kind === 'field' ? [] : [async () => this.textOf(element)]),
       ...(label ? [async () => this.firstTextOf(label)] : []),
+      ...(kind === 'field' ? [async () => this.rowLabel(element)] : []),
       ...(title ? [async () => this.firstTextOf(title)] : []),
       ...['aria-label', 'title', 'placeholder'].map(
         (name) => async () => this.attributeValues(element, name),
@@ -525,7 +562,38 @@ export class WindowReader {
       if (names.length > 0) return { names, unread: lost?.expression ?? null }
       unread ??= lost?.expression ?? null
     }
-    return { names: [], unread: unread ?? element.tagName.getText() }
+    const given = unread === null ? await this.namesFromPlaces(element) : []
+    return given.length > 0
+      ? { names: given, unread: null }
+      : { names: [], unread: unread ?? element.tagName.getText() }
+  }
+
+  /**
+   * Reads the names of a field that gets everything from outside: `<select {...props} />` in a
+   * component of its own has the name that each place gives to that component.
+   */
+  private async namesFromPlaces(
+    element: ts.JsxOpeningLikeElement,
+  ): Promise<string[]> {
+    for (let scope: ts.Node = element; scope.parent; scope = scope.parent) {
+      if (!ts.isFunctionLike(scope)) continue
+      const pattern = scope.parameters[0]?.name
+      const rest =
+        pattern && ts.isObjectBindingPattern(pattern)
+          ? pattern.elements.find(({ dotDotDotToken }) => dotDotDotToken)
+          : undefined
+      const isGiven = element.attributes.properties.some(
+        (property) =>
+          ts.isJsxSpreadAttribute(property) &&
+          property.expression.getText() === rest?.name.getText(),
+      )
+      if (!rest || !isGiven) return []
+      const names: string[] = []
+      for (const place of this.uses.get(this.keyOf(scope)) ?? [])
+        names.push(...(await this.nameOf(place, 'field')).names)
+      return [...new Set(names)]
+    }
+    return []
   }
 
   /** The label that belongs to a control: around it, or linked to it by its id. */
@@ -544,12 +612,42 @@ export class WindowReader {
       )
         return node
     const id = this.attribute(element, 'id')?.getText()
-    if (!id) return null
-    return this.findElement(
-      element.getSourceFile(),
-      (candidate) =>
-        this.attribute(candidate.openingElement, 'htmlFor')?.getText() === id,
+    const names = this.attribute(element, 'aria-labelledby')?.getText()
+    return (
+      (id && this.findNear(element, 'htmlFor', id)) ||
+      (names && this.findNear(element, 'id', names)) ||
+      null
     )
+  }
+
+  /** Finds the tag with this attribute, in the component around a control first and then in its file. */
+  private findNear(
+    element: ts.JsxOpeningLikeElement,
+    attribute: string,
+    value: string,
+  ): ts.JsxElement | null {
+    const matches = (candidate: ts.JsxElement): boolean =>
+      this.attribute(candidate.openingElement, attribute)?.getText() === value
+    for (let node: ts.Node = element; node.parent; node = node.parent)
+      if (ts.isFunctionLike(node)) {
+        const found = this.findElement(node, matches)
+        if (found) return found
+      }
+    return this.findElement(element.getSourceFile(), matches)
+  }
+
+  /** Reads `label` of `<SettingRow id="pin" label="Keep on top"><Switch id="pin" /></SettingRow>`. */
+  private async rowLabel(element: ts.JsxOpeningLikeElement): Promise<Values> {
+    const id = this.attribute(element, 'id')?.getText()
+    if (!id) return []
+    for (let node = element.parent; node.parent; node = node.parent)
+      if (
+        ts.isJsxElement(node) &&
+        node.openingElement !== element &&
+        this.attribute(node.openingElement, 'id')?.getText() === id
+      )
+        return this.attributeValues(node.openingElement, 'label')
+    return []
   }
 
   /**
@@ -630,6 +728,8 @@ export class WindowReader {
     withHidden = false,
   ): Promise<Values[]> {
     const parts: Values[] = []
+    /** What only shows sometimes, such as `{isUnsaved && <span>Not saved</span>}`. */
+    const passing = new Set<Values>()
     for (const child of children) {
       if (ts.isJsxText(child)) {
         // The compiler drops line breaks next to a tag and keeps other spaces.
@@ -638,9 +738,14 @@ export class WindowReader {
         )
         if (text) parts.push([text])
       } else if (ts.isJsxExpression(child)) {
-        if (child.expression) parts.push(await this.shownBy(child.expression))
+        if (!child.expression) continue
+        const shown = await this.shownBy(child.expression)
+        if (isPassing(child.expression)) passing.add(shown)
+        parts.push(shown)
       } else if (ts.isJsxElement(child)) {
         const { openingElement } = child
+        // The key that does the same has its own page.
+        if (/^kbd$/i.test(openingElement.tagName.getText())) continue
         // The choices of a list inside its label are no part of the label.
         if (HTML_KINDS[openingElement.tagName.getText()] === 'field') continue
         const isHidden =
@@ -654,7 +759,12 @@ export class WindowReader {
       } else if (ts.isJsxFragment(child))
         parts.push(...(await this.textParts(child.children, withHidden)))
     }
-    return parts
+    const lasting = parts.filter((part) => !passing.has(part))
+    return lasting.some((part) =>
+      part.some((value) => hasLetters(readableText(value))),
+    )
+      ? lasting
+      : parts
   }
 
   /** Reads what an expression between tags shows; a condition can hold more tags. */
@@ -786,6 +896,16 @@ export class WindowReader {
     )
       return read(node.expression)
     if (ts.isTemplateExpression(node)) {
+      const repeated = this.repeatedItem(node)
+      if (repeated && !this.current.has(repeated.parameter)) {
+        const texts: Values = []
+        for (const item of itemsIn(await read(repeated.list))) {
+          this.current.set(repeated.parameter, item)
+          texts.push(...(await read(node)))
+        }
+        this.current.delete(repeated.parameter)
+        return texts
+      }
       const parts: Values[] = [[node.head.text]]
       for (const { expression, literal } of node.templateSpans)
         parts.push(await read(expression), [literal.text])
@@ -838,7 +958,13 @@ export class WindowReader {
         (key) => gapIn(key) === null,
       )
       if (keys.length > 0)
-        return keys.flatMap((key) => propertyOf(table, String(key), node))
+        return keys.flatMap((key) =>
+          table.flatMap((value) =>
+            typeof value === 'string'
+              ? [value[Number(key)] ?? '']
+              : propertyOf([value], String(key), node),
+          ),
+        )
       // With an unknown key, it can be any value of the table.
       return table.flatMap((value) =>
         value instanceof Gap ? gapOf(node) : Object.values(Object(value)),
@@ -897,8 +1023,21 @@ export class WindowReader {
     const [made] = call.arguments
     if (ts.isPropertyAccessExpression(call.expression)) {
       const { expression: list, name } = call.expression
+      if (name.text === 'toUpperCase' || name.text === 'slice') {
+        const from = Number(made?.getText() ?? 0)
+        return (await this.valuesOf(list, reading)).map((value) =>
+          typeof value !== 'string'
+            ? value
+            : name.text === 'slice'
+              ? value.slice(from)
+              : value.toUpperCase(),
+        )
+      }
       if (name.text === 'filter' || name.text === 'toSorted')
         return this.valuesOf(list, reading)
+      // Any item can be the one.
+      if (name.text === 'find')
+        return itemsIn(await this.valuesOf(list, reading))
       if (
         /^(map|flatMap)$/.test(name.text) &&
         made &&
@@ -991,12 +1130,38 @@ export class WindowReader {
       : gapOf(name)
   }
 
+  /** Finds the item of a list that a template uses more than once, as in `${x[0]}${x.slice(1)}`. */
+  private repeatedItem(
+    template: ts.TemplateExpression,
+  ): { parameter: ts.ParameterDeclaration; list: ts.Expression } | null {
+    for (let scope: ts.Node = template; scope.parent; scope = scope.parent) {
+      const call = scope.parent
+      if (
+        !ts.isArrowFunction(scope) ||
+        !ts.isCallExpression(call) ||
+        !ts.isPropertyAccessExpression(call.expression) ||
+        !/^(map|flatMap)$/.test(call.expression.name.text)
+      )
+        continue
+      const [parameter] = scope.parameters
+      if (!parameter || !ts.isIdentifier(parameter.name)) continue
+      const { text } = parameter.name
+      const parts = template.templateSpans.filter(({ expression }) =>
+        new RegExp(`^${text}\\b`).test(expression.getText()),
+      )
+      if (parts.length > 1)
+        return { parameter, list: call.expression.expression }
+    }
+    return null
+  }
+
   private async valuesOfParameter(
     scope: ts.SignatureDeclaration,
     parameter: ts.ParameterDeclaration,
     name: ts.Identifier,
     reading: Reading,
   ): Promise<Values> {
+    if (this.current.has(parameter)) return [this.current.get(parameter)]
     const property = propertyFor(parameter.name, name.text)
     const call = scope.parent
     // `list.map((item) => …)`: the values are those of the list.

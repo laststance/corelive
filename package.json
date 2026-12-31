@@ -108,6 +108,7 @@
     "benchmark:offline": "pnpm --filter @corelive/desktop exec tsx scripts/benchmark-offline-workspace.ts",
     "qa:browser": "node scripts/qa-browser.mjs",
     "site:pictures": "node apps/desktop/scripts/site-pictures.mjs",
+    "dmg:picture": "node apps/desktop/scripts/dmg-picture.mjs",
     "prepare": "husky",
     "setup:env": "node scripts/setup-env.mjs",
     "check:workspace": "node scripts/check-workspace.mjs",

@@ -1,4 +1,4 @@
-import { CODE_TO_ACCELERATOR_KEY, FUNCTION_KEY_TOKENS } from '../lib/keybinding'
+import { CODE_TO_ACCELERATOR_KEY, FUNCTION_KEY_TOKENS } from '../../keybinding'
 
 /**
  * Convert a captured `keydown` into an Electron accelerator string, or `null`

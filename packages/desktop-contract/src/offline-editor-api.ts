@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { AgentChange, AgentList } from './agents'
+import type { AppPlaceAPI } from './app-place'
 import type { SyncDetailRow } from './category-sync'
 import type {
   ElectronConfigAPI,
@@ -68,6 +69,8 @@ export interface FinishedDay {
     /** Null when an older version of CoreLive kept only the time of a line. */
     title: string | null
     completedAt: number
+    /** The zone it was finished in; null when it is not known. */
+    timezone: string | null
     /** Null when that older version did not keep the category. */
     categoryId: string | null
   }[]
@@ -80,6 +83,21 @@ export interface OfflineRecoveryPage {
 export interface OfflineRecoveryPreview {
   workspace: OfflineWorkspaceView
   savedAt: number
+  /** What the copy holds for each category that is still in use, so that it can be judged before it is used. */
+  notes: {
+    categoryId: string
+    /** Lines with text. */
+    lineCount: number
+    /** The first few of them. */
+    firstLines: string[]
+  }[]
+  /** How many notes of deleted categories and set-aside texts the copy has besides. */
+  otherTextCount: number
+  finishedLines: {
+    count: number
+    /** The words of the last one, or null without any. */
+    newest: string | null
+  }
 }
 /** Everything the Sync details page renders (DA7, C34). */
 export interface OfflineSyncDetails {
@@ -116,10 +134,12 @@ export interface OfflineEditorAPI {
     offset: number,
     limit: number,
   ) => Promise<OfflineDetailsPage>
+  /** `search` leaves only the lines that contain it, in any case; an empty text leaves all. */
   undoHistory: (
     generation: number,
     offset: number,
     limit: number,
+    search: string,
   ) => Promise<OfflineUndoPage>
   recoveryCopies: (
     generation: number,
@@ -131,6 +151,10 @@ export interface OfflineEditorAPI {
   /** Reads the finished lines of one day. */
   yearDay: (generation: number, query: FinishedDayQuery) => Promise<FinishedDay>
   signIn: () => Promise<void>
+  /** Shows the Settings window, which keeps every setting that LiveEditor has no room for. */
+  openSettings: () => Promise<void>
+  /** Shows the folder with the files of this Mac in Finder, for a writer whose notes did not open. */
+  showFiles: () => Promise<void>
   /** Sync details page data (rows, History, C34 summary); read-only. */
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
   copyWriting: (generation: number, text: string) => Promise<boolean>
@@ -214,6 +238,7 @@ export interface SettingsWindowAPI {
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
   config: Pick<ElectronConfigAPI, 'get' | 'set' | 'open'>
   app: { getVersion: () => Promise<string> }
+  place: AppPlaceAPI
   updater: ElectronUpdaterAPI
   settings: ElectronSettingsAPI
   /** Settings ▸ AI agents. The page names an agent by its id, and never a path or a command. */
@@ -244,7 +269,7 @@ export interface OfflineIPCChannels {
     response: OfflineDetailsPage
   }
   'offline-editor-undo-history': {
-    request: [number, number, number]
+    request: [number, number, number, string]
     response: OfflineUndoPage
   }
   'offline-editor-recovery-copies': {
@@ -260,6 +285,8 @@ export interface OfflineIPCChannels {
     response: FinishedDay
   }
   'offline-editor-sign-in': { request: void; response: void }
+  'offline-editor-open-settings': { request: void; response: void }
+  'offline-editor-show-files': { request: void; response: void }
   'offline-editor-sync-details': {
     request: number
     response: OfflineSyncDetails
@@ -352,11 +379,18 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-command': z.tuple([generation, WorkspaceCommandSchema]),
   'offline-editor-retry': z.tuple([]),
   'offline-editor-details': pagination,
-  'offline-editor-undo-history': pagination,
+  'offline-editor-undo-history': z.tuple([
+    generation,
+    pageOffset,
+    pageLimit,
+    z.string().max(255),
+  ]),
   'offline-editor-recovery-copies': pagination,
   'offline-editor-year': z.tuple([generation, FinishedYearQuerySchema]),
   'offline-editor-year-day': z.tuple([generation, FinishedDayQuerySchema]),
   'offline-editor-sign-in': z.tuple([]),
+  'offline-editor-open-settings': z.tuple([]),
+  'offline-editor-show-files': z.tuple([]),
   'offline-editor-sync-details': z.tuple([generation]),
   'offline-editor-copy': z.tuple([generation, z.string()]),
   'offline-editor-export': z.tuple([generation]),

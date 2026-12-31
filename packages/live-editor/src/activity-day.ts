@@ -102,9 +102,11 @@ export function getActivityCardInput(
     detail.count !== detail.tasks.length
   )
     return null
+  const top = getDayCategoryTotals(detail.tasks)[0]
   return {
     isoDate: selectedDay,
     totalCompleted: detail.count,
-    topCategoryName: getDayCategoryTotals(detail.tasks)[0]?.name ?? null,
+    // The card says "mostly", so the category needs more than half of the day.
+    topCategoryName: top && top.count * 2 > detail.count ? top.name : null,
   }
 }

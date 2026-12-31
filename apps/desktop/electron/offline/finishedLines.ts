@@ -130,6 +130,11 @@ export function finishedDay(
         id,
         title,
         completedAt,
+        timezone:
+          (state.completions[id] ?? state.retiredCompletions[id])?.timezone ??
+          (archive?.completions[id] ?? archive?.retiredCompletions[id])
+            ?.timezone ??
+          null,
         categoryId,
       })),
   }

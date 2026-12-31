@@ -11,16 +11,22 @@ import type { PictureName } from '../../../web/src/app/(site)/help/_content/type
 
 import type { Scene, WindowStep } from './drawPicture'
 
-/** The width of the Settings window on a new Mac. */
-export const SETTINGS_WIDTH = 360
-/** As narrow as LiveEditor can be with all buttons in one row. A new Mac opens it at 480. */
-export const EDITOR_WIDTH = 460
+/** Narrow enough for a page of the help, and wide enough for the list of sections on the left. */
+export const SETTINGS_WIDTH = 540
+/** The width of LiveEditor on a new Mac. */
+export const EDITOR_WIDTH = 480
 
 /** How a picture of the help comes about. */
 export interface Picture {
   /** The fixture that `qa:offline-editor` or `qa:settings` offers. */
   window:
-    'local-only' | 'year' | 'recovery' | 'settings' | 'dashboard' | 'chrome'
+    | 'local-only'
+    | 'year'
+    | 'recovery'
+    | 'outside-applications'
+    | 'settings'
+    | 'dashboard'
+    | 'chrome'
   /** The state of Settings, as `qa-fixture-states.ts` names it. */
   state?: string
   /** Without one, {@link SETTINGS_WIDTH} for Settings and {@link EDITOR_WIDTH} for LiveEditor. */
@@ -31,8 +37,8 @@ export interface Picture {
   marks?: Scene['marks']
 }
 
-/** The menu at the top of Settings, by its name for screen readers. */
-const SECTION = 'Current settings section'
+/** Opens a section with the list on the left. */
+const open = (section: string): WindowStep => ({ click: section })
 
 const finish = (line: string): WindowStep[] => [
   { type: line },
@@ -41,9 +47,10 @@ const finish = (line: string): WindowStep[] => [
   { press: 'Enter' },
 ]
 
-/** The menu stays open afterwards, with the new category in its list. */
+/** The menu closes afterwards, and the note of the new category is open. */
 const makeCategory = (name: string): WindowStep[] => [
-  { click: 'Create category…' },
+  { click: 'Writing category' },
+  { click: 'New category…' },
   { fill: 'Name', with: name },
   { click: 'Create' },
 ]
@@ -54,7 +61,7 @@ export const PICTURE_SCENES: Readonly<
 > = {
   'finished-line': {
     window: 'local-only',
-    height: 300,
+    height: 260,
     steps: [
       ...finish('Water the plants'),
       { type: 'Call the dentist' },
@@ -64,9 +71,7 @@ export const PICTURE_SCENES: Readonly<
   },
   'first-line': {
     window: 'local-only',
-    // The width of LiveEditor on a new Mac.
-    width: 480,
-    height: 300,
+    height: 260,
     steps: [
       ...finish('Water the plants'),
       { type: 'Call the dentist' },
@@ -76,58 +81,69 @@ export const PICTURE_SCENES: Readonly<
   },
   'live-editor': {
     window: 'local-only',
-    width: 480,
-    height: 300,
+    height: 260,
     steps: [
       { type: 'Call the dentist' },
       { press: 'Enter' },
       ...finish('Water the plants'),
       { type: 'Plan the weekend' },
+      // The message about the finished line goes away, and the button for the next one comes.
+      { wait: 5500 },
     ],
     marks: {
-      1: 'Details',
-      2: 'Your year',
-      3: 'Undo last completion',
-      4: 'Follow Spaces',
+      1: 'Writing category',
+      2: 'Details',
+      3: 'Your year',
+      4: 'Window options',
       5: 'Close LiveEditor',
-      6: 'Writing category',
-      7: 'Opacity',
-      8: 'Write one thing',
+      6: 'Write one thing',
+      7: 'Finish the line',
     },
+  },
+  'move-to-applications': {
+    window: 'outside-applications',
+    height: 260,
+    steps: [
+      // The note of the fixture has lines already.
+      { click: 'Write one thing' },
+      { press: 'Meta+a' },
+      { press: 'Backspace' },
+      ...finish('Water the plants'),
+      { type: 'Call the dentist' },
+    ],
+    marks: { 4: 'Move to Applications' },
   },
   year: {
     window: 'year',
-    width: 480,
     height: 690,
     // A window that a person opened with the mouse shows no ring around the title.
     steps: [{ blur: true }],
   },
   details: {
     window: 'local-only',
-    height: 420,
+    height: 400,
     steps: [
       ...finish('Water the plants'),
       ...finish('Call the dentist'),
       { type: 'Plan the weekend' },
       { click: 'Details' },
-      { show: 'Recent completions', below: 12 },
     ],
-    marks: { 1: 'Details', 2: 'Recent completions', 3: 'Undo' },
+    marks: { 1: 'Details', 2: 'Finished lines', 3: 'Undo' },
   },
   'two-finished-lines': {
     window: 'local-only',
-    height: 420,
+    height: 400,
     steps: [
+      ...makeCategory('Garden'),
+      { click: 'Write one thing' },
       ...finish('Water the plants'),
       ...finish('Call the dentist'),
-      { type: 'Plan the weekend' },
       { click: 'Details' },
-      { show: 'Recent completions', below: 12 },
     ],
   },
   export: {
     window: 'local-only',
-    height: 380,
+    height: 340,
     steps: [
       ...finish('Water the plants'),
       { type: 'Plan the weekend' },
@@ -138,25 +154,24 @@ export const PICTURE_SCENES: Readonly<
   },
   categories: {
     window: 'local-only',
-    height: 520,
+    height: 420,
     steps: [
-      { click: 'Writing category' },
       ...makeCategory('Work'),
       ...makeCategory('Reading'),
       ...makeCategory('Garden'),
+      { click: 'Writing category' },
     ],
-    marks: { 1: 'Writing category', 2: 'Create category…' },
+    marks: { 1: 'Writing category', 2: 'New category…' },
   },
   notes: {
     window: 'local-only',
-    height: 340,
+    height: 300,
     steps: [
       { click: 'Writing category' },
-      { click: 'Create category…' },
+      { click: 'New category…' },
       { fill: 'Name', with: 'Ideas' },
       { choose: 'For notes' },
       { click: 'Create' },
-      { press: 'Escape' },
       { click: 'Write one thing' },
       { type: '# Trip in spring' },
       { press: 'Enter' },
@@ -168,13 +183,14 @@ export const PICTURE_SCENES: Readonly<
   },
   'category-form': {
     window: 'local-only',
-    height: 680,
+    height: 640,
     steps: [
       { click: 'Writing category' },
-      { click: 'Create category…' },
+      { click: 'New category…' },
       { fill: 'Name', with: 'Recipes' },
       { choose: 'For notes' },
       { click: 'Create' },
+      { click: 'Writing category' },
       { click: 'Manage categories…' },
       { clickLast: 'Recipes' },
     ],
@@ -182,10 +198,10 @@ export const PICTURE_SCENES: Readonly<
   },
   'notes-form': {
     window: 'local-only',
-    height: 560,
+    height: 520,
     steps: [
       { click: 'Writing category' },
-      { click: 'Create category…' },
+      { click: 'New category…' },
       { fill: 'Name', with: 'Ideas' },
       { choose: 'For notes' },
     ],
@@ -193,7 +209,7 @@ export const PICTURE_SCENES: Readonly<
   },
   file: {
     window: 'local-only',
-    height: 320,
+    height: 280,
     steps: [
       {
         control: {
@@ -208,7 +224,7 @@ export const PICTURE_SCENES: Readonly<
   },
   attention: {
     window: 'local-only',
-    height: 440,
+    height: 380,
     steps: [
       { type: 'Water the plants' },
       { control: { fail: true } },
@@ -219,7 +235,7 @@ export const PICTURE_SCENES: Readonly<
   },
   recovery: {
     window: 'recovery',
-    height: 270,
+    height: 300,
     steps: [],
     marks: { 1: 'Retry', 2: 'Export files', 3: 'Preview recovery copy' },
   },
@@ -232,110 +248,104 @@ export const PICTURE_SCENES: Readonly<
   dashboard: {
     window: 'dashboard',
     width: 820,
-    height: 620,
-    // In December, the year in review opens by itself, and its button is there only in that month.
+    height: 900,
+    // In December, the year in review opens by itself.
     steps: [{ press: 'Escape' }],
   },
   'dashboard-parts': {
     window: 'dashboard',
     width: 820,
-    height: 620,
+    height: 1400,
     steps: [{ press: 'Escape' }],
     marks: {
-      1: 'Account',
-      2: 'Toggle Sidebar',
-      3: 'Add category',
-      4: 'Manage categories',
+      1: 'Hana',
+      2: 'Add category',
+      3: 'Manage categories',
+      4: 'Search',
       5: 'November',
       6: '7 days',
     },
   },
   'settings-chrome': {
     window: 'settings',
-    height: 365,
-    steps: [
-      { click: 'Chrome extension' },
-      { show: 'Chrome extension', below: 90 },
-    ],
-    marks: { 1: 'Chrome extension', 2: 'Show Extension Folder' },
+    height: 560,
+    steps: [{ click: 'How to add it to Chrome' }],
+    marks: {
+      1: 'How to add it to Chrome',
+      2: 'Show extension folder',
+      6: 'Chrome extension',
+    },
   },
   'settings-application': {
     window: 'settings',
-    height: 380,
+    height: 340,
     steps: [],
-    marks: { 1: SECTION, 2: 'Hide App Icon', 3: 'Show in Menu Bar' },
+    marks: { 1: 'Application', 2: 'Hide app icon', 3: 'Show in menu bar' },
   },
   'settings-window': {
     window: 'settings',
-    height: 275,
-    steps: [{ choose: 'LiveEditor' }, { show: 'Keep on top', below: 80 }],
+    height: 560,
+    steps: [open('LiveEditor'), { show: 'Window opacity', below: 40 }],
   },
   'settings-clear': {
     window: 'settings',
-    height: 420,
-    steps: [
-      { choose: 'LiveEditor' },
-      { click: 'Clear finished lines' },
-      { show: 'Clear finished lines', below: 76 },
-    ],
-    marks: { 1: SECTION, 2: 'Clear finished lines', 3: 'Clear delay' },
+    height: 340,
+    steps: [open('Finished lines'), { click: 'Clear finished lines' }],
+    marks: { 1: 'Finished lines', 2: 'Clear finished lines', 3: 'Clear delay' },
   },
   'settings-daily-lines': {
     window: 'settings',
-    height: 420,
+    height: 360,
     steps: [
-      { choose: 'LiveEditor' },
+      open('Daily lines'),
       { fill: 'Daily lines', with: 'Stretch for ten minutes\nRead one page' },
-      { show: 'Daily lines', below: 72 },
+      { blur: true },
     ],
-    marks: { 1: SECTION, 2: 'Daily lines', 3: 'Add to', 4: 'Save' },
+    marks: { 1: 'Daily lines', 2: 'field:Daily lines', 3: 'Add to', 4: 'Save' },
   },
   'settings-agents': {
     window: 'settings',
     // The fixture opens this section by itself.
     state: 'agents-found',
-    height: 420,
+    height: 460,
     steps: [],
-    marks: { 1: SECTION, 2: 'Connect Codex' },
+    marks: { 1: 'AI agents', 2: 'Connect Codex' },
   },
   'settings-appearance': {
     window: 'settings',
-    height: 352,
-    steps: [{ choose: 'Appearance' }],
+    height: 460,
+    steps: [open('Appearance')],
   },
   'settings-shortcuts': {
     window: 'settings',
-    height: 350,
-    steps: [{ choose: 'Shortcuts & Sound' }],
-    marks: { 1: SECTION, 2: 'Toggle shortcut' },
+    height: 340,
+    steps: [open('Shortcuts & sound')],
+    marks: { 1: 'Shortcuts & sound', 2: 'Shortcut' },
   },
   'settings-sound': {
     window: 'settings',
-    height: 380,
-    steps: [
-      { choose: 'Shortcuts & Sound' },
-      { show: 'Shortcut opening sound', below: 80 },
-    ],
-    marks: { 1: SECTION, 2: 'Shortcut opening sound' },
+    height: 480,
+    steps: [open('Shortcuts & sound')],
+    marks: { 1: 'Shortcuts & sound', 2: 'Sound when LiveEditor opens' },
   },
   'settings-updates': {
     window: 'settings',
-    height: 180,
-    steps: [{ choose: 'Updates' }],
-    marks: { 1: 'Check for Updates' },
+    height: 340,
+    steps: [open('Updates')],
+    marks: { 1: 'Check for updates' },
   },
   'settings-account': {
     window: 'settings',
     state: 'connect-confirm',
-    height: 330,
+    height: 340,
     steps: [],
-    marks: { 1: SECTION, 3: 'Connect this Mac' },
+    marks: { 1: 'Account', 3: 'Connect this Mac' },
   },
   'settings-sign-out': {
     window: 'settings',
     state: 'signout-confirm',
-    height: 245,
+    height: 340,
     steps: [],
-    marks: { 1: SECTION, 2: 'Sign out' },
+    marks: { 1: 'Account', 2: 'Sign out' },
   },
 }

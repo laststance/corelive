@@ -89,6 +89,7 @@ export type PictureName =
   | 'first-line'
   | 'live-editor'
   | 'menu-bar-icon'
+  | 'move-to-applications'
   | 'notes'
   | 'notes-form'
   | 'recovery'

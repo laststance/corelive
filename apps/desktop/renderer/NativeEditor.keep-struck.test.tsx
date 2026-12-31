@@ -112,6 +112,8 @@ function mountEditor(
     year: async () => ({ days: [], total: 0, isArchiveUnreadable: false }),
     yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),
     signIn: async () => undefined,
+    openSettings: async () => undefined,
+    showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],
       history: [],
@@ -125,6 +127,9 @@ function mountEditor(
     previewRecovery: async () => ({
       workspace: snapshot.workspace,
       savedAt: 0,
+      notes: [],
+      otherTextCount: 0,
+      finishedLines: { count: 0, newest: null },
     }),
     recover: async () => false,
     subscribe: () => () => undefined,
@@ -140,9 +145,15 @@ function mountEditor(
   }
   const api: LiveEditorAPI = {
     workspace: host,
+    place: {
+      read: async () => ({ needsMove: false, isMoving: false, message: null }),
+      move: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
+      getShortcut: async () => 'Alt+Space',
       setOpacity: async () => undefined,
       getBounds: async () => null,
       setBounds: async () => undefined,
@@ -234,7 +245,7 @@ test('a category for notes says what Command+Enter does there', async () => {
   // Assert
   expect(
     await screen.findByPlaceholderText(
-      /^Write freely\. (⌘|Ctrl) Enter starts a new line\.$/,
+      /^Write freely\. (⌘ return|Ctrl Enter) starts a new line\.$/,
     ),
   ).toBeVisible()
 })

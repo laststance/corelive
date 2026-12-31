@@ -33,6 +33,8 @@ import { listenOnLoopback, serveBuiltFile } from './qa-fixture-server'
 import {
   EDITOR_FIXTURE_NAMES,
   EDITOR_FIXTURES,
+  IN_APPLICATIONS,
+  OUTSIDE_APPLICATIONS,
   type EditorFixtureSpec,
 } from './qa-fixture-states'
 import { addYearOfLines, YEAR_CATEGORY_NAMES } from './qa-year-fixture'
@@ -115,6 +117,7 @@ const INITIAL_SYNC: Record<EditorFixtureSpec['name'], SyncControl> = {
   'session-expired': 'sign-in-required',
   attached: 'idle',
   year: 'local-only',
+  'outside-applications': 'local-only',
   recovery: 'local-only',
 }
 const QA_ACCOUNT_ID = 'synthetic-offline-qa'
@@ -166,7 +169,9 @@ async function createEditorFixture(
     notes:
       name === 'local-only' || name === 'recovery' || name === 'year'
         ? {}
-        : name === 'signed-out' || name === 'session-expired'
+        : name === 'signed-out' ||
+            name === 'session-expired' ||
+            name === 'outside-applications'
           ? { 1: 'A small offline win\nAnother idea' }
           : {
               1: 'A small offline win\nAnother idea',
@@ -197,7 +202,11 @@ async function createEditorFixture(
       await worker.call('open', null)
       // The first idle minute of the app does this too: only the last two days stay in the workspace.
       if (name === 'year') await worker.call('archive', null)
-      if (name === 'signed-out' || name === 'session-expired')
+      if (
+        name === 'signed-out' ||
+        name === 'session-expired' ||
+        name === 'outside-applications'
+      )
         await seedCompletions(worker)
     }
   } catch (error) {
@@ -312,6 +321,11 @@ async function createEditorFixture(
       reply(args[1] === true)
       return true
     }
+    if (method === 'openSettings' || method === 'showFiles') {
+      // The fixture has no second window and no Finder; the event shows that the button asked for it.
+      events.push({ method })
+      return
+    }
     if (Number(args[0]) !== generation) throw new Error('account-changed')
     if (method === 'copyWriting') {
       clipboard = String(args[1])
@@ -344,6 +358,7 @@ async function createEditorFixture(
       return worker.call(method, {
         offset: Number(args[1]),
         limit: Number(args[2]),
+        ...(method === 'undoHistory' ? { search: String(args[3]) } : {}),
       })
     if (method === 'year')
       return worker.call('finishedYear', FinishedYearQuerySchema.parse(args[1]))
@@ -516,7 +531,7 @@ const listeners={changed:new Set(),flush:new Set(),shown:new Set(),category:new 
 const stream=new EventSource('/events'); for(const [event,set] of Object.entries(listeners))stream.addEventListener(event,e=>{const data=JSON.parse(e.data);for(const listener of set)listener(data)});
 const call=async(method,...args)=>{const response=await fetch('/rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({method,args})});const value=await response.json();if(!response.ok)throw new Error(value.error);return value.result};
 const listen=(event,listener)=>{listeners[event].add(listener);return()=>listeners[event].delete(listener)};
-window.liveEditorAPI={workspace:{version:1,snapshot:()=>call('snapshot'),draft:(...a)=>call('draft',...a),command:(...a)=>call('command',...a),retry:()=>call('retry'),details:(...a)=>call('details',...a),undoHistory:(...a)=>call('undoHistory',...a),recoveryCopies:(...a)=>call('recoveryCopies',...a),signIn:()=>call('signIn'),syncDetails:(...a)=>call('syncDetails',...a),copyWriting:(...a)=>call('copyWriting',...a),export:(...a)=>call('export',...a),previewRecovery:(...a)=>call('previewRecovery',...a),recover:(...a)=>call('recover',...a),replyFlush:(...a)=>call('replyFlush',...a),subscribe:l=>listen('changed',l),onFlush:l=>listen('flush',l),onShown:l=>listen('shown',id=>l(id??undefined)),year:(...a)=>call('year',...a),yearDay:(...a)=>call('yearDay',...a),onFileOpened:()=>()=>{},onOpenYear:l=>listen('openYear',l),onRevealed:l=>listen('revealed',l)},window:{close:()=>call('hide'),getOpacity:()=>call('getOpacity'),setOpacity:v=>call('setOpacity',v),getBounds:async()=>null,setBounds:async()=>{}},spaces:{getVisibleOnAllWorkspaces:()=>call('getSpaces'),setVisibleOnAllWorkspaces:v=>call('setSpaces',v)},note:{get:async()=>{throw new Error('Legacy note path must not run')},set:async()=>{throw new Error('Legacy note path must not run')}}};
+window.liveEditorAPI={workspace:{version:1,snapshot:()=>call('snapshot'),draft:(...a)=>call('draft',...a),command:(...a)=>call('command',...a),retry:()=>call('retry'),details:(...a)=>call('details',...a),undoHistory:(...a)=>call('undoHistory',...a),recoveryCopies:(...a)=>call('recoveryCopies',...a),signIn:()=>call('signIn'),openSettings:()=>call('openSettings'),showFiles:()=>call('showFiles'),syncDetails:(...a)=>call('syncDetails',...a),copyWriting:(...a)=>call('copyWriting',...a),export:(...a)=>call('export',...a),previewRecovery:(...a)=>call('previewRecovery',...a),recover:(...a)=>call('recover',...a),replyFlush:(...a)=>call('replyFlush',...a),subscribe:l=>listen('changed',l),onFlush:l=>listen('flush',l),onShown:l=>listen('shown',id=>l(id??undefined)),year:(...a)=>call('year',...a),yearDay:(...a)=>call('yearDay',...a),onFileOpened:()=>()=>{},onOpenYear:l=>listen('openYear',l),onRevealed:l=>listen('revealed',l)},place:{read:async()=>(${JSON.stringify(name === 'outside-applications' ? OUTSIDE_APPLICATIONS : IN_APPLICATIONS)}),move:async()=>{},onChanged:()=>()=>{}},window:{close:()=>call('hide'),getOpacity:()=>call('getOpacity'),getShortcut:async()=>'Alt+Space',setOpacity:v=>call('setOpacity',v),getBounds:async()=>null,setBounds:async()=>{}},spaces:{getVisibleOnAllWorkspaces:()=>call('getSpaces'),setVisibleOnAllWorkspaces:v=>call('setSpaces',v)},note:{get:async()=>{throw new Error('Legacy note path must not run')},set:async()=>{throw new Error('Legacy note path must not run')}}};
 window.liveEditorEnv={isElectron:true,isLiveEditor:true,platform:'darwin'};
 window.__offlineFixture={control:async(input)=>{const response=await fetch('/control',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});if(!response.ok)throw new Error('Control failed');return response.json()}};
 `

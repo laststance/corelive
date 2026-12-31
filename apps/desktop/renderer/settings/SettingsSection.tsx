@@ -18,8 +18,8 @@ function slugifySectionId(label: string): string {
 
 /**
  * Keeps a Settings pane mounted while the menu shows another section, preserving pending edits.
- * The menu displays the active name. Its matching heading labels the region and receives
- * focus when returning from Sync details.
+ * Its heading labels the region and receives focus when returning from Sync details. A
+ * narrow window shows the name in the menu only.
  *
  * @example
  * <SettingsSection label="Application">{controls}</SettingsSection>
@@ -42,17 +42,18 @@ export const SettingsSection = function SettingsSection({
     <section
       hidden={!selected}
       aria-labelledby={headingId}
-      className="settings-section space-y-6"
+      className="settings-section text-sm"
     >
       <h2
         id={headingId}
         ref={headingRef}
         tabIndex={-1}
-        className="sr-only focus:not-sr-only focus:mb-4 focus:font-semibold"
+        // In a narrow window the menu above shows this name already.
+        className="sr-only rounded text-lg font-semibold outline-none focus:not-sr-only focus-visible:ring-2 focus-visible:ring-ring min-[520px]:not-sr-only"
       >
         {label}
       </h2>
-      {children}
+      <div className="space-y-6 min-[520px]:pt-4">{children}</div>
     </section>
   )
 }

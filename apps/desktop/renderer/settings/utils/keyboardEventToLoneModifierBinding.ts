@@ -1,7 +1,7 @@
 import {
   CODE_TO_LONE_MODIFIER,
   NATIVE_LONE_MODIFIER_PREFIX,
-} from '../lib/keybinding'
+} from '../../keybinding'
 
 /** Exactly one modifier flag may be active for a lone-modifier press to qualify. */
 const SOLE_MODIFIER_COUNT = 1

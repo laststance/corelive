@@ -3,25 +3,25 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
-import { useMounted } from '@/hooks/use-mounted'
-
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import { isAlmost, LETTERS_FOR_A_GUESS, wordsOf } from '../_content/findHelp'
 
+import { HelpSearch } from './HelpSearch'
+
 /**
- * Offers the page of the help whose address looks most like the one that is not there.
+ * Helps a person on with an address of the help that is not there: the page whose address looks most
+ * like it, the search, and the way to all questions.
  *
- * The 404 page shows it. Without scripts, or when no address is close, it shows nothing.
+ * `WrongAddress` shows it below its message, after the scripts run, because only the browser knows
+ * the address.
  * @param pages - All pages of the help with their addresses.
- * @example <ClosestPage pages={[{ href: '/help/undo', title: 'How do I bring a finished line back?' }]} />
+ * @example <WrongHelpAddress pages={[{ href: '/help/undo', title: 'How do I bring a finished line back?' }]} />
  */
-export function ClosestPage({
+export function WrongHelpAddress({
   pages,
 }: {
   pages: readonly { href: string; title: string }[]
 }) {
-  // The server makes this page once for every wrong address, so only the browser knows which one it is.
-  const isScripted = useMounted()
   const wrong = wordsOf(
     (usePathname() ?? '')
       .replace(/^\/help(\/reference)?\b/, '')
@@ -46,13 +46,24 @@ export function ClosestPage({
     // One word of three is no reason to think of a page.
     .filter(({ share }) => share > 0.5)
     .sort((left, right) => right.share - left.share)
-  if (!isScripted || !closest) return null
   return (
-    <p className="mt-4 text-pretty">
-      Did you look for{' '}
-      <Link href={closest.href} className={TEXT_LINK_CLASS}>
-        {closest.title}
-      </Link>
-    </p>
+    <div className="space-y-3 pt-3 text-foreground">
+      {closest && (
+        <p>
+          Did you look for{' '}
+          <Link href={closest.href} className={TEXT_LINK_CLASS}>
+            {closest.title}
+          </Link>
+        </p>
+      )}
+      <HelpSearch />
+      <p>
+        Or go to{' '}
+        <Link href="/help" className={TEXT_LINK_CLASS}>
+          all questions of the help
+        </Link>
+        .
+      </p>
+    </div>
   )
 }

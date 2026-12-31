@@ -1,57 +1,77 @@
+'use client'
+
+import { useState } from 'react'
+
+import { MessageCard } from '@/components/MessageCard'
 import { Button } from '@/components/ui/button'
 
-/** Shows the browser OAuth failure state shared by start and callback routes.
- * @param props - Flow-specific title and the existing error message.
- * @returns The error message, optional recovery action, and window-close action.
- * @example <OAuthError title="Authentication Failed" errorMessage="Please retry." />
+import { SignInHelp } from './SignInHelp'
+
+/** A tab that is still here this long after `window.close()` was not closed. */
+const CLOSE_NEEDS_MS = 300
+
+/**
+ * Says why a browser page of the Mac app's sign-in cannot go on, and what to do.
+ * `/oauth/start` and `/oauth/callback` show it.
+ * @param title - What did not work.
+ * @param errorMessage - Why, and the next step.
+ * @param onRetry - Tries again on this page, when that can help.
+ * @param signInHref - Our own sign-in page, when it can take over.
+ * @example <OAuthError title="Sign-in did not work" errorMessage="Go back to CoreLive and start again." />
  */
 export function OAuthError({
   title,
   errorMessage,
   onRetry,
+  signInHref,
 }: {
   title: string
   errorMessage: string
   onRetry?: () => void
+  signInHref?: string
 }) {
+  const [isStillOpen, setIsStillOpen] = useState(false)
+
   return (
-    <>
-      <div className="mb-4 flex justify-center">
-        <div className="bg-destructive/10 flex h-12 w-12 items-center justify-center rounded-full">
-          <svg
-            className="h-8 w-8 text-destructive"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
+    <MessageCard
+      title={title}
+      product="CoreLive"
+      actions={
+        <>
+          {onRetry && (
+            <Button type="button" onClick={onRetry}>
+              Try again
+            </Button>
+          )}
+          {signInHref && (
+            <Button asChild>
+              <a href={signInHref}>Sign in here</a>
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              window.close()
+              setTimeout(() => setIsStillOpen(true), CLOSE_NEEDS_MS)
+            }}
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M6 18L18 6M6 6l12 12"
-            />
-          </svg>
-        </div>
-      </div>
-      <h1 className="mb-2 text-center text-xl font-semibold text-foreground">
-        {title}
-      </h1>
-      <p role="alert" className="mb-4 text-center text-muted-foreground">
-        {errorMessage}
-      </p>
-      {onRetry && (
-        <Button type="button" className="mb-3 w-full" onClick={onRetry}>
-          Try again
-        </Button>
-      )}
-      <div className="flex justify-center">
-        <button
-          onClick={() => window.close()}
-          className="rounded-lg bg-secondary px-4 py-2 text-secondary-foreground transition hover:bg-accent"
-        >
-          Close this window
-        </button>
-      </div>
-    </>
+            Close this tab
+          </Button>
+        </>
+      }
+      note={
+        <>
+          <p role="status" className={isStillOpen ? 'mb-2' : undefined}>
+            {isStillOpen
+              ? 'Your browser keeps this tab open. You can close it yourself.'
+              : null}
+          </p>
+          <SignInHelp topic="browser" />
+        </>
+      }
+    >
+      <p role="alert">{errorMessage}</p>
+    </MessageCard>
   )
 }

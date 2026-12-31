@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -80,7 +80,7 @@ vi.mock('@/lib/orpc/client-query', () => ({
 }))
 vi.mock('@/hooks/useCategoryMutations', () => ({
   useCategoryMutations: () => ({
-    createMutation: { mutate: create, isPending: false },
+    createMutation: { mutateAsync: create, isPending: false },
   }),
 }))
 vi.mock('@/hooks/useCategorySync', () => ({ useCategorySync: (): void => {} }))
@@ -175,4 +175,37 @@ test('a parent moved underneath another category cannot receive a third-level ch
   // Assert
   expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
   expect(create).not.toHaveBeenCalled()
+})
+
+// Value: protects=a name being typed survives the late answer to an older one; fails_when=the first category arrives and closes the form of the second; no_claim=the list, which refreshes by itself.
+test('a category that is created late leaves the form for the next one open', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const answer = Promise.withResolvers<CategoryWithCount>()
+  create.mockReturnValueOnce(answer.promise)
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+  const add = screen.getByRole('button', { name: 'Add category' })
+  await user.click(add)
+  await user.type(
+    screen.getByRole('textbox', { name: 'Category name' }),
+    'Design{Enter}',
+  )
+  await user.keyboard('{Escape}')
+  await user.click(add)
+  await user.type(
+    screen.getByRole('textbox', { name: 'Category name' }),
+    'Music',
+  )
+
+  // Act
+  await act(async () => answer.resolve({ ...CATEGORIES[0]!, id: 9 }))
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveValue(
+    'Music',
+  )
 })

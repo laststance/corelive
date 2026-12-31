@@ -103,7 +103,7 @@ async function makePicture(
       if (window === 'settings')
         return `${await startFixture(['scripts/qa-settings.ts'], started)}/?state=${state}`
       if (window === 'dashboard')
-        return `${await startFixture(['../web/scripts/qa-dashboard.ts'], started)}/?view=home&activity=year`
+        return `${await startFixture(['../web/scripts/qa-dashboard.ts'], started)}/?view=home&activity=full`
       return startFixture(
         ['scripts/qa-offline-editor.ts', '--fixture', window],
         started,

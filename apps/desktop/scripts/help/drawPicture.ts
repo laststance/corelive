@@ -22,6 +22,8 @@ export type WindowStep =
   | { choose: string }
   /** Scrolls until this text is at the top, with some space above it. */
   | { show: string; below: number }
+  /** Waits until something goes away by itself. */
+  | { wait: number }
   /** Takes the focus away, so that no ring is on the picture. */
   | { blur: true }
   /** Changes the fixture, for example so that saving fails. */
@@ -33,7 +35,10 @@ export interface Scene {
   width: number
   height: number
   steps: readonly WindowStep[]
-  /** The number of each step of the article, with the name of what it is about. */
+  /**
+   * The number of each step of the article, with the name of what it is about. `field:` tells a
+   * field from a button with the same name.
+   */
   marks: Readonly<Record<number, string>>
 }
 
@@ -75,8 +80,19 @@ async function perform(
 ): Promise<void> {
   if ('type' in step) await page.keyboard.type(step.type)
   else if ('press' in step) await page.keyboard.press(step.press)
-  else if ('click' in step) await named(page, step.click).first().click()
-  else if ('clickLast' in step) await named(page, step.clickLast).last().click()
+  else if ('wait' in step) await page.waitForTimeout(step.wait)
+  else if ('click' in step) {
+    const control = named(page, step.click)
+    // A part that opens, such as the steps for Chrome, has no role in the browser.
+    await (
+      (await control.count()) > 0
+        ? control
+        : page.getByText(step.click, { exact: true })
+    )
+      .first()
+      .click()
+  } else if ('clickLast' in step)
+    await named(page, step.clickLast).last().click()
   else if ('fill' in step)
     await page.getByRole('textbox', { name: step.fill }).fill(step.with)
   else if ('choose' in step) {
@@ -127,8 +143,11 @@ async function perform(
 async function findBadges(page: Page, marks: Scene['marks']): Promise<Badge[]> {
   const badges: Badge[] = []
   for (const [number, name] of Object.entries(marks)) {
+    // A section on the left can have the same name as the field in it.
+    const field = /^field:(.+)$/.exec(name)?.[1]
     // "Undo" is also in the name of another button, so the whole name comes first.
     const target =
+      (field ? page.getByRole('textbox', { name: field }) : null) ??
       (await firstSeen(named(page, name, true))) ??
       (await firstSeen(named(page, name))) ??
       page.getByText(name, { exact: true }).first()

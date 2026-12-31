@@ -12,72 +12,27 @@ export const DASHBOARD: ReferencePage = {
   unit: ['setting or button', 'settings and buttons'],
   groups: [
     {
-      title: 'Settings',
-      text: 'These belong to your account, so they are the same in every browser.',
-      entries: [
-        {
-          name: 'Mode',
-          text: 'Light, dark, or the same as your computer. System belongs to the Default palette only.',
-          choices: ['Light', 'Dark', 'System'],
-          starts: 'System',
-        },
-        {
-          name: 'Palette',
-          text: 'The colors of the pages and of the heatmap.',
-          choices: Object.values(THEME_FAMILY_LABEL),
-          starts: 'Default',
-        },
-      ],
-    },
-    {
-      title: 'The menu of your account',
-      text: 'It opens from your name at the top left.',
+      title: 'The list on the left',
       entries: [
         {
           name: 'Your name',
           mark: 1,
           covers: ['Account'],
-          text: 'Opens the menu.',
+          text: 'Opens the menu of your account.',
           fromData: ['AppSidebar.tsx: user?.firstName'],
         },
         {
-          name: 'Change theme',
-          text: 'The same choices as in Settings, without leaving the page.',
-        },
-        {
-          name: 'Log out',
-          text: 'Ends the sign-in in this browser. Nothing is deleted.',
-        },
-        {
-          name: 'Get CoreLive for Mac',
-          text: 'Opens the download of CoreLive for Mac.',
-        },
-      ],
-    },
-    {
-      title: 'The list on the left',
-      entries: [
-        {
-          name: 'The button beside the title',
-          mark: 2,
-          covers: ['Toggle Sidebar'],
-          text: 'Hides the list, or shows it again. [[⌘B]] does the same.',
-          words: 'sidebar',
-        },
-        {
-          name: 'Skip to content',
-          text: 'Appears when you press [[tab]] once. It jumps past the list.',
-        },
-        {
           name: 'Dashboard',
-          text: 'Opens the page with your year, your last days and the journal.',
+          text: 'Opens the page with today, your year, your last days and the journal.',
         },
-        { name: 'Journal', text: 'Jumps to the list of all finished lines.' },
+        {
+          name: 'Journal',
+          text: 'Jumps to the list of all finished lines.',
+        },
         {
           name: 'Skill Tree',
           text: 'Opens the page with your skills. It holds only tasks from the old web to-do list.',
         },
-        { name: 'Settings', text: 'Opens the settings of CoreLive Dashboard.' },
         {
           name: 'A category in the list',
           covers: [],
@@ -86,95 +41,100 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: '+',
-          mark: 3,
+          mark: 2,
           covers: ['Add category'],
           text: 'Opens a small form for a new category.',
         },
         {
           name: 'Manage categories',
-          mark: 4,
+          mark: 3,
           text: 'Opens the window with all categories.',
         },
-      ],
-    },
-    {
-      title: 'Categories',
-      entries: [
         {
-          name: 'Name',
-          covers: ['Name', 'Category name', 'Rename category'],
-          text: 'The name of the category, up to 30 characters.',
+          name: 'The button beside your name',
+          covers: ['Toggle Sidebar'],
+          text: 'Hides the list, or shows it again. [[⌘B]] does the same.',
         },
         {
-          name: 'Parent category',
-          text: 'Puts the category inside another one. There are two levels.',
-          choices: ['None — main category'],
-          isOnlyPrompt: true,
-          fromData: ['CategoryManageDialog.tsx: category.name'],
-        },
-        {
-          name: 'Category color',
-          covers: [
-            'Category color',
-            ...CATEGORY_COLORS.map((color) => `Select ${color} color`),
-          ],
-          text: 'The color of the dot before the name.',
-          choices: CATEGORY_COLORS,
-        },
-        {
-          name: 'Create',
-          covers: ['Create', 'Add'],
-          text: 'Makes the category.',
-        },
-        {
-          name: '+ beside a category',
-          covers: ['Add subcategory to'],
-          text: 'Makes a category inside this one.',
-        },
-        {
-          name: 'The pencil',
-          covers: ['Rename'],
-          text: 'Changes the name, the color and the place of a category. General only gets another color.',
-          also: ['Recolor'],
-        },
-        {
-          name: 'Save changes',
-          covers: ['Save changes', 'Save'],
-          text: 'Saves the name and the color.',
-        },
-        {
-          name: 'The bin',
-          covers: ['Delete'],
-          text: 'Deletes a category. First you choose where its finished lines go.',
-        },
-        {
-          name: 'Move entries to',
-          text: 'The category that gets the finished lines.',
-          fromData: [
-            'CategoryManageDialog.tsx: getCategoryPath(candidate, categories)',
-          ],
+          name: 'Skip to content',
+          text: 'Appears when you press [[tab]] once. It jumps past the list.',
         },
       ],
     },
     {
-      title: 'Your year and your last days',
+      title: 'The menu of your account',
+      text: 'It opens from your name at the top left.',
       entries: [
         {
-          name: 'Year in review',
-          text: 'Shows how many lines you finished this year, on how many days, and your largest categories. The button is there in December.',
+          name: 'Settings',
+          text: 'Opens the settings of CoreLive Dashboard. It is also at the end of the list on the left.',
+        },
+        {
+          name: 'Theme',
+          text: 'The same choices as in Settings, without leaving the page.',
+        },
+        {
+          name: 'Help',
+          text: 'Answers the most common questions about the page, and lists the keys. The button **Help** at the top of each page and the key [[?]] do the same.',
+        },
+        {
+          name: 'Log out',
+          text: 'Ends the sign-in in this browser. Nothing is deleted.',
+        },
+        {
+          name: 'Get CoreLive for Mac',
+          covers: ['Get CoreLive for Mac', 'CoreLive for Mac'],
+          text: 'Opens the download of CoreLive for Mac.',
+        },
+      ],
+    },
+    {
+      title: 'Today and your year',
+      entries: [
+        {
+          name: 'Search',
+          mark: 4,
+          text: 'Goes to the journal, with the search field ready. [[/]] does the same.',
+        },
+        {
+          name: 'Show all',
+          text: 'Opens today with all of its lines. It appears when today has many.',
         },
         {
           name: 'A day of the heatmap',
           mark: 5,
           covers: [],
           text: 'Opens the day with its finished lines. Point at it to see how many there are.',
-          fromData: ['ContributionGraph.tsx: formatCalendarDay(dateKey)'],
+          fromData: [
+            'HeatmapGrid.tsx: `${formatCalendarDay(day)}, ${count ? describeDayCount(count) : getDayState(0, day === today).name}`',
+          ],
         },
+        {
+          name: 'Earlier year',
+          text: 'Shows the 365 days before these.',
+        },
+        {
+          name: 'Later year',
+          text: 'Goes back to the newer days.',
+        },
+        {
+          name: 'Year in review',
+          text: 'Shows how many lines you finished this year, on how many days, and your largest categories. The button is there in December and in January.',
+        },
+        {
+          name: 'Open that day',
+          text: 'Opens the last day with a finished line, or the fullest day in **Year in review**.',
+        },
+      ],
+    },
+    {
+      title: 'Your last days',
+      entries: [
         {
           name: '7 days, 30 days',
           mark: 6,
-          covers: ['Activity period'],
-          text: 'How many days the chart below your year shows.',
+          covers: ['Days to show'],
+          text: 'How many days the chart shows.',
           choices: ['7 days', '30 days'],
           starts: '7 days',
         },
@@ -194,7 +154,7 @@ export const DASHBOARD: ReferencePage = {
           text: 'Chooses a day of the chart without the mouse.',
           fromData: ['ActivityDaySelector.tsx: formatCalendarDay(date)'],
         },
-        { name: 'View day', text: 'Opens the chosen day.' },
+        { name: 'Open day', text: 'Opens the chosen day.' },
         {
           name: 'A category with its number',
           covers: [],
@@ -202,10 +162,15 @@ export const DASHBOARD: ReferencePage = {
           fromData: ['CategoryTotalChip.tsx: category.name'],
         },
         {
-          name: 'The picture button',
-          covers: ['Save as image'],
-          text: 'Saves the open day as a picture.',
+          name: '✕ on the Sunday recap',
+          covers: ['Dismiss the Sunday recap until next week'],
+          text: 'Closes the short summary that appears on Sundays.',
         },
+      ],
+    },
+    {
+      title: 'An open day',
+      entries: [
         {
           name: 'The arrow to the left',
           covers: ['Previous day'],
@@ -217,33 +182,37 @@ export const DASHBOARD: ReferencePage = {
           text: 'Opens the day after. [[J]] does the same.',
         },
         {
-          name: '✕ on the Sunday recap',
-          covers: ['Dismiss the Sunday recap until next week'],
-          text: 'Closes the short summary that appears on Sundays.',
+          name: 'Save as image',
+          text: 'Saves the day as a picture on your computer.',
+          words: 'share picture png',
+        },
+        {
+          name: 'Show the lines in the image',
+          text: 'Puts the words of your lines on the picture. Without it, the picture has only the numbers.',
+          starts: 'Off',
         },
       ],
     },
     {
-      title: 'Completion journal',
+      title: 'The journal',
       entries: [
         {
           name: 'The search field',
-          covers: ['Search completed tasks'],
-          text: 'Finds finished lines by a word in them.',
+          covers: ['Search finished lines'],
+          text: 'Finds finished lines by a word in them. Press **Search** to start.',
         },
-        { name: 'Search', text: 'Starts the search.' },
         {
           name: 'All, This week, This month',
-          covers: ['Filter wins by completion period'],
+          covers: ['Filter finished lines by period'],
           text: 'Shows only the finished lines of a period.',
           choices: ['All', 'This week', 'This month'],
           starts: 'All',
         },
         {
           name: 'More',
-          covers: ['Choose another completion period, current'],
-          text: 'More periods. The button then shows the chosen one.',
+          covers: ['Choose another period, current'],
           also: ['This year', 'Last 30 days', 'Custom range'],
+          text: 'More periods. The button then shows the chosen one.',
         },
         {
           name: 'The arrow in the calendar',
@@ -255,16 +224,15 @@ export const DASHBOARD: ReferencePage = {
           covers: [],
           text: 'Click the first day, and then the last one. The arrows at its top go to another month.',
           fromData: ['CompletedDateRangePicker.tsx: Calendar'],
-          words: 'previous next month custom range',
         },
         { name: 'Apply range', text: 'Uses the two days you chose.' },
         {
           name: 'All categories',
-          covers: ['Filter wins by category'],
+          covers: ['Filter finished lines by category'],
           text: 'Shows only the finished lines of a category.',
           choices: ['All categories'],
-          isOnlyPrompt: true,
           starts: 'All categories',
+          isOnlyPrompt: true,
           fromData: [
             'CompletedTodosFilters.tsx: hierarchy.paths.get(category.id)',
           ],
@@ -276,9 +244,109 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Clear',
-          text: 'Shows all finished lines again.',
           also: ['Clear filters'],
+          text: 'Shows all finished lines again.',
         },
+        {
+          name: 'Search everywhere',
+          text: 'Appears when a period or a category has no line with your word. It searches in all lines.',
+        },
+        {
+          name: 'Show all in',
+          text: 'Appears when you came from a day or a period of one category. It shows all lines of that category.',
+        },
+        {
+          name: 'Open this day',
+          text: 'Is beside each day of the journal. It opens that day.',
+        },
+      ],
+    },
+    {
+      title: 'Categories',
+      entries: [
+        { name: 'New category', text: 'Opens an empty form.' },
+        {
+          name: 'Name',
+          covers: ['Name', 'Category name'],
+          text: 'The name of the category, up to 30 characters.',
+        },
+        {
+          name: 'Color',
+          covers: CATEGORY_COLORS.map((color) => `Select ${color} color`),
+          text: 'The color of the dot before the name.',
+        },
+        {
+          name: 'The place of the category',
+          covers: [],
+          text: 'Puts the category inside another one. There are two levels.',
+          choices: ['None — main category'],
+          isOnlyPrompt: true,
+          fromData: ['CategoryCreationForm.tsx: category.name'],
+        },
+        {
+          name: 'Create',
+          covers: ['Create', 'Add'],
+          text: 'Makes the category.',
+        },
+        {
+          name: '+ beside a category',
+          covers: ['Add subcategory to'],
+          text: 'Makes a category inside this one.',
+        },
+        {
+          name: 'Edit',
+          text: 'Changes the name, the color and the place of a category. General only gets another color.',
+        },
+        { name: 'Save', text: 'Saves the name, the color and the place.' },
+        {
+          name: 'Delete',
+          text: 'Deletes a category. First you choose where its finished lines go.',
+        },
+        {
+          name: 'Move finished lines to',
+          text: 'The category that gets the finished lines.',
+          fromData: [
+            'CategoryManageDialog.tsx: getCategoryPath(candidate, categories)',
+          ],
+        },
+      ],
+    },
+    {
+      title: 'Settings',
+      text: 'The theme belongs to your account, so it is the same in every browser.',
+      entries: [
+        {
+          name: 'Mode',
+          text: 'Light, dark, or the same as your computer. System belongs to the Default palette only.',
+          choices: ['Light', 'Dark', 'System'],
+          starts: 'System',
+        },
+        {
+          name: 'Palette',
+          text: 'The colors of the pages and of the heatmap.',
+          choices: Object.values(THEME_FAMILY_LABEL),
+          starts: 'Default',
+        },
+        {
+          name: 'Undo',
+          text: 'Brings back the theme from before your last choice.',
+        },
+        {
+          name: 'Manage account',
+          text: 'Opens your email address, your password, and the devices where you are signed in.',
+          words: 'password email delete account security',
+        },
+        {
+          name: 'Download as text',
+          text: 'Saves one text file with every finished line, its day, time and category.',
+          words: 'export download backup',
+        },
+        {
+          name: 'Single-letter keys',
+          text: 'Turns the keys [[/]], [[?]], [[J]] and [[K]] on or off in this browser. Turn them off when you dictate to your computer.',
+          starts: 'On',
+        },
+        { name: 'Show all keys', text: 'Opens **Help** at the list of keys.' },
       ],
     },
     {
@@ -292,6 +360,7 @@ export const DASHBOARD: ReferencePage = {
           fromData: ['SkillNodeCircle.tsx: n.name'],
         },
         { name: 'Add skill', text: 'Makes a new skill.' },
+        { name: 'Rename', text: 'Changes the name of a skill.' },
         { name: 'Remove', text: 'Removes a skill that has no tasks.' },
         {
           name: 'Unassign',
@@ -333,20 +402,17 @@ export const DASHBOARD: ReferencePage = {
     {
       title: 'On every page',
       entries: [
-        {
-          name: 'Cancel',
-          covers: ['Cancel', 'Cancel editing'],
-          text: 'Closes a form without a change.',
-        },
-        { name: 'Close', text: 'Closes a window.' },
+        { name: 'Cancel', text: 'Closes a form without a change.' },
         {
           name: 'Retry',
           covers: [
-            'Retry',
             'Retry activity',
+            'Retry all',
+            'Retry categories',
             'Retry day details',
             'Retry journal',
             'Retry loading more',
+            'Retry today',
           ],
           text: 'Loads again what could not be loaded.',
         },
@@ -355,8 +421,14 @@ export const DASHBOARD: ReferencePage = {
           text: 'Appears when a page could not be shown. It draws the page again.',
         },
         {
-          name: 'Start page',
+          name: 'Go to Dashboard',
+          covers: ['Go to Dashboard', 'Go to Skill Tree', 'Start page'],
           text: 'Leaves a page that could not be shown.',
+        },
+        {
+          name: 'Write to us on GitHub',
+          covers: ['Write to us on GitHub', 'Report it on GitHub'],
+          text: 'Opens a new report in the public list of problems.',
         },
       ],
     },

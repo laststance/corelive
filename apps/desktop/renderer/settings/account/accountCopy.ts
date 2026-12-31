@@ -28,14 +28,14 @@ export function formatRelativeTime(at: number, now: number): string {
 }
 
 /**
- * Counts keeps with a correct singular ("1 keep", "3 keeps").
+ * Counts finished lines with a correct singular ("1 finished line", "3 finished lines").
  *
- * @param count - Number of keeps.
+ * @param count - Number of finished lines.
  * @returns The counted phrase.
- * @example keepsPhrase(1) // "1 keep"
+ * @example keepsPhrase(1) // "1 finished line"
  */
 export function keepsPhrase(count: number): string {
-  return count === 1 ? '1 keep' : `${count} keeps`
+  return count === 1 ? '1 finished line' : `${count} finished lines`
 }
 
 /**

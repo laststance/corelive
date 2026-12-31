@@ -127,7 +127,7 @@ describe('SharedCategoryPicker', () => {
 
     // Assert
     expect(
-      await screen.findByRole('form', { name: 'Create category' }),
+      await screen.findByRole('form', { name: 'New category' }),
     ).toBeVisible()
     expect(screen.getByLabelText('Name')).toHaveValue('unmatched')
     expect(select).not.toHaveBeenCalled()
@@ -148,7 +148,7 @@ describe('SharedCategoryPicker', () => {
       />,
     )
     openPicker('Writing category: General')
-    fireEvent.click(await screen.findByText('Create category…'))
+    fireEvent.click(await screen.findByText('New category…'))
     fireEvent.change(await screen.findByLabelText('Name'), {
       target: { value: 'Work' },
     })
@@ -161,7 +161,7 @@ describe('SharedCategoryPicker', () => {
       'There\'s already a category called "Work" here.',
     )
     expect(screen.getByLabelText('Name')).toHaveValue('Work')
-    expect(screen.getByRole('form', { name: 'Create category' })).toBeVisible()
+    expect(screen.getByRole('form', { name: 'New category' })).toBeVisible()
   })
 
   test('hides rename, move and delete for the default category and explains why', async () => {

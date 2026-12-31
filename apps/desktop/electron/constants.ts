@@ -14,9 +14,3 @@ export const LOGIN_WINDOW_BACKGROUND_LIGHT = '#ffffff'
 
 /** The website. Help ▸ Learn More and the agent tool `open_project_page` open it. */
 export const WEBSITE_URL = 'https://www.corelive.app/'
-
-/**
- * The help on the website. Help ▸ Documentation and the agent tool `open_documentation` open it.
- * Installed apps keep this address, so a redirect has to stay if the help ever moves.
- */
-export const HELP_URL = 'https://www.corelive.app/help'

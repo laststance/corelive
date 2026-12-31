@@ -29,6 +29,8 @@
     "./ui/ThemeSelector": "./src/ui/ThemeSelector.tsx",
     "./cn": "./src/cn.ts",
     "./categoryHierarchy": "./src/categoryHierarchy.ts",
+    "./categoryColors": "./src/categoryColors.ts",
+    "./pickUnusedCategoryColor": "./src/pickUnusedCategoryColor.ts",
     "./heatmap-intensity": "./src/heatmap-intensity.ts",
     "./themes": "./src/themes/registry.ts",
     "./themes/preview": "./src/themes/preview.ts",

@@ -181,6 +181,28 @@ describe('AutoUpdater download progress', () => {
     electronMocks.mockAutoUpdater.checkForUpdatesAndNotify.mockClear()
   })
 
+  // Value: protects="Check for Updates..." in the menu of a CoreLive outside Applications; fails_when=it reports a failed check instead of offering the move; no_claim=the dialog of the move, which applicationsFolder covers.
+  test('the native app menu offers the move to Applications instead of a check that cannot help', async () => {
+    // Arrange
+    const offerMove = vi.fn(() => true)
+    const menu = new MenuManager(
+      () => null,
+      () => null,
+      () => undefined,
+      offerMove,
+    ).createAppMenu()
+    const item = Array.isArray(menu.submenu)
+      ? menu.submenu.find((entry) => entry.label === 'Check for Updates...')
+      : undefined
+
+    // Act
+    await (item?.click as () => Promise<void>)()
+
+    // Assert
+    expect(offerMove).toHaveBeenCalledTimes(1)
+    expect(electronMocks.mockShowMessageBox).not.toHaveBeenCalled()
+  })
+
   test('keeps active download progress when the native app menu checks again', async () => {
     // Arrange
     const updater = new AutoUpdater()

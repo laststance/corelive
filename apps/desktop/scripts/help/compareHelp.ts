@@ -100,7 +100,9 @@ export function compareWindow(
       .filter((name) => !isBusyName(name, names))
       .filter(
         (name) =>
-          !written.has(name) && !(kind === 'choice' && choices.has(name)),
+          !written.has(name) &&
+          // `Daily lines (not saved)` is the choice Daily lines with its state.
+          !(kind === 'choice' && choices.has(name.replace(/ \([^)]+\)$/, ''))),
       )
       .map((name) => ({
         text: `${page.slug}: the help does not have ${kind === 'choice' ? 'the choice ' : ''}“${name}”.`,
@@ -300,7 +302,8 @@ export function checkArticles(
 /** How the help calls a control that has no name on the screen, by its name for screen readers. */
 const SPOKEN_NAMES: Readonly<Record<string, string>> = {
   'Current settings section': 'at the top',
-  'Writing category': 'above your writing',
+  'Writing category': 'at the top left',
+  Hana: 'Your name',
   November: 'A day of the heatmap',
   'Connect Codex': 'Press **Connect** beside',
 }
@@ -328,7 +331,7 @@ export function checkPictures(
           steps ?? ways.find(({ steps: inside }) => inside)?.steps ?? []
         const step = shown[Number(number) - 1]
         const text = typeof step === 'string' ? step : step?.text
-        const spoken = SPOKEN_NAMES[name] ?? name
+        const spoken = SPOKEN_NAMES[name] ?? name.replace(/^field:/, '')
         return text?.includes(spoken)
           ? []
           : [

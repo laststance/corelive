@@ -5,9 +5,10 @@ import {
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { uniqueTaskLines } from '@corelive/live-editor/checkbox-lines'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { categoryRefusalCopy } from '../editor/categoryCopy'
+import { SelectField } from '../SelectField'
 
 import { useSettings } from './SettingsProvider'
 
@@ -17,11 +18,19 @@ import { useSettings } from './SettingsProvider'
  * Rendered in the LiveEditor section of {@link ElectronSettingsPage}. Saving sends one worker
  * command, which also brings today's note up to date. An empty list turns the feature off.
  *
- * @example <DailyLinesSetting />
+ * It is the one setting with a Save button: saving writes into the note, and a half typed line must not get there.
+ *
+ * @param onChanged - Gets whether changes wait for Save, for the mark in the list of sections.
+ * @example <DailyLinesSetting onChanged={setIsChanged} />
  */
-export function DailyLinesSetting() {
+export function DailyLinesSetting({
+  onChanged,
+}: {
+  onChanged?: (isChanged: boolean) => void
+}) {
   const { snapshot, sendCategoryCommand } = useSettings()
   const formId = useId()
+  const field = useRef<HTMLTextAreaElement>(null)
   /** What the writer changed; null fields still follow the saved list. */
   const [edited, setEdited] = useState<{
     text: string | null
@@ -51,6 +60,16 @@ export function DailyLinesSetting() {
   const text = edited.text ?? savedText
   const categoryId = ifLive(edited.categoryId) ?? savedCategoryId
   const isChanged = text !== savedText || categoryId !== savedCategoryId
+
+  /** Takes over what the writer changed, and says whether it still differs from what is saved.
+   * @example edit({ text: 'Take the vitamins' })
+   */
+  const edit = (change: Partial<typeof edited>): void => {
+    const next = { text, categoryId, ...change }
+    setMessage(null)
+    setEdited((current) => ({ ...current, ...change }))
+    onChanged?.(next.text !== savedText || next.categoryId !== savedCategoryId)
+  }
 
   const save = async (): Promise<void> => {
     const lines = uniqueTaskLines(
@@ -90,6 +109,9 @@ export function DailyLinesSetting() {
       // Without the saved list to follow, the form keeps what was typed.
       if (!outcome.isUnread) setEdited({ text: null, categoryId: null })
       setMessage({ kind: 'saved', text: 'Saved.' })
+      // Save is off now, so the focus goes back to the lines when they are writable again.
+      requestAnimationFrame(() => field.current?.focus())
+      onChanged?.(false)
     } finally {
       setIsSaving(false)
     }
@@ -98,76 +120,67 @@ export function DailyLinesSetting() {
   return (
     <form
       className="space-y-3"
-      aria-labelledby={`${formId}-title`}
+      aria-label="Daily lines"
       onSubmit={(event) => {
         event.preventDefault()
         void save()
       }}
     >
-      <div className="space-y-1">
-        <h3 id={`${formId}-title`} className="settings-label">
-          Daily lines
-        </h3>
-        <p
-          id={`${formId}-hint`}
-          className="type-small leading-5 text-muted-foreground"
-        >
-          One per row. CoreLive adds them to the note once a day. Lines that are
-          still open are not added twice.
-        </p>
-      </div>
+      <p
+        id={`${formId}-hint`}
+        className="type-small leading-5 text-muted-foreground"
+      >
+        CoreLive adds these lines to a note once a day, from the moment you save
+        them. Write one line per row. A line that is still open is not added
+        twice. An empty list turns this off.
+      </p>
       <textarea
-        aria-labelledby={`${formId}-title`}
+        ref={field}
+        aria-label="Daily lines"
         aria-describedby={`${formId}-hint`}
         rows={4}
         value={text}
         // Saving resets the form to the saved list, so nothing may be typed meanwhile.
         disabled={isSaving}
+        placeholder={'Take the vitamins\nPlan the day'}
         spellCheck={false}
-        onChange={(event) => {
-          setMessage(null)
-          setEdited((current) => ({ ...current, text: event.target.value }))
-        }}
-        className="border-control-border block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm"
+        onChange={(event) => edit({ text: event.target.value })}
+        className="border-control-border block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground"
       />
       {/* The list has a row of its own: a category shows with its parent, which needs the width. */}
       <div className="space-y-1">
         <label htmlFor={`${formId}-category`} className="block text-sm">
           Add to
         </label>
-        <select
+        <SelectField
           id={`${formId}-category`}
           value={categoryId}
           disabled={isSaving}
-          onChange={(event) => {
-            setMessage(null)
-            setEdited((current) => ({
-              ...current,
-              categoryId: event.target.value,
-            }))
-          }}
-          className="border-control-border h-11 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
+          onChange={(event) => edit({ categoryId: event.target.value })}
         >
           {ordered.map((category) => (
             <option key={category.id} value={category.id}>
               {paths.get(category.id)}
             </option>
           ))}
-        </select>
+        </SelectField>
       </div>
-      <Button type="submit" size="sm" disabled={!isChanged || isSaving}>
-        Save
-      </Button>
-      <p
-        role={message?.kind === 'refused' ? 'alert' : 'status'}
-        className={
-          message?.kind === 'refused'
-            ? 'type-small text-destructive'
-            : 'type-small text-muted-foreground'
-        }
-      >
-        {message?.text}
-      </p>
+      <div className="flex items-center gap-3">
+        <Button type="submit" size="sm" disabled={!isChanged || isSaving}>
+          Save
+        </Button>
+        <p
+          role={message?.kind === 'refused' ? 'alert' : 'status'}
+          className={
+            message?.kind === 'refused'
+              ? 'type-small text-destructive'
+              : 'type-small text-muted-foreground'
+          }
+        >
+          {/* The other settings are saved at once, so this one has to say that it waits. */}
+          {message?.text ?? (isChanged ? 'Not saved yet.' : undefined)}
+        </p>
+      </div>
     </form>
   )
 }

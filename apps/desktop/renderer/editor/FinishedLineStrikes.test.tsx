@@ -74,13 +74,7 @@ function renderSurface({
 }) {
   return render(
     <SharedEditorSurface
-      windowSettings={{
-        opacity: 1,
-        spacesTrackingEnabled: false,
-        isUpdatingSpacesTracking: false,
-        handleSpacesTrackingChange: vi.fn(),
-        handleOpacityValueChange: vi.fn(),
-      }}
+      windowOptions={null}
       textareaProps={{ value: text, onChange: vi.fn() }}
       categoryCount={1}
       categoryPicker={null}
@@ -88,7 +82,6 @@ function renderSurface({
       details={details}
       isCategoryListPending={false}
       isCategoryListError={false}
-      isMounted
       isLiveEditorConfigReady
       activeCategoryId="00000000-0000-4000-8000-0000000000a1"
       isNoteFieldDisabled={false}
@@ -193,8 +186,8 @@ describe('finished-line strikes on the desktop writing field', () => {
     const content = container.querySelector(
       '[data-finished-line-strikes] > div',
     )
-    expect(content).toHaveClass('p-3')
-    expect(field).toHaveClass('p-3')
+    expect(content).toHaveClass('px-5', 'py-4')
+    expect(field).toHaveClass('px-5', 'py-4')
     expect((content as HTMLElement | null)?.style.fontSize).toBe('18px')
     expect(field.style.fontSize).toBe('18px')
   })

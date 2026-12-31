@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -31,10 +32,6 @@ const DAYS = new Map<string, HeatmapDay>([
 
 /** The loaded, up-to-date activity query as the Dashboard passes it. */
 const ACTIVITY = {
-  heatmapValues: [
-    { date: '2026/12/30', count: 2 },
-    { date: '2026/12/23', count: 1 },
-  ],
   dataByDate: DAYS,
   total: 3,
   hasData: true,
@@ -48,17 +45,10 @@ const ACTIVITY = {
 } as unknown as ReturnType<typeof useHeatmapData>
 
 beforeEach(() => {
-  // The heatmap library draws one column per 14px of measured width.
-  // The test DOM has no layout, so SVG elements report no width of their own.
-  Object.defineProperty(SVGElement.prototype, 'clientWidth', {
-    configurable: true,
-    get: () => 1100,
-  })
   vi.spyOn(Element.prototype, 'scrollIntoView').mockReturnValue()
 })
 afterEach(() => {
   cleanup()
-  Reflect.deleteProperty(SVGElement.prototype, 'clientWidth')
   window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
 })
@@ -69,7 +59,7 @@ test('one Tab stop reaches the newest day and arrow keys walk back a week', asyn
   const grid = screen.getByLabelText(/Activity by day/)
   expect(grid).toHaveAttribute('role', 'group')
   const newestDay = within(grid).getByLabelText(
-    'December 30, 2026, 2 things done',
+    'December 30, 2026, 2 finished lines',
   )
   expect(grid.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
 
@@ -80,7 +70,7 @@ test('one Tab stop reaches the newest day and arrow keys walk back a week', asyn
 
   // Assert
   const weekBefore = within(grid).getByLabelText(
-    'December 23, 2026, 1 thing done',
+    'December 23, 2026, 1 finished line',
   )
   expect(weekBefore).toHaveFocus()
   expect(weekBefore).toHaveAttribute('tabindex', '0')
@@ -102,7 +92,7 @@ test('Enter opens the focused day, and an empty day is announced as a rest day',
 test('a shortcut with Command held does not move or open a day', () => {
   // Arrange
   render(<ContributionGraph activity={ACTIVITY} />)
-  const newestDay = screen.getByLabelText('December 30, 2026, 2 things done')
+  const newestDay = screen.getByLabelText('December 30, 2026, 2 finished lines')
   newestDay.focus()
 
   // Act
@@ -144,3 +134,59 @@ test.each([
     expect(grid.querySelectorAll('[data-day]')).toHaveLength(365)
   },
 )
+
+// Value: protects=lines older than a year can be reached; fails_when=the buttons are missing, go the wrong way or offer a year without lines; no_claim=the days that the server sends for that year.
+test('the buttons beside Activity go to the year before and back', async () => {
+  // Arrange
+  const onChange = vi.fn()
+  const { rerender } = render(
+    <ContributionGraph
+      activity={ACTIVITY}
+      years={{ back: 0, hasEarlier: true, onChange }}
+    />,
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Earlier year' }))
+
+  // Assert
+  expect(onChange).toHaveBeenLastCalledWith(1)
+
+  // Act
+  rerender(
+    <ContributionGraph
+      activity={ACTIVITY}
+      years={{ back: 1, hasEarlier: false, onChange }}
+    />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Earlier year' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Later year' }))
+
+  // Assert: nothing is before the first line, so only the way back does something.
+  expect(onChange).toHaveBeenCalledTimes(2)
+  expect(onChange).toHaveBeenLastCalledWith(0)
+})
+
+// Value: protects=the keyboard after a retry that worked; fails_when=its button goes away and the next Tab starts at the top of the page; no_claim=the request itself.
+test('after a retry that worked the focus is on the heading of Activity', async () => {
+  // Arrange: the button is gone before the answer is looked at, like on the page.
+  const failed = { ...ACTIVITY, hasData: false, isError: true, total: 0 }
+  const { rerender } = render(<ContributionGraph activity={failed} />)
+  const refetch = vi.fn(async () => {
+    rerender(<ContributionGraph activity={ACTIVITY} />)
+    return { isSuccess: true }
+  })
+  rerender(
+    <ContributionGraph
+      activity={{ ...failed, refetch } as unknown as typeof ACTIVITY}
+    />,
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Retry activity' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Activity' })).toHaveFocus(),
+  )
+})

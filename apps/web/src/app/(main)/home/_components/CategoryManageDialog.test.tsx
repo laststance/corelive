@@ -109,7 +109,7 @@ async function renderDialog(
       : lastCategory?.name
   if (lastRowName)
     await screen.findByRole('button', {
-      name: `${categories.at(-1)?.isDefault ? 'Recolor' : 'Rename'} ${lastRowName}`,
+      name: `Edit ${lastRowName}`,
     })
   return { queryClient, onOpenChange }
 }
@@ -131,10 +131,10 @@ describe('CategoryManageDialog create row', () => {
 
     // Act
     await user.type(
-      screen.getByRole('textbox', { name: 'New category name' }),
+      screen.getByRole('textbox', { name: 'Category name' }),
       'Reading',
     )
-    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
 
     // Assert — stored server-side with the first color no main category uses.
     await waitFor(() => {
@@ -151,7 +151,7 @@ describe('CategoryManageDialog create row', () => {
 
     // Act
     await user.type(
-      screen.getByRole('textbox', { name: 'New category name' }),
+      screen.getByRole('textbox', { name: 'Category name' }),
       'Reading{Enter}',
     )
 
@@ -169,7 +169,7 @@ describe('CategoryManageDialog create row', () => {
     await renderDialog()
     const release = holdRequests()
     const field = screen.getByRole<HTMLInputElement>('textbox', {
-      name: 'New category name',
+      name: 'Category name',
     })
 
     // Act
@@ -195,7 +195,7 @@ describe('CategoryManageDialog create row', () => {
 
     // Act
     await user.type(
-      screen.getByRole('textbox', { name: 'New category name' }),
+      screen.getByRole('textbox', { name: 'Category name' }),
       '   {Enter}',
     )
 
@@ -215,7 +215,7 @@ describe('CategoryManageDialog row actions', () => {
 
     // Act
     await user.type(
-      screen.getByRole('textbox', { name: 'New category name' }),
+      screen.getByRole('textbox', { name: 'Category name' }),
       'Reading{Enter}',
     )
 
@@ -228,19 +228,17 @@ describe('CategoryManageDialog row actions', () => {
       ),
     ).toBeVisible()
     expect(
-      screen.queryByRole('button', { name: 'Rename Reading' }),
+      screen.queryByRole('button', { name: 'Edit Reading' }),
     ).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Delete Reading' }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Recolor General' }),
-    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Edit General' })).toBeVisible()
 
     // …and the same row becomes editable the moment the server assigns its id.
     release()
     expect(
-      await screen.findByRole('button', { name: 'Rename Reading' }),
+      await screen.findByRole('button', { name: 'Edit Reading' }),
     ).toBeVisible()
   })
 
@@ -261,15 +259,14 @@ describe('CategoryManageDialog row actions', () => {
     await renderDialog([defaultCategory, buildCategory()])
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Recolor General' }))
+    await user.click(screen.getByRole('button', { name: 'Edit General' }))
     const renameBox = screen.queryByRole('textbox', { name: 'Rename category' })
     const editor = screen.getByRole('button', { name: 'Save changes' })
       .parentElement?.parentElement
     if (!editor) throw new Error('Inline editor missing')
     await user.click(
-      within(editor).getByRole('combobox', { name: 'Category color' }),
+      within(editor).getByRole('button', { name: 'Select violet color' }),
     )
-    await user.click(screen.getByRole('option', { name: 'violet' }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     // Assert — edit mode offered no rename box, and only the color changed.
@@ -288,7 +285,7 @@ describe('CategoryManageDialog row actions', () => {
     await renderDialog([defaultCategory, buildCategory()])
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Rename Work' }))
+    await user.click(screen.getByRole('button', { name: 'Edit Work' }))
     await user.clear(screen.getByDisplayValue('Work'))
     await user.type(
       screen.getByRole('textbox', { name: 'Rename category' }),
@@ -319,10 +316,14 @@ describe('CategoryManageDialog row actions', () => {
     // the confirmation: "Today" is also a row in the list behind it.
     const confirmation = await screen.findByRole('alertdialog')
     expect(
-      within(confirmation).getByText(/direct entries will move to Today/),
+      within(confirmation).getByText(
+        /finished lines of its own will move to Today/,
+      ),
     ).toBeVisible()
     expect(
-      within(confirmation).getByRole('combobox', { name: 'Move entries to' }),
+      within(confirmation).getByRole('combobox', {
+        name: 'Move finished lines to',
+      }),
     ).toHaveTextContent('Today')
   })
 })
@@ -337,10 +338,10 @@ describe('two-level category organization', () => {
       screen.getByRole('button', { name: 'Add subcategory to Work' }),
     )
     await user.type(
-      screen.getByRole('textbox', { name: 'New category name' }),
+      screen.getByRole('textbox', { name: 'Category name' }),
       'CoreLive',
     )
-    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
     // Assert
     await waitFor(() =>
       expect(
@@ -348,7 +349,7 @@ describe('two-level category organization', () => {
       ).toMatchObject({ parentId: 12, color: 'amber' }),
     )
     expect(
-      await screen.findByRole('button', { name: 'Rename Work / CoreLive' }),
+      await screen.findByRole('button', { name: 'Edit Work / CoreLive' }),
     ).toBeVisible()
   })
 
@@ -372,9 +373,7 @@ describe('two-level category organization', () => {
     expect(
       screen.getByRole('combobox', { name: 'Parent category' }),
     ).toHaveTextContent('Work')
-    expect(
-      screen.getByRole('textbox', { name: 'New category name' }),
-    ).toHaveFocus()
+    expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveFocus()
   })
 
   test('a finished creation leaves a form opened meanwhile, and its typed name, alone', async () => {
@@ -383,14 +382,14 @@ describe('two-level category organization', () => {
     await renderDialog([defaultCategory, buildCategory()])
     const release = holdRequests()
     await user.type(
-      screen.getByRole('textbox', { name: 'New category name' }),
+      screen.getByRole('textbox', { name: 'Category name' }),
       'Reading{Enter}',
     )
     await user.click(
       screen.getByRole('button', { name: 'Add subcategory to Work' }),
     )
     await user.type(
-      screen.getByRole('textbox', { name: 'New category name' }),
+      screen.getByRole('textbox', { name: 'Category name' }),
       'CoreLive',
     )
 
@@ -399,12 +398,12 @@ describe('two-level category organization', () => {
     await waitFor(() =>
       expect(readCategories().map(({ name }) => name)).toContain('Reading'),
     )
-    await screen.findByRole('button', { name: 'Rename Reading' })
+    await screen.findByRole('button', { name: 'Edit Reading' })
 
     // Assert
-    expect(
-      screen.getByRole('textbox', { name: 'New category name' }),
-    ).toHaveValue('CoreLive')
+    expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveValue(
+      'CoreLive',
+    )
     expect(
       screen.getByRole('combobox', { name: 'Parent category' }),
     ).toHaveTextContent('Work')
@@ -415,20 +414,20 @@ describe('two-level category organization', () => {
     const user = userEvent.setup()
     await renderDialog([defaultCategory, buildCategory()])
     await user.type(
-      screen.getByRole('textbox', { name: 'New category name' }),
+      screen.getByRole('textbox', { name: 'Category name' }),
       'Reading',
     )
     armNetworkFailure()
     // Act
-    await user.click(screen.getByRole('button', { name: 'Add' }))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not confirm',
     )
-    expect(
-      screen.getByRole('textbox', { name: 'New category name' }),
-    ).toHaveValue('Reading')
-    await user.click(screen.getByRole('button', { name: 'Add' }))
+    expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveValue(
+      'Reading',
+    )
+    await user.click(screen.getByRole('button', { name: 'Create' }))
     await waitFor(() =>
       expect(
         readCategories().find((category) => category.name === 'Reading'),
@@ -441,7 +440,7 @@ describe('two-level category organization', () => {
     const user = userEvent.setup()
     await renderDialog([
       defaultCategory,
-      buildCategory({ recordCount: 1 }),
+      buildCategory({ recordCount: 1, completionCount: 1 }),
       buildCategory({ id: 13, name: 'CoreLive', parentId: 12, recordCount: 3 }),
     ])
     // Act
@@ -449,7 +448,9 @@ describe('two-level category organization', () => {
     // Assert
     const confirmation = screen.getByRole('alertdialog')
     expect(
-      within(confirmation).getByText(/1 direct entry will move to General/),
+      within(confirmation).getByText(
+        /1 finished line of its own will move to General/,
+      ),
     ).toBeVisible()
     expect(
       within(confirmation).getByText(/CoreLive will become main categories/),
@@ -479,7 +480,7 @@ describe('two-level category organization', () => {
     )
     // Assert
     expect(
-      screen.getByRole('combobox', { name: 'Move entries to' }),
+      screen.getByRole('combobox', { name: 'Move finished lines to' }),
     ).toHaveTextContent('Work')
     await user.click(screen.getByRole('button', { name: 'Delete' }))
     await waitFor(() =>
@@ -516,7 +517,7 @@ describe('two-level category organization', () => {
     ])
     // Act
     await user.click(
-      screen.getByRole('button', { name: 'Rename Work / CoreLive' }),
+      screen.getByRole('button', { name: 'Edit Work / CoreLive' }),
     )
     const editor = screen.getByRole('button', { name: 'Save changes' })
       .parentElement?.parentElement
@@ -529,7 +530,7 @@ describe('two-level category organization', () => {
     )
     // Assert
     expect(
-      screen.getByText('Past entries will be grouped under the new parent.'),
+      screen.getByText('Its finished lines move along to the new parent.'),
     ).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() =>
@@ -544,20 +545,22 @@ test('keyboard Enter chooses an edit color without submitting the category prema
   // Arrange
   const user = userEvent.setup()
   await renderDialog([defaultCategory, buildCategory()])
-  await user.click(screen.getByRole('button', { name: 'Rename Work' }))
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
   const editor = screen.getByRole('button', { name: 'Save changes' })
     .parentElement?.parentElement
   if (!editor) throw new Error('Missing inline editor')
-  const color = within(editor).getByRole('combobox', { name: 'Category color' })
+  const color = within(editor).getByRole('button', {
+    name: 'Select green color',
+  })
   color.focus()
   // Act
-  await user.keyboard('{Enter}{ArrowDown}{Enter}')
+  await user.keyboard('{Enter}')
   // Assert
   expect(screen.getByRole('textbox', { name: 'Rename category' })).toBeVisible()
   expect(readCategories().find((category) => category.id === 12)?.color).toBe(
     'blue',
   )
-  expect(color).toHaveTextContent('green')
+  expect(color).toHaveAttribute('aria-pressed', 'true')
   await user.click(screen.getByRole('button', { name: 'Save changes' }))
   await waitFor(() =>
     expect(readCategories().find((category) => category.id === 12)?.color).toBe(
@@ -573,7 +576,7 @@ test('returns focus and allows Escape after the category being edited disappears
     defaultCategory,
     buildCategory(),
   ])
-  await user.click(screen.getByRole('button', { name: 'Rename Work' }))
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
   // Act
   resetOrpcServer([defaultCategory])
   await act(async () => {
@@ -583,9 +586,7 @@ test('returns focus and allows Escape after the category being edited disappears
   expect(await screen.findByRole('status')).toHaveTextContent(
     'This category is no longer available.',
   )
-  expect(
-    screen.getByRole('textbox', { name: 'New category name' }),
-  ).toHaveFocus()
+  expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveFocus()
   await user.keyboard('{Escape}')
   expect(onOpenChange).toHaveBeenCalledWith(false)
 })
@@ -601,7 +602,7 @@ describe('CategoryManageDialog deletion', () => {
     const user = userEvent.setup()
     await renderDialog([
       defaultCategory,
-      buildCategory({ recordCount: 2 }),
+      buildCategory({ recordCount: 2, completionCount: 2 }),
       buildCategory({ id: 13, name: 'Reading' }),
     ])
     await user.click(screen.getByRole('button', { name: 'Delete Work' }))
@@ -618,7 +619,7 @@ describe('CategoryManageDialog deletion', () => {
     // Assert
     expect(
       within(confirmation).getByText(
-        /2 direct entries will move to General\. Your entries will be kept\. Writing in the desktop app stays on each Mac\. After it syncs, you choose where to keep it\./,
+        /2 finished lines of its own will move to General\. You cannot undo this\. What you are writing in CoreLive for Mac stays there, and each Mac asks where to keep it after the next sync\./,
       ),
     ).toBeVisible()
   })
@@ -664,7 +665,9 @@ describe('CategoryManageDialog deletion', () => {
   test('keeps the chosen destination and lets the visitor retry after a failed delete', async () => {
     // Arrange
     const user = await openDeleteConfirmationForWork()
-    await user.click(screen.getByRole('combobox', { name: 'Move entries to' }))
+    await user.click(
+      screen.getByRole('combobox', { name: 'Move finished lines to' }),
+    )
     await user.click(screen.getByRole('option', { name: 'Reading' }))
     armNetworkFailure()
 
@@ -676,7 +679,7 @@ describe('CategoryManageDialog deletion', () => {
       'Could not confirm the change',
     )
     expect(
-      screen.getByRole('combobox', { name: 'Move entries to' }),
+      screen.getByRole('combobox', { name: 'Move finished lines to' }),
     ).toHaveTextContent('Reading')
     expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Delete' }))
@@ -708,7 +711,9 @@ describe('CategoryManageDialog deletion', () => {
   test('stays open with an inline error and falls back to the default destination when the chosen destination vanished', async () => {
     // Arrange
     const user = await openDeleteConfirmationForWork()
-    await user.click(screen.getByRole('combobox', { name: 'Move entries to' }))
+    await user.click(
+      screen.getByRole('combobox', { name: 'Move finished lines to' }),
+    )
     await user.click(screen.getByRole('option', { name: 'Reading' }))
     resetOrpcServer([defaultCategory, buildCategory({ recordCount: 2 })])
 
@@ -722,7 +727,7 @@ describe('CategoryManageDialog deletion', () => {
     expect(toast.error).toHaveBeenCalledTimes(1)
     await waitFor(() => {
       expect(
-        screen.getByRole('combobox', { name: 'Move entries to' }),
+        screen.getByRole('combobox', { name: 'Move finished lines to' }),
       ).toHaveTextContent('General')
     })
     expect(screen.getByRole('alertdialog')).toBeVisible()
@@ -760,4 +765,104 @@ test('closing the manager returns focus to the button that opened it', async () 
   // Assert
   expect(screen.queryByRole('dialog')).toBeNull()
   await waitFor(() => expect(button).toHaveFocus())
+})
+
+// Value: protects="+" always shows the form it promises; fails_when=an open editor hides the form for the new subcategory; no_claim=the typed text of the editor, which another pencil drops too.
+test('adding a subcategory while another category is edited shows its form', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([
+    defaultCategory,
+    buildCategory(),
+    buildCategory({ id: 13, name: 'Home' }),
+  ])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Add subcategory to Home' }),
+  )
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Category name' })).toBeVisible()
+  expect(screen.queryByRole('textbox', { name: 'Rename category' })).toBeNull()
+})
+
+// Value: protects=the message counts only lines that the journal shows; fails_when=open tasks of an old app count as finished lines; no_claim=the move on the server.
+test('deleting a category without finished lines does not claim that lines moved', async () => {
+  // Arrange: one open task of the old web app belongs to it.
+  const user = userEvent.setup()
+  await renderDialog([
+    defaultCategory,
+    buildCategory({ recordCount: 1, completionCount: 0, _count: { todos: 1 } }),
+  ])
+  await user.click(screen.getByRole('button', { name: 'Delete Work' }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    '0 finished lines of its own will move to General',
+  )
+
+  // Act
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: /^Delete/,
+    }),
+  )
+
+  // Assert
+  expect(await screen.findByText('Work is deleted.')).toBeVisible()
+})
+
+// Value: protects=a typed name is never thrown away by a press on something else; fails_when=another pencil or "+" closes the form without a word; no_claim=closing the dialog with its cross.
+test('a change that is not saved stays when another category is pressed', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([
+    defaultCategory,
+    buildCategory(),
+    buildCategory({ id: 13, name: 'Home' }),
+  ])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  await user.type(
+    screen.getByRole('textbox', { name: 'Rename category' }),
+    ' and study',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Edit Home' }))
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Rename category' })).toHaveValue(
+    'Work and study',
+  )
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This change is not saved. Save or cancel it first.',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Cancel editing' }))
+  await user.click(screen.getByRole('button', { name: 'Edit Home' }))
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Rename category' })).toHaveValue(
+    'Home',
+  )
+})
+
+// Value: protects=the keyboard keeps its place after a question that was answered with no; fails_when=the focus falls to the page; no_claim=the place after a deletion, which the message has.
+test('cancelling the deletion of a category returns to its button', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  const remove = screen.getByRole('button', { name: 'Delete Work' })
+  await user.click(remove)
+
+  // Act
+  await user.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Cancel',
+    }),
+  )
+
+  // Assert
+  await waitFor(() => expect(remove).toHaveFocus())
 })

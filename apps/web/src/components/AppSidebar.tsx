@@ -4,6 +4,7 @@ import { useUser } from '@clerk/nextjs'
 import {
   BookOpen,
   ChevronDown,
+  CircleHelp,
   Download,
   LayoutDashboard,
   Settings,
@@ -11,13 +12,15 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense, useState, type MouseEventHandler } from 'react'
+import { Suspense, useRef, useState, type MouseEventHandler } from 'react'
 import { flushSync } from 'react-dom'
 
+import { openHelp } from '@/app/(main)/_components/PageHelp'
 import { Category } from '@/app/(main)/home/_components/Category'
 import { CategoryManageDialog } from '@/app/(main)/home/_components/CategoryManageDialog'
 import { LogoutButton } from '@/app/(main)/home/_components/LogoutButton'
 import { useIsElectron } from '@/components/auth/ElectronLoginForm'
+import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { ThemeSelectorMenuItem } from '@/components/ThemeSelectorMenuItem'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -40,10 +43,11 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarSeparator,
+  SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { useIsJournalInView } from '@/hooks/useIsJournalInView'
-import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
 import { isPlainLinkClick } from '@/lib/isPlainLinkClick'
 import { showJournal } from '@/lib/showJournal'
 
@@ -88,7 +92,7 @@ function FilteredJournalMenuLink({
   const searchParams = useSearchParams()
   const journalParams = new URLSearchParams()
   // Opening the journal closes day detail while retaining its search and category.
-  for (const key of ['search', 'category', 'filter']) {
+  for (const key of ['search', 'category', 'filter', 'period', 'from', 'to']) {
     const value = searchParams.get(key)
     if (value !== null) journalParams.set(key, value)
   }
@@ -111,10 +115,17 @@ export const AppSidebar = function AppSidebar() {
   const { user } = useUser()
   const isElectron = useIsElectron()
   const pathname = usePathname()
-  const { setOpenMobile } = useSidebar()
+  const { setOpenMobile, state } = useSidebar()
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const [manageDialogOpen, setManageDialogOpen] = useState(false)
   const email = user?.emailAddresses?.[0]?.emailAddress
   const displayName = user?.firstName || email || 'Account'
+
+  // The button that was pressed left the page header, so its counterpart takes the focus.
+  useUpdateEffect(() => {
+    if (state === 'expanded' && document.activeElement === document.body)
+      triggerRef.current?.focus()
+  }, [state])
 
   // Home holds the activity cards and the journal; exactly one of their links is current.
   const isJournalActive = useIsJournalInView() && pathname === '/home'
@@ -138,12 +149,12 @@ export const AppSidebar = function AppSidebar() {
     <>
       <Sidebar className="border-r">
         {/* Shares the 64px page header height, so the account row lines up with the page title. */}
-        <SidebarHeader className="h-16 justify-center px-4 py-0">
+        <SidebarHeader className="h-16 flex-row items-center gap-1 px-4 py-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
-                className="h-auto w-full justify-start gap-2 p-2 hover:bg-sidebar-accent"
+                className="h-auto min-w-0 flex-1 justify-start gap-2 p-2 hover:bg-sidebar-accent"
               >
                 <Avatar aria-hidden="true" className="size-6">
                   <AvatarImage src={user?.imageUrl} alt="" />
@@ -167,24 +178,41 @@ export const AppSidebar = function AppSidebar() {
                 </>
               )}
               <ThemeSelectorMenuItem />
+              <DropdownMenuItem asChild>
+                <Link href="/settings" onClick={closeMobileSidebar}>
+                  <Settings />
+                  Settings
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                // The menu closes first and gives the focus back; then Help can take it.
+                onSelect={() => {
+                  setOpenMobile(false)
+                  setTimeout(openHelp)
+                }}
+              >
+                <CircleHelp />
+                Help
+              </DropdownMenuItem>
               <LogoutButton />
               {!isElectron && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <a
-                      href={MAC_DOWNLOAD_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <Download className="size-4 text-current" />
-                      Get CoreLive for Mac
-                    </a>
+                    <MacDownloadLink>
+                      <Download />
+                    </MacDownloadLink>
                   </DropdownMenuItem>
                 </>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          {/* The page header has its own while the sidebar is closed. */}
+          <SidebarTrigger
+            ref={triggerRef}
+            title="Hide the sidebar (⌘B)"
+            className="pointer-coarse:size-11 text-sidebar-foreground/70 size-9 shrink-0 hover:bg-sidebar-accent"
+          />
         </SidebarHeader>
 
         <SidebarContent className="px-2">

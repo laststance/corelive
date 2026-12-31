@@ -662,6 +662,18 @@ test('reads the keys of a window, with or without ⌘', () => {
       const SHORTCUT = 'k'
       return event.key === SHORTCUT
     }
+    function editing(event) {
+      const isUndo =
+        event.metaKey &&
+        event.key.toLowerCase() === 'z' &&
+        (event.shiftKey ? options.onRedo : options.onUndo)?.()
+      return isUndo
+    }
+    useSingleKey('?', openHelp)
+    export function isCommon(keys) {
+      const key = keys.at(-1) ?? ''
+      return key === 'PageUp'
+    }
     function unknown(event) {
       const SHORTCUT = event.shiftKey ? 'x' : 'y'
       return event.key === SHORTCUT
@@ -674,14 +686,17 @@ test('reads the keys of a window, with or without ⌘', () => {
   // Assert
   expect([...keys.keys()].sort()).toEqual([
     '/',
+    '?',
     'Escape',
     'J',
     'K',
     'Tab',
+    '⇧⌘Z',
     '⌘B',
     '⌘Enter',
     '⌘G',
     '⌘M',
+    '⌘Z',
   ])
 })
 
@@ -703,6 +718,103 @@ test('a readable name does not hide another one that cannot be read', async () =
       at: 'Window.tsx:2',
     },
   ])
+})
+
+// Value: protects=the rows of Settings, where the name is in one part and the control in another; fails_when=a switch
+// has no name, or the name of another row; no_claim=rows that link name and control in another way.
+test('reads the name of a control from the row around it, which has the same id', async () => {
+  // Act
+  const controls = await readControls(`
+    function Row({ id, label, children }) {
+      return <div><label htmlFor={id}>{label}</label>{children}</div>
+    }
+    function SwitchRow({ id, label }) {
+      return <Row id={id} label={label}><input type="checkbox" id={id} /></Row>
+    }
+    function SliderRow({ id, label }) {
+      return <div><label htmlFor={id}>{label}</label><input type="range" id={id} /></div>
+    }
+    export function Window() {
+      return <>
+        <SwitchRow id="top" label="Keep on top" />
+        <SliderRow id="size" label="Font size" />
+        <div><span id="see">Window opacity</span><input type="range" aria-labelledby="see" /></div>
+      </>
+    }
+  `)
+
+  // Assert: the parts of the row are read after the window itself
+  expect(namesIn(controls)).toEqual([
+    ['Window opacity'],
+    ['Font size'],
+    ['Keep on top'],
+  ])
+})
+
+test('a field that gets everything from outside has the names of its places', async () => {
+  // Act
+  const controls = await readControls(`
+    function SelectField({ className, ...props }) {
+      return <select {...props} className={className} />
+    }
+    export function Window({ id }) {
+      return <>
+        <label htmlFor={id}>Inside</label><SelectField id={id} />
+        <label>Destination<SelectField /></label>
+      </>
+    }
+  `)
+
+  // Assert
+  expect(namesIn(controls).map((names) => [...names].sort())).toEqual([
+    ['Destination', 'Inside'],
+  ])
+})
+
+test('a button that a component of its own fills has the name once', async () => {
+  // Act
+  const controls = await readControls(`
+    import { Button } from 'some-package'
+    function DownloadLink({ children }) {
+      return <a href="/download">{children}Get CoreLive</a>
+    }
+    export function Window() {
+      return <Button asChild><DownloadLink /></Button>
+    }
+  `)
+
+  // Assert
+  expect(controls.map(({ names, unread }) => [names, unread])).toEqual([
+    [['Get CoreLive'], null],
+  ])
+})
+
+test('a key and a passing note inside a button are no part of its name', async () => {
+  // Act
+  const controls = await readControls(`
+    export function Window({ isUnsaved }) {
+      return <>
+        <button>Finish the line<kbd>⌘ return</kbd></button>
+        <button>Daily lines{isUnsaved && <span>Not saved</span>}</button>
+      </>
+    }
+  `)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([['Finish the line'], ['Daily lines']])
+})
+
+test('reads a name that begins with a capital letter only on the screen', async () => {
+  // Act
+  const controls = await readControls(`
+    const COLORS = ['blue', 'green']
+    export function Window() {
+      return <select aria-label="Color">{COLORS.map((color) => <option key={color}>{\`\${color[0]?.toUpperCase()}\${color.slice(1)}\`}</option>)}</select>
+    }
+  `)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([['Color'], ['Blue', 'Green']])
 })
 
 // Value: protects=a new setting next to a documented one; fails_when=the new one takes the title of its neighbor, so

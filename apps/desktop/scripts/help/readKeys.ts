@@ -28,7 +28,25 @@ const nameOfKey = (value: string): string =>
 
 /** Tells whether an expression reads the key of a keyboard event. */
 const isKeyOf = (node: ts.Expression): boolean =>
-  /(^|\.)(key|code)(\.toLowerCase\(\))?$/.test(node.getText())
+  /(^|\.)(key|code)(\.toLowerCase\(\))?$/.test(node.getText()) &&
+  !(ts.isIdentifier(node) && isWorkedOut(node))
+
+/** Tells whether a constant is made in the code, such as `const key = parts.at(-1)`. No keyboard sent it. */
+function isWorkedOut(name: ts.Identifier): boolean {
+  for (let scope: ts.Node = name; scope.parent; scope = scope.parent) {
+    const around = scope.parent
+    if (!ts.isBlock(around)) continue
+    for (const statement of around.statements)
+      if (
+        ts.isVariableStatement(statement) &&
+        statement.declarationList.declarations.some(
+          ({ name: each }) => ts.isIdentifier(each) && each.text === name.text,
+        )
+      )
+        return true
+  }
+  return false
+}
 
 /**
  * Tells whether the condition around a comparison also asks for ⌘.
@@ -63,6 +81,17 @@ function needsCommand(comparison: ts.Node): boolean {
     return isWithoutCommand === isForOtherKeys
   }
   return false
+}
+
+/** Tells whether the condition around a comparison does something else with ⇧. */
+function hasShiftVariant(comparison: ts.Node): boolean {
+  let condition = comparison
+  while (
+    ts.isBinaryExpression(condition.parent) ||
+    ts.isParenthesizedExpression(condition.parent)
+  )
+    condition = condition.parent
+  return /\bshiftKey\s*\?/.test(condition.getText())
 }
 
 /** Finds the text of a constant, in the function around a place first and then in the file. */
@@ -112,13 +141,27 @@ export function readKeys(repository: string): Map<string, string[]> {
         // Errors have a `code` and the browser's storage has a `key`. Those are no keys of a keyboard.
         if (!/^([A-Z][a-z]\w*|\S| )$/.test(key)) return
         const pressed = comparison && needsCommand(comparison) ? `⌘${key}` : key
-        const files = keys.get(pressed) ?? []
+        // `(event.shiftKey ? redo : undo)()` in the same condition is a second key.
+        const variants =
+          comparison && hasShiftVariant(comparison)
+            ? [pressed, `⇧${pressed}`]
+            : [pressed]
         const file = join(folder, path)
-        if (!files.includes(file)) keys.set(pressed, [...files, file])
+        for (const each of variants) {
+          const files = keys.get(each) ?? []
+          if (!files.includes(file)) keys.set(each, [...files, file])
+        }
       }
       const visit = (node: ts.Node): void => {
         if (ts.isBinaryExpression(node) && isKeyOf(node.left))
           add(node.right, node)
+        // `useSingleKey('?', openHelp)`
+        if (
+          ts.isCallExpression(node) &&
+          node.expression.getText() === 'useSingleKey' &&
+          node.arguments[0]
+        )
+          add(node.arguments[0])
         // `['j', 'k'].includes(event.key)`
         if (
           ts.isCallExpression(node) &&

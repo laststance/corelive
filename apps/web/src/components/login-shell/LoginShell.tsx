@@ -5,15 +5,18 @@ import {
   getLiveEditorSettingsAPI,
   isElectronEnvironment,
 } from '@corelive/desktop-contract/client'
-import { Heart } from 'lucide-react'
-import { useState, useTransition } from 'react'
+import Link from 'next/link'
+import { useState, useTransition, type ReactNode } from 'react'
 
 import {
   ElectronOAuthButtons,
   useShowElectronOAuth,
 } from '@/components/auth/ElectronOAuthButtons'
+import { MessageCard } from '@/components/MessageCard'
 import { Button } from '@/components/ui/button'
+import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useMounted } from '@/hooks/use-mounted'
+import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
 
 import { LOGIN_RIBBON_LEVEL_FILLS } from './constants'
 
@@ -38,15 +41,18 @@ const HEATMAP_RIBBON_CELLS = [
   { id: 'dusk-b', level: 3 },
 ] as const
 
+/** After this time Clerk does not come any more. */
+const LOADING_ENDS_AFTER_MS = 10_000
+
 /**
  * The Electron login window's whole UI: a Clerk gate in front of the signed-out native-OAuth
  * front door. After sign-in the current main process closes the window
  * ({@link WindowManager.completeLogin}); a failed LiveEditor load reopens the signed-in recovery screen.
  * @returns
- * - A desktop-only notice in a plain browser tab
- * - "Loading…" until Clerk resolves
- * - The signed-out front door: native OAuth buttons, or a Dashboard fallback when a frozen preload lacks the oauth bridge
- * - A signed-in placeholder
+ * - A way to the Dashboard in a plain browser tab
+ * - "Loading…" until Clerk resolves, for ten seconds at most
+ * - The signed-out front door: native OAuth buttons, or how to update when a frozen preload lacks the oauth bridge
+ * - Who is signed in, and how to connect this Mac
  * @example
  * <LoginShell />
  */
@@ -56,7 +62,7 @@ export const LoginShell = function LoginShell() {
   const [openingError, setOpeningError] = useState<string | null>(null)
   const [hasRequestedOpen, setHasRequestedOpen] = useState(false)
   // Clerk auth gate: drives the signed-out front door vs the signed-in placeholder.
-  const { isLoaded: isAuthLoaded, isSignedIn } = useUser()
+  const { isLoaded: isAuthLoaded, isSignedIn, user } = useUser()
   // Render-time skew guard (DT3/F4): decide the affordance by CAPABILITY, not a
   // call-time `?.` — a frozen preload from an older install may not expose the
   // oauth bridge at all, in which case the buttons would be dead.
@@ -79,111 +85,190 @@ export const LoginShell = function LoginShell() {
       try {
         await api.show()
       } catch {
-        setOpeningError("Couldn't open LiveEditor. Try again.")
+        setOpeningError(
+          'LiveEditor did not open. Quit CoreLive and open it again.',
+        )
       }
     })
   }
 
+  // The server cannot know who is asking. The Mac app must not see the answer for a browser first.
+  if (!isMounted) return <LoadingWindow />
   if (!isLoginWindow) {
     return (
-      <div className="flex h-full w-full items-center justify-center bg-background">
-        <p className="text-sm text-muted-foreground">
-          Only available in the desktop app
-        </p>
-      </div>
+      <MessageCard
+        title="This page belongs to CoreLive for Mac"
+        product="CoreLive"
+        actions={
+          <>
+            <Button asChild>
+              <Link href="/home">Go to Dashboard</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={MAC_DOWNLOAD_URL}>Get CoreLive for Mac</Link>
+            </Button>
+          </>
+        }
+      >
+        <p>The app opens it to sign you in. In a browser, use the Dashboard.</p>
+      </MessageCard>
     )
   }
 
   // Hold a calm loading state until Clerk resolves. A native OAuth sign-in
   // re-renders this in place — no reload.
-  if (!isAuthLoaded) {
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-background">
-        <p className="text-sm text-muted-foreground">Loading…</p>
-      </div>
-    )
-  }
+  if (!isAuthLoaded) return <LoadingWindow />
 
   // A failed panel load keeps sign-in latched; manual recovery opens the panel without another auth handoff.
   if (isSignedIn) {
+    const email = user?.emailAddresses[0]?.emailAddress
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-background p-4">
-        <p className="text-center text-sm text-muted-foreground">
-          Signed in. Open LiveEditor to log your wins.
-        </p>
-        {canOpenLiveEditor && (
-          <Button type="button" onClick={openLiveEditor} disabled={isOpening}>
-            {isOpening ? 'Opening LiveEditor…' : 'Open LiveEditor'}
-          </Button>
-        )}
-        {openingError && (
-          <p role="alert" className="text-center text-sm text-muted-foreground">
-            {openingError}
+      <WindowFrame title="You are signed in">
+        <div className="space-y-2 text-pretty text-sm text-muted-foreground">
+          {email ? (
+            <p className="wrap-anywhere text-foreground">{email}</p>
+          ) : null}
+          <p>
+            Nothing is sent yet. To see your finished lines on CoreLive
+            Dashboard, open Settings ▸ Account in CoreLive and press Connect
+            this Mac.
           </p>
-        )}
-        {hasRequestedOpen && !openingError && (
-          <p
-            role="status"
-            className="text-center text-sm text-muted-foreground"
-          >
-            If LiveEditor does not open, check your connection and try again.
-          </p>
-        )}
-      </div>
+        </div>
+        <div className="mt-6 space-y-2">
+          {canOpenLiveEditor && (
+            <Button
+              type="button"
+              className="w-full"
+              onClick={openLiveEditor}
+              disabled={isOpening}
+            >
+              {isOpening ? 'Opening LiveEditor…' : 'Open LiveEditor'}
+            </Button>
+          )}
+          {openingError && (
+            <p role="alert" className="type-small text-pretty text-destructive">
+              {openingError}
+            </p>
+          )}
+          {hasRequestedOpen && !openingError && (
+            <p
+              role="status"
+              className="type-small text-pretty text-muted-foreground"
+            >
+              LiveEditor should be open now. If you do not see it, quit CoreLive
+              and open it again.
+            </p>
+          )}
+        </div>
+      </WindowFrame>
     )
   }
 
-  // The approved front door (Variant A): an editorial headline
-  // over a theme-following ribbon motif, carrying the north star — "your
-  // year is waiting", never a KPI gate. `pt-10` clears the native traffic lights
-  // that overlay the top edge of the hidden-title-bar window.
-  return (
-    <div className="flex h-full w-full flex-col bg-background p-6 pt-10">
-      {/* Quiet brand wordmark — the headline below is the hero, not this. */}
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground">
-        CoreLive
-      </p>
-
-      {/* Editorial hero: the north-star invitation in the stock sans stack per DESIGN.md. */}
-      <div className="mt-5 space-y-2">
-        <h1 className="text-3xl font-semibold leading-tight text-foreground">
-          Your year is waiting
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          Pick up where you left off.
-        </p>
-      </div>
-
-      {/* Sign-in affordance, capability-gated for preload skew (DT3). */}
-      <div className="mt-6">
-        {canStartOAuth ? (
-          <ElectronOAuthButtons />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Sign in to CoreLive Dashboard in your browser, then reopen this
-            window.
+  // "Your year is waiting" is the voice of this window: an invitation, never a demand.
+  if (!canStartOAuth)
+    return (
+      <WindowFrame title="Update CoreLive to sign in">
+        {/* The preload of an old installation has no way to open the browser. */}
+        <div role="alert" className="space-y-3 text-pretty text-sm">
+          <p>
+            This version of CoreLive is too old to sign in to CoreLive
+            Dashboard.
           </p>
-        )}
-      </div>
-
-      {/* Push the motif + footer to the bottom edge of the window. */}
-      <div className="mt-auto space-y-3 pt-6">
-        {/* Theme-following ribbon — decorative north-star motif. */}
-        <div className="flex gap-1" aria-hidden="true">
-          {HEATMAP_RIBBON_CELLS.map((cell) => (
-            <span
-              key={cell.id}
-              className="h-2.5 flex-1 rounded-sm"
-              style={{ backgroundColor: LOGIN_RIBBON_LEVEL_FILLS[cell.level] }}
-            />
-          ))}
+          <p>
+            Choose Check for Updates in the CoreLive menu, then open this window
+            again. Your writing stays where it is.
+          </p>
         </div>
-        {/* Quiet-companion footer — affirmation, never a metric. */}
-        <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-          <Heart className="h-3 w-3" aria-hidden="true" />
-          Small steps, meaningful change.
-        </p>
+      </WindowFrame>
+    )
+
+  return (
+    <WindowFrame title="Your year is waiting">
+      <p className="text-pretty text-sm text-muted-foreground">
+        Sign in to see your finished lines in the browser too. Your notes and
+        files stay on this Mac, and CoreLive works without an account.
+      </p>
+      <div className="mt-6">
+        <ElectronOAuthButtons />
       </div>
-    </div>
+      {/* Follows the theme and is no real data, so it does not use the colors of the days. */}
+      <div className="mt-auto flex gap-1 pt-6" aria-hidden="true">
+        {HEATMAP_RIBBON_CELLS.map((cell) => (
+          <span
+            key={cell.id}
+            className="h-2.5 flex-1 rounded-[3px]"
+            style={{ backgroundColor: LOGIN_RIBBON_LEVEL_FILLS[cell.level] }}
+          />
+        ))}
+      </div>
+    </WindowFrame>
+  )
+}
+
+/**
+ * The frame of every state of the window: its name, a heading, and a strip at the top that moves it.
+ * The window has no title bar, and the traffic lights stand in the strip.
+ * @example <WindowFrame title="You are signed in">…</WindowFrame>
+ */
+function WindowFrame({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <main className="flex min-h-screen w-full flex-col bg-background px-6 pb-6">
+      <div
+        aria-hidden="true"
+        className="h-10 shrink-0 [-webkit-app-region:drag]"
+      />
+      <p className="text-xs font-semibold text-muted-foreground">CoreLive</p>
+      <h1 className="mb-2 mt-3 text-balance text-2xl font-semibold leading-tight">
+        {title}
+      </h1>
+      {children}
+    </main>
+  )
+}
+
+/** "Loading…", and after ten seconds what helps. The time limit of the Mac app ends when the page itself is there.
+ * @example <LoadingWindow />
+ */
+function LoadingWindow() {
+  const [isSlow, setIsSlow] = useState(false)
+  useInitialEffect(() => {
+    const timer = setTimeout(() => setIsSlow(true), LOADING_ENDS_AFTER_MS)
+    return (): void => clearTimeout(timer)
+  })
+
+  if (isSlow)
+    return (
+      <WindowFrame title="Sign-in could not load">
+        <div role="alert" className="space-y-6">
+          <p className="text-pretty text-sm text-muted-foreground">
+            Check your connection, then try again. You can keep writing in
+            LiveEditor meanwhile.
+          </p>
+          <Button
+            type="button"
+            className="w-full"
+            onClick={() => window.location.reload()}
+          >
+            Try again
+          </Button>
+        </div>
+      </WindowFrame>
+    )
+  return (
+    <WindowFrame title="Loading…">
+      <p role="status" className="sr-only">
+        Sign-in is loading.
+      </p>
+      <span
+        aria-hidden="true"
+        className="block size-5 rounded-full border-2 border-border border-t-primary motion-safe:animate-spin"
+      />
+    </WindowFrame>
   )
 }

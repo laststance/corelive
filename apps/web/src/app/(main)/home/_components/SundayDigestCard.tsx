@@ -4,7 +4,6 @@ import { X } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { useMounted } from '@/hooks/use-mounted'
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 import { aggregateLastSevenDays } from '@/lib/aggregate-last-seven-days'
@@ -13,6 +12,8 @@ import { log } from '@/lib/logger'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 
 import { CategoryTotals } from './CategoryTotals'
+import { describeDayCount } from './describeDayCount'
+import { HomeSection } from './HomeSection'
 
 /**
  * Window the digest summarises. Anchored to the *local* Sunday so the user's
@@ -147,8 +148,7 @@ function localSundayIso(now: Date): string {
  * - Top categories the user touched
  *
  * Voice follows DESIGN.md §Voice (quiet companion, never KPI grading). When
- * the week was zero, the card shows a soft "the room was quiet this week"
- * line instead of suppressing entirely — the digest is meant to reassure
+ * the week was zero, the card says that this is fine too instead of suppressing entirely — the digest is meant to reassure
  * on rest weeks too (north star: self-affirmation, never failure framing).
  *
  * Dismiss is scoped to the calendar week via a localStorage key keyed on
@@ -199,52 +199,47 @@ export const SundayDigestCard = function SundayDigestCard({
   if (!isSunday) return null
   if (dismissed) return null
   // Note: an empty `dataByDate` does NOT suppress the card — a fully
-  // quiet week is exactly the case the "the room was quiet this week —
-  // that is fine too." copy was added for (DESIGN.md north star:
+  // quiet week is exactly the case that "That is fine too." was written for (DESIGN.md north star:
   // self-affirmation, never failure framing).
 
   return (
-    <Card aria-label="A quiet Sunday recap">
-      <CardContent className="space-y-3 p-6">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h2 className="type-h3">A quiet Sunday recap</h2>
-            <p className="type-body text-foreground">
-              {weekStats.totalCompleted === 0
-                ? 'The room was quiet this week — that is fine too.'
-                : `${weekStats.totalCompleted} things made it onto the wall.`}
-            </p>
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Dismiss the Sunday recap until next week"
-            onClick={handleDismiss}
-            className="size-7 text-muted-foreground hover:text-foreground"
-          >
-            <X className="size-4" />
-          </Button>
-        </div>
-
-        {bestDay ? (
-          <p className="text-sm text-muted-foreground">
-            Brightest day:{' '}
-            <span className="text-foreground">
-              {formatCalendarDay(bestDay.date, 'longWithWeekday')}
-            </span>{' '}
-            <span className="font-mono tabular-nums">
-              {bestDay.count} {bestDay.count === 1 ? 'thing' : 'things'}
-            </span>
+    <HomeSection aria-label="A quiet Sunday recap">
+      <div className="flex items-start justify-between gap-3">
+        <div className="space-y-1">
+          <h2 className="type-h3">A quiet Sunday recap</h2>
+          <p className="type-body text-foreground">
+            {weekStats.totalCompleted === 0
+              ? 'No finished lines this week. That is fine too.'
+              : `${describeDayCount(weekStats.totalCompleted)} this week.`}
           </p>
-        ) : null}
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Dismiss the Sunday recap until next week"
+          onClick={handleDismiss}
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
 
-        {weekStats.topCategories.length > 0 && (
-          <CategoryTotals
-            categories={weekStats.topCategories}
-            label="Top categories this week"
-          />
-        )}
-      </CardContent>
-    </Card>
+      {bestDay ? (
+        <p className="text-sm text-muted-foreground">
+          Fullest day:{' '}
+          <span className="text-foreground">
+            {formatCalendarDay(bestDay.date, 'longWithWeekday')},
+          </span>{' '}
+          <span>{describeDayCount(bestDay.count)}</span>
+        </p>
+      ) : null}
+
+      {weekStats.topCategories.length > 0 && (
+        <CategoryTotals
+          categories={weekStats.topCategories}
+          label="Top categories this week"
+        />
+      )}
+    </HomeSection>
   )
 }

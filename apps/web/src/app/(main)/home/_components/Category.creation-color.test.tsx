@@ -80,7 +80,7 @@ vi.mock('@/lib/orpc/client-query', () => ({
 }))
 vi.mock('@/hooks/useCategoryMutations', () => ({
   useCategoryMutations: () => ({
-    createMutation: { mutate: create, isPending: false },
+    createMutation: { mutateAsync: create, isPending: false },
   }),
 }))
 vi.mock('@/hooks/useCategorySync', () => ({ useCategorySync: (): void => {} }))
@@ -125,10 +125,11 @@ test('an explicit category color survives choosing and changing its parent', asy
   expect(
     screen.getByRole('button', { name: 'Select green color' }),
   ).toHaveAttribute('aria-pressed', 'true')
-  expect(create).toHaveBeenCalledWith(
-    { name: 'Design', color: 'green', parentId: 3 },
-    expect.anything(),
-  )
+  expect(create).toHaveBeenCalledWith({
+    name: 'Design',
+    color: 'green',
+    parentId: 3,
+  })
 })
 
 test('an untouched color follows the selected parent and suggests an unused one for a main category', async () => {
@@ -155,26 +156,22 @@ test('an untouched color follows the selected parent and suggests an unused one 
   await user.click(screen.getByRole('option', { name: 'None — main category' }))
   await user.click(screen.getByRole('button', { name: 'Create' }))
   // Assert
-  expect(create).toHaveBeenNthCalledWith(
-    1,
-    { name: 'Design', color: 'rose', parentId: 1 },
-    expect.anything(),
-  )
+  expect(create).toHaveBeenNthCalledWith(1, {
+    name: 'Design',
+    color: 'rose',
+    parentId: 1,
+  })
   expect(create).toHaveBeenNthCalledWith(
     2,
     // Rose, violet and blue already belong to main categories.
     { name: 'Design', color: 'green', parentId: null },
-    expect.anything(),
   )
 })
 
 test('successful creation resets the explicit color so the next child inherits its parent', async () => {
   // Arrange
   const user = userEvent.setup()
-  create.mockImplementation(
-    (_input: unknown, callbacks: { onSuccess: () => void }) =>
-      callbacks.onSuccess(),
-  )
+  create.mockResolvedValue({ id: 9 })
   render(
     <SidebarProvider>
       <Category onOpenManageAction={vi.fn()} />
@@ -197,9 +194,9 @@ test('successful creation resets the explicit color so the next child inherits i
   await user.click(screen.getByRole('option', { name: 'Work' }))
   await user.click(screen.getByRole('button', { name: 'Create' }))
   // Assert
-  expect(create).toHaveBeenNthCalledWith(
-    2,
-    { name: 'Second', color: 'rose', parentId: 1 },
-    expect.anything(),
-  )
+  expect(create).toHaveBeenNthCalledWith(2, {
+    name: 'Second',
+    color: 'rose',
+    parentId: 1,
+  })
 })

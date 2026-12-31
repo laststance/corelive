@@ -109,5 +109,15 @@
       "fix": "Resolve reported code health findings without weakening thresholds."
     }
   ],
-  "runner": "pnpm test:selected {files}"
+  "runner": "pnpm test:selected {files}",
+  "allowlist": [
+    {
+      "finding": "pii.phone.e164",
+      "paths": [
+        "apps/web/drizzle/meta/_journal.json"
+      ],
+      "pattern": "1[0-9]{12}",
+      "reason": "drizzle-kit writes the time of each migration in milliseconds"
+    }
+  ]
 }

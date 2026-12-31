@@ -1,6 +1,7 @@
 import type { SignOutResult } from '@corelive/desktop-contract/offline-account'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
+import { ChevronRight } from 'lucide-react'
 import { useRef, useState, type ReactNode, type RefObject } from 'react'
 
 import { useSettingsSectionVisible } from '../SettingsNavigation'
@@ -21,6 +22,7 @@ type Ui =
   | { kind: 'clearing' }
   | { kind: 'flush-failed' }
   | { kind: 'offline' }
+  | { kind: 'failed' }
 
 /** Where focus should land once the next render has the target mounted (DA14). */
 type FocusTarget = 'heading' | 'sign-in' | 'sign-out' | 'cancel'
@@ -156,11 +158,11 @@ export function AccountSection({
   /**
    * Runs one account action; a rejected IPC call lands on `fallback` instead of a stuck busy state.
    * @param action - The action body.
-   * @param fallback - What to show after a rejection (idle unless a retry must stay offered).
+   * @param fallback - What to show after a rejection (a plain failure unless a retry must stay offered).
    */
   const guarded = async (
     action: () => Promise<void>,
-    fallback: Ui = { kind: 'idle' },
+    fallback: Ui = { kind: 'failed' },
   ): Promise<void> => {
     try {
       await action()
@@ -244,9 +246,13 @@ export function AccountSection({
   const openDashboardButton = (
     <Button
       data-primary="true"
-      onClick={() => void api.account.openDashboard()}
+      onClick={() =>
+        void guarded(async () => {
+          await api.account.openDashboard()
+        })
+      }
     >
-      Open Dashboard
+      Open CoreLive Dashboard
     </Button>
   )
   const signOutButton = (primary: boolean) => (
@@ -293,9 +299,9 @@ export function AccountSection({
   const statusLine = ((): string => {
     const upload = account.firstUpload
     if (upload?.state === 'uploading' && upload.count > 0)
-      return `Sending ${keepsPhrase(upload.count)} to your Dashboard…`
+      return `Sending ${keepsPhrase(upload.count)} to CoreLive Dashboard…`
     if (uploadDone !== null && uploadDone > 0)
-      return `${keepsPhrase(uploadDone)} ${uploadDone === 1 ? 'is' : 'are'} on your Dashboard`
+      return `${keepsPhrase(uploadDone)} ${uploadDone === 1 ? 'is' : 'are'} on CoreLive Dashboard`
     const checked =
       account.lastSyncedAt === null
         ? null
@@ -314,8 +320,8 @@ export function AccountSection({
         <p>
           Connect this Mac to{' '}
           <MiddleTruncate text={pending.displayEmail || 'your account'} />? Your
-          finished lines and categories on this Mac will appear on the
-          Dashboard. Your writing stays on this Mac.
+          finished lines and categories will appear on CoreLive Dashboard. Your
+          notes stay on this Mac.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -380,8 +386,8 @@ export function AccountSection({
     body = (
       <>
         <p>
-          This Mac syncs with <MiddleTruncate text={email} />. Your writing
-          stays on this Mac.
+          You are signed out of <MiddleTruncate text={email} />. Sign in to sync
+          again. Your writing stays on this Mac.
         </p>
         <div className="flex flex-wrap gap-2">{signInButton}</div>
       </>
@@ -390,8 +396,8 @@ export function AccountSection({
     body = (
       <>
         <p>
-          Your writing is saved on this Mac. Sign in to also see it on the
-          Dashboard.
+          CoreLive works without an account. Sign in to see your finished lines
+          on CoreLive Dashboard too. Your notes stay on this Mac.
         </p>
         <div className="flex flex-wrap gap-2">{signInButton}</div>
       </>
@@ -404,30 +410,55 @@ export function AccountSection({
       <div className="space-y-3">
         <SignOutNotes ui={ui} onClearAgain={() => void clearAgain()} />
         {ui.kind === 'flush-failed' && (
+          <div role="alert" className="space-y-2">
+            <p className="text-destructive">
+              You are still signed in, because LiveEditor could not save your
+              writing. Try again, or copy it in LiveEditor first.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void confirmSignOut()}
+              >
+                Try again
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void api.liveEditor.show()}
+              >
+                Open LiveEditor
+              </Button>
+            </div>
+          </div>
+        )}
+        {ui.kind === 'failed' && (
           <p role="alert" className="type-small text-destructive">
-            Not saved — retry or copy your writing
+            That did not work. Your writing is saved on this Mac. Please try
+            again.
           </p>
         )}
         {ui.kind === 'offline' && (
-          <p role="alert" className="type-small text-muted-foreground">
+          <p role="alert" className="type-small text-destructive">
             Sign-in needs an internet connection. Your writing is saved on this
             Mac.
           </p>
         )}
         {account.signIn === 'unreachable' && (
-          <p role="alert" className="type-small text-muted-foreground">
-            Couldn&apos;t reach the sign-in page. Your writing is saved on this
-            Mac.
+          <p role="alert" className="type-small text-destructive">
+            Could not reach the sign-in page. Your writing is saved on this Mac.
           </p>
         )}
         {body}
         <Button
           variant="link"
           size="sm"
-          className="h-auto p-0 text-muted-foreground"
+          className="h-auto gap-1 p-0 has-[>svg]:px-0"
           onClick={onOpenSyncDetails}
         >
           {lookCount > 0 ? needsALookLabel(lookCount) : 'Sync details'}
+          <ChevronRight aria-hidden="true" />
         </Button>
       </div>
     </SettingsSection>
@@ -462,7 +493,7 @@ function SignOutNotes({
   return (
     <div role="status" className="space-y-2">
       <p className="type-small text-muted-foreground">
-        Signed out. Some sign-in data couldn&apos;t be cleared from this Mac.
+        Signed out. Some sign-in data could not be cleared from this Mac.
       </p>
       <Button
         variant="outline"

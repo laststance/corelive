@@ -70,6 +70,10 @@ const OUTSIDE_THE_HELP: readonly { path: RegExp; because: string }[] = [
     path: /^apps\/web\/src\/components\/(auth|login-shell)\//,
     because: 'Signing in is no part of a window that the help lists.',
   },
+  {
+    path: /^apps\/web\/src\/components\/WrongAddress\.tsx/,
+    because: 'It is the answer to an address that no page has.',
+  },
 ]
 
 /** What a dialog of macOS says when there is nothing to decide. */
@@ -386,11 +390,14 @@ async function readAnswers(
   )
 }
 
-/** Finds buttons outside the listed windows that no text of the help explains. */
+/** Finds buttons outside the listed windows that no text and no list of the help explains. */
 function compareAnswers(answers: readonly Answer[]): Problem[] {
   const said = textsOfTheHelp().map(({ text }) => text)
+  const listed = REFERENCE_PAGES.flatMap(namesInPage)
   return answers
-    .filter(({ name }) => !PLAIN_ANSWERS.includes(name))
+    .filter(
+      ({ name }) => !PLAIN_ANSWERS.includes(name) && !listed.includes(name),
+    )
     .filter(
       ({ name }) =>
         !said.some(

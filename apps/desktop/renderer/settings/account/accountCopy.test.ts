@@ -26,8 +26,8 @@ test('words a check from minutes, hours and days ago relatively', () => {
 
 test('counts keeps and changes with the right singular', () => {
   // Arrange / Act / Assert
-  expect(keepsPhrase(1)).toBe('1 keep')
-  expect(keepsPhrase(3)).toBe('3 keeps')
+  expect(keepsPhrase(1)).toBe('1 finished line')
+  expect(keepsPhrase(3)).toBe('3 finished lines')
   expect(needsALookLabel(1)).toBe('1 change needs a look')
   expect(needsALookLabel(2)).toBe('2 changes need a look')
 })

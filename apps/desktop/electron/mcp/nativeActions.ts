@@ -1,5 +1,6 @@
 import {
   DEFAULT_SHORTCUT_OPEN_SOUND_SELECTION,
+  DOCUMENTATION_URL,
   SHORTCUT_OPEN_SOUND_CUES,
   isShortcutOpenSoundSelection,
 } from '@corelive/desktop-contract/constants'
@@ -8,7 +9,7 @@ import type { BrowserWindow } from 'electron'
 
 import type { AutoUpdater } from '../AutoUpdater'
 import type { ConfigManager } from '../ConfigManager'
-import { HELP_URL, WEBSITE_URL } from '../constants'
+import { WEBSITE_URL } from '../constants'
 import type { MenuManager } from '../MenuManager'
 import {
   isLocalEditorDocument,
@@ -30,6 +31,8 @@ export interface NativeActionContext {
   menu: () => MenuManager | null
   updater: () => AutoUpdater | null | Promise<AutoUpdater | null>
   prepareQuit: () => Promise<boolean>
+  /** The app runs from the DMG or from Downloads, where some actions cannot work. */
+  needsMove: () => boolean
 }
 const sound = new ShortcutOpenSoundPlayer()
 
@@ -173,7 +176,9 @@ export async function runNativeAction(
       if (!instance)
         throw new McpActionError(
           'updater-unavailable',
-          'Wait for CoreLive’s update service or check for updates in the application.',
+          deps.needsMove()
+            ? 'CoreLive updates itself only in the Applications folder. Ask the user to press Move to Applications in its Settings.'
+            : 'Wait for CoreLive’s update service or check for updates in the application.',
         )
       return instance
     } finally {
@@ -298,8 +303,18 @@ export async function runNativeAction(
         await applyNativeSetting('settings:setShowInMenuBar', args.enabled),
         'partial',
       ),
-    set_start_at_login: async (args) =>
-      saved(await applyNativeSetting('settings:setStartAtLogin', args.enabled)),
+    set_start_at_login: async (args) => {
+      const isSaved = await applyNativeSetting(
+        'settings:setStartAtLogin',
+        args.enabled,
+      )
+      if (args.enabled && !isSaved && deps.needsMove())
+        throw new McpActionError(
+          'operation-refused',
+          'CoreLive starts at login only from the Applications folder. Ask the user to press Move to Applications in its Settings.',
+        )
+      return saved(isSaved)
+    },
     reset_settings_window_size: () => {
       const { persisted, applied } = windows.resetSettingsPopoverSize()
       return { ...saved(persisted, applied ? 'partial' : 'unknown'), applied }
@@ -377,7 +392,7 @@ export async function runNativeAction(
       menu().showKeyboardShortcuts(dialogHost(deps))
       return { status: 'opened' }
     },
-    open_documentation: async () => openLink(HELP_URL),
+    open_documentation: async () => openLink(DOCUMENTATION_URL),
     open_project_page: async () => openLink(WEBSITE_URL),
     open_issue_tracker: async () =>
       openLink('https://github.com/laststance/corelive/issues'),
@@ -423,7 +438,7 @@ function dialogHost(deps: NativeActionContext): BrowserWindow {
 }
 
 /** Opens one of the project links offered by the Mac Help menu.
- * @example await openLink(HELP_URL)
+ * @example await openLink(DOCUMENTATION_URL)
  */
 async function openLink(url: string) {
   await shell.openExternal(url)

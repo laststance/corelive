@@ -218,6 +218,9 @@ describeIfDb('prefetchHomeBootstrap', () => {
         ],
         streaks: { current: 1, longest: 1 },
         total: 1,
+        // An old web task is no line that a Mac has sent.
+        lastReceivedAt: null,
+        firstDay: '2026-07-18',
       },
       journal: {
         entries: [

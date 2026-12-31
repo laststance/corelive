@@ -1,9 +1,7 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
-import type {
-  OfflineCompletion,
-  OfflineEditorSnapshot,
-} from '@corelive/desktop-contract/offline-workspace-v2'
+import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
+import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import {
   useCallback,
@@ -21,13 +19,17 @@ import { getDraftInputLimit } from './editor/draftInputLimit'
 import type {
   DurableEditorStore,
   DurableEditorSnapshot,
+  UndoneLine,
 } from './editor/DurableEditorStore'
-import { useEditorInput } from './editor/editorInput'
+import { rowAt, useEditorInput } from './editor/editorInput'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
 import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
+import { WindowOptions } from './editor/WindowOptions'
+import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
+import { MoveToApplicationsLine } from './MoveToApplications'
 import { NativeDetails } from './NativeDetails'
 import {
   NativeFooter,
@@ -41,6 +43,8 @@ import { NativeStateScene } from './NativeStateScene'
 import { YourYear } from './year/YourYear'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
+/** How long the answer to a key that had nothing to do stays. */
+const KEY_ANSWER_MS = 3000
 /** An open dialog, menu or form over the editor. */
 const POPUP = '[role=dialog], [data-slot=popover-content]'
 
@@ -62,6 +66,12 @@ export function NativeEditor({
   }>({ view: 'note', generation: 0 })
   /** View ▸ Your Year was chosen before the notes were open. */
   const [isYearWanted, setIsYearWanted] = useState(false)
+  /** The writer chose the recovery copy; its notes are not open yet. */
+  const [isRecovering, setIsRecovering] = useState(false)
+  /** The session that began with a recovery copy, whose note says so once. */
+  const [recoveredGeneration, setRecoveredGeneration] = useState<number | null>(
+    null,
+  )
   const isOpening = snapshot.main.phase === 'opening'
   const onOpenYearEarly = useEffectEvent(() => {
     if (isOpening) setIsYearWanted(true)
@@ -82,6 +92,10 @@ export function NativeEditor({
     setIsYearWanted(false)
     setOpened({ view: 'year', generation: snapshot.main.generation })
   }
+  if (isRecovering && snapshot.main.phase === 'ready') {
+    setIsRecovering(false)
+    setRecoveredGeneration(snapshot.main.generation)
+  }
   if (snapshot.main.phase !== 'ready') {
     const id = `${snapshot.main.generation}-${snapshot.main.phase}`
     return (
@@ -90,6 +104,7 @@ export function NativeEditor({
         snapshot={snapshot.main}
         host={store.host}
         close={async () => api.window.close()}
+        onRecovering={setIsRecovering}
       />
     )
   }
@@ -102,6 +117,7 @@ export function NativeEditor({
       state={snapshot}
       main={snapshot.main}
       view={opened.generation === generation ? opened.view : 'note'}
+      isRecovered={recoveredGeneration === generation}
       onView={(view) => setOpened({ view, generation })}
     />
   )
@@ -117,22 +133,28 @@ function PreparedEditor({
   state,
   main,
   view,
+  isRecovered,
   onView,
 }: {
   api: LiveEditorAPI
   store: DurableEditorStore
   state: DurableEditorSnapshot
   main: ReadySnapshot
+  /** The notes come from the recovery copy that the writer just chose. */
+  isRecovered: boolean
   view: EditorView
   onView: (view: EditorView) => void
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   const detailsButton = useRef<HTMLButtonElement>(null)
   const yearButton = useRef<HTMLButtonElement>(null)
-  /** Closing the year goes back to this button, or to the note when the menu opened it. */
-  const isYearFromButton = useRef(false)
   const [retrying, setRetrying] = useState(false)
-  const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
+  const [hasSeenYear, setHasSeenYear] = useState(view === 'year')
+  const [feedback, setFeedback] = useState<ActionFeedback | null>(
+    isRecovered
+      ? { text: 'Your recovery copy is open.', origin: 'note' }
+      : null,
+  )
   useEffect(() => {
     if (feedback?.expiresAt === undefined) return
     // Only this acknowledged message expires; later action feedback keeps its own lifetime.
@@ -145,7 +167,8 @@ function PreparedEditor({
   const [windowVersion, setWindowVersion] = useState(0)
   const getHost = useMemo(() => () => api, [api])
   const reportWindowError = useCallback(
-    (message: string): void => setFeedback({ text: message, isProblem: true }),
+    (message: string): void =>
+      setFeedback({ text: message, isProblem: true, origin: 'note' }),
     [],
   )
   const refreshWindow = useCallback(
@@ -184,13 +207,10 @@ function PreparedEditor({
     flushSync(() => onView('note'))
     textarea.current?.focus()
   }
-  const toggleYear = (isFromButton: boolean): void => {
+  const toggleYear = (): void => {
     if (view !== 'year') {
-      isYearFromButton.current = isFromButton
+      setHasSeenYear(true)
       onView('year')
-    } else if (isYearFromButton.current) {
-      onView('note')
-      yearButton.current?.focus()
     } else showNote()
   }
   const onRevealed = useEffectEvent(() => {
@@ -202,7 +222,7 @@ function PreparedEditor({
   const onOpenYear = useEffectEvent((canClose: boolean) => {
     // A form that is open would lose what was typed. The key of the menu also reaches past a dialog.
     if (document.querySelector(POPUP)) return
-    if (canClose || view !== 'year') toggleYear(false)
+    if (canClose || view !== 'year') toggleYear()
   })
   // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
   useEffect(() => store.host.onOpenYear(onOpenYear), [store])
@@ -224,9 +244,77 @@ function PreparedEditor({
     ref: textarea,
     value: state.text,
     isNotesOnly,
-    onChange: (text, range) => store.edit(text, range),
-    onKeep: (field) => {
-      if (!state.exitPending) void store.completeAt(field.selectionStart)
+    isAfterFinish: () => store.isAfterFinish(),
+    hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
+    onChange: (text, range) => {
+      // Whoever writes has read the answer to the last key.
+      if (feedback?.expiresAt !== undefined) setFeedback(null)
+      store.edit(text, range)
+    },
+    onKeep: (field, caret) => {
+      if (state.exitPending) return
+      const { value, selectionStart, selectionEnd } = field
+      // A key that does nothing without a word looks broken.
+      const answer = (text: string, onUndo?: () => void): void =>
+        setFeedback({
+          text,
+          origin: 'note',
+          expiresAt: Date.now() + KEY_ANSWER_MS,
+          ...(onUndo ? { onUndo } : {}),
+        })
+      // The result of an earlier Undo beside the new line would read as one result.
+      setFeedback(null)
+      if (selectionStart !== selectionEnd) {
+        void store
+          .completeLines(selectionStart, selectionEnd)
+          .then(({ hasOpenLine, finished }) => {
+            if (!hasOpenLine) answer('There is no open line in the selection.')
+            if (finished.length === 0) return
+            // Lines that stay selected would be replaced by the next letters. Without a selection, somebody wrote on already.
+            if (field.selectionStart !== field.selectionEnd) {
+              const { row, start } = rowAt(field.value, field.selectionEnd)
+              const caret = start + row.length
+              field.setSelectionRange(caret, caret)
+              store.setSelection({
+                start: caret,
+                end: caret,
+                direction: 'none',
+              })
+            }
+            if (finished.length > 1)
+              setFeedback({
+                text: `${finished.length} lines finished. They stay with today.`,
+                origin: 'note',
+                expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+                onUndo: () => void undoTogether(finished),
+              })
+          })
+        return
+      }
+      const intent = getKeepLineIntent(value, caret)
+      if (!intent) answer('Write a line first.')
+      else if (
+        intent.kind === 'checked' &&
+        !settings.liveEditorClearOnComplete
+      ) {
+        const completionId = store.completionAt(caret)
+        answer(
+          'This line is finished already.',
+          completionId ? () => void undoTogether([completionId]) : undefined,
+        )
+      }
+      void store.completeAt(caret)
+    },
+    onUndoFinish: () => {
+      const line = store.lastFinish()
+      if (!line) return false
+      void undo(line)
+      return true
+    },
+    onRedoFinish: () => {
+      const isRedone = store.redoFinish()
+      if (isRedone) setFeedback(null)
+      return isRedone
     },
     onSelection: (selection) => store.setSelection(selection),
     onComposition: (composing) => store.setComposing(composing),
@@ -238,6 +326,18 @@ function PreparedEditor({
     const selection = store.getSelection()
     field.setSelectionRange(selection.start, selection.end, selection.direction)
   }, [store, state.selectionRevision])
+  useLayoutEffect(() => {
+    const field = textarea.current
+    // The caret of a list of lines stands at its end, so the end has to be in sight when the note opens.
+    if (!field) return
+    if (field.selectionStart === field.value.length)
+      field.scrollTop = field.scrollHeight
+    else if (field === document.activeElement) {
+      // Taking the focus again scrolls to a caret that was kept from the last start.
+      field.blur()
+      field.focus()
+    }
+  }, [workspace.selectedCategoryId])
   useEffect(() => {
     if (!state.notice) return
     const timer = setTimeout(
@@ -263,7 +363,41 @@ function PreparedEditor({
     [store, onView],
   )
 
-  const undo = async (completion: OfflineCompletion): Promise<void> => {
+  const finishAgain = async (
+    line: UndoneLine,
+    noteId: string,
+  ): Promise<void> => {
+    const result = await store.finishAgain(line, noteId)
+    setFeedback({
+      text: {
+        finished: 'Finished again, with its old time.',
+        'in-note':
+          'Finished again, with its old time. Its category could not be changed.',
+        refused: 'Could not finish it again. Its text is safe in your note.',
+      }[result],
+      origin: view,
+      undoneBy: document.activeElement,
+    })
+  }
+
+  /** Takes back the lines that were finished together, from the last to the first. */
+  const undoTogether = async (finished: string[]): Promise<void> => {
+    setFeedback(null)
+    let opened = 0
+    for (const id of [...finished].reverse())
+      if ((await store.undo(id)) !== null) opened++
+    setFeedback({
+      text:
+        opened === 1
+          ? 'The line is open again.'
+          : `${opened} lines are open again.`,
+      origin: 'note',
+      expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+    })
+    textarea.current?.focus()
+  }
+
+  const undo = async (completion: UndoneLine): Promise<void> => {
     const pressedButton = document.activeElement
     const noteId = await store.undo(completion.id)
     if (noteId === null) {
@@ -276,18 +410,32 @@ function PreparedEditor({
     const { categories, selectedCategoryId } =
       answered.phase === 'ready' ? answered.workspace : workspace
     const note = categories.find((entry) => entry.id === noteId)
+    const isInNote = view === 'note'
+    const isHere = noteId === selectedCategoryId
     setFeedback({
-      text: `Restored to ${note ? getCategoryPath(note, categories) : 'its category'}.`,
-      ...(noteId !== selectedCategoryId ? { categoryId: noteId } : {}),
+      text:
+        isInNote && isHere
+          ? 'The line is open again.'
+          : `Restored to ${note ? getCategoryPath(note, categories) : 'its category'}.`,
+      origin: view,
+      ...(isHere ? {} : { categoryId: noteId }),
+      // Beside the note, a message only stays for a moment: the save status has its place there.
+      ...(isInNote
+        ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
+        : note && !note.notesOnly
+          ? { onFinishAgain: () => void finishAgain(completion, noteId) }
+          : {}),
       undoneBy: pressedButton,
     })
+    // The pressed button goes away with its message, and the writer goes on in the note. Someone who went on
+    // to another control meanwhile stays there.
+    const focused = document.activeElement
+    if (isInNote && (focused === pressedButton || focused === document.body))
+      textarea.current?.focus()
   }
   const closeDetails = (): void => {
-    onView('note')
-    // Returning to the entry control preserves keyboard order; the hidden textarea never lost its caret.
-    requestAnimationFrame(() =>
-      (detailsButton.current ?? textarea.current)?.focus(),
-    )
+    // "Back to note" means writing on. A focus on the button would take the next letters, and a space would open Details again.
+    showNote()
   }
   const run = async (
     operation: () => Promise<unknown>,
@@ -297,15 +445,17 @@ function PreparedEditor({
       outcome?.failure ?? 'Could not complete that action. Please try again.'
     try {
       const result = await operation()
-      if (outcome)
+      const text = result === false ? failure : outcome?.success
+      if (outcome && text !== undefined)
         setFeedback({
-          text: result === false ? failure : outcome.success,
+          text,
+          origin: view,
           ...(result !== false && outcome.durationMs !== undefined
             ? { expiresAt: Date.now() + outcome.durationMs }
             : {}),
         })
     } catch {
-      setFeedback({ text: failure })
+      setFeedback({ text: failure, origin: view })
     }
   }
   const retrySave = async (): Promise<void> => {
@@ -315,6 +465,8 @@ function PreparedEditor({
       await store.retry()
     } finally {
       setRetrying(false)
+      // The pressed button is gone with its message. Someone in Details keeps the place there.
+      if (view === 'note') textarea.current?.focus()
     }
   }
   const statusProps = {
@@ -324,11 +476,17 @@ function PreparedEditor({
     main,
     store,
     view,
+    hasStatusLine: settings.liveEditorShowStatusBar,
+    isNotesOnly,
+    shortcut: windowSettings.shortcut,
+    field: textarea,
+    hasSeenYear,
+    onFinishLine: input.handleKeepLineClick,
     detailsButton,
     onDetails: (): void =>
       view === 'details' ? closeDetails() : onView('details'),
     yearButton,
-    onYear: (): void => toggleYear(true),
+    onYear: (): void => toggleYear(),
     feedback,
     onDismiss: (): void => setFeedback(null),
     onSelect: select,
@@ -368,7 +526,19 @@ function PreparedEditor({
   return (
     <SharedEditorSurface
       noteMaxLength={getDraftInputLimit(workspace.draft)}
-      windowSettings={windowSettings}
+      windowOptions={
+        <WindowOptions
+          windowSettings={windowSettings}
+          error={feedback?.isProblem ? feedback.text : null}
+          shortcut={windowSettings.shortcut}
+          onOpenSettings={async () =>
+            store.host.openSettings().then(
+              () => true,
+              () => false,
+            )
+          }
+        />
+      }
       textareaProps={input.textareaProps}
       // Keep mode ("Clear finished lines" off) leaves finished rows in place, struck through.
       strikeFinishedLines={!settings.liveEditorClearOnComplete}
@@ -382,6 +552,7 @@ function PreparedEditor({
           unlistedActiveCategoryName={selectedPlaceholderName}
           onCategoryValueChange={(value) => void select(value)}
           onCategoryCommand={async (command) => store.categoryCommand(command)}
+          onCreated={showNote}
         />
       }
       ember={
@@ -397,16 +568,21 @@ function PreparedEditor({
       nativeHeader={<NativeHeaderActions {...statusProps} />}
       nativeFooter={
         settings.liveEditorShowStatusBar ? (
-          <NativeFooter {...statusProps} />
+          <div className="shrink-0">
+            <NativeFooter {...statusProps} />
+            <MoveToApplicationsLine api={api.place} store={store} main={main} />
+          </div>
         ) : undefined
       }
-      hidesControls={view === 'year'}
       details={
         view === 'year' ? (
           <YourYear
             store={store}
             main={main}
-            onClose={() => toggleYear(isYearFromButton.current)}
+            busy={state.busy}
+            onUndo={undo}
+            onFeedback={(text) => setFeedback({ text, origin: view })}
+            onClose={toggleYear}
             onWrite={writeLine}
             error={state.error}
             feedback={feedback}
@@ -426,18 +602,22 @@ function PreparedEditor({
             onClose={closeDetails}
             onUndo={undo}
             onSelect={select}
-            onFeedback={(text) => setFeedback({ text })}
+            onFeedback={(text) => setFeedback({ text, origin: view })}
           />
         ) : undefined
       }
       isCategoryListPending={false}
       isCategoryListError={false}
-      isMounted
       isLiveEditorConfigReady
       activeCategoryId={workspace.selectedCategoryId}
       isNoteFieldDisabled={state.exitPending}
       handleKeepLineClick={input.handleKeepLineClick}
       closeWindow={() => void run(async () => api.window.close())}
+      closeHint={
+        windowSettings.shortcut
+          ? `Close LiveEditor. ${formatAcceleratorForDisplay(windowSettings.shortcut, 'darwin')} brings it back.`
+          : undefined
+      }
     />
   )
 }

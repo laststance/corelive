@@ -25,6 +25,8 @@ import { THEME_FAMILY_LABEL } from '@corelive/live-editor/themes'
 
 import type { ReferencePage } from '../types'
 
+import { capitalized } from './capitalized'
+
 const labelsOf = (options: readonly { label: string }[]): string[] =>
   options.map(({ label }) => label)
 
@@ -41,41 +43,51 @@ export const MAC_SETTINGS: ReferencePage = {
       title: 'Application',
       entries: [
         {
-          name: 'Hide App Icon',
+          name: 'Hide app icon',
           words: 'dock',
           text: 'Takes the CoreLive icon out of the Dock. The menus of CoreLive at the top of the screen are gone too. Open it with your shortcut or with its icon at the top right.',
           starts: 'Off',
         },
         {
-          name: 'Show in Menu Bar',
+          name: 'Show in menu bar',
           words: 'tray icon',
           text: 'Shows the CoreLive icon at the top right of the screen. Its menu opens LiveEditor, Settings and CoreLive Dashboard.',
           starts: 'On',
         },
         {
-          name: 'Start at Login',
+          name: 'Start at login',
           words: 'launch open automatically boot',
-          text: 'Opens CoreLive when you log in to your Mac.',
+          text: 'Opens CoreLive when you log in to your Mac. CoreLive has to be in the Applications folder.',
           starts: 'Off',
         },
         {
+          name: 'Move to Applications',
+          words: 'install dmg downloads',
+          text: 'Appears when CoreLive is not in the Applications folder. CoreLive moves there, and opens again. **Start at login**, the Chrome extension, updates and AI agents need it there.',
+        },
+        {
           name: 'Chrome extension',
+          words: 'browser web page',
           text: 'Lets the CoreLive extension in Chrome add the page you read to your finished lines.',
           starts: 'Off',
         },
         {
-          name: 'Show Extension Folder',
-          text: 'Shows the folder with the extension in Finder. You drop this folder into Chrome once.',
+          name: 'How to add it to Chrome',
+          text: 'Opens the steps for the extension.',
         },
         {
-          name: 'Show on all desktops',
-          words: 'spaces mission control',
-          text: 'Shows LiveEditor on every desktop of your Mac, also beside an app that fills the screen. **Follow Spaces** in LiveEditor is the same setting.',
-          starts: 'Off',
+          name: 'Show extension folder',
+          text: 'Is the first of these steps. It shows the folder with the extension in Finder, and you drop this folder into Chrome once.',
         },
         {
-          name: 'Restore default size',
-          text: `Makes the Settings window ${SETTINGS_POPOVER_DEFAULT_WIDTH_PX} by ${SETTINGS_POPOVER_DEFAULT_HEIGHT_PX} again. Drag the edge of the window to make it larger.`,
+          name: 'Open',
+          covers: ['Open'],
+          text: 'Beside **Documentation**, it opens this help in your browser.',
+          words: 'documentation help website',
+        },
+        {
+          name: 'Reset size',
+          text: `Makes the Settings window ${SETTINGS_POPOVER_DEFAULT_WIDTH_PX} by ${SETTINGS_POPOVER_DEFAULT_HEIGHT_PX} again. Drag an edge of the window to change its size.`,
         },
         {
           name: 'Open config.json',
@@ -87,74 +99,98 @@ export const MAC_SETTINGS: ReferencePage = {
       title: 'LiveEditor',
       entries: [
         {
-          name: 'Show save and sync status',
-          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says whether finished lines wait to be sent. When it is off, CoreLive still saves, and still tells you about a problem.',
-          starts: 'On',
-        },
-        {
-          name: 'Show Today Ember',
-          text: 'Shows how many lines you finished today, with a small cell that lights up at the first one.',
-          starts: 'Off',
-        },
-        {
           name: 'Font',
-          words: 'typeface',
           text: 'The font of your writing.',
           choices: labelsOf(LIVE_EDITOR_FONT_FAMILIES),
           starts: 'Sans-serif',
         },
         {
           name: 'Font size',
-          words: 'bigger larger text',
           text: `The size of your writing, from ${LIVE_EDITOR_FONT_SIZE_MIN_PX} to ${LIVE_EDITOR_FONT_SIZE_MAX_PX} px.`,
           starts: `${DEFAULT_LIVE_EDITOR_FONT_SIZE_PX} px`,
+          words: 'bigger larger smaller text zoom',
         },
         {
           name: 'Text color',
-          text: 'The color of your writing. These three follow the theme.',
+          text: 'The color of your writing. These follow the theme.',
           choices: labelsOf(LIVE_EDITOR_TEXT_COLOR_PRESETS),
           starts: 'Default',
         },
         {
           name: 'Custom',
+          covers: ['Custom', 'Custom LiveEditor text color'],
           text: 'Any other color for your writing. It stays the same in light and in dark, so check that you can read it in both.',
         },
         {
-          name: 'Clear finished lines',
-          words: 'remove hide delete completed done',
-          text: 'Takes a finished line out of the note after a short time. The line is still in Details and in your year.',
-          starts: 'Off',
-        },
-        {
-          name: 'Clear delay',
-          text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**, and it is never longer than **Completion feedback duration**.`,
-          starts: `${seconds(DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS)} seconds`,
-        },
-        {
-          name: 'Completion feedback duration',
-          text: `How long the Undo button stays at the top of the window after you finish a line, from ${seconds(LIVE_EDITOR_TOAST_DURATION_MIN_MS)} to ${seconds(LIVE_EDITOR_TOAST_DURATION_MAX_MS)} seconds. In Details you can undo at any time.`,
-          starts: `${seconds(DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS)} seconds`,
+          name: 'Reset text',
+          text: 'Brings back the first font, size and color. It appears after you changed one of them.',
         },
         {
           name: 'Window opacity',
           words: 'transparent see through',
-          text: `How solid the LiveEditor window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%. The slider in LiveEditor is the same setting.`,
+          text: `How solid the LiveEditor window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%. The slider in the ⋯ menu of LiveEditor is the same setting.`,
           starts: '95%',
         },
         {
+          name: 'Show on all desktops',
+          words: 'spaces fullscreen follow',
+          text: 'Shows LiveEditor on every desktop of your Mac, also beside an app that fills the screen. The switch in the ⋯ menu of LiveEditor is the same setting.',
+          starts: 'Off',
+        },
+        {
           name: 'Keep on top',
-          words: 'always pin float front',
+          words: 'always pin float above front',
           text: 'Keeps LiveEditor above the windows of other apps.',
           starts: 'Off',
         },
         {
           name: 'Hide when switching apps',
-          text: 'Hides LiveEditor when you click another app. It is back when you return, and your writing is saved first.',
+          text: 'Hides LiveEditor when you click another app. Your writing is saved first, and your shortcut brings the window back.',
           starts: 'Off',
         },
         {
+          name: 'Show save and sync status',
+          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says whether finished lines wait to be sent. When it is off, CoreLive still saves, and still tells you about a problem.',
+          starts: 'On',
+        },
+        {
+          name: 'Show Today Ember',
+          text: 'Shows how many lines you finished today, with a small colored square above the note.',
+          starts: 'Off',
+        },
+        {
+          name: 'Reset',
+          text: 'Appears beside the value of a slider after you moved it. It brings back the first value.',
+        },
+      ],
+    },
+    {
+      title: 'Finished lines',
+      entries: [
+        {
+          name: 'Clear finished lines',
+          words: 'remove hide completed automatically',
+          text: 'Takes a finished line out of the note after a short time. The line is still in **Details** and in **Your year**.',
+          starts: 'Off',
+        },
+        {
+          name: 'Clear delay',
+          text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**, and it is never longer than **Show Undo for**.`,
+          starts: `${seconds(DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS)} seconds`,
+        },
+        {
+          name: 'Show Undo for',
+          text: `How long **Undo** stays below the note after you finish a line, from ${seconds(LIVE_EDITOR_TOAST_DURATION_MIN_MS)} to ${seconds(LIVE_EDITOR_TOAST_DURATION_MAX_MS)} seconds. In **Details** you can undo at any time.`,
+          starts: `${seconds(DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS)} seconds`,
+        },
+      ],
+    },
+    {
+      title: 'Daily lines',
+      entries: [
+        {
           name: 'Daily lines',
-          words: 'recurring repeat habit routine every day',
+          words: 'every day routine habit repeat recurring template',
           text: `Lines that CoreLive adds to a note once a day, one in each row. Up to ${DAILY_LINES_MAX} lines of ${DAILY_LINE_MAX_LENGTH} characters. An empty list turns it off.`,
           starts: 'Empty',
         },
@@ -175,14 +211,14 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Mode',
-          words: 'theme dark light',
+          words: 'dark light theme night',
           text: 'Light, dark, or the same as your Mac. System belongs to the Default palette only.',
           choices: ['Light', 'Dark', 'System'],
           starts: 'System',
         },
         {
           name: 'Palette',
-          words: 'theme colors',
+          words: 'theme color',
           text: 'The colors of LiveEditor and Settings.',
           choices: Object.values(THEME_FAMILY_LABEL),
           starts: 'Default',
@@ -190,35 +226,32 @@ export const MAC_SETTINGS: ReferencePage = {
       ],
     },
     {
-      title: 'Shortcuts & Sound',
+      title: 'Shortcuts & sound',
       entries: [
         {
-          name: 'Toggle shortcut',
-          words: 'hotkey keyboard keys open',
+          name: 'Shortcut',
+          words: 'hotkey global keyboard open toggle show hide',
           text: 'The keys that show and hide LiveEditor from any app. Click, then press the keys. [[esc]] cancels, and [[delete]] turns the shortcut off.',
           starts: '⌥ Space',
         },
         {
-          name: 'Second toggle shortcut',
+          name: 'Second shortcut',
           text: 'More keys for the same thing. They have to differ from the first ones.',
           starts: 'Not set',
         },
         {
-          name: 'Shortcut opening sound',
+          name: 'Sound when LiveEditor opens',
           words: 'mute silent audio noise',
-          text: 'Plays a short sound when the shortcut shows or hides LiveEditor.',
+          text: 'Plays a short sound when a shortcut brings LiveEditor to the front.',
           starts: 'On',
         },
         {
-          name: 'Opening sound',
+          name: 'Which sound',
           text: 'Which sound it is. **Shuffle all** plays another one each time.',
           choices: ['Shuffle all', ...labelsOf(SHORTCUT_OPEN_SOUND_CUES)],
           starts: 'Shuffle all',
         },
-        {
-          name: 'Preview',
-          text: 'Plays the chosen sound.',
-        },
+        { name: 'Preview', text: 'Plays the chosen sound.' },
       ],
     },
     {
@@ -233,21 +266,20 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Color',
-          text: 'The color that marks the category in CoreLive Dashboard.',
-          choices: CATEGORY_COLORS,
-          starts: 'blue',
+          text: 'The color of the dot before the name.',
+          choices: CATEGORY_COLORS.map(capitalized),
         },
         {
           name: 'Inside',
           text: 'Puts the category inside another one. A category that holds others stays at the top level.',
           choices: ['Top level'],
-          isOnlyPrompt: true,
           starts: 'Top level',
+          isOnlyPrompt: true,
           fromData: ['CategoryManagementPanel.tsx: category.name'],
         },
         {
           name: 'For notes',
-          text: 'Makes this a place for notes. [[⌘ Enter]] starts a new line there, and nothing is finished.',
+          text: 'Makes this a place for notes. [[⌘ Enter]] starts a new line there, and no line is finished.',
           starts: 'Off',
         },
         { name: 'Create', text: 'Makes the category.' },
@@ -296,11 +328,11 @@ export const MAC_SETTINGS: ReferencePage = {
       title: 'Updates',
       entries: [
         {
-          name: 'Check for Updates',
+          name: 'Check for updates',
           text: 'Looks for a new version now. CoreLive also looks by itself, a few seconds after it opens and then every 4 hours.',
         },
         {
-          name: 'Restart to Update',
+          name: 'Restart to update',
           text: 'Appears when a new version is downloaded. It restarts CoreLive with that version.',
         },
       ],
@@ -323,13 +355,17 @@ export const MAC_SETTINGS: ReferencePage = {
           text: 'Signs out again without connecting. Nothing is sent.',
         },
         {
-          name: 'Open Dashboard',
+          name: 'Open CoreLive Dashboard',
           text: 'Opens CoreLive Dashboard in your browser.',
         },
         {
           name: 'Sign out',
           text: 'Ends the connection with your account. Your writing stays on this Mac.',
           also: ['Signing out…'],
+        },
+        {
+          name: 'Open LiveEditor',
+          text: 'Appears when LiveEditor could not save your writing before the sign-out. It shows you the note.',
         },
         {
           name: 'Clear again',
@@ -346,7 +382,7 @@ export const MAC_SETTINGS: ReferencePage = {
       title: 'Sync details',
       text: 'A change can happen on this Mac and in CoreLive Dashboard at the same time. Then this page shows both, and you choose.',
       entries: [
-        { name: 'Back to Settings', text: 'Closes the page.' },
+        { name: 'Back to Account', text: 'Closes the page.' },
         {
           name: 'Use',
           text: 'Keeps the value of this Mac. The button shows the value.',
@@ -356,7 +392,7 @@ export const MAC_SETTINGS: ReferencePage = {
           text: 'Keeps the value of CoreLive Dashboard. The button shows the value.',
         },
         {
-          name: 'Keep it on the Dashboard',
+          name: 'Keep it on CoreLive Dashboard',
           text: 'Leaves a category in CoreLive Dashboard that could not be removed there.',
         },
         {
@@ -376,14 +412,27 @@ export const MAC_SETTINGS: ReferencePage = {
       title: 'In every section',
       entries: [
         {
-          name: 'Settings / Application',
-          covers: ['Current settings section'],
-          text: 'The list at the top of the window. It changes the section.',
+          name: 'The list of sections',
+          covers: [
+            'Application',
+            'LiveEditor',
+            'Finished lines',
+            'Appearance',
+            'Shortcuts & sound',
+            'Categories',
+            'AI agents',
+            'Updates',
+            'Account',
+            'Current settings section',
+          ],
+          text: 'Changes the section. It is on the left, and at the top when the window is narrow. The section **Daily lines** says “Not saved” until you press **Save** there.',
           choices: [
             'Application',
             'LiveEditor',
+            'Finished lines',
+            'Daily lines',
             'Appearance',
-            'Shortcuts & Sound',
+            'Shortcuts & sound',
             'Categories',
             'AI agents',
             'Updates',

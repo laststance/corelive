@@ -31,6 +31,8 @@ import liveEditorDark from '../_pictures/live-editor-dark.webp'
 import liveEditorLight from '../_pictures/live-editor-light.webp'
 import menuBarIconDark from '../_pictures/menu-bar-icon-dark.webp'
 import menuBarIconLight from '../_pictures/menu-bar-icon-light.webp'
+import moveToApplicationsDark from '../_pictures/move-to-applications-dark.webp'
+import moveToApplicationsLight from '../_pictures/move-to-applications-light.webp'
 import notesDark from '../_pictures/notes-dark.webp'
 import notesFormDark from '../_pictures/notes-form-dark.webp'
 import notesFormLight from '../_pictures/notes-form-light.webp'
@@ -76,13 +78,13 @@ const PICTURES: Readonly<
   attention: {
     light: attentionLight,
     dark: attentionDark,
-    alt: 'LiveEditor with the button Not saved at the top. Below it stand Retry and Copy writing.',
-    says: 'The Details button says Not saved, and Retry is below it.',
+    alt: 'LiveEditor with the button Not saved at the top. Details is open. It says that the writing is not saved on this Mac, with the buttons Retry and Copy writing.',
+    says: 'The button at the top says Not saved, and Retry is below it.',
   },
   categories: {
     light: categoriesLight,
     dark: categoriesDark,
-    alt: 'The open category menu with General, Work, Reading and Garden, and below them Create category and Manage categories.',
+    alt: 'The open category menu with General, Work, Reading and Garden, and below them New category and Manage categories.',
     says: 'The menu opens from the name of the category.',
   },
   chrome: {
@@ -94,32 +96,32 @@ const PICTURES: Readonly<
   dashboard: {
     light: dashboardLight,
     dark: dashboardDark,
-    alt: 'CoreLive Dashboard. A heatmap shows a year of days in warm colors, and below it stand the last seven days.',
+    alt: 'CoreLive Dashboard. Today and its lines come first, and below them a year of days in warm colors.',
     says: 'CoreLive Dashboard with a year of example lines.',
   },
   'dashboard-parts': {
     light: dashboardPartsLight,
     dark: dashboardPartsDark,
-    alt: 'CoreLive Dashboard with numbers on its parts. 1 Your name, 2 the button beside the title, 3 the plus, 4 Manage categories, 5 Year in review, 6 a day of the heatmap, 7 the choice of 7 or 30 days.',
+    alt: 'CoreLive Dashboard with numbers on its parts. 1 Your name, 2 the plus, 3 Manage categories, 4 Search, 5 a day of the heatmap, 6 the choice of 7 or 30 days.',
     says: 'The numbers are the ones in the list below.',
   },
   'notes-form': {
     light: notesFormLight,
     dark: notesFormDark,
-    alt: 'The form for a new category with the name Ideas, a color, and the switch For notes, which is on.',
+    alt: 'The form for a new category with the name Ideas, a color, and the box For notes, which is checked.',
     says: 'For notes is in the form of each category.',
   },
   'settings-chrome': {
     light: settingsChromeLight,
     dark: settingsChromeDark,
-    alt: 'Application in Settings with the switch Chrome extension, which is on, and below it the button Show Extension Folder.',
-    says: 'The button appears when the switch is on.',
+    alt: 'Application in Settings. How to add it to Chrome is open and shows three steps, with the button Show extension folder. The switch Chrome extension is above it.',
+    says: 'The steps are also in Settings.',
   },
   'category-form': {
     light: categoryFormLight,
     dark: categoryFormDark,
-    alt: 'The form of the category Recipes in the category menu, with its name, its color, the switch For notes, which is on, and the button Save.',
-    says: 'For notes is on, so nothing is finished in this category.',
+    alt: 'The form of the category Recipes in the category menu, with its name, its color, the box For notes, which is checked, and the button Save.',
+    says: 'For notes is on, so no line is finished in this category.',
   },
   'menu-bar-icon': {
     light: menuBarIconLight,
@@ -130,13 +132,19 @@ const PICTURES: Readonly<
   'two-finished-lines': {
     light: twoFinishedLinesLight,
     dark: twoFinishedLinesDark,
-    alt: 'Details with finished lines. Each has its category, its time, and the buttons Undo and Change category.',
-    says: 'Undo and Change category are below each line in Details.',
+    alt: 'Details with two finished lines. Each has its time, its category, and the buttons Undo and Change category.',
+    says: 'Undo and Change category are beside each line in Details.',
+  },
+  'move-to-applications': {
+    light: moveToApplicationsLight,
+    dark: moveToApplicationsDark,
+    alt: 'LiveEditor after the first finished line. Below the note, it says that CoreLive is not in the Applications folder yet, with the button Move to Applications.',
+    says: 'The button comes after your first finished line.',
   },
   details: {
     light: detailsLight,
     dark: detailsDark,
-    alt: 'Details with two finished lines. Each has its category, its time, and the buttons Undo and Change category.',
+    alt: 'Details with two finished lines under Today. Each has its time, its category and the button Undo.',
     says: 'Every finished line has its own Undo.',
   },
   export: {
@@ -154,19 +162,19 @@ const PICTURES: Readonly<
   'finished-line': {
     light: finishedLineLight,
     dark: finishedLineDark,
-    alt: 'LiveEditor with three lines. The first one, Water the plants, is crossed out. The window says Saved on this Mac.',
+    alt: 'LiveEditor with three lines. The first one, Water the plants, has a check mark and is crossed out. Below the note, it says that the line is finished, with the button Undo.',
     says: 'The finished line stays where you wrote it.',
   },
   'first-line': {
     light: firstLineLight,
     dark: firstLineDark,
-    alt: 'LiveEditor with three lines. The first one, Water the plants, is crossed out and stands above two open lines. The window says Saved on this Mac.',
+    alt: 'LiveEditor with three lines. The first one, Water the plants, has a check mark and is crossed out, above two open lines.',
     says: 'The finished line stays where you wrote it.',
   },
   'live-editor': {
     light: liveEditorLight,
     dark: liveEditorDark,
-    alt: 'LiveEditor with numbers on its parts. 1 Details, 2 Your year, 3 the arrow, 4 Follow Spaces, 5 the cross, 6 the name of the category, 7 Opacity, 8 the note.',
+    alt: 'LiveEditor with numbers on its parts. 1 the name of the category, 2 Details, 3 Your year, 4 the three dots, 5 the cross, 6 the note, 7 Finish the line.',
     says: 'The numbers are the ones in the list below.',
   },
   notes: {
@@ -178,7 +186,7 @@ const PICTURES: Readonly<
   recovery: {
     light: recoveryLight,
     dark: recoveryDark,
-    alt: 'The window says Your writing needs recovery, with the buttons Retry, Export files and Preview recovery copy.',
+    alt: 'The window says Your writing needs recovery, with the buttons Preview recovery copy, Retry, Export files and Show in Finder.',
     says: 'Retry changes nothing. Export files before you use a copy.',
   },
   'settings-account': {
@@ -202,13 +210,13 @@ const PICTURES: Readonly<
   'settings-application': {
     light: settingsApplicationLight,
     dark: settingsApplicationDark,
-    alt: 'Application in Settings with the switches Hide App Icon, Show in Menu Bar, Start at Login and Chrome extension.',
-    says: 'Settings opens with these switches.',
+    alt: 'Application in Settings with the switches Hide app icon, Show in menu bar and Start at login.',
+    says: 'The sections of Settings are on the left.',
   },
   'settings-clear': {
     light: settingsClearLight,
     dark: settingsClearDark,
-    alt: 'LiveEditor in Settings with the switch Clear finished lines, and below it the slider Clear delay.',
+    alt: 'Finished lines in Settings with the switch Clear finished lines, which is on, and the sliders Clear delay and Show Undo for.',
     says: 'Clear delay works when Clear finished lines is on.',
   },
   'settings-daily-lines': {
@@ -220,38 +228,38 @@ const PICTURES: Readonly<
   'settings-shortcuts': {
     light: settingsShortcutsLight,
     dark: settingsShortcutsDark,
-    alt: 'Shortcuts and Sound in Settings. Toggle shortcut has the keys Option and Space, and the second one says Click to set.',
-    says: 'Click a box, and press the keys.',
+    alt: 'Shortcuts and sound in Settings. Shortcut has the keys option and space, and Second shortcut says Click to set.',
+    says: 'Click a button, and press the keys.',
   },
   'settings-sign-out': {
     light: settingsSignOutLight,
     dark: settingsSignOutDark,
-    alt: 'Account in Settings asks Sign out? Your writing stays on this Mac. Below stand the buttons Sign out and Cancel.',
+    alt: 'Account in Settings asks Sign out? Your writing stays on this Mac. Below are the buttons Sign out and Cancel.',
     says: 'CoreLive asks once more.',
   },
   'settings-sound': {
     light: settingsSoundLight,
     dark: settingsSoundDark,
-    alt: 'Shortcuts and Sound in Settings with the switch Shortcut opening sound, the list Opening sound and the button Preview.',
+    alt: 'Shortcuts and sound in Settings with the switch Sound when LiveEditor opens, the list Which sound and the button Preview.',
     says: 'Preview plays the chosen sound.',
   },
   'settings-updates': {
     light: settingsUpdatesLight,
     dark: settingsUpdatesDark,
-    alt: 'Updates in Settings with the version of CoreLive and the button Check for Updates.',
+    alt: 'Updates in Settings with the version of CoreLive and the button Check for updates.',
     says: 'The version you have, and the button that looks for a new one.',
   },
   'settings-window': {
     light: settingsWindowLight,
     dark: settingsWindowDark,
-    alt: 'LiveEditor in Settings with the switches Keep on top and Hide when switching apps.',
-    says: 'Two of the switches are here, in Settings.',
+    alt: 'LiveEditor in Settings with the slider Window opacity, and the switches Show on all desktops, Keep on top and Hide when switching apps.',
+    says: 'All switches for the window are here, too.',
   },
   year: {
     light: yearLight,
     dark: yearDark,
     alt: 'Your year in LiveEditor: a cell for each of the last 365 days in warm colors, and below them the lines of today with their time and category.',
-    says: 'Your year with example lines. The open day stands below the cells.',
+    says: 'Your year with example lines. The open day is below the cells.',
   },
 }
 

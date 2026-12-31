@@ -15,6 +15,7 @@ import {
 } from './qa-fixture-cli'
 import { listenOnLoopback, serveBuiltFile } from './qa-fixture-server'
 import {
+  IN_APPLICATIONS,
   SETTINGS_FIXTURE_STATES,
   SETTINGS_STATE_NAMES,
 } from './qa-fixture-states'
@@ -90,6 +91,7 @@ function bridgeSource(): string {
 const STATES = ${JSON.stringify(SETTINGS_FIXTURE_STATES)};
 const SETTINGS = ${JSON.stringify(settings)};
 const WORKSPACE = ${JSON.stringify(workspace)};
+const IN_APPLICATIONS = ${JSON.stringify(IN_APPLICATIONS)};
 const requested = new URLSearchParams(location.search).get('state');
 const name = requested ?? STATES[0].name;
 const spec = STATES.find((state) => state.name === name);
@@ -144,6 +146,7 @@ if (!spec) {
     syncDetails: async () => ({ rows: spec.rows ?? [], history: [], migrationSummary: null, preservedBackups: [], dashboardOnlyCount: 0, recoveryCopyCount: 0 }),
     config: { get: async (_path, fallback) => fallback, set: async () => true, open: async () => true },
     app: { getVersion: async () => ${JSON.stringify(version)} },
+    place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
       checkForUpdates: async () => true,
       quitAndInstall: async () => true,
@@ -158,6 +161,8 @@ if (!spec) {
       getChromeExtension: async () => false,
       setChromeExtension: async () => true,
       showChromeExtensionFolder: async () => true,
+      openDocumentation: async () => undefined,
+      lastSection: async (section) => section,
     },
     agents: {
       list: async () => structuredClone(agents),
@@ -183,7 +188,6 @@ if (!spec) {
       show: async () => {},
       getOpacity: async () => 1,
       setOpacity: async (value) => value,
-      // The key of a new Mac.
       getShortcut: async () => 'Alt+Space',
       setShortcut: async () => true,
       getShortcutSecondary: async () => '',
@@ -200,7 +204,7 @@ if (!spec) {
     return null;
   };
   window.addEventListener('load', async () => {
-    if (name !== 'application') {
+    if (name !== 'application' && (spec.agents || !spec.place)) {
       const menu = await waitForControl(() => document.querySelector('select[aria-label="Current settings section"]'));
       if (!menu) return;
       menu.value = spec.agents ? 'AI agents' : 'Account';

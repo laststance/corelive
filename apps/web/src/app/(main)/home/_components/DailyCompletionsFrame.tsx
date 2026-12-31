@@ -11,7 +11,9 @@ import type { ReactNode } from 'react'
 export function DailyCompletionsFrame({ children }: { children?: ReactNode }) {
   return (
     <figure className="min-w-0 space-y-3">
-      <figcaption className="text-sm font-medium">Daily completions</figcaption>
+      <figcaption className="text-sm font-medium">
+        Finished lines per day
+      </figcaption>
       {children ?? <div className="h-40" />}
     </figure>
   )

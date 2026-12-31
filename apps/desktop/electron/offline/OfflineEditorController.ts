@@ -110,8 +110,6 @@ export class OfflineEditorController {
   private signOutRun: Promise<SignOutResult> | null = null
   /** The attempt of **Retry** on the recovery screen, while it runs. */
   private reopenRun: Promise<void> | null = null
-  /** CoreLive is quitting, so nothing may start another writer. */
-  private isShuttingDown = false
   private clearRun: Promise<SignOutResult> | null = null
   /** Queued and verifying login notifications can temporarily block an older connection prompt. */
   private readonly pendingSignIns = new Set<{ clerkId: string }>()
@@ -1092,13 +1090,25 @@ export class OfflineEditorController {
     return this.requireContext(generation).worker.call('draftPage', input)
   }
 
+  /** The folder that holds the notes, their recovery copy and their archive. */
+  get filesFolder(): string {
+    return this.options.directory
+  }
+
   /** Keeps every eligible restart Undo available beyond the small initial toast projection.
-   * @example await controller.undoHistory(generation, 20, 50)
+   * @param search - Leaves only the lines that contain this text.
+   * @example await controller.undoHistory(generation, 20, 50, 'invoice')
    */
-  async undoHistory(generation: number, offset: number, limit: number) {
+  async undoHistory(
+    generation: number,
+    offset: number,
+    limit: number,
+    search = '',
+  ) {
     return this.requireContext(generation).worker.call('undoHistory', {
       offset,
       limit,
+      search,
     })
   }
 
@@ -1179,21 +1189,28 @@ export class OfflineEditorController {
     }
   }
 
+  /** True from the start of a quit until it is done or refused; {@link OfflineEditorIPC.shown} and {@link retrySync} read it. */
+  isShuttingDown = false
+
   /** Flushes before ordinary quit; a storage error keeps the editor open for Retry/Copy writing.
    * @example if (await controller.shutdown()) app.quit()
    */
   async shutdown(): Promise<boolean> {
+    let isClosed = false
     this.isShuttingDown = true
-    const isDone = await this.closeWriter()
-    // A refused quit leaves CoreLive open, and then Retry has to work again.
-    if (!isDone) this.isShuttingDown = false
-    return isDone
+    try {
+      isClosed = await this.closeForQuit()
+      return isClosed
+    } finally {
+      this.isShuttingDown = isClosed
+    }
   }
 
-  /** Ends what is running, saves the open note, and closes the writer. {@link shutdown} calls it.
-   * @returns False when the note could not be saved, so CoreLive has to stay open.
+  /** Does the work of {@link shutdown}.
+   * @returns False when the writing could not be saved, so everything stays open.
+   * @example const isClosed = await this.closeForQuit()
    */
-  private async closeWriter(): Promise<boolean> {
+  private async closeForQuit(): Promise<boolean> {
     // A sign-out or Clear again in flight finishes first, so quitting never strands it before its
     // journal (or detach) reaches disk.
     await this.signOutRun?.catch(() => undefined)
