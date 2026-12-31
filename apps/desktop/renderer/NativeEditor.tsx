@@ -1,7 +1,9 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
+import { lineStartOffset, rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
+import { canHideLineMarks, lineMarkAt } from '@corelive/live-editor/line-marks'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import {
   useCallback,
@@ -21,7 +23,7 @@ import type {
   DurableEditorSnapshot,
   UndoneLine,
 } from './editor/DurableEditorStore'
-import { rowAt, useEditorInput } from './editor/editorInput'
+import { useEditorInput } from './editor/editorInput'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
@@ -47,6 +49,15 @@ type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
 const KEY_ANSWER_MS = 3000
 /** An open dialog, menu or form over the editor. */
 const POPUP = '[role=dialog], [data-slot=popover-content]'
+
+/** Turns the answer of main into whether a window opened.
+ * @example await didOpen(store.host.openSettings()) // => true
+ */
+const didOpen = async (opening: Promise<void>): Promise<boolean> =>
+  opening.then(
+    () => true,
+    () => false,
+  )
 
 /** Mounts one durable store for the local document, with account transitions replacing the visible session.
  * @example <NativeEditor api={window.liveEditorAPI} store={store} />
@@ -118,7 +129,11 @@ export function NativeEditor({
       main={snapshot.main}
       view={opened.generation === generation ? opened.view : 'note'}
       isRecovered={recoveredGeneration === generation}
-      onView={(view) => setOpened({ view, generation })}
+      onView={(view) => {
+        // Details and Your year show the words of the records.
+        if (view !== 'note') void store.settleCorrections()
+        setOpened({ view, generation })
+      }}
     />
   )
 }
@@ -152,7 +167,12 @@ function PreparedEditor({
   const [hasSeenYear, setHasSeenYear] = useState(view === 'year')
   const [feedback, setFeedback] = useState<ActionFeedback | null>(
     isRecovered
-      ? { text: 'Your recovery copy is open.', origin: 'note' }
+      ? {
+          text: 'Your recovery copy is open.',
+          origin: 'note',
+          // The files that did not open can hold newer letters than the copy.
+          onShowFiles: () => void store.host.showFiles(),
+        }
       : null,
   )
   useEffect(() => {
@@ -245,7 +265,17 @@ function PreparedEditor({
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
-    hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
+    hasCheckMarks:
+      !isNotesOnly &&
+      !settings.liveEditorClearOnComplete &&
+      canHideLineMarks(state.text),
+    onOpenAgain: (rowStart) => {
+      const { row } = rowAt(state.text, rowStart)
+      // Without words there is no line to open, only a sign that is left over.
+      if (row.trim() === '- [x]') return false
+      void openLine(rowStart)
+      return true
+    },
     onChange: (text, range) => {
       // Whoever writes has read the answer to the last key.
       if (feedback?.expiresAt !== undefined) setFeedback(null)
@@ -306,13 +336,17 @@ function PreparedEditor({
       void store.completeAt(caret)
     },
     onUndoFinish: () => {
-      const line = store.lastFinish()
-      if (!line) return false
-      void undo(line)
+      const step = store.lastStep()
+      if (!step) return false
+      if (step.kind === 'finish') void undo(step.line)
+      else {
+        setFeedback(null)
+        void store.undoOpen(step)
+      }
       return true
     },
     onRedoFinish: () => {
-      const isRedone = store.redoFinish()
+      const isRedone = store.redoStep()
       if (isRedone) setFeedback(null)
       return isRedone
     },
@@ -397,13 +431,23 @@ function PreparedEditor({
     textarea.current?.focus()
   }
 
-  const undo = async (completion: UndoneLine): Promise<void> => {
+  /** Takes a finish back and says so.
+   * @param isPress - The check mark of the line was pressed, so Command+Z finishes it again.
+   * @returns False when nothing was put back.
+   */
+  const undo = async (
+    completion: UndoneLine,
+    isPress = false,
+  ): Promise<boolean> => {
     const pressedButton = document.activeElement
-    const noteId = await store.undo(completion.id)
+    const noteId = await store.undo(
+      completion.id,
+      isPress ? completion : undefined,
+    )
     if (noteId === null) {
       // An earlier "Restored to …" beside the error would read as one result. A newer one stays.
       setFeedback((current) => (current === feedback ? null : current))
-      return
+      return false
     }
     // A category can get another name while the answer is on its way.
     const answered = store.getSnapshot().main
@@ -432,7 +476,19 @@ function PreparedEditor({
     const focused = document.activeElement
     if (isInNote && (focused === pressedButton || focused === document.body))
       textarea.current?.focus()
+    return true
   }
+  /** The same for the Undo buttons, which have no use for the answer. */
+  const undoLine = async (line: UndoneLine): Promise<void> => {
+    await undo(line)
+  }
+  /** Shows what an action of a view over the note did, with a way back when there is one. */
+  const announce = (text: string, onUndoMove?: () => void): void =>
+    setFeedback({
+      text,
+      origin: view,
+      ...(onUndoMove ? { onUndo: onUndoMove, undoLabel: 'Undo move' } : {}),
+    })
   const closeDetails = (): void => {
     // "Back to note" means writing on. A focus on the button would take the next letters, and a space would open Details again.
     showNote()
@@ -456,6 +512,44 @@ function PreparedEditor({
         })
     } catch {
       setFeedback({ text: failure, origin: view })
+    }
+  }
+  /** Takes the finish of one line back: its record leaves the day, and its words stay where they are.
+   * A press on its check mark asks for it, and delete before its first word.
+   * @example await openLine(0)
+   */
+  const openLine = async (rowStart: number): Promise<void> => {
+    const line = await store.finishedLineAt(rowStart)
+    if (line && (await undo(line, true))) return
+    // A mark that was typed, came from a file, or lost its record on another Mac is only text.
+    if (store.getSnapshot().save === 'failed') return
+    store.dismissRefusal()
+    const field = textarea.current
+    if (!field) return
+    const mark = lineMarkAt(field.value, rowStart)
+    if (!mark?.isFinished) return
+    field.focus()
+    const { selectionStart: caret } = field
+    field.setSelectionRange(mark.start, mark.end)
+    // The browser deletes it, so that Command+Z brings it back like any typing.
+    document.execCommand('delete')
+    const back = caret < mark.end ? 0 : mark.end - mark.start
+    field.setSelectionRange(caret - back, caret - back)
+    setFeedback({
+      text: 'The line is open again.',
+      origin: 'note',
+      expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+    })
+  }
+  /** Finishes the line beside whose box somebody pressed, or opens the one beside a check mark. */
+  const pressLineSign = (rowIndex: number): void => {
+    const field = textarea.current
+    if (!field || state.exitPending) return
+    const mark = lineMarkAt(field.value, lineStartOffset(field.value, rowIndex))
+    if (mark?.isFinished) void openLine(mark.start)
+    else if (mark) {
+      setFeedback(null)
+      void store.completeAt(mark.end)
     }
   }
   const retrySave = async (): Promise<void> => {
@@ -482,6 +576,11 @@ function PreparedEditor({
     field: textarea,
     hasSeenYear,
     onFinishLine: input.handleKeepLineClick,
+    onOpenLine: (): void => {
+      const field = textarea.current
+      const mark = field && lineMarkAt(field.value, field.selectionEnd)
+      if (mark) void openLine(mark.start)
+    },
     detailsButton,
     onDetails: (): void =>
       view === 'details' ? closeDetails() : onView('details'),
@@ -490,7 +589,7 @@ function PreparedEditor({
     feedback,
     onDismiss: (): void => setFeedback(null),
     onSelect: select,
-    onUndo: undo,
+    onUndo: undoLine,
     run,
   }
   const today = workspace.today
@@ -531,18 +630,15 @@ function PreparedEditor({
           windowSettings={windowSettings}
           error={feedback?.isProblem ? feedback.text : null}
           shortcut={windowSettings.shortcut}
-          onOpenSettings={async () =>
-            store.host.openSettings().then(
-              () => true,
-              () => false,
-            )
-          }
+          onOpenSettings={async () => didOpen(store.host.openSettings())}
+          onOpenHelp={async () => didOpen(store.host.openDocumentation())}
         />
       }
       textareaProps={input.textareaProps}
       // Keep mode ("Clear finished lines" off) leaves finished rows in place, struck through.
       strikeFinishedLines={!settings.liveEditorClearOnComplete}
       isNotesOnly={isNotesOnly}
+      onLineSign={pressLineSign}
       settings={settings}
       categoryCount={workspace.categories.length}
       categoryPicker={
@@ -580,8 +676,8 @@ function PreparedEditor({
             store={store}
             main={main}
             busy={state.busy}
-            onUndo={undo}
-            onFeedback={(text) => setFeedback({ text, origin: view })}
+            onUndo={undoLine}
+            onFeedback={announce}
             onClose={toggleYear}
             onWrite={writeLine}
             error={state.error}
@@ -600,9 +696,9 @@ function PreparedEditor({
             feedback={feedback}
             onDismiss={() => setFeedback(null)}
             onClose={closeDetails}
-            onUndo={undo}
+            onUndo={undoLine}
             onSelect={select}
-            onFeedback={(text) => setFeedback({ text, origin: view })}
+            onFeedback={announce}
           />
         ) : undefined
       }

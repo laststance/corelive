@@ -7,7 +7,10 @@ import {
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
 import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
+import { FinishedLineChecks } from '@corelive/live-editor/finished-line-checks'
 import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
+import { canHideLineMarks } from '@corelive/live-editor/line-marks'
+import { LINE_MARKS_CLASS } from '@corelive/live-editor/line-marks-font'
 import { Button } from '@corelive/live-editor/ui/button'
 import { X } from 'lucide-react'
 import type * as React from 'react'
@@ -15,7 +18,6 @@ import { useId } from 'react'
 
 import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from './dragRegion'
 import { FieldText } from './FieldText'
-import { FinishedLineChecks } from './FinishedLineChecks'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { finishKeys } from './isApplePlatform'
 import { MarkdownHighlights } from './MarkdownHighlights'
@@ -66,6 +68,8 @@ interface SharedEditorSurfaceProps {
   strikeFinishedLines?: boolean
   /** The selected category is for notes: no completion hint and no "Keep line" button. */
   isNotesOnly?: boolean
+  /** The sign beside a line was pressed: finishes the line of that row, or opens it again. Without it the signs are pictures. */
+  onLineSign?: (rowIndex: number) => void
   handleKeepLineClick: () => void
   /** The tooltip of the close button, when a key brings the window back. */
   closeHint?: string | undefined
@@ -95,6 +99,7 @@ export function SharedEditorSurface({
   isNoteFieldDisabled,
   strikeFinishedLines = false,
   isNotesOnly = false,
+  onLineSign,
   handleKeepLineClick,
   closeWindow,
   closeHint,
@@ -131,7 +136,7 @@ export function SharedEditorSurface({
         closeHint={closeHint}
       />
       {/* Unmount the count observer when disabled, so Ember makes no background reads. */}
-      {ember && <div className="shrink-0 px-5 pt-4">{ember}</div>}
+      {ember && <div className="shrink-0 px-6 pt-4">{ember}</div>}
       {details}
       <EditorNoteField
         textareaProps={textareaProps}
@@ -144,6 +149,7 @@ export function SharedEditorSurface({
         settings={settings}
         strikeFinishedLines={strikeFinishedLines}
         highlightMarkdown={isNotesOnly}
+        {...(onLineSign ? { onLineSign } : {})}
       />
 
       {/* Touch has no Cmd+Enter (design review DR9): a 44px button under the
@@ -209,7 +215,7 @@ function EditorHeader({
 >) {
   return (
     <header
-      className="flex shrink-0 select-none items-center justify-between gap-2 border-b border-border px-2 py-1.5"
+      className="flex shrink-0 select-none items-center justify-between gap-2 border-b border-border py-1.5 pl-3 pr-2"
       style={DRAG_REGION_STYLE}
     >
       {/* A stretching no-drag wrapper would block window movement through blank space. */}
@@ -256,9 +262,10 @@ function EditorNoteField({
   settings,
   strikeFinishedLines,
   highlightMarkdown,
+  onLineSign,
 }: Pick<
   SharedEditorSurfaceProps,
-  'textareaProps' | 'isNoteFieldDisabled' | 'settings'
+  'textareaProps' | 'isNoteFieldDisabled' | 'settings' | 'onLineSign'
 > & {
   /** The category whose note is open. */
   noteId: string | null
@@ -271,16 +278,21 @@ function EditorNoteField({
 }) {
   const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
     settings
+  const { value, ...fieldProps } = textareaProps
+  const text = typeof value === 'string' ? value : ''
+  // A code block in a category for notes has to show its text as it is.
+  const hasLineSigns = strikeFinishedLines && !highlightMarkdown
   // One source for the field's text metrics: the layers must wrap exactly like the field.
-  // The text starts under the name of its category.
-  const noteFieldPaddingClass = 'px-5 py-4'
-  const noteFieldFontClass = LIVE_EDITOR_FONT_FAMILY_CLASS[liveEditorFontFamily]
+  // The text starts under the name of its category, and the signs of the lines hang in the margin.
+  const noteFieldPaddingClass = 'px-6 py-4'
+  const noteFieldFontClass = cn(
+    LIVE_EDITOR_FONT_FAMILY_CLASS[liveEditorFontFamily],
+    hasLineSigns && canHideLineMarks(text) && LINE_MARKS_CLASS,
+  )
   const noteFieldFontStyle: React.CSSProperties = {
     fontSize: `${liveEditorFontSize}px`,
     lineHeight: LIVE_EDITOR_LINE_HEIGHT,
   }
-  const { value, ...fieldProps } = textareaProps
-  const text = typeof value === 'string' ? value : ''
   const layerProps = {
     text,
     paddingClassName: noteFieldPaddingClass,
@@ -336,9 +348,11 @@ function EditorNoteField({
       {strikeFinishedLines && (
         <FinishedLineStrikes {...layerProps} isMarkdown={highlightMarkdown} />
       )}
-      {/* A code block in a category for notes has to show its text as it is. */}
-      {strikeFinishedLines && !highlightMarkdown && (
-        <FinishedLineChecks {...layerProps} />
+      {hasLineSigns && (
+        <FinishedLineChecks
+          {...layerProps}
+          {...(onLineSign ? { onPress: onLineSign } : {})}
+        />
       )}
     </div>
   )

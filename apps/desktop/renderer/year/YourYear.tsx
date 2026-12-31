@@ -85,7 +85,7 @@ export function YourYear({
   /** A command is running. */
   busy: boolean
   onUndo: (line: UndoneLine) => Promise<void>
-  onFeedback: (text: string) => void
+  onFeedback: (text: string, onUndoMove?: () => void) => void
   onClose: () => void
   onWrite: () => void
   error: string | null
@@ -189,7 +189,7 @@ export function YourYear({
         id="your-year"
         aria-labelledby="your-year-title"
         // The room of a scroll bar stays reserved. A bar that comes and goes would change the width, and the cells with it, without end.
-        className="min-h-12 min-w-0 flex-1 overflow-y-auto px-5 py-4 text-sm [scrollbar-gutter:stable]"
+        className="min-h-12 min-w-0 flex-1 overflow-y-auto px-6 py-4 text-sm [scrollbar-gutter:stable]"
       >
         <div ref={content} className="space-y-3">
           <div className="flex items-start justify-between gap-2">

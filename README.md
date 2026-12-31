@@ -18,13 +18,15 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 
 ## Write and finish lines
 
-- `⌘ Enter` finishes the line with the caret. The line stays in the note with a strike. `⌘Z` or **Undo** below the note takes it back.
-- **Details** lists the lines you finished. **Undo** there has no time limit, and **Change category** moves a finished line. **Your year** has the same buttons for the lines of each day. A search field stands above more than 20 lines.
+- `⌘ Enter` finishes the line with the caret. The line stays in the note with a check mark and a strike. `⌘Z`, **Undo** below the note, or a press on the check mark takes it back.
+- A row that starts with `- [ ] ` has a box, and a press on it finishes the line. The note and its file keep `- [ ] ` and `- [x] `.
+- Words that you correct in a finished line change in **Details** and **Your year** too. The time stays.
+- **Details** lists the lines you finished. **Undo** there has no time limit, and **Change category** moves a finished line. The list grows while you scroll. **Your year** has the same buttons for the lines of each day. A search field stands above more than 20 lines.
 - The category menu at the top left holds your categories. A category can have categories inside it, on two levels.
 - Mark a category **For notes** to write freely. `⌘ Enter` starts a new line there, and Markdown is highlighted.
 - **Settings ▸ Daily lines** adds the same lines to a note once a day.
 - **Settings ▸ Shortcuts & sound** sets a key that opens LiveEditor from any app.
-- **⋯** at the top right shows LiveEditor on all desktops, changes its opacity, and opens Settings.
+- **⋯** at the top right shows LiveEditor on all desktops, changes its opacity, and opens Settings and the help.
 - **Your year** (`⌘Y`) has one cell for each of the last 365 days, warmer with more finished lines. Choose a day to read its lines with their time and category. It shows the lines of this Mac.
 
 ## Open and save files

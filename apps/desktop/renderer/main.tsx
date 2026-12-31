@@ -1,3 +1,4 @@
+import { registerLineMarksFont } from '@corelive/live-editor/line-marks-font'
 import { ThemeTransition } from '@corelive/live-editor/theme-transition'
 import { createRoot } from 'react-dom/client'
 
@@ -9,6 +10,7 @@ const root = document.getElementById('root')
 if (!root) throw new Error('Editor root is missing')
 const api = window.liveEditorAPI
 if (api?.workspace?.version === 1) {
+  registerLineMarksFont()
   createRoot(root).render(
     <>
       <ThemeTransition />

@@ -1,45 +1,34 @@
-import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
+import {
+  isAtFinishedEnd,
+  rowAt,
+  splitFinishedLine,
+} from '@corelive/live-editor/checkbox-lines'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
 import {
+  keepLineMarks,
+  lineMarkAt,
+  type NoteChange,
+} from '@corelive/live-editor/line-marks'
+import {
+  useEffect,
+  useEffectEvent,
   useRef,
   type ChangeEvent,
   type ClipboardEvent,
   type CompositionEvent,
   type InputEvent,
   type KeyboardEvent,
-  type MouseEvent,
   type RefObject,
   type SyntheticEvent,
 } from 'react'
 
+import { changeOf, DELETE_REACH, stepOutOfMark, stepOverMark } from './markKeys'
 import type { TextEditRange } from './rowIdentity'
 
 export interface EditorSelection {
   start: number
   end: number
   direction: HTMLTextAreaElement['selectionDirection']
-}
-
-/** Finds the row that holds the caret, with where it starts.
- * @example rowAt('One\nTwo', 5) // => { row: 'Two', start: 4 }
- */
-export function rowAt(
-  text: string,
-  caret: number,
-): { row: string; start: number } {
-  const start = caret === 0 ? 0 : text.lastIndexOf('\n', caret - 1) + 1
-  const end = text.indexOf('\n', caret)
-  return { row: text.slice(start, end < 0 ? undefined : end), start }
-}
-
-/** Finds where the words of a finished line start when the caret is inside its `- [x] `.
- * @returns The place, or null for every other caret.
- * @example titleStartAt('- [x] Ship it', 3) // => 6
- */
-function titleStartAt(text: string, caret: number): number | null {
-  const { row, start } = rowAt(text, caret)
-  const prefix = splitFinishedLine(row)?.prefix.length ?? 0
-  return caret < start + prefix ? start + prefix : null
 }
 
 /** Tells whether a row has words that are not finished yet.
@@ -92,8 +81,10 @@ export function useEditorInput(options: {
   isNotesOnly?: boolean
   /** Whether nothing was typed since the last finish or since the note opened. */
   isAfterFinish?: () => boolean
-  /** Check marks cover the "- [x] " of finished lines, so nobody can mean a click between those letters. */
+  /** The note hides `- [x] ` and `- [ ] ` and shows signs beside the words, so nobody can mean a place inside them. */
   hasCheckMarks?: boolean
+  /** Delete was pressed before the first word of a line with a sign. Answers whether the host opens the line itself. */
+  onOpenAgain?: (rowStart: number) => boolean
   onSelection?: (selection: EditorSelection) => void
   onComposition?: (composing: boolean) => void
 }) {
@@ -126,15 +117,76 @@ export function useEditorInput(options: {
       !options.isAfterFinish?.()
     )
       return false
-    const { row, start } = rowAt(value, selectionStart)
-    if (selectionStart !== start + row.length || !splitFinishedLine(row))
-      return false
+    if (!isAtFinishedEnd(value, selectionStart)) return false
     // Without the place of the edit, rows with the same text would lose their finished mark.
     pendingEdit.current = { start: selectionStart, end: selectionEnd }
     document.execCommand('insertText', false, '\n')
     return true
   }
+  /** Keeps a change away from the hidden characters; it only moves the selection, so the browser can still undo it.
+   * @returns False when nothing is left to do for the browser.
+   */
+  const spareLineMarks = (
+    field: HTMLTextAreaElement,
+    change: NoteChange,
+    inputType = '',
+  ): boolean => {
+    const { value, selectionStart: caret, selectionEnd } = field
+    const isCollapsed = caret === selectionEnd
+    const own = lineMarkAt(value, caret)
+    const reach = isCollapsed ? DELETE_REACH[inputType] : undefined
+    if (isCollapsed && caret === own?.end) {
+      // Swapping two letters here would pull one out of the mark.
+      if (inputType === 'insertTranspose') return false
+      if (reach?.[0] === 'backward') {
+        if (own.isFinished && options.onOpenAgain?.(own.start)) return false
+        field.setSelectionRange(own.start, own.end)
+        pendingEdit.current = { start: own.start, end: own.end }
+        return true
+      }
+    }
+    // Only the browser knows how far a word or a wrapped row goes.
+    if (reach) getSelection()?.modify?.('extend', reach[0], reach[1])
+    const { selectionStart: from, selectionEnd: to } = field
+    const [start, end] = keepLineMarks(value, from, to, change)
+    if (start === from && end === to) {
+      if (reach) {
+        field.setSelectionRange(caret, caret)
+        // Without the place of the edit, rows with the same text would lose their finished mark.
+        pendingEdit.current = { start, end }
+      }
+      return true
+    }
+    field.setSelectionRange(start, end)
+    pendingEdit.current = { start, end }
+    // A mark at the edge of the note leaves nothing to delete.
+    return change !== 'delete' || start !== end
+  }
+  /** An input method takes its first key before any letter arrives, so the place for its word has to be right by then. */
+  const startComposing = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+    if (event.keyCode !== 229 || event.nativeEvent.isComposing) return
+    if (!leaveFinishedLine(event.currentTarget) && options.hasCheckMarks)
+      spareLineMarks(event.currentTarget, 'insert')
+  }
+  const onNativeBeforeInput = useEffectEvent((event: globalThis.InputEvent) => {
+    const field = options.ref.current
+    if (!field || !options.hasCheckMarks) return
+    const change = changeOf(event)
+    if (change && !spareLineMarks(field, change, event.inputType))
+      event.preventDefault()
+  })
+  const { ref } = options
+  useEffect(() => {
+    const field = ref.current
+    // React's own event has no name for the change and never comes for a delete.
+    field?.addEventListener('beforeinput', onNativeBeforeInput)
+    return (): void =>
+      field?.removeEventListener('beforeinput', onNativeBeforeInput)
+  }, [ref])
   const selection = (event: SyntheticEvent<HTMLTextAreaElement>): void => {
+    // React also tells this while a key goes down, when the browser has not moved the caret yet.
+    if (options.hasCheckMarks && event.nativeEvent.type !== 'keydown')
+      stepOutOfMark(event.currentTarget)
     options.onSelection?.({
       start: event.currentTarget.selectionStart,
       end: event.currentTarget.selectionEnd,
@@ -175,14 +227,8 @@ export function useEditorInput(options: {
         if (isLeft && data.trim() === '') event.preventDefault()
         capture(event)
       },
-      onClick: (event: MouseEvent<HTMLTextAreaElement>): void => {
-        if (!options.hasCheckMarks) return
-        const { value, selectionStart, selectionEnd } = event.currentTarget
-        const title = titleStartAt(value, selectionStart)
-        // The check mark covers "- [x] ". A click on it means the line and not these letters.
-        if (title !== null && selectionStart === selectionEnd)
-          event.currentTarget.setSelectionRange(title, title)
-      },
+      // The browser reports a caret that a click moved only after this.
+      onClick: selection,
       onChange: (event: ChangeEvent<HTMLTextAreaElement>): void => {
         const editRange = pendingEdit.current ?? undefined
         pendingEdit.current = null
@@ -203,9 +249,8 @@ export function useEditorInput(options: {
           event.preventDefault()
           return
         }
-        // An input method takes this key before any letter arrives, so its new line has to be there now.
-        if (event.keyCode === 229 && !event.nativeEvent.isComposing)
-          leaveFinishedLine(event.currentTarget)
+        if (options.hasCheckMarks) stepOverMark(event)
+        startComposing(event)
         if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
           pendingEdit.current = {
             start: event.currentTarget.selectionStart,

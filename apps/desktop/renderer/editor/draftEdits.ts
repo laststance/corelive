@@ -1,4 +1,5 @@
 import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
+import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
 
 import type { EditorSelection } from './editorInput'
 import { createLineRemapper, type TextEditRange } from './rowIdentity'
@@ -50,6 +51,7 @@ export function diffDraftRows(
 
 /** Gives unchanged occurrences their existing identities and ambiguous edited rows fresh identities.
  * Uses the same exact browser-splice remapping as the web completion controller.
+ * @param keepsFinishedLines - Finished lines stay in the note, so one with corrected words is still the same line.
  * @example const change = editDraftRows(rows, nextText, selection, version)
  */
 export function editDraftRows(
@@ -58,6 +60,7 @@ export function editDraftRows(
   range: TextEditRange | undefined,
   version: number,
   nextId: () => string = () => crypto.randomUUID(),
+  keepsFinishedLines = false,
 ) {
   const oldText = previous.map((row) => row.text).join('\n')
   const lines = text.split('\n')
@@ -86,11 +89,21 @@ export function editDraftRows(
       rows[rows.length - suffix - 1]!.id
   )
     suffix++
+  const removed = previous.slice(prefix, previous.length - suffix)
+  // The service follows the same rule when it saves the rows.
+  if (keepsFinishedLines && removed.length === rows.length - suffix - prefix)
+    for (const [index, { completionId, text: before }] of removed.entries()) {
+      const row = rows[prefix + index]!
+      if (
+        completionId &&
+        splitFinishedLine(before) &&
+        splitFinishedLine(row.text)
+      )
+        rows[prefix + index] = { ...row, completionId }
+    }
   const edit: DraftEdit = {
     version,
-    removedIds: previous
-      .slice(prefix, previous.length - suffix)
-      .map((row) => row.id),
+    removedIds: removed.map((row) => row.id),
     inserted: rows.slice(prefix, rows.length - suffix),
     beforeId: previous[prefix - 1]?.id ?? null,
     afterId: previous[previous.length - suffix]?.id ?? null,

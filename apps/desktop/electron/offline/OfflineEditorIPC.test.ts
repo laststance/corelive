@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
+import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
 import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
@@ -892,6 +893,24 @@ test('the editor page opens Settings, and no other page can', async () => {
   expect(windows.openSettings).toHaveBeenCalledOnce()
   await expect(openSettings(settingsEvent)).rejects.toThrow()
   expect(windows.openSettings).toHaveBeenCalledOnce()
+})
+
+// Value: protects=the way to the help from LiveEditor; fails_when=another address opens, or a page that is not the editor can open the browser; no_claim=the page itself.
+test('the editor page opens the documentation, and no other page can', async () => {
+  // Arrange
+  const { shell } = await import('electron')
+  const open = vi.mocked(shell.openExternal)
+  open.mockClear()
+  const { handler, event, settingsEvent } = createFixture()
+  const openDocumentation = handler('offline-editor-open-documentation')
+
+  // Act
+  await openDocumentation(event)
+
+  // Assert
+  expect(open).toHaveBeenCalledExactlyOnceWith(DOCUMENTATION_URL)
+  await expect(openDocumentation(settingsEvent)).rejects.toThrow()
+  expect(open).toHaveBeenCalledOnce()
 })
 
 // Value: protects=reaching files that did not open; fails_when=Finder shows another folder, or a page that is not the editor can open Finder; no_claim=Finder itself.

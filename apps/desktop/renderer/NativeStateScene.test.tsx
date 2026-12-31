@@ -4,7 +4,7 @@ import type {
   OfflineEditorAPI,
   OfflineRecoveryPreview,
 } from '@corelive/desktop-contract/offline-editor-api'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -187,4 +187,43 @@ test('a recovery copy that only has other texts is not called empty', async () =
   })
   expect(shown).toHaveTextContent('Other texts2')
   expect(shown).not.toHaveTextContent('This copy is empty')
+})
+
+// Value: protects=the keyboard and the screen reader on the one screen where writing seems lost; fails_when=nothing has the focus at
+// the start, or Escape does not leave the preview; no_claim=what the preview shows.
+test('recovery starts at its title, and Escape goes back from the preview', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const preview: OfflineRecoveryPreview = {
+    workspace: {
+      categories: [],
+    } as unknown as OfflineRecoveryPreview['workspace'],
+    savedAt: Date.UTC(2026, 11, 31),
+    notes: [],
+    otherTextCount: 0,
+    finishedLines: { count: 1, newest: 'Water the plants' },
+  }
+  render(
+    <NativeStateScene
+      snapshot={{ phase: 'recovery', generation: 1, canRecover: true }}
+      host={{ ...host, previewRecovery: async () => preview }}
+      close={async () => undefined}
+    />,
+  )
+  const title = screen.getByRole('heading', {
+    name: 'Your writing needs recovery',
+  })
+  expect(title).toHaveFocus()
+  await user.tab()
+  await user.click(
+    screen.getByRole('button', { name: 'Preview recovery copy' }),
+  )
+  expect(await screen.findByText('Newest: Water the plants')).toBeVisible()
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.queryByText('Newest: Water the plants')).toBeNull()
+  await waitFor(() => expect(title).toHaveFocus())
 })

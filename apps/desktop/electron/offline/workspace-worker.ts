@@ -147,6 +147,8 @@ const pageSchema = z.object({
 })
 
 const undoPageSchema = pageSchema.extend({
+  /** Details reads its whole list again after each change, so that no line is skipped. */
+  limit: z.number().int().min(1).max(1000),
   search: z.string().max(255).optional(),
 })
 
@@ -578,7 +580,10 @@ async function executeCommand(
   const shownIn =
     completion &&
     Object.entries(state.drafts).find(([, draft]) =>
-      draft.rows.some((row) => row.id === completion.lineId),
+      draft.rows.some(
+        (row) =>
+          row.id === completion.lineId || row.completionId === completion.id,
+      ),
     )?.[0]
   const affected =
     'categoryId' in command

@@ -6,6 +6,7 @@ import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-w
 import { toLocalDayKey } from '@corelive/live-editor/day'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { Button } from '@corelive/live-editor/ui/button'
+import { X } from 'lucide-react'
 import { useState } from 'react'
 
 import { lineClock } from './clock'
@@ -72,23 +73,43 @@ export function NativeStateScene({
     preview.otherTextCount === 0 &&
     preview.notes.every(({ lineCount }) => lineCount === 0)
   return (
-    <main className="flex h-dvh min-w-0 flex-col gap-4 overflow-y-auto px-5 py-3 font-sans text-sm">
+    <main
+      className="flex h-dvh min-w-0 flex-col gap-4 overflow-y-auto px-6 py-1.5 font-sans text-sm"
+      onKeyDown={(event) => {
+        // Escape takes one step back, as in the views of LiveEditor.
+        if (event.key !== 'Escape' || !preview || busy) return
+        event.preventDefault()
+        setPreview(null)
+        requestAnimationFrame(() =>
+          document.getElementById('state-title')?.focus(),
+        )
+      }}
+    >
       <div
-        className="flex items-center justify-between gap-2"
+        className="-mr-4 flex items-center justify-between gap-2"
         style={DRAG_REGION_STYLE}
       >
         <span className="font-semibold">CoreLive</span>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
           style={NO_DRAG_REGION_STYLE}
           aria-label="Close LiveEditor"
+          title="Close LiveEditor"
           onClick={() => void run(close)}
         >
-          Close
+          <X aria-hidden="true" />
         </Button>
       </div>
-      <h1 className="text-lg font-semibold">{title}</h1>
+      <h1
+        id="state-title"
+        // A screen reader starts with what happened, and the Tab key with what can be done.
+        ref={focusTitle}
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
+        {title}
+      </h1>
       <p>{stateCopy[snapshot.phase].description}</p>
       <div className="flex flex-wrap gap-2">
         {snapshot.phase === 'recovery' && snapshot.canRecover && (
@@ -160,6 +181,13 @@ export function NativeStateScene({
       {message && <p role="status">{message}</p>}
     </main>
   )
+}
+
+/** Gives the title the focus when the screen opens; a stable function, so that React calls it only then.
+ * @example <h1 ref={focusTitle} tabIndex={-1} />
+ */
+function focusTitle(title: HTMLElement | null): void {
+  title?.focus({ preventScroll: true })
 }
 
 /** Brings the preview into sight and gives it the focus when it opens.

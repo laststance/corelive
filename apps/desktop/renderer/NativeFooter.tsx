@@ -4,11 +4,14 @@ import type {
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { cn } from '@corelive/live-editor/cn'
+import { subscribeToCaret } from '@corelive/live-editor/finished-line-checks'
+import { lineMarkAt } from '@corelive/live-editor/line-marks'
 import { Button } from '@corelive/live-editor/ui/button'
 import { AlertCircle, CalendarDays, Undo2, X } from 'lucide-react'
 import {
   useEffect,
   useRef,
+  useState,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -20,7 +23,6 @@ import type {
   UndoneLine,
 } from './editor/DurableEditorStore'
 import { canFinishAt } from './editor/editorInput'
-import { subscribeToCaret } from './editor/FinishedLineChecks'
 import { finishKeys } from './editor/isApplePlatform'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 
@@ -32,8 +34,12 @@ export type ActionFeedback = {
   expiresAt?: number
   /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
   undoneBy?: Element | null
-  /** Takes back what the message says, when it was more than one line. */
+  /** Takes back what the message says. */
   onUndo?: () => void
+  /** The name of that button, where "Undo" already means to open a finished line. */
+  undoLabel?: string
+  /** Leads to files that this Mac still has, such as those that did not open. */
+  onShowFiles?: () => void
   /** Takes an Undo back, so that a line of an earlier day does not lose its time. */
   onFinishAgain?: () => void
   /** Something the writer asked for did not happen, so the header asks for a look into Details. */
@@ -66,6 +72,8 @@ type FooterProps = {
   hasSeenYear: boolean
   /** Finishes the line with the caret, like Command+Enter. */
   onFinishLine: () => void
+  /** Opens the finished line with the caret, like a press on its check mark. */
+  onOpenLine: () => void
   detailsButton: RefObject<HTMLButtonElement | null>
   onDetails: () => void
   yearButton: RefObject<HTMLButtonElement | null>
@@ -92,6 +100,23 @@ function justFinished({
     : undefined
 }
 
+/** How long the writing has to rest before the line below the note says "Saved" again. */
+const SAVED_REST_MS = 700
+
+/** Holds "Saving" over the short rests between words, so that the line below the note does not blink while somebody types.
+ * @example const isSaving = useSavingUntilRest(state.save)
+ */
+function useSavingUntilRest(save: DurableEditorSnapshot['save']): boolean {
+  const [isResting, setIsResting] = useState(true)
+  if (save === 'saving' && isResting) setIsResting(false)
+  useEffect(() => {
+    if (save !== 'saved' || isResting) return
+    const timer = setTimeout(() => setIsResting(true), SAVED_REST_MS)
+    return (): void => clearTimeout(timer)
+  }, [save, isResting])
+  return save === 'saving' || (save === 'saved' && !isResting)
+}
+
 /**
  * The one line below the note: what happened to the writing, and at most one thing to do about it.
  *
@@ -107,13 +132,19 @@ export function NativeFooter(props: FooterProps) {
       canFinishAt(field.value, field.selectionStart, field.selectionEnd)
     )
   })
-  const canFinish = props.view === 'note' && !props.isNotesOnly && isAtOpenLine
-  const { text, detail, isStrong, isFailure, actions } = describeStatus({
-    ...props,
-    canFinish,
+  const isAtFinishedLine = useSyncExternalStore(subscribeToCaret, () => {
+    const field = props.field.current
+    return (
+      field !== null &&
+      lineMarkAt(field.value, field.selectionEnd)?.isFinished === true
+    )
   })
+  const canFinish = props.view === 'note' && !props.isNotesOnly && isAtOpenLine
+  const isSaving = useSavingUntilRest(props.state.save)
+  const { text, detail, isStrong, isFailure, isRoutine, actions } =
+    describeStatus({ ...props, canFinish, isAtFinishedLine, isSaving })
   return (
-    <footer className="flex h-10 shrink-0 items-center gap-2 border-t border-border pl-5 pr-2 font-sans text-xs">
+    <footer className="type-small flex h-10 shrink-0 items-center gap-2 border-t border-border pl-6 pr-2">
       {isFailure && (
         <AlertCircle
           className="size-4 shrink-0 text-destructive"
@@ -125,7 +156,8 @@ export function NativeFooter(props: FooterProps) {
         className="min-w-0 flex-1 leading-4 text-muted-foreground"
         aria-label="Writing status"
         role="status"
-        aria-live="polite"
+        // Saving is the usual thing. A screen reader that said so at each pause would talk into the writing.
+        aria-live={isRoutine ? 'off' : 'polite'}
       >
         {/* A long file name is cut; the tooltip has it whole. */}
         <p
@@ -156,6 +188,10 @@ const HINTS_UNTIL = 6
 type StatusProps = FooterProps & {
   /** The caret is at a line that is not finished yet. */
   canFinish: boolean
+  /** The caret is in a line that is finished. */
+  isAtFinishedLine: boolean
+  /** From {@link useSavingUntilRest}. */
+  isSaving: boolean
 }
 
 /** The message below the note, a quieter second line, and what stands at the right. */
@@ -165,6 +201,8 @@ interface Status {
   /** In ink: something good that is worth reading. */
   isStrong?: boolean
   isFailure?: true
+  /** Only the state of saving and syncing, which changes all the time. */
+  isRoutine?: true
   actions?: ReactNode
 }
 
@@ -197,7 +235,7 @@ function describeFinish(props: StatusProps): Status | null {
       <Button
         variant="ghost"
         size="sm"
-        className="text-xs"
+        className="text-[13px]"
         aria-label="Undo the last finished line"
         disabled={state.busy}
         onClick={() => void props.onUndo(completion)}
@@ -242,9 +280,10 @@ function describeStatus(props: StatusProps): Status {
     }
   const finish = describeFinish(props)
   if (finish) return finish
-  const sync = syncCopy(main.sync)
+  const sync = syncCopy(main.sync, props.canFinish)
   return {
-    text: saveCopy(state, main.workspace),
+    text: saveCopy(state, main, props.isSaving),
+    isRoutine: true,
     // A device that was never attached (or deliberately signed out) shows only the save line.
     // Details says it above its lists.
     ...(sync && view !== 'details' ? { detail: sync } : {}),
@@ -281,7 +320,9 @@ function NextStep({
   canFinish,
   hasSeenYear,
   shortcut,
+  isAtFinishedLine,
   onFinishLine,
+  onOpenLine,
   onYear,
 }: StatusProps) {
   const finished = countFinished(main)
@@ -291,7 +332,7 @@ function NextStep({
       <Button
         variant="ghost"
         size="sm"
-        className="shrink-0 text-xs"
+        className="shrink-0 text-[13px]"
         disabled={state.exitPending}
         onClick={onFinishLine}
       >
@@ -307,18 +348,30 @@ function NextStep({
         </kbd>
       </Button>
     )
-  // Someone with an account has used CoreLive before.
-  if (main.sync.boundEmail !== null) return null
+  // Someone with an account has used CoreLive before, and so has whoever finished more than a few lines.
   // The two hints take turns, also for somebody who finishes a whole list at once.
-  if (finished > HINTS_UNTIL || finished === 0) return null
+  if (main.sync.boundEmail !== null || finished > HINTS_UNTIL)
+    return isAtFinishedLine ? (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="shrink-0 text-[13px]"
+        onClick={onOpenLine}
+      >
+        Open the line again
+      </Button>
+    ) : null
+  if (finished === 0) return null
   if (!hasSeenYear && finished % 2 === 1)
     return (
       <Button
         variant="ghost"
         size="sm"
-        className="shrink-0 text-xs"
+        className="shrink-0 text-[13px]"
         onClick={onYear}
       >
+        {/* In a narrow window the button above is only this sign. */}
+        <CalendarDays className="min-[440px]:hidden" aria-hidden="true" />
         See it in Your year
         <kbd className="font-sans font-normal text-muted-foreground max-[400px]:hidden">
           ⌘Y
@@ -346,7 +399,7 @@ function SignInButton({ run, store }: FooterProps) {
     <Button
       size="sm"
       variant="outline"
-      className="shrink-0 text-xs"
+      className="shrink-0 text-[13px]"
       onClick={() =>
         void run(async () => store.host.signIn(), {
           failure: 'Could not open sign in. Please try again.',
@@ -389,6 +442,11 @@ export function NativeHeaderActions(props: FooterProps) {
   const completion = props.hasStatusLine ? undefined : justFinished(props)
   const failed = state.save === 'failed'
   const attention = describeAttention(props)
+  // Both views are empty before the first line, so they wait in a quieter color.
+  const quiet =
+    countFinished(props.main) === 0 && !attention
+      ? 'font-normal text-muted-foreground'
+      : undefined
   const recovery = useRef<HTMLSpanElement>(null)
   const previousSave = useRef(state.save)
   useEffect(() => {
@@ -417,7 +475,7 @@ export function NativeHeaderActions(props: FooterProps) {
       )}
       <Button
         ref={detailsButton}
-        className="px-2.5 aria-expanded:bg-accent"
+        className={cn('px-2.5 aria-expanded:bg-accent', quiet)}
         variant="ghost"
         aria-expanded={view === 'details'}
         aria-controls="completion-details"
@@ -440,7 +498,7 @@ export function NativeHeaderActions(props: FooterProps) {
       </Button>
       <Button
         ref={yearButton}
-        className="px-2.5 aria-expanded:bg-accent"
+        className={cn('px-2.5 aria-expanded:bg-accent', quiet)}
         variant="ghost"
         aria-expanded={view === 'year'}
         aria-controls="your-year"
@@ -489,7 +547,7 @@ export function NativeStatusActions(props: FooterProps) {
             <Button
               size="sm"
               variant="outline"
-              className="text-xs"
+              className="text-[13px]"
               onClick={() =>
                 void run(async () => store.copyUnsavedWriting(), {
                   success: 'Unsaved categories copied with their names.',
@@ -538,7 +596,7 @@ function RecoveryActions({
       <Button
         size="sm"
         variant="outline"
-        className="text-xs"
+        className="text-[13px]"
         disabled={state.busy || retrying}
         onClick={() => void onRetry()}
       >
@@ -547,7 +605,7 @@ function RecoveryActions({
       <Button
         size="sm"
         variant="outline"
-        className="text-xs"
+        className="text-[13px]"
         onClick={() =>
           void run(async () => store.copyWriting(), {
             success: 'Copied',
@@ -565,19 +623,25 @@ function RecoveryActions({
 
 /** Describes local persistence without implying that pending writing is durable.
  * A note with a file also says whether the file holds the newest text.
- * @example saveCopy(state, main.workspace)
+ * @param isSaving - From {@link useSavingUntilRest}.
+ * @example saveCopy(state, main, false)
  */
 function saveCopy(
   state: DurableEditorSnapshot,
-  workspace: FooterProps['main']['workspace'],
+  { workspace, sync }: FooterProps['main'],
+  isSaving: boolean,
 ): string {
   if (state.save === 'failed') return 'Not saved on this Mac'
-  if (state.save === 'saving') return 'Saving on this Mac…'
+  if (isSaving) return 'Saving on this Mac…'
   const file = workspace.categories.find(
     (category) => category.id === workspace.selectedCategoryId,
   )?.file
   // Nothing was written yet, so nothing is saved; a new person can know where it will be.
-  if (!file && state.text === '') return 'Your writing stays on this Mac'
+  // With an account, the finished lines go to CoreLive Dashboard, and only the notes stay.
+  if (!file && state.text === '')
+    return sync.boundEmail === null
+      ? 'Your writing stays on this Mac'
+      : 'Your notes stay on this Mac'
   if (!file) return 'Saved on this Mac'
   const name = file.path.split('/').at(-1)
   return workspace.draft.revision === file.savedRevision
@@ -588,10 +652,11 @@ function saveCopy(
 /** Keeps the state of CoreLive Dashboard apart from the safety of the writing on this Mac.
  * Returns an empty string for a local-only Mac so no sync line is rendered.
  * @param sync - Attachment and sync state published by main.
+ * @param isBusy - "Finish the line" stands at the right, so the sentence cannot ask for the login there.
  * @returns The sync line copy, or '' when nothing should be shown.
- * @example syncCopy({ state: 'synced', waitingCount: 0, lastSyncedAt: null, boundEmail: null })
+ * @example syncCopy({ state: 'synced', waitingCount: 0, lastSyncedAt: null, boundEmail: null }, false)
  */
-function syncCopy(sync: OfflineSyncStatus): string {
+function syncCopy(sync: OfflineSyncStatus, isBusy: boolean): string {
   const count = sync.waitingCount
   const pending =
     count === 0
@@ -602,7 +667,9 @@ function syncCopy(sync: OfflineSyncStatus): string {
     waiting: pending ? `Offline. ${pending}` : 'Offline',
     syncing: 'Syncing with CoreLive Dashboard…',
     'sign-in-to-sync': sync.boundEmail
-      ? 'Your session ended. Sign in to sync.'
+      ? isBusy
+        ? 'Your session ended.'
+        : 'Your session ended. Sign in to sync.'
       : 'Sign in to sync your finished lines',
     synced: pending || 'Synced with CoreLive Dashboard',
   }[sync.state]
@@ -623,9 +690,9 @@ export function ActionMessage({
 } & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
   const lines = error && feedback ? 'truncate' : 'line-clamp-2'
   return (
-    <div className="flex min-h-10 items-center gap-2 pl-5 pr-2">
+    <div className="flex min-h-10 items-center gap-2 pl-6 pr-2">
       {/* The space above and below stands here: on the text it would show the top of a third line. */}
-      <div className="min-w-0 flex-1 py-1 text-xs">
+      <div className="min-w-0 flex-1 py-1 text-[13px]">
         {error && (
           <p className={lines} title={error}>
             {error}
@@ -667,17 +734,27 @@ function FeedbackActions({
         <Button
           variant="ghost"
           size="sm"
-          className="text-xs"
+          className="text-[13px]"
           onClick={() => void onSelect(feedback.categoryId!)}
         >
           View
+        </Button>
+      )}
+      {feedback.onShowFiles && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-[13px]"
+          onClick={feedback.onShowFiles}
+        >
+          Show old files
         </Button>
       )}
       {feedback.onFinishAgain && (
         <Button
           variant="ghost"
           size="sm"
-          className="text-xs"
+          className="text-[13px]"
           onClick={feedback.onFinishAgain}
         >
           Finish again
@@ -687,11 +764,11 @@ function FeedbackActions({
         <Button
           variant="ghost"
           size="sm"
-          className="text-xs"
+          className="text-[13px]"
           onClick={feedback.onUndo}
         >
           <Undo2 aria-hidden="true" />
-          Undo
+          {feedback.undoLabel ?? 'Undo'}
         </Button>
       )}
       {canDismiss && <DismissButton onDismiss={onDismiss} />}

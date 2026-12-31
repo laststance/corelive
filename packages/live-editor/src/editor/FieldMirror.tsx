@@ -100,7 +100,9 @@ function findSiblingField(
  * render their runs in it, each as a sibling of the field in {@link SharedEditorSurface}.
  *
  * @param children - Runs whose text equals the field's text from its start.
- * @returns An aria-hidden decoration layer that follows the field's size and scroll.
+ * @param hasControls - Something in the layer can be pressed, so a screen reader has to find it. Such a layer hides
+ *   its repeated text by itself.
+ * @returns A layer that follows the field's size and scroll.
  * @example
  * <FieldMirror text={text} paddingClassName="p-3" fontClassName="font-sans" fontStyle={style}>{runs}</FieldMirror>
  */
@@ -110,9 +112,11 @@ export function FieldMirror({
   fontClassName,
   fontStyle,
   children,
+  hasControls = false,
   ...layerProps
 }: FieldTextProps & {
   children: React.ReactNode
+  hasControls?: boolean
   [dataAttribute: `data-${string}`]: boolean
 }) {
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -128,9 +132,15 @@ export function FieldMirror({
     const observer = new ResizeObserver(sync)
     observer.observe(textarea)
     textarea.addEventListener('scroll', sync)
+    // The pointer can stand on a control of the layer, and the wheel still means the text below it.
+    const viewport = viewportRef.current
+    const scrollField = (event: WheelEvent): void =>
+      textarea.scrollBy(event.deltaX, event.deltaY)
+    viewport?.addEventListener('wheel', scrollField, { passive: true })
     return (): void => {
       observer.disconnect()
       textarea.removeEventListener('scroll', sync)
+      viewport?.removeEventListener('wheel', scrollField)
     }
   }, [])
 
@@ -152,7 +162,7 @@ export function FieldMirror({
   return (
     <div
       ref={viewportRef}
-      aria-hidden="true"
+      aria-hidden={!hasControls}
       {...layerProps}
       className="pointer-events-none absolute select-none overflow-hidden"
     >

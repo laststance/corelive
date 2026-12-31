@@ -413,6 +413,7 @@ export class WorkspaceService {
     const late =
       command.type === 'undo' ||
       command.type === 'moveCompletion' ||
+      command.type === 'correctWords' ||
       command.type === 'clear'
         ? command
         : null
@@ -1621,6 +1622,8 @@ export class WorkspaceService {
         return this.moveCompletion(state, command)
       case 'correctTime':
         return this.correctCompletionTime(state, command)
+      case 'correctWords':
+        return this.correctCompletionWords(state, command)
       case 'resolveConflict':
         return this.resolveConflict(state, command)
       case 'retrySync':
@@ -1766,6 +1769,10 @@ export class WorkspaceService {
           : [],
       ),
     )
+    // Where finished lines are cleared, new words in one are a new line, which can be finished too.
+    const corrected = state.preferences.settings.liveEditorClearOnComplete
+      ? new Map<string, string>()
+      : correctedLines(draft.rows, command.rows)
     for (const [id, completion] of Object.entries(state.completions)) {
       if (completion.categoryId !== command.categoryId || completion.restored)
         continue
@@ -1795,9 +1802,16 @@ export class WorkspaceService {
         text: row.text,
         ...(old?.text === row.text && old.completionId
           ? { completionId: old.completionId }
-          : {}),
+          : corrected.has(row.id)
+            ? { completionId: corrected.get(row.id)! }
+            : {}),
       }
     })
+    for (const [lineId, id] of corrected) {
+      const completion = state.completions[id]
+      // An archived one is found by the row, which names it.
+      if (completion) state.completions[id] = { ...completion, lineId }
+    }
 
     draft.revision++
 
@@ -1967,16 +1981,19 @@ export class WorkspaceService {
     draft: OfflineDraft,
     completion: OfflineCompletion,
   ): void {
-    const occurrence = draft.rows.findIndex(
-      (item) => item.id === completion.lineId,
+    // The row names its completion, also after its words were corrected.
+    const named = draft.rows.findIndex(
+      (item) => item.completionId === completion.id,
     )
+    const occurrence =
+      named >= 0
+        ? named
+        : draft.rows.findIndex((item) => item.id === completion.lineId)
     const row = draft.rows[occurrence]
 
-    if (
-      row?.completionId === completion.id &&
-      row.text === checkedText(completion.rawText)
-    ) {
-      row.text = completion.rawText
+    if (row?.completionId === completion.id) {
+      row.text = openedText(row.text, completion.rawText)
+      completion.lineId = row.id
       delete row.completionId
     } else if (
       // The writer opened it again already, so nothing is missing.
@@ -2405,6 +2422,31 @@ export class WorkspaceService {
     return
   }
 
+  /** Gives a record the words that its line has in the note now; its time and its day stay.
+   * LiveEditor asks for it when the caret leaves a corrected line, so no half-typed word gets here.
+   * @example this.correctCompletionWords(state, command)
+   */
+  private correctCompletionWords(
+    state: OfflineWorkspace,
+    command: Extract<WorkspaceCommand, { type: 'correctWords' }>,
+  ): void {
+    const completion = this.completion(state, command.completionId)
+    const row = Object.values(state.drafts)
+      .flatMap(({ rows }) => rows)
+      .find(({ completionId }) => completionId === completion.id)
+    const words = row && parseCheckboxLine(row.text, 0)
+    if (!row || !words?.checked || completion.cancelled)
+      throw new WorkspaceCommandError('record-unavailable')
+    this.requireNoConflict(state, completion)
+    const title = normalizeCompletedTitle(words.title)
+    completion.rawText = openedText(row.text, completion.rawText)
+    if (title === completion.title) return
+    completion.title = title
+    completion.revision =
+      Math.max(completion.revision, completion.remote?.revision ?? 0) + 1
+    this.supersedeUnsent(state, completion)
+  }
+
   /** Applies the resolveConflict command inside the account's durable transaction.
    * @example this.resolveConflict(state, command)
    */
@@ -2725,6 +2767,54 @@ function checkedText(raw: string): string {
   const parsed = parseCheckboxLine(raw, 0)
   if (parsed) return setCheckboxStateAtLine(raw, 0, true)
   return markPlainLineCompleted(raw, 0)?.text ?? raw
+}
+
+/** Gives the text that a finished row had before it was finished, with the words it has now.
+ * @param raw - What was written when the line was finished; it says whether the row had a `- [ ] `.
+ * @example openedText('- [x] Pay the rent', 'Pay teh rent') // => 'Pay the rent'
+ */
+function openedText(row: string, raw: string): string {
+  if (row === checkedText(raw)) return raw
+  // Only the mark changes, so every other character stays, also spaces at the end.
+  return parseCheckboxLine(raw, 0)
+    ? row.replace('- [x] ', '- [ ] ')
+    : row.replace('- [x] ', '')
+}
+
+/**
+ * Finds the finished lines whose words change with a save.
+ *
+ * The editor names the completion of such a row. The name counts only when a finished row of this note had
+ * it and goes away in the same save, so no other record can be reached.
+ * @returns The completions by the new id of their row.
+ * @example correctedLines(draft.rows, command.rows).get(row.id)
+ */
+function correctedLines(
+  before: OfflineDraft['rows'],
+  after: OfflineDraft['rows'],
+): Map<string, string> {
+  const kept = new Set(after.map(({ id }) => id))
+  const gone = new Map(
+    before.flatMap(({ id, text, completionId }) =>
+      completionId && !kept.has(id) ? [[completionId, text] as const] : [],
+    ),
+  )
+  const corrected = new Map<string, string>()
+  for (const { id, text, completionId } of after) {
+    const old = completionId ? gone.get(completionId) : undefined
+    if (!completionId || old === undefined || !isFinished(old, text)) continue
+    corrected.set(id, completionId)
+    // One record belongs to one row.
+    gone.delete(completionId)
+  }
+  return corrected
+}
+
+/** Tells whether two versions of a row are both a finished line, so that the second one corrects the first.
+ * @example isFinished('- [x] Teh', '- [x] The') // => true
+ */
+function isFinished(before: string, after: string): boolean {
+  return [before, after].every((text) => parseCheckboxLine(text, 0)?.checked)
 }
 
 /** Hashes command bytes and preserved migration inputs without storing credentials.

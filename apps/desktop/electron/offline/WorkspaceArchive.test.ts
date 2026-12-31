@@ -2481,3 +2481,48 @@ describe('A finished task can move to another category', () => {
     expect(noteText(await file.read())).toEqual(['Buy milk'])
   })
 })
+
+// Value: protects=a line of last month whose typo is corrected today; fails_when=its record is only in the archive and keeps the
+// old words, or Undo adds a second line; no_claim=a line of this week, see WorkspaceService.test.ts.
+test('corrected words reach a finished line whose record is in the archive', async () => {
+  // Arrange
+  const old = completion({ title: 'Pay teh rent', rawText: 'Pay teh rent' })
+  const { file, service } = await createFixture((workspace) => {
+    workspace.completions[old.id] = old
+    workspace.drafts[categoryUuid(1)]!.rows = [
+      { id: old.lineId, text: '- [x] Pay teh rent', completionId: old.id },
+    ]
+  })
+  await service.archiveSettled()
+  const { revision } = (await file.read()).drafts[categoryUuid(1)]!
+  await service.execute({
+    type: 'save',
+    commandId: randomUUID(),
+    categoryId: categoryUuid(1),
+    baseRevision: revision,
+    rows: [
+      { id: randomUUID(), text: '- [x] Pay the rent', completionId: old.id },
+    ],
+  })
+
+  // Act
+  const corrected = await service.execute({
+    type: 'correctWords',
+    commandId: randomUUID(),
+    completionId: old.id,
+  })
+  const opened = await service.execute({
+    type: 'undo',
+    commandId: randomUUID(),
+    completionId: old.id,
+  })
+
+  // Assert
+  expect(corrected.completions[old.id]).toMatchObject({
+    title: 'Pay the rent',
+    completedAt: old.completedAt,
+  })
+  expect(opened.drafts[categoryUuid(1)]!.rows.map(({ text }) => text)).toEqual([
+    'Pay the rent',
+  ])
+})

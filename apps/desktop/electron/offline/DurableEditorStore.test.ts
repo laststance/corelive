@@ -133,6 +133,7 @@ async function createFixture(
     yearDay: async (_generation, query) => worker.call('finishedDay', query),
     signIn: async () => undefined,
     openSettings: async () => undefined,
+    openDocumentation: async () => undefined,
     showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],
@@ -1277,4 +1278,35 @@ test('a refusal that nobody knows by name still says that the writing is saved',
     save: 'saved',
     error: 'That change could not be applied. Your writing is still saved.',
   })
+})
+
+// Value: protects=letters that are typed into a finished line while its finish is still being saved; fails_when=the answer of the
+// worker puts the old words back, or the line loses its record; no_claim=when the record gets the words, see WorkspaceService.test.ts.
+test('a finished line that is corrected while it is being saved keeps the letters and its record', async () => {
+  // Arrange
+  const { store, command, worker } = await createFixture('Tea\nLater')
+  let release = (): void => undefined
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  await store.completeAt(0)
+  const answer = command.getMockImplementation()!
+  command.mockImplementationOnce(async (generation, input) => {
+    const result = await answer(generation, input)
+    await gate
+    return result
+  })
+  store.edit('- [x] Teas\nLater', { start: 9, end: 9 })
+  const saving = store.flush()
+
+  // Act
+  store.edit('- [x] Teas and\nLater', { start: 10, end: 10 })
+  release()
+  await saving
+  await store.flush()
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('- [x] Teas and\nLater')
+  const { rows } = (await worker.call('draft', { categoryId: CATEGORY_ONE }))
+    .draft
+  expect(rows[0]).toMatchObject({ text: '- [x] Teas and' })
+  expect(rows[0]).toHaveProperty('completionId', store.completionAt(0))
 })

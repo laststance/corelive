@@ -1,6 +1,7 @@
 'use client'
 
 import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
+import { CATEGORY_NAME_MAX_LENGTH } from '@corelive/desktop-contract/category-validator'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { pickUnusedCategoryColor } from '@corelive/live-editor/pickUnusedCategoryColor'
@@ -288,6 +289,14 @@ export function CategoryManagementPanel({
     setBusy(false)
   }
 
+  // Said while it is typed, and not after a press. A pasted name is not cut without a word.
+  const isNameTooLong = name.trim().length > CATEGORY_NAME_MAX_LENGTH
+  const nameError = isNameTooLong
+    ? `${name.trim().length} characters. A name has at most ${CATEGORY_NAME_MAX_LENGTH}.`
+    : error?.isName
+      ? error.text
+      : null
+
   const submit = (): void => {
     if (mode.kind === 'create' && !isCreated) {
       void create()
@@ -355,19 +364,17 @@ export function CategoryManagementPanel({
             value={name}
             maxLength={NAME_LIMIT}
             onChange={(event) => setName(event.target.value)}
-            aria-invalid={error?.isName === true}
-            aria-describedby={
-              error?.isName ? `${formId}-name-error` : undefined
-            }
+            aria-invalid={nameError !== null}
+            aria-describedby={nameError ? `${formId}-name-error` : undefined}
             className="border-control-border aria-invalid:border-destructive h-9 rounded-md border bg-background px-2"
           />
-          {error?.isName && (
+          {nameError && (
             <p
               id={`${formId}-name-error`}
               role="alert"
               className="text-destructive"
             >
-              {error.text}
+              {nameError}
             </p>
           )}
         </>
@@ -432,7 +439,7 @@ export function CategoryManagementPanel({
         </p>
       )}
       <div className="flex gap-2">
-        <Button type="submit" size="sm" disabled={busy}>
+        <Button type="submit" size="sm" disabled={busy || isNameTooLong}>
           {targetId === null ? 'Create' : 'Save'}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={onDone}>

@@ -191,6 +191,7 @@ function mountEditor(
     recoveryCopies: async () => ({ total: 0, copies: [] }),
     signIn: async () => undefined,
     openSettings: async () => undefined,
+    openDocumentation: async () => undefined,
     showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],

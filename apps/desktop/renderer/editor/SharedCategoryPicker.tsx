@@ -30,6 +30,7 @@ import {
 } from './CategoryManagementPanel'
 import { ColorDot } from './ColorDot'
 import { focusOnMount } from './focusOnMount'
+import { useReturnToNote } from './useReturnToNote'
 
 export interface PickerCategory {
   id: string
@@ -98,6 +99,7 @@ export function SharedCategoryPicker({
   const [notice, setNotice] = useState<string | null>(null)
   /** The menu closes because a new category was made, so the focus is in its note and does not go back to the button. */
   const isCreated = useRef(false)
+  const returnToNote = useReturnToNote()
   const hierarchy = useMemo(
     () => createCategoryHierarchy(categories),
     [categories],
@@ -152,6 +154,7 @@ export function SharedCategoryPicker({
             aria-label={`Writing category: ${activePath}`}
             title={activePath}
             className="min-w-0 max-w-full shrink gap-2 px-3 text-[15px] aria-expanded:bg-accent"
+            onPointerDown={returnToNote.onPointerDown}
           >
             <span className="flex min-w-0 items-center gap-1">
               {activeParent && (
@@ -177,7 +180,10 @@ export function SharedCategoryPicker({
           align="start"
           collisionPadding={8}
           onCloseAutoFocus={(event) => {
-            if (!isCreated.current) return
+            if (!isCreated.current) {
+              returnToNote.onCloseAutoFocus(event)
+              return
+            }
             isCreated.current = false
             event.preventDefault()
             setState((current) => ({ ...current, panel: null }))

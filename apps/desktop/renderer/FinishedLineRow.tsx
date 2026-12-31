@@ -8,7 +8,7 @@ import { Button } from '@corelive/live-editor/ui/button'
 
 /** The words of the row come first; its buttons turn to ink when they are wanted. */
 const ROW_ACTION_CLASS =
-  'text-xs font-normal text-muted-foreground hover:text-foreground focus-visible:text-foreground'
+  'text-[13px] font-normal text-muted-foreground hover:text-foreground focus-visible:text-foreground'
 
 /**
  * One finished line: its words, then its time and category, with what can be done about it.
@@ -18,6 +18,7 @@ const ROW_ACTION_CLASS =
  * are on CoreLive Dashboard only has no buttons, because there is nothing to put back in the note.
  * @param clock - From `lineClock`, one for the whole list.
  * @param busy - A command is running, so a second one has to wait.
+ * @param note - A word about its way to CoreLive Dashboard, or nothing.
  * @example <FinishedLineRow line={line} clock={clock} categories={categories} busy={false} onUndo={undo} onMove={move} />
  */
 export function FinishedLineRow<
@@ -30,6 +31,7 @@ export function FinishedLineRow<
   clock,
   categories,
   busy,
+  note = null,
   onUndo,
   onMove,
 }: {
@@ -37,6 +39,7 @@ export function FinishedLineRow<
   clock: Intl.DateTimeFormat
   categories: LocalCategory[]
   busy: boolean
+  note?: string | null
   onUndo: (line: Line) => Promise<void>
   onMove: (line: Line) => void
 }) {
@@ -48,7 +51,11 @@ export function FinishedLineRow<
       !removed && !historical && id !== line.categoryId,
   )
   return (
-    <li className="border-t border-border pb-1 pt-3 first:border-t-0">
+    <li
+      // "Show more" moves the focus here, so that the Tab key goes on with the new rows.
+      tabIndex={-1}
+      className="border-t border-border pb-1 pt-3 outline-none first:border-t-0 focus-visible:ring-2 focus-visible:ring-ring"
+    >
       <p
         id={textId}
         className="wrap-anywhere data-missing:text-muted-foreground whitespace-pre-wrap leading-5"
@@ -59,10 +66,10 @@ export function FinishedLineRow<
         {line.title?.length === COMPLETED_TITLE_MAX_LENGTH && '…'}
       </p>
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3">
-        <p className="wrap-anywhere text-xs text-muted-foreground">
+        <p className="type-small wrap-anywhere text-muted-foreground">
           <time
             dateTime={new Date(line.completedAt).toISOString()}
-            className="font-mono tabular-nums"
+            className="tabular-nums"
           >
             {clock.format(line.completedAt)}
           </time>
@@ -72,6 +79,7 @@ export function FinishedLineRow<
               <span>{getCategoryPath(category, categories)}</span>
             </>
           )}
+          {note && ` · ${note}`}
         </p>
         {line.title !== null && (
           <div className="-mr-2.5 ml-auto flex">

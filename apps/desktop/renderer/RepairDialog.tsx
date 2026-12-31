@@ -79,7 +79,7 @@ export function RepairDialog({
   store: DurableEditorStore
   onClose: (saved: boolean) => void
   restoreFocus: () => void
-  onFeedback: (text: string) => void
+  onFeedback: (text: string, onUndoMove?: () => void) => void
 }) {
   /** The category this repair moves something out of, which is no destination either. */
   const sourceId =
@@ -104,8 +104,10 @@ export function RepairDialog({
           : undefined
   const [destination, setDestination] = useState(
     destinations.find((category) => category.id === suggestion)?.id ??
-      destinations[0]?.id ??
-      '',
+      // A category that nobody chose would take the line with one careless press, unless it is the only one.
+      (repair.kind === 'move' && destinations.length > 1
+        ? ''
+        : (destinations[0]?.id ?? '')),
   )
   // A category that was chosen can be deleted meanwhile. Only the writer chooses another one.
   const shownDestination =
@@ -145,6 +147,7 @@ export function RepairDialog({
           main.sync.state === 'local-only'
             ? result
             : `${result} CoreLive Dashboard gets it with the next sync.`,
+          moveBack(repair, main.workspace.categories, store, onFeedback),
         )
         onClose(true)
       } else {
@@ -239,6 +242,37 @@ export function RepairDialog({
       </DialogContent>
     </Dialog>
   )
+}
+
+/** Prepares the way back for a line that gets another category.
+ * @returns What "Undo move" does, or undefined when its old category is no place to go back to.
+ * @example onFeedback('Moved to Work.', moveBack(repair, categories, store, onFeedback))
+ */
+function moveBack(
+  repair: Repair,
+  categories: LocalCategory[],
+  store: DurableEditorStore,
+  onFeedback: (text: string) => void,
+): (() => void) | undefined {
+  if (repair.kind !== 'move') return undefined
+  const { id, categoryId } = repair.completion
+  const isOpen = categories.some(
+    (category) =>
+      category.id === categoryId && !category.removed && !category.historical,
+  )
+  if (!isOpen) return undefined
+  return () =>
+    void store
+      .command({
+        type: 'moveCompletion',
+        commandId: crypto.randomUUID(),
+        completionId: id,
+        categoryId,
+      })
+      .then((isBack) => {
+        if (isBack)
+          onFeedback(`Back in ${nameCategory(categories, categoryId)}.`)
+      })
 }
 
 /** Converts confirmed inputs into a typed command, rejecting invalid times before IPC.

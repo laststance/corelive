@@ -113,6 +113,7 @@ function mountEditor(
     yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),
     signIn: async () => undefined,
     openSettings: async () => undefined,
+    openDocumentation: async () => undefined,
     showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { writeFile } from 'node:fs/promises'
 
+import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
 import type {
   AccountStatus,
   SignOutResult,
@@ -207,6 +208,10 @@ export class OfflineEditorIPC {
     typedHandle('offline-editor-open-settings', (event) => {
       this.assertEditor(event)
       this.windows.openSettings()
+    })
+    typedHandle('offline-editor-open-documentation', async (event) => {
+      this.assertEditor(event)
+      await shell.openExternal(DOCUMENTATION_URL)
     })
     typedHandle('offline-editor-show-files', (event) => {
       this.assertEditor(event)

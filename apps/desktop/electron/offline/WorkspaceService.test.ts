@@ -2633,3 +2633,229 @@ describe('durable task-addition receipts', () => {
     expect(await file.read()).toEqual(before)
   })
 })
+
+/** Saves the first note with a change of its rows, as the editor does. */
+async function saveRows(
+  service: WorkspaceService,
+  state: OfflineWorkspace,
+  change: (
+    rows: OfflineWorkspace['drafts'][string]['rows'],
+  ) => OfflineWorkspace['drafts'][string]['rows'],
+): Promise<OfflineWorkspace> {
+  const { revision, rows } = state.drafts[category1]!
+  return service.execute({
+    type: 'save',
+    commandId: randomUUID(),
+    categoryId: category1,
+    baseRevision: revision,
+    rows: change(rows),
+  })
+}
+
+// Value: protects=one record for one finished line, with the writer's own words; fails_when=a typo stays in Details and in the
+// year, the time moves, or a record takes words that are not those of its line; no_claim=when the editor asks, see NativeEditor.first-line.test.tsx.
+describe('a finished line with corrected words', () => {
+  /** Finishes "Pay teh rent" in a note of two lines. */
+  async function finishedLine(clear = false) {
+    const fixture = await createWorkspace('Pay teh rent\nLater', clear)
+    const state = await fixture.service.execute(
+      completionCommand(await fixture.file.read()),
+    )
+    return { ...fixture, state }
+  }
+
+  test('gives them to its record, and keeps the time and the day', async () => {
+    // Arrange
+    const { service, state } = await finishedLine()
+    const saved = await saveRows(service, state, ([finished, later]) => [
+      {
+        id: randomUUID(),
+        text: '- [x] Pay the rent  ',
+        completionId: finished!.completionId,
+      },
+      { id: randomUUID(), text: 'A line typed in the same moment' },
+      later!,
+    ])
+    expect(saved.completions[completionA]?.title).toBe('Pay teh rent')
+
+    // Act
+    const corrected = await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(corrected.completions[completionA]).toMatchObject({
+      title: 'Pay the rent',
+      completedAt: instant,
+      originalCompletedAt: instant,
+      timezone: 'Asia/Tokyo',
+      revision: 2,
+    })
+
+    // Act
+    const opened = await service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert: one line, with every character that is in the note
+    expect(opened.drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      'Pay the rent  ',
+      'A line typed in the same moment',
+      'Later',
+    ])
+  })
+
+  test('opens with its new words also before the record has them', async () => {
+    // Arrange
+    const { service, state } = await finishedLine()
+    await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] Pay the rent' },
+      later!,
+    ])
+
+    // Act
+    const opened = await service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(opened.drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      'Pay the rent',
+      'Later',
+    ])
+  })
+
+  test('keeps its box when it was finished from a "- [ ] " row', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace('  - [ ] Buy mlik')
+    const state = await service.execute(completionCommand(await file.read()))
+    await saveRows(service, state, ([finished]) => [
+      { ...finished!, id: randomUUID(), text: '  - [x] Buy milk' },
+    ])
+    await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Act
+    const opened = await service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(opened.drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      '  - [ ] Buy milk',
+    ])
+  })
+
+  test('sends them to the dashboard as a change of the same record', async () => {
+    // Arrange
+    const { file, service, state } = await finishedLine()
+    const [created] = await freeze(service)
+    await service.acceptReceipts(accountId, [
+      {
+        operationId: created!.operation.operationId,
+        completionId: completionA,
+        revision: 1,
+        status: 'applied',
+        projection: {
+          completionId: completionA,
+          revision: 1,
+          cancelled: false,
+          categoryId: 1,
+          title: 'Pay teh rent',
+          completedAt: instant,
+        },
+      },
+    ])
+    await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] Pay the rent' },
+      later!,
+    ])
+
+    // Act
+    await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+    const [sent] = await freeze(service)
+
+    // Assert
+    expect(sent!.operation).toMatchObject({
+      completionId: completionA,
+      title: 'Pay the rent',
+      completedAt: instant,
+      revision: 2,
+      expectedRemoteRevision: 1,
+    })
+    expect((await file.read()).completions[completionA]?.title).toBe(
+      'Pay the rent',
+    )
+  })
+
+  test.each([
+    [
+      'a second row that claims the same record',
+      (rows: OfflineWorkspace['drafts'][string]['rows']) => [
+        ...rows,
+        {
+          id: randomUUID(),
+          text: '- [x] Other words',
+          completionId: completionA,
+        },
+      ],
+    ],
+    [
+      'an open row',
+      ([finished, later]: OfflineWorkspace['drafts'][string]['rows']) => [
+        { ...finished!, id: randomUUID(), text: 'Other words' },
+        later!,
+      ],
+    ],
+  ])('does not take the words of %s', async (_what, change) => {
+    // Arrange
+    const { service, state } = await finishedLine()
+
+    // Act
+    const saved = await saveRows(service, state, change)
+
+    // Assert
+    expect(
+      saved.drafts[category1]!.rows.find(({ text }) =>
+        text.endsWith('Other words'),
+      ),
+    ).not.toHaveProperty('completionId')
+    expect(saved.completions[completionA]?.title).toBe('Pay teh rent')
+  })
+
+  test('a record whose line is not in a note any more is refused and keeps its words', async () => {
+    // Arrange
+    const { file, service, state } = await finishedLine()
+    await saveRows(service, state, ([, later]) => [later!])
+
+    // Act
+    const correcting = service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    await expect(correcting).rejects.toMatchObject({
+      reason: 'record-unavailable',
+    })
+    expect((await file.read()).completions[completionA]?.title).toBe(
+      'Pay teh rent',
+    )
+  })
+})

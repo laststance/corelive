@@ -127,7 +127,7 @@ components:
   note-field:
     textColor: '{colors.ink}'
     typography: '{typography.note}'
-    padding: '16px 20px'
+    padding: '16px 24px'
   heatmap-cell:
     backgroundColor: '{colors.day-0}'
     size: '12px to 32px'
@@ -216,7 +216,7 @@ There is one family for everything people read, and a second one for numbers tha
 
 ## Layout
 
-Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 20px from the edge: the name of the category, the note, the lists, and the line below.
+Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 24px from the edge: the name of the category, the note, the lists, and the line below. Only the signs of the lines stand in that margin.
 
 The Dashboard has a sidebar and one column that is at most 1180px wide, with 16px on each side and 24px from `sm`. Titles, text, and lines share one left edge. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
 
@@ -274,13 +274,21 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter.
+
+**Nothing moves when a line is finished.** Its check mark hangs in the left margin, so its words stand where they were typed, and the second row of a long line has the same edge as the first. A `- [ ] ` has an empty box there. The text itself keeps `- [x] ` and `- [ ] `, without any width. Both signs are quiet, 16px at most, and can be pressed on 24px: the box finishes its line, and the check mark opens it again. A plain open line has no sign, because a note is no checklist.
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window.
 
-One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back.
+One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, **Finish again** after a line was opened, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. Later it offers **Open the line again** at a finished line. It says "Saved" when the writing rests, and not between two words.
 
-A finished line is closed. Someone who goes on typing at its end gets a new line. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
+Details and Your year stand in the quiet color until a line is finished, because both are empty before.
+
+A finished line is closed. Someone who goes on typing behind the line that they just finished gets a new line. Someone who puts the caret into another finished line corrects it, and its record takes the new words when the caret leaves. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
+
+### Details
+
+What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it; the way back from **Change category** is called **Undo move**.
 
 ### Settings
 
@@ -348,7 +356,7 @@ One white picture for light and dark, because Finder writes the names of the ico
 
 ### Don't:
 
-- **Don't** load a web font.
+- **Don't** load a web font. `CoreLive Line Marks` is no exception: it draws no letter, it only takes the width from `- [x] ` and `- [ ] ` in the note.
 - **Don't** use warm color outside the heatmap.
 - **Don't** put a card inside a card.
 - **Don't** show a streak, a percentage of finished tasks, a grade, or a comparison with other people.

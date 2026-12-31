@@ -540,6 +540,11 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     completionId: identity,
     completedAt: timestamp,
   }),
+  /** The words come from the saved row of the line, so nothing else can be written into a record. */
+  commandIdentity.extend({
+    type: z.literal('correctWords'),
+    completionId: identity,
+  }),
   commandIdentity.extend({
     type: z.literal('resolveConflict'),
     completionId: identity,

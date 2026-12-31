@@ -3,6 +3,7 @@
 @import '@corelive/live-editor/styles/generated.css';
 @import '@corelive/live-editor/styles/typography.css';
 @import '@corelive/live-editor/styles/base.css';
+@import '@corelive/live-editor/styles/line-marks.css';
 
 @source '../../../packages/live-editor/src';
 /* The classes of the three font faces are named there. */
