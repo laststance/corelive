@@ -64,6 +64,13 @@
       "when": 1798736846429,
       "tag": "0008_skill_tree_finished_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798754777074,
+      "tag": "0009_skill_category",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto'
 
 import { call } from '@orpc/server'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { db } from '@/db'
@@ -16,6 +16,7 @@ import {
   completedTable,
   nodeAssignmentTable,
   skillTreeTable,
+  skillNodeTable,
   todoTable,
   userTable,
 } from '@/db/schema'
@@ -435,7 +436,7 @@ describeIfDb('finished lines from the Mac in the Skill Tree', () => {
 
   test('a removal says exactly what went away with the skill', async () => {
     // Arrange
-    const { clerkId, skills, lines } = await arrangeAccount([
+    const { clerkId, skills, lines, categories } = await arrangeAccount([
       ['Buy milk', 'Home'],
       ['Call Mika', 'General'],
     ])
@@ -459,6 +460,7 @@ describeIfDb('finished lines from the Mac in the Skill Tree', () => {
       insideIds: [skills['Garden']],
       completedIds: [lines['Buy milk']],
       todoIds: [],
+      categoryId: categories['Home'],
     })
   })
 
@@ -623,6 +625,212 @@ describeIfDb('finished lines from the Mac in the Skill Tree', () => {
       General: ['Sorted by hand', 'Call Mika'],
       Home: ['Buy milk', 'Water the roses', 'Old web task'],
     })
+  })
+
+  // Value: protects=the lines of a skill that somebody renamed, as the page asks them to; fails_when=only the name decides, and they stay without a skill; no_claim=a skill that was renamed before the column was there.
+  test('a renamed skill still gets the lines of the category that it started from', async () => {
+    // Arrange
+    const { clerkId, skills } = await arrangeAccount([
+      ['Buy milk', 'Home'],
+      ['Water the roses', 'Garden'],
+    ])
+    await call(
+      renameSkill,
+      { nodeId: skills['Home']!, name: 'Running a home' },
+      as(clerkId),
+    )
+    await call(
+      renameSkill,
+      { nodeId: skills['Garden']!, name: 'Growing food' },
+      as(clerkId),
+    )
+
+    // Act
+    const result = await call(sortByCategory, undefined, as(clerkId))
+
+    // Assert
+    expect(result).toMatchObject({ skillCount: 2, leftCount: 0 })
+    expect(await readSkills(clerkId)).toMatchObject({
+      'Running a home': ['Buy milk'],
+      'Growing food': ['Water the roses'],
+    })
+  })
+
+  test('a skill from before the column learns its category when it gets another name', async () => {
+    // Arrange: nothing is written down about any skill.
+    const { clerkId, skills } = await arrangeAccount([['Buy milk', 'Home']])
+    await db
+      .update(skillNodeTable)
+      .set({ categoryId: null })
+      .where(inArray(skillNodeTable.id, Object.values(skills)))
+
+    // Act
+    await call(
+      renameSkill,
+      { nodeId: skills['Home']!, name: 'Running a home' },
+      as(clerkId),
+    )
+    await call(sortByCategory, undefined, as(clerkId))
+
+    // Assert
+    expect(await readSkills(clerkId)).toMatchObject({
+      'Running a home': ['Buy milk'],
+    })
+  })
+
+  test('a category that got another name on the Mac still finds its skill', async () => {
+    // Arrange
+    const { clerkId, categories } = await arrangeAccount([['Buy milk', 'Home']])
+    await db
+      .update(categoryTable)
+      .set({ name: 'House' })
+      .where(eq(categoryTable.id, categories['Home']!))
+
+    // Act
+    await call(sortByCategory, undefined, as(clerkId))
+
+    // Assert
+    expect(await readSkills(clerkId)).toMatchObject({ Home: ['Buy milk'] })
+  })
+
+  test('a skill that somebody adds with the name of the category goes before the renamed one', async () => {
+    // Arrange
+    const { clerkId, skills } = await arrangeAccount([['Buy milk', 'Home']])
+    await call(
+      renameSkill,
+      { nodeId: skills['Home']!, name: 'Running a home' },
+      as(clerkId),
+    )
+    await call(addSkill, { name: 'Home' }, as(clerkId))
+
+    // Act
+    await call(sortByCategory, undefined, as(clerkId))
+
+    // Assert
+    expect(await readSkills(clerkId)).toMatchObject({ Home: ['Buy milk'] })
+  })
+
+  test('a renamed skill that was removed and brought back gets its lines again', async () => {
+    // Arrange
+    const { clerkId, skills, categories } = await arrangeAccount([
+      ['Buy milk', 'Home'],
+    ])
+    await call(
+      renameSkill,
+      { nodeId: skills['Home']!, name: 'Running a home' },
+      as(clerkId),
+    )
+    const { removed } = await call(
+      removeSkill,
+      { nodeId: skills['Home']!, takeOutLines: true },
+      as(clerkId),
+    )
+
+    // Act
+    await call(restoreSkill, removed!, as(clerkId))
+    await call(sortByCategory, undefined, as(clerkId))
+
+    // Assert
+    expect(removed).toMatchObject({ categoryId: categories['Home']! })
+    expect(await readSkills(clerkId)).toMatchObject({
+      'Running a home': ['Buy milk'],
+    })
+  })
+
+  test('the undo of a new name does not tie the skill to a category', async () => {
+    // Arrange: "Garden" has no skill, and a skill of another kind bears its name for a moment.
+    const { clerkId, skills } = await arrangeAccount([
+      ['Water the roses', 'Garden'],
+    ])
+    await call(removeSkill, { nodeId: skills['Garden']! }, as(clerkId))
+    const { nodes } = await call(addSkill, { name: 'Cooking' }, as(clerkId))
+    const { id: nodeId } = nodes.find(({ name }) => name === 'Cooking')!
+    await call(renameSkill, { nodeId, name: 'Garden' }, as(clerkId))
+
+    // Act
+    await call(
+      renameSkill,
+      { nodeId, name: 'Cooking', expected: { name: 'Garden' } },
+      as(clerkId),
+    )
+    await call(sortByCategory, undefined, as(clerkId))
+
+    // Assert: the line goes to the skill of the parent.
+    expect(await readSkills(clerkId)).toMatchObject({
+      Cooking: [],
+      Home: ['Water the roses'],
+    })
+  })
+
+  test('a skill that had the name of another category goes on with that one', async () => {
+    // Arrange: "Garden" lost its skill, and the skill of General gets its name.
+    const { clerkId, skills } = await arrangeAccount([
+      ['Water the roses', 'Garden'],
+      ['Call Mika', 'General'],
+    ])
+    await call(removeSkill, { nodeId: skills['Garden']! }, as(clerkId))
+    await call(
+      renameSkill,
+      { nodeId: skills['General']!, name: 'Garden' },
+      as(clerkId),
+    )
+
+    // Act
+    await call(
+      renameSkill,
+      { nodeId: skills['General']!, name: 'Growing food' },
+      as(clerkId),
+    )
+    const result = await call(sortByCategory, undefined, as(clerkId))
+
+    // Assert
+    expect(await readSkills(clerkId)).toMatchObject({
+      'Growing food': ['Water the roses'],
+    })
+    expect(result).toMatchObject({ leftCount: 1, leftCategories: ['General'] })
+  })
+
+  test('two skills never remember the same category', async () => {
+    // Arrange: the first skill of Home has another name, and a second one takes the old name.
+    const { clerkId, skills } = await arrangeAccount([['Buy milk', 'Home']])
+    await call(
+      renameSkill,
+      { nodeId: skills['Home']!, name: 'Running a home' },
+      as(clerkId),
+    )
+    const { nodes } = await call(addSkill, { name: 'Home' }, as(clerkId))
+    const second = nodes.find(({ name }) => name === 'Home')!
+
+    // Act: the second gets another name as well.
+    await call(renameSkill, { nodeId: second.id, name: 'Repairs' }, as(clerkId))
+    await call(sortByCategory, undefined, as(clerkId))
+
+    // Assert
+    expect(await readSkills(clerkId)).toMatchObject({
+      'Running a home': ['Buy milk'],
+      Repairs: [],
+    })
+  })
+
+  test('a skill outlives the category that it started from', async () => {
+    // Arrange
+    const { clerkId, categories } = await arrangeAccount([['Buy milk', 'Home']])
+    await call(sortByCategory, undefined, as(clerkId))
+
+    // Act
+    await db
+      .delete(categoryTable)
+      .where(eq(categoryTable.parentId, categories['Home']!))
+    await db
+      .update(completedTable)
+      .set({ categoryId: categories['General']! })
+      .where(eq(completedTable.categoryId, categories['Home']!))
+    await db
+      .delete(categoryTable)
+      .where(eq(categoryTable.id, categories['Home']!))
+
+    // Assert
+    expect(await readSkills(clerkId)).toMatchObject({ Home: ['Buy milk'] })
   })
 
   // Value: protects=a line never lands in a part of the tree where it does not belong; fails_when=only the name decides, so "Home / Meetings" fills the skill below Work; no_claim=a skill that a person moved below another one by hand.

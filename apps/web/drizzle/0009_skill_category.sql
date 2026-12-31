@@ -1,0 +1,2 @@
+ALTER TABLE "SkillNode" ADD COLUMN "categoryId" integer;--> statement-breakpoint
+ALTER TABLE "SkillNode" ADD CONSTRAINT "SkillNode_categoryId_fkey" FOREIGN KEY ("categoryId") REFERENCES "public"."Category"("id") ON DELETE set null ON UPDATE cascade;

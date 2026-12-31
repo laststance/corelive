@@ -42,15 +42,17 @@ export function SkillTreeFrame({
               list of their own: changing a skill does not change a category.
             </HelpTopic>
             <HelpTopic question="How do lines get into a skill?">
-              Add all by category puts each line into the skill with the name of
-              its category. To choose yourself, press the button with the number
-              of finished lines without a skill. Check lines there and add them.
-              With a mouse you can also drag them onto a skill.
+              Add all by category puts each line into the skill of its category,
+              also after a new name. To choose yourself, press the button with
+              the number of finished lines without a skill. Check lines there
+              and add them. With a mouse you can also drag them onto a skill.
             </HelpTopic>
             <HelpTopic question="Why do some lines stay without a skill?">
-              Add all by category looks for a skill with the name of their
-              category. When you renamed it, choose it yourself: check the lines
-              and add them.
+              No skill belongs to their category. It is a new one, or you
+              removed its skill. A skill that has the name of another category
+              now, or that you renamed before January 2027, does not count
+              either. Check the lines and add them, or add a skill with the name
+              of the category.
             </HelpTopic>
             <HelpTopic question="How do I change a skill?">
               Press it. You can add lines, give it another name, move it into
@@ -83,12 +85,15 @@ export function SkillTreeFrame({
 }
 
 /** Says that the page could not load and asks for it again.
+ * @param isServerError - Whether an answer came; then the connection works.
  * @param onRetry - Reads every list; the page changes by itself when they arrive.
  * @example <SkillTreeFailure onRetry={refetch} />
  */
 export function SkillTreeFailure({
+  isServerError: hasServerFailed = false,
   onRetry,
 }: {
+  isServerError?: boolean
   onRetry: () => Promise<unknown>
 }) {
   const [isTrying, setIsTrying] = useState(false)
@@ -97,7 +102,10 @@ export function SkillTreeFailure({
       <div role="alert" className="space-y-1">
         <h2 className="type-h3">Skill Tree could not load</h2>
         <p className="text-sm text-muted-foreground">
-          Check your connection. Nothing was changed.
+          {hasServerFailed
+            ? 'CoreLive had a problem. It is not your connection.'
+            : 'Check your connection.'}{' '}
+          Nothing was changed.
         </p>
       </div>
       <Button

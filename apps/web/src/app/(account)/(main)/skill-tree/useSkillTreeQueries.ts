@@ -15,6 +15,7 @@ export function useSkillTreeQueries() {
     data: tree,
     isLoading: treeLoading,
     isLoadingError: treeError,
+    error: treeFailure,
     refetch: refetchTree,
   } = useQuery({
     ...orpc.skillTree.getMyTree.queryOptions(),
@@ -25,6 +26,7 @@ export function useSkillTreeQueries() {
     data: pool,
     isLoading: poolLoading,
     isLoadingError: poolError,
+    error: poolFailure,
     refetch: refetchPool,
   } = useQuery({
     ...orpc.skillTree.getUnassignedPool.queryOptions(),
@@ -36,6 +38,8 @@ export function useSkillTreeQueries() {
     pool,
     // A failed refresh keeps the loaded page, and with it the tasks checked for another try.
     isError: treeError || poolError,
+    // A refresh can fail behind a page that is loaded; the reason is the one of the list that is missing.
+    error: treeError ? treeFailure : poolFailure,
     isLoading: treeLoading || poolLoading || !tree || !pool,
     refetch: async () => Promise.all([refetchTree(), refetchPool()]),
   }
