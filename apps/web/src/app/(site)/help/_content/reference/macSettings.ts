@@ -118,7 +118,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Show save and sync status',
-          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says whether finished lines wait to be sent. When it is off, the line below the note is gone with its buttons, and **Undo** is a small arrow at the top. CoreLive still saves, and still tells you about a problem.',
+          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says whether finished lines wait to be sent. If it is off, the line below the note is gone with its buttons, and **Undo** is a small arrow at the top. CoreLive still saves, and still tells you about a problem.',
           starts: 'On',
         },
         {
@@ -447,7 +447,7 @@ export const MAC_SETTINGS: ReferencePage = {
             'Account',
             'Current settings section',
           ],
-          text: 'Changes the section. It is on the left, and at the top when the window is narrow. The section **Daily lines** says “Not saved” until you press **Save** there.',
+          text: 'Changes the section. It is on the left, and at the top when the window is narrow. The section **Daily lines** says “Not saved” until you click **Save** there.',
           choices: [
             'Application',
             'LiveEditor',

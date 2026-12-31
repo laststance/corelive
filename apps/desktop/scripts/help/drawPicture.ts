@@ -10,6 +10,7 @@ import type { Browser, Locator, Page } from 'playwright-core'
 import { installChromeStandIn } from '../chromeStandIn.mjs'
 
 import { findLines, frameWindow, type Badge } from './frameWindow'
+import { pictureTime } from './pictureTime.mjs'
 
 /** One thing that a person does in the window. */
 export type WindowStep =
@@ -241,6 +242,8 @@ export async function drawPicture(
       page: READ_PAGE,
       category: 'Garden',
     })
+    // The clock goes on, because messages go away after some seconds.
+    await context.clock.install({ time: pictureTime() })
     const page = await context.newPage()
     await page.goto(url)
     await page

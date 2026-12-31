@@ -1,6 +1,7 @@
 'use client'
 
 import { Search } from 'lucide-react'
+import { usePathname } from 'next/navigation'
 import { Fragment, useMemo, useRef, useState, type MouseEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -26,6 +27,7 @@ import type { SearchEntry } from '../_content/searchHelp'
 
 import { Keys } from './Keys'
 import { OPEN_SEARCH_EVENT } from './openHelpSearch'
+import { keepReadPage, readPages } from './readPages'
 
 const INDEX_URL = '/help/search.json'
 const QUESTIONS_URL = '/help#questions'
@@ -38,6 +40,9 @@ const FIRST_QUESTIONS = [
   '/help/where-is-my-writing',
   '/help/window-is-gone',
 ]
+
+/** How many of the pages that a person read stand there too. */
+const READ_PAGES_SHOWN = 3
 
 const NOTHING: SearchResult = {
   groups: [],
@@ -129,6 +134,11 @@ export function HelpSearch({ className }: { className?: string }) {
   const panel = useRef<HTMLDivElement>(null)
   /** A press on a touch screen is a visit, a focus and a click. Only the first one loads. */
   const isLoading = useRef(false)
+  const pathname = usePathname()
+  /** The pages that a person read before this one, as they were when the search opened. */
+  const [read, setRead] = useState<string[]>([])
+
+  useCycleEffect(() => keepReadPage(pathname), [pathname])
 
   const load = async (): Promise<void> => {
     if (isLoading.current || index.state === 'ready') return
@@ -155,6 +165,7 @@ export function HelpSearch({ className }: { className?: string }) {
       activeElement === document.body ? button.current : activeElement
     setIsOpen(true)
     setQuery(word)
+    setRead(readPages().filter((path) => path !== pathname))
     void load()
   }
 
@@ -186,18 +197,25 @@ export function HelpSearch({ className }: { className?: string }) {
   const { groups, isClose, total, words } = useMemo((): SearchResult => {
     if (index.state !== 'ready') return NOTHING
     if (query.trim()) return findHelp(index.entries, query)
+    // An address without a page, or the start of the help, is no entry.
+    const entriesOf = (paths: readonly string[]): SearchEntry[] =>
+      paths.flatMap(
+        (path) => index.entries.find(({ href }) => href === path) ?? [],
+      )
+    const again = entriesOf(read).slice(0, READ_PAGES_SHOWN)
     return {
       ...NOTHING,
       groups: [
+        { group: 'Pages you read', entries: again },
         {
           group: 'Try one of these',
-          entries: FIRST_QUESTIONS.flatMap(
-            (href) => index.entries.find((entry) => entry.href === href) ?? [],
+          entries: entriesOf(FIRST_QUESTIONS).filter(
+            (entry) => !again.includes(entry) && entry.href !== pathname,
           ),
         },
-      ],
+      ].filter(({ entries }) => entries.length > 0),
     }
-  }, [index, query])
+  }, [index, query, read, pathname])
   const count = groups.reduce((sum, { entries }) => sum + entries.length, 0)
   const first = groups[0]?.entries[0]?.href ?? ''
 
@@ -237,7 +255,10 @@ export function HelpSearch({ className }: { className?: string }) {
       >
         <Search aria-hidden="true" />
         Search the help
-        <span aria-hidden="true" className="pointer-coarse:hidden ml-auto">
+        <span
+          aria-hidden="true"
+          className="pointer-coarse:hidden ml-auto max-sm:hidden"
+        >
           ⌘K
         </span>
       </Button>
@@ -305,7 +326,7 @@ export function HelpSearch({ className }: { className?: string }) {
               <Button
                 variant="ghost"
                 size="sm"
-                className="mr-2 sm:hidden"
+                className="mr-2"
                 onClick={close}
               >
                 Close
@@ -352,6 +373,12 @@ export function HelpSearch({ className }: { className?: string }) {
                       >
                         <span className="type-body text-foreground">
                           <Marked text={title} words={words} />
+                          {entry.place && (
+                            <span className="text-muted-foreground group-data-[selected=true]/result:text-foreground">
+                              {' · '}
+                              {entry.place}
+                            </span>
+                          )}
                         </span>
                         <span className="type-small line-clamp-2 text-muted-foreground group-data-[selected=true]/result:text-foreground">
                           <Marked
@@ -429,16 +456,11 @@ export function HelpSearch({ className }: { className?: string }) {
               </div>
             )}
             <div className="type-small flex items-center gap-4 border-t px-4 py-3 text-muted-foreground">
-              <p
-                className={cn(
-                  'pointer-coarse:hidden flex items-center gap-4',
-                  count === 0 && 'invisible',
-                )}
-              >
-                <span>
+              <p className="pointer-coarse:hidden flex items-center gap-4">
+                <span className={cn(count === 0 && 'hidden')}>
                   <Keys>↑</Keys> <Keys>↓</Keys> choose
                 </span>
-                <span>
+                <span className={cn(count === 0 && 'hidden')}>
                   <Keys>Enter</Keys> open
                 </span>
                 <span>

@@ -312,7 +312,7 @@ const SPOKEN_NAMES: Readonly<Record<string, string>> = {
   'Writing category': 'at the top left',
   Hana: 'Your name',
   November: 'A day in Activity',
-  'Connect Codex': 'Press **Connect** beside',
+  'Connect Codex': 'Click **Connect** beside',
 }
 
 /**
