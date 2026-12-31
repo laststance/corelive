@@ -179,6 +179,10 @@ export function NativeDetails({
   /** A result that was there before Details opened has had its turn. */
   const seenFeedback = useRef(feedback)
   const pane = useRef<HTMLDivElement>(null)
+  /** Where the keyboard was last in Details, to return there after a command. */
+  const lastFocused = useRef<HTMLElement | null>(null)
+  /** Where the focus was put back after a command; its result can arrive a moment later. */
+  const returnedTo = useRef<HTMLElement | null>(null)
   const repairOpener = useRef<HTMLElement | null>(null)
   const [offsets, setOffsets] = useState({ details: 0, undo: 0, recovery: 0 })
   const [repair, setRepair] = useState<Repair | null>(null)
@@ -199,29 +203,34 @@ export function NativeDetails({
     heading.current?.focus()
   }, [])
   useEffect(() => {
-    const lastFeedback = seenFeedback.current
-    seenFeedback.current = feedback
-    const undoneBy = feedback === lastFeedback ? undefined : feedback?.undoneBy
+    // A running command keeps its buttons off, so the focus is settled when it is done. An open dialog
+    // keeps the focus and shows its own error.
+    const isSettled = !busy && repair === null
+    const undoneBy =
+      feedback === seenFeedback.current ? undefined : feedback?.undoneBy
+    seenFeedback.current = isSettled ? feedback : seenFeedback.current
     const focused = document.activeElement
+    // A pressed button that is off or gone drops the focus on the page, where Escape does nothing.
     const isFocusLost = focused === document.body
-    // The pressed button is off while its command runs, which drops the focus, and after Undo it goes
-    // away with its row. Someone who went on to another control keeps their place, and so does the
-    // Undo button in the header.
+    // The Undo button goes away with its row. Someone who went on to another control keeps their
+    // place, and so does the Undo button in the header.
     const isAtUndo =
-      isFocusLost ||
+      focused === returnedTo.current ||
       (focused === undoneBy && pane.current?.contains(focused) === true)
-    const hasMessage = undoneBy !== undefined ? isAtUndo : isFocusLost && error
-    // A message can also go away with its focused button; from the title Escape still closes Details.
-    const isMessageGone = isFocusLost && lastFeedback && !feedback
-    const messageOrTitle = hasMessage
-      ? messageSlot.current
-      : isMessageGone
-        ? heading.current
+    const showsMessage = isFocusLost
+      ? undoneBy !== undefined || error !== null
+      : undoneBy !== undefined && isAtUndo
+    const lastControl = lastFocused.current
+    returnedTo.current =
+      isSettled && isFocusLost && !showsMessage
+        ? lastControl?.isConnected && !lastControl.matches(':disabled')
+          ? lastControl
+          : heading.current
         : null
-    // An open dialog keeps the focus and shows its own error.
-    const target = repair === null ? messageOrTitle : null
-    target?.focus({ preventScroll: true })
-  }, [feedback, error, repair])
+    const target = showsMessage ? messageSlot.current : returnedTo.current
+    const settledTarget = isSettled ? target : null
+    settledTarget?.focus({ preventScroll: true })
+  }, [feedback, error, repair, busy])
   const categoryName = (id: string): string => nameCategory(categories, id)
   /** Shows the page that a press of Next or Previous loads.
    * The button can be off on that page, so the focus goes to its list; there Escape still closes Details.
@@ -279,6 +288,9 @@ export function NativeDetails({
   return (
     <div
       ref={pane}
+      onFocus={(event) => {
+        lastFocused.current = event.target
+      }}
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented && !repair) {

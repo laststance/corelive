@@ -30,12 +30,18 @@ test.each([
 ])(
   '$page has the styles of all three fonts',
   async ({ file }) => {
+    // Arrange — a class name written out here would be enough for Tailwind to make its style.
+    const fontClasses = Object.values(LIVE_EDITOR_FONT_FAMILY_CLASS)
+
     // Act
     const css = await buildStyles(file)
 
-    // Assert — a class name written out here would be enough for Tailwind to make its style.
-    const fontClasses = Object.values(LIVE_EDITOR_FONT_FAMILY_CLASS)
-    expect(fontClasses).toHaveLength(3)
+    // Assert
+    expect(fontClasses.map((name) => name.replace(/^font-/, ''))).toEqual([
+      'mono',
+      'sans',
+      'serif',
+    ])
     for (const fontClass of fontClasses)
       expect(css.replace(/\s+/g, '')).toContain(`.${fontClass}{`)
   },

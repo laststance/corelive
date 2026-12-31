@@ -786,6 +786,69 @@ test('after "Copied" goes away with its focused button, Escape still closes Deta
   expect(field).toBeVisible()
 })
 
+// Value: protects=the keyboard after a command that shows no result; fails_when=its button, which is off while it runs, leaves the focus on the page, where Escape does not close Details; no_claim=that Chrome drops the focus of a button that goes off, which was seen in the built app.
+test('after "Retry sync" the focus is back on its button, also when an error went away', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const { command, undoHistory } = fixture.host
+  const [completion] = (await undoHistory(1, 0, 20)).completions
+  fixture.host.details = async () => ({
+    total: 1,
+    records: [
+      {
+        completion: completion!,
+        entry: {
+          state: 'blocked',
+          failure: 'dependency',
+          operation: {
+            operationId: '00000000-0000-4000-8000-0000000000f1',
+            completionId: '00000000-0000-4000-8000-0000000000d1',
+            deviceId: '00000000-0000-4000-8000-0000000000f2',
+            revision: 1,
+            expectedRemoteRevision: 0,
+            kind: 'create',
+            title: 'How trees grow https://example.com/trees',
+            completedAt: Date.UTC(2026, 9, 22),
+            originalCompletedAt: Date.UTC(2026, 9, 22),
+            timezone: 'Asia/Tokyo',
+            categoryId: '00000000-0000-4000-8000-0000000000b3',
+          },
+        },
+      },
+    ],
+  })
+  fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByTitle(/^Could not save/)
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  fixture.host.command = async (...sent) => {
+    await promise
+    return command(...sent)
+  }
+  const retry = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Retry sync',
+  })
+  await user.click(retry)
+  dropFocus(retry)
+
+  // Act
+  answer()
+
+  // Assert
+  await waitFor(() => expect(retry).toHaveFocus())
+  expect(screen.queryByTitle(/^Could not save/)).toBeNull()
+  await user.keyboard('{Escape}')
+  expect(
+    await screen.findByRole('textbox', { name: 'Write one thing' }),
+  ).toBeVisible()
+})
+
 // Value: protects=knowing that the writing was copied while an Undo runs; fails_when=the Undo that fails later puts away "Copied"; no_claim=none beyond protects.
 test('a slow Undo that fails leaves a newer result where it is', async () => {
   // Arrange
