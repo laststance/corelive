@@ -1,35 +1,19 @@
 'use client'
 
-import { useClerk } from '@clerk/nextjs'
 import { LogOut } from 'lucide-react'
 
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
-import { log } from '@/lib/logger'
+import { useLogout } from '@/hooks/useLogout'
 
+/**
+ * "Log out" in the account menu of the sidebar.
+ * @example <LogoutButton />
+ */
 export const LogoutButton = function LogoutButton() {
-  const { signOut } = useClerk()
-
-  const handleLogout = async (): Promise<void> => {
-    try {
-      // Upgraded native clients lock only after their current writing is safely stored.
-      const auth = window.electronAPI?.auth
-      if (
-        typeof auth?.sessionUnavailable === 'function' &&
-        !(await auth.logout())
-      )
-        return
-      await signOut()
-    } catch (error) {
-      log.error('Logout failed:', error)
-    }
-  }
+  const { logOut } = useLogout()
 
   return (
-    <DropdownMenuItem
-      variant="destructive"
-      onClick={handleLogout}
-      className="cursor-pointer"
-    >
+    <DropdownMenuItem onClick={() => void logOut()} className="cursor-pointer">
       <LogOut />
       <span>Log out</span>
     </DropdownMenuItem>

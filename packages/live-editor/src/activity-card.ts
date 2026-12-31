@@ -26,17 +26,14 @@ export {
  * so we lock the share-card colors at sRGB hex values that the user
  * can verify with a screenshot.
  *
- * Picked to visually match the Warm Cathedral light-mode tokens
- * (`--background`, `--foreground`, `--muted-foreground`, `--border`,
- * `--primary`) so the share card reads like a frame from the live app.
+ * They are the Default light theme (`--background`, `--foreground`, `--muted-foreground`, `--border`),
+ * because warm color belongs to the days of the heatmap only.
  */
 const SHARE_COLORS = {
-  background: '#fbf8f3',
-  foreground: '#2c2520',
-  mutedForeground: '#7e7368',
-  border: '#e8e3dd',
-  primary: '#c77843',
-  card: '#fdfaf6',
+  background: '#ffffff',
+  foreground: '#0a0a0a',
+  mutedForeground: '#737373',
+  border: '#e5e5e5',
 } as const
 
 /**
@@ -51,7 +48,22 @@ const SHARE_COLORS = {
  *   topCategoryName: 'writing',
  * })
  */
-export type ExportDayInput = ActivityCardInput
+export type ExportDayInput = ActivityCardInput & {
+  /** The finished lines in their own words; the first ones that fit are on the card. */
+  lines?: readonly string[]
+}
+
+/** Payload of the year card: sums only. */
+export interface ExportYearInput {
+  year: number
+  totalCompleted: number
+  activeDays: number
+  /** Finished lines of each month, January first. */
+  months: readonly number[]
+}
+
+/** Lines that fit on the day card in one row each. */
+const CARD_LINES = 6
 
 /**
  * Lazy reference to the html-to-image module so it is excluded from the
@@ -75,6 +87,92 @@ async function loadHtmlToImage(): Promise<typeof HtmlToImage> {
   }
   return htmlToImagePromise
 }
+
+/**
+ * Makes the clipped wrapper and the empty card that both pictures use; {@link buildShareCard} says why there are two.
+ * @returns The wrapper with the card inside, not yet in the document.
+ * @example const { wrapper, card } = createCard()
+ */
+function createCard(): { wrapper: HTMLDivElement; card: HTMLDivElement } {
+  const wrapper = document.createElement('div')
+  wrapper.setAttribute('aria-hidden', 'true')
+  wrapper.style.cssText = [
+    'position: fixed',
+    'top: 0',
+    'left: 0',
+    'width: 0',
+    'height: 0',
+    'overflow: hidden',
+    'pointer-events: none',
+    'z-index: -1',
+  ].join('; ')
+
+  // Card: visible at full 480×600 with the hardcoded sRGB palette.
+  // No `position` / `top` / `opacity` / `visibility` — those would
+  // propagate to the html-to-image clone and break capture. Default
+  // `position: static` keeps the card flowing inside the wrapper's
+  // clipped box.
+  const card = document.createElement('div')
+  card.style.cssText = [
+    'width: 480px',
+    'height: 600px',
+    'padding: 48px',
+    `background: ${SHARE_COLORS.background}`,
+    `color: ${SHARE_COLORS.foreground}`,
+    'font-family: ui-sans-serif, system-ui, sans-serif',
+    'display: flex',
+    'flex-direction: column',
+    'justify-content: space-between',
+    'box-sizing: border-box',
+    `border: 1px solid ${SHARE_COLORS.border}`,
+    'border-radius: 16px',
+  ].join('; ')
+
+  wrapper.appendChild(card)
+  return { wrapper, card }
+}
+
+/**
+ * Turns a card into a PNG and takes it out of the document again, also after a failure.
+ * @example const dataUrl = await captureCard(buildShareCard(input))
+ */
+async function captureCard({
+  wrapper,
+  card,
+}: ReturnType<typeof createCard>): Promise<string> {
+  const { toPng } = await loadHtmlToImage()
+  document.body.appendChild(wrapper)
+  try {
+    // Pass the inner `card` (NOT the wrapper). html-to-image clones the
+    // node, copies its computed style via `cssText`, and renders it in a
+    // SVG `<foreignObject>` — the card's solid dimensions/colors are
+    // what produces visible pixels. The wrapper exists only to hide the
+    // card from the user; html-to-image never sees the wrapper.
+    return await toPng(card, {
+      // The card already has a hardcoded background; passing it again
+      // tells html-to-image to fill the canvas BEFORE drawing the node,
+      // which avoids transparent pixels at the rounded-corner edges.
+      backgroundColor: SHARE_COLORS.background,
+      // 2× capture so the resulting PNG looks crisp on retina + 4K.
+      pixelRatio: 2,
+      // Width / height matched to the card's flex container.
+      width: 480,
+      height: 600,
+      cacheBust: true,
+    })
+  } finally {
+    wrapper.remove()
+  }
+}
+
+/** The line at the bottom of both pictures. */
+const CARD_FOOTER = `
+    <div style="border-top: 1px solid ${SHARE_COLORS.border}; padding-top: 16px;">
+      <p style="font-size: 13px; margin: 0; color: ${SHARE_COLORS.mutedForeground};">
+        CoreLive. The finished line stays.
+      </p>
+    </div>
+  `
 
 /**
  * Renders the share card markup with hardcoded sRGB inline styles. Lives
@@ -142,68 +240,49 @@ export function buildShareCard(input: ExportDayInput): {
   // `cssText` onto the clone — any hiding style on the card itself
   // (top: -10000px / opacity: 0 / visibility: hidden) propagates into
   // the SVG foreignObject and produces a blank PNG.
-  const wrapper = document.createElement('div')
-  wrapper.setAttribute('aria-hidden', 'true')
-  wrapper.style.cssText = [
-    'position: fixed',
-    'top: 0',
-    'left: 0',
-    'width: 0',
-    'height: 0',
-    'overflow: hidden',
-    'pointer-events: none',
-    'z-index: -1',
-  ].join('; ')
+  const { wrapper, card } = createCard()
 
-  // Card: visible at full 480×600 with the hardcoded sRGB palette.
-  // No `position` / `top` / `opacity` / `visibility` — those would
-  // propagate to the html-to-image clone and break capture. Default
-  // `position: static` keeps the card flowing inside the wrapper's
-  // clipped box.
-  const card = document.createElement('div')
-  card.style.cssText = [
-    'width: 480px',
-    'height: 600px',
-    'padding: 48px',
-    `background: ${SHARE_COLORS.background}`,
-    `color: ${SHARE_COLORS.foreground}`,
-    'font-family: ui-sans-serif, system-ui, sans-serif',
-    'display: flex',
-    'flex-direction: column',
-    'justify-content: space-between',
-    'box-sizing: border-box',
-    `border: 1px solid ${SHARE_COLORS.border}`,
-    'border-radius: 16px',
-  ].join('; ')
-
+  const lines = input.lines ?? []
+  const hiddenLines = Math.max(input.totalCompleted, lines.length) - CARD_LINES
   // eslint-disable-next-line browser-security/no-innerhtml -- User text passes through {@link escapeHtml}; other values are numbers or fixed palette strings.
   card.innerHTML = `
     <div>
-      <p style="font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: ${SHARE_COLORS.mutedForeground}; margin: 0 0 24px 0;">
-        corelive · ${escapeHtml(prettyDate)}
+      <p style="font-size: 14px; color: ${SHARE_COLORS.mutedForeground}; margin: 0 0 20px 0;">
+        ${escapeHtml(prettyDate)}
       </p>
-      <p style="font-family: ui-monospace, monospace; font-size: 64px; font-weight: 500; line-height: 1; margin: 0; color: ${SHARE_COLORS.foreground}; font-variant-numeric: tabular-nums;">
+      <p style="font-size: 64px; font-weight: 600; line-height: 1; margin: 0; color: ${SHARE_COLORS.foreground}; font-variant-numeric: tabular-nums;">
         ${input.totalCompleted}
       </p>
-      <p style="font-size: 20px; font-style: italic; margin: 12px 0 0 0; color: ${SHARE_COLORS.mutedForeground};">
-        ${input.totalCompleted === 1 ? 'thing done — a good day.' : 'things done — a good day.'}
+      <p style="font-size: 20px; margin: 8px 0 0 0; color: ${SHARE_COLORS.mutedForeground};">
+        ${input.totalCompleted === 1 ? 'finished line' : 'finished lines'}
       </p>
       ${
         input.topCategoryName
-          ? `<p style="font-size: 14px; margin: 28px 0 0 0; color: ${SHARE_COLORS.foreground};">
-              mostly <span style="color: ${SHARE_COLORS.primary}; font-weight: 500;">${escapeHtml(input.topCategoryName)}</span>.
+          ? `<p style="font-size: 14px; margin: 20px 0 0 0; color: ${SHARE_COLORS.foreground};">
+              mostly <span style="font-weight: 600;">${escapeHtml(input.topCategoryName)}</span>
             </p>`
           : ''
       }
+      ${lines
+        .slice(0, CARD_LINES)
+        .map(
+          (
+            line,
+            index,
+          ) => `<p style="font-size: 16px; line-height: 24px; margin: ${index === 0 ? 24 : 0}px 0 0 0; padding: 6px 0; border-top: 1px solid ${SHARE_COLORS.border}; color: ${SHARE_COLORS.foreground}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+              <span style="color: ${SHARE_COLORS.mutedForeground};">✓</span>&nbsp; ${escapeHtml(line)}
+            </p>`,
+        )
+        .join('')}
+      ${
+        lines.length > 0 && hiddenLines > 0
+          ? `<p style="font-size: 14px; margin: 6px 0 0 0; color: ${SHARE_COLORS.mutedForeground};">and ${hiddenLines} more</p>`
+          : ''
+      }
     </div>
-    <div style="border-top: 1px solid ${SHARE_COLORS.border}; padding-top: 16px;">
-      <p style="font-size: 13px; font-style: italic; margin: 0; color: ${SHARE_COLORS.mutedForeground};">
-        the cathedral remembers.
-      </p>
-    </div>
+    ${CARD_FOOTER}
   `
 
-  wrapper.appendChild(card)
   return { wrapper, card }
 }
 
@@ -265,28 +344,53 @@ export async function exportDayAsImage(input: ExportDayInput): Promise<string> {
     )
   }
 
-  const { toPng } = await loadHtmlToImage()
-  const { wrapper, card } = buildShareCard(input)
-  document.body.appendChild(wrapper)
-  try {
-    // Pass the inner `card` (NOT the wrapper). html-to-image clones the
-    // node, copies its computed style via `cssText`, and renders it in a
-    // SVG `<foreignObject>` — the card's solid dimensions/colors are
-    // what produces visible pixels. The wrapper exists only to hide the
-    // card from the user; html-to-image never sees the wrapper.
-    return await toPng(card, {
-      // The card already has a hardcoded background; passing it again
-      // tells html-to-image to fill the canvas BEFORE drawing the node,
-      // which avoids transparent pixels at the rounded-corner edges.
-      backgroundColor: SHARE_COLORS.background,
-      // 2× capture so the resulting PNG looks crisp on retina + 4K.
-      pixelRatio: 2,
-      // Width / height matched to the card's flex container.
-      width: 480,
-      height: 600,
-      cacheBust: true,
-    })
-  } finally {
-    wrapper.remove()
-  }
+  return captureCard(buildShareCard(input))
+}
+
+/**
+ * Renders the year in the same picture as a day: the sum, the days, and a bar for every month.
+ * @returns The same pair as {@link buildShareCard}.
+ * @example buildYearCard({ year: 2026, totalCompleted: 813, activeDays: 265, months: [79, 70] })
+ */
+export function buildYearCard({
+  year,
+  totalCompleted,
+  activeDays,
+  months,
+}: ExportYearInput): ReturnType<typeof createCard> {
+  const { wrapper, card } = createCard()
+  const largest = Math.max(...months, 1)
+  // eslint-disable-next-line browser-security/no-innerhtml -- Only numbers and fixed strings.
+  card.innerHTML = `
+    <div>
+      <p style="font-size: 14px; color: ${SHARE_COLORS.mutedForeground}; margin: 0 0 20px 0;">My year ${year}</p>
+      <p style="font-size: 64px; font-weight: 600; line-height: 1; margin: 0; color: ${SHARE_COLORS.foreground}; font-variant-numeric: tabular-nums;">${totalCompleted}</p>
+      <p style="font-size: 20px; margin: 8px 0 0 0; color: ${SHARE_COLORS.mutedForeground};">
+        ${totalCompleted === 1 ? 'finished line' : 'finished lines'} on ${activeDays} ${activeDays === 1 ? 'day' : 'days'}
+      </p>
+      <div style="display: flex; align-items: flex-end; gap: 6px; height: 200px; margin-top: 56px;">
+        ${months
+          .map(
+            (count, index) => `<div style="flex: 1; text-align: center;">
+              <div style="height: ${Math.round((count / largest) * 170)}px; border-radius: 4px 4px 0 0; background: ${SHARE_COLORS.foreground};"></div>
+              <div style="font-size: 12px; line-height: 24px; color: ${SHARE_COLORS.mutedForeground};">${'JFMAMJJASOND'[index] ?? ''}</div>
+            </div>`,
+          )
+          .join('')}
+      </div>
+    </div>
+    ${CARD_FOOTER}
+  `
+  return { wrapper, card }
+}
+
+/**
+ * Exports a year as a PNG data URL. The year review saves it like the day dialog saves a day.
+ * @throws When the browser cannot draw the picture.
+ * @example const dataUrl = await exportYearAsImage({ year: 2026, totalCompleted: 813, activeDays: 265, months })
+ */
+export async function exportYearAsImage(
+  input: ExportYearInput,
+): Promise<string> {
+  return captureCard(buildYearCard(input))
 }

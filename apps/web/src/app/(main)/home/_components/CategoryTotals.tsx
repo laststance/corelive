@@ -80,7 +80,7 @@ export function CategoryTotals({
         aria-label={label}
         className={
           periodTotal
-            ? 'grid grid-cols-1 gap-3'
+            ? 'grid grid-cols-1 gap-1.5'
             : 'flex flex-wrap items-start gap-1.5'
         }
       >

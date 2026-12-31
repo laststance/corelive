@@ -13,7 +13,7 @@
  * @example
  *   pnpm test -- LoginShell
  */
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -32,11 +32,16 @@ vi.mock('./constants', async (importOriginal) => {
 
 // Clerk session, controllable per spec. Signed out by default: that is the
 // state the login window exists for.
-const { clerkUserRef } = vi.hoisted(() => ({
-  clerkUserRef: {
-    current: { isLoaded: true, isSignedIn: false },
-  },
-}))
+const { clerkUserRef } = vi.hoisted(() => {
+  const clerkUserRef: {
+    current: {
+      isLoaded: boolean
+      isSignedIn: boolean
+      user?: { emailAddresses: { emailAddress: string }[] }
+    }
+  } = { current: { isLoaded: true, isSignedIn: false } }
+  return { clerkUserRef }
+})
 
 vi.mock('@clerk/nextjs', () => ({
   useUser: () => clerkUserRef.current,
@@ -95,7 +100,7 @@ describe('LoginShell', () => {
     // Assert
     expect(show).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('status')).toHaveTextContent(
-      'If LiveEditor does not open, check your connection and try again.',
+      'LiveEditor should be open now. If you do not see it, quit CoreLive and open it again.',
     )
     expect(screen.queryByTestId('oauth-buttons')).not.toBeInTheDocument()
     // The async transition re-enables the button in a later commit, which can land after the click resolves.
@@ -119,7 +124,7 @@ describe('LoginShell', () => {
 
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "Couldn't open LiveEditor. Try again.",
+      'LiveEditor did not open. Quit CoreLive and open it again.',
     )
     // The alert commits inside the action; the idle button only returns once the whole transition settles.
     expect(
@@ -127,7 +132,7 @@ describe('LoginShell', () => {
     ).toBeEnabled()
   })
 
-  test('tells a plain browser tab the shell is desktop-only instead of showing the card', () => {
+  test('sends a plain browser tab to the Dashboard instead of showing the front door', () => {
     // Arrange: no preload at all — corelive.app/login-shell opened in a tab.
 
     // Act
@@ -135,9 +140,14 @@ describe('LoginShell', () => {
 
     // Assert: the notice, and none of the front door.
     expect(
-      screen.getByText('Only available in the desktop app'),
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+      screen.getByRole('heading', {
+        name: 'This page belongs to CoreLive for Mac',
+      }),
+    ).toBeVisible()
+    expect(screen.getAllByRole('heading')).toHaveLength(1)
+    expect(
+      screen.getByRole('link', { name: 'Go to Dashboard' }),
+    ).toHaveAttribute('href', '/home')
     expect(screen.queryByTestId('oauth-buttons')).not.toBeInTheDocument()
   })
 
@@ -154,6 +164,30 @@ describe('LoginShell', () => {
     expect(screen.queryByTestId('oauth-buttons')).not.toBeInTheDocument()
   })
 
+  // Value: protects=a window that can never sign in says so; fails_when="Loading…" stays for ever; no_claim=why Clerk did not come.
+  test('says after ten seconds that sign-in could not load, with a way to try again', () => {
+    // Arrange
+    vi.useFakeTimers()
+    try {
+      exposeElectronAPI({ oauth: {} })
+      clerkUserRef.current = { isLoaded: false, isSignedIn: false }
+      render(<LoginShell />)
+
+      // Act
+      act(() => {
+        vi.advanceTimersByTime(10_000)
+      })
+
+      // Assert
+      expect(
+        screen.getByRole('heading', { name: 'Sign-in could not load' }),
+      ).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   test('offers native sign-in when the login preload exposes the oauth bridge', () => {
     // Arrange: the current login preload has exposed window.electronAPI.oauth.
     exposeElectronAPI({ oauth: {} })
@@ -166,7 +200,7 @@ describe('LoginShell', () => {
     expect(screen.getByTestId('oauth-buttons')).toBeInTheDocument()
   })
 
-  test('points to the Dashboard instead of dead buttons when a frozen preload has no oauth bridge', () => {
+  test('tells an old installation how to update instead of showing dead buttons', () => {
     // Arrange: preload skew — an installed app's frozen preload exposes
     // electronAPI without the oauth bridge.
     exposeElectronAPI({})
@@ -175,9 +209,15 @@ describe('LoginShell', () => {
     render(<LoginShell />)
 
     // Assert: NO OAuth buttons (they'd be dead without the bridge), and the
-    // skew-safe fallback guides the user to the Dashboard instead.
+    // window says what helps.
     expect(screen.queryByTestId('oauth-buttons')).not.toBeInTheDocument()
     expect(screen.getByText(/CoreLive Dashboard/i)).toBeVisible()
+    expect(
+      screen.getByRole('heading', { name: 'Update CoreLive to sign in' }),
+    ).toBeVisible()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose Check for Updates in the CoreLive menu, then open this window again.',
+    )
   })
 
   test('greets the signed-out user with the north-star invitation, not a sign-in demand', () => {
@@ -220,18 +260,23 @@ describe('LoginShell', () => {
     ])
   })
 
-  test('shows the LiveEditor placeholder once signed in, for installs whose main process does not close the window', () => {
+  test('names the account once signed in, for installs whose main process does not close the window', () => {
     // Arrange: Clerk reports a session inside the login window.
     exposeElectronAPI({ oauth: {} })
-    clerkUserRef.current = { isLoaded: true, isSignedIn: true }
+    clerkUserRef.current = {
+      isLoaded: true,
+      isSignedIn: true,
+      user: { emailAddresses: [{ emailAddress: 'hana@example.com' }] },
+    }
 
     // Act
     render(<LoginShell />)
 
     // Assert: no sign-in affordance any more, just the pointer onward.
     expect(
-      screen.getByText('Signed in. Open LiveEditor to log your wins.'),
-    ).toBeInTheDocument()
+      screen.getByRole('heading', { name: 'You are signed in' }),
+    ).toBeVisible()
+    expect(screen.getByText('hana@example.com')).toBeVisible()
     expect(screen.queryByTestId('oauth-buttons')).not.toBeInTheDocument()
   })
 })

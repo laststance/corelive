@@ -1,58 +1,50 @@
 'use client'
 
-import HeatMap, { type HeatMapValue } from '@uiw/react-heat-map'
 import { differenceInCalendarDays } from 'date-fns'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import type * as React from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 
-import { Badge } from '@/components/ui/badge'
+import { DAY_LEVELS } from '@/app/(main)/_components/PageHelp'
+import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-} from '@/components/ui/card'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
-import type { HeatmapDay, useHeatmapData } from '@/hooks/useHeatmapData'
+import type { useHeatmapData } from '@/hooks/useHeatmapData'
+import { useIsCoarsePointer } from '@/hooks/useIsCoarsePointer'
 import { useLocalDayKey } from '@/hooks/useLocalDayKey'
-import { buildDateSyncUrl } from '@/lib/buildDateSyncUrl'
-import { calcMonthlyMaxDates } from '@/lib/calcMonthlyMaxDates'
-import { HEATMAP_TOP_PAD_PX } from '@/lib/constants/heatmap'
-import { HOME_HEATMAP_DAYS } from '@/lib/constants/home'
-import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
-import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import {
-  HEATMAP_CATHEDRAL_MIN,
-  HEATMAP_FULL_DAY_MIN,
-  HEATMAP_GOOD_DAY_MIN,
-  HEATMAP_LEVEL_TOKENS,
-  getHeatmapIntensityFromCount,
-} from '@/lib/heatmap-intensity'
+  HEATMAP_LEFT_PAD_PX,
+  HEATMAP_TOP_PAD_PX,
+} from '@/lib/constants/heatmap'
+import { HOME_HEATMAP_DAYS } from '@/lib/constants/home'
+import { formatCalendarDay } from '@/lib/formatCalendarDay'
+import { HEATMAP_LEVEL_TOKENS } from '@/lib/heatmap-intensity'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 import { cn } from '@/lib/utils'
 import { DayDetailInputSchema } from '@/server/schemas/completed'
 
 import { DayDetailDialog } from './DayDetailDialog'
-import { getDayState } from './getDayState'
+import { describeDayCount } from './describeDayCount'
+import { HeatmapGrid, MONTH_PEAK_STROKE_PX } from './HeatmapGrid'
+import { HomeSection, HomeSectionHeader } from './HomeSection'
+import { closeDay, openDay } from './openDay'
 
 /** Number of days displayed in a week column. */
 const DAYS_IN_WEEK = 7
 
-/** Reserved width for week-day labels inside the SVG. */
-const HEATMAP_LEFT_PAD = 28
-
 /** Minimum cell size — DESIGN.md heatmap cell-sizing lock (Heatmap Cathedral D6). */
 const HEATMAP_MIN_RECT_SIZE = 12
+
+/**
+ * Smallest cell on a touch screen. A phone shows the whole year in three bands with it. A finger that hits
+ * the day beside the one it means goes there with one press in the day dialog, and the list of days below
+ * has full-size rows.
+ */
+const HEATMAP_TOUCH_RECT_SIZE = 16
 
 /** Maximum cell size — DESIGN.md heatmap cell-sizing lock (Heatmap Cathedral D6). */
 const HEATMAP_MAX_RECT_SIZE = 32
@@ -60,66 +52,12 @@ const HEATMAP_MAX_RECT_SIZE = 32
 /** Gap between heatmap cells. */
 const HEATMAP_SPACE = 2
 
-/** Radius of the month-peak ring as a share of the cell, so it scales with the card width. */
-const MONTH_PEAK_RADIUS_RATIO = 0.22
-
-/** Stroke of the month-peak ring in the cells and in the legend. */
-const MONTH_PEAK_STROKE_PX = 1.5
-
-/**
- * @uiw/react-heat-map upper-bound sentinel: a key larger than any realistic
- * daily count, so every count ≥ HEATMAP_CATHEDRAL_MIN lands in the top (L4)
- * bucket. Defined here, not in heatmap-intensity.ts, because it encodes the
- * library's panelColors format rather than a domain threshold.
- */
-const HEATMAP_PANEL_OVERFLOW = 1000
-
-/**
- * Heatmap cell gradient in @uiw/react-heat-map `existColor` form: keys are
- * threshold *upper bounds* — the library returns the value of the smallest key
- * strictly greater than the day's count, so count 1 → L1, 2–3 → L2, 4–6 →
- * L3, 7+ → L4 (matching getHeatmapIntensityFromCount and DESIGN.md's bands).
- * Built from the shared thresholds + tokens in heatmap-intensity.ts so cells,
- * the dialog band, and these buckets share one source of truth. The tokens
- * resolve to the same colors as the former `--heatmap-level-N` aliases (which
- * were `var(--hm-N)` underneath), so this is a pure refactor — zero visual change.
- */
-const PANEL_COLORS: Record<number, string> = {
-  0: HEATMAP_LEVEL_TOKENS[0],
-  [HEATMAP_GOOD_DAY_MIN]: HEATMAP_LEVEL_TOKENS[1],
-  [HEATMAP_FULL_DAY_MIN]: HEATMAP_LEVEL_TOKENS[2],
-  [HEATMAP_CATHEDRAL_MIN]: HEATMAP_LEVEL_TOKENS[3],
-  [HEATMAP_PANEL_OVERFLOW]: HEATMAP_LEVEL_TOKENS[4],
-}
-
-/** Legend color squares, one per intensity band, matching the cell gradient. */
-const LEGEND_COLORS = [...HEATMAP_LEVEL_TOKENS]
-
-/** Week day labels for the heatmap Y-axis. */
-const WEEK_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', '']
-
-type HeatmapRectProps = React.SVGProps<SVGRectElement>
-
-type HeatmapRectValue = HeatMapValue & {
-  column: number
-  row: number
-  index: number
-}
-
 /** Days each arrow key moves: rows are weekdays, columns are weeks. */
 const ARROW_KEY_DAYS: Readonly<Record<string, number>> = {
   ArrowUp: -1,
   ArrowDown: 1,
   ArrowLeft: -DAYS_IN_WEEK,
   ArrowRight: DAYS_IN_WEEK,
-}
-
-/**
- * Says how many tasks a day holds, for the tooltip and for screen readers.
- * @example describeDayCount(1) // => '1 thing done'
- */
-function describeDayCount(count: number): string {
-  return `${count} thing${count === 1 ? '' : 's'} done`
 }
 
 /**
@@ -148,42 +86,34 @@ export function getNextHeatmapDay(
 }
 
 /**
- * Tooltip content naming one day and how full it was.
- */
-const CategoryBreakdown = function CategoryBreakdown({
-  day,
-}: {
-  day: HeatmapDay
-}) {
-  return (
-    <div className="space-y-1">
-      <p className="text-xs font-medium">{formatCalendarDay(day.date)}</p>
-      <p className="border-primary-foreground/20 text-primary-foreground/80 border-t pt-1 text-xs">
-        {describeDayCount(day.count)} — {getDayState(day.count).name}
-      </p>
-    </div>
-  )
-}
-
-/**
  * Shows a full year of kept work with the active theme heatmap tokens.
  * Hover affirms completed work and names empty days as rest. The grid is one Tab stop: arrow keys
  * move by day and week, and Enter opens the day.
  *
  * @param activity - The shared annual heatmap query.
  * @param headerAction - Optional control beside the title, such as the December "Year in review" button.
+ * @param years - Steps to the years before; without it there are no step buttons.
+ * @param isRetriedAbove - One "Retry all" above stands for this section too.
  * @example
  * <ContributionGraph activity={heatmap} headerAction={<Button>Year in review</Button>} />
  */
 export const ContributionGraph = function ContributionGraph({
   activity,
   headerAction,
+  years,
+  isRetriedAbove = false,
 }: {
   activity: ReturnType<typeof useHeatmapData>
   headerAction?: React.ReactNode
+  years?: {
+    /** How many windows of 365 days the grid stands back; 0 ends today. */
+    back: number
+    hasEarlier: boolean
+    onChange: (back: number) => void
+  }
+  isRetriedAbove?: boolean
 }) {
   const {
-    heatmapValues,
     dataByDate,
     total,
     hasData,
@@ -197,14 +127,14 @@ export const ContributionGraph = function ContributionGraph({
   } = activity
   const activityHeadingRef = useRef<HTMLHeadingElement>(null)
   const today = useLocalDayKey()
-  const showHeatmap = throughDate !== undefined && total > 0
-  const showSnapshotNotice = hasData && !isCurrentDay && !isError && !isPaused
+  const isPast = (years?.back ?? 0) > 0
+  const showsGrid = throughDate !== undefined && (total > 0 || isCurrentDay)
   const containerRef = useRef<HTMLDivElement>(null)
-  const containerWidth = useObservedElementWidth(containerRef, showHeatmap)
+  // The same condition draws the box, so the measuring starts exactly when there is something to measure.
+  const containerWidth = useObservedElementWidth(containerRef, showsGrid)
+  const isCoarsePointer = useIsCoarsePointer()
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
   const [focusedDay, setFocusedDay] = useState<string | null>(null)
-  // The narrow grid opens at the newest days, so older ones start hidden on the left.
-  const [isAtOldestDay, setIsAtOldestDay] = useState(false)
   // `?date=YYYY-MM-DD` deep-link (INBOUND): validated via the same Zod schema
   // the server uses for `getDayDetail`, so invalid input is rejected with the
   // identical contract. The dep `[dateParam]` keeps the effect a one-shot per
@@ -232,57 +162,40 @@ export const ContributionGraph = function ContributionGraph({
       // Sonner `id` dedupes the toast across React reconciliation passes so
       // SSR→hydrate or Suspense fallback→resolution cycles can't stack two
       // identical "invalid date" toasts for the same URL value.
-      toast.error('Invalid date in URL — showing your activity instead.', {
+      toast.error('This link has no valid day. Here is your year.', {
         id: `invalid-date-${dateParam}`,
       })
     }
   }, [dateParam])
 
-  // OUTBOUND `?date=` sync: mirror the open day (cell click / ← → nav / close)
-  // into the address bar so it stays shareable and back-button-navigable.
-  // `history.replaceState` (Next 16 keeps `useSearchParams` in sync) updates the
-  // URL WITHOUT an RSC refetch — the "thrash" the old one-way design feared.
-  // `useUpdateEffect` SKIPS mount so this can't clobber an inbound deep-link
-  // before the effect above reads it; the `!==` guard makes the redundant write
-  // (e.g. right after that inbound read set the same value) a no-op.
+  // OUTBOUND `?date=` sync: the address follows the open day, so it can be shared and Back closes it.
+  // The History API changes it WITHOUT an RSC refetch (Next 16 keeps `useSearchParams` in sync).
+  // `useUpdateEffect` SKIPS mount so this can't clobber an inbound deep-link before the effect above
+  // reads it; both functions do nothing when the address is right already.
   useUpdateEffect(() => {
-    const nextUrl = buildDateSyncUrl(
-      window.location.search,
-      window.location.pathname,
-      selectedDate,
-    )
-    if (nextUrl !== window.location.pathname + window.location.search) {
-      window.history.replaceState(null, '', nextUrl + window.location.hash)
-    }
+    if (selectedDate) openDay(selectedDate)
+    else closeDay()
   }, [selectedDate])
 
   const lastDay = throughDate ?? today
   // The server counts these days, the last one included.
   const firstDay = shiftIsoDate(lastDay, 1 - HOME_HEATMAP_DAYS)
-  // Noon exists on every day. A midnight can be missing when the clocks change, and the library
-  // would then place every later day an hour late and drop the last one.
-  const endDate = new Date(`${lastDay}T12:00:00`)
-  const startDate = getWeekStart(firstDay)
-
-  const weekCount = getHeatmapWeekCount(startDate, endDate)
-
-  const heatmapLayout = calculateHeatmapLayout(containerWidth, weekCount)
-  const hidesOlderDays =
-    containerWidth !== null &&
-    heatmapLayout.width > containerWidth &&
-    !isAtOldestDay
+  const firstMonday = getFirstMonday(firstDay)
+  const weekCount = getHeatmapWeekCount(
+    new Date(`${firstMonday}T12:00:00`),
+    new Date(`${lastDay}T12:00:00`),
+  )
+  const { bands, layout: heatmapLayout } = layOutBands(
+    containerWidth,
+    weekCount,
+    isCoarsePointer ? HEATMAP_TOUCH_RECT_SIZE : HEATMAP_MIN_RECT_SIZE,
+  )
 
   // A focused day can leave the grid when the year rolls forward at midnight.
   const tabStopDay =
     focusedDay !== null && focusedDay >= firstDay && focusedDay <= lastDay
       ? focusedDay
       : lastDay
-
-  // Set of YYYY-MM-DD strings for each month's peak day. The ring overlay below
-  // reads `monthlyMaxDates.has(dateKey)` on every rect render, so memoizing
-  // the Set keeps that O(1) lookup stable across re-renders triggered by
-  // hover/tooltip state.
-  const monthlyMaxDates = calcMonthlyMaxDates(dataByDate)
 
   // Functional setState lets us avoid depending on `selectedDate`, so the
   // callback identity stays stable across renders. PR2 will reuse this exact
@@ -315,86 +228,12 @@ export const ContributionGraph = function ContributionGraph({
     cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
 
-  const handleGridScroll = (event: React.UIEvent<HTMLDivElement>): void => {
-    const { scrollLeft, scrollWidth, clientWidth } = event.currentTarget
-    // The container is right-to-left, so scrollLeft runs from 0 down to a negative number.
-    setIsAtOldestDay(scrollWidth - clientWidth + scrollLeft <= 1)
-  }
-
-  const heatmapStyle = {
-    color: 'var(--muted-foreground)',
-    fontSize: '12px',
-  }
-
-  const renderHeatmapRect = (
-    props: HeatmapRectProps,
-    data: HeatmapRectValue,
-  ) => {
-    const dateKey = toIsoDateKey(data.date)
-    // Nobody asked the server about the days that only fill the first week. Without an element the library draws a cell.
-    if (dateKey < firstDay) return <g />
-    const dayData = dataByDate.get(dateKey)
-    function handleSelect(): void {
-      if (dateKey) setSelectedDate(dateKey)
-    }
-    const isMonthlyPeak = monthlyMaxDates.has(dateKey)
-    // One Tab stop for the whole grid; arrow keys move it (handleGridKeyDown).
-    const cellProps: HeatmapRectProps & { 'data-day': string } = {
-      ...props,
-      'data-day': dateKey,
-      role: 'button',
-      tabIndex: dateKey === tabStopDay ? 0 : -1,
-      'aria-label': `${formatCalendarDay(dateKey)}, ${dayData?.count ? describeDayCount(dayData.count) : 'rest day'}`,
-      className:
-        'cursor-pointer outline-none focus-visible:stroke-foreground focus-visible:[stroke-width:2px]',
-      onClick: handleSelect,
-      onFocus: () => setFocusedDay(dateKey),
-    }
-
-    if (!dayData || dayData.count === 0) {
-      return (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <rect {...cellProps} />
-          </TooltipTrigger>
-          <TooltipContent>rest day</TooltipContent>
-        </Tooltip>
-      )
-    }
-
-    // The peak mark is decorative; the rect keeps click and tooltip behavior.
-    const monthlyPeakMark = isMonthlyPeak ? (
-      <circle
-        cx={Number(props.x) + Number(props.width) / 2}
-        cy={Number(props.y) + Number(props.height) / 2}
-        r={heatmapLayout.rectSize * MONTH_PEAK_RADIUS_RATIO}
-        fill="none"
-        // The hottest cell is the only one dark (light themes) or bright (dark themes) enough to need the page color.
-        stroke={
-          getHeatmapIntensityFromCount(dayData.count) === 4
-            ? 'var(--background)'
-            : 'var(--foreground)'
-        }
-        strokeWidth={MONTH_PEAK_STROKE_PX}
-        aria-hidden
-        style={{ pointerEvents: 'none' }}
-      />
-    ) : null
-
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <g>
-            <rect {...cellProps} />
-
-            {monthlyPeakMark}
-          </g>
-        </TooltipTrigger>
-        <TooltipContent>
-          <CategoryBreakdown day={dayData} />
-        </TooltipContent>
-      </Tooltip>
-    )
+  /** Asks again, and keeps the keyboard in this section when the button goes away. */
+  const retry = async (button: HTMLButtonElement): Promise<void> => {
+    if (isFetching) return
+    const result = await refetch()
+    if (result.isSuccess && document.activeElement === button)
+      activityHeadingRef.current?.focus()
   }
 
   const handleDayDetailOpenChange = (open: boolean): void => {
@@ -403,153 +242,97 @@ export const ContributionGraph = function ContributionGraph({
 
   return (
     <>
-      <Card aria-busy={isLoading}>
-        <CardHeader className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h2 ref={activityHeadingRef} tabIndex={-1} className="type-h3">
+      <HomeSection aria-labelledby="activity-heading" aria-busy={isLoading}>
+        <HomeSectionHeader
+          title={
+            <div className="flex flex-wrap items-baseline gap-x-3">
+              <h2
+                id="activity-heading"
+                ref={activityHeadingRef}
+                tabIndex={-1}
+                className="type-h3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
                 Activity
               </h2>
               {hasData &&
               (total > 0 || !isCurrentDay || isError || isPaused) ? (
-                <Badge variant="secondary">{total} completed</Badge>
+                <p className="type-small tabular-nums text-muted-foreground">
+                  {describeDayCount(total)}
+                </p>
               ) : null}
             </div>
-            <CardDescription className="type-small">
-              Completions in the last 365 days
-            </CardDescription>
-          </div>
-          {headerAction}
-        </CardHeader>
-        {isLoading ? (
-          <CardContent role="status" className="text-sm text-muted-foreground">
-            Loading activity…
-          </CardContent>
-        ) : null}
-        {isPaused ? (
-          <CardContent role="status" className="text-sm text-muted-foreground">
-            {hasData
-              ? 'Activity refresh paused. Showing the last loaded data.'
-              : 'Activity will load when you’re back online.'}
-          </CardContent>
-        ) : null}
-        {isError && !isPaused ? (
-          <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <p role="status" className="text-sm text-muted-foreground">
-              {hasData
-                ? 'Activity could not refresh.'
-                : 'Activity could not load.'}
-              {hasData ? ' Showing the last loaded data.' : null}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isFetching}
-              onClick={() => void refetch()}
+          }
+          description={
+            isPast
+              ? `Finished lines from ${formatCalendarDay(firstDay)} to ${formatCalendarDay(lastDay)}`
+              : 'Finished lines in the last 365 days'
+          }
+          actions={
+            <div
+              className={cn(
+                'flex flex-wrap items-center gap-2',
+                // On a phone the buttons stand in a row of their own, so it is there before them.
+                isLoading && 'pointer-coarse:min-h-11 min-h-9 min-w-40',
+              )}
             >
-              {isFetching ? 'Retrying…' : 'Retry activity'}
-            </Button>
-          </CardContent>
-        ) : null}
-        {showSnapshotNotice ? (
-          <CardContent role="status" className="text-sm text-muted-foreground">
-            Activity is showing the last loaded data.
-          </CardContent>
-        ) : null}
-        {hasData && isCurrentDay && !isError && !isPaused && total === 0 ? (
-          <CardContent className="flex flex-wrap items-center justify-between gap-4 border-t pt-5">
-            <div className="space-y-1">
-              <p className="text-sm font-medium">
-                No completions in the last year
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Check off a line in the CoreLive desktop app to see it here.
-              </p>
+              {years && (years.hasEarlier || isPast) ? (
+                <YearSteps {...years} />
+              ) : null}
+              {headerAction}
             </div>
-            <a
-              className="rounded-sm text-sm font-medium underline underline-offset-4 hover:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              href={MAC_DOWNLOAD_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Get CoreLive for Mac
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </CardContent>
+          }
+        />
+        <ActivityStatus
+          activity={activity}
+          isPast={isPast}
+          isRetriedAbove={isRetriedAbove}
+          onRetry={(button) => void retry(button)}
+        />
+        {isLoading ? (
+          <>
+            <p role="status" className="sr-only">
+              Loading activity…
+            </p>
+            <HeatmapPlaceholder />
+          </>
         ) : null}
-        {showHeatmap ? (
-          <CardContent>
-            {/* Start at the newest days when a year's cells exceed the viewport. */}
+        {showsGrid ? (
+          <div className={cn(containerWidth === null && 'invisible')}>
             <div
               ref={containerRef}
-              dir="rtl"
               role="group"
               aria-label="Activity by day. Use the arrow keys to move between days."
               onKeyDown={handleGridKeyDown}
-              onScroll={handleGridScroll}
-              className={cn(
-                'overflow-x-auto pb-1',
-                // Shows that older days continue past the cut edge on a narrow screen.
-                hidesOlderDays &&
-                  '[mask-image:linear-gradient(to_right,transparent,black_2rem)]',
-              )}
+              className="space-y-3"
             >
-              <div dir="ltr" className="w-max min-w-full">
-                <TooltipProvider delayDuration={100}>
-                  <HeatMap
-                    // The library centers weekday labels in a 28px gutter; this clears the first column.
-                    className="[&_.w-heatmap-week]:-translate-x-[3px]"
-                    value={heatmapValues}
-                    startDate={startDate}
-                    endDate={endDate}
-                    weekLabels={WEEK_LABELS}
-                    panelColors={PANEL_COLORS}
-                    legendCellSize={0}
-                    rectSize={heatmapLayout.rectSize}
-                    space={heatmapLayout.space}
-                    height={heatmapLayout.height}
-                    width={heatmapLayout.width}
-                    style={heatmapStyle}
-                    rectRender={renderHeatmapRect}
+              {bands.map(({ firstWeek, weeks }) => {
+                const bandMonday = shiftIsoDate(
+                  firstMonday,
+                  firstWeek * DAYS_IN_WEEK,
+                )
+                const bandSunday = shiftIsoDate(
+                  bandMonday,
+                  weeks * DAYS_IN_WEEK - 1,
+                )
+                return (
+                  <HeatmapGrid
+                    key={firstWeek}
+                    firstMonday={bandMonday}
+                    firstDay={firstDay > bandMonday ? firstDay : bandMonday}
+                    lastDay={lastDay < bandSunday ? lastDay : bandSunday}
+                    dataByDate={dataByDate}
+                    layout={heatmapLayout}
+                    tabStopDay={tabStopDay}
+                    onSelectDay={setSelectedDate}
+                    onFocusDay={setFocusedDay}
                   />
-                </TooltipProvider>
-              </div>
+                )
+              })}
             </div>
-            {/* As wide as the grid, so both end at the same edge. */}
-            <div
-              className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground"
-              style={{ maxWidth: heatmapLayout.width - heatmapLayout.space }}
-            >
-              <span className="flex items-center gap-1.5">
-                <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
-                  <circle
-                    cx={5}
-                    cy={5}
-                    r={4}
-                    fill="none"
-                    stroke="var(--foreground)"
-                    strokeWidth={MONTH_PEAK_STROKE_PX}
-                  />
-                </svg>
-                Best day of the month
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="mr-1">Less</span>
-                {LEGEND_COLORS.map((color) => (
-                  <span
-                    key={color}
-                    // Square like the cells it explains.
-                    className="inline-block size-2.5 rounded-[2px]"
-                    style={{ backgroundColor: color }}
-                  />
-                ))}
-                <span className="ml-1">More</span>
-              </span>
-            </div>
-          </CardContent>
+            <HeatmapLegend />
+          </div>
         ) : null}
-      </Card>
+      </HomeSection>
       <DayDetailDialog
         date={selectedDate}
         fallbackFocusRef={activityHeadingRef}
@@ -557,6 +340,190 @@ export const ContributionGraph = function ContributionGraph({
         onNavigate={handleNavigate}
       />
     </>
+  )
+}
+
+/**
+ * Says what a reader has to know about the numbers: how old they are, why there are none, or that a try failed.
+ * {@link ContributionGraph} shows it between its heading and the grid.
+ * @param isPast - The grid stands on an earlier year, where nothing new can come.
+ * @example <ActivityStatus activity={activity} isPast={false} isRetriedAbove={false} onRetry={retry} />
+ */
+function ActivityStatus({
+  activity: { hasData, isCurrentDay, isError, isFetching, isPaused, total },
+  isPast,
+  isRetriedAbove,
+  onRetry,
+}: {
+  activity: ReturnType<typeof useHeatmapData>
+  isPast: boolean
+  isRetriedAbove: boolean
+  onRetry: (button: HTMLButtonElement) => void
+}) {
+  if (isPaused)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        {hasData
+          ? 'Activity refresh paused. Showing the last loaded data.'
+          : 'Activity will load when you’re back online.'}
+      </p>
+    )
+  if (isError && isRetriedAbove)
+    return (
+      <p className="text-sm text-muted-foreground">
+        Activity could not load either.
+      </p>
+    )
+  if (isError)
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <p role="status" className="text-sm text-muted-foreground">
+          {hasData
+            ? 'Activity could not refresh. Showing the last loaded data.'
+            : 'Activity could not load.'}
+          {hasData ? null : (
+            <span className="block">
+              Nothing was changed. Try again in a moment.
+            </span>
+          )}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          aria-disabled={isFetching}
+          onClick={(event) => onRetry(event.currentTarget)}
+        >
+          {isFetching ? 'Retrying…' : 'Retry activity'}
+        </Button>
+      </div>
+    )
+  if (!hasData) return null
+  if (!isCurrentDay)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Activity is showing the last loaded data.
+      </p>
+    )
+  if (total > 0) return null
+  return (
+    <div className="space-y-1">
+      <p className="text-sm font-medium">
+        {isPast
+          ? 'No finished lines in these days'
+          : 'No finished lines in the last 365 days'}
+      </p>
+      {isPast ? null : (
+        <p className="text-sm text-muted-foreground">
+          Each day gets a color when you finish a line in{' '}
+          <MacDownloadLink variant="text" />.
+        </p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * Goes one window of 365 days back or forward, up to today.
+ * {@link ContributionGraph} shows it for an account that is older than a year.
+ * @example <YearSteps back={0} hasEarlier onChange={setYearsBack} />
+ */
+function YearSteps({
+  back,
+  hasEarlier,
+  onChange,
+}: {
+  back: number
+  hasEarlier: boolean
+  onChange: (back: number) => void
+}) {
+  const inactive =
+    'aria-disabled:text-muted-foreground/60 aria-disabled:cursor-default aria-disabled:hover:bg-background'
+  return (
+    <div className="flex gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        title="Earlier year"
+        aria-label="Earlier year"
+        // Stays focusable, so the keyboard keeps its place at the first year.
+        aria-disabled={!hasEarlier}
+        className={inactive}
+        onClick={() => {
+          if (hasEarlier) onChange(back + 1)
+        }}
+      >
+        <ChevronLeft />
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        title="Later year"
+        aria-label="Later year"
+        aria-disabled={back === 0}
+        className={inactive}
+        onClick={() => {
+          if (back > 0) onChange(back - 1)
+        }}
+      >
+        <ChevronRight />
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * Names the numbers behind the five colors and the ring of the best day.
+ * {@link ContributionGraph} shows it below the grid.
+ * @example <HeatmapLegend />
+ */
+function HeatmapLegend() {
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
+      <span className="flex items-center gap-1.5">
+        <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
+          <circle
+            cx={5}
+            cy={5}
+            r={4}
+            fill="none"
+            stroke="var(--foreground)"
+            strokeWidth={MONTH_PEAK_STROKE_PX}
+          />
+        </svg>
+        Fullest day of the month
+      </span>
+      <ul
+        aria-label="Finished lines on a day"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1"
+      >
+        {DAY_LEVELS.map(({ count, name }, level) => (
+          <li key={name} title={name} className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-3 rounded-[2px] border"
+              style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
+            />
+            <span className="tabular-nums">{count}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/** Keeps the room of the grid and its legend while the year loads, so nothing below jumps.
+ * {@link ContributionGraph} and the first paint of {@link Dashboard} show it.
+ * @example <HeatmapPlaceholder />
+ */
+export function HeatmapPlaceholder() {
+  return (
+    <div aria-hidden="true" className="@container">
+      {/* As high as the bands of layOutBands; see layout.css. */}
+      <Skeleton className="heatmap-room w-full" />
+      <Skeleton className="mt-3 h-10 w-full sm:h-4" />
+    </div>
   )
 }
 
@@ -621,9 +588,51 @@ type HeatmapLayout = {
 }
 
 /**
+ * Splits the weeks into bands below each other where one row has no room for them, so a phone shows the
+ * whole year too. {@link ContributionGraph} draws one {@link HeatmapGrid} for each.
+ * @param containerWidth - Measured width, or null before the first measurement: then one band.
+ * @param weekCount - Weeks to draw.
+ * @param minRectSize - Smallest cell.
+ * @returns The first week and the number of weeks of each band, oldest first, and one layout for all.
+ * @example layOutBands(330, 53, 16).bands // => [{ firstWeek: 0, weeks: 18 }, { firstWeek: 18, weeks: 18 }, { firstWeek: 36, weeks: 17 }]
+ */
+export function layOutBands(
+  containerWidth: number | null,
+  weekCount: number,
+  minRectSize: number,
+): {
+  bands: { firstWeek: number; weeks: number }[]
+  layout: HeatmapLayout
+} {
+  const weeksThatFit = containerWidth
+    ? Math.max(
+        Math.floor(
+          (containerWidth - HEATMAP_LEFT_PAD_PX) /
+            (minRectSize + HEATMAP_SPACE),
+        ),
+        1,
+      )
+    : weekCount
+  const bandCount = Math.ceil(weekCount / weeksThatFit)
+  // Bands of the same length, instead of a short rest at the end.
+  const weeksPerBand = Math.ceil(weekCount / bandCount)
+  const bands: { firstWeek: number; weeks: number }[] = []
+  for (let firstWeek = 0; firstWeek < weekCount; firstWeek += weeksPerBand)
+    bands.push({
+      firstWeek,
+      weeks: Math.min(weeksPerBand, weekCount - firstWeek),
+    })
+  return {
+    bands,
+    layout: calculateHeatmapLayout(containerWidth, weeksPerBand, minRectSize),
+  }
+}
+
+/**
  * Calculates the SVG dimensions whenever ContributionGraph resizes so every day remains visible.
  * @param containerWidth - Measured width of the card content area
  * @param weekCount - Number of week columns that must be rendered
+ * @param minRectSize - Smallest cell; larger on touch screens
  * @returns
  * - `height`: SVG height containing month labels and all seven weekday rows
  * - `rectSize`: Cell size that best uses the current width
@@ -636,18 +645,19 @@ type HeatmapLayout = {
 export function calculateHeatmapLayout(
   containerWidth: number | null,
   weekCount: number,
+  minRectSize: number = HEATMAP_MIN_RECT_SIZE,
 ): HeatmapLayout {
   const minimumWidth =
-    HEATMAP_LEFT_PAD + weekCount * (HEATMAP_MIN_RECT_SIZE + HEATMAP_SPACE)
+    HEATMAP_LEFT_PAD_PX + weekCount * (minRectSize + HEATMAP_SPACE)
 
   // Narrow or unmeasured cards hold the minimum; wider cards enlarge every cell evenly.
   const rectSize =
     !containerWidth || containerWidth <= minimumWidth
-      ? HEATMAP_MIN_RECT_SIZE
+      ? minRectSize
       : clampNumber(
-          Math.floor((containerWidth - HEATMAP_LEFT_PAD) / weekCount) -
+          Math.floor((containerWidth - HEATMAP_LEFT_PAD_PX) / weekCount) -
             HEATMAP_SPACE,
-          HEATMAP_MIN_RECT_SIZE,
+          minRectSize,
           HEATMAP_MAX_RECT_SIZE,
         )
   // Not measured, too narrow, or already at the largest cell: keep the fixed gap.
@@ -660,15 +670,15 @@ export function calculateHeatmapLayout(
       height: HEATMAP_TOP_PAD_PX + DAYS_IN_WEEK * (rectSize + HEATMAP_SPACE),
       rectSize,
       space: HEATMAP_SPACE,
-      width: HEATMAP_LEFT_PAD + weekCount * (rectSize + HEATMAP_SPACE),
+      width: HEATMAP_LEFT_PAD_PX + weekCount * (rectSize + HEATMAP_SPACE),
     }
   }
 
   const width = Math.floor(containerWidth)
-  // Rounded down: the library divides the width by cell plus gap, and a gap that is
-  // a hair too wide would cost the newest week its column.
+  // Rounded down, so that the newest week never ends a hair outside the drawing.
   const space =
-    Math.floor(((width - HEATMAP_LEFT_PAD) / weekCount - rectSize) * 100) / 100
+    Math.floor(((width - HEATMAP_LEFT_PAD_PX) / weekCount - rectSize) * 100) /
+    100
 
   return {
     height: Math.ceil(HEATMAP_TOP_PAD_PX + DAYS_IN_WEEK * (rectSize + space)),
@@ -679,15 +689,14 @@ export function calculateHeatmapLayout(
 }
 
 /**
- * Finds the Sunday that starts the first week column of the heatmap.
+ * Finds the Monday that starts the first week column of the heatmap, like "This week" in the journal.
  * @param firstDay - Oldest day in the grid.
- * @returns That day's Sunday, at local noon like the end of the grid.
- * @example getWeekStart('2025-12-31') // => Sunday, December 28, 2025
+ * @example getFirstMonday('2025-12-31') // => '2025-12-29'
  */
-function getWeekStart(firstDay: string): Date {
-  const sunday = new Date(`${firstDay}T12:00:00`)
-  sunday.setDate(sunday.getDate() - sunday.getDay())
-  return sunday
+function getFirstMonday(firstDay: string): string {
+  // Read in UTC, so a day whose midnight is missing keeps its weekday.
+  const weekday = new Date(`${firstDay}T00:00:00Z`).getUTCDay()
+  return shiftIsoDate(firstDay, -((weekday + 6) % DAYS_IN_WEEK))
 }
 
 /**
@@ -731,30 +740,4 @@ function getHeatmapDayFromEvent(event: React.KeyboardEvent): string | null {
   return event.target instanceof SVGElement
     ? (event.target.dataset.day ?? null)
     : null
-}
-
-/**
- * Converts a heatmap rect's raw `data.date` (the library emits `YYYY/M/D` with
- * no zero-padding) into the canonical `YYYY-MM-DD` form used by the server
- * aggregation (`updatedAt.toISOString().split('T')[0]`) and by `dataByDate`.
- *
- * Without this, the click handler passed `2026-5-10` to `getDayDetail`, which
- * never matches the server's `2026-05-10` bucket — so the dialog returned
- * count=0 ("rest day") for cells the heatmap painted as L1+. It also gives
- * `formatCalendarDay` the zero-padded key it needs.
- *
- * @param rawDate - The `data.date` value from @uiw/react-heat-map (`YYYY/M/D`)
- * @returns A zero-padded `YYYY-MM-DD` string, or empty string when unparseable
- * @example
- * toIsoDateKey("2026/5/10")  // => "2026-05-10"
- * toIsoDateKey("2026/12/3")  // => "2026-12-03"
- * toIsoDateKey(undefined)    // => ""
- */
-function toIsoDateKey(rawDate: string | undefined): string {
-  if (!rawDate) return ''
-  const parts = rawDate.split('/')
-  if (parts.length !== 3) return ''
-  const [year, month, day] = parts
-  if (!year || !month || !day) return ''
-  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
 }

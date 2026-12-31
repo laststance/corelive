@@ -38,7 +38,9 @@ export function CompletedDateRangePicker({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-8"
+          className="pointer-coarse:size-11 size-8"
+          data-period-focus
+          title="Back to period choices"
           aria-label="Back to period choices"
           onClick={() => onDateRangeChange(null)}
         >
@@ -55,6 +57,8 @@ export function CompletedDateRangePicker({
       </div>
       <Calendar
         mode="range"
+        // The same first day as "This week" and the heatmap.
+        weekStartsOn={1}
         selected={dateRange ?? undefined}
         defaultMonth={dateRange?.from ?? fallbackMonth}
         disabled={{ after: today }}
@@ -64,7 +68,8 @@ export function CompletedDateRangePicker({
           onDateRangeChange(nextDateRange ?? EMPTY_CUSTOM_DATE_RANGE)
         }
       />
-      <div className="flex justify-end gap-2 px-2 pb-1">
+      {/* Stays in view when a small screen makes the calendar scroll. */}
+      <div className="sticky bottom-0 flex justify-end gap-2 border-t bg-popover px-2 py-2">
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel
         </Button>

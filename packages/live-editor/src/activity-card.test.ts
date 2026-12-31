@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, test } from 'vitest'
 
-import { buildShareCard } from './activity-card'
+import { buildShareCard, buildYearCard } from './activity-card'
 
 /**
  * Regression guards for the html-to-image blank-PNG bug.
@@ -82,8 +82,8 @@ describe('buildShareCard', () => {
       isoDate: '2026-05-12',
       totalCompleted: 1,
     })
-    expect(card.innerHTML).toContain('thing done — a good day.')
-    expect(card.innerHTML).not.toContain('things done')
+    expect(card.innerHTML).toContain('finished line')
+    expect(card.innerHTML).not.toContain('finished lines')
   })
 
   test('renders plural copy when totalCompleted is not 1', () => {
@@ -91,7 +91,7 @@ describe('buildShareCard', () => {
       isoDate: '2026-05-12',
       totalCompleted: 8,
     })
-    expect(card.innerHTML).toContain('things done — a good day.')
+    expect(card.innerHTML).toContain('finished lines')
   })
 
   test('omits the "mostly <category>" line when topCategoryName is missing', () => {
@@ -112,4 +112,46 @@ describe('buildShareCard', () => {
     expect(card.innerHTML).not.toContain('<script>alert')
     expect(card.innerHTML).toContain('&lt;script&gt;')
   })
+
+  // Value: protects=the picture has the person's own words, escaped, and says how many more there are; fails_when=a line is dropped without a word or runs as HTML; no_claim=how the PNG looks, which QA checks.
+  test('shows the first six lines and the number of the rest', () => {
+    // Act
+    const { card } = buildShareCard({
+      isoDate: '2026-12-31',
+      totalCompleted: 8,
+      lines: [
+        'One',
+        'Two <b>',
+        'Three',
+        'Four',
+        'Five',
+        'Six',
+        'Seven',
+        'Eight',
+      ],
+    })
+
+    // Assert
+    expect(card.textContent).toContain('Six')
+    expect(card.textContent).not.toContain('Seven')
+    expect(card.textContent).toContain('and 2 more')
+    expect(card.querySelector('b')).toBeNull()
+    expect(card.textContent).toContain('Two <b>')
+  })
+})
+
+// Value: protects=the picture of a year has the same sums as the dialog; fails_when=a month or a sum is missing or in the singular form; no_claim=how the PNG looks, which QA checks.
+test('the card of a year shows the sum, the days and a bar for each month', () => {
+  // Act
+  const { card } = buildYearCard({
+    year: 2026,
+    totalCompleted: 813,
+    activeDays: 265,
+    months: [79, 70, 50, 56, 83, 53, 82, 62, 50, 67, 70, 91],
+  })
+
+  // Assert
+  const text = card.textContent.replace(/\s+/g, ' ')
+  expect(text).toContain('My year 2026 813 finished lines on 265 days')
+  expect(text).toContain('J F M A M J J A S O N D')
 })

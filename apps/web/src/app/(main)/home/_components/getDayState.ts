@@ -9,7 +9,6 @@ interface DayState {
   bandToken: string
   name: string
   voice: string
-  isCathedralLit: boolean
 }
 
 /**
@@ -17,47 +16,51 @@ interface DayState {
  *
  * The heatmap tooltip and {@link DayDetailDialog} both call it, so one day never gets two names.
  * Intensity and color come from heatmap-intensity.ts, so the dialog band and the cell agree too.
- * @param dayCount - Completed tasks on the day.
- * @returns The day's lower-case name, voice line, color token, and whether the dialog glows.
+ * @param dayCount - Finished lines on the day.
+ * @param isToday - The day is not over, so nobody can call it a rest day.
+ * @returns The day's lower-case name, voice line, and color token.
  * @example
  * getDayState(0).name  // => 'rest day'
  * getDayState(2).name  // => 'good day'
- * getDayState(22).isCathedralLit // => true
+ * getDayState(0, true).name // => 'still open'
  */
-export function getDayState(dayCount: number): DayState {
+export function getDayState(dayCount: number, isToday = false): DayState {
   const intensity = getHeatmapIntensityFromCount(dayCount)
   // Color depends on intensity alone; the match below only varies the words.
   const bandToken = HEATMAP_LEVEL_TOKENS[intensity]
   return match(intensity)
-    .with(0, () => ({
-      bandToken,
-      name: 'rest day',
-      voice: 'Rest days are days too. The cathedral keeps the light on.',
-      isCathedralLit: false,
-    }))
+    .with(0, () =>
+      isToday
+        ? {
+            bandToken,
+            name: 'still open',
+            voice: 'Nothing finished yet. The day is still open.',
+          }
+        : {
+            bandToken,
+            name: 'rest day',
+            voice: 'Rest days are days too.',
+          },
+    )
     .with(1, () => ({
       bandToken,
       name: 'started',
-      voice: 'One thing landed. That counts.',
-      isCathedralLit: false,
+      voice: 'One finished line. It counts.',
     }))
     .with(2, () => ({
       bandToken,
       name: 'good day',
-      voice: 'A productive rhythm — solid showing.',
-      isCathedralLit: false,
+      voice: 'A few finished lines. Each one counts.',
     }))
     .with(3, () => ({
       bandToken,
       name: 'full day',
-      voice: 'The day kept its rhythm — quietly full.',
-      isCathedralLit: false,
+      voice: 'Many finished lines in one day.',
     }))
     .with(4, () => ({
       bandToken,
-      name: 'cathedral lit',
-      voice: "The day held everything. That's not a fluke.",
-      isCathedralLit: true,
+      name: 'very full day',
+      voice: 'So much in one day.',
     }))
     .exhaustive()
 }
