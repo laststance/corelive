@@ -30,21 +30,26 @@ interface ConstellationCanvasProps {
   /** Tasks of the open skill. */
   openNodeTasks: AssignedTask[]
   onUnassign: (nodeId: SkillNodeId, todoId: TodoId) => void
+  onRename: (node: CanvasNode) => void
+  onRemove: (nodeId: SkillNodeId) => void
 }
 
 /**
  * Draws the skills and the lines between them across the space it gets.
  *
  * {@link SkillTreeView} renders it. Positions are percentages, so it follows the window without
- * measuring. Below 760×700px names would run into each other, so it keeps that size and scrolls.
+ * measuring. Below 760×700px names would run into each other, so it keeps that size and scrolls;
+ * the size is in rem, because the names grow with the browser's font size.
  * @param nodes - Skills with their position and task count.
  * @param edges - Connections between skills.
  * @param openNodeId - Skill whose task list is showing, if any.
  * @param onOpenNodeChange - Reports the skill to open, or null to close.
  * @param openNodeTasks - Tasks of the open skill.
  * @param onUnassign - Returns one task to the unassigned list.
+ * @param onRename - Asks for another name of a skill.
+ * @param onRemove - Removes a skill without tasks.
  * @example
- * <ConstellationCanvas nodes={nodes} edges={edges} openNodeId={null} onOpenNodeChange={setOpenNodeId} openNodeTasks={[]} onUnassign={unassign} />
+ * <ConstellationCanvas nodes={nodes} edges={edges} openNodeId={null} onOpenNodeChange={setOpenNodeId} openNodeTasks={[]} onUnassign={unassign} onRename={rename} onRemove={remove} />
  */
 export function ConstellationCanvas({
   nodes,
@@ -53,6 +58,8 @@ export function ConstellationCanvas({
   onOpenNodeChange,
   openNodeTasks,
   onUnassign,
+  onRename,
+  onRemove,
 }: ConstellationCanvasProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
@@ -77,7 +84,7 @@ export function ConstellationCanvas({
 
   return (
     <div ref={scrollRef} className="h-full overflow-auto">
-      <div className="relative h-full min-h-[700px] min-w-[760px]">
+      <div className="relative h-full min-h-[43.75rem] min-w-[47.5rem]">
         {/* The margin keeps the outermost names inside the canvas. */}
         <div
           role="group"
@@ -117,6 +124,8 @@ export function ConstellationCanvas({
               onOpenChange={(open) => onOpenNodeChange(open ? node.id : null)}
               assignedTasks={node.id === openNodeId ? openNodeTasks : []}
               onUnassign={(todoId) => onUnassign(node.id, todoId)}
+              onRename={() => onRename(node)}
+              onRemove={() => onRemove(node.id)}
             />
           ))}
         </div>

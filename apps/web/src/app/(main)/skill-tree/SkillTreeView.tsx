@@ -26,10 +26,11 @@ import { orpc } from '@/lib/orpc/client-query'
 
 import { ConstellationCanvas } from './components/ConstellationCanvas'
 import { DragOverlayCard } from './components/DragOverlayCard'
+import { explainRefusal, SkillNameDialog } from './components/SkillNameDialog'
 import { UnassignedTasksPanel } from './components/UnassignedTasksPanel'
 import { buildSkillTreeCanvasData } from './lib/buildSkillTreeCanvasData'
 import { cacheAssignment, cacheRemoval } from './lib/cacheAssignment'
-import type { SkillNodeId, TodoId } from './lib/domain-types'
+import type { SkillNodeId, SkillNodeName, TodoId } from './lib/domain-types'
 import { listAssignedTasks } from './lib/listAssignedTasks'
 import {
   applyAssignment,
@@ -39,7 +40,7 @@ import {
 import { useSkillTreeQueries } from './useSkillTreeQueries'
 
 /**
- * The Skill Tree page: completed tasks gathered under skills.
+ * The Skill Tree page: completed tasks gathered under the person's own skills.
  *
  * {@link SkillTreePage} renders it after the sign-in check. Assignments show at once and are
  * confirmed by the server afterwards. The page is as tall as the window; the canvas and the task
@@ -51,6 +52,11 @@ export const SkillTreeView = function SkillTreeView() {
   const isMobile = useIsMobile()
   const panelId = useId()
   const panelButtonRef = useRef<HTMLButtonElement>(null)
+  const addButtonRef = useRef<HTMLButtonElement>(null)
+  /** The skill whose name is being typed: `null` for a new one, undefined while no dialog is open. */
+  const [namedSkill, setNamedSkill] = useState<
+    { id: SkillNodeId; name: SkillNodeName } | null | undefined
+  >()
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [activeDragId, setActiveDragId] = useState<TodoId | null>(null)
   const [openNodeId, setOpenNodeId] = useState<SkillNodeId | null>(null)
@@ -102,6 +108,82 @@ export const SkillTreeView = function SkillTreeView() {
         queryKey: orpc.skillTree.getUnassignedPool.key(),
       }),
     ])
+  }
+
+  /**
+   * Shows the skills the server answered a change with.
+   * A read that began before the change would bring the old skills back, so it is stopped. The
+   * tasks stay as they are shown: one can have been assigned while the answer was on its way.
+   * @example await showChangedTree(tree)
+   */
+  const showChangedTree = async (
+    changedTree: NonNullable<typeof tree>,
+  ): Promise<void> => {
+    const queryKey = orpc.skillTree.getMyTree.queryKey()
+    await queryClient.cancelQueries({ queryKey })
+    queryClient.setQueryData(queryKey, (shownTree) => {
+      const shownNodes = new Map(
+        shownTree?.nodes.map((node) => [node.id, node]),
+      )
+      return {
+        ...changedTree,
+        nodes: changedTree.nodes.map((node) => ({
+          ...node,
+          assignments: shownNodes.get(node.id)?.assignments ?? node.assignments,
+        })),
+      }
+    })
+  }
+
+  /** After every answer: another tab can have sorted tasks, and a refused change means an old list. */
+  const changeOptions = {
+    onSuccess: showChangedTree,
+    onSettled: () => void refreshAssignments(),
+  }
+  const addMutation = useMutation(
+    orpc.skillTree.addSkill.mutationOptions(changeOptions),
+  )
+  const renameMutation = useMutation(
+    orpc.skillTree.renameSkill.mutationOptions(changeOptions),
+  )
+  const removeMutation = useMutation(
+    orpc.skillTree.removeSkill.mutationOptions({
+      ...changeOptions,
+      onError: (error) => {
+        toast.error(explainRefusal(error))
+      },
+    }),
+  )
+
+  /** Removes one skill without tasks; a refusal leaves its popover open.
+   * @example await handleRemove(3)
+   */
+  const handleRemove = async (nodeId: SkillNodeId): Promise<void> => {
+    // A second press would be told that the skill is gone.
+    if (removeMutation.isPending) return
+    const pressedButton = document.activeElement
+    try {
+      await removeMutation.mutateAsync({ nodeId })
+    } catch {
+      // The mutation has already shown its error toast.
+      return
+    }
+    setOpenNodeId((current) => (current === nodeId ? null : current))
+    // The skill's own circle is gone. Someone who went on meanwhile keeps their place.
+    if (
+      document.activeElement === pressedButton ||
+      document.activeElement === document.body
+    )
+      addButtonRef.current?.focus()
+  }
+
+  /** Saves the name typed in {@link SkillNameDialog}, for a new skill or the one being renamed.
+   * @example await saveSkillName('Cooking')
+   */
+  const saveSkillName = async (name: string): Promise<void> => {
+    if (namedSkill)
+      await renameMutation.mutateAsync({ nodeId: namedSkill.id, name })
+    else await addMutation.mutateAsync({ name })
   }
 
   /**
@@ -201,7 +283,8 @@ export const SkillTreeView = function SkillTreeView() {
     )
   }
 
-  if (!hasAnyCompletedTodos) {
+  // While a name is being typed the page stays, also when the last task leaves the lists.
+  if (!hasAnyCompletedTodos && namedSkill === undefined) {
     return (
       <SkillTreeMessage>
         <span className="block font-medium text-foreground">
@@ -228,21 +311,41 @@ export const SkillTreeView = function SkillTreeView() {
             inert={isMobile && isPanelOpen}
           >
             <div className="min-h-0 flex-1">
-              <ConstellationCanvas
-                nodes={canvasNodes}
-                edges={canvasEdges}
-                openNodeId={openNodeId}
-                onOpenNodeChange={setOpenNodeId}
-                openNodeTasks={
-                  openNode
-                    ? listAssignedTasks(openNode, optimisticState, todoTextById)
-                    : []
-                }
-                onUnassign={handleUnassign}
-              />
+              {canvasNodes.length > 0 ? (
+                <ConstellationCanvas
+                  nodes={canvasNodes}
+                  edges={canvasEdges}
+                  openNodeId={openNodeId}
+                  onOpenNodeChange={setOpenNodeId}
+                  openNodeTasks={
+                    openNode
+                      ? listAssignedTasks(
+                          openNode,
+                          optimisticState,
+                          todoTextById,
+                        )
+                      : []
+                  }
+                  onUnassign={handleUnassign}
+                  onRename={({ id, name }) => {
+                    setOpenNodeId(null)
+                    setNamedSkill({ id, name })
+                  }}
+                  onRemove={(nodeId) => void handleRemove(nodeId)}
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center p-8">
+                  <p className="max-w-sm text-center text-sm text-muted-foreground">
+                    <span className="block font-medium text-foreground">
+                      No skills yet.
+                    </span>
+                    Add one to gather your finished tasks.
+                  </p>
+                </div>
+              )}
             </div>
             {/* Stays at zero tasks too: closing the panel returns focus to it. */}
-            <div className="flex justify-center border-t p-2">
+            <div className="flex justify-center gap-2 border-t p-2">
               <Button
                 ref={panelButtonRef}
                 type="button"
@@ -253,6 +356,14 @@ export const SkillTreeView = function SkillTreeView() {
               >
                 {poolTodos.length} unassigned task
                 {poolTodos.length === 1 ? '' : 's'}
+              </Button>
+              <Button
+                ref={addButtonRef}
+                type="button"
+                variant="outline"
+                onClick={() => setNamedSkill(null)}
+              >
+                Add skill
               </Button>
             </div>
           </div>
@@ -268,6 +379,19 @@ export const SkillTreeView = function SkillTreeView() {
           ) : null}
         </div>
       </div>
+      {namedSkill === undefined ? null : (
+        <SkillNameDialog
+          currentName={namedSkill?.name ?? null}
+          onSave={saveSkillName}
+          onClose={() => setNamedSkill(undefined)}
+          onReturnFocus={() => {
+            const circle = document.querySelector<HTMLElement>(
+              `[data-node-id="${namedSkill?.id}"] button`,
+            )
+            ;(circle ?? addButtonRef.current)?.focus()
+          }}
+        />
+      )}
       <DragOverlay>
         {activeDragId !== null ? (
           <DragOverlayCard text={activeTodoText} />

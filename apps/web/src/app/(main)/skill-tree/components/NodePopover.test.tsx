@@ -16,6 +16,8 @@ test('only a saved task whose source still exists can be taken off its skill', (
         { id: 'assignment-2', removableTodoId: null, text: 'Write tests' },
       ]}
       onUnassign={onUnassign}
+      onRename={vi.fn()}
+      onRemove={vi.fn()}
     >
       <button>APIs</button>
     </NodePopover>,
@@ -45,6 +47,8 @@ test('sixty tasks with deleted sources are all listed and counted, without remov
         text: `Old task ${index}`,
       }))}
       onUnassign={vi.fn()}
+      onRename={vi.fn()}
+      onRemove={vi.fn()}
     >
       <button>Git</button>
     </NodePopover>,
@@ -54,7 +58,12 @@ test('sixty tasks with deleted sources are all listed and counted, without remov
   const dialog = screen.getByRole('dialog', { name: 'Git' })
   expect(within(dialog).getByText('60 tasks assigned')).toBeVisible()
   expect(within(dialog).getAllByRole('listitem')).toHaveLength(60)
-  expect(within(dialog).queryByRole('button')).toBeNull()
+  // No button per task, and a skill with tasks cannot be removed.
+  expect(
+    within(dialog)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Rename'])
 })
 
 test('a skill without tasks says so instead of showing an empty list', () => {
@@ -66,6 +75,8 @@ test('a skill without tasks says so instead of showing an empty list', () => {
       name="Rust"
       assignedTasks={[]}
       onUnassign={vi.fn()}
+      onRename={vi.fn()}
+      onRemove={vi.fn()}
     >
       <button>Rust</button>
     </NodePopover>,

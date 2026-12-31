@@ -293,7 +293,7 @@ export const coreLiveTools = {
     }),
   ),
   read_skill_tree: tool(
-    'Read the connected account’s skill tree, node assignments and edges. Creates and saves the default tree if the account has none.',
+    'Read the connected account’s skill tree, node assignments and edges. Creates and saves a tree from the account’s categories if it has none.',
     false,
     empty,
   ),

@@ -14,7 +14,6 @@ import {
   sql,
 } from 'drizzle-orm'
 
-import { BACKEND_DEVELOPER_CORE_TEMPLATE } from '@/app/(main)/skill-tree/lib/template'
 import { db } from '@/db'
 import { PG_FOREIGN_KEY_VIOLATION, PG_UNIQUE_VIOLATION } from '@/db/constants'
 import { isPgError } from '@/db/isPgError'
@@ -28,13 +27,22 @@ import {
 } from '@/db/schema'
 import { runTransaction } from '@/db/transaction'
 import { createModuleLogger } from '@/lib/logger'
-import { buildDefaultSkillEdges } from '@/server/buildDefaultSkillEdges'
-import { buildDefaultSkillNodes } from '@/server/buildDefaultSkillNodes'
+import { normalizeSkillName } from '@/server/normalizeSkillName'
+import { findFreePlace, SKILL_LIMIT } from '@/server/skillPlaces'
+import {
+  convertTemplateTree,
+  OLD_TEMPLATE_KEY,
+  SKILL_TREE_NAME,
+  startSkillNodes,
+} from '@/server/startSkillTree'
 
 import { authMiddleware } from '../middleware/auth'
 import {
+  AddSkillInputSchema,
   AssignTaskInputSchema,
   NodeAssignmentSchema,
+  RemoveSkillInputSchema,
+  RenameSkillInputSchema,
   SkillTreeSchema,
   UnassignedPoolPageInputSchema,
   UnassignedPoolPageSchema,
@@ -106,51 +114,37 @@ function findTreeWithRelations(
   })
 }
 
+/** Reads a tree that this transaction has just written.
+ * @param tx - The transaction that wrote it.
+ * @param treeId - The tree.
+ * @returns The tree in the form every procedure answers with.
+ * @throws when the tree is gone, which rolls the transaction back.
+ * @example return readWrittenTree(tx, tree.id)
+ */
+async function readWrittenTree(tx: RelationalQueryExecutor, treeId: number) {
+  const tree = await findTreeWithRelations(tx, eq(skillTreeTable.id, treeId))
+  if (!tree) throw new Error('skillTree re-fetch matched no row')
+  return tree
+}
+
 /**
- * Imports the default template as a new SkillTree for a user. Uses batched
- * multi-row inserts for nodes and edges, so a 28-node / 32-edge template takes one
- * statement per table plus the final re-fetch instead of ~54 single-row inserts,
- * keeping the transaction short.
+ * Creates a person's tree from their categories; see {@link startSkillNodes}.
  *
  * @param userId - The user's database ID (not Clerk ID).
  * @returns The newly created tree with nodes, edges, and empty assignment arrays.
+ * @example await createTree(context.user.id)
  */
-async function importDefaultTemplate(userId: number) {
+async function createTree(userId: number) {
   return runTransaction(async (tx) => {
     const tree = requireRow(
       await tx
         .insert(skillTreeTable)
-        .values({
-          userId,
-          name: BACKEND_DEVELOPER_CORE_TEMPLATE.name,
-          templateKey: BACKEND_DEVELOPER_CORE_TEMPLATE.key,
-        })
+        .values({ userId, name: SKILL_TREE_NAME, templateKey: null })
         .returning(),
       'skillTree.insert',
     )
-
-    // Batch insert all nodes in one round-trip. RETURNING hands back the new ids so the
-    // template edges, which reference nodes by name (unique within a template), resolve
-    // without a second read.
-    const createdNodes = await tx
-      .insert(skillNodeTable)
-      .values(buildDefaultSkillNodes(tree.id))
-      .returning({ id: skillNodeTable.id, name: skillNodeTable.name })
-    const edgeRows = buildDefaultSkillEdges(tree.id, createdNodes)
-    if (edgeRows.length > 0) {
-      await tx.insert(nodeEdgeTable).values(edgeRows)
-    }
-
-    // Re-fetch the full tree with relations for the response. Reuses the
-    // shared query with deterministic orderBy so the caller sees the same
-    // ordering it will see on subsequent reads. A missing row aborts the
-    // transaction, like the throw-on-missing read it replaces.
-    const fullTree = await findTreeWithRelations(
-      tx,
-      eq(skillTreeTable.id, tree.id),
-    )
-    if (!fullTree) throw new Error('skillTree re-fetch matched no row')
-    return fullTree
+    await startSkillNodes(tx, tree, [])
+    return readWrittenTree(tx, tree.id)
   })
 }
 
@@ -215,7 +209,8 @@ async function assertOwnership(
 }
 
 /**
- * Fetches the user's skill tree. On first visit, imports the default template.
+ * Fetches the user's skill tree. The first visit creates it from the user's categories, and a tree
+ * with the old fixed skills is turned into the user's own once.
  * If a concurrent request already created the tree (unique violation on
  * the `userId` unique index), re-query and return the winner.
  *
@@ -231,10 +226,10 @@ export const getMyTree = authMiddleware
       )
       if (!tree) {
         try {
-          tree = await importDefaultTemplate(context.user.id)
+          tree = await createTree(context.user.id)
         } catch (error) {
-          // Unique violation: a concurrent request already imported the
-          // template. Re-query for the winning tree and return
+          // Unique violation: a concurrent request already created the
+          // tree. Re-query for the winning tree and return
           // that — the user never sees the race.
           if (isPgError(error, PG_UNIQUE_VIOLATION)) {
             const winner = await findTreeWithRelations(
@@ -248,6 +243,10 @@ export const getMyTree = authMiddleware
           }
         }
       }
+      if (tree.templateKey === OLD_TEMPLATE_KEY)
+        return await runTransaction(async (tx) =>
+          readWrittenTree(tx, (await lockTree(tx, context.user.id)).id),
+        )
       return tree
     } catch (error) {
       if (error instanceof ORPCError) throw error
@@ -487,3 +486,206 @@ export const unassignTask = authMiddleware
       })
     }
   })
+
+/**
+ * Locks a person's tree until the transaction ends, and turns an old one into their own first.
+ *
+ * {@link getMyTree} calls it for a tree with the old fixed skills. {@link changeSkills} calls it
+ * always: a page can still show an old tree from its cache, and a skill added there would go with
+ * the untouched ones at the next read.
+ * @param tx - The transaction.
+ * @param userId - The person's database ID.
+ * @param changedSkillId - The skill to change, which an old tree then keeps.
+ * @returns The locked tree.
+ * @throws `NOT_FOUND` for an account without a tree.
+ * @example const tree = await lockTree(tx, context.user.id)
+ */
+async function lockTree(
+  tx: SkillTransaction,
+  userId: number,
+  changedSkillId?: number,
+) {
+  const [tree] = await tx
+    .select()
+    .from(skillTreeTable)
+    .where(eq(skillTreeTable.userId, userId))
+    .for('update')
+  if (!tree)
+    throw new ORPCError('NOT_FOUND', { message: 'Skill Tree not found' })
+  // Another tab can have done it while this one waited for the lock.
+  if (tree.templateKey === OLD_TEMPLATE_KEY)
+    await convertTemplateTree(tx, tree, changedSkillId)
+  return tree
+}
+
+/** The skills of a tree whose row is locked, so names and places cannot change meanwhile. */
+interface LockedTree {
+  id: number
+  skills: { id: number; name: string; x: number; y: number }[]
+}
+type SkillTransaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
+
+/**
+ * Changes the skills of the caller's tree in one transaction, one change per person at a time.
+ *
+ * {@link addSkill}, {@link renameSkill} and {@link removeSkill} differ only in what they do inside.
+ * @param action - What the log calls the change when it fails.
+ * @param userId - The caller's database ID.
+ * @param change - The change; a refusal it throws reaches the caller and nothing is saved.
+ * @param changedSkillId - The skill it is about, unless it is a new one.
+ * @returns The whole tree after the change.
+ * @throws `NOT_FOUND` for an account without a tree.
+ * @example return changeSkills('addSkill', context.user.id, async (tx, tree) => { ... })
+ */
+async function changeSkills(
+  action: string,
+  userId: number,
+  change: (tx: SkillTransaction, tree: LockedTree) => Promise<void>,
+  changedSkillId?: number,
+) {
+  try {
+    return await runTransaction(async (tx) => {
+      const tree = await lockTree(tx, userId, changedSkillId)
+      const skills = await tx
+        .select({
+          id: skillNodeTable.id,
+          name: skillNodeTable.name,
+          x: skillNodeTable.x,
+          y: skillNodeTable.y,
+        })
+        .from(skillNodeTable)
+        .where(eq(skillNodeTable.skillTreeId, tree.id))
+        .orderBy(asc(skillNodeTable.id))
+      await change(tx, { id: tree.id, skills })
+      return readWrittenTree(tx, tree.id)
+    })
+  } catch (error) {
+    if (error instanceof ORPCError) throw error
+    log.error({ error }, `Error in ${action}`)
+    throw new ORPCError('INTERNAL_SERVER_ERROR', {
+      message: 'Failed to change skills',
+      cause: error,
+    })
+  }
+}
+
+/** Refuses a name that another skill of the tree has, in whatever letters.
+ * @param tree - The locked tree.
+ * @param name - The wanted name.
+ * @param ownId - The skill that is being renamed; it may keep its name.
+ * @throws `CONFLICT` with the name as it is stored.
+ * @example refuseTakenName(tree, 'git')
+ */
+function refuseTakenName(tree: LockedTree, name: string, ownId?: number): void {
+  const taken = tree.skills.find(
+    (skill) =>
+      skill.id !== ownId &&
+      normalizeSkillName(skill.name) === normalizeSkillName(name),
+  )
+  if (taken)
+    throw new ORPCError('CONFLICT', {
+      message: `There's already a skill called "${taken.name}".`,
+    })
+}
+
+/** Refuses a skill that is not in the caller's tree.
+ * @throws `NOT_FOUND`, also for a skill of another account.
+ * @example refuseForeignSkill(tree, input.nodeId)
+ */
+function refuseForeignSkill(tree: LockedTree, nodeId: number): void {
+  if (!tree.skills.some(({ id }) => id === nodeId))
+    throw new ORPCError('NOT_FOUND', { message: 'Skill not found' })
+}
+
+/**
+ * Adds one skill in the first free place of the caller's tree.
+ * @param input.name - Its name, not used by another skill of the tree.
+ * @returns The whole tree.
+ */
+export const addSkill = authMiddleware
+  .input(AddSkillInputSchema)
+  .output(SkillTreeSchema)
+  .handler(async ({ input, context }) =>
+    changeSkills('addSkill', context.user.id, async (tx, tree) => {
+      refuseTakenName(tree, input.name)
+      const place = findFreePlace(tree.skills)
+      if (!place)
+        throw new ORPCError('CONFLICT', {
+          message: `There's room for ${SKILL_LIMIT} skills. Remove one to add another.`,
+        })
+      await tx
+        .insert(skillNodeTable)
+        .values({ skillTreeId: tree.id, name: input.name, ...place })
+    }),
+  )
+
+/**
+ * Renames one skill of the caller's tree; its tasks and its place stay.
+ * @param input.nodeId - The skill.
+ * @param input.name - Its new name.
+ * @returns The whole tree.
+ */
+export const renameSkill = authMiddleware
+  .input(RenameSkillInputSchema)
+  .output(SkillTreeSchema)
+  .handler(async ({ input, context }) =>
+    changeSkills(
+      'renameSkill',
+      context.user.id,
+      async (tx, tree) => {
+        refuseForeignSkill(tree, input.nodeId)
+        refuseTakenName(tree, input.name, input.nodeId)
+        await tx
+          .update(skillNodeTable)
+          .set({ name: input.name })
+          .where(eq(skillNodeTable.id, input.nodeId))
+      },
+      input.nodeId,
+    ),
+  )
+
+/**
+ * Removes one skill without tasks from the caller's tree. The others stay where they are.
+ * @param input.nodeId - The skill.
+ * @returns The whole tree.
+ */
+export const removeSkill = authMiddleware
+  .input(RemoveSkillInputSchema)
+  .output(SkillTreeSchema)
+  .handler(async ({ input, context }) =>
+    changeSkills(
+      'removeSkill',
+      context.user.id,
+      async (tx, tree) => {
+        refuseForeignSkill(tree, input.nodeId)
+        // Waits for a task that is being assigned here, and makes the next one fail instead of vanish.
+        await tx
+          .select({ id: skillNodeTable.id })
+          .from(skillNodeTable)
+          .where(eq(skillNodeTable.id, input.nodeId))
+          .for('update')
+        const [task] = await tx
+          .select({ id: nodeAssignmentTable.id })
+          .from(nodeAssignmentTable)
+          .where(eq(nodeAssignmentTable.nodeId, input.nodeId))
+          .limit(1)
+        if (task)
+          throw new ORPCError('CONFLICT', {
+            message: 'Move its tasks to another skill first.',
+          })
+        // Lines first: their foreign keys do not cascade.
+        await tx
+          .delete(nodeEdgeTable)
+          .where(
+            or(
+              eq(nodeEdgeTable.fromNodeId, input.nodeId),
+              eq(nodeEdgeTable.toNodeId, input.nodeId),
+            ),
+          )
+        await tx
+          .delete(skillNodeTable)
+          .where(eq(skillNodeTable.id, input.nodeId))
+      },
+      input.nodeId,
+    ),
+  )

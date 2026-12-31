@@ -9,6 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useIsMobile } from '@/hooks/use-mobile'
 
 import { describeAssignedCount } from '../lib/describeAssignedCount'
 import type { SkillNodeName, TodoId } from '../lib/domain-types'
@@ -22,17 +23,20 @@ interface NodePopoverProps {
   assignedTasks: AssignedTask[]
   /** Returns one task to the unassigned list. */
   onUnassign: (todoId: TodoId) => void
+  onRename: () => void
+  /** Removes the skill; offered only while it has no tasks. */
+  onRemove: () => void
   /** The skill's button; the list opens beside it and focus returns to it. */
   children: ReactNode
 }
 
 /**
- * Lists the tasks assigned to one skill beside its circle.
+ * Lists the tasks assigned to one skill beside its circle, and renames or removes the skill.
  *
  * {@link SkillNodeCircle} wraps its button with it. A task whose source was deleted has no remove
  * button: the server cannot put it back into the unassigned list.
  * @example
- * <NodePopover open={isOpen} onOpenChange={setOpen} name="Git" assignedTasks={tasks} onUnassign={unassign}>
+ * <NodePopover open={isOpen} onOpenChange={setOpen} name="Git" assignedTasks={tasks} onUnassign={unassign} onRename={rename} onRemove={remove}>
  *   <button>Git</button>
  * </NodePopover>
  */
@@ -42,20 +46,25 @@ export function NodePopover({
   name,
   assignedTasks,
   onUnassign,
+  onRename,
+  onRemove,
   children,
 }: NodePopoverProps) {
   const headingId = useId()
+  const isMobile = useIsMobile()
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
       <PopoverContent
         aria-labelledby={headingId}
-        side="right"
+        // A phone has no room beside the circle.
+        side={isMobile ? 'bottom' : 'right'}
         sideOffset={8}
         collisionPadding={16}
+        className="max-h-(--radix-popover-content-available-height) overflow-y-auto"
       >
-        <h2 id={headingId} className="text-sm font-medium">
+        <h2 id={headingId} className="wrap-anywhere text-sm font-medium">
           {name}
         </h2>
         <p className="type-small text-muted-foreground">
@@ -88,6 +97,21 @@ export function NodePopover({
             ))}
           </ul>
         ) : null}
+        <div className="mt-3 flex gap-2 border-t pt-3">
+          <Button type="button" variant="outline" size="sm" onClick={onRename}>
+            Rename
+          </Button>
+          {assignedTasks.length === 0 ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onRemove}
+            >
+              Remove
+            </Button>
+          ) : null}
+        </div>
       </PopoverContent>
     </Popover>
   )

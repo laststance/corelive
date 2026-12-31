@@ -14,6 +14,7 @@ import {
   userTable,
 } from '@/db/schema'
 
+import { createCategory } from './category'
 import { describeIfDb } from './describeIfDb'
 import {
   assignTask,
@@ -58,6 +59,12 @@ function authContext(clerkId: string) {
 async function arrangeAccount() {
   const clerkId = `test_tree_${randomUUID()}`
   createdClerkIds.add(clerkId)
+  // The tree starts with the categories, and these tests need two skills.
+  await call(
+    createCategory,
+    { name: 'Reading', color: 'blue' },
+    authContext(clerkId),
+  )
   const tree = await call(getMyTree, undefined, authContext(clerkId))
   const [user] = await db
     .select()

@@ -76,7 +76,10 @@ export function UnassignedTasksPanel({
   const sortedSkills = [...skills].sort((left, right) =>
     left.name.localeCompare(right.name),
   )
-  const canAssign = checkedTasks.length > 0 && skillId !== '' && !isAssigning
+  // The chosen skill can be removed while the panel is open.
+  const skill = skills.find(({ id }) => String(id) === skillId)
+  const canAssign =
+    checkedTasks.length > 0 && skill !== undefined && !isAssigning
 
   const handleCheckedChange = (todoId: TodoId, isChecked: boolean): void => {
     setCheckedIds((current) => {
@@ -88,11 +91,11 @@ export function UnassignedTasksPanel({
   }
 
   const handleAssign = async (): Promise<void> => {
-    if (!canAssign) return
+    if (!canAssign || !skill) return
     setIsAssigning(true)
     setNotice('')
     const assignedIds = await onAssign(
-      Number(skillId),
+      skill.id,
       checkedTasks.map((task) => task.id),
     )
     // Tasks that were not assigned stay checked for another try.
@@ -100,10 +103,9 @@ export function UnassignedTasksPanel({
       (current) =>
         new Set([...current].filter((todoId) => !assignedIds.includes(todoId))),
     )
-    const skillName = skills.find((skill) => String(skill.id) === skillId)?.name
     setNotice(
       assignedIds.length > 0
-        ? `${countTasks(assignedIds.length)} assigned to ${skillName}.`
+        ? `${countTasks(assignedIds.length)} assigned to ${skill.name}.`
         : '',
     )
     setIsAssigning(false)
@@ -149,14 +151,14 @@ export function UnassignedTasksPanel({
             onChange={(event) => setSearchText(event.target.value)}
           />
           <div className="flex gap-2">
-            <Select value={skillId} onValueChange={setSkillId}>
+            <Select value={skill ? skillId : ''} onValueChange={setSkillId}>
               <SelectTrigger aria-label="Assign to" className="min-w-0 flex-1">
                 <SelectValue placeholder="Assign to…" />
               </SelectTrigger>
               <SelectContent>
-                {sortedSkills.map((skill) => (
-                  <SelectItem key={skill.id} value={String(skill.id)}>
-                    {skill.name}
+                {sortedSkills.map(({ id, name }) => (
+                  <SelectItem key={id} value={String(id)}>
+                    {name}
                   </SelectItem>
                 ))}
               </SelectContent>

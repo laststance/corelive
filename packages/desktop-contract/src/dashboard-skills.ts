@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+/** The longest skill name; the form on the page uses it too. */
+export const SKILL_NAME_MAX_LENGTH = 30
+
 /**
  * Coerces a DB/JSON date value to a Date. oRPC wire format hands us strings
  * after JSON round-trip; the database layer hands us Dates directly. This accepts either.
@@ -98,6 +101,23 @@ export const UnassignedPoolPageSchema = z.strictObject({
 export const AssignTaskInputSchema = z.object({
   nodeId: z.number().int().positive(),
   todoId: z.number().int().positive(),
+})
+
+/** A skill's name, as long as a category's: a tree starts with the categories. */
+const SkillNameSchema = z.string().trim().min(1).max(SKILL_NAME_MAX_LENGTH)
+
+/** Input for adding a skill. */
+export const AddSkillInputSchema = z.object({ name: SkillNameSchema })
+
+/** Input for renaming a skill. */
+export const RenameSkillInputSchema = z.object({
+  nodeId: z.number().int().positive(),
+  name: SkillNameSchema,
+})
+
+/** Input for removing a skill without tasks. */
+export const RemoveSkillInputSchema = z.object({
+  nodeId: z.number().int().positive(),
 })
 
 /** A single NodeAssignment row, returned by assign/unassign. */

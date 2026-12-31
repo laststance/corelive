@@ -35,6 +35,8 @@ interface SkillNodeCircleProps {
   /** Tasks for the list; only the open skill needs them. */
   assignedTasks: AssignedTask[]
   onUnassign: (todoId: TodoId) => void
+  onRename: () => void
+  onRemove: () => void
 }
 
 /**
@@ -48,8 +50,10 @@ interface SkillNodeCircleProps {
  * @param onOpenChange - Opens or closes the task list.
  * @param assignedTasks - Tasks for the list.
  * @param onUnassign - Returns one task to the unassigned list.
+ * @param onRename - Asks for another name.
+ * @param onRemove - Removes the skill while it has no tasks.
  * @example
- * <SkillNodeCircle node={node} isOpen={false} onOpenChange={setOpen} assignedTasks={[]} onUnassign={unassign} />
+ * <SkillNodeCircle node={node} isOpen={false} onOpenChange={setOpen} assignedTasks={[]} onUnassign={unassign} onRename={rename} onRemove={remove} />
  */
 export function SkillNodeCircle({
   node,
@@ -57,6 +61,8 @@ export function SkillNodeCircle({
   onOpenChange,
   assignedTasks,
   onUnassign,
+  onRename,
+  onRemove,
 }: SkillNodeCircleProps) {
   // Todo ids share this registry, so both kinds carry a prefix.
   const { ref, isDropTarget } = useDroppable({ id: `node-${node.id}` })
@@ -74,6 +80,8 @@ export function SkillNodeCircle({
         name={node.name}
         assignedTasks={assignedTasks}
         onUnassign={onUnassign}
+        onRename={onRename}
+        onRemove={onRemove}
       >
         <button
           type="button"
@@ -88,7 +96,8 @@ export function SkillNodeCircle({
             )}
             style={{ backgroundColor: getSkillWarmthColor(node.taskCount) }}
           />
-          <span className="absolute left-1/2 top-9 w-max max-w-20 -translate-x-1/2 text-center text-xs leading-tight text-foreground">
+          {/* Five lines are the room above the next circle; the popover shows a longer name whole. */}
+          <span className="wrap-anywhere absolute left-1/2 top-9 line-clamp-5 w-max max-w-20 -translate-x-1/2 text-center text-xs leading-tight text-foreground">
             {/* The background hugs each line, so a long name never covers its neighbor. */}
             <span className="rounded-sm bg-background box-decoration-clone px-0.5">
               {node.name}

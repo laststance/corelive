@@ -126,6 +126,12 @@ afterEach(async () => {
  * const { nodeIds, todoId } = await arrangeAssignableTodo(clerkId)
  */
 async function arrangeAssignableTodo(clerkId: string) {
+  // The tree starts with the categories, and the callers need two skills.
+  await call(
+    createCategory,
+    { name: 'Reading', color: 'blue' },
+    authContext(clerkId),
+  )
   const tree = await call(getMyTree, undefined, authContext(clerkId))
   const user = await readUser(clerkId)
   const [category] = await db

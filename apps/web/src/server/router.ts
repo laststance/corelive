@@ -23,10 +23,13 @@ import {
 } from './procedures/dashboardAppearance'
 import { bootstrapHome } from './procedures/home'
 import {
+  addSkill,
   assignTask,
   getMyTree,
   getUnassignedPool,
   getUnassignedPoolPage,
+  removeSkill,
+  renameSkill,
   unassignTask,
 } from './procedures/skillTree'
 
@@ -65,6 +68,9 @@ export const router = {
     getUnassignedPoolPage,
     assignTask,
     unassignTask,
+    addSkill,
+    renameSkill,
+    removeSkill,
   },
 }
 
