@@ -255,6 +255,11 @@ function ArticleBody({
                 </li>
               ))}
             </ul>
+            {hasWayBack && !isAboutCases(article) && (
+              <div className="mt-3">
+                <WayBack />
+              </div>
+            )}
           </section>
         )}
       </div>
@@ -323,16 +328,21 @@ function Ways({
               <HelpPicture name={picture} />
             </div>
           )}
-          {hasWayBack && (
-            <p className="type-body xl:hidden">
-              <a href={`#${PART_LIST_ID}`} className={FURTHER_LINK_CLASS}>
-                Back to the list
-              </a>
-            </p>
-          )}
+          {hasWayBack && <WayBack />}
         </section>
       ))}
     </div>
+  )
+}
+
+/** Leads from the end of a part to the list of all parts, on a screen where the list scrolls away. */
+function WayBack() {
+  return (
+    <p className="type-body xl:hidden">
+      <a href={`#${PART_LIST_ID}`} className={FURTHER_LINK_CLASS}>
+        Back to the list
+      </a>
+    </p>
   )
 }
 

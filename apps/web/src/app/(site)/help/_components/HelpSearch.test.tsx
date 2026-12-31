@@ -145,7 +145,7 @@ test('an open search offers the pages that a person read before this one', async
     '/help/undo',
     '/help/nothing',
     '/help',
-    '/help/updates',
+    '/help/where-is-my-writing',
   ]) {
     vi.mocked(usePathname).mockReturnValue(address)
     rerender(<HelpSearch />)
@@ -168,7 +168,7 @@ test('an open search offers the pages that a person read before this one', async
   expect(
     within(screen.getByRole('group', { name: 'Try one of these' })).queryByRole(
       'option',
-      { name: /^How do I bring a finished line back/ },
+      { name: /^(How do I bring a finished line back|Where is my writing)/ },
     ),
   ).toBeNull()
 })

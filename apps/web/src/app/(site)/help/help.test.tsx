@@ -432,6 +432,15 @@ test('each part of an article with many cases leads back to the list', async () 
   expect(
     document.querySelector(back[0]!.getAttribute('href')!),
   ).toHaveAccessibleName('What fits')
+  cleanup()
+
+  // Act: this one has steps first, and "Good to know" is a part of it
+  show('/help/ai-agents', await visitArticle('ai-agents'))
+
+  // Assert
+  expect(
+    screen.getAllByRole('link', { name: 'Back to the list' }),
+  ).toHaveLength(4)
 })
 
 // Value: protects=a person without a GitHub account; fails_when=the article sends them only to a page where they
@@ -488,7 +497,7 @@ test('bringing writing back keeps the newest notes and ends with them', async ()
       name: 'CoreLive says “Your writing needs recovery”',
     }),
   ).toHaveTextContent(
-    /stay with the older notes.*rename offline-newest to offline-damaged, and keep it/,
+    /stay with the older notes.*Rename offline-newest to offline-damaged, and keep it/,
   )
 })
 
