@@ -46,6 +46,7 @@ function openField(
       onKeep: keep,
       isNotesOnly,
       isAfterFinish: () => isAfterFinish,
+      isCorrecting: () => !isAfterFinish,
       hasCheckMarks: !isNotesOnly,
     })
     return <textarea aria-label="Note" {...textareaProps} />

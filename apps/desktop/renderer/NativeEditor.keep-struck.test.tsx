@@ -144,6 +144,7 @@ function mountEditor(
     onFileOpened: () => () => undefined,
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
+    onOpenDetails: () => () => undefined,
     onShown: (listener) => {
       shown.add(listener)
       return () => shown.delete(listener)

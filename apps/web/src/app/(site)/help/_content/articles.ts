@@ -117,7 +117,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'undo',
         question: 'How do I bring a finished line back?',
         answer:
-          'Press [[⌘Z]] right after you finish it, or **Undo** below the note. Later, **Undo** is beside the line in **Details**. There is no time limit.',
+          'Press the check mark beside the line. Right after you finish it, [[⌘Z]] does the same. **Details** has **Undo** beside each finished line, without a time limit.',
         steps: [
           'Press **Details** at the top of the window.',
           'Find the line under “Finished lines”. The newest one is at the top. When there are more than 20, you can type a word into **Search finished lines**.',
@@ -151,7 +151,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'change-a-finished-line',
         question: 'Can I change a finished line or its time?',
         answer:
-          'You can change its category at any time. To change its words, you finish it again, and it gets a new time. For its time, CoreLive has no button.',
+          'You can change its words in the note, and its category in **Details**. Its time stays. For its time, CoreLive has no button.',
         ways: [
           {
             title: 'Change its category',
@@ -159,13 +159,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Change its words',
-            text: 'When you only change the words in the note, **Details** and **Your year** keep the old ones. So bring the line back first.',
-            steps: [
-              'Press **Details**, and **Undo** beside the line. The line is open again in its note.',
-              'Press **Back to note**. When the line went back into another note, press **View** instead.',
-              'Change the words.',
-              'Press [[⌘ Enter]]. The line now has the time of this moment.',
-            ],
+            text: 'Click in the line, and correct it like any text. When you leave the line, **Details** and **Your year** have the new words too. When the line is not in a note any more, press **Undo** beside it in **Details**, change it, and finish it again.',
           },
           {
             title: 'Change its time, or add a line for yesterday',
@@ -173,7 +167,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         stuck:
-          'When the line is not on the first page of **Details**, press **Next** below the list, or [find it another way](/help/find-a-line).',
+          'When you do not see the line in **Details**, [find it another way](/help/find-a-line).',
         picture: 'two-finished-lines',
         explains: ['live-editor#details-change-category'],
         related: [
@@ -392,7 +386,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               'You opened a file again, and its text took the place of yours',
-            text: 'Press **Details**, and look under “Recovery copies”. CoreLive keeps your text there. Press **Restore writing**, and then **Confirm**. Your text is then at the end of the note, below the text of the file.',
+            text: 'Press **Details**, and look under “Recovery copies”. CoreLive keeps your text there. Press **Restore writing**, and once more in the window that opens. Your text is then at the end of the note, below the text of the file.',
           },
         ],
         worked:

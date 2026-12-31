@@ -9,6 +9,7 @@ import type {
   OfflineCompletion,
   OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { cn } from '@corelive/live-editor/cn'
 import { toLocalDayKey } from '@corelive/live-editor/day'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { shiftIsoDate } from '@corelive/live-editor/shiftIsoDate'
@@ -419,6 +420,7 @@ export function NativeDetails({
             isSearching={search !== '' || data.search !== ''}
             onSearch={searchLines}
             hasAccount={hasAccount}
+            isAlone={blockedCount === 0 && data.pages.recovery.total === 0}
             more={moreOf('undo', MOST_LINES)}
           />
         )}
@@ -470,7 +472,7 @@ type More = { more: ReactNode }
  *
  * {@link NativeDetails} shows it in every state. The heading of a day stays in sight while its lines go by.
  * @param hasAccount - Rows say when CoreLive Dashboard does not have their line yet. Opened lines have no row here.
- * @example <FinishedLines page={page} categories={categories} busy={false} onUndo={undo} onMove={move} hasAccount={false} more={null} />
+ * @example <FinishedLines page={page} categories={categories} busy={false} onUndo={undo} onMove={move} hasAccount={false} isAlone more={null} />
  */
 function FinishedLines({
   page,
@@ -482,6 +484,7 @@ function FinishedLines({
   isSearching,
   onSearch,
   hasAccount,
+  isAlone,
   more,
 }: {
   page: OfflineUndoPage
@@ -495,6 +498,8 @@ function FinishedLines({
   isSearching: boolean
   onSearch: (text: string) => void
   hasAccount: boolean
+  /** No other list stands above this one. */
+  isAlone: boolean
 } & More) {
   const { today, timezone } = useLocalDay()
   const clock = lineClock(timezone)
@@ -510,7 +515,8 @@ function FinishedLines({
       <h3
         id="finished-lines-title"
         tabIndex={-1}
-        className={LIST_HEADING_CLASS}
+        // Alone under "Details", the days say enough, and the first line stands higher.
+        className={cn(LIST_HEADING_CLASS, isAlone && 'sr-only')}
       >
         Finished lines
       </h3>
@@ -529,11 +535,7 @@ function FinishedLines({
         <p className="text-muted-foreground">
           Lines you finish show up here. Write a line and press {finishKeys()}.
         </p>
-      ) : (
-        <p className="type-small text-muted-foreground">
-          Undo puts a line back in your note. There is no time limit.
-        </p>
-      )}
+      ) : null}
       {openedCount > 0 && (
         <p className="type-small text-muted-foreground">
           {openedCount === 1
@@ -543,7 +545,10 @@ function FinishedLines({
       )}
       {[...days].map(([day, completions]) => (
         <div key={day}>
-          <h4 className="type-small sticky top-0 z-10 -mx-6 bg-background px-6 py-1 font-medium text-muted-foreground">
+          <h4
+            // The list has 16px above it, and the browser would stop this below them.
+            className="type-small sticky -top-4 z-10 -mx-6 bg-background px-6 py-1 font-medium text-muted-foreground"
+          >
             {day === today
               ? 'Today'
               : day === shiftIsoDate(today, -1)

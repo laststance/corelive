@@ -57,6 +57,7 @@ export class MenuManager {
     private readonly openYear: () => void = () => undefined,
     /** Asks for the move to the Applications folder; false when CoreLive is there already. */
     private readonly offerMove: () => boolean = () => false,
+    private readonly openDetails: () => void = () => undefined,
   ) {
     this.windowManager = null
     this._configManager = null
@@ -242,6 +243,11 @@ export class MenuManager {
         label: 'Your Year',
         accelerator: 'CmdOrCtrl+Y',
         click: (): void => this.openYear(),
+      },
+      {
+        label: 'Details',
+        accelerator: 'CmdOrCtrl+D',
+        click: (): void => this.openDetails(),
       },
       { type: 'separator' },
       { label: 'Reload', accelerator: 'CmdOrCtrl+R', role: 'reload' },

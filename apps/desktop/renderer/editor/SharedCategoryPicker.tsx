@@ -363,6 +363,12 @@ export function SharedCategoryPicker({
                     </CommandItem>
                   ))}
                 </div>
+                {hierarchy.ordered.length === 1 && (
+                  <p className="type-small px-3 pb-2.5 text-muted-foreground">
+                    Each category has a note of its own, such as one for work
+                    and one for home.
+                  </p>
+                )}
                 <div className="shrink-0 border-t p-1">
                   {onCategoryCommand && (
                     <CommandItem

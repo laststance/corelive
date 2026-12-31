@@ -354,6 +354,7 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
     'Command + S: Save to File',
     'Shift + Command + S: Save to File As…',
     'Command + Y: Your Year',
+    'Command + D: Details',
     'Command + R: Reload',
     'Command + Shift + R: Force Reload',
     'Option + Command + I: Toggle Developer Tools',

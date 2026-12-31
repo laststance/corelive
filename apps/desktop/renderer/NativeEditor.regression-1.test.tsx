@@ -202,6 +202,7 @@ function mountEditor(
     },
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
+    onOpenDetails: () => () => undefined,
   }
   const api: LiveEditorAPI = {
     workspace: host,
@@ -424,7 +425,9 @@ test('Undo in Details names the note that received the text', async () => {
   await user.click(await screen.findByRole('button', { name: /^Undo/ }))
 
   // Assert
-  expect(await screen.findByText('Restored to General.')).toBeVisible()
+  expect(
+    await screen.findByText('“Send the invoice” is open again in General.'),
+  ).toBeVisible()
 })
 
 /** Gives the editor "Reading" and "Work", each with a "Books", and one finished task in Reading's.
@@ -514,7 +517,11 @@ test('two categories with the same name are told apart in Details, in its list a
   expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await user.click(screen.getByRole('button', { name: 'Undo' }))
-  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeVisible()
 })
 
 // Value: protects=the keyboard after Undo, whose row goes away; fails_when=the focus falls on the page or on the next row's Undo, or the message stands inside a part that scrolls away; no_claim=what is visible, which was measured in a browser because happy-dom has no layout.
@@ -529,7 +536,9 @@ test('after Undo in Details the focus is on the message', async () => {
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   // Assert
-  const message = await screen.findByText('Restored to Reading / Books.')
+  const message = await screen.findByText(
+    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  )
   await waitFor(() => expect(document.activeElement).toContainElement(message))
   await user.tab()
   expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
@@ -550,7 +559,11 @@ test('after a message in Details is dismissed, Escape still closes Details', asy
   )
 
   // Assert
-  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+  expect(
+    screen.queryByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeNull()
   await user.keyboard('{Escape}')
   expect(
     await screen.findByRole('textbox', { name: 'Write one thing' }),
@@ -565,14 +578,20 @@ test('opening Details again starts at its title, also with an earlier result bel
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText('Restored to Reading / Books.')
+  await screen.findByText(
+    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  )
   await user.keyboard('{Escape}')
 
   // Act
   await user.click(await screen.findByRole('button', { name: 'Details' }))
 
   // Assert
-  expect(screen.getByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    screen.getByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeVisible()
   expect(screen.getByRole('heading', { name: 'Details' })).toHaveFocus()
 })
 
@@ -650,7 +669,9 @@ test('a failed Undo puts away the result of the Undo before', async () => {
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText('Restored to Reading / Books.')
+  await screen.findByText(
+    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  )
   fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
 
   // Act
@@ -660,7 +681,11 @@ test('a failed Undo puts away the result of the Undo before', async () => {
   expect(
     await screen.findByTitle(/^That change could not be applied/),
   ).toBeVisible()
-  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+  expect(
+    screen.queryByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeNull()
 })
 
 // Value: protects=someone who works on while an Undo takes long; fails_when=its late result takes the focus in Details that was opened again; no_claim=none beyond protects.
@@ -689,7 +714,11 @@ test('a slow Undo leaves the focus alone in Details that was opened again', asyn
   answer()
 
   // Assert
-  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeVisible()
   expect(close).toHaveFocus()
 })
 
@@ -733,7 +762,11 @@ test('a slow Undo leaves the focus on a button that was pressed after it', async
   answer()
 
   // Assert
-  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeVisible()
   expect(copy).toHaveFocus()
 })
 
@@ -745,14 +778,20 @@ test('beginning another action puts away the result of the last one', async () =
   await showTwoBooks(fixture)
   await user.click(await screen.findByRole('button', { name: 'Details' }))
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
-  await screen.findByText('Restored to Reading / Books.')
+  await screen.findByText(
+    '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+  )
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Change category' }))
   await user.click(await screen.findByRole('button', { name: 'Cancel' }))
 
   // Assert
-  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+  expect(
+    screen.queryByText(
+      '“How trees grow https://example.com/trees” is open again in Reading / Books.',
+    ),
+  ).toBeNull()
 })
 
 // Value: protects=knowing that the writing was copied, also when saving fails again meanwhile; fails_when=the failed save puts away "Copied"; no_claim=that both texts fit above the footer, which was measured in the built app because happy-dom has no layout.
@@ -875,7 +914,7 @@ test('"Choose category" for a task in a category that is still in use moves only
     await screen.findByRole('button', { name: 'Choose category' }),
   )
   expect(screen.getByRole('dialog', { name: 'Choose category' })).toBeVisible()
-  await user.click(await screen.findByRole('button', { name: 'Confirm' }))
+  await user.click(await screen.findByRole('button', { name: 'Move' }))
 
   // Assert — the category that took over is offered first, and it alone goes with the task.
   await waitFor(() =>
@@ -1053,7 +1092,11 @@ test('the result of an Undo has the name that the category has by then', async (
   await user.click(await screen.findByRole('button', { name: 'Undo' }))
 
   // Assert
-  expect(await screen.findByText('Restored to Library / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(
+      '“How trees grow https://example.com/trees” is open again in Library / Books.',
+    ),
+  ).toBeVisible()
 })
 
 // Value: protects=moving the writing of the right one of two deleted categories; fails_when=its name stands without its parent; no_claim=none beyond protects.
@@ -1072,7 +1115,9 @@ test('a removed category is named with its parent, in the list and in its dialog
 
   // Assert
   expect(screen.getByText('Work / Books')).toBeInTheDocument()
-  expect(screen.getByText(/^Move writing from Work \/ Books\./)).toBeVisible()
+  expect(
+    screen.getByText(/^This moves the writing of Work \/ Books to the end/),
+  ).toBeVisible()
 })
 
 // Value: protects=telling two long file names apart; fails_when=the cut line has no tooltip with the whole name; no_claim=how a browser shows it.

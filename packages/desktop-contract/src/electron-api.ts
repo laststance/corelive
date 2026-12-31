@@ -282,6 +282,8 @@ export interface ElectronEnv {
 export interface LiveEditorAPI {
   workspace?: OfflineEditorAPI
   place: AppPlaceAPI
+  /** How the Mac writes hours: with AM and PM, or from 0 to 23. */
+  hourCycle?: 'h12' | 'h23'
   window: {
     /** Hide the LiveEditor window (kept in memory for fast re-show). */
     close: () => Promise<void>

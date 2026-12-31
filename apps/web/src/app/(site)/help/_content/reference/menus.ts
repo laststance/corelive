@@ -85,6 +85,11 @@ export const MENUS: ReferencePage = {
           keys: '⌘Y',
           text: 'Shows the last 365 days with the lines you finished on this Mac, or goes back to the note.',
         },
+        {
+          name: 'Details',
+          keys: '⌘D',
+          text: 'Shows the list of your finished lines, or goes back to the note.',
+        },
         { name: 'Reload', keys: '⌘R', text: 'Loads the window again.' },
         {
           name: 'Force Reload',

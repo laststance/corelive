@@ -179,6 +179,8 @@ export interface OfflineEditorAPI {
   onRevealed: (listener: () => void) => () => void
   /** The writer chose View ▸ Your Year. `canClose` is true when LiveEditor is in front, so the key also closes the year. */
   onOpenYear: (listener: (canClose: boolean) => void) => () => void
+  /** The writer chose View ▸ Details; see {@link onOpenYear}. */
+  onOpenDetails: (listener: (canClose: boolean) => void) => () => void
   replyFlush: (request: OfflineFlushRequest, saved: boolean) => Promise<boolean>
 }
 

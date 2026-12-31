@@ -434,6 +434,28 @@ export function isAtFinishedEnd(text: string, caret: number): boolean {
   return caret === start + row.length && splitFinishedLine(row) !== null
 }
 
+/**
+ * Tells whether a letter behind the words of a finished line begins the next line, instead of correcting that one.
+ *
+ * It does where the caret stands since the finish, Undo, Redo or the opening of the note, and behind the last
+ * line of the note, because whoever clicks there wants to go on. LiveEditor and the note on the start page of
+ * the website ask before each letter. They leave it out while somebody corrects that line, or a word that is
+ * typed again would be torn apart.
+ * @param knownCaret - Where the caret stands since then, or null after any other change or click.
+ * @example startsNextLine('- [x] One\n- [x] Two', 9, null) // => false, "One" gets the letter
+ * @example startsNextLine('- [x] One\n- [x] Two', 19, null) // => true
+ */
+export function startsNextLine(
+  text: string,
+  caret: number,
+  knownCaret: number | null,
+): boolean {
+  return (
+    isAtFinishedEnd(text, caret) &&
+    (caret === knownCaret || caret === text.length)
+  )
+}
+
 /** Finds where the words of a finished line start when the caret is inside its `- [x] `.
  * @returns The place, or null for every other caret.
  * @example titleStartAt('- [x] Ship it', 3) // => 6

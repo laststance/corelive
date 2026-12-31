@@ -875,6 +875,20 @@ test('View ▸ Your Year may close the year in front, and opens it in a window t
   ])
 })
 
+// Value: protects=View ▸ Details from the keyboard; fails_when=it opens another view, or its key cannot go back to the note; no_claim=the menu item, see MenuManager.no-main.test.ts.
+test('View ▸ Details follows the same rule as the year', () => {
+  // Arrange
+  const { ipc, editor } = createFixture()
+
+  // Act
+  ipc.openDetails()
+
+  // Assert
+  expect(editor.webContents.send.mock.calls).toEqual([
+    ['offline-editor-open-details', true],
+  ])
+})
+
 test('a start of LiveEditor that was called off does not open the year at the next one', () => {
   // Arrange
   const { ipc, editor, windows } = createFixture()

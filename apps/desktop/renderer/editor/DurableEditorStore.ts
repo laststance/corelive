@@ -42,6 +42,8 @@ type Buffer = {
   finishedVersion: number
   /** The row where the caret stood after that finish, or when the note opened. */
   restingRowId: string | null
+  /** The row that the last edit changed, until the caret leaves it. */
+  editedRowId: string | null
   /** The completions of finished lines whose words were corrected and whose records have the old words. */
   corrected: Set<string>
   /** The text of finished lines that went away from the note, by their completion; see {@link editDraftRows}. */
@@ -362,6 +364,7 @@ export class DurableEditorStore {
     )
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
+    buffer.editedRowId = change.edit.inserted.at(-1)?.id ?? null
     for (const { completionId } of change.edit.inserted)
       if (completionId) buffer.corrected.add(completionId)
     this.coalesce(buffer)
@@ -377,6 +380,8 @@ export class DurableEditorStore {
     if (!this.sameSelection(this.current.selection, selection))
       this.current.selectionInputVersion++
     this.current.selection = { ...selection }
+    if (this.caretRowId(this.current) !== this.current.editedRowId)
+      this.current.editedRowId = null
     if (this.current.corrected.size > 0)
       void this.settleCorrections(this.caretRowId(this.current))
   }
@@ -732,6 +737,14 @@ export class DurableEditorStore {
     const next = rowsText(this.current?.rows ?? [])[caret]
     const isRowEnd = next === undefined || next === '\n'
     return isRowEnd && this.completing.has(this.rowAt(caret)?.id ?? '')
+  }
+
+  /** Whether somebody is changing the words of the line at the caret, so that the next letter belongs to them.
+   * @example if (!store.isCorrecting(field.selectionStart)) startNewLine()
+   */
+  isCorrecting(caret: number): boolean {
+    const editedRowId = this.current?.editedRowId ?? null
+    return editedRowId !== null && this.rowAt(caret)?.id === editedRowId
   }
 
   /** Whether the caret still stands where it was after the last finish, or when the note opened, and nothing was typed since.
@@ -1512,6 +1525,7 @@ export class DurableEditorStore {
         version: 0,
         finishedVersion: 0,
         restingRowId: null,
+        editedRowId: null,
         corrected: new Set(),
         gone: new Map(),
         acknowledged: 0,

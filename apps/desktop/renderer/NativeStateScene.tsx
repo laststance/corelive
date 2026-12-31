@@ -178,7 +178,15 @@ export function NativeStateScene({
           onCancel={() => setPreview(null)}
         />
       )}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        // A low window ends above the end of the page, so the result stays at its edge.
+        <p
+          role="status"
+          className="sticky -bottom-1.5 -mx-6 border-t border-border bg-background px-6 py-2.5"
+        >
+          {message}
+        </p>
+      )}
     </main>
   )
 }

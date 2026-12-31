@@ -1,8 +1,8 @@
 import {
-  isAtFinishedEnd,
   isOpenLine,
   lineAtCaret,
   rowAt,
+  startsNextLine,
 } from '@corelive/live-editor/checkbox-lines'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
 import {
@@ -66,6 +66,8 @@ export function useEditorInput(options: {
   isNotesOnly?: boolean
   /** Whether nothing was typed since the last finish or since the note opened. */
   isAfterFinish?: () => boolean
+  /** Whether the line at this caret is the last thing that changed, and the caret has not left it since. */
+  isCorrecting?: (caret: number) => boolean
   /** Whether the caret stands behind a line whose finish is still being saved. */
   isFinishing?: (caret: number) => boolean
   /** The note hides `- [x] ` and `- [ ] ` and shows signs beside the words, so nobody can mean a place inside them. */
@@ -105,9 +107,11 @@ export function useEditorInput(options: {
   ): boolean => {
     const { value, selectionStart: caret, selectionEnd } = field
     if (options.isNotesOnly || caret !== selectionEnd) return false
-    const isLineDone =
-      options.isAfterFinish?.() && isAtFinishedEnd(value, caret)
-    if (!isLineDone && !options.isFinishing?.(caret)) return false
+    const isAfterFinish = options.isAfterFinish?.() === true
+    const isNextLine =
+      startsNextLine(value, caret, isAfterFinish ? caret : null) &&
+      (isAfterFinish || !options.isCorrecting?.(caret))
+    if (!isNextLine && !options.isFinishing?.(caret)) return false
     // Without the place of the edit, rows with the same text would lose their finished mark.
     pendingEdit.current = { start: caret, end: caret }
     document.execCommand('insertText', false, `\n${next}`)

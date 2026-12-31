@@ -49,6 +49,7 @@ import { createChromeExtension } from './chromeExtension'
 import { ConfigManager } from './ConfigManager'
 import type { DeepLinkManager as DeepLinkManagerType } from './DeepLinkManager'
 import { applyDevUserData } from './devUserData'
+import { readHourCycle } from './hourCycle'
 import { isRendererReadableConfigPath } from './ipc/ipc-schemas'
 import { registerAuthHandlers } from './ipc/registerAuthHandlers'
 import { typedHandle } from './ipc/typedHandle'
@@ -775,6 +776,7 @@ async function createWindow(background = false): Promise<void> {
       configManager,
       windowStateManager,
     )
+    windowManager.hourCycle = readHourCycle()
     windowManager.followAppSwitches(app)
 
     offlineEditor = createOfflineEditor(
@@ -824,6 +826,7 @@ async function createWindow(background = false): Promise<void> {
         () => offlineEditor?.noteFiles ?? null,
         () => offlineEditor?.ipc.openYear(),
         () => applicationsFolder?.offerMove() ?? false,
+        () => offlineEditor?.ipc.openDetails(),
       )
 
       // The menu bar is companion chrome after main-window retirement (T18):

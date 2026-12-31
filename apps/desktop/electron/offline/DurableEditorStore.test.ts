@@ -158,6 +158,7 @@ async function createFixture(
     onFileOpened: () => () => undefined,
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
+    onOpenDetails: () => () => undefined,
     onShown: (listener) => {
       shownListeners.add(listener)
       return () => shownListeners.delete(listener)
@@ -1469,4 +1470,26 @@ test('the history names every line that waits, and an opened line that was never
   // Assert
   expect(new Set(page.waitingIds)).toEqual(new Set(ids))
   expect(after).toMatchObject({ waitingIds: [ids[0]], openedCount: 0 })
+})
+
+// Value: protects=correcting the last word of the last finished line; fails_when=a letter after Backspace tears it apart, or a later click behind it cannot go on; no_claim=the letter itself, see editorInput.test.tsx.
+test('a finished line is being corrected until the caret leaves it', async () => {
+  // Arrange
+  const { store } = await createFixture('Later\nTea')
+  await store.completeAt(6)
+  expect(store.isCorrecting(15)).toBe(false)
+
+  // Act
+  store.edit('Later\n- [x] Te', { start: 14, end: 15 })
+  store.setSelection({ start: 14, end: 14, direction: 'none' })
+
+  // Assert
+  expect(store.isCorrecting(14)).toBe(true)
+
+  // Act
+  store.setSelection({ start: 0, end: 0, direction: 'none' })
+  store.setSelection({ start: 14, end: 14, direction: 'none' })
+
+  // Assert
+  expect(store.isCorrecting(14)).toBe(false)
 })
