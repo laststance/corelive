@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 
-import { KEYBINDING_CONFLICT_MESSAGE } from '../lib/keybinding'
+import { KEYBINDING_CONFLICT_MESSAGE } from '../../keybinding'
 
 import { useShortcutCapture } from './useShortcutCapture'
 
@@ -88,6 +88,8 @@ describe('useShortcutCapture', () => {
 
     // Assert — reverted to the last good value, with the failure (not conflict) copy.
     expect(result.current.shortcut).toBe('Alt+Space')
-    expect(onError).toHaveBeenLastCalledWith('Failed to update shortcut')
+    expect(onError).toHaveBeenLastCalledWith(
+      'Could not change the shortcut. Please try again.',
+    )
   })
 })

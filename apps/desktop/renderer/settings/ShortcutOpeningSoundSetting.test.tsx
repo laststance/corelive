@@ -72,10 +72,10 @@ describe('ShortcutOpeningSoundSetting', () => {
     })
     renderShortcutOpeningSoundSetting()
     const openingSoundSwitch = await screen.findByRole('switch', {
-      name: 'Shortcut opening sound',
+      name: 'Sound when LiveEditor opens',
     })
     const openingSoundSelect = await screen.findByRole('combobox', {
-      name: 'Opening sound',
+      name: 'Which sound',
     })
     const previewButton = screen.getByRole('button', { name: 'Preview sound' })
 
@@ -112,7 +112,7 @@ describe('ShortcutOpeningSoundSetting', () => {
     })
     const { user } = renderShortcutOpeningSoundSetting()
     const openingSoundSelect = await screen.findByRole('combobox', {
-      name: 'Opening sound',
+      name: 'Which sound',
     })
 
     // Act
@@ -164,7 +164,7 @@ describe('ShortcutOpeningSoundSetting', () => {
     expect(previewAudioInstances[0]?.volume).toBe(0.55)
     expect(previewAudioInstances[0]?.play).toHaveBeenCalledTimes(1)
     expect(
-      screen.getByRole('switch', { name: 'Shortcut opening sound' }),
+      screen.getByRole('switch', { name: 'Sound when LiveEditor opens' }),
     ).toBeChecked()
   })
 
@@ -194,7 +194,7 @@ describe('ShortcutOpeningSoundSetting', () => {
 
     // Assert
     expect(
-      await screen.findByRole('combobox', { name: 'Opening sound' }),
+      await screen.findByRole('combobox', { name: 'Which sound' }),
     ).toHaveTextContent('Shuffle all')
   })
 })

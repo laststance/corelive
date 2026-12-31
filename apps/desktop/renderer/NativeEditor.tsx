@@ -28,6 +28,7 @@ import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
 import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
+import { WindowOptions } from './editor/WindowOptions'
 import { NativeDetails } from './NativeDetails'
 import {
   NativeFooter,
@@ -226,7 +227,16 @@ function PreparedEditor({
     isNotesOnly,
     onChange: (text, range) => store.edit(text, range),
     onKeep: (field) => {
-      if (!state.exitPending) void store.completeAt(field.selectionStart)
+      if (state.exitPending) return
+      // The result of an earlier Undo beside the new line would read as one result.
+      setFeedback(null)
+      void store.completeAt(field.selectionStart)
+    },
+    onUndoFinish: () => {
+      const completion = store.lastFinishedLine()
+      if (!completion) return false
+      void undo(completion)
+      return true
     },
     onSelection: (selection) => store.setSelection(selection),
     onComposition: (composing) => store.setComposing(composing),
@@ -276,11 +286,18 @@ function PreparedEditor({
     const { categories, selectedCategoryId } =
       answered.phase === 'ready' ? answered.workspace : workspace
     const note = categories.find((entry) => entry.id === noteId)
+    const isInNote = view === 'note'
     setFeedback({
       text: `Restored to ${note ? getCategoryPath(note, categories) : 'its category'}.`,
       ...(noteId !== selectedCategoryId ? { categoryId: noteId } : {}),
+      // The note shows the line again by itself, so its message only stays for a moment.
+      ...(isInNote && noteId === selectedCategoryId
+        ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
+        : {}),
       undoneBy: pressedButton,
     })
+    // The pressed button goes away with its message, and the writer goes on in the note.
+    if (isInNote) textarea.current?.focus()
   }
   const closeDetails = (): void => {
     onView('note')
@@ -297,9 +314,10 @@ function PreparedEditor({
       outcome?.failure ?? 'Could not complete that action. Please try again.'
     try {
       const result = await operation()
-      if (outcome)
+      const text = result === false ? failure : outcome?.success
+      if (outcome && text !== undefined)
         setFeedback({
-          text: result === false ? failure : outcome.success,
+          text,
           ...(result !== false && outcome.durationMs !== undefined
             ? { expiresAt: Date.now() + outcome.durationMs }
             : {}),
@@ -324,6 +342,9 @@ function PreparedEditor({
     main,
     store,
     view,
+    hasStatusLine: settings.liveEditorShowStatusBar,
+    isNotesOnly,
+    shortcut: windowSettings.shortcut,
     detailsButton,
     onDetails: (): void =>
       view === 'details' ? closeDetails() : onView('details'),
@@ -368,7 +389,17 @@ function PreparedEditor({
   return (
     <SharedEditorSurface
       noteMaxLength={getDraftInputLimit(workspace.draft)}
-      windowSettings={windowSettings}
+      windowOptions={
+        <WindowOptions
+          windowSettings={windowSettings}
+          error={feedback?.isProblem ? feedback.text : null}
+          onOpenSettings={() =>
+            void run(async () => store.host.openSettings(), {
+              failure: 'Could not open Settings. Please try again.',
+            })
+          }
+        />
+      }
       textareaProps={input.textareaProps}
       // Keep mode ("Clear finished lines" off) leaves finished rows in place, struck through.
       strikeFinishedLines={!settings.liveEditorClearOnComplete}
@@ -400,7 +431,6 @@ function PreparedEditor({
           <NativeFooter {...statusProps} />
         ) : undefined
       }
-      hidesControls={view === 'year'}
       details={
         view === 'year' ? (
           <YourYear
@@ -432,7 +462,6 @@ function PreparedEditor({
       }
       isCategoryListPending={false}
       isCategoryListError={false}
-      isMounted
       isLiveEditorConfigReady
       activeCategoryId={workspace.selectedCategoryId}
       isNoteFieldDisabled={state.exitPending}

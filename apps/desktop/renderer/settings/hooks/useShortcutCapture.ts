@@ -16,11 +16,12 @@
  */
 import { useRef, useState } from 'react'
 
-import { KEYBINDING_CONFLICT_MESSAGE } from '../lib/keybinding'
+import { KEYBINDING_CONFLICT_MESSAGE } from '../../keybinding'
 import { log } from '../lib/log'
 
 /** Error copy shown when the IPC call throws (vs. the conflict message on `false`). */
-const SHORTCUT_SAVE_FAILED_MESSAGE = 'Failed to update shortcut'
+const SHORTCUT_SAVE_FAILED_MESSAGE =
+  'Could not change the shortcut. Please try again.'
 
 interface UseShortcutCaptureOptions {
   /**

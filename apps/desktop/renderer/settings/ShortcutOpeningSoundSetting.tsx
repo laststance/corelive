@@ -28,14 +28,12 @@ import { Switch } from '@corelive/live-editor/ui/switch'
 import { useRef, useState } from 'react'
 
 import { log } from './lib/log'
+import { SettingRow } from './SettingRow'
 
-/** Stable ids connect the Electron-only shortcut cue switch to its label and description. */
+/** A stable id connects the Electron-only shortcut cue switch to its label and description. */
 const SHORTCUT_OPEN_SOUND_SWITCH_ID = 'shortcut-opening-sound'
-const SHORTCUT_OPEN_SOUND_DESCRIPTION_ID = 'shortcut-opening-sound-description'
 /** Stable ids connect the exact-cue picker to its label and helper copy. */
 const SHORTCUT_OPEN_SOUND_SELECT_ID = 'shortcut-opening-sound-selection'
-const SHORTCUT_OPEN_SOUND_SELECT_DESCRIPTION_ID =
-  'shortcut-opening-sound-selection-description'
 const SHORTCUT_OPEN_SOUND_CURRENT_CUE_DESCRIPTION_ID =
   'shortcut-opening-sound-current-cue-description'
 /** Quiet recovery copy keeps failed IPC work visible without implying it succeeded. */
@@ -48,7 +46,9 @@ const SHORTCUT_OPEN_SOUND_PREVIEW_ERROR =
 /** Visible picker copy for the default rotating palette. */
 const SHORTCUT_OPEN_SOUND_SHUFFLE_LABEL = 'Shuffle all'
 const SHORTCUT_OPEN_SOUND_SHUFFLE_DESCRIPTION =
-  'Rotate all ten cues; shortcut playback avoids an immediate repeat.'
+  'Plays one of ten sounds, and not the same one twice in a row.'
+/** One sound has a name that says little, so the button beside it tells more than words. */
+const SHORTCUT_OPEN_SOUND_CUE_DESCRIPTION = 'Press Preview to hear it.'
 
 type ShortcutOpeningSoundSettingState = {
   errorMessage: string | null
@@ -342,62 +342,38 @@ export const ShortcutOpeningSoundSetting =
     const isAvailable =
       typeof configAPI?.get === 'function' &&
       typeof configAPI.set === 'function'
-    const selectedCue =
-      settingState.selection === DEFAULT_SHORTCUT_OPEN_SOUND_SELECTION
-        ? undefined
-        : SHORTCUT_OPEN_SOUND_CUES.find(
-            (cue) => cue.id === settingState.selection,
-          )
-    const selectedCueDescription =
+    const selectionDescription =
       settingState.selection === DEFAULT_SHORTCUT_OPEN_SOUND_SELECTION
         ? SHORTCUT_OPEN_SOUND_SHUFFLE_DESCRIPTION
-        : (selectedCue?.description ?? SHORTCUT_OPEN_SOUND_SHUFFLE_DESCRIPTION)
+        : SHORTCUT_OPEN_SOUND_CUE_DESCRIPTION
 
     // Keep Electron-only configuration out of SSR and ordinary browser settings.
     if (!isAvailable) return null
 
     return (
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-4">
-          <div className="min-w-0 space-y-1">
-            <Label
-              htmlFor={SHORTCUT_OPEN_SOUND_SWITCH_ID}
-              className="settings-label"
-            >
-              Shortcut opening sound
-            </Label>
-            <p
-              id={SHORTCUT_OPEN_SOUND_DESCRIPTION_ID}
-              className="type-small leading-5 text-muted-foreground"
-            >
-              Play a brief keyboard cue when a shortcut opens LiveEditor
-              off-screen.
-            </p>
-          </div>
+      <>
+        <SettingRow
+          id={SHORTCUT_OPEN_SOUND_SWITCH_ID}
+          label="Sound when LiveEditor opens"
+          description="A short key sound when a shortcut brings LiveEditor to the front."
+        >
           <Switch
-            className="shrink-0"
             id={SHORTCUT_OPEN_SOUND_SWITCH_ID}
-            aria-describedby={SHORTCUT_OPEN_SOUND_DESCRIPTION_ID}
+            aria-describedby={`${SHORTCUT_OPEN_SOUND_SWITCH_ID}-description`}
             checked={settingState.isEnabled}
             disabled={!settingState.isReady || settingState.isSaving}
             onCheckedChange={handleShortcutOpeningSoundChange}
           />
-        </div>
+        </SettingRow>
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <Label
             htmlFor={SHORTCUT_OPEN_SOUND_SELECT_ID}
             className="settings-label"
           >
-            Opening sound
+            Which sound
           </Label>
-          <p
-            id={SHORTCUT_OPEN_SOUND_SELECT_DESCRIPTION_ID}
-            className="type-small leading-5 text-muted-foreground"
-          >
-            Keep the default rotation, or pin one exact keyboard texture.
-          </p>
-          <div className="settings-action-row flex items-start gap-2">
+          <div className="flex items-start gap-2">
             <Select
               value={settingState.selection}
               onValueChange={handleShortcutOpeningSoundSelectionChange}
@@ -405,8 +381,10 @@ export const ShortcutOpeningSoundSetting =
             >
               <SelectTrigger
                 id={SHORTCUT_OPEN_SOUND_SELECT_ID}
-                aria-describedby={`${SHORTCUT_OPEN_SOUND_SELECT_DESCRIPTION_ID} ${SHORTCUT_OPEN_SOUND_CURRENT_CUE_DESCRIPTION_ID}`}
-                className="w-full"
+                aria-describedby={
+                  SHORTCUT_OPEN_SOUND_CURRENT_CUE_DESCRIPTION_ID
+                }
+                className="min-w-0 flex-1"
               >
                 <SelectValue />
               </SelectTrigger>
@@ -424,7 +402,6 @@ export const ShortcutOpeningSoundSetting =
             <Button
               type="button"
               variant="outline"
-              size="sm"
               aria-label="Preview sound"
               disabled={!settingState.isReady || settingState.isSaving}
               onClick={() => {
@@ -438,7 +415,7 @@ export const ShortcutOpeningSoundSetting =
             id={SHORTCUT_OPEN_SOUND_CURRENT_CUE_DESCRIPTION_ID}
             className="type-small leading-5 text-muted-foreground"
           >
-            {selectedCueDescription}
+            {selectionDescription}
           </p>
         </div>
 
@@ -447,6 +424,6 @@ export const ShortcutOpeningSoundSetting =
             {settingState.errorMessage}
           </p>
         ) : null}
-      </div>
+      </>
     )
   }

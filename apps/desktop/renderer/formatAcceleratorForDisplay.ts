@@ -6,7 +6,7 @@ import {
   MAC_MODIFIER_DISPLAY_ORDER,
   MAC_MODIFIER_GLYPHS,
   NATIVE_LONE_MODIFIER_PREFIX,
-} from '../lib/keybinding'
+} from './keybinding'
 
 /**
  * Render an Electron accelerator as readable keys — macOS glyphs in Apple HIG

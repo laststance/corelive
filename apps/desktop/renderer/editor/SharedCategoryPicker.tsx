@@ -18,7 +18,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@corelive/live-editor/ui/popover'
-import { Check, ChevronsUpDown, Plus, Settings2 } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, Plus, Settings2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
 import type { CategoryCommandOutcome } from './categoryCopy'
@@ -26,7 +26,9 @@ import {
   CategoryManagementPanel,
   type CategoryPanelMode,
 } from './CategoryManagementPanel'
+import { ColorDot } from './ColorDot'
 import { isEditorComposing } from './editorInput'
+import { focusOnMount } from './focusOnMount'
 
 export interface PickerCategory {
   id: string
@@ -134,20 +136,20 @@ export function SharedCategoryPicker({
         <PopoverTrigger asChild>
           <Button
             ref={triggerRef}
-            variant="outline"
+            variant="ghost"
             role="combobox"
             aria-expanded={state.open}
             aria-label={`Writing category: ${activePath}`}
             title={activePath}
-            className="h-7 w-40 max-w-full justify-between gap-1 text-xs font-normal"
+            className="min-w-0 max-w-full shrink gap-1.5 px-3 text-[15px] aria-expanded:bg-accent"
           >
-            <span className="flex min-w-0 flex-1 items-center gap-1">
+            <span className="flex min-w-0 items-center gap-1">
               {activeParent && (
-                <span className="max-w-16 truncate text-muted-foreground">
+                <span className="max-w-16 truncate font-normal text-muted-foreground">
                   {activeParent.name} /
                 </span>
               )}
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 truncate">
                 {active?.removed
                   ? `${active.name} (removed)`
                   : (active?.name ??
@@ -155,7 +157,10 @@ export function SharedCategoryPicker({
                     (isLoading ? 'Loading categories…' : 'No categories'))}
               </span>
             </span>
-            <ChevronsUpDown className="size-3 shrink-0 opacity-50" />
+            <ChevronDown
+              className="size-3.5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -185,14 +190,27 @@ export function SharedCategoryPicker({
           }}
         >
           {state.panel === 'manage' ? (
-            <div className="max-h-96 overflow-y-auto p-1">
+            <div className="p-1">
+              <div className="flex items-center gap-1 pb-1">
+                <Button
+                  ref={focusOnMount}
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Back"
+                  title="Back"
+                  onClick={closePanel}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </Button>
+                <h2 className="text-sm font-medium">Manage categories</h2>
+              </div>
               {categories
                 .filter((category) => !category.removed)
                 .map((category) => (
                   <Button
                     key={category.id}
                     variant="ghost"
-                    className="h-auto min-h-11 w-full justify-start whitespace-normal text-left"
+                    className="h-auto min-h-9 w-full justify-start whitespace-normal text-left font-normal"
                     onClick={() =>
                       setState((current) => ({
                         ...current,
@@ -200,12 +218,10 @@ export function SharedCategoryPicker({
                       }))
                     }
                   >
+                    <ColorDot color={category.color} />
                     {hierarchy.paths.get(category.id) ?? category.name}
                   </Button>
                 ))}
-              <Button variant="ghost" size="sm" onClick={closePanel}>
-                Back
-              </Button>
             </div>
           ) : state.panel && onCategoryCommand ? (
             <CategoryManagementPanel
@@ -229,7 +245,7 @@ export function SharedCategoryPicker({
             <Command
               label="Search categories"
               shouldFilter={false}
-              className="h-96 max-h-[var(--radix-popover-content-available-height)] min-h-0"
+              className="h-auto max-h-[min(24rem,var(--radix-popover-content-available-height))] min-h-0"
             >
               <CommandInput
                 placeholder="Search categories…"
@@ -240,7 +256,7 @@ export function SharedCategoryPicker({
                 }
               />
               <CommandList
-                className="max-h-none min-h-0 flex-1 overflow-hidden [&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:h-full [&_[cmdk-list-sizer]]:flex-col" // Keep category actions visible while the category list scrolls.
+                className="flex max-h-none min-h-0 flex-1 flex-col overflow-hidden [&_[cmdk-list-sizer]]:flex [&_[cmdk-list-sizer]]:min-h-0 [&_[cmdk-list-sizer]]:flex-1 [&_[cmdk-list-sizer]]:flex-col" // Keep category actions visible while the category list scrolls.
               >
                 <div className="min-h-0 flex-1 overflow-y-auto">
                   {isLoading && (
@@ -279,7 +295,7 @@ export function SharedCategoryPicker({
                           : undefined
                       }
                       className={cn(
-                        'min-h-11 break-words',
+                        'min-h-9 break-words',
                         !state.query.trim() && category.parentId ? 'pl-6' : '',
                       )}
                       onSelect={() => {
@@ -287,6 +303,7 @@ export function SharedCategoryPicker({
                         setState((current) => ({ ...current, open: false }))
                       }}
                     >
+                      <ColorDot color={category.color} />
                       <span className="min-w-0 flex-1 whitespace-normal">
                         {state.query.trim() || category.id === activeCategoryId
                           ? hierarchy.paths.get(category.id)
@@ -308,7 +325,7 @@ export function SharedCategoryPicker({
                   {onCategoryCommand && (
                     <CommandItem
                       value="action:create"
-                      className="min-h-11"
+                      className="min-h-9"
                       onSelect={() => openAction('create')}
                     >
                       <Plus className="size-4" />
@@ -318,7 +335,7 @@ export function SharedCategoryPicker({
                   {onCategoryCommand && (
                     <CommandItem
                       value="action:manage"
-                      className="min-h-11"
+                      className="min-h-9"
                       onSelect={() => openAction('manage')}
                     >
                       <Settings2 className="size-4" />

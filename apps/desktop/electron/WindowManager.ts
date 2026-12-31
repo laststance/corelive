@@ -26,6 +26,7 @@ import {
   PANEL_LOAD_RETRY_BASE_MS,
   SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
   SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
+  SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX,
   SETTINGS_POPOVER_MAX_HEIGHT_PX,
   SETTINGS_POPOVER_MAX_WIDTH_PX,
   SETTINGS_POPOVER_MIN_HEIGHT_PX,
@@ -465,6 +466,42 @@ export class WindowManager {
     if (isOtherWindowOpen) return false
     this.showLiveEditor()
     return true
+  }
+
+  /**
+   * Reads the size that the Settings window opens with; {@link createSettingsWindow} calls it.
+   *
+   * A config file that holds exactly the old default gets the new one, because nobody chose that
+   * size. Any other size inside the limits stays, and a broken one falls back to the default.
+   * @returns The width and the height in points.
+   * @example const { width, height } = this.readSettingsPopoverSize()
+   */
+  private readSettingsPopoverSize(): { width: number; height: number } {
+    const width = this.configManager?.get<number>(
+      'settingsPopover.width',
+      SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
+    )
+    const height = this.configManager?.get<number>(
+      'settingsPopover.height',
+      SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
+    )
+    const isOldDefault =
+      width === SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX.width &&
+      height === SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX.height
+    return {
+      width: clampDimension(
+        isOldDefault ? undefined : width,
+        SETTINGS_POPOVER_MIN_WIDTH_PX,
+        SETTINGS_POPOVER_MAX_WIDTH_PX,
+        SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
+      ),
+      height: clampDimension(
+        isOldDefault ? undefined : height,
+        SETTINGS_POPOVER_MIN_HEIGHT_PX,
+        SETTINGS_POPOVER_MAX_HEIGHT_PX,
+        SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
+      ),
+    }
   }
 
   /**
@@ -1398,25 +1435,8 @@ export class WindowManager {
 
     log.info('🔧 Creating settings popover window...')
 
-    // Load persisted size, clamping out-of-range values (e.g. hand-edited config).
-    const windowWidth = clampDimension(
-      this.configManager?.get(
-        'settingsPopover.width',
-        SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
-      ),
-      SETTINGS_POPOVER_MIN_WIDTH_PX,
-      SETTINGS_POPOVER_MAX_WIDTH_PX,
-      SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
-    )
-    const windowHeight = clampDimension(
-      this.configManager?.get(
-        'settingsPopover.height',
-        SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
-      ),
-      SETTINGS_POPOVER_MIN_HEIGHT_PX,
-      SETTINGS_POPOVER_MAX_HEIGHT_PX,
-      SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
-    )
+    const { width: windowWidth, height: windowHeight } =
+      this.readSettingsPopoverSize()
 
     const { x, y } = this.calculateSettingsPopoverPosition(
       windowWidth,

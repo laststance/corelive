@@ -47,7 +47,7 @@ test('state A offers the Dashboard sign-in as its only primary action', async ()
   // Assert
   expect(
     screen.getByText(
-      'Your writing is saved on this Mac. Sign in to also see it on the Dashboard.',
+      'CoreLive works without an account. Sign in to see your finished lines on CoreLive Dashboard too. Your notes stay on this Mac.',
     ),
   ).toBeVisible()
   expect(primaryButtons()).toEqual(['Sign in'])
@@ -73,7 +73,9 @@ test('state B never claims everything is on the Dashboard while keeps wait, and 
 
   // Assert
   expect(
-    screen.getByText('3 keeps waiting to send · checked 5 minutes ago'),
+    screen.getByText(
+      '3 finished lines waiting to send · checked 5 minutes ago',
+    ),
   ).toBeVisible()
   expect(screen.queryByText(/Up to date/)).toBeNull()
   expect(
@@ -154,7 +156,7 @@ test('Not now declines the pending connect and keeps state A', async () => {
   expect(
     screen.getByText(/Connect this Mac to/).closest('p'),
   ).toHaveTextContent(
-    'Connect this Mac to raphtalia@example.com? Your keeps and categories on this Mac will appear on the Dashboard. Your writing stays on this Mac.',
+    'Connect this Mac to raphtalia@example.com? Your finished lines and categories will appear on CoreLive Dashboard. Your notes stay on this Mac.',
   )
   expect(primaryButtons()).toEqual(['Connect this Mac'])
   fake.api.account.notNow.mockImplementation(async () => {
@@ -203,7 +205,7 @@ test('Connect this Mac sends the connect request, then shows progress and the on
     '00000000-0000-4000-8000-000000000001',
   )
   expect(
-    await screen.findByText('Sending 12 keeps to your Dashboard…'),
+    await screen.findByText('Sending 12 finished lines to your Dashboard…'),
   ).toBeVisible()
 
   // Act: the first upload finishes
@@ -211,7 +213,7 @@ test('Connect this Mac sends the connect request, then shows progress and the on
 
   // Assert: completion once, then main is told it was shown
   expect(
-    await screen.findByText('12 keeps are on your Dashboard'),
+    await screen.findByText('12 finished lines are on your Dashboard'),
   ).toBeVisible()
   expect(primaryButtons()).toEqual(['Open Dashboard'])
   await waitFor(() =>
@@ -224,7 +226,9 @@ test('Connect this Mac sends the connect request, then shows progress and the on
     expect(fake.api.snapshot.mock.calls.length).toBeGreaterThan(reloadsBefore),
   )
   await act(async () => undefined)
-  expect(screen.getByText('12 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('12 finished lines are on your Dashboard'),
+  ).toBeVisible()
 })
 
 test('the first-upload notice lasts through section changes and disappears on the next Settings visit', async () => {
@@ -246,7 +250,9 @@ test('the first-upload notice lasts through section changes and disappears on th
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on your Dashboard'),
+  ).toBeVisible()
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 
   // Act
@@ -254,14 +260,18 @@ test('the first-upload notice lasts through section changes and disappears on th
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on your Dashboard'),
+  ).toBeVisible()
 
   // Act
   act(() => fake.hideWindow())
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.queryByText('7 keeps are on your Dashboard')).toBeNull()
+  expect(
+    screen.queryByText('7 finished lines are on your Dashboard'),
+  ).toBeNull()
   expect(screen.getByText('Up to date · checked 5 minutes ago')).toBeVisible()
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 })
@@ -280,7 +290,9 @@ test('an acknowledged upload stays dismissed when Settings reopens before the cl
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on your Dashboard'),
+  ).toBeVisible()
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 
   // Act
@@ -288,7 +300,9 @@ test('an acknowledged upload stays dismissed when Settings reopens before the cl
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.queryByText('7 keeps are on your Dashboard')).toBeNull()
+  expect(
+    screen.queryByText('7 finished lines are on your Dashboard'),
+  ).toBeNull()
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 })
 
@@ -322,7 +336,9 @@ test('Account retries a failed upload acknowledgement on its next visit without 
   await act(async () => failFirstAttempt())
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on your Dashboard'),
+  ).toBeVisible()
   expect(acknowledge).toHaveBeenCalledOnce()
 
   // Act
@@ -330,7 +346,9 @@ test('Account retries a failed upload acknowledgement on its next visit without 
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on your Dashboard'),
+  ).toBeVisible()
   expect(acknowledge).toHaveBeenCalledTimes(2)
 
   // Act
@@ -338,7 +356,9 @@ test('Account retries a failed upload acknowledgement on its next visit without 
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.queryByText('7 keeps are on your Dashboard')).toBeNull()
+  expect(
+    screen.queryByText('7 finished lines are on your Dashboard'),
+  ).toBeNull()
   expect(acknowledge).toHaveBeenCalledTimes(2)
 })
 

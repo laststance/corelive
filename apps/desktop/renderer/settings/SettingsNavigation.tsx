@@ -1,3 +1,4 @@
+import { Button } from '@corelive/live-editor/ui/button'
 import {
   AppWindow,
   BellRing,
@@ -7,7 +8,6 @@ import {
   Folder,
   NotebookPen,
   Palette,
-  Settings2,
 } from 'lucide-react'
 import {
   createContext,
@@ -66,8 +66,11 @@ export function useSettingsSectionVisible(name: SettingsSectionName): boolean {
 }
 
 /**
- * Keeps the current section visible in the bundled Settings window and retains its children's state.
- * A null section means Sync details covers those controls.
+ * Shows where you are in the bundled Settings window and leads to the other sections.
+ *
+ * From 520px on, all sections stand at the left. A narrower window has a menu at the top instead.
+ * Both change the same section, so nothing is lost when the window changes its size. Children stay
+ * mounted. A null section means Sync details covers those controls.
  *
  * @example
  * <SettingsNavigation section={section} onSelect={setSection}>{controls}</SettingsNavigation>
@@ -83,33 +86,50 @@ export function SettingsNavigation({
 }) {
   const selected = sections.find(({ name }) => name === section) ?? sections[0]
   const Icon = selected.icon
+  const select = (name: SettingsSectionName): void => {
+    onSelect(name)
+    window.scrollTo(0, 0)
+  }
   return (
     <CurrentSection value={section}>
-      <div hidden={section === null}>
+      <div
+        hidden={section === null}
+        className="min-[520px]:grid min-[520px]:grid-cols-[192px_minmax(0,1fr)]"
+      >
         <nav
           aria-label="Settings sections"
-          className="sticky top-0 z-10 -mx-4 mb-4 flex items-center gap-2 border-b bg-background px-4 py-2 text-sm font-medium"
+          className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background px-4 py-2 text-sm font-medium min-[520px]:h-dvh min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2"
         >
-          <Settings2 aria-hidden="true" className="size-4 shrink-0" />
-          <span>Settings</span>
-          <span aria-hidden="true" className="text-muted-foreground">
-            /
-          </span>
-          <label className="relative inline-flex min-w-0 items-center rounded-lg bg-muted">
+          <h1 className="font-semibold min-[520px]:px-2.5 min-[520px]:py-2">
+            Settings
+          </h1>
+          {sections.map(({ name, icon: SectionIcon }) => (
+            <Button
+              key={name}
+              variant="ghost"
+              aria-current={name === section ? 'page' : undefined}
+              className="justify-start gap-2.5 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
+              onClick={() => select(name)}
+            >
+              <SectionIcon
+                aria-hidden="true"
+                className="text-muted-foreground"
+              />
+              {name}
+            </Button>
+          ))}
+          <label className="relative inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden">
             <Icon
               aria-hidden="true"
-              className="pointer-events-none absolute left-2 size-4"
+              className="pointer-events-none absolute left-2.5 size-4"
             />
             <select
               aria-label="Current settings section"
-              className="min-h-11 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pl-8 pr-7 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+              className="pointer-coarse:min-h-11 min-h-9 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pl-9 pr-8 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
               value={selected.name}
               onChange={(event) => {
-                const section = sections[event.currentTarget.selectedIndex]
-                if (section) {
-                  onSelect(section.name)
-                  window.scrollTo(0, 0)
-                }
+                const next = sections[event.currentTarget.selectedIndex]
+                if (next) select(next.name)
               }}
             >
               {sections.map(({ name }) => (
@@ -118,11 +138,13 @@ export function SettingsNavigation({
             </select>
             <ChevronsUpDown
               aria-hidden="true"
-              className="pointer-events-none absolute right-2 size-3.5"
+              className="pointer-events-none absolute right-2.5 size-3.5"
             />
           </label>
         </nav>
-        {children}
+        <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-5 min-[520px]:px-6">
+          {children}
+        </div>
       </div>
     </CurrentSection>
   )

@@ -5,6 +5,7 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace'
 import type {
   OfflineCommandResult,
+  OfflineCompletion,
   OfflineDraftRecord,
   OfflineEditorSnapshot,
   WorkspaceCommand,
@@ -132,6 +133,8 @@ export class DurableEditorStore {
   private initializing = false
   private selectionRevision = 0
   private notice: CompletionNotice | null = null
+  /** The completion that was the last thing the writer did here; the next letter forgets it. */
+  private lastFinishedId: string | null = null
   private exitRequestId: string | null = null
   /** The note that the last accepted command wrote; {@link undo} reads it. */
   private writtenCategoryId: string | null = null
@@ -237,6 +240,7 @@ export class DurableEditorStore {
       rowsText(buffer.rows) === text
     )
       return
+    this.lastFinishedId = null
     const change = editDraftRows(buffer.rows, text, range, ++buffer.version)
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
@@ -436,6 +440,9 @@ export class DurableEditorStore {
             timezone,
           },
         })
+        // Letters typed while the answer was on its way are what Command+Z has to take back first.
+        if (result && this.current === buffer && version === buffer.version)
+          this.lastFinishedId = completionId
         if (
           result &&
           this.current === buffer &&
@@ -465,6 +472,20 @@ export class DurableEditorStore {
       this.completing.delete(row.id)
       this.publish()
     }
+  }
+
+  /** Finds the line that Command+Z takes back, or null when the writer has done something else since.
+   * It works longer than the Undo button is shown, and only in the note that holds the line.
+   * @example const completion = store.lastFinishedLine()
+   */
+  lastFinishedLine(): OfflineCompletion | null {
+    if (this.main.phase !== 'ready' || !this.lastFinishedId) return null
+    return (
+      this.main.workspace.recentUndo.find(
+        ({ id, categoryId }) =>
+          id === this.lastFinishedId && categoryId === this.current?.categoryId,
+      ) ?? null
+    )
   }
 
   /** Flushes writing before selection, Undo or a repair changes its durable rows/references.

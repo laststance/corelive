@@ -9,6 +9,7 @@ import { Button } from '@corelive/live-editor/ui/button'
 import { useRef, useState } from 'react'
 
 import type { CategoryCommandOutcome } from '../../editor/categoryCopy'
+import { focusOnMount } from '../../editor/focusOnMount'
 import { useSettings } from '../SettingsProvider'
 
 import { fieldLabel } from './accountCopy'
@@ -146,21 +147,35 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
   const recoveryCopyCount = details?.recoveryCopyCount ?? 0
 
   return (
-    <div ref={containerRef} className="space-y-8">
+    <div
+      ref={containerRef}
+      className="mx-auto max-w-2xl space-y-8 px-4 pb-10"
+      onKeyDown={(event) => {
+        // An open form in a row takes Escape for itself.
+        if (event.key === 'Escape' && !event.defaultPrevented) onBack()
+      }}
+    >
       {/* DA13: stays visible while the page scrolls. */}
       <div className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <span aria-hidden="true">←</span> Back to Settings
         </Button>
       </div>
-      <h1 className="type-h2">Sync details</h1>
+      <h1
+        // The button that opened this page is hidden now, and Escape needs a focus.
+        ref={focusOnMount}
+        tabIndex={-1}
+        className="type-h3 w-fit rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Sync details
+      </h1>
 
       <section aria-labelledby="sync-needs-a-look" className="space-y-3">
         <h2
           id="sync-needs-a-look"
           ref={needsHeadingRef}
           tabIndex={-1}
-          className="type-h3 leading-7 outline-none"
+          className="text-[15px] font-medium leading-6 outline-none"
         >
           Needs a look
         </h2>
@@ -178,7 +193,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
       </section>
 
       <section aria-labelledby="sync-history" className="space-y-3">
-        <h2 id="sync-history" className="type-h3 leading-7">
+        <h2 id="sync-history" className="text-[15px] font-medium leading-6">
           History
         </h2>
         {(summary || recoveryCopyCount > 0) && (
@@ -187,7 +202,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
               <p className="type-small leading-5">
                 Brought your earlier writing into this Mac&apos;s workspace:{' '}
                 {summary.importedDrafts} drafts, {summary.importedCompletions}{' '}
-                keeps, {summary.recoveryCopies} recovery copies.{' '}
+                finished lines, {summary.recoveryCopies} recovery copies.{' '}
                 {summary.v1FilesKept} earlier files kept as backups.
               </p>
             )}

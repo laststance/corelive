@@ -126,7 +126,7 @@ export function usePanelSetting(config: PanelSettingConfig): PanelSetting {
     } catch (saveError: unknown) {
       log.error('Failed to update panel setting:', saveError)
       setValue(previous)
-      setError('Failed to update setting')
+      setError('Could not change this setting. Please try again.')
     } finally {
       isSavingRef.current = false
       setIsSaving(false)

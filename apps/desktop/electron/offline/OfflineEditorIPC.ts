@@ -202,6 +202,10 @@ export class OfflineEditorIPC {
       this.assertEditor(event)
       this.windows.showLoginWindow()
     })
+    typedHandle('offline-editor-open-settings', (event) => {
+      this.assertEditor(event)
+      this.windows.openSettings()
+    })
     typedHandle('offline-editor-sync-details', async (event, generation) => {
       this.assertEditor(event, generation)
       const details = await this.controller.syncDetails(generation)

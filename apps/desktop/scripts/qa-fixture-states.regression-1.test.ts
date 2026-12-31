@@ -28,5 +28,5 @@ test('the session-expired editor fixture is the one that shows the DA2 sign-in p
   const readyText = sessionExpired?.readyText
 
   // Assert
-  expect(readyText).toBe('Sign in to sync completions')
+  expect(readyText).toBe('Sign in to sync your finished lines')
 })

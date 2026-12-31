@@ -112,6 +112,7 @@ function mountEditor(
     year: async () => ({ days: [], total: 0, isArchiveUnreadable: false }),
     yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),
     signIn: async () => undefined,
+    openSettings: async () => undefined,
     syncDetails: async () => ({
       rows: [],
       history: [],
@@ -143,6 +144,7 @@ function mountEditor(
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
+      getShortcut: async () => 'Alt+Space',
       setOpacity: async () => undefined,
       getBounds: async () => null,
       setBounds: async () => undefined,
@@ -234,7 +236,7 @@ test('a category for notes says what Command+Enter does there', async () => {
   // Assert
   expect(
     await screen.findByPlaceholderText(
-      /^Write freely\. (⌘|Ctrl) Enter starts a new line\.$/,
+      /^Write freely\. (⌘ return|Ctrl Enter) starts a new line\.$/,
     ),
   ).toBeVisible()
 })

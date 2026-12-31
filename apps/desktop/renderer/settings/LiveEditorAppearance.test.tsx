@@ -4,7 +4,10 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
-import { LiveEditorAppearance } from './LiveEditorAppearance'
+import {
+  EditorTextSettings,
+  FinishedLineSettings,
+} from './LiveEditorAppearance'
 import { renderWithSettings } from './settingsTestkit'
 import type { FakeSettingsOptions } from './settingsTestkit'
 
@@ -16,9 +19,13 @@ async function renderLiveEditorAppearance(
   overrides: FakeSettingsOptions['settings'] = {},
 ) {
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<LiveEditorAppearance />, {
-    settings: overrides,
-  })
+  const { fake } = await renderWithSettings(
+    <>
+      <EditorTextSettings />
+      <FinishedLineSettings />
+    </>,
+    { settings: overrides },
+  )
   return { saved: () => fake.stored.settings, user }
 }
 
@@ -137,7 +144,7 @@ describe('LiveEditorAppearance — editor presentation', () => {
 
     // Assert — the copy stays true for every installed app version (updates can be postponed).
     const description = screen.getByText(
-      'Once you finish a line, tuck it away after the undo moment — so the page clears as you go. Off keeps finished lines in place until you delete them.',
+      'Takes a line out of the note after you finish it. Details and Your year keep it. Off leaves finished lines in the note until you delete them.',
     )
     expect(description).toBeVisible()
     expect(description.textContent).not.toMatch(/strike|struck/i)
@@ -170,15 +177,15 @@ describe('LiveEditorAppearance — editor presentation', () => {
     expect(clearDelaySlider).toHaveAttribute('aria-valuemax', '5000')
   })
 
-  test('reads out the LiveEditor clear delay in milliseconds when it is non-zero', async () => {
+  test('reads out the LiveEditor clear delay in seconds when it is non-zero', async () => {
     // Arrange / Act
     await renderLiveEditorAppearance({
       liveEditorClearOnComplete: true,
       liveEditorClearDelayMs: 1500,
     })
 
-    // Assert — the numeric readout names the exact linger in ms.
-    expect(screen.getByText('1500 ms')).toBeInTheDocument()
+    // Assert
+    expect(screen.getByText('1.5 seconds')).toBeInTheDocument()
   })
 
   test('reads out the LiveEditor clear delay as Instant at zero', async () => {
@@ -188,9 +195,9 @@ describe('LiveEditorAppearance — editor presentation', () => {
       liveEditorClearDelayMs: 0,
     })
 
-    // Assert — "Instant" shows in BOTH the numeric readout and the left
-    // end-label at zero, so it appears exactly twice.
-    expect(screen.getAllByText('Instant')).toHaveLength(2)
+    // Assert
+    expect(screen.getByText('Instant')).toBeInTheDocument()
+    expect(screen.queryByText('0 seconds')).not.toBeInTheDocument()
   })
 
   test('disables the clear-delay slider and nudges to enable it while clear-on-complete is off', async () => {
@@ -246,12 +253,12 @@ describe('LiveEditorAppearance — editor presentation', () => {
     expect(toastDurationSlider).toHaveAttribute('aria-valuemax', '10000')
   })
 
-  test('reads out the LiveEditor toast duration in milliseconds', async () => {
+  test('reads out how long Undo is shown in seconds', async () => {
     // Arrange / Act
     await renderLiveEditorAppearance({ liveEditorToastDurationMs: 6000 })
 
-    // Assert — the numeric readout names the exact duration in ms.
-    expect(screen.getByText('6000 ms')).toBeInTheDocument()
+    // Assert
+    expect(screen.getByText('6 seconds')).toBeInTheDocument()
   })
 
   test('keeps the toast-duration slider enabled even when clear-on-complete is off', async () => {
@@ -296,9 +303,9 @@ test('writing sliders expose their names and related helper text to assistive te
   )
   expect(
     screen.getByRole('slider', {
-      name: 'LiveEditor completion feedback duration',
+      name: 'Show Undo for',
     }),
   ).toHaveAccessibleDescription(
-    'How long the Undo button stays beside your writing. In Details you can undo at any time.',
+    'How long Undo stands below the note. In Details you can undo at any time.',
   )
 })

@@ -55,7 +55,7 @@ const ALLOWLIST: ReadonlyArray<{
   issue?: number
 }> = [
   {
-    path: 'apps/web/src/lib/category-colors.ts',
+    path: 'packages/live-editor/src/categoryColors.ts',
     reason: 'user-picked category palette, not theme chrome',
   },
   {

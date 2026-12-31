@@ -125,8 +125,7 @@ components:
   note-field:
     textColor: '{colors.ink}'
     typography: '{typography.note}'
-    rounded: '{rounded.lg}'
-    padding: '12px'
+    padding: '16px 20px'
   heatmap-cell:
     backgroundColor: '{colors.day-0}'
     size: '12px to 32px'
@@ -215,11 +214,11 @@ There is one family for everything people read, and a second one for numbers tha
 
 ## Layout
 
-Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. LiveEditor has 12px around its content and 8px between its rows.
+Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 20px from the edge: the name of the category, the note, the lists, and the line below.
 
 The Dashboard has a sidebar and one column that is at most 1180px wide with 16px on each side. The page title starts where the text of the cards starts. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
 
-LiveEditor opens at 480 by 640px, and its screens have to work at 320px too.
+LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 640 by 560px with its sections at the left. Under 520px, a menu at the top takes their place.
 
 ### Named Rules
 
@@ -237,7 +236,7 @@ Surfaces are flat. A 1px border separates a card from the page, and dark mode ad
 
 ## Shapes
 
-Corners are gently rounded: 6px for small parts, 8px for buttons and inputs, 10px for the note field, and 14px for cards. A full circle is for switches, avatars, and slider handles. Borders are 1px in the line color. A colored border on one side of a box is not part of this system.
+Corners are gently rounded: 6px for small parts, 8px for buttons and inputs, 10px for the frame of a segmented control, and 14px for cards. A full circle is for switches, avatars, and slider handles. Borders are 1px in the line color. A colored border on one side of a box is not part of this system.
 
 ## Components
 
@@ -267,7 +266,15 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app. The caret is the focus sign, so the field has no ring and no border change when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it.
+
+One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window.
+
+One line of text stands below the note, 40px high at all times. It says what is saved, and has room for one action: **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. Until the second finished line, it names the one key that is needed next.
+
+### Settings
+
+Each section has groups with a heading and at most 5 controls. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row.
 
 ### The heatmap
 
@@ -303,7 +310,8 @@ Motion shows what changed and then stops. Today Ember, an optional cell above th
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
 - The heatmap says "2 things done — good day". A day without a completion is a "rest day". Your year says "2 finished lines".
-- The first screen says "Write one thing. ⌘ Enter keeps it."
+- The first screen says "Write one thing. ⌘ return keeps it." In the app, a key has the name that is printed on it.
+- A line that is done is a **finished line**: not a keep, a completion, or a task.
 - An error says what happened, what is safe, and what to press.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.
 - Never write "productivity", "crush", "10x", or "you missed a day".

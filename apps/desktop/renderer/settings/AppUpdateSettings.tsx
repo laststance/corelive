@@ -234,7 +234,7 @@ export const AppUpdateSettings = function AppUpdateSettings({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           size="sm"
           onClick={handleCheckForUpdates}
           disabled={isChecking || downloadProgress !== null}

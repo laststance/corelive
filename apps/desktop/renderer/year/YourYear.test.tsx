@@ -189,6 +189,7 @@ function mountEditor(
     undoHistory: async () => ({ total: 0, completions: [] }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
     signIn: async () => undefined,
+    openSettings: async () => undefined,
     syncDetails: async () => ({
       rows: [],
       history: [],
@@ -216,6 +217,7 @@ function mountEditor(
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
+      getShortcut: async () => 'Alt+Space',
       setOpacity: async () => undefined,
       getBounds: async () => null,
       setBounds: async () => undefined,
@@ -296,11 +298,12 @@ test('without an account, one finished line makes today warm and stands below wi
 
 test('without a finished line, the view says how to finish the first one and leads to the note', async () => {
   // Arrange
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh')
   mountEditor({})
   const user = await openYear()
   expect(
     await screen.findByText(
-      'Write a line and press ⌘ Enter. It shows up here.',
+      'Write a line and press ⌘ return. It shows up here.',
     ),
   ).toBeVisible()
   expect(screen.queryByText('0 finished lines')).toBeNull()
@@ -736,9 +739,7 @@ test('Details and the year take turns over the note', async () => {
   await user.click(screen.getByRole('button', { name: 'Details' }))
 
   // Assert
-  expect(
-    screen.getByRole('heading', { name: 'Completion details' }),
-  ).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Details' })).toBeVisible()
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Your year' })).toHaveAttribute(
     'aria-expanded',
@@ -746,9 +747,9 @@ test('Details and the year take turns over the note', async () => {
   )
 })
 
-// Value: protects=the writer sees what Undo in the header did while the year is open, and Escape still works;
+// Value: protects=the writer sees what Undo below the note did while the year is open, and Escape still works;
 // fails_when=the result shows only in Details, or the focus is lost with the button; no_claim=the undo itself.
-test('Undo in the header shows its result below the year and keeps the keyboard there', async () => {
+test('Undo below the year shows its result below the year and keeps the keyboard there', async () => {
   // Arrange
   const { host, workspace } = mountEditor({})
   host.command.mockImplementation(async (_generation, command) => {
@@ -797,7 +798,7 @@ test('Undo in the header shows its result below the year and keeps the keyboard 
   )
   await user.keyboard('{Meta>}{Enter}{/Meta}')
   const undo = await screen.findByRole('button', {
-    name: 'Undo last completion',
+    name: 'Undo the last finished line',
   })
   await user.click(screen.getByRole('button', { name: 'Your year' }))
 

@@ -874,3 +874,18 @@ test('a start of LiveEditor that was called off does not open the year at the ne
     ['offline-editor-revealed'],
   ])
 })
+
+// Value: protects=opening Settings from the menu of LiveEditor; fails_when=nothing opens, or a page that is not the editor can open windows; no_claim=the Settings window itself.
+test('the editor page opens Settings, and no other page can', async () => {
+  // Arrange
+  const { handler, windows, event, settingsEvent } = createFixture()
+  const openSettings = handler('offline-editor-open-settings')
+
+  // Act
+  await openSettings(event)
+
+  // Assert
+  expect(windows.openSettings).toHaveBeenCalledOnce()
+  await expect(openSettings(settingsEvent)).rejects.toThrow()
+  expect(windows.openSettings).toHaveBeenCalledOnce()
+})

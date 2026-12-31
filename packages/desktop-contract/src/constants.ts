@@ -128,11 +128,17 @@ export const WINDOW_STATE_MAX_HEIGHT_PX = 1500
 // Settings popover window
 // ============================================================================
 
-/** Default width of the Settings tray popover. */
-export const SETTINGS_POPOVER_DEFAULT_WIDTH_PX = 360
+/** Default width of the Settings tray popover: room for the sections beside their controls. */
+export const SETTINGS_POPOVER_DEFAULT_WIDTH_PX = 640
 
 /** Default height of the Settings tray popover. */
-export const SETTINGS_POPOVER_DEFAULT_HEIGHT_PX = 380
+export const SETTINGS_POPOVER_DEFAULT_HEIGHT_PX = 560
+
+/** The default size until version 0.33. A config file with exactly this size was never resized by hand. */
+export const SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX = {
+  width: 360,
+  height: 380,
+} as const
 
 /** Minimum width the user can drag the Settings popover to. */
 export const SETTINGS_POPOVER_MIN_WIDTH_PX = 320

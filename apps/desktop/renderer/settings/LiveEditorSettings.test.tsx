@@ -151,7 +151,7 @@ describe('LiveEditorSettings', () => {
     expect(screen.getByText('70%')).toBeInTheDocument()
     // The capture box renders the bound chord as a macOS glyph, not the raw
     // "Alt+Space" accelerator string.
-    expect(screen.getByLabelText('Toggle shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥Space')
     expect(consoleErrorSpy).not.toHaveBeenCalledWith(
       expect.stringContaining(
         'React has detected a change in the order of Hooks',
@@ -167,7 +167,7 @@ describe('LiveEditorSettings', () => {
       secondaryShortcut: '',
     })
     render(<LiveEditorSettings />)
-    const secondBox = await screen.findByLabelText('Second toggle shortcut')
+    const secondBox = await screen.findByLabelText('Second shortcut')
 
     // Act: record ⌘3 into the SECOND box.
     fireEvent.click(secondBox)
@@ -176,7 +176,7 @@ describe('LiveEditorSettings', () => {
     // Assert: the second slot took the new chord and the first kept its own.
     expect(setShortcutSecondaryMock).toHaveBeenCalledWith('CommandOrControl+3')
     expect(setShortcutMock).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Toggle shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥Space')
   })
 
   test('hides the second shortcut box on a desktop app whose preload predates it', async () => {
@@ -192,12 +192,8 @@ describe('LiveEditorSettings', () => {
     render(<LiveEditorSettings />)
 
     // Assert: the first box still works; the second is not offered at all.
-    expect(await screen.findByLabelText('Toggle shortcut')).toHaveTextContent(
-      '⌥Space',
-    )
-    expect(
-      screen.queryByLabelText('Second toggle shortcut'),
-    ).not.toBeInTheDocument()
+    expect(await screen.findByLabelText('Shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.queryByLabelText('Second shortcut')).not.toBeInTheDocument()
   })
 
   test('reverts the binding and explains why when the captured chord is already in use', async () => {
@@ -207,7 +203,7 @@ describe('LiveEditorSettings', () => {
       shortcut: 'Alt+Space',
     })
     renderSplitSettings()
-    const box = await screen.findByLabelText('Toggle shortcut')
+    const box = await screen.findByLabelText('Shortcut')
     expect(box).toHaveTextContent('⌥Space')
     // The main process rejects the next accelerator as already registered.
     setShortcutMock.mockResolvedValueOnce(false)
@@ -309,7 +305,7 @@ describe('LiveEditorSettings', () => {
 
     // Assert: config and shortcut controls stay; the window toggle is gone.
     expect(openConfig).toBeVisible()
-    expect(screen.getByLabelText('Toggle shortcut')).toBeVisible()
+    expect(screen.getByLabelText('Shortcut')).toBeVisible()
     expect(
       screen.queryByRole('button', { name: 'Toggle LiveEditor window' }),
     ).not.toBeInTheDocument()
@@ -351,9 +347,9 @@ describe('LiveEditorSettings', () => {
     // Assert
     const application = screen.getByRole('region', { name: 'Application' })
     expect(await within(application).findByRole('alert')).toHaveTextContent(
-      'Failed to open config file',
+      'Could not open the file. Please try again.',
     )
-    const box = screen.getByLabelText('Toggle shortcut')
+    const box = screen.getByLabelText('Shortcut')
     fireEvent.click(box)
     fireEvent.keyDown(box, { code: 'Digit3', metaKey: true })
     expect(await within(application).findByRole('alert')).toBeVisible()
@@ -380,9 +376,9 @@ describe('LiveEditorSettings', () => {
     // Assert
     const liveEditor = await screen.findByRole('region', { name: 'LiveEditor' })
     expect(await within(liveEditor).findByRole('alert')).toHaveTextContent(
-      'Failed to load window opacity',
+      'Could not read the opacity. Close Settings and open it again.',
     )
-    expect(screen.getByLabelText('Toggle shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥Space')
     expect(
       within(
         screen.getByRole('region', { name: 'Shortcuts & Sound' }),
@@ -441,25 +437,41 @@ describe('LiveEditorSettings', () => {
     openConfigMock.mockResolvedValueOnce(false)
     renderSplitSettings()
     expect(
-      await screen.findByText('Failed to load window opacity'),
+      await screen.findByText(
+        'Could not read the opacity. Close Settings and open it again.',
+      ),
     ).toBeVisible()
     expect(
-      await screen.findByText('Failed to load toggle shortcuts'),
+      await screen.findByText(
+        'Could not read the shortcuts. Close Settings and open it again.',
+      ),
     ).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Open config.json' }))
-    expect(await screen.findByText('Failed to open config file')).toBeVisible()
+    expect(
+      await screen.findByText('Could not open the file. Please try again.'),
+    ).toBeVisible()
 
     // Act: the Settings window regains focus and the native reads now succeed.
     fireEvent.focus(window)
 
     // Assert: only the successfully reloaded sources lose their error messages.
     await waitFor(() => {
-      expect(screen.queryByText('Failed to load window opacity')).toBeNull()
-      expect(screen.queryByText('Failed to load toggle shortcuts')).toBeNull()
+      expect(
+        screen.queryByText(
+          'Could not read the opacity. Close Settings and open it again.',
+        ),
+      ).toBeNull()
+      expect(
+        screen.queryByText(
+          'Could not read the shortcuts. Close Settings and open it again.',
+        ),
+      ).toBeNull()
     })
     expect(screen.getByText('70%')).toBeVisible()
-    expect(screen.getByLabelText('Toggle shortcut')).toHaveTextContent('⌥Space')
-    expect(screen.getByText('Failed to open config file')).toBeVisible()
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥Space')
+    expect(
+      screen.getByText('Could not open the file. Please try again.'),
+    ).toBeVisible()
     expect(getOpacityMock).toHaveBeenCalledTimes(2)
     expect(getShortcutMock).toHaveBeenCalledTimes(2)
   })

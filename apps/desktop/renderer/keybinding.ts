@@ -234,6 +234,9 @@ export const KEYBINDING_CAPTURE_EMPTY_LABEL = 'Click to set'
 /** Shown while a binding box is recording — prompts the user to press the chord. */
 export const KEYBINDING_CAPTURE_RECORDING_LABEL = 'Press keys…'
 
+/** Shown after a plain key while a binding box is recording: that key alone cannot be a shortcut. */
+export const KEYBINDING_CAPTURE_MODIFIER_LABEL = 'Add ⌘, ⌥ or ⌃'
+
 /** Surfaced when the captured chord is already registered elsewhere (register returned false). */
 export const KEYBINDING_CONFLICT_MESSAGE =
   "That combo's already in use — try another."

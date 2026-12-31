@@ -13,7 +13,7 @@ if (api?.version === 1) {
     <>
       <ThemeTransition />
       <SettingsProvider api={api}>
-        <main className="mx-auto max-w-2xl px-4 pb-12">
+        <main>
           <ElectronSettingsPage />
         </main>
       </SettingsProvider>

@@ -314,8 +314,8 @@ export function AccountSection({
         <p>
           Connect this Mac to{' '}
           <MiddleTruncate text={pending.displayEmail || 'your account'} />? Your
-          keeps and categories on this Mac will appear on the Dashboard. Your
-          writing stays on this Mac.
+          finished lines and categories will appear on CoreLive Dashboard. Your
+          notes stay on this Mac.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -390,8 +390,8 @@ export function AccountSection({
     body = (
       <>
         <p>
-          Your writing is saved on this Mac. Sign in to also see it on the
-          Dashboard.
+          CoreLive works without an account. Sign in to see your finished lines
+          on CoreLive Dashboard too. Your notes stay on this Mac.
         </p>
         <div className="flex flex-wrap gap-2">{signInButton}</div>
       </>

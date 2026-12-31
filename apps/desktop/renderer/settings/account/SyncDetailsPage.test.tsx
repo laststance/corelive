@@ -484,7 +484,9 @@ test('History lists the migration summary with Open recovery copies, preserved b
   )
 
   // Assert
-  expect(history).toHaveTextContent('4 drafts, 120 keeps, 2 recovery copies')
+  expect(history).toHaveTextContent(
+    '4 drafts, 120 finished lines, 2 recovery copies',
+  )
   expect(history).toHaveTextContent('Kept as a backup: old-workspace.json')
   expect(history).toHaveTextContent('Changed back to match the Dashboard.')
   expect(fake.api.liveEditor.show).toHaveBeenCalledOnce()
@@ -572,7 +574,7 @@ test('an import with no recovery copies waiting keeps its summary but offers no 
     await screen.findByRole('heading', { name: 'History' })
   ).closest('section')!
   expect(history).toHaveTextContent(
-    "Brought your earlier writing into this Mac's workspace: 2 drafts, 5 keeps, 0 recovery copies. 1 earlier files kept as backups.",
+    "Brought your earlier writing into this Mac's workspace: 2 drafts, 5 finished lines, 0 recovery copies. 1 earlier files kept as backups.",
   )
   expect(
     within(history).queryByRole('button', { name: 'Open recovery copies' }),

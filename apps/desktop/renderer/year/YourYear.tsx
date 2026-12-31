@@ -17,7 +17,9 @@ import {
   type RefObject,
 } from 'react'
 
+import { lineClock } from '../clock'
 import type { DurableEditorStore } from '../editor/DurableEditorStore'
+import { finishKeys } from '../editor/isApplePlatform'
 import { ActionMessage, type ActionFeedback } from '../NativeFooter'
 
 import { useFinishedDay, useFinishedYear } from './useFinishedLines'
@@ -152,7 +154,7 @@ export function YourYear({
   return (
     <div
       ref={pane}
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
       onFocus={(event) => {
         lastFocused.current = event.target
       }}
@@ -167,7 +169,7 @@ export function YourYear({
         id="your-year"
         aria-labelledby="your-year-title"
         // The room of a scroll bar stays reserved. A bar that comes and goes would change the width, and the cells with it, without end.
-        className="min-h-12 min-w-0 flex-1 overflow-y-auto rounded border border-border bg-popover p-3 text-sm text-popover-foreground [scrollbar-gutter:stable]"
+        className="min-h-12 min-w-0 flex-1 overflow-y-auto px-5 py-4 text-sm [scrollbar-gutter:stable]"
       >
         <div ref={content} className="space-y-3">
           <div className="flex items-start justify-between gap-2">
@@ -202,12 +204,12 @@ export function YourYear({
               </p>
             </div>
             <Button
-              className="offline-action -mr-2 -mt-2"
+              className="-mr-2.5 -mt-1.5"
               variant="ghost"
               size="sm"
               onClick={onClose}
             >
-              Close
+              Back to note
             </Button>
           </div>
           {(hasFailed || isWithoutOlder) && (
@@ -217,12 +219,7 @@ export function YourYear({
                   ? 'Could not read your finished lines. No file was changed.'
                   : 'Some older lines could not be read, so they are missing here. Their file is still on this Mac.'}
               </p>
-              <Button
-                className="offline-action"
-                variant="outline"
-                size="sm"
-                onClick={readAgain}
-              >
+              <Button variant="outline" size="sm" onClick={readAgain}>
                 Try again
               </Button>
             </div>
@@ -248,8 +245,8 @@ export function YourYear({
           )}
           {isEmpty && !isWithoutOlder && (
             <div className="space-y-2 border-t border-border pt-3">
-              <p>Write a line and press ⌘ Enter. It shows up here.</p>
-              <Button className="offline-action" onClick={onWrite}>
+              <p>Write a line and press {finishKeys()}. It shows up here.</p>
+              <Button size="sm" onClick={onWrite}>
                 Write a line
               </Button>
             </div>
@@ -289,11 +286,7 @@ export function YourYear({
                     }
                   />
                   {day.value.lines.length < day.value.total && (
-                    <Button
-                      className="offline-action"
-                      variant="outline"
-                      onClick={day.showMore}
-                    >
+                    <Button variant="outline" size="sm" onClick={day.showMore}>
                       Show more
                     </Button>
                   )}
@@ -311,7 +304,7 @@ export function YourYear({
               message?.focus({ preventScroll: true })
           }}
           tabIndex={-1}
-          className="shrink-0 rounded border border-border bg-popover pl-3 text-sm text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="shrink-0 border-t border-border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <ActionMessage
             error={error}
@@ -446,12 +439,7 @@ function DayLines({
         {emptyText}
       </p>
     )
-  const clock = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  })
+  const clock = lineClock(timezone)
   return (
     <ul>
       {lines.map(({ id, title, completedAt, categoryId }) => {

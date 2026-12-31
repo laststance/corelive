@@ -32,6 +32,7 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       yearDay: async (generation, query) =>
         typedInvoke('offline-editor-year-day', generation, query),
       signIn: async () => typedInvoke('offline-editor-sign-in'),
+      openSettings: async () => typedInvoke('offline-editor-open-settings'),
       syncDetails: async (generation) =>
         typedInvoke('offline-editor-sync-details', generation),
       copyWriting: async (generation, text) =>
@@ -60,6 +61,7 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       setOpacity: async (value) => {
         await typedInvoke('live-editor-window-set-opacity', value)
       },
+      getShortcut: async () => typedInvoke('live-editor-config-get-shortcut'),
       getBounds: async () => typedInvoke('live-editor-window-get-bounds'),
       setBounds: async (bounds) => {
         await typedInvoke('live-editor-window-set-bounds', bounds)

@@ -490,6 +490,7 @@ test.each(['after', 'before', 'queued'] as const)(
       yearDay: async (generation, query) =>
         controller.yearDay(generation, query),
       signIn: async () => undefined,
+      openSettings: async () => undefined,
       syncDetails: async () => ({
         rows: [],
         history: [],

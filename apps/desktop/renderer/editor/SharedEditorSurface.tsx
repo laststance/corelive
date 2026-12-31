@@ -3,32 +3,20 @@ import {
   LIVE_EDITOR_FONT_FAMILY_CLASS,
   LIVE_EDITOR_LINE_HEIGHT,
   LIVE_EDITOR_NOTE_LINES_PER_CAP,
-  LIVE_EDITOR_OPACITY_MAX,
-  LIVE_EDITOR_OPACITY_MIN,
-  LIVE_EDITOR_OPACITY_STEP,
 } from '@corelive/desktop-contract/live-editor-constants'
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
 import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
-import { Label } from '@corelive/live-editor/ui/label'
-import { Slider } from '@corelive/live-editor/ui/slider'
-import { Switch } from '@corelive/live-editor/ui/switch'
+import { X } from 'lucide-react'
 import type * as React from 'react'
 import { useId } from 'react'
 
+import { FinishedLineChecks } from './FinishedLineChecks'
 import { FinishedLineStrikes } from './FinishedLineStrikes'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
-import { isApplePlatform } from './isApplePlatform'
+import { finishKeys } from './isApplePlatform'
 import { COMPLETED_TITLE_MAX_LENGTH } from './liveEditorUtils'
 import { MarkdownHighlights } from './MarkdownHighlights'
-
-interface EditorWindowSettings {
-  opacity: number
-  spacesTrackingEnabled: boolean
-  isUpdatingSpacesTracking: boolean
-  handleSpacesTrackingChange: (enabled: boolean) => void | Promise<void>
-  handleOpacityValueChange: (values: number[]) => void
-}
 
 const NOTE_MAX_LENGTH =
   COMPLETED_TITLE_MAX_LENGTH * LIVE_EDITOR_NOTE_LINES_PER_CAP
@@ -46,7 +34,8 @@ const NO_DRAG_REGION_STYLE = {
 const NOTE_FIELD_LABEL = 'Write one thing'
 
 interface SharedEditorSurfaceProps {
-  windowSettings: EditorWindowSettings
+  /** The ⋯ button with the settings of this window. */
+  windowOptions: React.ReactNode
   textareaProps: Pick<
     React.ComponentProps<'textarea'>,
     | 'ref'
@@ -70,12 +59,9 @@ interface SharedEditorSurfaceProps {
   noteMaxLength?: number
   /** A view over the note, such as Details. The note field stays mounted below it. */
   details?: React.ReactNode
-  /** The view needs the room of the category and opacity row, which changes nothing in it. */
-  hidesControls?: boolean
   isCategoryListPending: boolean
   isCategoryListError: boolean
   onRetryCategories?: () => void
-  isMounted: boolean
   isLiveEditorConfigReady: boolean
   activeCategoryId: string | null
   isNoteFieldDisabled: boolean
@@ -91,12 +77,13 @@ interface SharedEditorSurfaceProps {
 }
 
 /** Renders the bundled desktop panel's writing surface; the native adapter supplies persistence controls.
+ * The note is the window: one row of controls stands above it and one line of text below it.
  * @param props - Current editor state and the controller's interaction handlers.
- * @returns The native editor header, controls, note field, and footer.
+ * @returns The native editor header, note field or the view over it, and footer.
  * @example <SharedEditorSurface {...props} />
  */
 export function SharedEditorSurface({
-  windowSettings,
+  windowOptions,
   textareaProps,
   categoryCount,
   categoryPicker,
@@ -106,9 +93,7 @@ export function SharedEditorSurface({
   nativeFooter,
   noteMaxLength = NOTE_MAX_LENGTH,
   details,
-  hidesControls = false,
   isCategoryListPending,
-  isMounted,
   isLiveEditorConfigReady,
   activeCategoryId,
   isNoteFieldDisabled,
@@ -119,8 +104,6 @@ export function SharedEditorSurface({
 }: SharedEditorSurfaceProps) {
   const isCoarsePointer = useCoarsePointer()
   const noteInputId = useId()
-  const opacityInputId = useId()
-  const spacesInputId = useId()
 
   // Only a loaded config with categories but no active pick can be waiting on a
   // category pick. An empty list is never a prompt: an account with no
@@ -128,43 +111,29 @@ export function SharedEditorSurface({
   // someone to pick from a list that has nothing in it is what this must not do.
   const needsCategoryPick =
     isLiveEditorConfigReady && activeCategoryId === null && categoryCount > 0
-  // Platform copy is read after mount so the server's ⌘ and the first client render agree.
-  const modifierLabel = isMounted && !isApplePlatform() ? 'Ctrl' : '⌘'
   // Ordered by honesty about the disabled field: say why it is not ready before
   // inviting anyone to type into it. A network round trip is long enough that
-  // "⌘ Enter keeps it" over a dead textarea reads as a broken editor.
+  // "⌘ return keeps it" over a dead textarea reads as a broken editor.
   const placeholder = getNotePlaceholder(
     isCategoryListPending,
     needsCategoryPick,
     isCoarsePointer,
-    modifierLabel,
     isNotesOnly,
   )
 
   return (
     <div
-      className="flex h-full min-h-0 w-full flex-col gap-2 overflow-y-auto p-3"
+      className="flex h-full min-h-0 w-full flex-col overflow-y-auto"
       data-live-editor-root
     >
-      <div className="shrink-0 space-y-2">
-        <NativeEditorHeader
-          windowSettings={windowSettings}
-          nativeHeader={nativeHeader}
-          spacesInputId={spacesInputId}
-          closeWindow={closeWindow}
-        />
-
-        {/* Unmount the count observer when disabled, so Ember makes no background reads. */}
-        {ember}
-
-        {!hidesControls && (
-          <EditorCategoryControls
-            categoryPicker={categoryPicker}
-            windowSettings={windowSettings}
-            opacityInputId={opacityInputId}
-          />
-        )}
-      </div>
+      <EditorHeader
+        categoryPicker={categoryPicker}
+        nativeHeader={nativeHeader}
+        windowOptions={windowOptions}
+        closeWindow={closeWindow}
+      />
+      {/* Unmount the count observer when disabled, so Ember makes no background reads. */}
+      {ember && <div className="shrink-0 px-5 pt-4">{ember}</div>}
       {details}
       <EditorNoteField
         textareaProps={textareaProps}
@@ -184,7 +153,7 @@ export function SharedEditorSurface({
         <Button
           type="button"
           variant="secondary"
-          className="h-11 w-full"
+          className="mx-3 mb-2 h-11 shrink-0"
           onClick={handleKeepLineClick}
           disabled={isNoteFieldDisabled}
         >
@@ -201,16 +170,14 @@ export function SharedEditorSurface({
  * @param isCategoryListPending - Whether category loading is still in flight.
  * @param needsCategoryPick - Whether a signed-in user must select a category.
  * @param isCoarsePointer - Whether touch is the primary input.
- * @param modifierLabel - Platform-specific keyboard modifier.
  * @param isNotesOnly - Whether the category is for notes, where nothing is completed.
  * @returns Honest loading, selection, or input guidance.
- * @example getNotePlaceholder(false, false, true, '⌘', false)
+ * @example getNotePlaceholder(false, false, true, false)
  */
 function getNotePlaceholder(
   isCategoryListPending: boolean,
   needsCategoryPick: boolean,
   isCoarsePointer: boolean,
-  modifierLabel: string,
   isNotesOnly: boolean,
 ): string {
   if (isCategoryListPending) return 'Loading your categories…'
@@ -218,116 +185,50 @@ function getNotePlaceholder(
   if (isNotesOnly)
     return isCoarsePointer
       ? 'Write freely.'
-      : `Write freely. ${modifierLabel} Enter starts a new line.`
+      : `Write freely. ${finishKeys()} starts a new line.`
   if (isCoarsePointer) return "Write one thing. Tap Keep when it's done."
-  return `Write one thing. ${modifierLabel} Enter keeps it.`
+  return `Write one thing. ${finishKeys()} keeps it.`
 }
 
-/** Keeps native header space draggable and window controls clickable across save/sync states.
- * {@link SharedEditorSurface} provides the host's action slot and window settings.
- * @example <NativeEditorHeader {...props} />
+/** The one row of controls: what is open at the left, where to go at the right.
+ * Everything between the controls moves the window, so only the controls themselves are excluded.
+ * @example <EditorHeader categoryPicker={picker} nativeHeader={actions} windowOptions={options} closeWindow={close} />
  */
-function NativeEditorHeader({
-  windowSettings,
+function EditorHeader({
+  categoryPicker,
   nativeHeader,
-  spacesInputId,
+  windowOptions,
   closeWindow,
-}: {
-  windowSettings: EditorWindowSettings
-  nativeHeader: React.ReactNode
-  spacesInputId: string
-  closeWindow: () => void
-}) {
-  const {
-    spacesTrackingEnabled,
-    isUpdatingSpacesTracking,
-    handleSpacesTrackingChange,
-  } = windowSettings
+}: Pick<
+  SharedEditorSurfaceProps,
+  'categoryPicker' | 'nativeHeader' | 'windowOptions' | 'closeWindow'
+>) {
   return (
     <header
-      className="flex select-none flex-wrap items-center justify-between gap-2"
+      className="flex shrink-0 select-none items-center justify-between gap-2 border-b border-border px-2 py-1.5"
       style={DRAG_REGION_STYLE}
     >
-      <div className="flex items-center gap-2" style={NO_DRAG_REGION_STYLE}>
-        {nativeHeader}
+      {/* A stretching no-drag wrapper would block window movement through blank space. */}
+      <div className="flex min-w-0" style={NO_DRAG_REGION_STYLE}>
+        {categoryPicker}
       </div>
       <div
-        className="flex min-w-0 flex-1 basis-44 items-center gap-2"
-        style={DRAG_REGION_STYLE}
+        className="flex shrink-0 items-center gap-0.5"
+        style={NO_DRAG_REGION_STYLE}
       >
-        {/* Exclude only controls; a stretching no-drag wrapper blocks window movement through blank space. */}
-        <Switch
-          id={spacesInputId}
-          checked={spacesTrackingEnabled}
-          onCheckedChange={handleSpacesTrackingChange}
-          disabled={isUpdatingSpacesTracking}
-          aria-label="Show LiveEditor on all Mac desktops"
-          style={NO_DRAG_REGION_STYLE}
-        />
-
-        <Label
-          htmlFor={spacesInputId}
-          className="min-w-0 cursor-pointer text-xs text-muted-foreground"
-          style={NO_DRAG_REGION_STYLE}
-        >
-          Follow Spaces
-        </Label>
-        <button
-          type="button"
+        {nativeHeader}
+        {windowOptions}
+        <Button
+          variant="ghost"
+          size="icon"
           onClick={closeWindow}
-          className="ml-auto size-11 shrink-0 rounded-md text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
           aria-label="Close LiveEditor"
-          style={NO_DRAG_REGION_STYLE}
+          title="Close LiveEditor"
         >
-          ✕
-        </button>
+          <X aria-hidden="true" />
+        </Button>
       </div>
     </header>
-  )
-}
-
-/** Groups category selection and native opacity controls without affecting the writing node.
- * @example <EditorCategoryControls {...props} />
- */
-function EditorCategoryControls({
-  categoryPicker,
-  windowSettings,
-  opacityInputId,
-}: Pick<SharedEditorSurfaceProps, 'categoryPicker' | 'windowSettings'> & {
-  opacityInputId: string
-}) {
-  const { opacity, handleOpacityValueChange } = windowSettings
-  const opacityValue = [opacity]
-  return (
-    <div
-      className="flex flex-wrap items-center gap-2 text-xs"
-      style={NO_DRAG_REGION_STYLE}
-    >
-      {categoryPicker}
-
-      <div className="flex min-w-32 flex-1 items-center gap-2">
-        <Label
-          htmlFor={opacityInputId}
-          className="text-xs text-muted-foreground"
-        >
-          Opacity
-        </Label>
-        <Slider
-          id={opacityInputId}
-          min={LIVE_EDITOR_OPACITY_MIN}
-          max={LIVE_EDITOR_OPACITY_MAX}
-          step={LIVE_EDITOR_OPACITY_STEP}
-          value={opacityValue}
-          onValueChange={handleOpacityValueChange}
-          className="flex-1"
-          aria-label="Window opacity"
-        />
-
-        <span className="w-10 text-right tabular-nums">
-          {Math.round(opacity * 100)}%
-        </span>
-      </div>
-    </div>
   )
 }
 
@@ -364,7 +265,8 @@ function EditorNoteField({
   const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
     settings
   // One source for the field's text metrics: the layers must wrap exactly like the field.
-  const noteFieldPaddingClass = 'p-3'
+  // The text starts under the name of its category.
+  const noteFieldPaddingClass = 'px-5 py-4'
   const noteFieldFontClass = LIVE_EDITOR_FONT_FAMILY_CLASS[liveEditorFontFamily]
   const noteFieldFontStyle: React.CSSProperties = {
     fontSize: `${liveEditorFontSize}px`,
@@ -403,9 +305,8 @@ function EditorNoteField({
           // is the whole panel, so the caret is the focus cue. `outline-none`
           // drops the UA ring; keep it if you re-add a ring so the two never
           // stack. Deliberate WCAG 2.4.7 trade-off for this textarea.
-          'min-h-16 min-w-0 flex-1 resize-none rounded-lg border outline-none',
+          'min-h-16 min-w-0 flex-1 resize-none bg-transparent outline-none placeholder:text-muted-foreground',
           noteFieldPaddingClass,
-          'bg-background/60',
           // The saved face is a stock Tailwind utility (see the class map).
           noteFieldFontClass,
         )}
@@ -424,6 +325,10 @@ function EditorNoteField({
       )}
       {strikeFinishedLines && (
         <FinishedLineStrikes {...layerProps} isMarkdown={highlightMarkdown} />
+      )}
+      {/* A code block in a category for notes has to show its text as it is. */}
+      {strikeFinishedLines && !highlightMarkdown && (
+        <FinishedLineChecks {...layerProps} />
       )}
     </div>
   )

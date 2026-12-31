@@ -47,11 +47,10 @@ export function NativeStateScene({
   }
   const title = stateCopy[snapshot.phase].title
   return (
-    <main className="flex h-dvh min-w-0 flex-col gap-3 overflow-y-auto p-4 font-sans text-sm">
+    <main className="flex h-dvh min-w-0 flex-col gap-4 overflow-y-auto px-5 py-3 font-sans text-sm">
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold">CoreLive</span>
         <Button
-          className="offline-action"
           variant="ghost"
           size="sm"
           aria-label="Close LiveEditor"
@@ -65,10 +64,15 @@ export function NativeStateScene({
       <div className="flex flex-wrap gap-2">
         {snapshot.phase !== 'opening' && (
           <Button
-            className="offline-action"
             variant="outline"
             disabled={busy}
-            onClick={() => void run(async () => host.retry())}
+            onClick={() =>
+              // When it works, this screen goes away before anyone reads the message.
+              void run(
+                async () => host.retry(),
+                'Still could not open your writing. Your files are safe.',
+              )
+            }
           >
             Retry
           </Button>
@@ -76,7 +80,6 @@ export function NativeStateScene({
         {snapshot.phase === 'recovery' && (
           <>
             <Button
-              className="offline-action"
               variant="outline"
               disabled={busy}
               onClick={() =>
@@ -90,7 +93,8 @@ export function NativeStateScene({
             </Button>
             {snapshot.canRecover && (
               <Button
-                className="offline-action"
+                // The next step has the filled button once the copy is on the screen.
+                variant={preview ? 'outline' : 'default'}
                 disabled={busy}
                 onClick={() =>
                   void run(async () =>
@@ -137,37 +141,45 @@ function RecoveryPreview({
   run: (operation: () => Promise<unknown>, success?: string) => Promise<void>
   onCancel: () => void
 }) {
+  const categories = preview.workspace.categories.filter(
+    (category) => !category.removed,
+  )
   return (
     <section
       aria-label="Recovery copy preview"
       className="space-y-3 border-t border-border pt-3"
     >
       <p>
-        Recovery copy last written:{' '}
+        Written on{' '}
         <time dateTime={new Date(preview.savedAt).toISOString()}>
-          {new Date(preview.savedAt).toLocaleString()}
+          {new Date(preview.savedAt).toLocaleString('en-US', {
+            dateStyle: 'long',
+            timeStyle: 'short',
+            hourCycle: 'h23',
+          })}
         </time>
-        . Saved revision {preview.workspace.revision}.
+        .{' '}
+        {categories.length > 1 &&
+          `It holds the notes of ${categories.length} categories: ${categories.map(({ name }) => name).join(', ')}.`}
       </p>
-      <p>
-        Category:{' '}
+      <h2 className="font-medium">
         {
-          preview.workspace.categories.find(
+          categories.find(
             (category) => category.id === preview.workspace.selectedCategoryId,
           )?.name
         }
-      </p>
-      <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded border border-border p-2 text-xs">
+      </h2>
+      <pre className="wrap-anywhere max-h-40 overflow-auto whitespace-pre-wrap rounded-md border border-border p-3 font-sans leading-5">
         {preview.workspace.draft.rows.map((row) => row.text).join('\n') ||
           'No writing in this category.'}
       </pre>
       <p>
-        Use this copy for all categories. More recent changes may be missing.
-        The original files will remain available for recovery.
+        {categories.length > 1 && 'This copy brings back all categories. '}
+        Newer changes may be missing. The files that did not open stay on this
+        Mac.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
-          className="offline-action"
           disabled={busy}
           onClick={() =>
             void run(
@@ -178,12 +190,7 @@ function RecoveryPreview({
         >
           Use this copy
         </Button>
-        <Button
-          className="offline-action"
-          variant="outline"
-          disabled={busy}
-          onClick={() => onCancel()}
-        >
+        <Button variant="outline" disabled={busy} onClick={() => onCancel()}>
           Cancel
         </Button>
       </div>
@@ -194,11 +201,11 @@ function RecoveryPreview({
 const stateCopy = {
   opening: {
     title: 'Opening your writing…',
-    description: 'Opening locally saved writing.',
+    description: 'It is saved on this Mac.',
   },
   recovery: {
     title: 'Your writing needs recovery',
     description:
-      'CoreLive could not safely open the saved workspace. The original files are preserved. Preview an available recovery copy or export your files before choosing what to restore.',
+      'CoreLive could not open the file with your notes. Nothing was deleted or changed. Look at the recovery copy, or export your files first.',
   },
 } as const

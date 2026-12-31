@@ -98,26 +98,21 @@ export function DailyLinesSetting() {
   return (
     <form
       className="space-y-3"
-      aria-labelledby={`${formId}-title`}
+      aria-label="Daily lines"
       onSubmit={(event) => {
         event.preventDefault()
         void save()
       }}
     >
-      <div className="space-y-1">
-        <h3 id={`${formId}-title`} className="settings-label">
-          Daily lines
-        </h3>
-        <p
-          id={`${formId}-hint`}
-          className="type-small leading-5 text-muted-foreground"
-        >
-          One per row. CoreLive adds them to the note once a day. Lines that are
-          still open are not added twice.
-        </p>
-      </div>
+      <p
+        id={`${formId}-hint`}
+        className="type-small leading-5 text-muted-foreground"
+      >
+        CoreLive writes these lines into the note once a day. Put each one in a
+        row of its own. A line that is still open is not added twice.
+      </p>
       <textarea
-        aria-labelledby={`${formId}-title`}
+        aria-label="Daily lines"
         aria-describedby={`${formId}-hint`}
         rows={4}
         value={text}
@@ -146,7 +141,7 @@ export function DailyLinesSetting() {
               categoryId: event.target.value,
             }))
           }}
-          className="border-control-border h-11 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
+          className="border-control-border pointer-coarse:h-11 h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
         >
           {ordered.map((category) => (
             <option key={category.id} value={category.id}>
@@ -155,19 +150,22 @@ export function DailyLinesSetting() {
           ))}
         </select>
       </div>
-      <Button type="submit" size="sm" disabled={!isChanged || isSaving}>
-        Save
-      </Button>
-      <p
-        role={message?.kind === 'refused' ? 'alert' : 'status'}
-        className={
-          message?.kind === 'refused'
-            ? 'type-small text-destructive'
-            : 'type-small text-muted-foreground'
-        }
-      >
-        {message?.text}
-      </p>
+      <div className="flex items-center gap-3">
+        <Button type="submit" size="sm" disabled={!isChanged || isSaving}>
+          Save
+        </Button>
+        <p
+          role={message?.kind === 'refused' ? 'alert' : 'status'}
+          className={
+            message?.kind === 'refused'
+              ? 'type-small text-destructive'
+              : 'type-small text-muted-foreground'
+          }
+        >
+          {/* The other settings are saved at once, so this one has to say that it waits. */}
+          {message?.text ?? (isChanged ? 'Not saved yet.' : undefined)}
+        </p>
+      </div>
     </form>
   )
 }

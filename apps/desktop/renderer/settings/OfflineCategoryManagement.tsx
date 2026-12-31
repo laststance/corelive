@@ -1,10 +1,11 @@
 import { Button } from '@corelive/live-editor/ui/button'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import {
   CategoryManagementPanel,
   type CategoryPanelMode,
 } from '../editor/CategoryManagementPanel'
+import { ColorDot } from '../editor/ColorDot'
 
 import { useSettings } from './SettingsProvider'
 
@@ -22,6 +23,7 @@ import { useSettings } from './SettingsProvider'
 export function OfflineCategoryManagement() {
   const { snapshot, sendCategoryCommand } = useSettings()
   const [mode, setMode] = useState<CategoryPanelMode | null>(null)
+  const list = useRef<HTMLUListElement>(null)
   if (snapshot.phase !== 'ready')
     return (
       <p className="type-small leading-5 text-muted-foreground" role="status">
@@ -42,18 +44,24 @@ export function OfflineCategoryManagement() {
   const panelKey = mode?.kind === 'edit' ? mode.categoryId : 'create'
   return (
     <div className="space-y-3">
-      <ul className="divide-y">
+      <ul
+        ref={list}
+        tabIndex={-1}
+        aria-label="Categories"
+        className="divide-y rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {rows.map(({ category, depth }) => (
           <li
             key={category.id}
             className="flex items-center justify-between gap-3 py-1"
             style={{ paddingInlineStart: depth * 16 }}
           >
-            <span className="min-w-0 truncate" title={category.name}>
-              {category.name}
-              <span className="type-small ml-2 text-muted-foreground">
-                {category.color}
+            <span className="flex min-w-0 items-center gap-2.5">
+              <ColorDot color={category.color} />
+              <span className="truncate" title={category.name}>
+                {category.name}
               </span>
+              <span className="sr-only">{category.color}</span>
             </span>
             <Button
               variant="ghost"
@@ -72,7 +80,11 @@ export function OfflineCategoryManagement() {
           mode={mode}
           categories={live}
           onCommand={sendCategoryCommand}
-          onDone={() => setMode(null)}
+          onDone={() => {
+            setMode(null)
+            // The form goes away with its button, and the button that opened it can be new.
+            requestAnimationFrame(() => list.current?.focus())
+          }}
         />
       ) : (
         <Button

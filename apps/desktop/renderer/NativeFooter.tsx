@@ -3,14 +3,17 @@ import type {
   OfflineEditorSnapshot,
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
-import { AlertCircle, Undo2, X } from 'lucide-react'
-import { useEffect, useRef, type RefObject } from 'react'
+import { AlertCircle, CalendarDays, Undo2, X } from 'lucide-react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 
 import type {
   DurableEditorSnapshot,
   DurableEditorStore,
 } from './editor/DurableEditorStore'
+import { finishKeys } from './editor/isApplePlatform'
+import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 
 export type ActionFeedback = {
   text: string
@@ -22,7 +25,8 @@ export type ActionFeedback = {
   isProblem?: true
 }
 export type ActionOutcome = {
-  success: string
+  /** Left out when the writer sees by itself that it worked. */
+  success?: string
   failure?: string
   durationMs?: number
 }
@@ -35,6 +39,12 @@ type FooterProps = {
   main: Extract<OfflineEditorSnapshot, { phase: 'ready' }>
   store: DurableEditorStore
   view: EditorView
+  /** Settings ▸ LiveEditor ▸ "Show save and sync status" puts {@link NativeFooter} away. */
+  hasStatusLine: boolean
+  /** The selected category is for notes, where no line is finished. */
+  isNotesOnly: boolean
+  /** The accelerator that brings LiveEditor back, or an empty string. */
+  shortcut: string
   detailsButton: RefObject<HTMLButtonElement | null>
   onDetails: () => void
   yearButton: RefObject<HTMLButtonElement | null>
@@ -49,62 +59,207 @@ type FooterProps = {
   ) => Promise<void>
 }
 
-/** Keeps routine save and sync text within a fixed 48px footprint.
- * Actions live in the header and Details, so background work cannot resize writing.
+/** Finds the line that was finished a moment ago, while Undo for it is still offered beside the note.
+ * @example const completion = justFinished(state, main)
+ */
+function justFinished({
+  state,
+  main,
+}: Pick<FooterProps, 'state' | 'main'>): OfflineCompletion | undefined {
+  return state.notice
+    ? main.workspace.recentUndo.find((entry) => entry.id === state.notice?.id)
+    : undefined
+}
+
+/**
+ * The one line below the note: what happened to the writing, and at most one thing to do about it.
+ *
+ * Its height never changes, so background work cannot move the text above it. Unsaved writing comes
+ * before every other message. {@link NativeEditor} leaves it out when the writer turned it off.
  * @example <NativeFooter {...props} />
  */
 export function NativeFooter(props: FooterProps) {
+  const { text, detail, isFailure, actions } = describeStatus(props)
   return (
-    <footer
-      className="offline-status-footer h-12 shrink-0 overflow-hidden py-1 font-sans text-xs"
-      aria-label="Writing status"
-      role="status"
-      aria-live="polite"
-    >
-      {/* A long file name is cut; the tooltip has it whole. */}
-      <p
-        className="truncate leading-5"
-        title={saveCopy(props.state, props.main.workspace)}
-      >
-        {saveCopy(props.state, props.main.workspace)}
-      </p>
-      {/* A device that was never attached (or deliberately signed out) shows only the save line. */}
-      {syncCopy(props.main.sync) && (
-        <p className="truncate leading-5 text-muted-foreground">
-          {syncCopy(props.main.sync)}
-        </p>
+    <footer className="flex h-10 shrink-0 items-center gap-2 border-t border-border pl-5 pr-2 font-sans text-xs">
+      {isFailure && (
+        <AlertCircle
+          className="size-4 shrink-0 text-destructive"
+          aria-hidden="true"
+        />
       )}
+      {/* The buttons stand outside, so a screen reader reads the message and not its buttons. */}
+      <div
+        className="min-w-0 flex-1 leading-4 text-muted-foreground"
+        aria-label="Writing status"
+        role="status"
+        aria-live="polite"
+      >
+        {/* A long file name is cut; the tooltip has it whole. */}
+        <p
+          className={cn(
+            detail ? 'truncate' : 'line-clamp-2',
+            isFailure && 'font-medium text-foreground',
+          )}
+          title={text}
+        >
+          {text}
+        </p>
+        {detail && (
+          <p className="truncate" title={detail}>
+            {detail}
+          </p>
+        )}
+      </div>
+      {actions}
     </footer>
   )
 }
 
-/** Provides the same recovery entry and Undo slot in every save/sync state.
- * {@link PreparedEditor} keeps this mounted independently of footer visibility.
+/** Picks what the line below the note says; the first case that applies wins.
+ * @returns The message, a quieter second line, and what stands at the right.
+ * @example describeStatus(props) // => { text: 'Finished. It stays with today.', actions: <Button>Undo</Button> }
+ */
+function describeStatus(props: FooterProps): {
+  text: string
+  detail?: string
+  isFailure?: true
+  actions?: ReactNode
+} {
+  const { state, main, store, view } = props
+  // A view over the note shows its results by itself, below its list.
+  const feedback = view === 'note' ? props.feedback : null
+  if (state.save === 'failed' || props.retrying)
+    return {
+      text: props.retrying ? 'Saving on this Mac…' : 'Not saved on this Mac',
+      ...(feedback ? { detail: feedback.text } : {}),
+      isFailure: true,
+      actions: view !== 'details' && <RecoveryActions {...props} />,
+    }
+  if (feedback)
+    return {
+      text: feedback.text,
+      actions: <FeedbackActions {...props} feedback={feedback} />,
+    }
+  if (view === 'note' && state.error)
+    return {
+      text: state.error,
+      actions: <DismissButton onDismiss={() => store.dismissRefusal()} />,
+    }
+  // Details has Undo beside each line.
+  const completion = view === 'details' ? undefined : justFinished(props)
+  if (completion)
+    return {
+      text: 'Finished. It stays with today.',
+      actions: (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-xs"
+          aria-label="Undo the last finished line"
+          disabled={state.busy}
+          onClick={() => void props.onUndo(completion)}
+        >
+          <Undo2 aria-hidden="true" />
+          Undo
+        </Button>
+      ),
+    }
+  const sync = syncCopy(main.sync)
+  return {
+    text: saveCopy(state, main.workspace),
+    // A device that was never attached (or deliberately signed out) shows only the save line.
+    ...(sync ? { detail: sync } : {}),
+    actions:
+      main.sync.state === 'sign-in-to-sync' ? (
+        view !== 'details' && <SignInButton {...props} />
+      ) : (
+        <KeyHint {...props} />
+      ),
+  }
+}
+
+/** Names the one key that a new person needs next, until they have used it.
+ *
+ * The words in the empty note go away with the first letter, which is when Command+Enter is needed.
+ * After the first finished line it says how to get this window back, because the window has no icon
+ * of its own. From the second line on it is empty.
+ * @example <KeyHint {...props} />
+ */
+function KeyHint({ state, main, view, isNotesOnly, shortcut }: FooterProps) {
+  const { eligibleUndoCount, today } = main.workspace
+  const finished = Math.max(eligibleUndoCount, today.total)
+  if (view !== 'note' || isNotesOnly || finished > 1) return null
+  const [key, effect] =
+    finished === 1
+      ? [
+          formatAcceleratorForDisplay(shortcut, 'darwin'),
+          'shows and hides this window',
+        ]
+      : state.text.trim() !== ''
+        ? [finishKeys(), 'finishes the line']
+        : ['', '']
+  if (!key) return null
+  return (
+    <p className="min-w-0 pr-3 text-right leading-4 text-muted-foreground">
+      <kbd className="font-sans font-medium text-foreground">{key}</kbd>{' '}
+      {effect}
+    </p>
+  )
+}
+
+/** Opens the login window, beside the words that say why.
+ * {@link NativeFooter} and {@link NativeStatusActions} share it.
+ * @example <SignInButton {...props} />
+ */
+function SignInButton({ run, store }: FooterProps) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="shrink-0 text-xs"
+      onClick={() =>
+        void run(async () => store.host.signIn(), {
+          failure: 'Could not open sign in. Please try again.',
+        })
+      }
+    >
+      Sign in
+    </Button>
+  )
+}
+
+/** Says why someone should look into Details, or undefined when there is no reason.
+ * {@link NativeHeaderActions} shows it as a sign on its button, with these words for the tooltip.
+ * @example describeAttention(props) // => 'You are signed out.'
+ */
+function describeAttention({
+  state,
+  main,
+  feedback,
+}: FooterProps): string | undefined {
+  const { blockedCount } = main.workspace
+  if (state.save === 'failed') return 'Not saved on this Mac.'
+  if (blockedCount > 0)
+    return blockedCount === 1
+      ? '1 line needs your decision.'
+      : `${blockedCount} lines need your decision.`
+  if (main.sync.state === 'sign-in-to-sync') return 'You are signed out.'
+  return state.error || feedback?.isProblem
+    ? 'Something needs attention.'
+    : undefined
+}
+
+/** Provides the same way into Details and Your year in every save/sync state.
+ * {@link PreparedEditor} keeps this mounted independently of footer visibility. Undo stands here
+ * only while the line below the note, its usual place, is turned off.
  * @example <NativeHeaderActions {...props} />
  */
 export function NativeHeaderActions(props: FooterProps) {
-  const { state, main, view, detailsButton, onDetails, yearButton, onYear } =
-    props
-  const completion = state.notice
-    ? main.workspace.recentUndo.find((entry) => entry.id === state.notice?.id)
-    : undefined
+  const { state, view, detailsButton, onDetails, yearButton, onYear } = props
+  const completion = props.hasStatusLine ? undefined : justFinished(props)
   const failed = state.save === 'failed'
-  // Only Details shows it, and nobody looks there without a sign.
-  const hasProblem = props.feedback?.isProblem === true
-  const attention =
-    main.sync.state === 'sign-in-to-sync' ||
-    Boolean(state.error) ||
-    main.workspace.blockedCount > 0 ||
-    hasProblem
-  const label = props.retrying
-    ? 'Saving'
-    : failed
-      ? state.busy
-        ? 'Saving'
-        : 'Not saved'
-      : attention
-        ? 'Attention'
-        : 'Details'
+  const attention = describeAttention(props)
   const recovery = useRef<HTMLSpanElement>(null)
   const previousSave = useRef(state.save)
   useEffect(() => {
@@ -118,49 +273,55 @@ export function NativeHeaderActions(props: FooterProps) {
     if (state.save !== 'saving') previousSave.current = state.save
   }, [state.save])
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <>
+      {completion && (
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Undo the last finished line"
+          title="Undo the last finished line"
+          disabled={state.busy}
+          onClick={() => void props.onUndo(completion)}
+        >
+          <Undo2 aria-hidden="true" />
+        </Button>
+      )}
       <Button
         ref={detailsButton}
-        className="h-11 w-24 px-2"
+        className="px-2.5 aria-expanded:bg-accent"
         variant="ghost"
         aria-expanded={view === 'details'}
         aria-controls="completion-details"
-        aria-label={
-          failed
-            ? 'Not saved on this Mac. Open details and recovery'
-            : hasProblem
-              ? 'Something needs attention. Open details'
-              : attention
-                ? 'Completion updates need attention. Open details'
-                : 'Details'
-        }
+        aria-label={attention ? `${attention} Open details` : 'Details'}
+        title={attention}
         onClick={onDetails}
       >
-        {label}
+        {attention && (
+          <AlertCircle
+            className={failed ? 'text-destructive' : undefined}
+            aria-hidden="true"
+          />
+        )}
+        {failed || props.retrying
+          ? state.busy || props.retrying
+            ? 'Saving'
+            : 'Not saved'
+          : 'Details'}
       </Button>
       <Button
         ref={yearButton}
-        className="h-11 px-2"
+        className="px-2.5 aria-expanded:bg-accent"
         variant="ghost"
         aria-expanded={view === 'year'}
         aria-controls="your-year"
+        aria-label="Your year"
+        title="Your year"
         onClick={onYear}
       >
-        Your year
+        {/* A narrow window has no room for both words. */}
+        <CalendarDays className="min-[440px]:hidden" aria-hidden="true" />
+        <span className="max-[439px]:hidden">Your year</span>
       </Button>
-      <div className="size-11 shrink-0">
-        {completion && (
-          <Button
-            className="size-11 p-0"
-            variant="ghost"
-            aria-label="Undo last completion"
-            disabled={state.busy}
-            onClick={() => void props.onUndo(completion)}
-          >
-            <Undo2 className="size-4" aria-hidden="true" />
-          </Button>
-        )}
-      </div>
       <span ref={recovery} className="sr-only" role="status" />
       <span className="sr-only" role="alert">
         {failed
@@ -168,23 +329,105 @@ export function NativeHeaderActions(props: FooterProps) {
           : (state.error ?? '')}
       </span>
       <span className="sr-only" role="status">
-        {view === 'note' && props.feedback
+        {view === 'note' && props.feedback && !props.hasStatusLine
           ? 'Action result available in Details.'
           : ''}
       </span>
-    </div>
+    </>
   )
 }
 
-/** Retains recovery and save feedback inside the existing scrollable Details pane.
+/** Offers what can be done about unsaved writing or a missing sign-in at the top of {@link NativeDetails}.
+ * It is empty while everything is in order, so the finished lines come first.
  * @example <NativeStatusActions {...props} />
  */
 export function NativeStatusActions(props: FooterProps) {
+  const { state, main, store, retrying, run } = props
+  if (state.save === 'failed' || retrying)
+    return (
+      <div className="space-y-2">
+        <p className="flex items-center gap-1.5 font-medium">
+          <AlertCircle
+            className="size-4 shrink-0 text-destructive"
+            aria-hidden="true"
+          />
+          {retrying ? 'Saving on this Mac…' : 'Not saved on this Mac'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <RecoveryActions {...props} />
+          {state.unsavedCategoryCount > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void run(async () => store.copyUnsavedWriting(), {
+                  success: 'Unsaved categories copied with their names.',
+                })
+              }
+            >
+              Copy unsaved categories
+            </Button>
+          )}
+        </div>
+      </div>
+    )
+  if (main.sync.state === 'sign-in-to-sync')
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <p className="min-w-48 flex-1">
+          You are signed out. Your finished lines are safe on this Mac. Sign in
+          to see them on CoreLive Dashboard too.
+        </p>
+        <SignInButton {...props} />
+      </div>
+    )
+  if (main.sync.state === 'waiting')
+    return (
+      <p className="text-muted-foreground">
+        You are offline. You can write, finish lines and change categories.
+        CoreLive Dashboard gets it all when there is a connection.
+      </p>
+    )
+  return null
+}
+
+/** The two ways out of a failed save, beside the message that says so.
+ * {@link NativeFooter} and {@link NativeStatusActions} share it.
+ * @example <RecoveryActions {...props} />
+ */
+function RecoveryActions({
+  state,
+  store,
+  run,
+  retrying,
+  onRetry,
+}: FooterProps) {
   return (
-    <div className="space-y-3 border-b border-border pb-3">
-      <SaveStatus {...props} />
-      <SyncStatus {...props} />
-      <CompletionFeedback {...props} />
+    <div className="flex shrink-0 flex-wrap gap-2">
+      <Button
+        size="sm"
+        variant="outline"
+        className="text-xs"
+        disabled={state.busy || retrying}
+        onClick={() => void onRetry()}
+      >
+        Retry
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        className="text-xs"
+        onClick={() =>
+          void run(async () => store.copyWriting(), {
+            success: 'Copied',
+            failure:
+              'Could not copy. Close Details, then select your writing and copy it.',
+            durationMs: 2000,
+          })
+        }
+      >
+        Copy writing
+      </Button>
     </div>
   )
 }
@@ -209,7 +452,7 @@ function saveCopy(
     : `Saved on this Mac. ⌘S writes ${name}`
 }
 
-/** Separates completion synchronization from local writing safety.
+/** Keeps the state of CoreLive Dashboard apart from the safety of the writing on this Mac.
  * Returns an empty string for a local-only Mac so no sync line is rendered.
  * @param sync - Attachment and sync state published by main.
  * @returns The sync line copy, or '' when nothing should be shown.
@@ -219,104 +462,15 @@ function syncCopy(sync: OfflineSyncStatus): string {
   const count = sync.waitingCount
   const pending =
     count === 0
-      ? 'No completion updates pending'
-      : `${count} completion ${count === 1 ? 'update' : 'updates'} pending`
+      ? ''
+      : `${count} ${count === 1 ? 'change waits' : 'changes wait'} to sync`
   return {
     'local-only': '',
-    waiting: `Offline · ${pending}`,
-    syncing: 'Syncing completion updates…',
-    'sign-in-to-sync': 'Sign in to sync completions',
-    synced: pending,
+    waiting: pending ? `Offline. ${pending}` : 'Offline',
+    syncing: 'Syncing with CoreLive Dashboard…',
+    'sign-in-to-sync': 'Sign in to sync your finished lines',
+    synced: pending || 'Synced with CoreLive Dashboard',
   }[sync.state]
-}
-
-/** Keeps failed-save recovery beside its label; sync prompts never compete with unsafe local writing.
- * @example <SaveStatus {...props} />
- */
-function SaveStatus({
-  state,
-  main,
-  store,
-  run,
-  retrying,
-  onRetry,
-}: FooterProps) {
-  if (state.save === 'failed' || retrying)
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <p className="flex items-center gap-1 font-medium text-foreground">
-          <AlertCircle
-            className="size-4 shrink-0 text-destructive"
-            aria-hidden="true"
-          />
-          {retrying ? 'Saving on this Mac…' : 'Not saved on this Mac'}
-        </p>
-        <div className="flex flex-wrap gap-1">
-          <Button
-            className="offline-action"
-            size="sm"
-            variant="ghost"
-            disabled={state.busy || retrying}
-            onClick={() => void onRetry()}
-          >
-            Retry
-          </Button>
-          <Button
-            className="offline-action"
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              void run(async () => store.copyWriting(), {
-                success: 'Copied',
-                failure:
-                  'Could not copy. Close Details, then select your writing and copy it.',
-                durationMs: 2000,
-              })
-            }
-          >
-            Copy writing
-          </Button>
-          {state.unsavedCategoryCount > 0 && (
-            <Button
-              className="offline-action"
-              size="sm"
-              variant="ghost"
-              onClick={() =>
-                void run(async () => store.copyUnsavedWriting(), {
-                  success: 'Unsaved categories copied with their names.',
-                })
-              }
-            >
-              Copy unsaved categories
-            </Button>
-          )}
-        </div>
-      </div>
-    )
-  return (
-    <p className="text-muted-foreground">{saveCopy(state, main.workspace)}</p>
-  )
-}
-
-/** Names the synchronized object explicitly so pending completions cannot imply draft CloudSync.
- * @example <SyncStatus {...props} />
- */
-function SyncStatus({ main, store, run }: FooterProps) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-      {syncCopy(main.sync) && <p>{syncCopy(main.sync)}</p>}
-      {main.sync.state === 'sign-in-to-sync' && (
-        <Button
-          className="offline-action"
-          variant="ghost"
-          size="sm"
-          onClick={() => void run(async () => store.host.signIn())}
-        >
-          Sign in
-        </Button>
-      )}
-    </div>
-  )
 }
 
 /** Announces an actual action result and offers optional navigation after cross-category restoration.
@@ -334,9 +488,9 @@ export function ActionMessage({
 } & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
   const lines = error && feedback ? 'truncate' : 'line-clamp-2'
   return (
-    <div className="flex items-center">
+    <div className="flex min-h-10 items-center gap-2 pl-5 pr-2">
       {/* The space above and below stands here: on the text it would show the top of a third line. */}
-      <div className="min-w-0 flex-1 py-1.5 text-xs">
+      <div className="min-w-0 flex-1 py-1 text-xs">
         {error && (
           <p className={lines} title={error}>
             {error}
@@ -348,64 +502,56 @@ export function ActionMessage({
           </p>
         )}
       </div>
-      {feedback?.categoryId !== undefined && (
-        <Button
-          className="offline-action"
-          variant="ghost"
-          size="sm"
-          onClick={() => void onSelect(feedback.categoryId!)}
-        >
-          View
-        </Button>
-      )}
       {feedback && (
-        <Button
-          className="offline-action"
-          variant="ghost"
-          size="sm"
-          aria-label="Dismiss message"
-          title="Dismiss"
-          onClick={onDismiss}
-        >
-          <X aria-hidden="true" />
-        </Button>
+        <FeedbackActions
+          feedback={feedback}
+          onDismiss={onDismiss}
+          onSelect={onSelect}
+        />
       )}
     </div>
   )
 }
 
-/** Shows only an acknowledged local completion; the store and its feedback timer own its lifetime.
- * @example <CompletionFeedback {...props} />
+/** Leads to the category that got its text back, or puts the message away.
+ * @example <FeedbackActions feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */
-function CompletionFeedback({ state, main, store, onUndo }: FooterProps) {
-  if (!state.notice) return null
-  const completion = main.workspace.recentUndo.find(
-    (entry) => entry.id === state.notice?.id,
-  )
-  if (!completion) return null
+function FeedbackActions({
+  feedback,
+  onDismiss,
+  onSelect,
+}: { feedback: ActionFeedback } & Pick<FooterProps, 'onDismiss' | 'onSelect'>) {
   return (
-    <div className="flex flex-wrap items-center gap-x-2 border-t border-border">
-      <p className="min-w-0 flex-1 truncate" title={completion.title}>
-        Kept: {completion.title}
-      </p>
-      <Button
-        className="offline-action"
-        variant="ghost"
-        size="sm"
-        disabled={state.busy}
-        onClick={() => void onUndo(completion)}
-      >
-        Undo
-      </Button>
-      <Button
-        className="offline-action"
-        variant="ghost"
-        size="sm"
-        aria-label="Dismiss completion"
-        onClick={() => store.dismissNotice()}
-      >
-        Dismiss
-      </Button>
+    <div className="flex shrink-0 items-center gap-1">
+      {feedback.categoryId !== undefined && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-xs"
+          onClick={() => void onSelect(feedback.categoryId!)}
+        >
+          View
+        </Button>
+      )}
+      <DismissButton onDismiss={onDismiss} />
     </div>
+  )
+}
+
+/** Puts a message away that has no time limit.
+ * @example <DismissButton onDismiss={dismiss} />
+ */
+function DismissButton({ onDismiss }: { onDismiss: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-8 shrink-0"
+      aria-label="Dismiss message"
+      title="Dismiss"
+      onClick={onDismiss}
+    >
+      <X aria-hidden="true" />
+    </Button>
   )
 }

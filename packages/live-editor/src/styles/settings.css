@@ -4,17 +4,26 @@
 }
 .settings-section
   button:not([role='switch']):not([role='radio']):not([role='slider']) {
-  min-height: 44px;
+  min-height: 36px;
   max-width: 100%;
   height: auto;
   white-space: normal;
 }
 .settings-options label {
-  min-height: 44px;
+  min-height: 36px;
   flex: 1;
 }
 .settings-section [data-slot='slider'] {
-  min-height: 44px;
+  min-height: 36px;
+}
+/* DESIGN.md, "The Control height Rule". */
+@media (pointer: coarse) {
+  .settings-section
+    button:not([role='switch']):not([role='radio']):not([role='slider']),
+  .settings-options label,
+  .settings-section [data-slot='slider'] {
+    min-height: 44px;
+  }
 }
 .settings-section [role='radio']:not(.sr-only),
 .settings-section [role='slider'],

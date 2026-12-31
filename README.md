@@ -16,12 +16,13 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 
 ## Write and finish lines
 
-- `⌘ Enter` finishes the line with the caret. The line stays in the note with a strike.
+- `⌘ Enter` finishes the line with the caret. The line stays in the note with a strike. `⌘Z` or **Undo** below the note takes it back.
 - **Details** lists the lines you finished. **Undo** there has no time limit, and **Change category** moves a finished line.
-- The category menu above the note holds your categories. A category can have categories inside it, on two levels.
+- The category menu at the top left holds your categories. A category can have categories inside it, on two levels.
 - Mark a category **For notes** to write freely. `⌘ Enter` starts a new line there, and Markdown is highlighted.
 - **Settings ▸ LiveEditor ▸ Daily lines** adds the same lines to a note once a day.
 - **Settings ▸ Shortcuts & Sound** sets a key that opens LiveEditor from any app.
+- **⋯** at the top right shows LiveEditor on all desktops, changes its opacity, and opens Settings.
 - **Your year** (`⌘Y`) has one cell for each of the last 365 days, warmer with more finished lines. Choose a day to read its lines with their time and category. It shows the lines of this Mac.
 
 ## Open and save files
@@ -30,10 +31,10 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 
 ## Add the page you read in Chrome
 
-1. In **Settings ▸ Application**, turn on **Chrome extension**.
-2. Press **Show Extension Folder**.
-3. In Chrome, open `chrome://extensions`, and turn on **Developer mode**.
-4. Drop the folder on the page.
+1. In **Settings ▸ Application**, press **Show Extension Folder**.
+2. In Chrome, open `chrome://extensions`, and turn on **Developer mode**.
+3. Drop the folder on the page.
+4. Back in **Settings ▸ Application**, turn on **Chrome extension**.
 
 Press the CoreLive button in the toolbar, or `⌥⇧K`, to add the page to your finished lines.
 

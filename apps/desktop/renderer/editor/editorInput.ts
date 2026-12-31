@@ -78,6 +78,8 @@ export function useEditorInput(options: {
   value: string
   onChange: (text: string, editRange?: TextEditRange) => void
   onKeep: (textarea: HTMLTextAreaElement) => void
+  /** Command+Z was pressed. Answers whether it took back a finish; else the browser undoes typing. */
+  onUndoFinish?: () => boolean
   /** The category is for notes: Command+Enter writes a line break instead of keeping the line. */
   isNotesOnly?: boolean
   onSelection?: (selection: EditorSelection) => void
@@ -128,6 +130,16 @@ export function useEditorInput(options: {
       onCompositionEnd: (_event: CompositionEvent<HTMLTextAreaElement>): void =>
         options.onComposition?.(false),
       onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>): void => {
+        if (
+          event.key === 'z' &&
+          event.metaKey &&
+          !event.shiftKey &&
+          !isEditorComposing(event) &&
+          options.onUndoFinish?.()
+        ) {
+          event.preventDefault()
+          return
+        }
         if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) {
           pendingEdit.current = {
             start: event.currentTarget.selectionStart,

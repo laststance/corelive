@@ -151,7 +151,7 @@ export interface ElectronSettingsAPI {
     IPCResponse<'settings:getLoginItemSettings'>
   >
   /**
-   * Resets the Settings popover window to default size (360×380) and
+   * Resets the Settings popover window to default size (640×560) and
    * re-anchors it to the tray icon.
    * @returns Promise resolving to true on success, false on IPC failure.
    */
@@ -280,6 +280,8 @@ export interface LiveEditorAPI {
     setOpacity: (value: number) => Promise<void>
     /** Get current window opacity (already clamped). */
     getOpacity: () => Promise<number>
+    /** The accelerator that shows and hides LiveEditor, or an empty string without one. */
+    getShortcut: () => Promise<string>
     /** Get current window bounds, or null if window is gone. */
     getBounds: () => Promise<{
       x: number
