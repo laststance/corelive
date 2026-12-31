@@ -77,7 +77,7 @@ export const DASHBOARD: ReferencePage = {
           text: 'Answers the most common questions about the page, and lists the keys. The button **Help** at the top of each page and the key [[?]] do the same.',
         },
         {
-          name: 'Log out',
+          name: 'Sign out',
           text: 'Ends the sign-in in this browser. Nothing is deleted.',
         },
         {

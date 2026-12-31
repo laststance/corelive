@@ -6,7 +6,7 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useLogout } from '@/hooks/useLogout'
 
 /**
- * "Log out" in the account menu of the sidebar.
+ * "Sign out" in the account menu of the sidebar.
  * @example <LogoutButton />
  */
 export const LogoutButton = function LogoutButton() {
@@ -15,7 +15,7 @@ export const LogoutButton = function LogoutButton() {
   return (
     <DropdownMenuItem onClick={() => void logOut()} className="cursor-pointer">
       <LogOut />
-      <span>Log out</span>
+      <span>Sign out</span>
     </DropdownMenuItem>
   )
 }

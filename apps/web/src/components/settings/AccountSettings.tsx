@@ -74,7 +74,7 @@ export function AccountSettings() {
           onClick={() => void logOut()}
         >
           <LogOut aria-hidden="true" />
-          {isLoggingOut ? 'Logging out…' : 'Log out'}
+          {isLoggingOut ? 'Signing out…' : 'Sign out'}
         </Button>
       </SettingsRow>
       <LineExport />

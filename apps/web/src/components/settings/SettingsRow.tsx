@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils'
  * @param description - What happens, in one or two sentences.
  * @param status - News about it, below both.
  * @param children - The button or the switch.
- * @example <SettingsRow title="Log out" description="Your Mac stays connected."><Button>Log out</Button></SettingsRow>
+ * @example <SettingsRow title="Sign out" description="Your Mac stays connected."><Button>Sign out</Button></SettingsRow>
  */
 export function SettingsRow({
   title,

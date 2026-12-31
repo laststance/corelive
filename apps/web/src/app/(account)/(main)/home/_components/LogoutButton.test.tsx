@@ -83,7 +83,7 @@ test('logout keeps the account signed in while native saving is pending, refused
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Account menu' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
 
   // Assert
   expect(logout).toHaveBeenCalledOnce()
@@ -94,7 +94,7 @@ test('logout keeps the account signed in while native saving is pending, refused
 
   logout.mockRejectedValueOnce(new Error('Native save unavailable'))
   await user.click(screen.getByRole('button', { name: 'Account menu' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
   await settleLogout()
   expect(logout).toHaveBeenCalledTimes(2)
   expect(clerk.signOut).not.toHaveBeenCalled()
@@ -120,7 +120,7 @@ test('logout continues after the native lock succeeds and remains compatible wit
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Account menu' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
   expect(clerk.signOut).not.toHaveBeenCalled()
   finish(true)
 
@@ -131,7 +131,7 @@ test('logout continues after the native lock succeeds and remains compatible wit
   installAuth({ logout: legacyLogout })
   mountLogoutMenu()
   await user.click(screen.getByRole('button', { name: 'Account menu' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
   await waitFor(() => expect(clerk.signOut).toHaveBeenCalledTimes(2))
   expect(legacyLogout).not.toHaveBeenCalled()
 
@@ -139,7 +139,7 @@ test('logout continues after the native lock succeeds and remains compatible wit
   delete window.electronAPI
   mountLogoutMenu()
   await user.click(screen.getByRole('button', { name: 'Account menu' }))
-  await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Sign out' }))
   await waitFor(() => expect(clerk.signOut).toHaveBeenCalledTimes(3))
 })
 
@@ -152,12 +152,12 @@ test('a failed logout says that the person is still signed in', async () => {
   await user.click(screen.getByRole('button', { name: 'Account menu' }))
 
   // Act
-  await user.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
 
   // Assert
   await waitFor(() =>
     expect(toastError).toHaveBeenCalledWith(
-      'You are still signed in. Logging out did not work. Try again.',
+      'You are still signed in. Signing out did not work. Try again.',
     ),
   )
 })
