@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { usePathname } from 'next/navigation'
 import type * as Navigation from 'next/navigation'
 import type { ReactElement } from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import NotFound from '../../not-found'
@@ -61,6 +62,8 @@ const isVisible = (element: HTMLElement): boolean =>
 
 afterEach(() => {
   cleanup()
+  // The filter writes its word into the address.
+  window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
 })
 
@@ -94,7 +97,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(43)
+  expect(pages).toHaveLength(46)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -199,7 +202,9 @@ test('a warning stands before the steps that need it', async () => {
 
   // Assert
   const warning = screen.getByRole('region', { name: 'Before you start' })
-  expect(warning).toHaveTextContent(/Lines you finished there are lost\./)
+  expect(warning).toHaveTextContent(
+    /Lines that you finished on the new Mac already are lost/,
+  )
   expect(
     warning.compareDocumentPosition(
       screen.getByRole('heading', { name: 'On the old Mac' }),
@@ -353,7 +358,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(37)
+  expect(listArticles()).toHaveLength(40)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -373,8 +378,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 37 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(383)
+  // 40 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(386)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -608,6 +613,87 @@ test('every article about a problem says when it worked, and where to go when it
       expect(screen.getByText(/^Does it still not work\?/)).toBeVisible()
     cleanup()
   }
+})
+
+// Value: protects=a person who opens a link that somebody sent, or reloads; fails_when=the rows are all back and the
+// word is gone; no_claim=nothing about the history of the browser.
+test('the word of the filter is in the address, and a page that opens with one shows only its rows', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  window.history.replaceState(null, '', '/help/reference/menus?filter=zoom')
+  show('/help/reference/menus', await visitReference('menus'))
+  const field = screen.getByRole('searchbox')
+
+  // Assert
+  expect(field).toHaveValue('zoom')
+  expect(document.getElementById('view-zoom-in')).toBeVisible()
+  expect(document.getElementById('edit-undo')).not.toBeVisible()
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'undo')
+
+  // Assert
+  expect(window.location.search).toBe('?filter=undo')
+  expect(document.getElementById('edit-undo')).toBeVisible()
+
+  // Act
+  await user.clear(field)
+
+  // Assert
+  expect(window.location.search).toBe('')
+})
+
+test('a word in a row counts before the title of its part', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+  const field = screen.getByRole('searchbox')
+
+  // Act
+  await user.type(field, 'sound')
+
+  // Assert: the part is called "Shortcuts & Sound"
+  expect(document.getElementById('shortcuts-sound-opening-sound')).toBeVisible()
+  expect(
+    document.getElementById('shortcuts-sound-toggle-shortcut'),
+  ).not.toBeVisible()
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'every section')
+
+  // Assert: no row has these words, only the title "In every section"
+  expect(
+    document.getElementById('in-every-section-settings-application'),
+  ).toBeVisible()
+})
+
+test('a row leads to the article that explains it in steps', async () => {
+  // Act
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+
+  // Assert
+  const row = document.getElementById('liveeditor-daily-lines')!
+  expect(
+    within(row).getByRole('link', {
+      name: 'How do I get the same lines every day?',
+    }),
+  ).toHaveAttribute('href', '/help/daily-lines')
+})
+
+test('without scripts, the 404 page guesses nothing, because the server does not know the address', () => {
+  // Arrange
+  vi.mocked(usePathname).mockReturnValue('/_not-found')
+
+  // Act
+  const html = renderToString(<NotFound />)
+
+  // Assert
+  expect(html).toContain('This page is not there')
+  expect(html).not.toContain('Did you look for')
 })
 
 test('when nothing fits on a page, the word goes on into the search of the whole help', async () => {

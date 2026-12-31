@@ -58,6 +58,8 @@ export interface Article {
   /** What else is good to know, after the steps. */
   notes?: readonly string[]
   picture?: PictureName
+  /** Rows of the reference that this article explains in steps, as `page#row`. Each row links back to it. */
+  explains?: readonly string[]
   /** Slugs of articles, or `reference/…` with an optional `#anchor`. */
   related: readonly string[]
   /** Other words that people search for. */
@@ -74,6 +76,7 @@ export interface Topic {
 export type PictureName =
   | 'attention'
   | 'categories'
+  | 'category-form'
   | 'chrome'
   | 'dashboard'
   | 'dashboard-parts'
@@ -83,6 +86,7 @@ export type PictureName =
   | 'finished-line'
   | 'first-line'
   | 'live-editor'
+  | 'menu-bar-icon'
   | 'notes'
   | 'notes-form'
   | 'recovery'
@@ -97,6 +101,7 @@ export type PictureName =
   | 'settings-sound'
   | 'settings-updates'
   | 'settings-window'
+  | 'two-finished-lines'
   | 'year'
 
 /** One name on a screen, and what it does. */

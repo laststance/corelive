@@ -36,6 +36,7 @@ import type { ReferencePage } from '../../web/src/app/(site)/help/_content/types
 
 import {
   checkArticles,
+  checkPictures,
   checkWords,
   compareMenus,
   compareTools,
@@ -47,6 +48,7 @@ import { readKeys } from './help/readKeys'
 import { findUnreadMenus, readMenuLabels, readMenus } from './help/readMenus'
 import { readTexts } from './help/readTexts'
 import { WindowReader } from './help/readWindow'
+import { PICTURE_SCENES } from './help/scenes'
 
 /** The page that lists the controls of each window document of the Mac app. */
 const PAGE_OF_DOCUMENT: Readonly<Record<string, ReferencePage>> = {
@@ -230,6 +232,11 @@ async function checkHelp(repository: string): Promise<HelpReport> {
       .filter((address, index) => allAddresses.indexOf(address) !== index)
       .map((address) => ({ text: `Two rows have the address ${address}.` })),
     ...checkArticles(ARTICLES, addresses),
+    ...checkPictures(
+      ARTICLES,
+      REFERENCE_PAGES,
+      (picture) => new Map(Object.entries(PICTURE_SCENES)).get(picture)?.marks,
+    ),
     ...checkWords(textsOfTheHelp(), {
       names,
       keys: new Set([

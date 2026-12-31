@@ -18,7 +18,7 @@ import type { Way } from '../../_content/types'
 /** A line of its own, so it has room for a finger. */
 const FURTHER_LINK_CLASS = cn(
   TEXT_LINK_CLASS,
-  'pointer-coarse:py-2.5 inline-block py-1',
+  'pointer-coarse:py-3 inline-block py-1',
 )
 
 /** An address without an article gets the page of `not-found.tsx`, which needs no script. */
@@ -64,20 +64,20 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       <h1 className="type-h1 mt-2 text-balance leading-tight tracking-tight">
         {question}
       </h1>
-      <p className="type-lead mt-4 max-w-[60ch] text-pretty">
+      <p className="type-lead mt-4 max-w-[36rem] text-pretty">
         <InlineText text={answer} />
       </p>
 
-      {/* The picture follows the steps on a phone, and stands beside all of the text on a wide screen. */}
+      {/* The picture is right below the steps that it has the numbers of, or beside them on a wide screen. */}
       <div
         className={cn(
           'mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10',
           picture &&
             !isWidePicture(picture) &&
-            'xl:grid-cols-[minmax(0,1fr)_400px] xl:grid-rows-[auto_1fr]',
+            'xl:grid-cols-[minmax(0,1fr)_400px] xl:grid-rows-[auto_auto_1fr]',
         )}
       >
-        <div className="max-w-[68ch] space-y-10">
+        <div className="max-w-[34rem] space-y-10">
           {before && (
             <section
               aria-labelledby="before-you-start"
@@ -108,21 +108,27 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               <Steps steps={steps} />
             </section>
           )}
-          {ways && <Ways ways={ways} />}
-          {article.worked && <Worked text={article.worked} />}
+          {/* The sign belongs to the last step, wherever that is. */}
+          {!ways && article.worked && <Worked text={article.worked} />}
         </div>
         {picture && (
           <div
             className={cn(
               !isWidePicture(picture) &&
-                'xl:col-start-2 xl:row-span-2 xl:row-start-1',
+                'xl:col-start-2 xl:row-span-3 xl:row-start-1',
             )}
           >
             <HelpPicture name={picture} />
           </div>
         )}
+        {ways && (
+          <div className="max-w-[34rem] space-y-10">
+            <Ways ways={ways} />
+            {article.worked && <Worked text={article.worked} />}
+          </div>
+        )}
         {notes && (
-          <section aria-labelledby="good-to-know" className="max-w-[68ch]">
+          <section aria-labelledby="good-to-know" className="max-w-[34rem]">
             <h2 id="good-to-know" className="type-h2">
               Good to know
             </h2>
@@ -163,7 +169,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         {slug !== 'report-a-problem' && (
           <ReportMissing isAboutProblem={topic.title === PROBLEM_TOPIC} />
         )}
-        {next && (
+        {/* Problems do not follow each other, so there is no next one. */}
+        {next && topic.title !== PROBLEM_TOPIC && (
           <p className="type-body ml-auto">
             <span className="text-muted-foreground">Next: </span>
             <Link href={`/help/${next.slug}`} className={FURTHER_LINK_CLASS}>

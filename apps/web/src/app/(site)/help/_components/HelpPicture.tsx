@@ -9,6 +9,8 @@ import attentionDark from '../_pictures/attention-dark.webp'
 import attentionLight from '../_pictures/attention-light.webp'
 import categoriesDark from '../_pictures/categories-dark.webp'
 import categoriesLight from '../_pictures/categories-light.webp'
+import categoryFormDark from '../_pictures/category-form-dark.webp'
+import categoryFormLight from '../_pictures/category-form-light.webp'
 import chromeDark from '../_pictures/chrome-dark.webp'
 import chromeLight from '../_pictures/chrome-light.webp'
 import dashboardDark from '../_pictures/dashboard-dark.webp'
@@ -27,6 +29,8 @@ import firstLineDark from '../_pictures/first-line-dark.webp'
 import firstLineLight from '../_pictures/first-line-light.webp'
 import liveEditorDark from '../_pictures/live-editor-dark.webp'
 import liveEditorLight from '../_pictures/live-editor-light.webp'
+import menuBarIconDark from '../_pictures/menu-bar-icon-dark.webp'
+import menuBarIconLight from '../_pictures/menu-bar-icon-light.webp'
 import notesDark from '../_pictures/notes-dark.webp'
 import notesFormDark from '../_pictures/notes-form-dark.webp'
 import notesFormLight from '../_pictures/notes-form-light.webp'
@@ -55,6 +59,8 @@ import settingsUpdatesDark from '../_pictures/settings-updates-dark.webp'
 import settingsUpdatesLight from '../_pictures/settings-updates-light.webp'
 import settingsWindowDark from '../_pictures/settings-window-dark.webp'
 import settingsWindowLight from '../_pictures/settings-window-light.webp'
+import twoFinishedLinesDark from '../_pictures/two-finished-lines-dark.webp'
+import twoFinishedLinesLight from '../_pictures/two-finished-lines-light.webp'
 import yearDark from '../_pictures/year-dark.webp'
 import yearLight from '../_pictures/year-light.webp'
 
@@ -107,6 +113,24 @@ const PICTURES: Readonly<
     alt: 'Application in Settings with the switch Chrome extension, which is on, and below it the button Show Extension Folder.',
     says: 'The button appears when the switch is on.',
   },
+  'category-form': {
+    light: categoryFormLight,
+    dark: categoryFormDark,
+    alt: 'The form of the category Recipes in the category menu, with its name, its color, the switch For notes, which is on, and the button Save.',
+    says: 'For notes is on, so nothing is finished in this category.',
+  },
+  'menu-bar-icon': {
+    light: menuBarIconLight,
+    dark: menuBarIconDark,
+    alt: 'The icon of CoreLive: a small notepad with a check mark.',
+    says: 'The CoreLive icon, larger than in the menu bar.',
+  },
+  'two-finished-lines': {
+    light: twoFinishedLinesLight,
+    dark: twoFinishedLinesDark,
+    alt: 'Details with finished lines. Each has its category, its time, and the buttons Undo and Change category.',
+    says: 'Undo and Change category are below each line in Details.',
+  },
   details: {
     light: detailsLight,
     dark: detailsDark,
@@ -153,7 +177,7 @@ const PICTURES: Readonly<
     light: recoveryLight,
     dark: recoveryDark,
     alt: 'The window says Your writing needs recovery, with the buttons Retry, Export files and Preview recovery copy.',
-    says: 'Export files first, and then look at the copy.',
+    says: 'Retry changes nothing. Export files before you use a copy.',
   },
   'settings-account': {
     light: settingsAccountLight,

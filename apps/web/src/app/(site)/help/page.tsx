@@ -15,12 +15,7 @@ import { HelpSearch } from './_components/HelpSearch'
 import { InlineText } from './_components/InlineText'
 import { ReportMissing } from './_components/ReportMissing'
 import { StepNumber } from './_components/Steps'
-import {
-  LOOK_IT_UP,
-  PROBLEM_TOPIC,
-  REFERENCE_SUMMARIES,
-  TOPICS,
-} from './_content'
+import { LOOK_IT_UP, REFERENCE_SUMMARIES, TOPICS } from './_content'
 import { anchorFor } from './_content/anchors'
 
 export const metadata: Metadata = {
@@ -33,12 +28,18 @@ export const metadata: Metadata = {
 const FIRST_STEPS = [
   'Open CoreLive. If you do not have it yet, [download it](/download).',
   'Write one thing, for example: Water the plants.',
-  'Press [[⌘ Enter]]. The line is finished, and it stays.',
+  'Press [[⌘ Enter]]. CoreLive writes `- [x]` in front, the usual sign for done, and the line stays.',
 ]
 
 /** Thirty links with a strong line below them would be a wall, so the line is as quiet as a border. */
 const QUESTION_LINK_CLASS =
-  'inline-block py-1 underline decoration-border underline-offset-4 outline-none rounded-sm text-pretty hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-2.5'
+  'inline-block py-1 underline decoration-border underline-offset-4 outline-none rounded-sm text-pretty hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-3'
+
+/** A title that a link on this page led to gets the quiet fill of the rows in the reference. */
+const MARKED_TITLE_CLASS =
+  'scroll-mt-8 outline-none target:-mx-3 target:rounded-md target:bg-muted target:px-3 target:py-1'
+
+const TOPIC_TITLE_CLASS = cn('type-h3', MARKED_TITLE_CLASS)
 
 /** Start of the help: the search, the first line, all questions, and the lists of names. */
 export default async function HelpPage() {
@@ -46,7 +47,7 @@ export default async function HelpPage() {
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-16 pt-10 md:pt-14')}>
       <h1 className="type-h1 leading-tight tracking-tight">Help</h1>
-      <p className="type-lead mt-3 max-w-[80ch] text-pretty text-muted-foreground">
+      <p className="type-lead mt-3 max-w-[36rem] text-pretty text-muted-foreground">
         {CORELIVE_SENTENCE}
       </p>
       <div className="mt-6 max-w-xl">
@@ -55,13 +56,7 @@ export default async function HelpPage() {
 
       <nav aria-label="Topics" className="type-body mt-4">
         <ul className="flex flex-wrap gap-x-6">
-          {[
-            PROBLEM_TOPIC,
-            ...TOPICS.map(({ title }) => title).filter(
-              (title) => title !== PROBLEM_TOPIC,
-            ),
-            LOOK_IT_UP,
-          ].map((title) => (
+          {[...TOPICS.map(({ title }) => title), LOOK_IT_UP].map((title) => (
             <li key={title}>
               <a href={`#${anchorFor(title)}`} className={QUESTION_LINK_CLASS}>
                 {title}
@@ -110,7 +105,11 @@ export default async function HelpPage() {
         <div className="mt-6 gap-x-12 sm:columns-2 lg:columns-3">
           {TOPICS.map(({ title, articles }) => (
             <div key={title} className="mb-10 break-inside-avoid">
-              <h3 id={anchorFor(title)} className="type-h3 scroll-mt-8">
+              <h3
+                id={anchorFor(title)}
+                tabIndex={-1}
+                className={TOPIC_TITLE_CLASS}
+              >
                 {title}
               </h3>
               <ul className="type-body mt-2">
@@ -131,7 +130,11 @@ export default async function HelpPage() {
       </section>
 
       <section aria-labelledby="reference" className="mt-6 border-t pt-10">
-        <h2 id="reference" className="type-h2 scroll-mt-8">
+        <h2
+          id="reference"
+          tabIndex={-1}
+          className={cn('type-h2', MARKED_TITLE_CLASS)}
+        >
           {LOOK_IT_UP}
         </h2>
         <p className="mt-2 max-w-[60ch] text-pretty text-muted-foreground">

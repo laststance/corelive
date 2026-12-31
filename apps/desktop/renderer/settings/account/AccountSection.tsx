@@ -314,8 +314,8 @@ export function AccountSection({
         <p>
           Connect this Mac to{' '}
           <MiddleTruncate text={pending.displayEmail || 'your account'} />? Your
-          keeps and categories on this Mac will appear on the Dashboard. Your
-          writing stays on this Mac.
+          finished lines and categories on this Mac will appear on the
+          Dashboard. Your writing stays on this Mac.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button

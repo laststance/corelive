@@ -19,18 +19,26 @@ export interface SearchResult {
 
 /** More results would not be read; a longer word finds the right one faster. */
 const RESULTS_IN_GROUP = 6
+/** The same for results that only have some of the words. */
+const CLOSE_RESULTS_IN_GROUP = 3
+
+/** The group of the articles. */
+const QUESTIONS = 'Questions'
 
 /** Which groups stand higher or lower than their words alone would put them. */
 const GROUP_WEIGHT: Readonly<Record<string, number>> = {
   // They explain more than a row of a list.
-  Questions: 2.5,
+  [QUESTIONS]: 2.5,
   // Most people look for a setting with the same words.
   'Tools for AI agents': 0.5,
 }
 
+/** An article with this score has one of the words in its title or among its first search words. */
+const NEAR_ARTICLE_SCORE = 30
+
 /** Words of a question that say nothing about its subject. They help to sort, and nothing has to have them. */
 const SMALL_WORDS = new Set(
-  'a an and are can cant do does for from get have how i if in is it its me my not of or the there this to use what when where which why will with you your'.split(
+  'a an and are can cant did do does for from get have how i if in is it its me my not of or the there this to use what when where which why will with you your'.split(
     ' ',
   ),
 )
@@ -54,6 +62,8 @@ const comparable = (text: string): string =>
   text
     .toLowerCase()
     .replace(/['’]/g, '')
+    // The sign that CoreLive writes in front of a finished line.
+    .replace(/(?:-\s*)?\[x?\s*\]/g, ' checkmark ')
     .replace(/([⌘⌥⇧⌃])\s+/g, '$1')
     .replace(/([⌘⌥⇧⌃])return\b/g, '$1enter')
     .replace(/[⌘⌥⇧⌃]{2,}/g, (signs) =>
@@ -193,6 +203,7 @@ function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
     const isWhole = typed.length > 1 && ready.title.includes(whole)
     return {
       entry,
+      scores,
       // A guess is worth less than a word that is there, and more than none.
       found: scores.reduce(
         (sum, score) =>
@@ -206,14 +217,44 @@ function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
     }
   })
   const most = Math.max(...scored.map(({ found }) => found))
+  const isClose = most < needed.length
   const results = scored
     .filter(({ found }) => found > 0 && found === most)
     .sort((left, right) => right.score - left.score)
+  // "how to add a subcategory" finds a button with both words. The article that explains it has only
+  // one of them, and it says more than the button.
+  const articles = scored.filter(({ entry }) => entry.group === QUESTIONS)
+  // A word that few articles have says more about the subject than "add" does.
+  const articlesWith = needed.map(
+    (_, index) =>
+      articles.filter(({ scores }) => scores[index]! > BEST_GUESS_SCORE).length,
+  )
+  const nearArticles = results.some(({ entry }) => entry.group === QUESTIONS)
+    ? []
+    : articles
+        .map(({ entry, found, scores }) => ({
+          entry,
+          found,
+          score: scores.reduce(
+            (sum, score, index) =>
+              sum +
+              (articlesWith[index]! > 0 ? score / articlesWith[index]! : 0),
+            0,
+          ),
+          strongest: Math.max(...scores),
+        }))
+        .filter(
+          ({ found, strongest }) =>
+            found >= needed.length / 2 && strongest >= NEAR_ARTICLE_SCORE,
+        )
+        .sort((left, right) => right.score - left.score)
+        .slice(0, 1)
 
   const groups = new Map<string, SearchEntry[]>()
-  for (const { entry } of results) {
+  for (const { entry } of [...nearArticles, ...results]) {
     const group = groups.get(entry.group) ?? []
-    if (group.length < RESULTS_IN_GROUP) group.push(entry)
+    if (group.length < (isClose ? CLOSE_RESULTS_IN_GROUP : RESULTS_IN_GROUP))
+      group.push(entry)
     groups.set(entry.group, group)
   }
   return {
@@ -221,8 +262,8 @@ function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
       group,
       entries: members,
     })),
-    isClose: results.length > 0 && most < needed.length,
-    total: results.length,
+    isClose: results.length > 0 && isClose,
+    total: nearArticles.length + results.length,
     words: needed,
   }
 }

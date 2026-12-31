@@ -57,7 +57,7 @@ function NavigationLinks({
  * The list of all help pages.
  *
  * The frame of the help pages shows it: beside the text on a wide screen, and behind
- * "All help pages" on a narrow one. That is a `details` element, so it opens without scripts too.
+ * "All pages" on a narrow one. That is a `details` element, so it opens without scripts too.
  * @param groups - Topics with their pages, in the order of the start page.
  * @example <HelpNavigation groups={[{ title: 'Connect', links: [{ href: '/help/chrome', label: 'Chrome extension' }] }]} />
  */
@@ -114,15 +114,33 @@ export function HelpNavigation({
         <NavigationLinks groups={groups} pathname={pathname} />
       </nav>
       {/* A new page starts with the list closed again. */}
-      <details key={pathname} className="group mt-3 lg:hidden">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-md px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          All help pages
+      <details
+        key={pathname}
+        className="group shrink-0 lg:hidden"
+        onToggle={(event) => {
+          // The list is longer than the screen, so it opens where the person is.
+          if (event.currentTarget.open)
+            event.currentTarget
+              .querySelector('[aria-current]')
+              ?.scrollIntoView({ block: 'center' })
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !event.currentTarget.open) return
+          event.currentTarget.open = false
+          event.currentTarget.querySelector('summary')?.focus()
+        }}
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          All pages
           <ChevronDown
             aria-hidden="true"
             className="size-4 text-muted-foreground group-open:rotate-180"
           />
         </summary>
-        <nav aria-label="Help pages" className="grid gap-6 py-4 sm:grid-cols-2">
+        <nav
+          aria-label="Help pages"
+          className="absolute inset-x-0 top-full grid max-h-[70dvh] gap-6 overflow-y-auto overscroll-contain border-b bg-background px-4 py-4 sm:grid-cols-2"
+        >
           <NavigationLinks groups={groups} pathname={pathname} />
         </nav>
       </details>

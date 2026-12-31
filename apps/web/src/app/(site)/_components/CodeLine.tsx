@@ -44,12 +44,24 @@ export function CodeLine({
     <div className="mt-2">
       <div className="bg-muted/40 flex items-start gap-2 rounded-lg border p-1.5 pl-3 text-foreground">
         <code className="type-data min-w-0 flex-1 self-center py-1 leading-5">
-          {splitAtBreaks(children).map((part, index) => (
-            <Fragment key={index}>
-              <wbr />
-              <span className="whitespace-pre">{part}</span>
-            </Fragment>
-          ))}
+          {(children.match(/[^\n]+\n?/g) ?? []).map((line, index) => {
+            const start = line.length - line.trimStart().length
+            return (
+              // A line that is too long goes on below its own start, and not at the left edge.
+              <span
+                key={index}
+                className="block whitespace-pre"
+                style={{ paddingLeft: `${start}ch`, textIndent: `-${start}ch` }}
+              >
+                {splitAtBreaks(line).map((part, partIndex) => (
+                  <Fragment key={partIndex}>
+                    <wbr />
+                    <span className="whitespace-pre">{part}</span>
+                  </Fragment>
+                ))}
+              </span>
+            )
+          })}
         </code>
         <Button
           variant="ghost"

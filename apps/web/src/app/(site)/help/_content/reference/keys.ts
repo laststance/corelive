@@ -56,6 +56,16 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     ],
   },
   {
+    title: 'In any app',
+    text: 'You can choose other keys in **Settings ▸ Shortcuts & Sound**.',
+    entries: [
+      {
+        keys: [OWN_KEYS.toggleLiveEditor],
+        text: 'Shows LiveEditor, or hides it. These are the keys of a new Mac.',
+      },
+    ],
+  },
+  {
     title: 'In Your year',
     text: 'Click a cell first, or press [[tab]] twice.',
     listenedIn: 'apps/desktop/renderer/year/',
@@ -78,16 +88,6 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     entries: [
       { keys: ['delete'], text: 'Turns the shortcut off.' },
       { keys: ['esc'], text: 'Keeps the shortcut as it was.' },
-    ],
-  },
-  {
-    title: 'In any app',
-    text: 'You can choose other keys in **Settings ▸ Shortcuts & Sound**.',
-    entries: [
-      {
-        keys: [OWN_KEYS.toggleLiveEditor],
-        text: 'Shows LiveEditor, or hides it. These are the keys of a new Mac.',
-      },
     ],
   },
   {

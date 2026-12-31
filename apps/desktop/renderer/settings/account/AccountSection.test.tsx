@@ -154,7 +154,7 @@ test('Not now declines the pending connect and keeps state A', async () => {
   expect(
     screen.getByText(/Connect this Mac to/).closest('p'),
   ).toHaveTextContent(
-    'Connect this Mac to raphtalia@example.com? Your keeps and categories on this Mac will appear on the Dashboard. Your writing stays on this Mac.',
+    'Connect this Mac to raphtalia@example.com? Your finished lines and categories on this Mac will appear on the Dashboard. Your writing stays on this Mac.',
   )
   expect(primaryButtons()).toEqual(['Connect this Mac'])
   fake.api.account.notNow.mockImplementation(async () => {

@@ -18,6 +18,7 @@ import type { ReferencePage } from '../../web/src/app/(site)/help/_content/types
 
 import {
   checkArticles,
+  checkPictures,
   checkWords,
   compareMenus,
   compareTools,
@@ -803,5 +804,85 @@ test('an article without a question, without a related page or with a dead one f
     'undo: the title is no question.',
     'undo: the article leads to no other page.',
     'redo: the related page gone does not exist.',
+  ])
+})
+
+// Value: protects=a person who follows the numbers on a picture; fails_when=a number points at another thing than the
+// step with the same number; no_claim=whether the number is drawn in the right place.
+test('a number on a picture that belongs to another step or row fails the check', () => {
+  // Arrange
+  const article = {
+    slug: 'needs-recovery',
+    label: 'Recovery',
+    question: 'What does it mean?',
+    answer: 'It could not open.',
+    steps: ['Press **Retry**.', 'Press **Export files**.'],
+    picture: 'recovery',
+    related: ['undo'],
+    words: '',
+  } as const
+  const page = {
+    slug: 'live-editor',
+    title: 'LiveEditor',
+    text: 'All buttons.',
+    picture: 'live-editor',
+    unit: ['button', 'buttons'],
+    groups: [
+      {
+        title: 'Window',
+        entries: [
+          { name: 'Details', text: 'Opens Details.', mark: 1 },
+          { name: 'Your year', text: 'Opens your year.', mark: 2 },
+        ],
+      },
+    ],
+  } as const
+
+  // Act
+  const right = checkPictures([article], [page], (picture) =>
+    picture === 'recovery'
+      ? { 1: 'Retry', 2: 'Export files' }
+      : { 1: 'Details', 2: 'Your year' },
+  )
+  const wrong = checkPictures([article], [page], (picture) =>
+    picture === 'recovery' ? { 1: 'Export files' } : { 1: 'Your year' },
+  )
+
+  // Assert
+  expect(right).toEqual([])
+  expect(wrong.map(({ text }) => text)).toEqual([
+    'needs-recovery: the number 1 on the picture recovery points at “Export files”, but step 1 does not name it.',
+    'live-editor: the number 1 on the picture live-editor points at “Your year”, but the row with this number does not have the name.',
+    'live-editor: the row “Your year” has the number 2, which is on no picture.',
+  ])
+})
+
+test('an article that explains a row that is gone, or one of another article, fails the check', () => {
+  // Arrange
+  const article = {
+    label: 'Undo',
+    question: 'How do I undo?',
+    answer: 'Press it.',
+    related: ['undo'],
+    words: '',
+  }
+
+  // Act
+  const problems = checkArticles(
+    [
+      { ...article, slug: 'one', explains: ['menus#edit-undo'] },
+      {
+        ...article,
+        slug: 'two',
+        explains: ['menus#edit-undo', 'menus#edit-gone'],
+      },
+    ],
+    new Set(['/help/undo', '/help/reference/menus#edit-undo']),
+  )
+
+  // Assert
+  expect(problems.map(({ text }) => text)).toEqual([
+    'two: the row menus#edit-gone, which the article explains, does not exist.',
+    'two: another article explains the row menus#edit-undo already.',
   ])
 })

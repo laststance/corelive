@@ -64,6 +64,15 @@ test.each([
   ['reminder', 'Does CoreLive have due dates, reminders or teams?'],
   ['due date', 'Does CoreLive have due dates, reminders or teams?'],
   ['password', 'Do I need an account?'],
+  ['how to add subcategory', 'How do I sort lines into categories?'],
+  ['- [x]', 'How do I finish a line?'],
+  ['[x]', 'How do I finish a line?'],
+  ['edit finished line', 'Can I change a finished line or its time?'],
+  ['change time of finished line', 'Can I change a finished line or its time?'],
+  ['add line for yesterday', 'Can I change a finished line or its time?'],
+  ['line disappeared', 'Where did my line go?'],
+  ['search my notes', 'How do I find an old line?'],
+  ['security', 'Where is my writing?'],
 ])('a person who types "%s" sees "%s" first', (query, title) => {
   // Act
   const titles = titlesFor(query)

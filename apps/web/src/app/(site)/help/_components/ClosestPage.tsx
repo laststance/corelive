@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+import { useMounted } from '@/hooks/use-mounted'
+
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import { findHelp } from '../_content/findHelp'
 
@@ -18,8 +20,10 @@ export function ClosestPage({
 }: {
   pages: readonly { href: string; title: string }[]
 }) {
+  // The server makes this page once for every wrong address, so only the browser knows which one it is.
+  const isScripted = useMounted()
   const words = (usePathname() ?? '').split('/').filter(Boolean).join(' ')
-  const { groups } = findHelp(
+  const { groups, isClose } = findHelp(
     pages.map(({ href, title }) => ({
       href,
       title,
@@ -30,7 +34,7 @@ export function ClosestPage({
     words.replace(/^help\b/, '').replaceAll('-', ' '),
   )
   const closest = groups[0]?.entries[0]
-  if (!closest) return null
+  if (!isScripted || isClose || !closest) return null
   return (
     <p className="mt-4 text-pretty">
       Did you look for{' '}

@@ -11,7 +11,7 @@ import {
   RowNote,
 } from '../../../_components/ReferenceFrame'
 import { StepNumber } from '../../../_components/Steps'
-import { REFERENCE_SUMMARIES } from '../../../_content'
+import { REFERENCE_SUMMARIES, stepsFor } from '../../../_content'
 import { anchorOf } from '../../../_content/anchors'
 import { plainText } from '../../../_content/parseInline'
 import { REFERENCE_PAGES } from '../../../_content/reference'
@@ -73,6 +73,7 @@ export default async function ReferencePage({ params }: ReferencePageProps) {
             <ReferenceRow
               key={entry.name}
               id={anchorOf(title, entry)}
+              steps={stepsFor(`${slug}#${anchorOf(title, entry)}`)}
               find={[entry.words, entry.keys, ...(entry.covers ?? [])].join(
                 ' ',
               )}

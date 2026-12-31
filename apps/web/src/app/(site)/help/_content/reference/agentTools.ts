@@ -379,7 +379,9 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'connect_account',
         title: 'Connect this Mac',
-        text: 'Says yes to the question that comes after you signed in. Your finished lines then go to your account.',
+        text: 'Says yes to the question that comes after you signed in.',
+        careful:
+          'All your finished lines and the names of your categories then go to your account.',
         ask: 'Connect this Mac to the account I just signed in to.',
       },
       {

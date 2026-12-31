@@ -50,6 +50,23 @@ export function textsOf({
   ]
 }
 
+/**
+ * Finds the article that explains a row of the reference in steps.
+ *
+ * The rows of the reference pages link to it. An article names its rows in `explains`.
+ * @param row - The address behind `/help/reference/`.
+ * @returns The article, or undefined when no article is about the row.
+ * @example stepsFor('mac-settings#liveeditor-daily-lines')?.href // => '/help/daily-lines'
+ */
+export function stepsFor(
+  row: string,
+): { href: string; question: string } | undefined {
+  const article = ARTICLES.find(({ explains = [] }) => explains.includes(row))
+  return (
+    article && { href: `/help/${article.slug}`, question: article.question }
+  )
+}
+
 /** One reference page, as the lists of pages show it. */
 interface ReferenceSummary {
   slug: string

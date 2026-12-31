@@ -32,7 +32,8 @@ export default function HelpPagesLayout({ children }: { children: ReactNode }) {
     <div
       className={cn(
         SITE_WIDTH_CLASS,
-        'lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-12',
+        // `--bar` is the height of what stays at the top, for everything that has to stay below it.
+        '[--bar:3.75rem] lg:grid lg:grid-cols-[224px_minmax(0,1fr)] lg:gap-12 lg:[--bar:0rem]',
       )}
     >
       {/* Many links stand before the text, so the first Tab offers a way past them. */}
@@ -42,8 +43,8 @@ export default function HelpPagesLayout({ children }: { children: ReactNode }) {
       >
         Skip to the text
       </a>
-      <div className="pt-4 lg:sticky lg:top-0 lg:flex lg:max-h-dvh lg:flex-col lg:self-start lg:pt-12">
-        <HelpSearch className="shrink-0" />
+      <div className="sticky top-0 z-20 bg-background max-lg:-mx-4 max-lg:flex max-lg:gap-2 max-lg:border-b max-lg:px-4 max-lg:py-2 lg:flex lg:max-h-dvh lg:flex-col lg:self-start lg:pt-12">
+        <HelpSearch className="shrink-0 max-lg:min-w-0 max-lg:flex-1" />
         <HelpNavigation groups={NAVIGATION} />
       </div>
       <div

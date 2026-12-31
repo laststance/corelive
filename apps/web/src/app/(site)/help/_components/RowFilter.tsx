@@ -6,11 +6,47 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useInitialEffect } from '@/hooks/use-initial-effect'
+import { useUpdateEffect } from '@/hooks/use-update-effect'
 
 import { spellingsOf, wordsOf } from '../_content/findHelp'
 
 import { openHelpSearch } from './openHelpSearch'
+import { PartMenu, type Part } from './PartList'
 import { useShownRows } from './ShownRows'
+
+/** The part of the address that holds the word of the filter. */
+const FILTER_PARAMETER = 'filter'
+
+/** The name of the marks in the browser, as the class of the list has it. */
+const FOUND_MARK = 'help-found'
+
+/** Marks the typed words in the rows. A browser without this shows the rows without marks. */
+function markFound(
+  rows: readonly HTMLElement[],
+  words: readonly string[],
+): void {
+  if (!('highlights' in CSS)) return
+  const ranges: Range[] = []
+  for (const row of rows) {
+    const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+    while (texts.nextNode()) {
+      const text = texts.currentNode.textContent?.toLowerCase() ?? ''
+      for (const word of words)
+        for (
+          let start = text.indexOf(word);
+          start !== -1;
+          start = text.indexOf(word, start + word.length)
+        ) {
+          const range = document.createRange()
+          range.setStart(texts.currentNode, start)
+          range.setEnd(texts.currentNode, start + word.length)
+          ranges.push(range)
+        }
+    }
+  }
+  CSS.highlights.set(FOUND_MARK, new Highlight(...ranges))
+}
 
 /**
  * A field above the rows of a reference page that hides the ones without the typed words.
@@ -18,16 +54,21 @@ import { useShownRows } from './ShownRows'
  * The rows come from the server and are complete without this. The field only sets `hidden` on
  * them, so that a page with 102 rows does not have to be sent and drawn a second time.
  * @param label - What the field filters, for example `Filter 102 tools`.
+ * It stays at the top while a person scrolls, with the list of parts beside it on a narrow screen.
+ * The word is in the address too, so a reload or a link shows the same rows.
  * @param suggestions - Words that are worth filtering by, offered as buttons.
+ * @param parts - The parts of the page, for the list beside the field.
  * @param children - Sections with `ReferenceRow`s.
  * @example <RowFilter label="Filter 37 menu items">{sections}</RowFilter>
  */
 export function RowFilter({
   label,
   suggestions = [],
+  parts,
   children,
 }: {
   label: string
+  parts: readonly Part[]
   suggestions?: readonly string[]
   children: ReactNode
 }) {
@@ -44,30 +85,55 @@ export function RowFilter({
     const isFiltered = spellings[0]!.length > 0
     const counts = new Map<string, number>()
     let shown = 0
+    const found: HTMLElement[] = []
+    /** Tells whether a text has all words of one spelling. */
+    const fits = (text: string): boolean => {
+      const inText = wordsOf(text)
+      return spellings.some((words) =>
+        words.every((word) => inText.some((part) => part.includes(word))),
+      )
+    }
     for (const section of list.current!.querySelectorAll('section')) {
       const rows = [...section.querySelectorAll<HTMLElement>('[data-row]')]
       const heading = section.querySelector('h2')
+      const fitting = new Set(
+        rows.filter((row) => fits(`${row.dataset.row} ${row.textContent}`)),
+      )
+      // The title of a part finds all of its rows, but only when none of them has the word itself.
+      const isWholePart = fitting.size === 0 && fits(heading?.textContent ?? '')
       let inPart = 0
       for (const row of rows) {
-        // The title of a part counts for all of its rows.
-        const text = wordsOf(
-          `${heading?.textContent} ${row.dataset.row} ${row.textContent}`,
-        )
-        row.hidden = !spellings.some((words) =>
-          words.every((word) => text.some((part) => part.includes(word))),
-        )
-        if (!row.hidden) inPart += 1
+        row.hidden = !isWholePart && !fitting.has(row)
+        if (row.hidden) continue
+        inPart += 1
+        found.push(row)
       }
       section.hidden = rows.length > 0 && inPart === 0
       if (heading) counts.set(heading.id, inPart)
       shown += inPart
     }
+    markFound(found, isFiltered ? spellings.flat() : [])
     setCount(isFiltered ? shown : null)
     setCounts(isFiltered ? counts : null)
     wanted.current?.scrollIntoView()
     wanted.current?.focus({ preventScroll: true })
     wanted.current = null
   }, [query, setCounts])
+
+  // The first draw is the one of the server, which knows no word. After that the address has it.
+  useInitialEffect(() => {
+    const word = new URLSearchParams(window.location.search).get(
+      FILTER_PARAMETER,
+    )
+    if (word) setQuery(word)
+  })
+
+  useUpdateEffect(() => {
+    const address = new URL(window.location.href)
+    if (query.trim()) address.searchParams.set(FILTER_PARAMETER, query.trim())
+    else address.searchParams.delete(FILTER_PARAMETER)
+    window.history.replaceState(null, '', address)
+  }, [query])
 
   useCycleEffect(() => {
     const onHashChange = (): void => {
@@ -90,25 +156,28 @@ export function RowFilter({
 
   return (
     <>
-      <div className="noscript:hidden relative mt-8 max-w-md">
-        <ListFilter
-          aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-        <Input
-          ref={field}
-          type="search"
-          aria-label={label}
-          placeholder={label}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            // Escape in an open conversion, for example of Japanese, belongs to the conversion.
-            if (event.key === 'Escape' && !event.nativeEvent.isComposing)
-              clear()
-          }}
-          className="pointer-coarse:h-11 h-10 pl-9"
-        />
+      <div className="sticky top-[var(--bar)] z-10 mt-6 flex items-center gap-2 bg-background py-2 max-xl:-mx-4 max-xl:border-b max-xl:px-4">
+        <div className="noscript:hidden relative min-w-0 max-w-md flex-1">
+          <ListFilter
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            ref={field}
+            type="search"
+            aria-label={label}
+            placeholder={label}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              // Escape in an open conversion, for example of Japanese, belongs to the conversion.
+              if (event.key === 'Escape' && !event.nativeEvent.isComposing)
+                clear()
+            }}
+            className="pointer-coarse:h-11 h-10 text-ellipsis pl-9"
+          />
+        </div>
+        <PartMenu parts={parts} />
       </div>
       {suggestions.length > 0 && (
         <p className="noscript:hidden type-small mt-3 flex flex-wrap items-center gap-2 text-muted-foreground">
@@ -130,7 +199,10 @@ export function RowFilter({
       <p role="status" className="type-small mt-2 text-muted-foreground">
         {count !== null && `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
-      <div ref={list} className="mt-8 space-y-14">
+      <div
+        ref={list}
+        className="mt-6 space-y-14 [&_::highlight(help-found)]:underline [&_::highlight(help-found)]:decoration-2 [&_::highlight(help-found)]:underline-offset-4"
+      >
         {children}
         {count === 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

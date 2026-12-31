@@ -4,7 +4,6 @@ import { ChevronDown } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
-import { cn } from '@/lib/utils'
 
 import { useShownRows } from './ShownRows'
 
@@ -17,10 +16,10 @@ export interface Part {
   count: number
 }
 
-/** A part is the current one from the moment its heading is this far from the top. */
-const READING_LINE_PX = 120
+/** A part is the current one from the moment its heading is this far from the top, below the bars there. */
+const READING_LINE_PX = 170
 
-/** The links of {@link PartList}, for both widths. */
+/** The links of {@link PartList} and {@link PartMenu}. */
 function PartLinks({
   parts,
   current,
@@ -42,15 +41,8 @@ function PartLinks({
   ))
 }
 
-/**
- * The parts of a long page, with a mark on the one that a person reads now.
- *
- * Reference pages show it. It stands beside the rows on a wide screen. On a narrow one it is a bar
- * that stays at the top, says the current part, and opens the list. Without scripts it has no mark.
- * @param parts - The parts in the order of the page.
- * @example <PartList parts={[{ title: 'File', id: 'file', count: 5 }]} />
- */
-export function PartList({ parts: allParts }: { parts: readonly Part[] }) {
+/** The parts that the filter leaves, and the one that a person reads now. */
+function useParts(allParts: readonly Part[]) {
   const { counts } = useShownRows()
   const parts = useMemo(
     () =>
@@ -62,7 +54,6 @@ export function PartList({ parts: allParts }: { parts: readonly Part[] }) {
     [allParts, counts],
   )
   const [current, setCurrent] = useState(allParts[0]?.id)
-  const bar = useRef<HTMLDetailsElement>(null)
 
   useCycleEffect(() => {
     let frame = 0
@@ -92,50 +83,80 @@ export function PartList({ parts: allParts }: { parts: readonly Part[] }) {
     }
   }, [parts])
 
+  return { parts, current }
+}
+
+/**
+ * The parts of a long page beside its rows, with a mark on the one that a person reads now.
+ *
+ * Reference pages show it on a wide screen; {@link PartMenu} is the same for a narrow one. Without
+ * scripts it has no mark.
+ * @param parts - The parts in the order of the page.
+ * @example <PartList parts={[{ title: 'File', id: 'file', count: 5 }]} />
+ */
+export function PartList({ parts: allParts }: { parts: readonly Part[] }) {
+  const { parts, current } = useParts(allParts)
+  return (
+    <nav
+      aria-label="On this page"
+      className="sticky top-12 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto max-xl:hidden xl:col-start-2 xl:row-span-2 xl:row-start-1"
+    >
+      {/* When no row fits, there is no part to go to. */}
+      {parts.length > 0 && (
+        <>
+          <h2 className="type-small px-3 font-semibold">On this page</h2>
+          <ul className="type-small mt-1">
+            <PartLinks parts={parts} current={current} />
+          </ul>
+        </>
+      )}
+    </nav>
+  )
+}
+
+/**
+ * The parts of a long page behind a button, for a screen without room beside the rows.
+ *
+ * `RowFilter` shows it next to its field, in the bar that stays at the top.
+ * @param parts - The parts in the order of the page.
+ * @example <PartMenu parts={[{ title: 'File', id: 'file', count: 5 }]} />
+ */
+export function PartMenu({ parts: allParts }: { parts: readonly Part[] }) {
+  const { parts, current } = useParts(allParts)
+  const menu = useRef<HTMLDetailsElement>(null)
   const close = (): void => {
-    if (bar.current) bar.current.open = false
+    if (menu.current) menu.current.open = false
   }
 
   return (
-    <>
-      <details
-        ref={bar}
-        className="group sticky top-0 z-10 -mx-4 mt-8 border-y bg-background xl:hidden"
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || !bar.current?.open) return
-          close()
-          bar.current.querySelector('summary')?.focus()
-        }}
-      >
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-          <span className="font-medium">On this page</span>
-          <span className="noscript:hidden truncate text-muted-foreground">
-            {parts.find(({ id }) => id === current)?.title}
-          </span>
-          <ChevronDown
-            aria-hidden="true"
-            className="ml-auto size-4 shrink-0 text-muted-foreground group-open:rotate-180"
-          />
-        </summary>
-        <nav aria-label="On this page" className="border-t">
-          <ul
-            className="type-small grid max-h-[60dvh] overflow-y-auto p-1 sm:grid-cols-2"
-            // A press on a part goes there, so the list has done its work.
-            onClick={close}
-          >
-            <PartLinks parts={parts} current={current} />
-          </ul>
-        </nav>
-      </details>
+    <details
+      ref={menu}
+      className="group shrink-0 xl:hidden"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !menu.current?.open) return
+        close()
+        menu.current.querySelector('summary')?.focus()
+      }}
+    >
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md px-3 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        On this page
+        <ChevronDown
+          aria-hidden="true"
+          className="size-4 text-muted-foreground group-open:rotate-180"
+        />
+      </summary>
       <nav
         aria-label="On this page"
-        className="sticky top-12 max-h-[calc(100dvh-6rem)] self-start overflow-y-auto max-xl:hidden xl:col-start-2 xl:row-span-2 xl:row-start-1"
+        className="absolute inset-x-0 top-full border-b bg-background"
       >
-        <h2 className={cn('type-small px-3 font-semibold')}>On this page</h2>
-        <ul className="type-small mt-1">
+        <ul
+          className="type-small grid max-h-[60dvh] overflow-y-auto overscroll-contain p-1 sm:grid-cols-2"
+          // A press on a part goes there, so the list has done its work.
+          onClick={close}
+        >
           <PartLinks parts={parts} current={current} />
         </ul>
       </nav>
-    </>
+    </details>
   )
 }

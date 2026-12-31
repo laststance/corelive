@@ -260,25 +260,114 @@ export function checkArticles(
   addresses: ReadonlySet<string>,
 ): Problem[] {
   const slugs = articles.map(({ slug }) => slug)
-  return articles.flatMap(({ slug, question, related }, index) => [
-    ...(slugs.indexOf(slug) === index
-      ? []
-      : [{ text: `${slug}: two articles have this address.` }]),
-    ...(question.endsWith('?')
-      ? []
-      : [{ text: `${slug}: the title is no question.` }]),
-    ...(related.length > 0
-      ? []
-      : [{ text: `${slug}: the article leads to no other page.` }]),
-    ...once([...related])
-      .filter((target) => !addresses.has(`/help/${target}`))
-      .map((target) => ({
-        text: `${slug}: the related page ${target} does not exist.`,
-      })),
-    ...(related.includes(slug)
-      ? [{ text: `${slug}: the article is related to itself.` }]
-      : []),
-  ])
+  return articles.flatMap(
+    ({ slug, question, related, explains = [] }, index) => [
+      ...(slugs.indexOf(slug) === index
+        ? []
+        : [{ text: `${slug}: two articles have this address.` }]),
+      ...(question.endsWith('?')
+        ? []
+        : [{ text: `${slug}: the title is no question.` }]),
+      ...(related.length > 0
+        ? []
+        : [{ text: `${slug}: the article leads to no other page.` }]),
+      ...once([...related])
+        .filter((target) => !addresses.has(`/help/${target}`))
+        .map((target) => ({
+          text: `${slug}: the related page ${target} does not exist.`,
+        })),
+      ...explains
+        .filter((row) => !addresses.has(`/help/reference/${row}`))
+        .map((row) => ({
+          text: `${slug}: the row ${row}, which the article explains, does not exist.`,
+        })),
+      ...explains
+        .filter((row) =>
+          articles
+            .slice(0, index)
+            .some((other) => other.explains?.includes(row)),
+        )
+        .map((row) => ({
+          text: `${slug}: another article explains the row ${row} already.`,
+        })),
+      ...(related.includes(slug)
+        ? [{ text: `${slug}: the article is related to itself.` }]
+        : []),
+    ],
+  )
+}
+
+/** How the help calls a control that has no name on the screen, by its name for screen readers. */
+const SPOKEN_NAMES: Readonly<Record<string, string>> = {
+  'Current settings section': 'at the top',
+  'Writing category': 'above your writing',
+  July: 'A day of the heatmap',
+}
+
+/**
+ * Checks that the number on a picture points at the thing that the step with this number is about.
+ *
+ * A picture beside the rows of a page has the numbers of the rows. A picture without numbers shows
+ * how something looks afterwards, and is left out.
+ * @param articles - All articles with the pictures that they show.
+ * @param pages - The reference pages with theirs.
+ * @param marksOf - The numbers on a picture, with the names of what they point at.
+ * @example checkPictures(ARTICLES, REFERENCE_PAGES, (name) => PICTURE_SCENES[name]?.marks) // => []
+ */
+export function checkPictures(
+  articles: readonly Article[],
+  pages: readonly ReferencePage[],
+  marksOf: (picture: string) => Readonly<Record<number, string>> | undefined,
+): Problem[] {
+  const inArticles = articles.flatMap(({ slug, picture, steps, ways = [] }) =>
+    Object.entries((picture && marksOf(picture)) ?? {}).flatMap(
+      ([number, name]) => {
+        // Without steps of its own, the picture belongs to the first part that has some.
+        const shown =
+          steps ?? ways.find(({ steps: inside }) => inside)?.steps ?? []
+        const step = shown[Number(number) - 1]
+        const text = typeof step === 'string' ? step : step?.text
+        const spoken = SPOKEN_NAMES[name] ?? name
+        return text?.includes(spoken)
+          ? []
+          : [
+              {
+                text: `${slug}: the number ${number} on the picture ${picture} points at “${name}”, but step ${number} does not name it.`,
+              },
+            ]
+      },
+    ),
+  )
+  const inPages = pages.flatMap(({ slug, picture, groups }) => {
+    const marks = Object.entries((picture && marksOf(picture)) ?? {})
+    const rows = groups.flatMap(({ entries }) => entries)
+    return [
+      ...marks
+        .filter(
+          ([number, name]) =>
+            !rows.some(
+              ({ mark, name: shown, covers = [] }) =>
+                mark === Number(number) &&
+                [...shown.split(', '), ...covers].some(
+                  (each) => each === name || each === SPOKEN_NAMES[name],
+                ),
+            ),
+        )
+        .map(([number, name]) => ({
+          text: `${slug}: the number ${number} on the picture ${picture} points at “${name}”, but the row with this number does not have the name.`,
+        })),
+      ...rows
+        .filter(
+          ({ mark }) =>
+            mark !== undefined &&
+            !marks.some(([number]) => Number(number) === mark),
+        )
+        .map(({ name, mark }) => ({
+          text: `${slug}: the row “${name}” has the number ${mark}, which is on no picture.`,
+        })),
+    ]
+  })
+  return [...inArticles, ...inPages]
 }
 
 /** Drops problems that are the same, such as a button that several files draw. */
