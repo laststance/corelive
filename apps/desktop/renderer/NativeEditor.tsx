@@ -21,7 +21,7 @@ import type {
   DurableEditorSnapshot,
   UndoneLine,
 } from './editor/DurableEditorStore'
-import { useEditorInput } from './editor/editorInput'
+import { rowAt, useEditorInput } from './editor/editorInput'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
@@ -253,7 +253,7 @@ function PreparedEditor({
     },
     onKeep: (field, caret) => {
       if (state.exitPending) return
-      const { value, selectionStart: start, selectionEnd: end } = field
+      const { value, selectionStart, selectionEnd } = field
       // A key that does nothing without a word looks broken.
       const answer = (text: string, onUndo?: () => void): void =>
         setFeedback({
@@ -264,11 +264,23 @@ function PreparedEditor({
         })
       // The result of an earlier Undo beside the new line would read as one result.
       setFeedback(null)
-      if (start !== end) {
+      if (selectionStart !== selectionEnd) {
         void store
-          .completeLines(start, end)
+          .completeLines(selectionStart, selectionEnd)
           .then(({ hasOpenLine, finished }) => {
             if (!hasOpenLine) answer('There is no open line in the selection.')
+            if (finished.length === 0) return
+            // Lines that stay selected would be replaced by the next letters. Without a selection, somebody wrote on already.
+            if (field.selectionStart !== field.selectionEnd) {
+              const { row, start } = rowAt(field.value, field.selectionEnd)
+              const caret = start + row.length
+              field.setSelectionRange(caret, caret)
+              store.setSelection({
+                start: caret,
+                end: caret,
+                direction: 'none',
+              })
+            }
             if (finished.length > 1)
               setFeedback({
                 text: `${finished.length} lines finished. They stay with today.`,

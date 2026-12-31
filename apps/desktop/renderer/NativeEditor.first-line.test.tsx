@@ -1157,3 +1157,18 @@ test('"Finish the line" is offered for a selection of only the space in a line',
     within(line()).getByRole('button', { name: /^Finish the line/ }),
   ).toBeVisible()
 })
+
+// Value: protects=finished lines from the next letters; fails_when=they stay selected, so typing replaces them; no_claim=the replacing itself, which the browser does and which was seen on video.
+test('after several lines were finished together, the caret stands behind them and nothing is selected', async () => {
+  // Arrange
+  const { user, note, line } = await openEditor({ notes: { 1: 'A\nBread\nC' } })
+  act(() => note.setSelectionRange(0, 4))
+
+  // Act
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await within(line()).findByText('2 lines finished. They stay with today.')
+
+  // Assert: at the end of the second line, also when the selection ended inside it.
+  expect(note).toHaveValue('- [x] A\n- [x] Bread\nC')
+  expect([note.selectionStart, note.selectionEnd]).toEqual([19, 19])
+})
