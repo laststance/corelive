@@ -128,6 +128,7 @@ function mountEditor(
     subscribe: () => () => undefined,
     onFlush: () => () => undefined,
     replyFlush: async () => true,
+    onFileOpened: () => () => undefined,
     onShown: (listener) => {
       shown.add(listener)
       return () => shown.delete(listener)

@@ -79,6 +79,8 @@ export async function startPopup(
   const message = document.querySelector<HTMLElement>('#message')!
   const limit = document.querySelector<HTMLElement>('#limit')!
   const requestId = crypto.randomUUID()
+  /** The page may have been added, so only the same page may be sent until CoreLive tells. */
+  let isInDoubt = false
 
   const say = (text: string, kind: 'status' | 'error'): void => {
     message.textContent = text
@@ -127,7 +129,10 @@ export async function startPopup(
       say(LIST_MESSAGES[reason] ?? OPEN_CORELIVE, 'error')
       return false
     }
-    const { lastCategoryId } = await chrome.storage.local.get('lastCategoryId')
+    // Without the last category the default one is chosen.
+    const { lastCategoryId } = await chrome.storage.local
+      .get('lastCategoryId')
+      .catch((): Record<string, unknown> => ({}))
     category.replaceChildren(
       ...answer.categories.map(({ id, path }) => {
         const option = document.createElement('option')
@@ -176,14 +181,19 @@ export async function startPopup(
       title: finishedTask(title.value, address!),
     })
     if (answer.ok && 'path' in answer) {
-      await chrome.storage.local.set({ lastCategoryId: categoryId })
+      // The page is added, also when Chrome cannot remember the category.
+      await chrome.storage.local
+        .set({ lastCategoryId: categoryId })
+        .catch(() => undefined)
       say(`Added to ${answer.path}.`, 'status')
       setTimeout(close, CLOSE_AFTER_MS)
       return
     }
     const reason = answer.ok ? 'refused' : answer.reason
-    // After a lost answer the next press must send the same page again, not a changed one.
-    lock(reason === 'result-unknown')
+    // Only an answer about this page ends the doubt; one that never reached the app does not.
+    if (reason === 'result-unknown') isInDoubt = true
+    else if (reason === 'category-unavailable') isInDoubt = false
+    lock(isInDoubt)
     // The list shows the categories of now, or the message for a missing connection stays.
     if (reason === 'category-unavailable' && !(await loadCategories())) return
     say(MESSAGES[reason] ?? 'CoreLive could not add this page.', 'error')

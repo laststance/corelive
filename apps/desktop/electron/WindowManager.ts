@@ -299,6 +299,21 @@ export class WindowManager {
   }
 
   /**
+   * Saves the setting for the switches in Settings and LiveEditor; see {@link saveLiveEditorAlwaysOnTop}.
+   * @param enabled - The switch's new position.
+   * @returns The saved value.
+   * @throws When the setting could not be written; the window is as before then.
+   * @example windowManager.saveLiveEditorVisibleOnAllWorkspaces(true) // => true
+   */
+  saveLiveEditorVisibleOnAllWorkspaces(enabled: boolean): boolean {
+    const before = this.getLiveEditorVisibleOnAllWorkspaces()
+    if (this.setLiveEditorVisibleOnAllWorkspaces(enabled).persisted)
+      return enabled
+    this.setLiveEditorVisibleOnAllWorkspaces(before)
+    throw new Error('Could not save the setting')
+  }
+
+  /**
    * Reads LiveEditor's always-on-top setting (config-backed, default off).
    * LiveEditor has no in-window pin control, so config is the single source of truth.
    * @returns true when the LiveEditor panel is pinned above other windows.
@@ -324,6 +339,21 @@ export class WindowManager {
       this.configManager?.set('liveEditor.alwaysOnTop', enabled) ?? false
     const applied = this.applyAlwaysOnTop(this.liveEditorWindow, enabled)
     return { enabled, persisted, applied }
+  }
+
+  /**
+   * Saves the setting for the Settings switch, which shows an error only for a refused call.
+   * An agent gets the unsaved change reported instead; here the window would contradict the switch.
+   * @param enabled - The switch's new position.
+   * @returns The saved value.
+   * @throws When the setting could not be written; the window is as before then.
+   * @example windowManager.saveLiveEditorAlwaysOnTop(true) // => true
+   */
+  saveLiveEditorAlwaysOnTop(enabled: boolean): boolean {
+    const before = this.getLiveEditorAlwaysOnTop()
+    if (this.setLiveEditorAlwaysOnTop(enabled).persisted) return enabled
+    this.setLiveEditorAlwaysOnTop(before)
+    throw new Error('Could not save the setting')
   }
 
   /**

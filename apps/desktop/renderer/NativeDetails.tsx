@@ -81,15 +81,42 @@ function nameCategory(categories: LocalCategory[], id: string): string {
     : `Removed category ${id}`
 }
 
+/** The first row that each list of Details shows. */
+type Offsets = Record<keyof Pages, number>
+
+/** Finds the last pages that have rows, for lists that became shorter.
+ * @returns The offsets to show instead, or null when every page is inside its list.
+ * @example lastPages({ details: 0, undo: 20, recovery: 0 }, pages) // => undo is 0 when 20 rows are left
+ */
+function lastPages(offsets: Offsets, pages: Pages): Offsets | null {
+  const lastOf = (kind: keyof Pages): number =>
+    Math.min(
+      offsets[kind],
+      Math.floor(Math.max(0, pages[kind].total - 1) / PAGE_SIZE) * PAGE_SIZE,
+    )
+  const last: Offsets = {
+    details: lastOf('details'),
+    undo: lastOf('undo'),
+    recovery: lastOf('recovery'),
+  }
+  const isInside = (Object.keys(last) as (keyof Pages)[]).every(
+    (kind) => last[kind] === offsets[kind],
+  )
+  return isInside ? null : last
+}
+
 /** Loads bounded local pages, keeping the previous rows visible during a refresh and rejecting obsolete replies.
  * No renderer network access or workspace-wide history copy is needed to open Details.
- * @example useDetailPages(store, main, offsets)
+ * @param onPastEnd - Gets the last pages that have rows when a list became shorter than its page.
+ * @example useDetailPages(store, main, offsets, setOffsets)
  */
 function useDetailPages(
   store: DurableEditorStore,
   main: ReadySnapshot,
-  offsets: { details: number; undo: number; recovery: number },
+  offsets: Offsets,
+  onPastEnd: (offsets: Offsets) => void,
 ) {
+  const { details: detailsAt, undo: undoAt, recovery: recoveryAt } = offsets
   const [state, setState] = useState<{
     pages: Pages | null
     key: string
@@ -100,25 +127,28 @@ function useDetailPages(
     main.generation,
     main.workspace.revision,
     main.workspace.eligibleUndoCount,
-    offsets.details,
-    offsets.undo,
-    offsets.recovery,
+    detailsAt,
+    undoAt,
+    recoveryAt,
     retryVersion,
   ].join(':')
   useEffect(() => {
     let stale = false
     void Promise.all([
-      store.host.details(main.generation, offsets.details, PAGE_SIZE),
-      store.host.undoHistory(main.generation, offsets.undo, PAGE_SIZE),
-      store.host.recoveryCopies(main.generation, offsets.recovery, PAGE_SIZE),
+      store.host.details(main.generation, detailsAt, PAGE_SIZE),
+      store.host.undoHistory(main.generation, undoAt, PAGE_SIZE),
+      store.host.recoveryCopies(main.generation, recoveryAt, PAGE_SIZE),
     ])
       .then(([details, undo, recovery]) => {
-        if (!stale)
-          setState({
-            pages: { details, undo, recovery },
-            key: requestKey,
-            error: false,
-          })
+        if (stale) return
+        const pages = { details, undo, recovery }
+        const last = lastPages(
+          { details: detailsAt, undo: undoAt, recovery: recoveryAt },
+          pages,
+        )
+        // The only row of the last page went away, so the page before it is the last one now.
+        if (last) onPastEnd(last)
+        else setState({ pages, key: requestKey, error: false })
       })
       .catch(() => {
         if (!stale)
@@ -136,11 +166,12 @@ function useDetailPages(
     main.generation,
     main.workspace.revision,
     main.workspace.eligibleUndoCount,
-    offsets.details,
-    offsets.undo,
-    offsets.recovery,
+    detailsAt,
+    undoAt,
+    recoveryAt,
     retryVersion,
     requestKey,
+    onPastEnd,
   ])
   return {
     ...state,
@@ -190,10 +221,14 @@ export function NativeDetails({
   /** Where the focus was put back after a command; its result can arrive a moment later. */
   const returnedTo = useRef<HTMLElement | null>(null)
   const repairOpener = useRef<HTMLElement | null>(null)
-  const [offsets, setOffsets] = useState({ details: 0, undo: 0, recovery: 0 })
+  const [offsets, setOffsets] = useState<Offsets>({
+    details: 0,
+    undo: 0,
+    recovery: 0,
+  })
   const [repair, setRepair] = useState<Repair | null>(null)
   const id = repair ? JSON.stringify(repair) : undefined
-  const data = useDetailPages(store, main, offsets)
+  const data = useDetailPages(store, main, offsets, setOffsets)
   const categories = main.workspace.categories
   const openRepair = (next: Repair): void => {
     // These dialogs open without a Radix Trigger, so retain their actual opener.
@@ -642,6 +677,9 @@ function RepairDialog({
       destinations[0]?.id ??
       '',
   )
+  // A category that was chosen can be deleted meanwhile. Only the writer chooses another one.
+  const shownDestination =
+    destinations.find((category) => category.id === destination)?.id ?? ''
   const [time, setTime] = useState(() => {
     if (repair.kind !== 'time') return ''
     const date = new Date(Math.min(repair.completion.completedAt, Date.now()))
@@ -655,7 +693,7 @@ function RepairDialog({
   const [isUnsaved, setIsUnsaved] = useState(false)
   const submit = async (choice?: 'server' | 'local'): Promise<void> => {
     if (pending) return
-    const command = repairCommand(repair, destination, time, choice)
+    const command = repairCommand(repair, shownDestination, time, choice)
     if (!command) {
       setError('Choose a valid date and time that is not in the future.')
       return
@@ -683,6 +721,11 @@ function RepairDialog({
       setPending(false)
     }
   }
+  /** Closes the dialog without a change; the refusal it showed does not belong to the editor. */
+  const cancel = (): void => {
+    store.dismissRefusal()
+    onClose(false)
+  }
   const title =
     repair.kind === 'move' && repair.isRefused
       ? 'Choose category'
@@ -693,7 +736,7 @@ function RepairDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !pending) onClose(false)
+        if (!open && !pending) cancel()
       }}
     >
       <DialogContent
@@ -716,7 +759,7 @@ function RepairDialog({
         <RepairFields
           repair={repair}
           destinations={destinations}
-          destination={destination}
+          destination={shownDestination}
           setDestination={setDestination}
           time={time}
           setTime={setTime}
@@ -750,9 +793,9 @@ function RepairDialog({
         <RepairActions
           repair={repair}
           pending={pending}
-          destination={destination}
+          destination={shownDestination}
           submit={submit}
-          onClose={() => onClose(false)}
+          onClose={cancel}
         />
       </DialogContent>
     </Dialog>
@@ -1022,6 +1065,9 @@ function RepairFields({
             disabled={pending}
             onChange={(event) => setDestination(event.target.value)}
           >
+            {destination === '' && destinations.length > 0 && (
+              <option value="">Choose a category</option>
+            )}
             {destinations.map((category) => (
               <option key={category.id} value={category.id}>
                 {categoryName(category.id)}

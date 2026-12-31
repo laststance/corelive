@@ -107,3 +107,51 @@ test('explains that categories wait for LiveEditor while the workspace is still 
     screen.getByText('Categories are available once LiveEditor has opened.'),
   ).toBeVisible()
 })
+
+// Value: protects=an answer to every press; fails_when=a command that main refuses with an error leaves the form without a word; no_claim=which commands main refuses.
+test.each([
+  "Error invoking remote method 'settings-window-category-command': Error: IPC validation failed on 'settings-window-category-command': name: Too long",
+  'The window was closed',
+])(
+  'the form stays open and says that nothing changed after "%s"',
+  async (error) => {
+    // Arrange
+    const user = userEvent.setup()
+    const { fake } = await renderWithSettings(<OfflineCategoryManagement />)
+    fake.api.categories.command.mockRejectedValueOnce(new Error(error))
+    await user.click(screen.getByRole('button', { name: 'New category' }))
+    await user.type(screen.getByLabelText('Name'), 'Reading')
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+
+    // Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That change could not be applied. Please try again.',
+    )
+    expect(screen.getByLabelText('Name')).toHaveValue('Reading')
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
+  },
+)
+
+test('a corrected name is sent as a new command after main refused the first one by its form', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<OfflineCategoryManagement />)
+  const { command } = fake.api.categories
+  command.mockRejectedValueOnce(new Error('IPC validation failed on x: name'))
+  await user.click(screen.getByRole('button', { name: 'New category' }))
+  await user.type(screen.getByLabelText('Name'), 'Reading')
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+  await screen.findByRole('alert')
+
+  // Act
+  await user.type(screen.getByLabelText('Name'), ' list')
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  // Assert — only an unanswered command is sent a second time.
+  expect(command.mock.calls.map(([, sent]) => sent)).toMatchObject([
+    { type: 'categoryCreate', name: 'Reading' },
+    { type: 'categoryCreate', name: 'Reading list' },
+  ])
+})

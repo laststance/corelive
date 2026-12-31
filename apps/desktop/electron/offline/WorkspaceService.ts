@@ -2174,7 +2174,7 @@ export class WorkspaceService {
       parentId: command.parentId,
       removed: false,
       historical: false,
-      notesOnly: false,
+      notesOnly: command.notesOnly ?? false,
       file: null,
       fieldRevisions: { name: 1, color: 1, parentLocalId: 1 },
     })

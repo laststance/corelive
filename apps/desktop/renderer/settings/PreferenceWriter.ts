@@ -6,6 +6,7 @@ import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-worksp
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
 
 import type { CategoryCommandOutcome } from '../editor/categoryCopy'
+import { isRefusedBySchema } from '../editor/isRefusedBySchema'
 
 /** Preference changes not yet acknowledged by main. */
 export type PendingChange = {
@@ -89,18 +90,26 @@ export class PreferenceWriter {
     const current = this.latest
     if (current?.phase !== 'ready')
       return { ok: false, reason: 'account-changed' }
-    const result = await this.api.categories.command(
-      current.generation,
-      command,
-    )
+    const result = await this.api.categories
+      .command(current.generation, command)
+      .catch((error: unknown) => ({
+        ok: false as const,
+        // Without an answer the change may have been saved.
+        reason: isRefusedBySchema(error) ? 'invalid-command' : 'storage-failed',
+        detail: undefined,
+      }))
     if (!result.ok)
       return {
         ok: false,
         reason: result.reason,
         ...(result.detail ? { detail: result.detail } : {}),
       }
-    await this.refresh()
-    return { ok: true }
+    // The change is saved, also when the window cannot read it now.
+    const isRead = await this.refresh().then(
+      () => true,
+      () => false,
+    )
+    return isRead ? { ok: true } : { ok: true, isUnread: true }
   }
 
   /** Publishes queued plus in-flight edits to render state. */

@@ -19,6 +19,7 @@ import {
   type DraftEdit,
 } from './draftEdits'
 import { getKeepLineIntent, type EditorSelection } from './editorInput'
+import { isRefusedBySchema } from './isRefusedBySchema'
 import { lineStartOffset, normalizeCompletedTitle } from './liveEditorUtils'
 import type { TextEditRange } from './rowIdentity'
 
@@ -47,6 +48,8 @@ type PendingCommand = {
   rebaseAttempts?: number
   /** Set when saveThrough resends this retained command after its reply was lost. */
   isRetryAfterLostReply?: boolean
+  /** Set when main refused the command for good, so it changed nothing. */
+  isRefused?: boolean
 }
 type CompletionNotice = { id: string; title: string; undoUntil: number }
 export interface DurableEditorSnapshot {
@@ -71,6 +74,18 @@ const CATEGORY_COMMAND_TYPES: ReadonlySet<WorkspaceCommand['type']> = new Set([
   'categoryDelete',
   'syncDetailAction',
 ])
+/** What LiveEditor says about a refusal that the writer can act on; see {@link DurableEditorStore} `rejectCommand`. */
+const REFUSALS: Readonly<Record<string, string>> = {
+  'record-unavailable':
+    'This completion is not on this Mac any more. Your writing is still saved.',
+  'category-unavailable':
+    'This category is not on this Mac any more. Choose another one.',
+  'account-changed': 'The active account changed.',
+  'conflict-open':
+    'This record changed on the server. Compare both versions first.',
+  'revision-conflict':
+    'This record changed. Close the dialog and review its latest details.',
+}
 const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
 const rowsText = (rows: DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
@@ -100,7 +115,11 @@ export class DurableEditorStore {
   private readonly buffers = new Set<Buffer>()
   private current: Buffer | null = null
   private pending: PendingCommand | null = null
-  private categoryRefusal: { reason: string; detail?: string } | null = null
+  private categoryRefusal: {
+    commandId: string
+    reason: string
+    detail?: string
+  } | null = null
   private deferred: Extract<OfflineEditorSnapshot, { phase: 'ready' }> | null =
     null
   private readonly uncertain = new Map<string, PendingCommand>()
@@ -341,6 +360,18 @@ export class DurableEditorStore {
     )
   }
 
+  /** Whether nothing is finished in this category; the text field knows it too, but only until the press.
+   * @example if (this.isForNotes(buffer.categoryId)) return false
+   */
+  private isForNotes(categoryId: string): boolean {
+    return (
+      this.main.phase === 'ready' &&
+      this.main.workspace.categories.some(
+        (category) => category.id === categoryId && category.notesOnly,
+      )
+    )
+  }
+
   /** Captures a keep intent now; mark/clear/count/Undo feedback follows only a durable ACK.
    * @example await store.completeAt(textarea.selectionStart)
    */
@@ -373,7 +404,7 @@ export class DurableEditorStore {
         )
           return false
         if (
-          recoveringSameKeep ||
+          (recoveringSameKeep && !earlier.isRefused) ||
           buffer.base.rows.some(
             (candidate) => candidate.id === row.id && candidate.completionId,
           )
@@ -386,6 +417,8 @@ export class DurableEditorStore {
           )
         // Settings can switch to keep mode while the save above is in flight; recheck before sending.
         if (intent.kind === 'checked' && this.isKeepMode()) return false
+        // So can the category become one for notes, where nothing is finished.
+        if (this.isForNotes(buffer.categoryId)) return false
         const result = await this.send({
           buffer,
           generation,
@@ -490,12 +523,13 @@ export class DurableEditorStore {
   async categoryCommand(
     command: WorkspaceCommand,
   ): Promise<CategoryCommandOutcome> {
-    this.categoryRefusal = null
     const accepted = await this.command(command)
     if (accepted) return { ok: true }
-    const refusal = this.categoryRefusal
-    this.categoryRefusal = null
-    return { ok: false, ...(refusal ?? { reason: 'storage-failed' }) }
+    // Another command can have been refused before this one, or saved behind it.
+    if (this.categoryRefusal?.commandId !== command.commandId)
+      return { ok: false, reason: 'storage-failed' }
+    const { reason, detail } = this.categoryRefusal
+    return { ok: false, reason, ...(detail ? { detail } : {}) }
   }
 
   /** Retries an uncertain command with the original identity, then saves the newest text.
@@ -546,6 +580,15 @@ export class DurableEditorStore {
     return this.host.copyWriting(current.generation, text).catch(() => false)
   }
 
+  /** Forgets a refusal that its dialog has shown; an error about unsaved writing stays.
+   * @example store.dismissRefusal()
+   */
+  dismissRefusal(): void {
+    if (!this.current?.error || this.current.saveFailed) return
+    this.current.error = null
+    this.publish()
+  }
+
   /** Dismisses only presentation; Details can still undo the completion at any time.
    * @example store.dismissNotice()
    */
@@ -585,6 +628,8 @@ export class DurableEditorStore {
     rebaseAttempts = 0,
   ): Promise<boolean> {
     const uncertain = this.uncertain.get(buffer.ownerId)
+    /** Why the kept command changed nothing. Saving the writing behind it does not answer that. */
+    let refusal: string | null = null
     if (uncertain) {
       if (uncertain.generation !== generation) {
         if (!this.authorized(buffer, generation)) return false
@@ -593,7 +638,11 @@ export class DurableEditorStore {
         uncertain.buffer.generation = generation
       }
       uncertain.isRetryAfterLostReply = true
-      if (!(await this.send(uncertain))) return false
+      // Refused for good, it is settled too, and the writing behind it still has to be saved.
+      if (!(await this.send(uncertain))) {
+        if (this.uncertain.get(buffer.ownerId) === uncertain) return false
+        refusal = uncertain.buffer.error
+      }
     }
     if (
       !buffer.saveFailed &&
@@ -618,7 +667,9 @@ export class DurableEditorStore {
         rows,
       },
     }
-    return this.send(pending)
+    const isSaved = await this.send(pending)
+    if (isSaved && refusal) uncertain!.buffer.error = refusal
+    return isSaved
   }
 
   /** Retains the exact wire command across a lost response and publishes only generation-matched results.
@@ -661,7 +712,10 @@ export class DurableEditorStore {
       buffer.error = null
       buffer.saveFailed = false
       return true
-    } catch {
+    } catch (error) {
+      // Main read the command and refused its form, so nothing was saved and sending it again cannot help.
+      if (isRefusedBySchema(error))
+        return await this.rejectCommand(pending, 'invalid-command')
       return this.fail(
         buffer,
         'Could not confirm saving on this Mac. Retry or copy your writing.',
@@ -710,7 +764,11 @@ export class DurableEditorStore {
       ].includes(reason)
     ) {
       this.uncertain.delete(buffer.ownerId)
-      this.categoryRefusal = { reason, ...(detail ? { detail } : {}) }
+      this.categoryRefusal = {
+        commandId: command.commandId,
+        reason,
+        ...(detail ? { detail } : {}),
+      }
       return false
     }
     // Main refused completing an already finished row in keep mode: an intentional no-op, not a save failure.
@@ -742,19 +800,24 @@ export class DurableEditorStore {
       'worker-unavailable',
       'invalid-reply',
     ].includes(reason)
-    if (!storageFailure) this.uncertain.delete(buffer.ownerId)
+    if (!storageFailure) {
+      this.uncertain.delete(buffer.ownerId)
+      pending.isRefused = true
+    }
+    const isAtRisk = storageFailure || command.type === 'save'
+    if (isAtRisk && reason !== 'account-changed')
+      return this.fail(
+        buffer,
+        'Could not save writing on this Mac. Retry or copy your writing.',
+      )
     return this.fail(
       buffer,
-      reason === 'revision-conflict' && command.type !== 'save'
-        ? 'This record changed. Close the dialog and review its latest details.'
-        : reason === 'record-unavailable' && command.type === 'undo'
-          ? 'This completion is not on this Mac any more. Your writing is still saved.'
-          : reason === 'account-changed'
-            ? 'The active account changed.'
-            : reason === 'conflict-open'
-              ? 'This record changed on the server. Compare both versions first.'
-              : 'Could not save writing on this Mac. Retry or copy your writing.',
-      storageFailure || command.type === 'save',
+      // Command+Enter has no dialog.
+      (reason === 'revision-conflict' && command.type === 'complete'
+        ? 'The line changed before it could be completed. Try again.'
+        : REFUSALS[reason]) ??
+        'That change could not be applied. Your writing is still saved.',
+      isAtRisk,
     )
   }
 

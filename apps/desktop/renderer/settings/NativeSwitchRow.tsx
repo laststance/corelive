@@ -1,9 +1,10 @@
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Label } from '@corelive/live-editor/ui/label'
 import { Switch } from '@corelive/live-editor/ui/switch'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { log } from './lib/log'
+import { showMessage } from './lib/showMessage'
 
 /** Props of {@link NativeSwitchRow}. */
 interface NativeSwitchRowProps {
@@ -38,6 +39,8 @@ export function NativeSwitchRow({
   defaultValue,
 }: NativeSwitchRowProps) {
   const [checked, setChecked] = useState(defaultValue)
+  const [isRefused, setIsRefused] = useState(false)
+  const isSaving = useRef(false)
   useCycleEffect(() => {
     let alive = true
     load()
@@ -48,33 +51,48 @@ export function NativeSwitchRow({
     }
   }, [id, load])
   const change = async (next: boolean): Promise<void> => {
+    // The switch still shows the old value, so a second press would only ask for the same again.
+    if (isSaving.current) return
+    isSaving.current = true
+    setIsRefused(false)
     try {
-      // An IPC refusal keeps the previous state so the toggle stays truthful.
+      // A refusal keeps the previous state so the toggle stays truthful, and says so.
       if (await save(next)) setChecked(next)
+      else setIsRefused(true)
     } catch (error) {
       log.error(`Failed to update ${id}:`, error)
+      setIsRefused(true)
+    } finally {
+      isSaving.current = false
     }
   }
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0 space-y-1">
-        <Label htmlFor={id} className="settings-label">
-          {label}
-        </Label>
-        <p
-          id={`${id}-description`}
-          className="type-small leading-5 text-muted-foreground"
-        >
-          {description}
-        </p>
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0 space-y-1">
+          <Label htmlFor={id} className="settings-label">
+            {label}
+          </Label>
+          <p
+            id={`${id}-description`}
+            className="type-small leading-5 text-muted-foreground"
+          >
+            {description}
+          </p>
+        </div>
+        <Switch
+          className="shrink-0"
+          id={id}
+          aria-describedby={`${id}-description`}
+          checked={checked}
+          onCheckedChange={(next) => void change(next)}
+        />
       </div>
-      <Switch
-        className="shrink-0"
-        id={id}
-        aria-describedby={`${id}-description`}
-        checked={checked}
-        onCheckedChange={(next) => void change(next)}
-      />
+      {isRefused && (
+        <p ref={showMessage} role="alert" className="text-xs text-destructive">
+          Could not change this setting.
+        </p>
+      )}
     </div>
   )
 }

@@ -565,6 +565,7 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     name: z.string().max(255),
     color: CategoryColorSchema,
     parentId: identity.nullable(),
+    notesOnly: z.boolean().optional(),
   }),
   commandIdentity.extend({
     type: z.literal('categoryRename'),

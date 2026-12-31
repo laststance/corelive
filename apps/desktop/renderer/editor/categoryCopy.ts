@@ -9,7 +9,8 @@
 
 /** Result of one category command as the picker sees it. */
 export type CategoryCommandOutcome =
-  { ok: true } | { ok: false; reason: string; detail?: string }
+  // `isUnread`: saved, but the window still shows the state before it.
+  { ok: true; isUnread?: true } | { ok: false; reason: string; detail?: string }
 
 /** Description shown instead of the hidden rename/move/delete actions of the default category (DA8). */
 export const DEFAULT_CATEGORY_DESCRIPTION =

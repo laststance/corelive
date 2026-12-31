@@ -112,6 +112,9 @@ async function startApp(note = '') {
   }
   /** What the writer does while the note is read for the second save. */
   let actBeforeReading: (() => Promise<void>) | null = null
+  /** Why the workspace refuses the next change, once. */
+  let refusal: string | null = null
+  const showOpened = vi.fn()
   /** What the writer does while the file is written. */
   let actWhileWriting: (() => Promise<void>) | null = null
   const noteFiles = new NoteFiles({
@@ -126,6 +129,11 @@ async function startApp(note = '') {
         const act = actWhileWriting
         actWhileWriting = null
         await act?.()
+        if (refusal !== null) {
+          const reason = refusal
+          refusal = null
+          return { ok: false, reason }
+        }
         await execute(command as Record<string, unknown>)
         return {
           ok: true,
@@ -144,12 +152,16 @@ async function startApp(note = '') {
     flush,
     dialogs: dialogs as unknown as Dialog,
     getEditorWindow: () => editorWindow as BrowserWindow | null,
-    showEditor: () => undefined,
+    showOpened,
     documentsDirectory: () => directory,
   })
   return {
     noteFiles,
     dialogs,
+    showOpened,
+    refuseNext: (reason: string): void => {
+      refusal = reason
+    },
     path: (name: string) => join(directory, name),
     /** Types into the open note; only a save or an open brings it to the workspace. */
     type: (text: string): void => {
@@ -1056,7 +1068,7 @@ test('quitting also waits for a save that is still comparing the file', async ()
   await app.noteFiles.save()
   app.type('My plan, longer')
 
-  // Act \u2014 Command+S, and Command+Q at once.
+  // Act — Command+S, and Command+Q at once.
   const saving = app.noteFiles.save()
   await app.noteFiles.whenWritten()
   const atQuit = await readFile(path, 'utf8')
@@ -1084,7 +1096,7 @@ test('an open dialog does not keep CoreLive from quitting', async () => {
   // Act
   await app.noteFiles.whenWritten()
 
-  // Assert \u2014 it came back while the dialog was still open.
+  // Assert — it came back while the dialog was still open.
   expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
   answer()
   await saving
@@ -1166,4 +1178,39 @@ test('Save to File As… writes to the chosen file also when another app just sw
   expect(await readFile(app.path('copy.md'), 'utf8')).toBe('My plan, longer')
   expect(await readFile(app.path('plan.md'), 'utf8')).toBe('My plan')
   expect(app.shown()).toMatchObject({ file: 'copy.md', isInFile: true })
+})
+
+test('LiveEditor shows the note of a file only when it was opened', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  await writeFile(app.path('plan.md'), 'Their plan')
+  app.chooseToOpen(app.path('plan.md'))
+  app.refuseNext('storage-failed')
+
+  // Act
+  await app.noteFiles.open()
+  const afterRefusal = app.showOpened.mock.calls.length
+  app.chooseToOpen(app.path('plan.md'))
+  await app.noteFiles.open()
+
+  // Assert
+  expect(app.messages()).toEqual(['CoreLive could not remember this file.'])
+  expect(afterRefusal).toBe(0)
+  expect(app.showOpened).toHaveBeenCalledOnce()
+})
+
+test('loading a changed file for Command+S shows its text, also over Details', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  app.chooseToSave(app.path('plan.md'))
+  await app.noteFiles.save()
+  await writeFile(app.path('plan.md'), 'Their plan')
+  app.press('Load the File')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect(app.shown()).toMatchObject({ text: 'Their plan' })
+  expect(app.showOpened).toHaveBeenCalledOnce()
 })
