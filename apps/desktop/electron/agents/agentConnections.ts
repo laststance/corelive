@@ -7,7 +7,14 @@
  * @module agentConnections
  */
 import { readFile, stat } from 'node:fs/promises'
-import { basename, delimiter, dirname, join, relative } from 'node:path'
+import {
+  basename,
+  delimiter,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+} from 'node:path'
 
 import type {
   AgentChange,
@@ -63,6 +70,14 @@ interface AgentConnectionsOptions {
   systemFolders?: string[]
   /** Shorter limits for tests. */
   limits?: { look: number; change: number }
+}
+
+/** Whether a path is a folder or something in it, also when it takes a detour.
+ * @example isInside('/tmp/home', '/tmp/home/../real') // => false
+ */
+function isInside(folder: string, path: string): boolean {
+  const way = relative(folder, path)
+  return isAbsolute(path) && way.split('/')[0] !== '..'
 }
 
 /** What one look at an agent found. */
@@ -136,9 +151,10 @@ export function createAgentConnections({
       ...(env.PATH?.split(delimiter) ?? []),
     ]
     const places = variables.map((name) => {
-      const value = answer?.[name] || env[name]
+      // An empty answer counts too: the person has taken the variable out since CoreLive was started.
+      const value = answer ? answer[name] : env[name]
       // A run with a home folder of its own must not reach the person's settings through a variable.
-      const isAllowed = isAccountHome || value?.startsWith(`${home}/`)
+      const isAllowed = value && (isAccountHome || isInside(home, value))
       return [name, isAllowed ? value : undefined]
     })
     return {
@@ -287,7 +303,7 @@ export function createAgentConnections({
     return {
       place: findPlace(),
       isShellSilent: terminal.isSilent,
-      helper: [helper, ...helperArgs].join(' '),
+      helper: toShellLine([helper, ...helperArgs]),
       agents: rows,
     }
   }
@@ -312,6 +328,24 @@ export function createAgentConnections({
     if (before.connection.state === 'unreadable')
       return { agent: toRow(agent, before.connection), failure: null }
 
+    const name = terminal.path.includes(dirname(program))
+      ? agent.command
+      : program
+    /** Writes the commands for Terminal. */
+    const toCommand = (steps: string[][]): string =>
+      steps.map((step) => toShellLine([name, ...step])).join(' && ')
+    // Terminal may use another folder than the usual one, and only the shell knows it.
+    if (terminal.isSilent && agent.settings.variable) {
+      const steps = stepsFrom(before)
+      return {
+        agent: toRow(agent, before.connection),
+        failure:
+          steps.length === 0
+            ? null
+            : { reason: 'shell-silent', command: toCommand(steps) },
+      }
+    }
+
     let isLate = false
     for (const step of stepsFrom(before)) {
       const result = await runProgram(program, step, {
@@ -331,16 +365,11 @@ export function createAgentConnections({
     if (missing.length === 0 || row.connection.state === 'unreadable')
       return { agent: row, failure: null }
     log.warn(`Could not change the connection with ${agent.id}`, { isLate })
-    const name = terminal.path.includes(dirname(program))
-      ? agent.command
-      : program
     return {
       agent: row,
       failure: {
         reason: isLate ? 'timeout' : 'refused',
-        command: missing
-          .map((step) => toShellLine([name, ...step]))
-          .join(' && '),
+        command: toCommand(missing),
       },
     }
   }

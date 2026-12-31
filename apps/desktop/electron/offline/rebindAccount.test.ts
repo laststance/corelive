@@ -453,25 +453,32 @@ test('only the named account is replaced, and a second call changes nothing', as
   expect(await file.read()).toEqual(after)
 })
 
-// Value: protects=Undo of an old line after the change; fails_when=the new account is asked to change a line that it never had, or the line comes back finished; no_claim=none beyond protects.
-test('a line that is undone after connecting is taken back in the new account', async () => {
+// Value: protects=Undo of an old line after the change; fails_when=the new account is asked to change a line that it never had, or keeps a line that was undone; no_claim=none beyond protects.
+test('Undo works on an old line before and after it went to the new account', async () => {
   // Arrange
-  const oldId = randomUUID()
+  const undoneBefore = randomUUID()
+  const undoneAfter = randomUUID()
   const { service } = await createMac((_workspace, archive) => {
     archive.retiredCompletions = {
-      [oldId]: shortened({ title: 'Old', revision: 1, remoteRevision: 1 }),
+      [undoneBefore]: shortened({ title: 'Undone before' }),
+      [undoneAfter]: shortened({ title: 'Undone after' }),
     }
   })
+  const undo = async (completionId: string) =>
+    service.execute({ type: 'undo', commandId: randomUUID(), completionId })
   await service.rebind(NEW_ACCOUNT)
 
-  // Act: once before the line was sent, so nothing has to go
-  await service.execute({
-    type: 'undo',
-    commandId: randomUUID(),
-    completionId: oldId,
-  })
-  const operations = await upload(service)
+  // Act
+  await undo(undoneBefore)
+  const first = await upload(service)
+  await undo(undoneAfter)
+  const second = await upload(service)
 
   // Assert
-  expect(operations).toEqual([])
+  expect(first.map(({ title, kind }) => [title, kind])).toEqual([
+    ['Undone after', 'create'],
+  ])
+  expect(second.map(({ title, kind }) => [title, kind])).toEqual([
+    ['Undone after', 'cancel'],
+  ])
 })

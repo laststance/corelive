@@ -39,7 +39,7 @@ export interface AgentList {
   place: 'ready' | 'outside-applications' | 'test-build'
   /** The login shell gave no answer, so only the usual folders were looked at. */
   isShellSilent: boolean
-  /** The command that starts the helper, for agents that are not in the list. */
+  /** The command that starts the helper, for agents that are not in the list. A shell can read it. */
   helper: string
   agents: AgentRow[]
 }
@@ -49,7 +49,8 @@ export interface AgentChange {
   agent: AgentRow
   /** Null when the agent now is as the person asked, and when its state is all there is to say. */
   failure: {
-    reason: 'timeout' | 'refused'
+    /** `shell-silent`: a variable can move the settings of this agent, and the login shell did not say whether it does. */
+    reason: 'timeout' | 'refused' | 'shell-silent'
     /** The same change for Terminal. */
     command: string
   } | null

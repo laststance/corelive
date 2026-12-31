@@ -238,6 +238,10 @@ test.each<[AgentChange['failure'], string]>([
     { reason: 'timeout', command: 'claude mcp add corelive -- /helper' },
     'Claude Code did not answer in time. Try again, or run this command in Terminal:',
   ],
+  [
+    { reason: 'shell-silent', command: 'claude mcp add corelive -- /helper' },
+    'Your login shell did not answer, so CoreLive does not know where Claude Code keeps its settings. Try again, or run this command in Terminal:',
+  ],
 ])(
   'a change that failed (%o) gives the command, until the agent is connected',
   async (failure, text) => {

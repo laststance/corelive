@@ -14,7 +14,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
@@ -636,7 +636,7 @@ test('a test build in a home folder of its own registers its own data folder', a
   // Assert
   expect(agent.connection).toEqual({ state: 'on' })
   expect((await agents.list()).helper).toBe(
-    '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp --user-data-dir=/private/tmp/qa data',
+    "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp '--user-data-dir=/private/tmp/qa data'",
   )
   expect((await readCalls()).at(-1)?.slice(-2)).toEqual([
     '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
@@ -932,4 +932,116 @@ test('something else under the name corelive is named also when it is turned off
 
   // Assert
   expect(state).toEqual({ state: 'other', app: null })
+})
+
+// Value: protects=a CoreLive in a folder with a space, for agents that are not in the list; fails_when=the command falls apart at the space when it is pasted; no_claim=none beyond protects.
+test('the command to take along can be pasted, also with a space in the path', async () => {
+  // Arrange
+  await install('claude', '.claude.json', { before: 'process.exit(1)' })
+  const agents = await open({
+    app: '/Users/ann/My Apps/CoreLive.app',
+    dataFolder: '/private/tmp/qa data',
+    accountHome: '/Users/ann',
+  })
+
+  // Act
+  const { helper } = await agents.list()
+  const { failure } = await agents.change('claude', true)
+
+  // Assert
+  expect(helper).toBe(
+    "'/Users/ann/My Apps/CoreLive.app/Contents/Helpers/corelive-mcp' '--user-data-dir=/private/tmp/qa data'",
+  )
+  expect(failure?.command).toContain(`-- ${helper}`)
+})
+
+// Value: protects=the person's agents from a check of a test build; fails_when=a path that only begins like the home folder of the check counts as inside; no_claim=links, which the check does not follow.
+test('a variable that leads out of the home folder of a check by a detour is not followed', async () => {
+  // Arrange
+  const person = await mkdtemp(join(tmpdir(), 'corelive-person-'))
+  await install('codex', 'config.toml', { variable: 'CODEX_HOME' })
+  const agents = await open({
+    dataFolder: '/private/tmp/qa',
+    accountHome: '/Users/ann',
+    shell: `export CODEX_HOME="$HOME/../${basename(person)}"`,
+  })
+
+  // Act
+  await agents.change('codex', true)
+  const settings = await readFile(join(person, 'config.toml'), 'utf8').catch(
+    () => 'not there',
+  )
+  await rm(person, { recursive: true })
+
+  // Assert
+  expect(settings).toBe('not there')
+})
+
+// Value: protects=a check whose home folder ends with a slash; fails_when=its own moved settings count as outside; no_claim=none beyond protects.
+test('a home folder with a slash at the end still holds its own settings', async () => {
+  // Arrange
+  await install('codex', 'config.toml', { variable: 'CODEX_HOME' })
+  const agents = await open({
+    home: `${home}/`,
+    dataFolder: '/private/tmp/qa',
+    accountHome: '/Users/ann',
+    shell: `export CODEX_HOME="${home}/mine"`,
+  })
+
+  // Act
+  const { agent } = await agents.change('codex', true)
+
+  // Assert
+  expect(agent.connection).toEqual({ state: 'on' })
+  expect(await readAtHome('mine/config.toml')).toContain('corelive-mcp')
+})
+
+// Value: protects=someone who took a variable out of their shell; fails_when=CoreLive follows the old value that it was started with; no_claim=none beyond protects.
+test('a variable that the shell leaves empty is empty, whatever CoreLive was started with', async () => {
+  // Arrange
+  await install('codex', '.codex/config.toml')
+  await writeAtHome('.codex/config.toml', '{}')
+  const agents = await open({
+    shell: 'unset CODEX_HOME',
+    env: {
+      HOME: home,
+      PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+      CODEX_HOME: join(home, 'old'),
+    },
+  })
+  await writeProgram(
+    join(home, '.local/bin/codex'),
+    `#!/bin/sh\necho "\${CODEX_HOME-unset}" >> "$HOME/places"\necho "No MCP server named 'corelive' found" >&2\nexit 1\n`,
+  )
+
+  // Act
+  await agents.list()
+
+  // Assert
+  expect(await readAtHome('places')).toBe('unset\n')
+})
+
+// Value: protects=the settings of someone whose shell does not answer; fails_when=CoreLive writes into the usual folder and says connected, although Terminal uses another one; no_claim=none beyond protects.
+test('without an answer of the shell nothing is written where the settings may be moved', async () => {
+  // Arrange
+  await install('codex', '.codex/config.toml')
+  await install('agy', '.gemini/config/mcp_config.json')
+  const agents = await open({ shell: 'exit 1' })
+
+  // Act
+  const codex = await agents.change('codex', true)
+  const antigravity = await agents.change('antigravity', true)
+
+  // Assert
+  expect(codex.agent.connection).toEqual({ state: 'off' })
+  expect(codex.failure).toEqual({
+    reason: 'shell-silent',
+    command: `${home}/.local/bin/codex mcp add corelive -- /Applications/CoreLive.app/Contents/Helpers/corelive-mcp`,
+  })
+  expect(antigravity.agent.connection).toEqual({ state: 'on' })
+  expect(
+    (await readCalls())
+      .filter((call) => call[2] !== 'get')
+      .map(([command]) => command),
+  ).toEqual(['agy'])
 })
