@@ -162,7 +162,7 @@ const goOnBelow = (
   )
     return null
   // The new line stands for the space that somebody types between two things.
-  const words = arrived.trim() === '' ? '' : arrived
+  const words = arrived === ' ' ? '' : arrived
   return {
     text: `${before.slice(0, place)}\n${words}${before.slice(place)}`,
     caret: place + 1 + Math.min(words.length, Math.max(0, caret - place)),
@@ -308,8 +308,10 @@ export function TryNote() {
   const leavingKindRef = useRef<string | null>(null)
   /** A pointer chooses the place of the caret itself. */
   const isPointerRef = useRef(false)
-  /** What an input method writes behind a finished line, until it is done with the word. */
-  const composedRef = useRef<{ before: string; place: number } | null>(null)
+  /** The note before an input method began a word behind a finished line, until it is done with the word. */
+  const composedRef = useRef<{ history: NoteHistory; place: number } | null>(
+    null,
+  )
   /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
   const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
   const hintId = useId()
@@ -385,8 +387,14 @@ export function TryNote() {
    * Refuses a change that does not fit, and says so.
    * @param field - The note, which shows the change already.
    * @param added - How many letters it has more.
+   * @param lineEnd - {@link nextLineAtRef} before the change, so that a shorter text finds it again.
    */
-  const refuse = (field: HTMLTextAreaElement, added: number): void => {
+  const refuse = (
+    field: HTMLTextAreaElement,
+    added: number,
+    lineEnd: number | null,
+  ): void => {
+    nextLineAtRef.current = lineEnd
     // React would put the old text back later, and the caret behind it.
     field.value = note.text
     field.setSelectionRange(lastCaretRef.current, lastCaretRef.current)
@@ -485,7 +493,11 @@ export function TryNote() {
                   spellCheck={false}
                   value={note.text}
                   onChange={(event) => {
-                    const place = nextLineAtRef.current
+                    const lineEnd = nextLineAtRef.current
+                    // The caret can have left that place since. The text alone does not tell: "Call" with one
+                    // more "l" looks the same, whichever "l" is new.
+                    const place =
+                      lineEnd === lastCaretRef.current ? lineEnd : null
                     nextLineAtRef.current = null
                     const field = event.currentTarget
                     const text = field.value
@@ -498,12 +510,12 @@ export function TryNote() {
                     const kind = leavingKindRef.current ?? inputType
                     // Nobody may change the text under an input method, so its word moves when it is done.
                     if (place !== null && isInput && nativeEvent.isComposing)
-                      composedRef.current = { before: note.text, place }
+                      composedRef.current = { history, place }
                     else if (place !== null) {
                       const below = goOnBelow(note.text, text, place, caret)
                       if (below) {
                         if (below.text.length > DEMO_NOTE_MAX_LENGTH)
-                          return refuse(field, added)
+                          return refuse(field, added, lineEnd)
                         const next = {
                           note: followText(note, below.text, below.caret, at),
                           caret: below.caret,
@@ -514,7 +526,7 @@ export function TryNote() {
                     // A cut text would lose letters without a word, so the whole change is refused.
                     // A text that gets shorter is always fine: finishing a line can go over the limit.
                     if (text.length > DEMO_NOTE_MAX_LENGTH && added > 0)
-                      return refuse(field, added)
+                      return refuse(field, added, lineEnd)
                     // A letter in place of the mark can look like a deletion, when it is one of the mark's own.
                     const opened = kind.startsWith('insert')
                       ? null
@@ -549,25 +561,32 @@ export function TryNote() {
                     composedRef.current = null
                     if (!composed) return
                     const field = event.currentTarget
+                    const { history: before, place } = composed
                     const below = goOnBelow(
-                      composed.before,
+                      before.present.note.text,
                       field.value,
-                      composed.place,
+                      place,
                       field.selectionStart,
                     )
                     if (!below) return
-                    const at = Date.now()
+                    // The whole word is one step from the note before it, however long the choice took.
                     if (below.text.length > DEMO_NOTE_MAX_LENGTH) {
-                      show(undo(history))
+                      show(before)
                       setRefused('letter')
                       return
                     }
+                    const at = Date.now()
                     const next = {
-                      note: followText(note, below.text, below.caret, at),
+                      note: followText(
+                        before.present.note,
+                        below.text,
+                        below.caret,
+                        at,
+                      ),
                       caret: below.caret,
                     }
                     const input = { kind: 'insertCompositionText', at }
-                    show(change(history, next, history.present.caret, input))
+                    show(change(before, next, place, input))
                   }}
                   onClick={(event) => {
                     const field = event.currentTarget
@@ -645,10 +664,11 @@ export function TryNote() {
               size="lg"
               variant="outline"
               className={cn('max-sm:px-3', !isScripted && 'invisible')}
-              onClick={() => {
+              onClick={({ detail }) => {
                 // After Undo it gets longer, so the second click of a double click on Undo lands here.
-                if (performance.now() - undoneAtRef.current < DOUBLE_CLICK_MS)
-                  return
+                // A key has no such second click, and `detail` is 0 for it.
+                const sinceUndo = performance.now() - undoneAtRef.current
+                if (detail > 0 && sinceUndo < DOUBLE_CLICK_MS) return
                 if (!canFinish) return writeAnother()
                 finishedAtRef.current = performance.now()
                 finish()

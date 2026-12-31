@@ -9,8 +9,6 @@ export interface AnswerGroup {
   id?: string
   /** One answer that needs the whole width, such as a long command. */
   isWide?: boolean
-  /** An answer that only a Mac can use. A phone leaves it out. */
-  isForMacOnly?: boolean
   answers: readonly {
     /** Address on the page. Without one, the words of the question make it. */
     id?: string
@@ -47,14 +45,11 @@ export function AnswerGroups({
   const Question = Heading === 'h2' ? 'h3' : 'h4'
   return (
     <div className="mt-10 border-b">
-      {groups.map(({ title, id: groupId, isWide, isForMacOnly, answers }) => (
+      {groups.map(({ title, id: groupId, isWide, answers }) => (
         <div
           key={title}
           id={groupId}
-          className={cn(
-            'group/answers grid scroll-mt-8 gap-x-8 gap-y-6 border-t py-10 lg:grid-cols-[14rem_minmax(0,1fr)]',
-            isForMacOnly && 'pointer-coarse:hidden',
-          )}
+          className="group/answers grid scroll-mt-8 gap-x-8 gap-y-6 border-t py-10 lg:grid-cols-[14rem_minmax(0,1fr)]"
         >
           <Heading className="type-h2 leading-tight underline-offset-4 group-target/answers:underline">
             {title}

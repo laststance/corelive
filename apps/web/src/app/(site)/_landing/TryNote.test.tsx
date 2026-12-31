@@ -953,6 +953,99 @@ test('a word of an input method that starts without a key moves to the next line
   expect(field).toHaveValue(FINISHED_TEXT)
 })
 
+// Value: protects=a correction inside the last finished line stays in it; fails_when=the place of the finish is taken for the place of the letter, which looks the same with two equal letters; no_claim=none beyond protects
+test('a letter in the middle of the line that was just finished corrects it, also beside the same letter', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(field, { target: { value: 'Call' } })
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  const beforeLastLetter = '- [x] Cal'.length
+  field.setSelectionRange(beforeLastLetter, beforeLastLetter)
+  fireEvent.select(field)
+
+  // Act
+  arrive(field, 'l')
+
+  // Assert
+  expect(field).toHaveValue('- [x] Calll')
+  expect(field.selectionStart).toBe(beforeLastLetter + 1)
+})
+
+test('after a paste that does not fit, a shorter one still stands on the next line', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  arrive(field, 'a'.repeat(500), 'insertFromPaste')
+
+  // Act
+  arrive(field, 'Call mum', 'insertFromPaste')
+
+  // Assert
+  expect(field).toHaveValue(`${FINISHED_TEXT}\nCall mum`)
+})
+
+test('pasted spaces and empty rows stay as they are, below the finished line', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Act
+  arrive(field, '  \n  ', 'insertFromPaste')
+
+  // Assert
+  expect(field).toHaveValue(`${FINISHED_TEXT}\n  \n  `)
+})
+
+test.each([
+  ['with room, one Undo takes it back as a whole', 10, true],
+  ['without room, it is refused, and Redo does not bring it', 493, false],
+])('a word that takes a while to choose: %s', (_name, length, isFitting) => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  const text = `- [x] ${'a'.repeat(length)}`
+  fireEvent.change(field, { target: { value: text } })
+  field.setSelectionRange(text.length, text.length)
+  fireEvent.select(field)
+  fireEvent.click(field)
+
+  // Act: two seconds between the letters and the choice
+  arrive(field, 'に', 'insertCompositionText', true)
+  vi.setSystemTime(Date.now() + 2_000)
+  field.setSelectionRange(text.length, text.length + 1)
+  arrive(field, '日', 'insertCompositionText', true)
+  vi.setSystemTime(Date.now() + 2_000)
+  fireEvent.compositionEnd(field)
+
+  // Assert
+  expect(field).toHaveValue(isFitting ? `${text}\n日` : text)
+
+  // Act / Assert
+  if (isFitting) {
+    fireEvent.keyDown(field, { key: 'z', metaKey: true })
+    expect(field).toHaveValue(text)
+  } else expect(screen.queryByRole('button', { name: /Redo/ })).toBeNull()
+})
+
+test('the main button hears a key right after Undo', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  await user.click(screen.getByRole('button', { name: /Finish the line/ }))
+  await user.click(screen.getByRole('button', { name: /Undo/ }))
+
+  // Act: Undo has given the focus to the main button
+  await user.keyboard('{Enter}')
+
+  // Assert
+  expect(screen.getByRole('textbox')).toHaveValue(FINISHED_TEXT)
+})
+
 test('the second click of a double click on Undo does not finish the line again', async () => {
   // Arrange
   const user = userEvent.setup()

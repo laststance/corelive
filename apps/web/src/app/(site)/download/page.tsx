@@ -137,7 +137,6 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
     {
       title: 'Terminal',
       isWide: true,
-      isForMacOnly: true,
       answers: [
         {
           question: 'Can I install it with Terminal?',
@@ -149,7 +148,13 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
                 changes nothing. Open CoreLive then: it looks for a new version
                 by itself, and asks before it downloads one.
               </p>
-              <CodeLine label="Copy the command">{INSTALL_COMMAND}</CodeLine>
+              {/* Nobody can use the long command on a phone. */}
+              <div className="pointer-coarse:hidden">
+                <CodeLine label="Copy the command">{INSTALL_COMMAND}</CodeLine>
+              </div>
+              <p className="pointer-coarse:block mt-1.5 hidden">
+                Open this page on your Mac to copy it.
+              </p>
             </>
           ),
         },
