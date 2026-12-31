@@ -3,7 +3,7 @@
 import { CircleHelp } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 
-import { useReturnFocus } from '@/app/(main)/home/_components/useReturnFocus'
+import { useReturnFocus } from '@/app/(account)/(main)/home/_components/useReturnFocus'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,

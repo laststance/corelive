@@ -8,6 +8,9 @@ import type { AuthFlow } from './authFlow'
 import { AuthPreview } from './AuthPreview'
 import { SignInHelp } from './SignInHelp'
 
+const LINK_CLASS =
+  'pointer-coarse:min-h-11 inline-flex items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
 /**
  * The page around the sign-in and sign-up forms: the way back, what the account shows, and what leaves the Mac.
  * {@link AuthPage} renders it in every state, so the page keeps its shape while the form loads.
@@ -56,15 +59,15 @@ export function AuthFrame({
               </p>
             ) : null}
             <p>
-              Only finished lines are sent to this account: their text, time and
-              category. Your notes and files stay on your Mac.
+              Your finished lines and the names of your categories go to this
+              account. The text of your notes and files stays on your Mac.{' '}
+              <Link href="/privacy" className={LINK_CLASS}>
+                Privacy
+              </Link>
             </p>
             <SignInHelp topic={flow} />
             <p>
-              <Link
-                href="/download"
-                className="pointer-coarse:min-h-11 inline-flex items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
+              <Link href="/download" className={LINK_CLASS}>
                 Get CoreLive for Mac
               </Link>
             </p>

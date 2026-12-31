@@ -13,11 +13,14 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
+import {
+  THEME_OWNER_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+} from '@/lib/constants/theme'
 import { createClient } from '@/lib/orpc/create-client'
 import { normalizeThemePreference } from '@/lib/themes/registry'
 
 const appearance = createClient().dashboardAppearance
-const browserOwnerKey = 'corelive-dashboard-theme-owner'
 const AccountThemeWriter = createContext<((value: string) => void) | undefined>(
   undefined,
 )
@@ -48,11 +51,11 @@ export function useDashboardThemeStatus(): ThemeSaveStatus {
  */
 function legacyBrowserTheme(userId: string): DashboardTheme {
   try {
-    const prior = window.localStorage.getItem(browserOwnerKey)
+    const prior = window.localStorage.getItem(THEME_OWNER_STORAGE_KEY)
     return prior && prior !== userId
       ? 'system'
       : normalizeThemePreference(
-          window.localStorage.getItem('corelive-theme') ?? 'system',
+          window.localStorage.getItem(THEME_STORAGE_KEY) ?? 'system',
         )
   } catch {
     return 'system'
@@ -118,7 +121,7 @@ function BoundAppearance({
     if (!visibleTheme) return
     // Storage can be disabled in a browser; the authenticated account still owns the preference.
     try {
-      window.localStorage.setItem(browserOwnerKey, userId)
+      window.localStorage.setItem(THEME_OWNER_STORAGE_KEY, userId)
     } catch {
       /* Browser storage is optional. */
     }

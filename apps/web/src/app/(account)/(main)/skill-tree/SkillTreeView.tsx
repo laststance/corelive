@@ -22,7 +22,7 @@ import {
 import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 
-import { PageHeader } from '@/app/(main)/_components/PageHeader'
+import { PageHeader } from '@/app/(account)/(main)/_components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { skillTreeSensors } from '@/lib/dnd-kit-sensors'

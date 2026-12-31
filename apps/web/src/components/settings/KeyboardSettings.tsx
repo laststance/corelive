@@ -2,7 +2,7 @@
 
 import { useId } from 'react'
 
-import { openHelp } from '@/app/(main)/_components/PageHelp'
+import { openHelp } from '@/app/(account)/(main)/_components/PageHelp'
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
 import { Label } from '@/components/ui/label'

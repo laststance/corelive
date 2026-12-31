@@ -7,13 +7,15 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { useLogout } from '@/hooks/useLogout'
 
+import { DeleteAccount } from './DeleteAccount'
 import { LineExport } from './LineExport'
 import { SettingsSection } from './SettingsSection'
 
 /**
  * Shows which account is signed in, opens its details, and logs out.
  *
- * Clerk's own dialog changes the address, the password and the devices, and deletes the account.
+ * Clerk's own dialog changes the address, the password and the devices. Deleting is our own button,
+ * because Clerk knows nothing of the finished lines.
  * The Settings page renders it.
  * @example <AccountSettings />
  */
@@ -69,6 +71,7 @@ export function AccountSettings() {
         where you are signed in.
       </p>
       <LineExport />
+      {user ? <DeleteAccount clerkId={user.id} email={email} /> : null}
     </SettingsSection>
   )
 }

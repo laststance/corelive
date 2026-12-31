@@ -19,6 +19,12 @@ import {
   PERSISTED_QUERY_MAX_AGE_MS,
   PERSISTED_QUERY_STORAGE_KEY,
 } from '@/lib/constants/query'
+import {
+  isAccountMarkedDeleted,
+  isRefusedAsDeleted,
+  markAccountDeleted,
+} from '@/lib/deletedAccountMark'
+import { onTabsForget } from '@/lib/forgottenQueries'
 import { openStorage } from '@/lib/openStorage'
 import { createQueryClient } from '@/lib/query/createQueryClient'
 
@@ -49,6 +55,7 @@ function keepQueries(
     onRestored()
     return () => undefined
   }
+  const isDeleted = (): boolean => isAccountMarkedDeleted(accountId)
   let isCurrent = true
   let stopSaving = (): void => undefined
   const options = {
@@ -65,22 +72,44 @@ function keepQueries(
         removeItem: (key) => storage.removeItem(key),
         // It writes up to a second later, when somebody else can be signed in.
         setItem: (key, value) => {
-          if (isCurrent) storage.setItem(key, value)
+          if (!isCurrent) return
+          if (isDeleted()) storage.removeItem(key)
+          else storage.setItem(key, value)
         },
       },
     }),
   }
+  if (isDeleted()) storage.removeItem(PERSISTED_QUERY_STORAGE_KEY)
   void persistQueryClientRestore(options)
     // Unreadable queries are gone; the server still has them.
     .catch(() => undefined)
     .then(() => {
       if (!isCurrent) return
+      // The page may hold lines that the server sent before the deletion.
+      if (isDeleted()) void queryClient.resetQueries()
       stopSaving = persistQueryClientSubscribe(options)
       onRestored()
     })
+  // The answers are asked for again, because the server knows whether this tab may still see them.
+  const stopListening = onTabsForget(() => void queryClient.resetQueries())
+  /** A tab that slept while the account was deleted heard nothing of it. */
+  const forgetWhenShown = (): void => {
+    if (isDeleted()) void queryClient.resetQueries()
+  }
+  document.addEventListener('visibilitychange', forgetWhenShown)
+  // Without a mark, the first answer of the server to a tab that wakes up still tells.
+  const stopWatching = queryClient.getQueryCache().subscribe(({ query }) => {
+    if (isDeleted() || !isRefusedAsDeleted(query.state.fetchFailureReason))
+      return
+    markAccountDeleted(accountId)
+    void queryClient.resetQueries()
+  })
   return (): void => {
     isCurrent = false
     stopSaving()
+    stopListening()
+    stopWatching()
+    document.removeEventListener('visibilitychange', forgetWhenShown)
   }
 }
 

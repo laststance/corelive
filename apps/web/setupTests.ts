@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { Storage as HappyDomStorage } from 'happy-dom'
+import { afterEach } from 'vitest'
 
 const BROWSER_STORAGE_PROPERTIES = ['localStorage', 'sessionStorage'] as const
 
@@ -53,4 +54,15 @@ Object.defineProperty(navigator, 'locks', {
       }
     },
   },
+})
+
+// A cookie that one test leaves must not reach the next one in the same file.
+afterEach(() => {
+  if (typeof document === 'undefined') return
+  for (const cookie of document.cookie.split('; ')) {
+    const [name] = cookie.split('=')
+    const past = new Date(0).toUTCString()
+    const ended = [`${name}=`, 'path=/', `expires=${past}`]
+    document.cookie = ended.join('; ')
+  }
 })

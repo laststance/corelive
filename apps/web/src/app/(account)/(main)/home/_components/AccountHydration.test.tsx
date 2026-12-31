@@ -7,6 +7,8 @@ import {
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { markAccountDeleted } from '@/lib/deletedAccountMark'
+
 import { AccountHydration } from './AccountHydration'
 
 /** What Clerk says about the browser's session. */
@@ -46,5 +48,39 @@ test.each([
 
     // Assert
     expect(screen.getByText(shown)).toBeVisible()
+  },
+)
+
+// Value: protects=the lines of a deleted account while Clerk still knows its sign-in; fails_when=a page that the server made before the deletion arrives later, or comes back with the Back button, and shows them; no_claim=how such a page arrives.
+test.each([
+  { browser: 'a browser', userId: 'user_3', takesCookies: true },
+  {
+    browser: 'a browser that refuses the mark',
+    userId: 'user_4',
+    takesCookies: false,
+  },
+])(
+  'a page of a deleted account shows none of its lines in $browser',
+  ({ userId, takesCookies }) => {
+    // Arrange
+    Object.assign(clerk, { isLoaded: true, userId })
+    if (!takesCookies)
+      vi.spyOn(document, 'cookie', 'set').mockImplementation(() => {})
+    markAccountDeleted(userId)
+    const server = new QueryClient()
+    server.setQueryData(['journal'], 'Plan')
+
+    // Act
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <AccountHydration accountId={userId} state={dehydrate(server)}>
+          <Journal />
+        </AccountHydration>
+      </QueryClientProvider>,
+    )
+
+    // Assert
+    expect(screen.getByText('Empty')).toBeVisible()
+    vi.restoreAllMocks()
   },
 )

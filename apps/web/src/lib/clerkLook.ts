@@ -41,7 +41,7 @@ const FORM_LAYOUT = {
 /**
  * Gives Clerk's own forms the colors, corners and sizes of CoreLive, in every theme.
  *
- * The root layout passes it to `ClerkProvider`, so sign-in, sign-up and "Manage account" share it. The
+ * The layout of `(account)` passes it to `ClerkProvider`, so sign-in, sign-up and "Manage account" share it. The
  * variables are the tokens of the active theme. The classes work because Clerk's styles are in the layer
  * `clerk`, which `globals.css` puts below the utilities.
  */
@@ -67,6 +67,8 @@ export const CLERK_APPEARANCE: ClerkProviderProps['appearance'] = {
   signIn: { elements: FORM_LAYOUT },
   signUp: { elements: FORM_LAYOUT },
   elements: {
+    // Settings has our own button, which also deletes the finished lines.
+    profileSection__danger: 'hidden',
     buttonArrowIcon: 'hidden',
     socialButtonsBlockButtonText: 'text-foreground',
     formButtonPrimary: `h-9 pointer-coarse:h-11 border border-transparent bg-primary bg-none text-sm text-primary-foreground shadow-none after:hidden hover:bg-primary/90 focus-visible:ring-offset-2 focus-visible:ring-offset-background ${FOCUS}`,
@@ -89,7 +91,7 @@ const NOT_AN_ADDRESS =
   'This is not an email address or a username. Check it for a typing mistake.'
 
 /** Says what CoreLive Dashboard is for and what to do after a mistake, in place of Clerk's own words.
- * The root layout passes it to `ClerkProvider`. */
+ * The layout of `(account)` passes it to `ClerkProvider`. */
 export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
   signIn: {
     start: {

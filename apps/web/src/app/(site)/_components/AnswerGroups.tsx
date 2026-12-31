@@ -15,9 +15,16 @@ export interface AnswerGroup {
  * Questions with open answers, in groups. The start page and the download page show theirs with it.
  *
  * All answers stay open, so a search on the page finds every word.
+ * @param heading - Level of the group titles: `h2` on a page that has nothing but answers.
  * @example <AnswerGroups groups={QUESTION_GROUPS} />
  */
-export function AnswerGroups({ groups }: { groups: readonly AnswerGroup[] }) {
+export function AnswerGroups({
+  groups,
+  heading: Heading = 'h3',
+}: {
+  groups: readonly AnswerGroup[]
+  heading?: 'h2' | 'h3'
+}) {
   return (
     <div className="mt-10 border-b">
       {groups.map(({ title, answers }) => (
@@ -25,7 +32,7 @@ export function AnswerGroups({ groups }: { groups: readonly AnswerGroup[] }) {
           key={title}
           className="grid gap-x-8 gap-y-6 border-t py-10 lg:grid-cols-[14rem_minmax(0,1fr)]"
         >
-          <h3 className="type-h2 leading-tight">{title}</h3>
+          <Heading className="type-h2 leading-tight">{title}</Heading>
           <dl className="-mb-8 gap-x-8 md:columns-2">
             {answers.map(({ id, question, answer }) => (
               <div
