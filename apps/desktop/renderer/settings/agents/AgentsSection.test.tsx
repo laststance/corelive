@@ -519,3 +519,63 @@ test('the section says when it could look in the usual folders only', async () =
     ),
   ).toBeVisible()
 })
+
+// Value: protects=a row whose agent was changed in Terminal; fails_when=an old failure comes back although nothing failed since; no_claim=none beyond protects.
+test('a failure is over as soon as the state of the agent changes', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<AgentsSection />, {
+    agents: { agents: [claude({ state: 'off' })] },
+  })
+  fake.api.agents.change.mockResolvedValueOnce({
+    agent: claude({ state: 'off' }),
+    failure: { reason: 'refused', command: 'claude mcp add' },
+  })
+  await user.click(screen.getByRole('button', { name: 'Connect Claude Code' }))
+  await screen.findByRole('alert')
+  const list = await fake.api.agents.list()
+
+  // Act
+  for (const state of ['on', 'off'] as const) {
+    fake.api.agents.list.mockResolvedValueOnce({
+      ...list,
+      agents: [claude({ state })],
+    })
+    act(() => void window.dispatchEvent(new Event('focus')))
+    await screen.findByRole('button', {
+      name: state === 'on' ? 'Disconnect Claude Code' : 'Connect Claude Code',
+    })
+  }
+
+  // Assert
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+// Value: protects=the keyboard focus of someone who went on to another row; fails_when=the answer of a slow agent takes it away; no_claim=none beyond protects.
+test('an answer that comes late leaves the focus where it is', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<AgentsSection />, {
+    agents: { agents: [claude({ state: 'on' }), devin({ state: 'off' })] },
+  })
+  let answer!: (change: AgentChange) => void
+  fake.api.agents.change.mockReturnValueOnce(
+    new Promise((resolve) => (answer = resolve)),
+  )
+  await user.click(
+    screen.getByRole('button', { name: 'Disconnect Claude Code' }),
+  )
+  const other = screen.getByRole('button', { name: 'Connect Devin CLI' })
+  other.focus()
+
+  // Act
+  await act(async () =>
+    answer({
+      agent: claude({ state: 'unreadable', file: null }),
+      failure: null,
+    }),
+  )
+
+  // Assert
+  expect(other).toHaveFocus()
+})

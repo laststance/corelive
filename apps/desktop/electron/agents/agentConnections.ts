@@ -7,7 +7,7 @@
  * @module agentConnections
  */
 import { readFile, stat } from 'node:fs/promises'
-import { delimiter, dirname, join, relative } from 'node:path'
+import { basename, delimiter, dirname, join, relative } from 'node:path'
 
 import type {
   AgentChange,
@@ -112,14 +112,14 @@ export function createAgentConnections({
 
   const variables = AGENTS.flatMap(({ settings }) => settings.variable ?? [])
   let question: ReturnType<typeof askLoginShell> | undefined
-  let hadNoAnswer = false
   const ask = async (): ReturnType<typeof askLoginShell> => {
     const answer = await askLoginShell(shell, ['PATH', ...variables], {
       cwd: home,
       env,
       limitMs: limits.look,
     })
-    hadNoAnswer = answer === null
+    // A shell that was too slow gets another chance at the next look and at the next press.
+    if (answer === null) question = undefined
     return answer
   }
   /** Gets the folders and the variables that the agents' commands have in Terminal. */
@@ -195,6 +195,8 @@ export function createAgentConnections({
         return { ...rest, ...transport }
       }
       if (result.errors.includes('No MCP server named')) return null
+      // It names its file when that is the reason. Everything else is no fault of the file.
+      if (!result.errors.includes(basename(file))) return 'silent'
       throw new Error('Not readable')
     }
     const text = await readFile(file, 'utf8').catch(
@@ -268,11 +270,6 @@ export function createAgentConnections({
   })
 
   const list = async (): Promise<AgentList> => {
-    if (hadNoAnswer) {
-      // The shell was too slow the last time and gets another chance.
-      question = undefined
-      hadNoAnswer = false
-    }
     const terminal = await openTerminal()
     const rows = await Promise.all(
       AGENTS.map(async (agent) => {

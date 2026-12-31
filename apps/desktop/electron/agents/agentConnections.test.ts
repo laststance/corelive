@@ -469,7 +469,7 @@ test('settings with a typing error are named and left alone, and nothing of them
 test('Codex that stops at its own settings is not called unconnected', async () => {
   // Arrange
   await install('codex', '.codex/config.toml', {
-    before: `console.error('Error: failed to load configuration: token = "secret-2"'); process.exit(1)`,
+    before: `console.error('Error: failed to load configuration: ' + file + ':1:5: token = "secret-2"'); process.exit(1)`,
   })
   const agents = await open()
 
@@ -868,4 +868,38 @@ test('the helper of this app with other arguments is no other copy of CoreLive',
 
   // Assert
   expect(state).toEqual({ state: 'other', app: null })
+})
+
+// Value: protects=the row of a Codex that lacks something it needs; fails_when=its correct file gets the blame; no_claim=none beyond protects.
+test('Codex that cannot run is not a Codex with broken settings', async () => {
+  // Arrange
+  await writeProgram(
+    join(home, '.local/bin/codex'),
+    '#!/bin/sh\necho "env: node: No such file or directory" >&2\nexit 127\n',
+  )
+  const agents = await open()
+
+  // Act
+  const state = await stateOf(agents, 'codex')
+
+  // Assert
+  expect(state).toEqual({ state: 'unreadable', file: null })
+})
+
+// Value: protects=moved settings after one slow start of the shell; fails_when=a press uses the usual folder because the shell was silent before, and says connected; no_claim=none beyond protects.
+test('a press asks a shell that was silent once more, before anything is written', async () => {
+  // Arrange
+  await install('codex', 'config.toml', { variable: 'CODEX_HOME' })
+  const agents = await open({
+    shell:
+      '[ "$(wc -l < "$HOME/questions")" -gt 1 ] || exit 1\nexport CODEX_HOME="$HOME/mine"',
+  })
+  await agents.list()
+
+  // Act
+  const { agent } = await agents.change('codex', true)
+
+  // Assert
+  expect(agent.connection).toEqual({ state: 'on' })
+  expect(await readAtHome('mine/config.toml')).toContain('corelive-mcp')
 })

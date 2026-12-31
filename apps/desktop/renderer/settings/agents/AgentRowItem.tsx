@@ -20,9 +20,10 @@ const LABELS: Record<AgentRow['connection']['state'], string | null> = {
   unreadable: null,
 }
 
-/** What the last press asked for, and why it did not happen. */
+/** What the last press asked for, what is there since, and why it did not happen. */
 interface Press {
   isWanted: boolean
+  state: AgentRow['connection']['state']
   /** Null after a success, `unknown` when main gave no answer. */
   failure: AgentChange['failure'] | 'unknown'
 }
@@ -118,14 +119,18 @@ export function AgentRowItem({
     setPress(null)
     setWork(isWanted ? 'Connecting…' : 'Disconnecting…')
     const answer = await onChange(agent.id, isWanted).catch(() => null)
-    setPress({ isWanted, failure: answer ? answer.failure : 'unknown' })
+    const state = answer?.agent.connection.state ?? connection.state
+    setPress({ isWanted, state, failure: answer ? answer.failure : 'unknown' })
     setWork(null)
-    // The button is about to go away, and the focus with it.
-    if (answer && !LABELS[answer.agent.connection.state])
+    // The button is about to go away, and the focus with it when it is in this row.
+    const row = headingRef.current?.closest('li')
+    if (!LABELS[state] && row?.contains(document.activeElement))
       headingRef.current?.focus()
   }
 
-  // The agent may have changed since the press, for example in Terminal.
+  // The agent changed since the press, for example in Terminal, so nothing of it is true any more.
+  if (press && !work && press.state !== connection.state) setPress(null)
+
   const isAsPressed =
     press !== null && connection.state === (press.isWanted ? 'on' : 'off')
   const failure = isAsPressed ? null : press?.failure
