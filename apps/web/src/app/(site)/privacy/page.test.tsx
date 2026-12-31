@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 
 import PrivacyPage from './page'
@@ -23,6 +23,7 @@ test('a visitor learns what an account holds, who can read it and how to delete 
     'On this website',
     'Who else has it',
     'Delete it',
+    'Ask us',
   ])
   expect(
     screen.getByText(
@@ -31,7 +32,33 @@ test('a visitor learns what an account holds, who can read it and how to delete 
   ).toBeVisible()
   expect(
     screen.getByText(
-      /In CoreLive Dashboard, open Settings and press Delete account\./,
+      /press Delete account\. Nobody can undo that\. The notes and finished lines on your Macs stay there\. Only a line that says its text is on CoreLive Dashboard loses its words\. To keep a copy of your finished lines, press Download as text first\./,
     ),
   ).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Every step' })).toHaveAttribute(
+    'href',
+    '/help/delete-account',
+  )
+})
+
+test('a visitor reaches each part of the page by its own address', () => {
+  // Arrange / Act
+  const { container } = render(<PrivacyPage />)
+
+  // Assert
+  const links = within(
+    screen.getByRole('navigation', { name: 'On this page' }),
+  ).getAllByRole('link')
+  expect(links.map((link) => link.getAttribute('href'))).toEqual([
+    '#mac',
+    '#account',
+    '#website',
+    '#others',
+    '#delete',
+    '#ask',
+  ])
+  for (const link of links)
+    expect(
+      container.querySelector(link.getAttribute('href')!)?.textContent,
+    ).toContain(link.textContent)
 })
