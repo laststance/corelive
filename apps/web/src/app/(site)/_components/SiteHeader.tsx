@@ -22,11 +22,19 @@ export function SiteHeader() {
           className="flex min-h-11 items-center gap-2 rounded-md font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {/* The name next to it says what the picture is. */}
-          <Image src={appIcon} alt="" width={28} height={28} />
+          <Image
+            src={appIcon}
+            alt=""
+            width={28}
+            height={28}
+            className="ring-foreground/10 rounded-[6px] ring-1"
+          />
           CoreLive
         </Link>
-        <nav aria-label="Main" className="flex items-center gap-1">
-          <Button asChild variant="ghost">
+        {/* The text of the last link ends where the content ends. */}
+        <nav aria-label="Main" className="-mr-4 flex items-center">
+          {/* A phone cannot use the file, and its narrow header has no room. */}
+          <Button asChild variant="ghost" className="max-sm:hidden">
             <Link href="/download">Download</Link>
           </Button>
           <Button asChild variant="ghost">

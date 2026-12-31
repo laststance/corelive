@@ -40,6 +40,27 @@ test('gives the DMG of the newest release and not the update archive', async () 
   expect(response.headers.get('cache-control')).toBe('no-store')
 })
 
+test('gives a release that was published a moment ago, although an older answer is kept for the pages', async () => {
+  // Arrange
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_address: string, options?: RequestInit) => {
+      const isKeptAnswer = options?.cache !== 'no-store'
+      return new Response(
+        isKeptAnswer ? UPDATE_FILE : UPDATE_FILE.replaceAll('0.32.1', '0.33.0'),
+      )
+    }),
+  )
+
+  // Act
+  const response = await GET()
+
+  // Assert
+  expect(response.headers.get('location')).toBe(
+    'https://github.com/laststance/corelive/releases/download/v0.33.0/CoreLive-0.33.0-arm64.dmg',
+  )
+})
+
 test('opens the releases page when GitHub does not answer', async () => {
   // Arrange
   vi.stubGlobal(

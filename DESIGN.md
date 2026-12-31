@@ -35,6 +35,8 @@ typography:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
     fontSize: 'clamp(40px, 5vw, 64px)'
     fontWeight: 600
+    lineHeight: 1.05
+    letterSpacing: '-0.025em'
   h1:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
     fontSize: '36px'
@@ -47,6 +49,11 @@ typography:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
     fontSize: '18px'
     fontWeight: 600
+  lead:
+    fontFamily: 'ui-sans-serif, system-ui, sans-serif'
+    fontSize: '18px'
+    fontWeight: 400
+    lineHeight: 1.55
   body:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
     fontSize: '15px'
@@ -188,14 +195,15 @@ There are 14 themes in 7 families, each with a light and a dark mode: Default, W
 **Display, Body, and Label Font:** the sans-serif font of the system
 **Data Font:** the monospaced font of the system
 
-There is one family for everything people read, and a second one for numbers that line up. Size and weight make the hierarchy. `packages/live-editor/src/styles/typography.css` holds the eight tiers as `type-*` classes.
+There is one family for everything people read, and a second one for numbers that line up. Size and weight make the hierarchy. `packages/live-editor/src/styles/typography.css` holds the nine tiers as `type-*` classes.
 
 ### Hierarchy
 
-- **Hero** (600, 40px to 64px): the first line of a public page.
-- **H1** (600, 36px): the title of a public page or an article.
+- **Hero** (600, 40px to 64px): the first line of the start page and of the download page.
+- **H1** (600, 36px): the title of an article and of every other public page.
 - **H2** (500, 24px): a section.
 - **H3** (600, 18px): the title of a card.
+- **Lead** (400, 18px): the sentence below a hero or an H1.
 - **Body** (400, 15px): text that people read. Keep a line under 75 characters.
 - **Small** (400, 13px): times and explanations.
 - **Caption** (500, 12px, uppercase, 0.05em): badges, and the ends of a scale.

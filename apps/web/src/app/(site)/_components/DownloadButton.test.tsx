@@ -8,7 +8,7 @@ const MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-const DETAILS = 'Version 0.33.0, 126 MB. Apple silicon, macOS 13 or later.'
+const DETAILS = 'Needs a Mac with an M1 chip or later and macOS 13 or later.'
 
 /** Makes the page believe that it is open on the given device. */
 function visitWith(userAgent: string, touchPoints: number): void {
@@ -22,9 +22,10 @@ function visitWith(userAgent: string, touchPoints: number): void {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
-test('one press starts the download on a Mac, and the next steps stand where it was pressed', async () => {
+test('one press asks for the file on a Mac, and the next step stands where it was pressed', async () => {
   // Arrange
   visitWith(MAC, 0)
   const user = userEvent.setup()
@@ -34,14 +35,17 @@ test('one press starts the download on a Mac, and the next steps stand where it 
   link.addEventListener('click', (event) => event.preventDefault())
 
   // Act
-  expect(screen.getByText(DETAILS)).toBeVisible()
   await user.click(link)
 
   // Assert
   expect(link).toHaveAttribute('href', '/download/mac')
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'The download has started. Open the file, drag CoreLive to Applications, and open it there.',
-  )
+  expect(screen.getByText(DETAILS)).toBeVisible()
+  expect(
+    screen.getByText(/When the download is finished, open the file/),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('link', { name: 'Choose the file yourself' }),
+  ).toHaveAttribute('href', 'https://github.com/laststance/corelive/releases')
 })
 
 test.each([
@@ -49,7 +53,7 @@ test.each([
   ['an iPad, which calls itself a Macintosh', MAC, 5],
   ['a PC', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 0],
 ])(
-  'says that CoreLive needs a Mac before %s downloads a file it cannot open',
+  'offers %s the address for the Mac instead of a file it cannot open',
   async (_name, userAgent, touchPoints) => {
     // Arrange
     visitWith(userAgent, touchPoints)
@@ -61,14 +65,54 @@ test.each([
 
     // Assert
     expect(
-      screen.getByText(
-        'CoreLive runs on a Mac. Open this page there to download it.',
-      ),
+      screen.getByText('CoreLive runs on a Mac. Open this address there:'),
     ).toBeVisible()
     expect(screen.queryByRole('link', { name: 'Download for Mac' })).toBeNull()
     await expect(navigator.clipboard.readText()).resolves.toBe(
-      'https://www.corelive.app/download',
+      'https://corelive.app/download',
     )
-    expect(screen.getByRole('button', { name: 'Link copied' })).toBeVisible()
+    expect(screen.getByText('Copied. Paste it on your Mac.')).toBeVisible()
   },
 )
+
+test('opens the share sheet on a phone that has one, so the address reaches the Mac', async () => {
+  // Arrange
+  visitWith(IPHONE, 5)
+  const user = userEvent.setup()
+  const share = vi.fn(async () => {})
+  vi.stubGlobal('navigator', Object.assign(navigator, { share }))
+  render(<DownloadButton details={DETAILS} />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Send to your Mac' }))
+
+  // Assert
+  expect(share).toHaveBeenCalledWith({
+    title: 'CoreLive for Mac',
+    url: 'https://corelive.app/download',
+  })
+  Reflect.deleteProperty(navigator, 'share')
+})
+
+test('says how to copy the address by hand when the browser refuses', async () => {
+  // Arrange
+  visitWith(IPHONE, 5)
+  const user = userEvent.setup()
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+    new DOMException('Write permission denied.', 'NotAllowedError'),
+  )
+  render(<DownloadButton details={DETAILS} />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Copy the link' }))
+
+  // Assert
+  expect(
+    screen.getByText(
+      'The browser did not allow it. Select the address above and copy it.',
+    ),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('textbox', { name: 'Address of the download page' }),
+  ).toHaveValue('corelive.app/download')
+})
