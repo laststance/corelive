@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { renderToString } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
@@ -11,6 +12,7 @@ import MainError from './error'
 
 const session = vi.hoisted(() => ({ isLoaded: true, isSignedIn: true }))
 vi.mock('@clerk/nextjs', () => ({ useUser: () => session }))
+vi.mock('next/navigation', () => ({ usePathname: () => '/skil-tree' }))
 
 // Value: protects=one broken page leaves the sidebar and says what to press; fails_when=the message has no heading, no focus or no way out; no_claim=that Next.js keeps the layout, which QA covers.
 test('a broken page of the Dashboard keeps its frame and offers two ways on', async () => {
@@ -70,3 +72,14 @@ test.each([
     )
   },
 )
+
+// Value: protects=the page of a wrong address shows which one it was; fails_when=the address is in the prepared HTML too, which is the same for every address, so React reports a mismatch; no_claim=the prepared file of a real build, which QA opens.
+test('a wrong address is printed by the browser and not by the server', () => {
+  // Act
+  const prepared = renderToString(<NotFound />)
+  render(<NotFound />)
+
+  // Assert
+  expect(prepared).not.toContain('/skil-tree')
+  expect(screen.getByText('/skil-tree')).toBeVisible()
+})

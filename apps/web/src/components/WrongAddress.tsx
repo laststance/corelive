@@ -57,8 +57,9 @@ export function WrongAddress() {
         </>
       }
     >
-      <p className="wrap-anywhere font-mono text-sm text-foreground">
-        {pathname}
+      {/* One prepared page answers every wrong address, so only the browser knows which one it was. */}
+      <p className="wrap-anywhere min-h-5 font-mono text-sm text-foreground">
+        {isMounted ? pathname : null}
       </p>
       <p>
         Check the address for a typing mistake. If a link brought you here, the
