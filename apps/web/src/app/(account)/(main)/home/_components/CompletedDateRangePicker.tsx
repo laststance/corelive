@@ -62,6 +62,7 @@ export function CompletedDateRangePicker({
         selected={dateRange ?? undefined}
         defaultMonth={dateRange?.from ?? fallbackMonth}
         disabled={{ after: today }}
+        endMonth={today}
         excludeDisabled
         resetOnSelect
         onSelect={(nextDateRange) =>

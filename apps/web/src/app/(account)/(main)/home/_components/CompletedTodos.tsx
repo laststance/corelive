@@ -698,7 +698,15 @@ function CompletedTodosContent({
         <p role="status" className="sr-only">
           Loading finished lines…
         </p>
-        <Skeleton className="h-96" />
+        {/* As many rows as the first screen has. */}
+        <div aria-hidden="true" className="divide-y">
+          {Array.from({ length: 8 }, (_, row) => (
+            <div key={row} className="flex h-11 items-center gap-4">
+              <Skeleton className="h-4 max-w-72 flex-1" />
+              <Skeleton className="ml-auto h-4 w-24" />
+            </div>
+          ))}
+        </div>
       </div>
     ))
     .with({ hasEntries: false }, () => (

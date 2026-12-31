@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 
 import { useHeatmapData } from '@/hooks/useHeatmapData'
@@ -48,4 +49,21 @@ test.each([
   // Assert
   expect(screen.getByText(text)).toBeVisible()
   expect(screen.getByText(step)).toBeVisible()
+})
+
+test('a check that failed can be made again', async () => {
+  // Arrange
+  const refetch = vi.fn()
+  answerWith({ isError: true, refetch })
+  const page = render(<MacSettings />)
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Check again' }))
+  // A new check forgets the failure of the last one.
+  answerWith({ isError: false, isFetching: true, refetch })
+  page.rerender(<MacSettings />)
+
+  // Assert
+  expect(refetch).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: 'Checking…' })).toHaveFocus()
 })

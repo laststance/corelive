@@ -12,7 +12,7 @@ export function DailyCompletionsFrame({ children }: { children?: ReactNode }) {
   return (
     <figure className="min-w-0 space-y-3">
       <figcaption className="text-sm font-medium">
-        Finished lines per day
+        <h3>Finished lines per day</h3>
       </figcaption>
       {children ?? <div className="h-40" />}
     </figure>

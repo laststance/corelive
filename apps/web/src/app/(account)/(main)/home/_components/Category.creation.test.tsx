@@ -209,3 +209,88 @@ test('a category that is created late leaves the form for the next one open', as
     'Music',
   )
 })
+
+// Value: protects=a typed name survives Escape; fails_when=the form opens empty again; no_claim=a reload of the page.
+test('a name that was typed and not saved is there when the form opens again', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+  const add = screen.getByRole('button', { name: 'Add category' })
+  await user.click(add)
+  await user.type(
+    screen.getByRole('textbox', { name: 'Category name' }),
+    'Music',
+  )
+
+  // Act
+  await user.keyboard('{Escape}')
+  await user.click(add)
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveValue(
+    'Music',
+  )
+})
+
+// Value: protects=a good name is not called wrong when the server cannot save it; fails_when=the field turns red after a lost connection; no_claim=the message itself (useCategoryMutations.test.ts).
+test('a name that could not be saved is not marked as wrong', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  create.mockRejectedValueOnce(new Error('Failed to fetch'))
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+  await user.click(screen.getByRole('button', { name: 'Add category' }))
+
+  // Act
+  await user.type(
+    screen.getByRole('textbox', { name: 'Category name' }),
+    'Music{Enter}',
+  )
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Could not confirm the change. Check the refreshed list and retry.',
+    ),
+  ).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Category name' })).toBeValid()
+})
+
+test('a name that somebody emptied does not come back with an older failure', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const answer = Promise.withResolvers<CategoryWithCount>()
+  create.mockReturnValueOnce(answer.promise)
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+  const add = screen.getByRole('button', { name: 'Add category' })
+  await user.click(add)
+  await user.type(
+    screen.getByRole('textbox', { name: 'Category name' }),
+    'Design{Enter}',
+  )
+  await user.keyboard('{Escape}')
+  await user.click(add)
+  await user.type(
+    screen.getByRole('textbox', { name: 'Category name' }),
+    'M{Backspace}',
+  )
+
+  // Act
+  await act(async () => answer.reject(new Error('Failed to fetch')))
+  await user.keyboard('{Escape}')
+  await user.click(add)
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveValue('')
+})

@@ -50,6 +50,14 @@ const SettingsPage = function SettingsPage(): React.ReactNode {
             <HelpTopic question="Can I take my finished lines with me?">
               Yes. Download as text gives you one file with all of them.
             </HelpTopic>
+            <HelpTopic question="How do I add a second Mac?">
+              Install CoreLive there, open Settings ▸ Account, sign in with the
+              same account, and press Connect this Mac.
+            </HelpTopic>
+            <HelpTopic question="What happens when I delete the account?">
+              This website forgets your finished lines, categories and skills at
+              once. Nobody can bring them back. Your Macs keep what is on them.
+            </HelpTopic>
           </>
         }
       />

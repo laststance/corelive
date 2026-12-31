@@ -47,7 +47,7 @@ function DashboardPlaceholder() {
           <TodayPlaceholder />
         </HomeSection>
         <HomeSection>
-          <HeadingPlaceholder hasActions />
+          <HeadingPlaceholder hasSecondLine hasActions />
           <HeatmapPlaceholder />
         </HomeSection>
         <HomeSection>

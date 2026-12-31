@@ -23,6 +23,15 @@ import { orpc } from '@/lib/orpc/client-query'
 import { DELETE_ACCOUNT_CONFIRMATION } from '@/server/schemas/account'
 
 import { forgetAccountInBrowser } from './forgetAccountInBrowser'
+import { SettingsRow } from './SettingsRow'
+
+/** Codes of an answer that says nothing about the request, only that the server failed. */
+const SERVER_FAILURES: ReadonlySet<string> = new Set([
+  'INTERNAL_SERVER_ERROR',
+  'BAD_GATEWAY',
+  'SERVICE_UNAVAILABLE',
+  'GATEWAY_TIMEOUT',
+])
 
 /**
  * Says what is known after a deletion that did not answer as it should.
@@ -35,6 +44,11 @@ function describeFailure(error: Error): string {
   // The answer to an earlier press was lost, and the sign-in ended with the account.
   if (error instanceof ORPCError && error.code === 'UNAUTHORIZED')
     return 'You are no longer signed in. If you cannot sign in again, your account is deleted.'
+  // A server that ran out of time answers like this too, and may have deleted everything by then.
+  if (error instanceof ORPCError && SERVER_FAILURES.has(error.code))
+    return 'CoreLive had a problem, so your account may or may not be deleted. It is not your connection. Try again; a second time does no harm.'
+  if (error instanceof ORPCError)
+    return 'CoreLive refused this, so your account may or may not be deleted. Reload the page and try again.'
   return 'No answer came, so your account may or may not be deleted. Check your connection and try again.'
 }
 
@@ -102,12 +116,10 @@ export function DeleteAccount({
   }
 
   return (
-    <div className="mt-6 space-y-2 border-t pt-6">
-      <h3 className="settings-label">Delete account</h3>
-      <p className="type-small max-w-prose text-muted-foreground">
-        Deletes everything that CoreLive Dashboard keeps of you. The notes and
-        finished lines on your Macs stay there.
-      </p>
+    <SettingsRow
+      title={<h3 className="settings-label">Delete account</h3>}
+      description="Deletes everything that CoreLive Dashboard keeps of you. The notes and finished lines on your Macs stay there."
+    >
       <AlertDialog
         open={askedFor !== null}
         onOpenChange={(willBeOpen) => {
@@ -138,6 +150,8 @@ export function DeleteAccount({
                 This deletes the account{email ? ` ${email}` : ''} and the
                 finished lines, categories and skills in it. The notes and
                 finished lines on your Macs stay there. This cannot be undone.
+                To keep a copy of your finished lines, press Cancel and Download
+                as text first.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="grid gap-2">
@@ -175,6 +189,6 @@ export function DeleteAccount({
           </form>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </SettingsRow>
   )
 }

@@ -162,7 +162,7 @@ export function RecentActivityPlaceholder() {
   return (
     <div
       aria-hidden="true"
-      className="grid h-[52.5rem] content-start gap-5 sm:h-[40.5rem] lg:h-[22rem] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12"
+      className="sm:pointer-coarse:h-[45.75rem] grid h-[52.5rem] content-start gap-5 sm:h-[40.5rem] lg:h-[22rem] lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12"
     >
       <Skeleton className="h-72" />
       <Skeleton className="h-72 max-lg:hidden" />

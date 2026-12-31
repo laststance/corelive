@@ -220,3 +220,72 @@ test('a line undone among many from one moment moves no other line out of the fi
   // Assert
   expect(lines.map(({ title }) => title)).toContain('Line 101')
 })
+
+test('a file that is cancelled is not saved, and the next one is', async () => {
+  // Arrange
+  const answers: (() => void)[] = []
+  journal.mockImplementation(
+    async () =>
+      new Promise((resolve) => {
+        answers.push(() =>
+          resolve({
+            entries: [createLine(1, 'Newer', new Date(2026, 11, 31, 10))],
+            total: 1,
+            hasMore: false,
+          }),
+        )
+      }),
+  )
+  vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:lines')
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, 'click')
+    .mockImplementation(() => undefined)
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LineExport />
+    </QueryClientProvider>,
+  )
+  await user.click(screen.getByRole('button', { name: 'Download as text' }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  expect(screen.getByRole('button', { name: 'Download as text' })).toHaveFocus()
+  answers[0]?.()
+
+  // Assert
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+  expect(click).not.toHaveBeenCalled()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Download as text' }))
+  answers.at(-1)?.()
+
+  // Assert
+  expect(
+    await screen.findByText('1 finished line is in your downloads.'),
+  ).toBeVisible()
+  expect(click).toHaveBeenCalledTimes(1)
+})
+
+test('without a connection the download says that it is the connection', async () => {
+  // Arrange
+  journal.mockRejectedValue(new Error('offline'))
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LineExport />
+    </QueryClientProvider>,
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Download as text' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'You are offline, so there is no file. Nothing was changed. Try again when you are back online.',
+    ),
+  ).toBeVisible()
+})

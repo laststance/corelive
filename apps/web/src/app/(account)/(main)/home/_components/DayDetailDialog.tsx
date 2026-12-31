@@ -33,6 +33,10 @@ import { SaveImageButton } from './SaveImageButton'
 
 interface DayDetailDialogProps {
   date: string | null
+  /** Lines of the day as the heatmap knows them, so that the day has its color and name while its lines load. */
+  knownCount?: number
+  /** Day of the first finished line of the account; nobody rested before it. */
+  startDay?: string | null
   onOpenChange: (open: boolean) => void
   /** Dashboard heading to focus when the opening control is unavailable. */
   fallbackFocusRef?: RefObject<HTMLElement | null>
@@ -60,6 +64,8 @@ interface DayDetailDialogProps {
  */
 export const DayDetailDialog = function DayDetailDialog({
   date,
+  knownCount,
+  startDay = null,
   onOpenChange,
   onNavigate,
   fallbackFocusRef,
@@ -88,6 +94,11 @@ export const DayDetailDialog = function DayDetailDialog({
   const isOpen = date !== null
   // Only a response for the selected query key can establish a rest day.
   const state = data ? getDayState(data.count, date === today) : null
+  // It is wrong only for the moment after a line was undone, until the lines are there.
+  const shownState =
+    state ?? (knownCount ? getDayState(knownCount, date === today) : null)
+  const isBeforeStart =
+    date !== null && startDay !== null && date < startDay && data?.count === 0
   const description = match({ isPaused, isError })
     .with({ isPaused: true }, () =>
       data
@@ -101,7 +112,7 @@ export const DayDetailDialog = function DayDetailDialog({
     )
     .otherwise(
       () =>
-        state?.voice ??
+        (isBeforeStart ? 'You had no finished line yet.' : state?.voice) ??
         (isClerkQueryReady
           ? 'Loading day details…'
           : 'Waiting for your session…'),
@@ -130,6 +141,7 @@ export const DayDetailDialog = function DayDetailDialog({
     hasLetters: areSingleKeysOn,
   })
 
+  const categoryTotals = getDayCategoryTotals(data?.tasks ?? [])
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent
@@ -173,10 +185,12 @@ export const DayDetailDialog = function DayDetailDialog({
                 <span
                   aria-hidden="true"
                   className="size-6 shrink-0 rounded-[5px] border bg-muted"
-                  style={{ backgroundColor: state?.bandToken }}
+                  style={{ backgroundColor: shownState?.bandToken }}
                 />
                 <span className="first-letter:uppercase">
-                  {state?.name ?? 'Day details'}
+                  {isBeforeStart
+                    ? 'before your first line'
+                    : (shownState?.name ?? 'Day details')}
                 </span>
               </DialogTitle>
               <div className="flex items-center gap-1">
@@ -248,11 +262,14 @@ export const DayDetailDialog = function DayDetailDialog({
             )}
             {data && data.count > 0 && (
               <div className="space-y-3">
-                <CategoryTotals
-                  key={date}
-                  categories={getDayCategoryTotals(data.tasks)}
-                  label="Categories on this day"
-                />
+                {/* With one line each, the rows below say the same. */}
+                {categoryTotals.some(({ count }) => count > 1) ? (
+                  <CategoryTotals
+                    key={date}
+                    categories={categoryTotals}
+                    label="Categories on this day"
+                  />
+                ) : null}
                 <ul
                   aria-label="Finished lines of this day"
                   className="divide-y border-t"
