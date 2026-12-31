@@ -6,6 +6,7 @@ import {
   ElectronLoginForm,
   useIsElectron,
 } from '@/components/auth/ElectronLoginForm'
+import { NeedsStorage } from '@/components/auth/NeedsStorage'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 
 /** Default post-auth destination when no same-origin redirect_url is present. */
@@ -120,7 +121,9 @@ const Page = function Page() {
           </div>
         </div>
       ) : (
-        <Login forceRedirectUrl={postLoginPath} />
+        <NeedsStorage>
+          <Login forceRedirectUrl={postLoginPath} />
+        </NeedsStorage>
       )}
     </div>
   )

@@ -4,6 +4,7 @@ import { SignUp } from '@clerk/nextjs'
 
 import { useIsElectron } from '@/components/auth/ElectronLoginForm'
 import { ElectronSignUpForm } from '@/components/auth/ElectronSignUpForm'
+import { NeedsStorage } from '@/components/auth/NeedsStorage'
 
 /**
  * Sign Up Page with Electron Email/Password Support
@@ -37,7 +38,9 @@ const Page = function Page() {
           </div>
         </div>
       ) : (
-        <SignUp path="/sign-up" forceRedirectUrl="/home" />
+        <NeedsStorage>
+          <SignUp path="/sign-up" forceRedirectUrl="/home" />
+        </NeedsStorage>
       )}
     </div>
   )

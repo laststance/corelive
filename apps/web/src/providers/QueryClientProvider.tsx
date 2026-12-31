@@ -19,6 +19,7 @@ import {
   PERSISTED_QUERY_MAX_AGE_MS,
   PERSISTED_QUERY_STORAGE_KEY,
 } from '@/lib/constants/query'
+import { openStorage } from '@/lib/openStorage'
 import { createQueryClient } from '@/lib/query/createQueryClient'
 
 /** The queries of one account in this tab. {@link QueryClientProvider} replaces it when the account changes. */
@@ -28,19 +29,6 @@ interface QuerySession {
   queryClient: QueryClient
   /** Counts the replaced clients; their children mount again. */
   generation: number
-}
-
-/**
- * Opens the browser's storage for the kept queries.
- * @returns The storage, or null when the browser denies it, for example with all cookies blocked.
- * @example openStorage()?.removeItem(PERSISTED_QUERY_STORAGE_KEY)
- */
-function openStorage(): Storage | null {
-  try {
-    return window.localStorage
-  } catch {
-    return null
-  }
 }
 
 /**
