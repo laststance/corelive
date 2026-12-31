@@ -673,8 +673,6 @@ test('a failed Undo puts away the result of the Undo before', async () => {
     '“How trees grow https://example.com/trees” is open again in Reading / Books.',
   )
   fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
-  // A press within half a second would belong to a double click.
-  await new Promise((resolve) => setTimeout(resolve, 510))
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Undo' }))
