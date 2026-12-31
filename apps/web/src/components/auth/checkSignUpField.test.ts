@@ -18,6 +18,12 @@ test.each([
   ],
   [
     'identifier',
+    'hana@example..com',
+    'This address is not complete. Example: name@example.com',
+  ],
+  ['identifier', 'hana@mail.example.com', null],
+  [
+    'identifier',
     'hana@@example.com',
     'This address is not complete. Example: name@example.com',
   ],

@@ -153,8 +153,9 @@ export function SignInHelp({ topic }: { topic: HelpTopicName }) {
                 Write to us on GitHub
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
-              . Leave out your password and your address, because everybody can
-              read it.
+            </dd>
+            <dd>
+              Leave out your password and your address. Everybody can read it.
             </dd>
           </div>
         )}
