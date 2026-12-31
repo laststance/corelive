@@ -373,7 +373,7 @@ describe('--screenshots', () => {
     // Arrange
     const directory = join(scratch, 'shots-timeout')
     const browser = scriptedBrowser({
-      neverReady: ['Sign in to sync your finished lines'],
+      neverReady: ['Your session ended. Sign in to sync.'],
     })
     const session = new ScreenshotSession({
       command: 'qa:offline-editor',
@@ -392,7 +392,7 @@ describe('--screenshots', () => {
     await session.capture({
       state: 'signed-out',
       url: 'u',
-      readyText: 'Sign in to sync your finished lines',
+      readyText: 'Your session ended. Sign in to sync.',
     })
     const failure = await session.finish().catch((error: unknown) => error)
 
@@ -402,7 +402,7 @@ describe('--screenshots', () => {
       exitCode: 5,
     })
     expect(String(failure)).toContain(
-      '"signed-out" (needs "Sign in to sync your finished lines")',
+      '"signed-out" (needs "Your session ended. Sign in to sync.")',
     )
     expect(
       JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8'))

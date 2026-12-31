@@ -65,7 +65,7 @@ export const EDITOR_FIXTURES: readonly EditorFixtureSpec[] = [
     name: 'session-expired',
     description:
       'Bound and attached, but the session expired unexpectedly; the footer asks to sign in to sync (DA2)',
-    readyText: 'Sign in to sync your finished lines',
+    readyText: 'Your session ended. Sign in to sync.',
   },
   {
     name: 'attached',
