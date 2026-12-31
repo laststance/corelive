@@ -1,4 +1,5 @@
 import { SELECTED_CATEGORY_STORAGE_KEY } from '@/hooks/useSelectedCategory'
+import { DELETED_ACCOUNT_STORAGE_KEY } from '@/lib/constants/query'
 import {
   THEME_OWNER_STORAGE_KEY,
   THEME_STORAGE_KEY,
@@ -9,7 +10,8 @@ import { openStorage } from '@/lib/openStorage'
  * Removes what this browser keeps of one account, after the account was deleted.
  *
  * Kept queries hold finished lines, and other entries carry the ID of their account in their name or
- * their value. Entries of another person who uses this browser stay. {@link DeleteAccount} calls it.
+ * their value. Entries of another person who uses this browser stay. The ID itself stays too, so that
+ * no other tab writes the finished lines back. {@link DeleteAccount} calls it.
  * @param clerkId - Clerk ID of the deleted account.
  * @example forgetAccountInBrowser('user_123')
  */
@@ -29,4 +31,5 @@ export function forgetAccountInBrowser(clerkId: string): void {
     if (key.includes(clerkId) || storage.getItem(key)?.includes(clerkId))
       storage.removeItem(key)
   }
+  storage.setItem(DELETED_ACCOUNT_STORAGE_KEY, clerkId)
 }

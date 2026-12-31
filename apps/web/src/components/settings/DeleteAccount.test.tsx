@@ -73,9 +73,11 @@ test('the typed word deletes the account and leads to the start page', async () 
   })
   expect(signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' })
   // Another person who uses this browser keeps their choices.
-  expect(Object.keys(window.localStorage)).toEqual([
-    'corelive.yir-shown-year.user_grace',
-  ])
+  expect({ ...window.localStorage }).toEqual({
+    'corelive.yir-shown-year.user_grace': '2026',
+    // Tells the other tabs of this browser to keep nothing more of the account.
+    'corelive-deleted-account': 'user_ada',
+  })
 })
 
 test('the dialog opens ready for the word', async () => {

@@ -85,8 +85,8 @@ export function DeleteAccount({
       .catch(() => null)
     if (!result) return
     // The data is gone now, also when the sign-in is left.
-    forgetQueries()
     forgetAccountInBrowser(askedFor)
+    forgetQueries()
     if (!result.isSignInDeleted) return
     try {
       await signOut({ redirectUrl: '/' })

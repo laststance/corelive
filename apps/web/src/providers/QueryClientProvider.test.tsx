@@ -452,6 +452,34 @@ describe('QueryClientProvider persistence', () => {
     ).not.toContain('Private line')
   })
 
+  // Value: protects=the lines of a deleted account in a tab that heard nothing of the deletion; fails_when=it keeps them after the browser has forgotten them; no_claim=what stays on the screen of that tab.
+  test.each([
+    ['was still loading', 0],
+    ['had just read them', 500],
+  ])(
+    'a tab that %s when the account was deleted keeps no line',
+    async (_name, deletedAfterMs) => {
+      // Arrange
+      const { promise, resolve } = Promise.withResolvers<{
+        savedAt: Date
+        title: string
+      }>()
+      if (deletedAfterMs === 0)
+        localStorage.setItem('corelive-deleted-account', 'user_1')
+      render(page(async () => promise))
+      await act(async () => resolve({ title: 'Private line', savedAt }))
+      expect(await screen.findByText(/^Private line/)).toBeVisible()
+
+      // Act: the first write waits for up to a second
+      await act(async () => vi.advanceTimersByTimeAsync(deletedAfterMs))
+      localStorage.setItem('corelive-deleted-account', 'user_1')
+      await act(async () => vi.advanceTimersByTimeAsync(2000))
+
+      // Assert
+      expect(localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY)).toBeNull()
+    },
+  )
+
   // Value: protects=the same as above, before Clerk has loaded; fails_when=kept queries show while nobody knows whose they are; no_claim=none beyond protects.
   test('kept queries wait until Clerk has named the account', async () => {
     // Arrange

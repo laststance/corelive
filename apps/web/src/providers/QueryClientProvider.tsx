@@ -16,6 +16,7 @@ import { useRef, useState } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import {
+  DELETED_ACCOUNT_STORAGE_KEY,
   PERSISTED_QUERY_MAX_AGE_MS,
   PERSISTED_QUERY_STORAGE_KEY,
 } from '@/lib/constants/query'
@@ -65,7 +66,11 @@ function keepQueries(
         removeItem: (key) => storage.removeItem(key),
         // It writes up to a second later, when somebody else can be signed in.
         setItem: (key, value) => {
-          if (isCurrent) storage.setItem(key, value)
+          if (!isCurrent) return
+          // Another tab may have deleted the account meanwhile, or while this one was still loading.
+          if (storage.getItem(DELETED_ACCOUNT_STORAGE_KEY) === accountId)
+            storage.removeItem(key)
+          else storage.setItem(key, value)
         },
       },
     }),
