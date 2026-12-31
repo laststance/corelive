@@ -24,7 +24,8 @@ import { afterEach, expect, test } from 'vitest'
 
 import { AtomicWorkspaceFile } from './AtomicWorkspaceFile'
 import { buildDeviceWorkspace, categoryUuid } from './deviceWorkspaceFixture'
-import { finishedYear } from './finishedLines'
+import { finishedDay, finishedYear } from './finishedLines'
+import { workspaceToday } from './workspaceCounts'
 import { WorkspaceService } from './WorkspaceService'
 
 const directories: string[] = []
@@ -624,4 +625,129 @@ test('the account is not forgotten while the archive is missing and its recovery
   // Assert
   expect(refusal).toMatchObject({ reason: 'exists' })
   expect((await file.read()).binding?.accountId).toBe('user_deleted')
+})
+
+// Value: protects=a line that the Mac puts away while it forgets the account; fails_when=it slips past both writes and never reaches the new account; no_claim=none beyond protects.
+test('a roll into the archive that starts between the two writes keeps no line from the new account', async () => {
+  // Arrange
+  const hot = sentLine({ title: 'In the workspace' })
+  const old = sentLine({ title: 'In the archive' })
+  const { service, archive } = await createMac((workspace, settled) => {
+    workspace.completions = { [hot.id]: hot }
+    settled.completions = { [old.id]: old }
+  })
+  const store = archive.updateOrInitialize.bind(archive)
+  let roll: Promise<number> | undefined
+  archive.updateOrInitialize = async (empty, change) => {
+    const stored = await store(empty, change)
+    if (!roll) {
+      roll = service.archiveSettled()
+      // Long enough for a roll that does not wait.
+      await new Promise((resolve) => setTimeout(resolve, 200))
+    }
+    return stored
+  }
+
+  // Act
+  await service.forgetAccount('user_deleted')
+  await roll
+  const operations = await upload(service)
+
+  // Assert
+  expect(operations.map(({ title }) => title).sort()).toEqual([
+    'In the archive',
+    'In the workspace',
+  ])
+})
+
+// Value: protects=connecting after a deletion that came in the middle of a category change; fails_when=the unanswered change keeps the new account out for ever; no_claim=none beyond protects.
+test('a category change that nobody confirmed does not keep the new account out', async () => {
+  // Arrange
+  const { service } = await createMac((workspace) => {
+    const operationId = randomUUID()
+    workspace.categoryOutbox = {
+      [operationId]: {
+        operation: {
+          operationId,
+          type: 'rename',
+          localId: WORK,
+          name: 'Work',
+          expected: { name: 'Old' },
+        },
+        state: 'sent',
+        receiptQueries: 0,
+        frozenRevisions: [],
+      },
+    }
+  })
+
+  // Act
+  await service.forgetAccount('user_deleted')
+  await upload(service)
+
+  // Assert
+  expect((await service.file.read()).binding?.accountId).toBe('user_new')
+})
+
+// Value: protects=lines of a category that the first format of the files lost; fails_when=they wait for ever, because no account gets such a category; no_claim=none beyond protects.
+test('a line of a lost category goes to the default one', async () => {
+  // Arrange
+  const sent = sentLine({ title: 'From before', categoryId: WORK })
+  const { service } = await createMac((workspace) => {
+    workspace.completions = { [sent.id]: sent }
+    workspace.categories[1]!.historical = true
+    delete workspace.binding!.serverCategoryIds[WORK]
+    delete workspace.binding!.base[WORK]
+  })
+
+  // Act
+  await service.forgetAccount('user_deleted')
+  const operations = await upload(service)
+
+  // Assert
+  expect(
+    operations.map(({ title, categoryId }) => [title, categoryId]),
+  ).toEqual([['From before', 71]])
+})
+
+// Value: protects=the number of today and the category of a line without words; fails_when=today still counts from the deleted account, or Your year names a category that is gone; no_claim=none beyond protects.
+test('nothing on the Mac counts or sorts by the deleted account any more', async () => {
+  // Arrange
+  const wordless = randomUUID()
+  const { service, file, archive } = await createMac((workspace, settled) => {
+    workspace.checkpoint = {
+      day: '2027-01-01',
+      timezone: 'Asia/Tokyo',
+      total: 12,
+      fetchedAt: now,
+      identities: {},
+    }
+    settled.retiredCompletions = {
+      [wordless]: shortened({
+        title: undefined,
+        rawText: undefined,
+        categoryId: WORK,
+      }),
+    }
+    workspace.categories[1]!.removed = true
+    workspace.binding!.deletionReceipts = { [WORK]: HOME }
+  })
+
+  // Act
+  await service.forgetAccount('user_deleted')
+
+  // Assert
+  const state = await file.read()
+  expect(workspaceToday(state, now, 'Asia/Tokyo')).toMatchObject({
+    total: 0,
+    scope: 'device',
+  })
+  expect(
+    finishedDay(state, await archive.read(), {
+      day: '2026-12-22',
+      timezone: 'Asia/Tokyo',
+      offset: 0,
+      limit: 10,
+    }).lines.map(({ id, title, categoryId }) => [id, title, categoryId]),
+  ).toEqual([[wordless, null, HOME]])
 })

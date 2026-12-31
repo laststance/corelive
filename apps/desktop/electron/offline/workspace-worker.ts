@@ -228,10 +228,14 @@ async function dispatch(request: WorkspaceWorkerRequest): Promise<unknown> {
           request.input.receipts,
         ),
       )
-    case 'markSynced':
-      return view(
-        await service.markSynced(request.input.accountId, request.input.at),
+    case 'markSynced': {
+      const synced = await service.markSynced(
+        request.input.accountId,
+        request.input.at,
       )
+      if (service.hasUnarchivedLines()) scheduleArchive(true)
+      return view(synced)
+    }
     case 'checkpoint': {
       const state = await service.checkpoint(
         request.input.accountId,

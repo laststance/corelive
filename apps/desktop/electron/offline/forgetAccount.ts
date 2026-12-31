@@ -51,17 +51,20 @@ function asNeverSent(
       categoryThatTookOver(state, settledCategory(state, line)),
     )
   const completions: Record<string, OfflineCompletion> = {}
-  const retiredCompletions = { ...lines.retiredCompletions }
+  const retiredCompletions: Record<string, RetiredCompletion> = {}
   for (const [id, line] of Object.entries(lines.completions))
     completions[id] = {
       ...line,
       categoryId: categoryToday(line),
       remote: null,
     }
-  for (const [id, line] of Object.entries(retiredCompletions)) {
+  for (const [id, line] of Object.entries(lines.retiredCompletions)) {
     const wasRemoved = line.cancelled && !line.restored
     // The first versions kept no words of a confirmed line, and an account takes none without them.
-    if (wasRemoved || line.title === undefined) continue
+    if (wasRemoved || line.title === undefined) {
+      retiredCompletions[id] = { ...line, categoryId: categoryToday(line) }
+      continue
+    }
     const rowId = rowIds.get(id)
     completions[id] = {
       ...fromRetired(
@@ -73,7 +76,6 @@ function asNeverSent(
       ),
       remote: null,
     }
-    delete retiredCompletions[id]
   }
   return { completions, retiredCompletions }
 }

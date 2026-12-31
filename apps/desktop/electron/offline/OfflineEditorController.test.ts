@@ -15,6 +15,8 @@ import {
   OfflineWorkspaceSchema,
   WorkspaceArchiveSchema,
   type OfflineEditorSnapshot,
+  type RetiredCompletion,
+  type WorkspaceArchive,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
@@ -1485,6 +1487,39 @@ test('a different account signed in over the bound one stays detached, sends not
 })
 
 describe('a Mac whose account was deleted', () => {
+  const openArchive = (directory: string) =>
+    new AtomicWorkspaceFile({
+      directory,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_ARCHIVE_FILE_NAME,
+      parse: WorkspaceArchiveSchema.parse,
+    })
+
+  /** A line of ten days ago that the deleted account had confirmed. */
+  const oldLine = (title: string): RetiredCompletion => {
+    const completedAt = Date.now() - 10 * 86_400_000
+    return {
+      completedAt,
+      originalCompletedAt: completedAt,
+      originalCategoryId: categoryUuid(1),
+      timezone: 'UTC',
+      cancelled: false,
+      revision: 1,
+      remoteRevision: 1,
+      title,
+      rawText: title,
+    }
+  }
+
+  const archiveOf = (
+    retiredCompletions: WorkspaceArchive['retiredCompletions'],
+  ): WorkspaceArchive => ({
+    version: 1,
+    ownerId: DEVICE_OWNER_ID,
+    completions: {},
+    retiredCompletions,
+  })
+
   /** A Mac of the deleted `account-a`, on which `account-b` can sign in. */
   const createOrphan = async (attached = false) => {
     const fixture = await createFixture({
@@ -1619,6 +1654,98 @@ describe('a Mac whose account was deleted', () => {
     expect([afterFailure, afterNo, afterAnHour]).toEqual([2, 2, 3])
   })
 
+  // Value: protects=hearing of a deletion soon after the last sync that worked; fails_when=a "no" from before that sync silences the question for the rest of the hour; no_claim=none beyond protects.
+  test('asks again right away when sync has worked since the last answer', async () => {
+    // Arrange
+    const fixture = await createFixture({ bound: 'account-a', attached: true })
+    fixture.broker.acquire.mockResolvedValueOnce({ status: 'unavailable' })
+    await fixture.controller.initialize()
+    await waitForState(() => expect(fixture.wasDeleted).toHaveBeenCalledOnce())
+    fixture.controller.retrySync()
+    await waitForState(() =>
+      expect(fixture.controller.getSnapshot()).toMatchObject({
+        sync: { state: 'synced' },
+      }),
+    )
+    fixture.wasDeleted.mockResolvedValue(true)
+    fixture.broker.acquire.mockResolvedValue({ status: 'unavailable' })
+
+    // Act
+    fixture.controller.retrySync()
+
+    // Assert
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus().state).toBe('account-deleted'),
+    )
+  })
+
+  // Value: protects=a person whose deleted account still has a sign-in, because Clerk failed; fails_when=Settings goes on asking them to sign in to it; no_claim=none beyond protects.
+  test('says so when somebody signs in with the deleted account itself', async () => {
+    // Arrange: signed out on the Mac, and the server refuses the sign-in that is left
+    const fixture = await createFixture({ bound: 'account-a' })
+    fixture.wasDeleted.mockResolvedValue(true)
+    fixture.transport.whoami.mockRejectedValue(
+      Object.assign(new Error('deleted'), { code: 'UNAUTHORIZED' }),
+    )
+    await fixture.controller.initialize()
+
+    // Act
+    await fixture.controller.authenticated('account-a')
+
+    // Assert
+    expect(fixture.controller.accountStatus().state).toBe('account-deleted')
+    expect(fixture.wasDeleted.mock.calls).toEqual([['account-a']])
+  })
+
+  // Value: protects=how fast a line is finished after the upload of old ones; fails_when=they stay in the file that every line is written to; no_claim=the milliseconds, which the benchmark measures.
+  test('old lines go back into the archive soon after they were sent', async () => {
+    // Arrange: a line that the daily roll takes away shows when that roll is over
+    const fixture = await createOrphan()
+    const id = randomUUID()
+    await openArchive(fixture.workspaces).initialize(
+      archiveOf({ [id]: oldLine('Old') }),
+    )
+    await new AtomicWorkspaceFile({
+      directory: fixture.workspaces,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_WORKSPACE_FILE_NAME,
+      parse: OfflineWorkspaceSchema.parse,
+    }).update((state) => ({
+      ...state,
+      retiredCompletions: { [randomUUID()]: oldLine('Rolled at the start') },
+    }))
+    const readLines = async () => {
+      const state = await readDevice(fixture.workspaces)
+      return [state.completions, state.retiredCompletions]
+    }
+    const soon = { timeout: 8_000, interval: 200 }
+    await fixture.controller.initialize()
+    await vi.waitFor(
+      async () => expect(await readLines()).toEqual([{}, {}]),
+      soon,
+    )
+    await fixture.controller.authenticated('account-b')
+
+    // Act
+    await fixture.controller.connect(pendingPromptId(fixture.controller))
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus().firstUpload).toEqual({
+        state: 'done',
+        count: 2,
+      }),
+    )
+
+    // Assert
+    await vi.waitFor(
+      async () => expect(await readLines()).toEqual([{}, {}]),
+      soon,
+    )
+    const stored = await openArchive(fixture.workspaces).read()
+    expect(
+      (stored.completions[id] ?? stored.retiredCompletions[id])?.title,
+    ).toBe('Old')
+  }, 30_000)
+
   // Value: protects=nothing goes to another account without the press; fails_when=signing in, Not now or a restart sends a line or changes the binding; no_claim=none beyond protects.
   test('offers another account the question of the first time, and sends nothing before the answer', async () => {
     // Arrange: signed out on the Mac first, and the account was deleted later
@@ -1698,30 +1825,9 @@ describe('a Mac whose account was deleted', () => {
   test('says that lines are on their way as long as they are, also when all of them are old', async () => {
     // Arrange: the only finished line is in the archive, and the server cannot be reached
     const fixture = await createOrphan(true)
-    const completedAt = Date.now() - 10 * 86_400_000
-    await new AtomicWorkspaceFile({
-      directory: fixture.workspaces,
-      ownerId: DEVICE_OWNER_ID,
-      fileName: DEVICE_ARCHIVE_FILE_NAME,
-      parse: WorkspaceArchiveSchema.parse,
-    }).initialize({
-      version: 1,
-      ownerId: DEVICE_OWNER_ID,
-      completions: {},
-      retiredCompletions: {
-        [randomUUID()]: {
-          completedAt,
-          originalCompletedAt: completedAt,
-          originalCategoryId: categoryUuid(1),
-          timezone: 'UTC',
-          cancelled: false,
-          revision: 1,
-          remoteRevision: 1,
-          title: 'Old',
-          rawText: 'Old',
-        },
-      },
-    })
+    await openArchive(fixture.workspaces).initialize(
+      archiveOf({ [randomUUID()]: oldLine('Old') }),
+    )
     fixture.transport.bootstrap.mockRejectedValue(new Error('fetch failed'))
     await fixture.controller.initialize()
     await waitForState(() =>

@@ -4,6 +4,7 @@
  * Each stand-in takes the same arguments and keeps the same settings as the agent it stands for.
  * That the real agents do so is checked by hand, because their programs are not on every Mac.
  */
+import { spawnSync } from 'node:child_process'
 import {
   chmod,
   mkdir,
@@ -1046,13 +1047,53 @@ test('without an answer of the shell nothing is written where the settings may b
   ).toEqual(['agy'])
 })
 
-// Value: protects=an entry of the person in the folder that only Terminal knows; fails_when=the command for Terminal removes it, because the usual folder has an old one; no_claim=none beyond protects.
-test('without an answer of the shell the command for Terminal removes nothing', async () => {
-  // Arrange
+// Value: protects=the way out for someone whose shell never answers; fails_when=Claude Code refuses the command, because it has the old entry or has none; no_claim=none beyond protects.
+test.each([
+  ['the same folder', '.claude.json', 1],
+  ['a folder without an entry', 'mine/.claude.json', 2],
+])(
+  'without an answer of the shell, the command for Connect again works in %s',
+  async (_name, settings, entries) => {
+    // Arrange: removing an entry that is not there is an error, as in Claude Code
+    await install('claude', '.claude.json', {
+      variable: 'CLAUDE_CONFIG_DIR',
+      before: `if (args[1] === 'remove' && !servers.corelive) { console.error('No MCP server found'); process.exit(1) }`,
+    })
+    const old =
+      '{"mcpServers":{"corelive":{"command":"/Applications/Old.app/Contents/Helpers/corelive-mcp"}}}'
+    await writeAtHome('.claude.json', old)
+    const agents = await open({ shell: 'exit 1' })
+
+    // Act: the person runs the command in their Terminal
+    const { failure } = await agents.change('claude', true)
+    const terminal = spawnSync('/bin/sh', ['-c', failure!.command], {
+      env: {
+        HOME: home,
+        ...(entries === 2 ? { CLAUDE_CONFIG_DIR: join(home, 'mine') } : {}),
+      },
+    })
+
+    // Assert
+    expect(failure?.reason).toBe('shell-silent')
+    expect(terminal.status).toBe(0)
+    expect(JSON.parse(await readAtHome(settings))).toEqual({
+      mcpServers: {
+        corelive: {
+          command: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+          args: [],
+        },
+      },
+    })
+  },
+)
+
+// Value: protects=an entry that nobody has seen, in the folder that only Terminal knows; fails_when=the command after a plain Connect removes it; no_claim=none beyond protects.
+test('without an answer of the shell, the command for Connect removes nothing', async () => {
+  // Arrange: the entry in the usual folder is turned off, so the row offers Connect
   await install('claude', '.claude.json')
   await writeAtHome(
     '.claude.json',
-    '{"mcpServers":{"corelive":{"command":"/Applications/Old.app/Contents/Helpers/corelive-mcp"}}}',
+    '{"mcpServers":{"corelive":{"command":"/Applications/CoreLive.app/Contents/Helpers/corelive-mcp","disabled":true}}}',
   )
   const agents = await open({ shell: 'exit 1' })
 

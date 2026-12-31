@@ -510,10 +510,13 @@ export class OfflineEditorController {
     const who = await this.verifyIdentity(clerkId)
     // A session end during the identity round trip wins, even one that already finished.
     const context = this.context
-    if (!who || !context || epoch !== this.signOutEpoch) return
+    if (!context || epoch !== this.signOutEpoch) return
     const known = await context.worker.call('binding', null)
     const previous = known?.accountId ?? this.registryState?.attachedAccountId
-    if (previous && previous !== who.clerkId) await this.learnDeletion(previous)
+    // A deleted account can still have its sign-in, when Clerk failed; then nobody confirms who it is.
+    const isUnclear = who ? previous !== who.clerkId : previous === clerkId
+    if (previous && isUnclear) await this.learnDeletion(previous)
+    if (!who) return
     // The decision commits under the session lock, so it lands wholly before or is dropped by a
     // session end that began meanwhile; network waits never hold the lock.
     await this.withSessionLock(async () =>

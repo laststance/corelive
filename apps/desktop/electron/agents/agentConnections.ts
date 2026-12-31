@@ -151,7 +151,7 @@ export function createAgentConnections({
       ...(env.PATH?.split(delimiter) ?? []),
     ]
     const places = variables.map((name) => {
-      // An empty answer counts too: the person has taken the variable out since CoreLive was started.
+      // An empty answer counts too, because the shell got the value and has taken it out.
       const value = answer ? answer[name] : env[name]
       // A run with a home folder of its own must not reach the person's settings through a variable.
       const isAllowed = value && (isAccountHome || isInside(home, value))
@@ -332,17 +332,23 @@ export function createAgentConnections({
       ? agent.command
       : program
     /** Writes the commands for Terminal. */
-    const toCommand = (steps: string[][]): string =>
-      steps.map((step) => toShellLine([name, ...step])).join(' && ')
+    const toCommand = (steps: string[][], join = ' && '): string =>
+      steps.map((step) => toShellLine([name, ...step])).join(join)
     // Terminal may use another folder than the usual one, and only the shell knows it.
     if (terminal.isSilent && agent.settings.variable) {
-      // What was found in the usual folder says nothing about the other one, so nothing there is removed for it.
-      const [step] = stepsFrom(before).slice(-1)
+      const steps = stepsFrom(before)
+      // Only "Connect again" says that something with this name is replaced.
+      const isReplacing = isWanted && before.connection.state === 'other'
       return {
         agent: toRow(agent, before.connection),
-        failure: step
-          ? { reason: 'shell-silent', command: toCommand([step]) }
-          : null,
+        failure:
+          steps.length === 0
+            ? null
+            : {
+                reason: 'shell-silent',
+                // The other folder may have no entry to remove, which must not stop the second step.
+                command: toCommand(isReplacing ? steps : steps.slice(-1), '; '),
+              },
       }
     }
 

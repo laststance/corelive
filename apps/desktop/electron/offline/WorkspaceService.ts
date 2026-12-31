@@ -852,6 +852,15 @@ export class WorkspaceService {
   }
 
   /**
+   * Whether records of the archive came back for an upload. Every finished line is written together
+   * with them, so the worker puts them away again once nothing is left to send.
+   * @example if (service.hasUnarchivedLines()) scheduleArchive(true)
+   */
+  hasUnarchivedLines(): boolean {
+    return this.unarchivedSinceRoll > 0
+  }
+
+  /**
    * Counts every completion still waiting to be sent, archive included (D2/DA4 progress).
    * Read when the user presses Connect so "Sending N keeps…" is the true total.
    * @returns Hot completions needing upload or holding an entry, plus archived unsent ones.
