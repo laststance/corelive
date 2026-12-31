@@ -61,7 +61,6 @@ test('the typed word deletes the account and leads to the start page', async () 
   // The editor that the website had once kept drafts only here.
   window.localStorage.setItem('corelive.local-note.v1', 'user_ada: a draft')
   window.localStorage.setItem('corelive.yir-shown-year.user_grace', '2026')
-  window.localStorage.setItem('corelive-deleted-account.user_alan', '')
   const user = await openDialog()
   const confirm = screen.getByRole('button', { name: 'Delete account' })
   expect(confirm).toBeDisabled()
@@ -80,10 +79,9 @@ test('the typed word deletes the account and leads to the start page', async () 
   expect({ ...window.localStorage }).toEqual({
     'corelive.yir-shown-year.user_grace': '2026',
     'corelive.local-note.v1': 'user_ada: a draft',
-    // Tells the other tabs of this browser to keep nothing more of the account.
-    'corelive-deleted-account.user_ada': '',
-    'corelive-deleted-account.user_alan': '',
   })
+  // Tells the other tabs of this browser to keep nothing more of the account.
+  expect(document.cookie).toBe('corelive_deleted_user_ada=1')
 })
 
 test('the dialog opens ready for the word', async () => {
@@ -312,37 +310,6 @@ test('a full browser storage loses no draft that is only in this browser', async
 
   // Assert
   expect(kept.get('corelive.local-note.v1')).toBe('An old draft')
+  expect(document.cookie).toBe('corelive_deleted_user_ada=1')
   expect(signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' })
-})
-
-test('the kept lines make room for the mark of the deleted account in a full storage', async () => {
-  // Arrange: the storage takes something new only after the kept lines are gone
-  const user = await openDialog()
-  const lines = 'REACT_QUERY_OFFLINE_CACHE'
-  const kept = new Map([
-    ['corelive.local-note.v1', 'An old draft'],
-    [lines, 'Water the plants'],
-  ])
-  vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
-    length: 0,
-    clear: () => kept.clear(),
-    key: () => null,
-    getItem: (key) => kept.get(key) ?? null,
-    removeItem: (key) => void kept.delete(key),
-    setItem: (key, value) => {
-      if (key !== lines && kept.get(lines))
-        throw new DOMException('full', 'QuotaExceededError')
-      kept.set(key, value)
-    },
-  })
-
-  // Act
-  await user.keyboard('delete{Enter}')
-  vi.restoreAllMocks()
-
-  // Assert
-  expect([...kept.keys()]).toEqual([
-    'corelive.local-note.v1',
-    'corelive-deleted-account.user_ada',
-  ])
 })

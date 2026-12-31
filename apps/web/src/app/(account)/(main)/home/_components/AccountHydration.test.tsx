@@ -7,6 +7,8 @@ import {
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { markAccountDeleted } from '@/lib/deletedAccountMark'
+
 import { AccountHydration } from './AccountHydration'
 
 /** What Clerk says about the browser's session. */
@@ -14,10 +16,7 @@ const clerk = vi.hoisted((): { isLoaded: boolean; userId?: string | null } => ({
   isLoaded: true,
 }))
 vi.mock('@clerk/nextjs', () => ({ useAuth: () => clerk }))
-afterEach(() => {
-  cleanup()
-  localStorage.clear()
-})
+afterEach(cleanup)
 
 /** Shows what the cache holds. */
 function Journal() {
@@ -56,7 +55,7 @@ test.each([
 test('a page that arrives after the account was deleted shows none of its lines', () => {
   // Arrange
   Object.assign(clerk, { isLoaded: true, userId: 'user_1' })
-  localStorage.setItem('corelive-deleted-account.user_1', '')
+  markAccountDeleted('user_1')
   const server = new QueryClient()
   server.setQueryData(['journal'], 'Plan')
 

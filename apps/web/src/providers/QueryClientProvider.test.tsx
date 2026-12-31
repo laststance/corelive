@@ -19,6 +19,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { PERSISTED_QUERY_STORAGE_KEY } from '@/lib/constants/query'
+import { markAccountDeleted } from '@/lib/deletedAccountMark'
 import { createQueryClient } from '@/lib/query/createQueryClient'
 
 /** What Clerk says: nothing until it has loaded, then the account or null. */
@@ -64,13 +65,19 @@ function RestoredJournal({
   )
 }
 
-/** Removes the kept queries as another tab does, and tells this tab as a browser does. @example `act(forgetInAnotherTab)` */
-function forgetInAnotherTab(): void {
-  const entry = PERSISTED_QUERY_STORAGE_KEY
-  localStorage.removeItem(entry)
-  window.dispatchEvent(
-    new StorageEvent('storage', { key: entry, newValue: null }),
+/** Removes the kept queries as another tab does, and waits until this tab has heard it. @example `await act(forgetInAnotherTab)` */
+async function forgetInAnotherTab(): Promise<void> {
+  localStorage.removeItem(PERSISTED_QUERY_STORAGE_KEY)
+  const [otherTab, witness] = Array.from(
+    { length: 2 },
+    () => new BroadcastChannel('corelive-queries-forgotten'),
   )
+  await new Promise((resolve) => {
+    witness?.addEventListener('message', resolve)
+    otherTab?.postMessage(null)
+  })
+  otherTab?.close()
+  witness?.close()
 }
 
 /** Starts a held mutation against the current client, exposing the session-swap boundary used by sign-out. @example `<PendingWrite write={heldWrite} capture={capture} />` */
@@ -443,7 +450,7 @@ describe('QueryClientProvider persistence', () => {
 
     // Act: the browser tells this tab, and something here changes later
     await act(async () => {
-      forgetInAnotherTab()
+      await forgetInAnotherTab()
       await vi.advanceTimersByTimeAsync(2000)
       client?.setQueryData(['anything'], 'later')
       await vi.advanceTimersByTimeAsync(2000)
@@ -468,14 +475,13 @@ describe('QueryClientProvider persistence', () => {
         savedAt: Date
         title: string
       }>()
-      if (deletedAfterMs === 0)
-        localStorage.setItem('corelive-deleted-account.user_1', '')
+      if (deletedAfterMs === 0) markAccountDeleted('user_1')
       render(page(async () => promise))
       await act(async () => resolve({ title: 'Private line', savedAt }))
 
       // Act: the first write waits for up to a second
       await act(async () => vi.advanceTimersByTimeAsync(deletedAfterMs))
-      localStorage.setItem('corelive-deleted-account.user_1', '')
+      markAccountDeleted('user_1')
       await act(async () => vi.advanceTimersByTimeAsync(2000))
 
       // Assert
@@ -487,17 +493,14 @@ describe('QueryClientProvider persistence', () => {
   test.each([
     ['while it was loading', 'before'],
     ['after it had loaded', 'later'],
+    ['while its tab slept', 'asleep'],
   ])(
     'lines that came with a page leave it when the account is deleted %s',
     async (_name, moment) => {
       // Arrange
       const onServer = createQueryClient()
       onServer.setQueryData(queryKey, { title: 'Private line', savedAt })
-      const forget = (): void => {
-        localStorage.setItem('corelive-deleted-account.user_1', '')
-        forgetInAnotherTab()
-      }
-      if (moment === 'before') forget()
+      if (moment === 'before') markAccountDeleted('user_1')
 
       // Act
       render(
@@ -511,7 +514,13 @@ describe('QueryClientProvider persistence', () => {
       )
       if (moment === 'later') {
         expect(await screen.findByText(/^Private line/)).toBeVisible()
-        act(forget)
+        markAccountDeleted('user_1')
+        await act(forgetInAnotherTab)
+      }
+      if (moment === 'asleep') {
+        expect(await screen.findByText(/^Private line/)).toBeVisible()
+        markAccountDeleted('user_1')
+        act(() => void document.dispatchEvent(new Event('visibilitychange')))
       }
       await act(async () => vi.advanceTimersByTimeAsync(2000))
 

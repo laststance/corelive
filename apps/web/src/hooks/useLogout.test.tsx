@@ -56,29 +56,19 @@ test('when logging out fails, the person still sees their lines and learns it', 
   )
 })
 
-test('other tabs learn of the logout also when nothing was kept yet', async () => {
-  // Arrange: a browser tells its other tabs only of an entry that was there
+test('other tabs learn of the logout', async () => {
+  // Arrange
   signOut.mockResolvedValue(undefined)
   const { result } = openSignedInPage()
-  const kept = new Map<string, string>()
-  const removed: (string | undefined)[] = []
-  vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
-    length: 0,
-    clear: () => kept.clear(),
-    key: () => null,
-    getItem: (key) => kept.get(key) ?? null,
-    setItem: (key, value) => void kept.set(key, value),
-    removeItem: (key) => {
-      removed.push(kept.get(key))
-      kept.delete(key)
-    },
+  const otherTab = new BroadcastChannel('corelive-queries-forgotten')
+  const heard = new Promise((resolve) => {
+    otherTab.addEventListener('message', resolve)
   })
 
   // Act
   await act(async () => result.current.logOut())
 
   // Assert
-  vi.restoreAllMocks()
-  expect(removed).toEqual([''])
-  expect(kept.size).toBe(0)
+  await expect(heard).resolves.toBeDefined()
+  otherTab.close()
 })
