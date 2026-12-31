@@ -23,6 +23,7 @@ import {
 import { HOME_HEATMAP_DAYS } from '@/lib/constants/home'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { HEATMAP_LEVEL_TOKENS } from '@/lib/heatmap-intensity'
+import { isFocusFree } from '@/lib/isFocusFree'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 import { cn } from '@/lib/utils'
 import { DayDetailInputSchema } from '@/server/schemas/completed'
@@ -232,7 +233,7 @@ export const ContributionGraph = function ContributionGraph({
   const retry = async (button: HTMLButtonElement): Promise<void> => {
     if (isFetching) return
     const result = await refetch()
-    if (result.isSuccess && document.activeElement === button)
+    if (result.isSuccess && isFocusFree(button))
       activityHeadingRef.current?.focus()
   }
 

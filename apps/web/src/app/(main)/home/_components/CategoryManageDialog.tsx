@@ -339,7 +339,18 @@ function CategoryDeletion({
         if (!open && !busy) onClose()
       }}
     >
-      <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <AlertDialogContent
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        onCloseAutoFocus={(event) => {
+          // After Cancel; when the category is gone, the message takes the place of its row.
+          const opener = document.querySelector<HTMLElement>(
+            `[data-delete-category="${category.id}"]`,
+          )
+          if (!opener) return
+          event.preventDefault()
+          opener.focus()
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>
             Delete “{getCategoryPath(category, categories)}”?
@@ -650,6 +661,7 @@ export function CategoryManageDialog({
                                   deletingId: category.id,
                                 }))
                               }
+                              data-delete-category={category.id}
                               title={`Delete ${category.name}`}
                               aria-label={`Delete ${getCategoryPath(category, categories)}`}
                             >

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 
+import { describeDayCount } from '@/app/(main)/home/_components/describeDayCount'
 import { Button } from '@/components/ui/button'
 import { getLocalTodayIsoDate } from '@/lib/getLocalTodayIsoDate'
 import { log } from '@/lib/logger'
@@ -27,11 +28,9 @@ function describeExport(state: ExportState): string | null {
     case 'loading':
       return state.total === null
         ? 'Collecting your lines…'
-        : `${state.done} of ${state.total} lines…`
+        : `${state.done.toLocaleString('en-US')} of ${state.total.toLocaleString('en-US')} lines…`
     case 'saved':
-      return state.total === 1
-        ? '1 finished line is in your downloads.'
-        : `${state.total} finished lines are in your downloads.`
+      return `${describeDayCount(state.total)} ${state.total === 1 ? 'is' : 'are'} in your downloads.`
     case 'empty':
       return 'There is no finished line yet, so there is no file.'
     case 'failed':
