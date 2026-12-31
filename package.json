@@ -107,6 +107,7 @@
     "qa:settings": "pnpm --filter @corelive/desktop exec tsx scripts/qa-settings.ts",
     "benchmark:offline": "pnpm --filter @corelive/desktop exec tsx scripts/benchmark-offline-workspace.ts",
     "qa:browser": "node scripts/qa-browser.mjs",
+    "qa:widths": "node scripts/qa-widths.mjs",
     "site:pictures": "node apps/desktop/scripts/site-pictures.mjs",
     "dmg:picture": "node apps/desktop/scripts/dmg-picture.mjs",
     "prepare": "husky",
