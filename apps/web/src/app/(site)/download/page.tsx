@@ -9,6 +9,9 @@ import appIcon from '../_components/app-icon.png'
 import { DownloadButton } from '../_components/DownloadButton'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
+import { AppPicture } from '../_landing/OneDay'
+import editorDark from '../_landing/pictures/live-editor-dark.webp'
+import editorLight from '../_landing/pictures/live-editor-light.webp'
 import { CORELIVE_SENTENCE } from '../sentence'
 
 import {
@@ -42,7 +45,7 @@ function InstallStep({
   return (
     <li className="flex flex-col gap-4">
       {/* The text says the same, so a screen reader skips the picture. */}
-      <div aria-hidden="true" className="flex items-center lg:h-40">
+      <div aria-hidden="true" className="flex items-center lg:h-44">
         {picture}
       </div>
       <div>
@@ -96,28 +99,23 @@ function DragPicture() {
   )
 }
 
-/** LiveEditor right after the first line was finished. */
-function FirstLinePicture() {
-  return (
-    <div className="flex h-40 w-full max-w-80 flex-col gap-2 rounded-xl border bg-background p-2.5 shadow-sm">
-      <p className="type-small px-1 font-medium">General</p>
-      <p className="flex-1 rounded-lg border p-2.5">
-        - [x]{' '}
-        <span className="line-through decoration-muted-foreground decoration-1">
-          Water the plants
-        </span>
-      </p>
-      <p className="px-1 text-xs text-muted-foreground">Saved on this Mac</p>
-    </div>
-  )
-}
-
 /** One answer that a careful person looks for before opening an app from the internet. */
-function Fact({ term, children }: { term: string; children: ReactNode }) {
+function Fact({
+  id,
+  term,
+  children,
+}: {
+  id?: string
+  term: string
+  children: ReactNode
+}) {
   return (
-    <div className="grid gap-1 border-t py-5 md:grid-cols-[16rem_1fr] md:gap-8">
+    <div
+      id={id}
+      className="grid scroll-mt-8 gap-1 border-t py-5 md:grid-cols-[16rem_1fr] md:gap-8"
+    >
       <dt className="type-body font-medium">{term}</dt>
-      <dd className="type-body max-w-[65ch] text-pretty text-muted-foreground">
+      <dd className="type-body max-w-[58ch] text-pretty text-muted-foreground">
         {children}
       </dd>
     </div>
@@ -131,10 +129,10 @@ export default async function DownloadPage() {
     <div className={cn(SITE_WIDTH_CLASS, 'py-16 md:py-24')}>
       <h1 className="type-hero text-balance">CoreLive for Mac</h1>
       <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
-        {CORELIVE_SENTENCE} It is free, and you need no account.
+        {CORELIVE_SENTENCE}
       </p>
-      <div className="mt-8 min-h-24">
-        <DownloadButton details={describeDownload(release)} />
+      <div className="mt-8">
+        <DownloadButton version={describeDownload(release)} />
       </div>
 
       <h2 className="type-h2 mt-16 md:mt-24">
@@ -154,17 +152,25 @@ export default async function DownloadPage() {
         <InstallStep
           title={`3. Write a line and press ⌘${NO_BREAK_SPACE}Enter`}
           text="The window opens ready to write. Hold ⌘ (Command) and press Enter. CoreLive marks the line as finished, and it stays where you wrote it."
-          picture={<FirstLinePicture />}
+          picture={
+            <AppPicture
+              light={editorLight}
+              dark={editorDark}
+              width={240}
+              height={170}
+              alt=""
+            />
+          }
         />
       </ol>
 
       <h2 className="type-h2 mt-16 md:mt-24">Good to know</h2>
       <dl className="mt-6 border-b">
-        <Fact term="Which Mac it needs">
-          A Mac with an M1 chip or later and macOS 13 or later. To look it up,
-          choose About This Mac in the Apple menu. When a line there says Chip
-          and Apple, CoreLive runs. When it says Processor and Intel, it does
-          not.
+        <Fact id="which-mac" term="Which Mac it needs">
+          A Mac with an M1 chip or later and macOS 13 or later. Choose About
+          This Mac in the Apple menu. A line “Chip” with an Apple name, such as
+          Apple M3, means that CoreLive runs. A line “Processor” with the name
+          Intel means that it does not.
         </Fact>
         <Fact term="Where your writing is">
           On your Mac. You can write without an account and without a
@@ -174,12 +180,37 @@ export default async function DownloadPage() {
           stays on the Mac.
         </Fact>
         <Fact term="How it is checked">
-          The app is signed, and Apple has checked it for harmful software. That
-          check is called notarization.
+          The app is signed with an Apple Developer ID, and Apple has checked it
+          for harmful software. That check is called notarization.
+        </Fact>
+        <Fact term="If it does not open">
+          Open CoreLive from the Applications folder and not from the window of
+          the downloaded file. When macOS says that the file is damaged, delete
+          it and download it again. For anything else,{' '}
+          <a
+            href="https://github.com/laststance/corelive/issues"
+            className={TEXT_LINK_CLASS}
+          >
+            report the problem
+          </a>
+          .
         </Fact>
         <Fact term="Updates">
           CoreLive looks for a new version by itself and asks before it
           downloads one.
+        </Fact>
+        <Fact term="With a script">
+          This address always gives the newest file:{' '}
+          <code className="type-data break-all">
+            curl -L -o CoreLive.dmg https://corelive.app/download/mac
+          </code>
+        </Fact>
+        <Fact term="To remove it">
+          Drag CoreLive from Applications to the Trash. Your writing stays in{' '}
+          <code className="type-data break-all">
+            ~/Library/Application Support/CoreLive
+          </code>{' '}
+          until you delete that folder.
         </Fact>
         <Fact term="This version">
           {release

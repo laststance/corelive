@@ -80,6 +80,6 @@ test('the evening list of the made-up day holds every line that the day finished
     .getByRole('heading', { name: 'In the evening, the day is there' })
     .closest('li')
   expect(evening).toHaveTextContent(
-    /9:05 AM.*Water the plants.*9:20 AM.*Reply to the landlord.*11:20 AM.*How houseplants drink.*2:10 PM.*Fix the login test/,
+    /9:05 AM.*Water the plants.*9:20 AM.*Reply to the landlord.*9:40 AM.*Pay the rent.*11:20 AM.*How houseplants drink.*2:10 PM.*Fix the login test/,
   )
 })

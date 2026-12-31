@@ -41,9 +41,13 @@ test('a visitor reads the version, the size and the Mac it needs before the down
   // Assert
   expect(
     screen.getByText(
-      'Version 0.33.0, 128 MB. Needs a Mac with an M1 chip or later and macOS 13 or later. It does not run on Intel Macs.',
+      /Needs an M1 chip or later and macOS 13 or later, not an Intel Mac\./,
     ),
   ).toBeVisible()
+  expect(screen.getByText('Version 0.33.0, 128 MB')).toBeVisible()
+  expect(
+    screen.getByRole('link', { name: 'Which Mac do I have?' }),
+  ).toHaveAttribute('href', '/download#which-mac')
   expect(screen.getByText('CoreLive-0.33.0-arm64.dmg')).toBeVisible()
   expect(
     screen.getByText(/0\.33\.0, released on December 31, 2026\./),
@@ -74,10 +78,8 @@ test('without an answer of GitHub the page says so, and shows no invented versio
   expect(
     screen.getByText(/The newest version could not be looked up just now\./),
   ).toBeVisible()
-  expect(screen.queryByText(/arm64\.dmg/)).toBeNull()
-  expect(
-    screen.getByText(/^Needs a Mac with an M1 chip or later/),
-  ).toBeVisible()
+  expect(screen.queryByText(/^Version|arm64\.dmg/)).toBeNull()
+  expect(screen.getByText(/Needs an M1 chip or later/)).toBeVisible()
 })
 
 test('the way back, the sign-in and the older versions are on every public page', async () => {

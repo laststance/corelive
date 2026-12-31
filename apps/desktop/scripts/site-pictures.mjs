@@ -10,6 +10,7 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
 const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -19,7 +20,7 @@ const sharp = require('sharp')
 const pictures = path.join(desktop, '../web/src/app/(site)/_landing/pictures')
 
 /** The lines of the made-up day; the page lists the same ones at 21:50. */
-const LINES = ['Water the plants', 'Reply to the landlord']
+const LINES = ['Water the plants', 'Reply to the landlord', 'Pay the rent']
 const OPEN_LINE = 'Book the dentist'
 const READ_PAGE = {
   title: 'How houseplants drink',
@@ -32,12 +33,11 @@ async function startLiveEditor() {
     cwd: desktop,
     stdio: ['ignore', 'pipe', 'inherit'],
   })
-  for await (const chunk of child.stdout) {
-    const line = String(chunk).trim().split('\n').at(-1)
-    if (line?.startsWith('{')) {
-      const { url, pid } = JSON.parse(line)
-      return { url, stop: () => process.kill(pid, 'SIGTERM') }
-    }
+  // One JSON line says where it listens; other lines may stand around it.
+  for await (const line of createInterface({ input: child.stdout })) {
+    if (!line.startsWith('{')) continue
+    const { url, pid } = JSON.parse(line)
+    return { url, stop: () => process.kill(pid, 'SIGTERM') }
   }
   throw new Error('The LiveEditor fixture did not start')
 }
@@ -85,7 +85,7 @@ try {
     // A failed step must not leave the server of the fixture behind.
     process.once('exit', editor.stop)
     const context = await browser.newContext({
-      viewport: { width: 480, height: 400 },
+      viewport: { width: 480, height: 340 },
       deviceScaleFactor: 2,
       colorScheme,
     })

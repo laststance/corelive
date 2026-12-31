@@ -1,10 +1,10 @@
 import Image from 'next/image'
 import Link from 'next/link'
 
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import appIcon from './app-icon.png'
+import { NavLink } from './NavLink'
 import { SITE_WIDTH_CLASS } from './siteWidth'
 
 /** Name and main links of the public pages. The site layout renders it above every one of them. */
@@ -34,12 +34,10 @@ export function SiteHeader() {
         {/* The text of the last link ends where the content ends. */}
         <nav aria-label="Main" className="-mr-4 flex items-center">
           {/* A phone cannot use the file, and its narrow header has no room. */}
-          <Button asChild variant="ghost" className="max-sm:hidden">
-            <Link href="/download">Download</Link>
-          </Button>
-          <Button asChild variant="ghost">
-            <Link href="/login">Sign in</Link>
-          </Button>
+          <NavLink href="/download" className="max-sm:hidden">
+            Download
+          </NavLink>
+          <NavLink href="/login">Sign in</NavLink>
         </nav>
       </div>
     </header>

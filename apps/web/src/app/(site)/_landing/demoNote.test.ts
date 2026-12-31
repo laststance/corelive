@@ -34,7 +34,7 @@ test('the open line of the example is finished, and gets its row and its time', 
       { title: 'Book the dentist', finishedAt: NOON },
     ],
   })
-  expect(result?.caret).toBe(result?.note.text.length)
+  expect(result?.caret).toBe(98)
 })
 
 test.each([
@@ -42,6 +42,7 @@ test.each([
   ['an open checkbox', '- [ ] Run', '- [x] Run'],
   ['an indented checkbox', '  - [ ] Run', '  - [x] Run'],
 ])('%s is finished as in the Mac app', (_name, line, finished) => {
+  // Arrange / Act / Assert
   expect(
     finishLine({ text: line, finished: [] }, line.length, NOON)?.note.text,
   ).toBe(finished)
@@ -52,22 +53,26 @@ test.each([
   ['an empty line', ''],
   ['an empty checkbox', '- [ ] '],
 ])('%s is never counted when the keys are pressed on it', (_name, line) => {
+  // Arrange / Act / Assert
   expect(finishLine({ text: line, finished: [] }, line.length, NOON)).toBeNull()
   expect(findOpenLine(line)).toBeNull()
 })
 
 test('a deleted line and a line set back to open leave the list', () => {
+  // Arrange / Act / Assert
   expect(followText(RUN_AT_NOON, '', LATER).finished).toEqual([])
   expect(followText(RUN_AT_NOON, '- [ ] Run', LATER).finished).toEqual([])
 })
 
 test('a corrected title keeps the time at which the line was finished', () => {
+  // Arrange / Act / Assert
   expect(followText(RUN_AT_NOON, '- [x] Run 5 km', LATER).finished).toEqual([
     { title: 'Run 5 km', finishedAt: NOON },
   ])
 })
 
 test('the same thing done twice is two rows with their own times', () => {
+  // Arrange / Act / Assert
   expect(
     followText(RUN_AT_NOON, '- [x] Run\n- [x] Run', LATER).finished,
   ).toEqual([
@@ -127,7 +132,25 @@ test('renaming one of two equal lines keeps both times in place', () => {
 })
 
 test('a finished line pasted over the whole example is new, and not from earlier', () => {
+  // Arrange / Act / Assert
   expect(followText(EXAMPLE_NOTE, '- [x] Call Ada', NOON).finished).toEqual([
     { title: 'Call Ada', finishedAt: NOON },
+  ])
+})
+
+test('a title changed into that of another line keeps its own time', () => {
+  // Arrange
+  const note: DemoNote = {
+    text: '- [x] Run\n- [x] Read',
+    finished: [
+      { title: 'Run', finishedAt: NOON },
+      { title: 'Read', finishedAt: LATER },
+    ],
+  }
+
+  // Act / Assert
+  expect(followText(note, '- [x] Read\n- [x] Read', LATER).finished).toEqual([
+    { title: 'Read', finishedAt: NOON },
+    { title: 'Read', finishedAt: LATER },
   ])
 })

@@ -2,6 +2,9 @@ import { ArrowDown } from 'lucide-react'
 import Image, { type StaticImageData } from 'next/image'
 import type { ReactNode } from 'react'
 
+import { Key } from '../_components/Key'
+import { TEXT_LINK_CLASS } from '../_components/textLink'
+
 import popupDark from './pictures/chrome-popup-dark.webp'
 import popupLight from './pictures/chrome-popup-light.webp'
 import editorDark from './pictures/live-editor-dark.webp'
@@ -11,24 +14,20 @@ import editorLight from './pictures/live-editor-light.webp'
 const FINISHED_LINES = [
   { time: '9:05 AM', title: 'Water the plants', category: 'General' },
   { time: '9:20 AM', title: 'Reply to the landlord', category: 'General' },
+  { time: '9:40 AM', title: 'Pay the rent', category: 'General' },
   { time: '11:20 AM', title: 'How houseplants drink', category: 'Reading' },
   { time: '2:10 PM', title: 'Fix the login test', category: 'Work' },
 ] as const
 
-/** One key as it is printed on a Mac keyboard. */
-function Key({ children }: { children: ReactNode }) {
-  return (
-    <kbd className="inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-1.5 font-sans text-sm text-foreground">
-      {children}
-    </kbd>
-  )
-}
+/** Registers CoreLive with Claude Code; the README has the command for other agents too. */
+const AGENT_COMMAND =
+  'claude mcp add --scope user --transport stdio corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"'
 
 /**
  * A picture of the real app in the mode of the page. `apps/desktop/scripts/site-pictures.mjs`
  * takes the files, at two pixels for each point.
  */
-function AppPicture({
+export function AppPicture({
   light,
   dark,
   alt,
@@ -72,11 +71,11 @@ function Moment({
   picture: ReactNode
 }) {
   return (
-    <li className="grid gap-x-8 gap-y-6 border-t py-12 lg:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1.2fr)] lg:py-16">
+    <li className="grid gap-x-8 gap-y-6 border-t py-10 lg:grid-cols-[6rem_minmax(0,1fr)_minmax(0,1.2fr)] lg:py-12">
       <p className="type-data pt-1.5 text-muted-foreground">{time}</p>
       <div>
         <h3 className="type-h2 text-balance leading-tight">{title}</h3>
-        <p className="type-body mt-3 max-w-[45ch] text-pretty leading-6 text-muted-foreground">
+        <p className="type-body mt-3 max-w-[45ch] text-pretty leading-7 text-muted-foreground">
           {children}
         </p>
       </div>
@@ -89,11 +88,19 @@ function Moment({
 function AgentPicture() {
   return (
     <div className="flex w-full flex-col items-start gap-4 lg:w-[480px]">
+      <pre
+        // A long command scrolls inside its box, also with the keyboard.
+        tabIndex={0}
+        aria-label="Command that connects Claude Code"
+        className="type-data bg-muted/40 w-full overflow-x-auto rounded-lg border px-4 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {AGENT_COMMAND}
+      </pre>
       <p className="type-body rounded-xl border px-4 py-3 leading-6">
         Fix the login test, and write it down in CoreLive when it passes.
       </p>
       <ArrowDown aria-hidden="true" className="ml-4 size-5 stroke-1" />
-      <FinishedRows lines={FINISHED_LINES.slice(3)} />
+      <FinishedRows lines={FINISHED_LINES.slice(-1)} />
     </div>
   )
 }
@@ -141,13 +148,13 @@ export function OneDay() {
               light={editorLight}
               dark={editorDark}
               width={480}
-              height={400}
-              alt="LiveEditor with two finished lines, Water the plants and Reply to the landlord, and the open line Book the dentist"
+              height={340}
+              alt="LiveEditor with three finished lines, Water the plants, Reply to the landlord and Pay the rent, and the open line Book the dentist"
             />
           }
         >
-          Press <Key>⌥</Key> <Key>Space</Key>, write what you do now, and finish
-          it. The same keys put the note away.
+          Press <Key sign="⌥">option</Key> <Key>space</Key>, write what you do
+          now, and finish it. The same keys put the note away.
         </Moment>
         <Moment
           time="11:20 AM"
@@ -162,10 +169,16 @@ export function OneDay() {
             />
           }
         >
-          In Chrome, <Key>⌥</Key> <Key>⇧</Key> <Key>K</Key> opens a small window
-          with the page, and Enter adds it to your finished lines. You set the
-          extension up once, with a switch in CoreLive and a folder that you
-          drop into Chrome.
+          In Chrome, <Key sign="⌥">option</Key> <Key sign="⇧">shift</Key>{' '}
+          <Key>K</Key> opens a small window with the page, and Enter adds it to
+          your finished lines. You set the extension up once, with a switch in
+          CoreLive and a folder that you drop into Chrome.{' '}
+          <a
+            href="https://github.com/laststance/corelive#add-the-page-you-read-in-chrome"
+            className={TEXT_LINK_CLASS}
+          >
+            Set up the extension
+          </a>
         </Moment>
         <Moment
           time="2:10 PM"
@@ -173,7 +186,13 @@ export function OneDay() {
           picture={<AgentPicture />}
         >
           An agent on your Mac, such as Claude Code or Codex, can write down
-          what it finished for you. You connect it with one command.
+          what it finished for you. You connect it with one command.{' '}
+          <a
+            href="https://github.com/laststance/corelive#connect-an-ai-agent"
+            className={TEXT_LINK_CLASS}
+          >
+            Connect another agent
+          </a>
         </Moment>
         <Moment
           time="9:50 PM"

@@ -30,21 +30,21 @@ const FAQ_DATA = {
 
 /** Start page: a note that a visitor can finish a line in, and what comes of it. */
 export default async function StartPage() {
-  const details = describeDownload(await getReleaseForPage())
+  const version = describeDownload(await getReleaseForPage())
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-24 md:pb-32')}>
-      <div className="grid gap-8 pb-10 pt-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:items-end lg:pt-14">
+      <div className="grid gap-8 pb-6 pt-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:pt-14">
         <div>
           <h1 className="type-hero text-balance">What you finish stays.</h1>
           <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
             {CORELIVE_SENTENCE} It is free, and you need no account.
           </p>
         </div>
-        <DownloadButton details={details} />
+        <DownloadButton version={version} />
       </div>
       <TryNote />
 
-      <section aria-labelledby="left-out" className="py-24 md:py-32">
+      <section aria-labelledby="left-out" className="py-20 md:py-28">
         <h2 id="left-out" className="type-h1 max-w-[24ch] text-balance">
           No due dates, no priorities, no boards, no streaks.
         </h2>
@@ -56,7 +56,7 @@ export default async function StartPage() {
 
       <OneDay />
 
-      <section aria-labelledby="questions" className="pt-24 md:pt-32">
+      <section aria-labelledby="questions" className="pt-20 md:pt-28">
         <h2 id="questions" className="type-h1 text-balance">
           Questions
         </h2>
@@ -80,12 +80,12 @@ export default async function StartPage() {
         />
       </section>
 
-      <section aria-labelledby="first-line" className="pt-24 md:pt-32">
+      <section aria-labelledby="first-line" className="pt-20 md:pt-28">
         <h2 id="first-line" className="type-hero text-balance">
           Write your first line.
         </h2>
         <div className="mt-8">
-          <DownloadButton details={details} />
+          <DownloadButton version={version} />
         </div>
       </section>
     </div>

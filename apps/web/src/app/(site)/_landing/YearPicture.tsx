@@ -29,7 +29,7 @@ export function YearPicture({ todayLevel }: { todayLevel: Intensity }) {
       // One more unit on each side keeps the outline of today whole.
       viewBox={`-1 -1 ${WIDTH + 2} ${HEIGHT + 2}`}
       preserveAspectRatio="xMaxYMid slice"
-      className="h-24 w-full [mask-image:linear-gradient(to_right,transparent,black_2rem)] md:h-auto md:[mask-image:none]"
+      className="h-24 w-full [forced-color-adjust:none] [mask-image:linear-gradient(to_right,transparent,black_2rem)] md:h-auto md:[mask-image:none]"
     >
       {[...EARLIER_DAYS, todayLevel].map((level, day) => {
         const isToday = day === EARLIER_DAYS.length

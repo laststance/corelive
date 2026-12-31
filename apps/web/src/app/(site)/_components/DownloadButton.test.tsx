@@ -9,7 +9,7 @@ const MAC =
   'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
 const IPHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
-const DETAILS = 'Needs a Mac with an M1 chip or later and macOS 13 or later.'
+const VERSION = 'Version 0.33.0, 128 MB'
 
 /** Makes the page believe that it is open on the given device. */
 function visitWith(userAgent: string, touchPoints: number): void {
@@ -30,7 +30,7 @@ test('one press asks for the file on a Mac, and the next step stands where it wa
   // Arrange
   visitWith(MAC, 0)
   const user = userEvent.setup()
-  render(<DownloadButton details={DETAILS} />)
+  render(<DownloadButton version={VERSION} />)
   const link = screen.getByRole('link', { name: 'Download for Mac' })
   // The test page has no server that could answer with a file.
   link.addEventListener('click', (event) => event.preventDefault())
@@ -40,12 +40,14 @@ test('one press asks for the file on a Mac, and the next step stands where it wa
 
   // Assert
   expect(link).toHaveAttribute('href', '/download/mac')
-  expect(screen.getByText(DETAILS)).toBeVisible()
+  expect(screen.getByText(VERSION)).toBeVisible()
   expect(
-    screen.getByText(/When the download is finished, open the file/),
+    screen.getByText(
+      /When it is there, open it, drag CoreLive to Applications/,
+    ),
   ).toBeVisible()
   expect(
-    screen.getByRole('link', { name: 'Choose the file yourself' }),
+    screen.getByRole('link', { name: 'Choose the file that ends in .dmg' }),
   ).toHaveAttribute('href', 'https://github.com/laststance/corelive/releases')
 })
 
@@ -59,7 +61,7 @@ test.each([
     // Arrange
     visitWith(userAgent, touchPoints)
     const user = userEvent.setup()
-    render(<DownloadButton details={DETAILS} />)
+    render(<DownloadButton version={VERSION} />)
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Copy the link' }))
@@ -82,7 +84,7 @@ test('opens the share sheet on a phone that has one, so the address reaches the 
   const user = userEvent.setup()
   const share = vi.fn(async () => {})
   vi.stubGlobal('navigator', Object.assign(navigator, { share }))
-  render(<DownloadButton details={DETAILS} />)
+  render(<DownloadButton version={VERSION} />)
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Share the link' }))
@@ -112,7 +114,7 @@ test.each([
       throw new DOMException('Share failed', errorName)
     })
     vi.stubGlobal('navigator', Object.assign(navigator, { share }))
-    render(<DownloadButton details={DETAILS} />)
+    render(<DownloadButton version={VERSION} />)
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Share the link' }))
@@ -125,7 +127,7 @@ test.each([
 
 test('a phone without scripts gets the address and no button that does nothing', () => {
   // Arrange / Act
-  const html = renderToString(<DownloadButton details={DETAILS} />)
+  const html = renderToString(<DownloadButton version={VERSION} />)
 
   // Assert
   expect(html).toContain('value="corelive.app/download"')
@@ -140,7 +142,7 @@ test('says how to copy the address by hand when the browser refuses', async () =
   vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
     new DOMException('Write permission denied.', 'NotAllowedError'),
   )
-  render(<DownloadButton details={DETAILS} />)
+  render(<DownloadButton version={VERSION} />)
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Copy the link' }))

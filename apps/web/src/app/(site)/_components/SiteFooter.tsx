@@ -19,7 +19,13 @@ export function SiteFooter() {
           'type-small flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-8 text-muted-foreground',
         )}
       >
-        <p>CoreLive for Mac is free.</p>
+        <p>
+          CoreLive is made by{' '}
+          <a href="https://github.com/laststance" className={LINK_CLASS}>
+            Laststance.io
+          </a>
+          .
+        </p>
         <ul className="flex flex-wrap gap-x-6 gap-y-2">
           <li>
             <Link href="/download" className={LINK_CLASS}>

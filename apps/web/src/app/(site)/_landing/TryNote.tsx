@@ -7,7 +7,7 @@ import {
   HEATMAP_LEVEL_TOKENS,
 } from '@corelive/live-editor/heatmap-intensity'
 import { isEditorComposing } from '@corelive/live-editor/keep-line'
-import { CornerDownLeft, Undo2 } from 'lucide-react'
+import { Undo2 } from 'lucide-react'
 import {
   useId,
   useRef,
@@ -19,6 +19,9 @@ import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { cn } from '@/lib/utils'
+
+import { Key } from '../_components/Key'
 
 import {
   DEMO_NOTE_MAX_LENGTH,
@@ -28,6 +31,7 @@ import {
   followText,
   type DemoNote,
 } from './demoNote'
+import { change, findChange, redo, undo, type NoteHistory } from './noteHistory'
 import { YearPicture } from './YearPicture'
 
 /** The text of the field and of its layer has to break at the same letters, so both share these. */
@@ -87,7 +91,7 @@ function TodaySummary({ count }: { count: number }) {
     <div className="flex items-center gap-3 border-b px-5 py-4 sm:px-6 lg:border-b-0 lg:border-l lg:pt-6">
       <span
         aria-hidden="true"
-        className="size-8 rounded-[5px] motion-safe:transition-colors motion-safe:duration-[400ms] motion-safe:ease-out"
+        className="size-8 rounded-[5px] [forced-color-adjust:none] motion-safe:transition-colors motion-safe:duration-[400ms] motion-safe:ease-out"
         style={{
           backgroundColor:
             HEATMAP_LEVEL_TOKENS[getHeatmapIntensityFromCount(count)],
@@ -164,8 +168,13 @@ export function TryNote() {
     () => (isApple() ? '⌘' : 'Ctrl'),
     () => '⌘',
   )
-  const [note, setNote] = useState<DemoNote>(EXAMPLE_NOTE)
-  const [beforeFinish, setBeforeFinish] = useState<DemoNote | null>(null)
+  const [history, setHistory] = useState<NoteHistory>({
+    past: [],
+    present: EXAMPLE_NOTE,
+    future: [],
+    typedAt: null,
+  })
+  const note = history.present
   const [isTooLong, setIsTooLong] = useState(false)
   const noteRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement | null>(null)
@@ -177,12 +186,12 @@ export function TryNote() {
   const hintId = useId()
   const openLine = findOpenLine(note.text)
 
-  /** Shows another note, and puts the caret where the visitor goes on. */
-  const show = (next: DemoNote, caret: number | null): void => {
+  /** Shows a step of the history, and puts the caret where the visitor goes on. */
+  const show = (next: NoteHistory, caret: number | null): void => {
     // The field needs the new text before the caret can move, and both have to be done before the
     // next key: a caret that moves later would tear the words of a fast writer apart.
     flushSync(() => {
-      setNote(next)
+      setHistory(next)
       setIsTooLong(false)
     })
     lastCaretRef.current = caret
@@ -196,9 +205,8 @@ export function TryNote() {
   const finishAt = (caret: number | null): void => {
     const result = caret === null ? null : finishLine(note, caret, Date.now())
     if (!result) return
-    setBeforeFinish(note)
     finishedAtRef.current = performance.now()
-    show(result.note, result.caret)
+    show(change(history, result.note, null), result.caret)
   }
 
   /** Finishes the line where the caret was, or else the first open one. */
@@ -213,18 +221,13 @@ export function TryNote() {
     // The button changes under the pointer, so the second click of a double click lands here.
     if (performance.now() - finishedAtRef.current < DOUBLE_CLICK_MS) return
     const text = note.text === '' ? '' : `${note.text.replace(/\n+$/, '')}\n`
-    setBeforeFinish(null)
-    show(followText(note, text, Date.now()), text.length)
+    show(change(history, followText(note, text, Date.now()), null), text.length)
     fieldRef.current?.focus()
   }
 
-  /** Takes the last finished line back. */
-  const undo = (): void => {
-    if (!beforeFinish) return
-    setBeforeFinish(null)
-    show(beforeFinish, null)
-    // The button goes away with the press, and the focus must not get lost with it.
-    mainButtonRef.current?.focus()
+  /** Takes a step back or makes it again, with the caret at the changed place. */
+  const step = (next: NoteHistory): void => {
+    if (next !== history) show(next, findChange(note.text, next.present.text))
   }
 
   // The keys also work before the first click and on the buttons of the note, but never when they
@@ -272,6 +275,7 @@ export function TryNote() {
                 aria-label="Note to try"
                 aria-describedby={hintId}
                 rows={NOTE_ROWS}
+                placeholder="Write one thing."
                 spellCheck={false}
                 value={note.text}
                 onChange={(event) => {
@@ -282,29 +286,30 @@ export function TryNote() {
                     text.length > DEMO_NOTE_MAX_LENGTH &&
                     text.length > note.text.length
                   ) {
-                    show(note, lastCaretRef.current)
+                    show(history, lastCaretRef.current)
                     setIsTooLong(true)
                     return
                   }
                   setIsTooLong(false)
-                  setBeforeFinish(null)
-                  setNote(followText(note, text, Date.now()))
+                  const now = Date.now()
+                  setHistory(change(history, followText(note, text, now), now))
                 }}
                 onSelect={(event) => {
                   lastCaretRef.current = event.currentTarget.selectionStart
                 }}
                 onKeyDown={(event) => {
-                  if (
-                    event.key !== 'Enter' ||
-                    !(event.metaKey || event.ctrlKey)
-                  )
-                    return
+                  if (!(event.metaKey || event.ctrlKey)) return
                   if (isEditorComposing(event)) return
+                  if (event.key.toLowerCase() === 'z') {
+                    event.preventDefault()
+                    step(event.shiftKey ? redo(history) : undo(history))
+                  }
+                  if (event.key !== 'Enter') return
                   event.preventDefault()
                   if (!event.repeat)
                     finishAt(event.currentTarget.selectionStart)
                 }}
-                className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block w-full resize-none bg-transparent outline-none`}
+                className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[21rem] min-h-[calc(7.5em+2.5rem)] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground sm:min-h-[calc(7.5em+3rem)]`}
                 style={FIELD_FONT_STYLE}
               />
               <FinishedLineStrikes
@@ -329,19 +334,28 @@ export function TryNote() {
               onClick={openLine === null ? writeAnother : finishFromButton}
             >
               {openLine === null ? (
-                'Write another line'
+                `Write ${note.text === '' ? 'a' : 'another'} line`
               ) : (
                 <>
                   Finish this line
-                  <kbd className="type-data ml-1 inline-flex min-w-14 items-center justify-end gap-1 text-muted-foreground">
-                    {modifier}
-                    <CornerDownLeft aria-label="Enter" className="size-3.5" />
-                  </kbd>
+                  {/* A finger has no use for the keys. */}
+                  <span className="pointer-coarse:hidden ml-1 inline-flex gap-1">
+                    <Key className="min-w-11">{modifier}</Key>
+                    <Key>Enter</Key>
+                  </span>
                 </>
               )}
             </Button>
-            {beforeFinish && (
-              <Button size="lg" variant="ghost" onClick={undo}>
+            {history.past.length > 0 && (
+              <Button
+                size="lg"
+                variant="ghost"
+                onClick={() => {
+                  step(undo(history))
+                  // The button goes away with the last step, and the focus must not get lost with it.
+                  if (history.past.length === 1) mainButtonRef.current?.focus()
+                }}
+              >
                 <Undo2 />
                 Undo
               </Button>
@@ -349,11 +363,14 @@ export function TryNote() {
             <p
               id={hintId}
               role="status"
-              className="type-small basis-full text-muted-foreground"
+              className={cn(
+                'type-small basis-full',
+                isTooLong ? 'text-foreground' : 'text-muted-foreground',
+              )}
             >
               {isTooLong
-                ? `This note takes ${DEMO_NOTE_MAX_LENGTH} characters. The last change did not fit and was left out.`
-                : 'This note is for trying. It is gone when you reload the page.'}
+                ? `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`
+                : 'CoreLive marks a finished line with - [x]. This note is only for trying: a reload brings the example back.'}
             </p>
           </div>
         </div>
@@ -365,9 +382,23 @@ export function TryNote() {
         <YearPicture
           todayLevel={getHeatmapIntensityFromCount(note.finished.length)}
         />
-        <figcaption className="type-small mt-3 text-muted-foreground">
-          A made-up year. The last square is today. You see your own year in
-          CoreLive Dashboard, with a free account.
+        <figcaption className="type-small mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-muted-foreground">
+          <span>
+            A made-up year. The last square is today. You see your own year in
+            CoreLive Dashboard.
+          </span>
+          <span className="flex items-center gap-1.5">
+            Fewer
+            {HEATMAP_LEVEL_TOKENS.map((color) => (
+              <span
+                key={color}
+                aria-hidden="true"
+                className="size-3 rounded-[2px] [forced-color-adjust:none]"
+                style={{ backgroundColor: color }}
+              />
+            ))}
+            More finished lines
+          </span>
         </figcaption>
       </figure>
     </div>

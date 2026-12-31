@@ -168,7 +168,7 @@ test('a text that is too long is refused as a whole, and the page says so', () =
   expect(screen.getByRole('textbox')).toHaveValue(EXAMPLE_TEXT)
   expect(
     screen.getByText(
-      'This note takes 500 characters. The last change did not fit and was left out.',
+      'This note takes 500 characters, so the last change was left out. Paste a shorter part.',
     ),
   ).toBeVisible()
 })
@@ -218,6 +218,39 @@ test('the keys also work while the button of the note has the focus', async () =
 
   // Assert
   expect(field).toHaveValue('- [x] Call Ada\n- [x] Run 5 km')
+})
+
+test('⌘Z takes a finished line back, and ⇧⌘Z finishes it again', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole('textbox')
+  fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true })
+
+  // Act / Assert
+  fireEvent.keyDown(field, { key: 'z', metaKey: true })
+  expect(field).toHaveValue(EXAMPLE_TEXT)
+  expect(screen.getByText('3 things done')).toBeVisible()
+
+  // Act / Assert
+  fireEvent.keyDown(field, { key: 'Z', metaKey: true, shiftKey: true })
+  expect(field).toHaveValue(FINISHED_TEXT)
+  expect(screen.getByText('4 things done')).toBeVisible()
+})
+
+test('Undo stays after more writing, and goes back step by step', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  const field = screen.getByRole('textbox')
+  fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true })
+  fireEvent.change(field, { target: { value: `${FINISHED_TEXT}\nRun` } })
+
+  // Act / Assert
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(field).toHaveValue(FINISHED_TEXT)
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(field).toHaveValue(EXAMPLE_TEXT)
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
 })
 
 test('Undo leaves the focus on the button that goes on', async () => {

@@ -1,6 +1,7 @@
 'use client'
 
 import { Check, Copy, Download, Share } from 'lucide-react'
+import Link from 'next/link'
 import { useId, useState, useSyncExternalStore } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -117,10 +118,10 @@ function OpenOnYourMac() {
  * The start page and the download page render it. It is a plain link, so it also works without
  * scripts. A touch screen gets the address for the Mac from the style sheet alone; a PC gets it as
  * soon as the scripts run.
- * @param details - Version, size and requirements, written below the button.
- * @example <DownloadButton details="Needs an M1 chip or later and macOS 13 or later." />
+ * @param version - Version and size of the newest release, or null when it is unknown.
+ * @example <DownloadButton version="Version 0.33.0, 128 MB" />
  */
-export function DownloadButton({ details }: { details: string }) {
+export function DownloadButton({ version }: { version: string | null }) {
   // Without scripts, and before they run, everyone with a mouse gets the button for a Mac.
   const isOnMac = useSyncExternalStore(subscribeToNothing, isMac, () => true)
   const [isPressed, setIsPressed] = useState(false)
@@ -136,25 +137,32 @@ export function DownloadButton({ details }: { details: string }) {
   return (
     <>
       <div className="pointer-coarse:hidden flex flex-col items-start gap-3">
-        <Button asChild size="lg">
+        {/* The border shows only where the Mac replaces all colors for more contrast. */}
+        <Button asChild size="lg" className="border border-transparent">
           {/* A file and not a page, so the browser and not the router opens it. */}
           <a href="/download/mac" onClick={() => setIsPressed(true)}>
             <Download />
             Download for Mac
           </a>
         </Button>
-        <p className="type-small max-w-[55ch] text-muted-foreground">
-          {details}
+        <p className="type-small max-w-[48ch]">
+          Needs an M1 chip or later and macOS 13 or later, not an Intel Mac.{' '}
+          <Link href="/download#which-mac" className={TEXT_LINK_CLASS}>
+            Which Mac do I have?
+          </Link>
+          {version && (
+            <span className="mt-1 block text-muted-foreground">{version}</span>
+          )}
         </p>
-        <p role="status" className="type-body max-w-[55ch]">
+        {/* The room is there before the press, so the page does not move under the pointer. */}
+        <p role="status" className="type-small min-h-16 max-w-[48ch]">
           {isPressed && (
             <>
-              When the download is finished, open the file, drag CoreLive to
-              Applications, and open it there. Nothing came?{' '}
+              Your browser asks for the file now. When it is there, open it,
+              drag CoreLive to Applications, and open it there. Nothing came?{' '}
               <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
-                Choose the file yourself
+                Choose the file that ends in .dmg
               </a>
-              , it ends in <span className="whitespace-nowrap">-arm64.dmg</span>
               .
             </>
           )}
