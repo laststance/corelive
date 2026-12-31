@@ -1785,3 +1785,39 @@ test('"Finish again" beside the note finishes the line that was just opened', as
   await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
   expect(note).toHaveFocus()
 })
+
+// Value: protects=the wish of somebody who double-clicks everything; fails_when="Finish again" comes under the pointer after Undo, and the second click takes the first one back; no_claim=the time of a double click in System Settings.
+test('a double click on Undo below the note opens the line, and one on its box finishes it', async () => {
+  // Arrange
+  const { user, note, line } = await openEditor()
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
+  const undo = await within(line()).findByRole('button', { name: /^Undo/ })
+
+  // Act
+  fireEvent.click(undo, { detail: 1, clientX: 400, clientY: 300 })
+  const again = await within(line()).findByRole('button', {
+    name: 'Finish again',
+  })
+  fireEvent.click(again, { detail: 1, clientX: 401, clientY: 300 })
+
+  // Assert
+  await act(async () => new Promise((done) => setTimeout(done, 100)))
+  expect(note).toHaveValue('Water the plants')
+
+  // Act
+  await user.clear(note)
+  await user.type(note, '- [[ ] Call Ada')
+  const box = await screen.findByRole('button', { name: /Call Ada/ })
+  fireEvent.click(box, { detail: 1, clientX: 12, clientY: 40 })
+  await waitFor(() => expect(note).toHaveValue('- [x] Call Ada'))
+  fireEvent.click(screen.getByRole('button', { name: /Call Ada/ }), {
+    detail: 1,
+    clientX: 12,
+    clientY: 41,
+  })
+
+  // Assert
+  await act(async () => new Promise((done) => setTimeout(done, 100)))
+  expect(note).toHaveValue('- [x] Call Ada')
+})

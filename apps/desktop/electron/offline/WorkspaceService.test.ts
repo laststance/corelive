@@ -3061,6 +3061,58 @@ describe('a finished line with corrected words', () => {
     expect(drafts[category1]!.rows[0]!.completionId).toBeUndefined()
   })
 
+  // Value: protects=the choice between two versions; fails_when=words that look like a box count as new at the next start, and go to CoreLive Dashboard; no_claim=the dialog.
+  test('keeps the name from the dashboard when its own words look like a box', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace('Tea\nLater')
+    const state = await service.execute(completionCommand(await file.read()))
+    const { operation } = (await freeze(service))[0]!
+    await service.acceptReceipts(accountId, [
+      {
+        operationId: operation.operationId,
+        completionId: completionA,
+        revision: 1,
+        status: 'rejected',
+        reason: 'conflict',
+        projection: {
+          completionId: completionA,
+          revision: 3,
+          cancelled: false,
+          categoryId: 1,
+          title: 'Coffee',
+          completedAt: instant,
+        },
+      },
+    ])
+    await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] - [ ] Tea' },
+      later!,
+    ])
+
+    // Act
+    await service.execute({
+      type: 'resolveConflict',
+      commandId: randomUUID(),
+      completionId: completionA,
+      choice: 'server',
+      expectedRemoteRevision: 3,
+      expectedLocalRevision: 1,
+    })
+    // LiveEditor still means to send the words that it had.
+    await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+    await service.correctLeftLines()
+
+    // Assert
+    const { completions, drafts, outbox } = await file.read()
+    expect(completions[completionA]!.title).toBe('Coffee')
+    expect(Object.values(outbox)).toEqual([])
+    expect(drafts[category1]!.rows[0]!.text).toBe('- [x] - [ ] Tea')
+  })
+
   test('opens as it was written when its new words look like a box', async () => {
     // Arrange
     const { service, state } = await finishedLine()

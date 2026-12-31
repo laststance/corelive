@@ -16,6 +16,8 @@ import { X } from 'lucide-react'
 import type * as React from 'react'
 import { useId } from 'react'
 
+import { useSingleClick } from '../useSingleClick'
+
 import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from './dragRegion'
 import { FieldText } from './FieldText'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
@@ -290,6 +292,7 @@ function EditorNoteField({
   const { value, ...fieldProps } = textareaProps
   const text = typeof value === 'string' ? value : ''
   // A code block in a category for notes has to show its text as it is.
+  const onlyFirstClick = useSingleClick()
   const hasLineSigns = strikeFinishedLines && !highlightMarkdown
   // One source for the field's text metrics: the layers must wrap exactly like the field.
   // The text starts under the name of its category, and the signs of the lines hang in the margin.
@@ -313,6 +316,8 @@ function EditorNoteField({
   return (
     <div
       hidden={isHidden}
+      // A finished line gets the opposite button at the same place.
+      onClickCapture={onlyFirstClick}
       // Every save to a file locks the field for a moment; only a longer wait may dim it. The layers
       // over the field dim with it, so this stands here and not on the field.
       className="relative flex min-h-16 min-w-0 flex-1 flex-col has-[textarea:disabled]:opacity-50 has-[textarea:disabled]:transition-opacity has-[textarea:disabled]:delay-300"

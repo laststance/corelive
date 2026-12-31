@@ -43,7 +43,7 @@ import {
   type Repair,
 } from './RepairDialog'
 import { SearchLines } from './SearchLines'
-import { useSingleUndo } from './useSingleUndo'
+import { useSingleClick } from './useSingleClick'
 import { useLocalDay } from './year/useLocalDay'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
@@ -528,7 +528,7 @@ function FinishedLines({
   isAlone: boolean
 } & More) {
   const { today, timezone } = useLocalDay()
-  const undoOnce = useSingleUndo(onUndo)
+  const onlyFirstClick = useSingleClick()
   const clock = lineClock(timezone)
   const waitingIds = new Set(hasAccount ? page.waitingIds : [])
   const openedCount = hasAccount ? page.openedCount : 0
@@ -538,7 +538,12 @@ function FinishedLines({
     days.set(day, [...(days.get(day) ?? []), completion])
   }
   return (
-    <section aria-labelledby="finished-lines-title" className="space-y-3">
+    <section
+      aria-labelledby="finished-lines-title"
+      className="space-y-3"
+      // The next line comes under the pointer when one goes away.
+      onClickCapture={onlyFirstClick}
+    >
       <h3
         id="finished-lines-title"
         tabIndex={-1}
@@ -598,7 +603,7 @@ function FinishedLines({
                 categories={categories}
                 busy={busy}
                 note={waitingIds.has(completion.id) ? 'Waits to sync' : null}
-                onUndo={undoOnce}
+                onUndo={onUndo}
                 onMove={onMove}
               />
             ))}

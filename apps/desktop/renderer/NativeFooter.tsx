@@ -26,6 +26,7 @@ import type {
 import { canFinishAt } from './editor/editorInput'
 import { finishKeys } from './editor/isApplePlatform'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
+import { useSingleClick } from './useSingleClick'
 
 export type ActionFeedback = {
   text: string
@@ -147,12 +148,17 @@ export function NativeFooter(props: FooterProps) {
       lineMarkAt(field.value, field.selectionEnd)?.isFinished === true
     )
   })
+  const onlyFirstClick = useSingleClick()
   const canFinish = props.view === 'note' && !props.isNotesOnly && isAtOpenLine
   const isSaving = useSavingUntilRest(props.state.save)
   const { text, detail, isStrong, isFailure, isRoutine, actions } =
     describeStatus({ ...props, canFinish, isAtFinishedLine, isSaving })
   return (
-    <footer className="type-small flex h-10 shrink-0 items-center gap-2 border-t border-border pl-6 pr-2">
+    <footer
+      className="type-small flex h-10 shrink-0 items-center gap-2 border-t border-border pl-6 pr-2"
+      // "Finish again" comes to the place of Undo.
+      onClickCapture={onlyFirstClick}
+    >
       {isFailure && (
         <AlertCircle
           className="size-4 shrink-0 text-destructive"

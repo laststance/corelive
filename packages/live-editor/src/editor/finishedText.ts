@@ -14,6 +14,24 @@ export function checkedText(raw: string): string {
   return markPlainLineCompleted(raw, 0)?.text ?? raw
 }
 
+/** Finishes a row that somebody changed while its line was being finished. Only the spaces that the line had go away,
+ * as in every finish; the ones that were typed since stay.
+ * @param raw - The line as it was finished.
+ * @param row - What the row says now.
+ * @example checkedLater('Tea', ' Teas') // => '- [x]  Teas'
+ */
+export function checkedLater(raw: string, row: string): string {
+  const hasBox = parseCheckboxLine(row, 0) !== null
+  const old = outerSpaces(raw)
+  let words = hasBox ? row.replace('- [ ] ', '- [x] ') : row
+  if (old.after !== '' && words.endsWith(old.after))
+    words = words.slice(0, -old.after.length)
+  if (hasBox) return words
+  if (old.before !== '' && words.startsWith(old.before))
+    words = words.slice(old.before.length)
+  return `- [x] ${words}`
+}
+
 /** Gives the text that a finished row had before it was finished, with the words it has now.
  * Finishing a line takes the spaces around its words away. They are only in the raw text, so they come back from
  * there, except where the writer has typed new ones. Asking again with the result changes nothing.
@@ -35,7 +53,7 @@ export function openedText(
   const indent = row.slice(0, markStart)
   const written = outerSpaces(row.slice(markStart + '- [x] '.length))
   const checkbox = parseCheckboxLine(raw, 0)
-  const isSameWords = title === null && written.words === raw.trim()
+  const isSameWords = !isBox(raw, title) && written.words === raw.trim()
   if (!checkbox || isWithoutBox || isSameWords) {
     const old = outerSpaces(raw)
     return (
@@ -80,8 +98,11 @@ export function hasWordsOf(
   raw: string,
   title: string | null = null,
 ): boolean {
+  const words = parseCheckboxLine(row, 0)?.title
   const box = isPlain(raw, title) ? null : parseCheckboxLine(raw, 0)
-  return parseCheckboxLine(row, 0)?.title === (box?.title ?? raw.trim())
+  if (words === (box?.title ?? raw.trim())) return true
+  // Under a name from CoreLive Dashboard, nobody knows whether the box belongs to the words.
+  return !isBox(raw, title) && words === raw.trim()
 }
 
 /** Tells whether a line was written without a box. A correction can make its words look like one.
@@ -89,6 +110,14 @@ export function hasWordsOf(
  */
 const isPlain = (raw: string, title: string | null): boolean =>
   !parseCheckboxLine(raw, 0) || normalizeCompletedTitle(raw.trim()) === title
+
+/** Tells whether a line surely had a box, because its record is named after the words behind it.
+ * @example isBox('- [ ] Milk', 'Milk') // => true
+ */
+const isBox = (raw: string, title: string | null): boolean => {
+  const box = parseCheckboxLine(raw, 0)
+  return box !== null && normalizeCompletedTitle(box.title) === title
+}
 
 /** Splits a text from the spaces around it.
  * @example outerSpaces('  Tea ') // => { before: '  ', words: 'Tea', after: ' ' }

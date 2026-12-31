@@ -16,7 +16,7 @@ import {
   lineStartOffset,
   normalizeCompletedTitle,
 } from '@corelive/live-editor/checkbox-lines'
-import { checkedText, openedText } from '@corelive/live-editor/finished-text'
+import { checkedLater, openedText } from '@corelive/live-editor/finished-text'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
 import { keepCaretPlace, readCaretPlace } from './caretPlace'
@@ -112,7 +112,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
     'This record changed. Close the dialog and review its latest details.',
 }
 const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
-const rowsText = (rows: DraftRow[]): string =>
+const rowsText = (rows: readonly DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
 
 /** The time that a line gets when it is finished again, and the id of its new completion. */
@@ -202,20 +202,31 @@ function finishPendingRow(
   completionId: string,
   { draft }: OfflineDraftRecord,
 ): void {
-  // A line that cleared away at once leaves its letters behind as a new line.
   if (!draft.rows.some((row) => row.completionId === completionId)) return
-  let current = buffer.base.rows.find(({ id }) => id === rowId)
+  const line = buffer.base.rows.find(({ id }) => id === rowId)
+  const title = getKeepLineIntent(line?.text ?? '', 0)?.title.trim()
+  let current = line
   buffer.edits = buffer.edits.map((edit) => {
-    if (!current || edit.removedIds[0] !== current.id) return edit
-    const words = edit.inserted.find(({ text }) => text.trim() !== '')
-    current = edit.isRewritten ? undefined : (words ?? edit.inserted[0])
+    if (!line || !current || edit.removedIds[0] !== current.id) return edit
+    const { inserted } = edit
+    const last = inserted.at(-1)
+    // A break before its first word moves the whole line down.
+    const isMoved = title && last?.text.trimEnd().endsWith(title)
+    const words = isMoved
+      ? last
+      : inserted.find(({ text }) => text.trim() !== '')
+    current = edit.isRewritten ? undefined : (words ?? inserted[0])
     if (!words || edit.isRewritten) return edit
     buffer.corrected.add(completionId)
     return {
       ...edit,
-      inserted: edit.inserted.map((row) =>
+      inserted: inserted.map((row) =>
         row === words
-          ? { id: row.id, text: checkedText(row.text), completionId }
+          ? {
+              id: row.id,
+              text: checkedLater(line.text, row.text),
+              completionId,
+            }
           : row,
       ),
     }
@@ -285,6 +296,12 @@ export class DurableEditorStore {
   private past: LineStep[] = []
   /** What Command+Z took back since then, for Shift+Command+Z. */
   private future: LineStep[] = []
+  /** What Command+Z could take back before the writer typed, and the note as it was then. */
+  private typedOver: {
+    noteId: string
+    rows: readonly DraftRow[]
+    past: LineStep[]
+  } | null = null
   /** Whether something was typed since the last line was finished or opened. Then Command+Z belongs to the typing. */
   private hasTyped = false
   /** The rows that got their words back from Undo, by the completion they had. */
@@ -413,17 +430,9 @@ export class DurableEditorStore {
     if (!buffer || this.main.phase !== 'ready') return
     const before = rowsText(buffer.rows)
     if (text === before) return
-    this.past = []
-    this.future = []
-    this.hasTyped = true
-    const known = new Map([
-      ...buffer.gone,
-      ...buffer.rows.map(
-        ({ completionId, text }) => [completionId, text] as const,
-      ),
-    ])
+    const previous = buffer.rows
     const { rows, edit } = editDraftRows(
-      buffer.rows,
+      previous,
       text,
       range ?? findRange(before, text),
       ++buffer.version,
@@ -437,12 +446,48 @@ export class DurableEditorStore {
     buffer.edits.push(edit)
     buffer.editedRowId = edit.inserted.at(-1)?.id ?? null
     // A line that only comes back has its words already, and a hundred of them would keep the window waiting.
-    for (const { completionId, text } of edit.inserted)
-      if (completionId && known.get(completionId) !== text)
+    const old = new Map(
+      previous
+        .slice(edit.index, edit.index + edit.removedIds.length)
+        .map((row) => [row.completionId, row.text]),
+    )
+    for (const { completionId, text: words } of edit.inserted)
+      if (completionId && (old.get(completionId) ?? words) !== words)
         buffer.corrected.add(completionId)
     this.coalesce(buffer)
+    this.leaveSteps(buffer, previous, text)
     this.publish()
     this.scheduleAutosave()
+  }
+
+  /** Gives Command+Z to the typing, or back to the last line when the browser has taken all typing back.
+   * @param previous - The rows before this edit.
+   * @example this.leaveSteps(buffer, previous, text)
+   */
+  private leaveSteps(
+    buffer: Buffer,
+    previous: readonly DraftRow[],
+    text: string,
+  ): void {
+    const { categoryId: noteId, rows } = buffer
+    if (this.past.length > 0)
+      this.typedOver = { noteId, rows: previous, past: this.past }
+    this.past = []
+    this.future = []
+    this.hasTyped = true
+    const { typedOver } = this
+    if (typedOver?.noteId !== noteId || rowsText(typedOver.rows) !== text)
+      return
+    this.past = typedOver.past
+    // The same text has the same rows, but the ones that were typed in have new names.
+    for (const step of this.past) {
+      const { id } = step.line
+      const known = this.openedRows.get(id) ?? step.line.lineId
+      const row = rows[typedOver.rows.findIndex((each) => each.id === known)]
+      if (!row) continue
+      step.line = { ...step.line, lineId: row.id }
+      if (this.openedRows.has(id)) this.openedRows.set(id, row.id)
+    }
   }
 
   /** Records the live DOM selection without rerendering on each arrow key or pointer movement.
@@ -453,6 +498,12 @@ export class DurableEditorStore {
     if (!this.sameSelection(this.current.selection, selection))
       this.current.selectionInputVersion++
     this.current.selection = { ...selection }
+    // Also a caret that comes back was elsewhere, and means its place.
+    if (
+      selection.start !== selection.end ||
+      selection.end !== this.current.finishedCaret
+    )
+      this.current.finishedCaret = null
     const rowId = this.caretRowId(this.current)
     if (rowId !== this.current.editedRowId) this.current.editedRowId = null
     // Whoever has been elsewhere comes back to correct the line and not to go on.
@@ -486,11 +537,10 @@ export class DurableEditorStore {
     for (const buffer of this.buffers) {
       if (buffer.ownerId !== ownerId || buffer.composing) continue
       for (const { id, text, completionId } of [...buffer.rows]) {
-        if (!completionId) continue
+        if (!completionId || !buffer.corrected.has(completionId)) continue
         // The caret can have come here while an earlier line was sent.
         const isOpen = buffer === this.current && id === this.caretRowId(buffer)
         if (isWriting && isOpen) continue
-        if (!buffer.corrected.has(completionId)) continue
         if (getKeepLineIntent(text, 0)?.kind !== 'checked') continue
         // Asked once. A failed one is asked again when the next line is left.
         buffer.corrected.delete(completionId)
@@ -647,6 +697,7 @@ export class DurableEditorStore {
     }
     this.completing.add(row.id)
     this.hasTyped = false
+    buffer.finishedCaret = buffer.selection.end
     this.cancelAutosave()
     try {
       return await this.enqueue(async () => {
@@ -854,15 +905,15 @@ export class DurableEditorStore {
     )
   }
 
-  /** Whether a line was finished and nothing else happened, not even a move of the caret. Then the next letter begins a
-   * new line also when the caret stands inside the words.
+  /** Whether a line was finished, or is being finished, and nothing else happened, not even a move of the caret. Then the
+   * next letter begins a new line also when the caret stands inside the words.
    * @example if (store.isJustFinished()) startNewLine()
    */
   isJustFinished(): boolean {
-    return (
-      this.isAfterFinish() &&
-      this.current!.finishedCaret === this.current!.selection.end
-    )
+    const { finishedCaret, selection } = this.current ?? {}
+    if (!selection || finishedCaret !== selection.end) return false
+    const isUnderWay = this.completing.has(this.rowAt(selection.end)?.id ?? '')
+    return this.isAfterFinish() || (isUnderWay && !this.hasTyped)
   }
 
   /** Names the row with the caret, which stays the same when main changes other rows.
@@ -1126,7 +1177,12 @@ export class DurableEditorStore {
     if (!accepted) return null
     const noteId = this.written?.categoryId ?? null
     // Letters that were typed meanwhile are what Command+Z has to take back first.
-    if (pressed && noteId !== null && buffer?.version === version) {
+    if (
+      pressed &&
+      noteId !== null &&
+      buffer?.version === version &&
+      !this.hasTyped
+    ) {
       const lineId = this.openedRows.get(completionId)
       const line = { ...pressed, noteId, ...(lineId ? { lineId } : {}) }
       this.past.push({ kind: 'open', line })
@@ -1585,7 +1641,9 @@ export class DurableEditorStore {
       // The next letter behind the line begins a new one.
       buffer.editedRowId = null
       buffer.finishedVersion = buffer.version
-      buffer.finishedCaret = buffer.selection.end
+      // Somebody can have moved it while the line was being finished.
+      if (buffer.finishedCaret !== null)
+        buffer.finishedCaret = buffer.selection.end
       buffer.restingRowId = this.caretRowId(buffer)
     }
     const line: FinishedHere = {
@@ -1603,6 +1661,7 @@ export class DurableEditorStore {
     if (command.categoryId !== buffer.categoryId || !isNewest) return
     this.past.push({ kind: 'finish', line })
     this.future = []
+    this.typedOver = null
   }
 
   /** Uses a bounded acknowledgement wait; timing out never implies that the command was not committed.
@@ -1837,7 +1896,8 @@ export class DurableEditorStore {
       }
       if (command.type === 'undo')
         openPendingRow(buffer, command.completionId, record)
-      if (command.type === 'complete')
+      // Where finished lines clear away, such letters are a new line.
+      if (command.type === 'complete' && this.isKeepMode())
         finishPendingRow(buffer, command.rowId, command.completionId, record)
       this.acceptDraft(buffer, record, buffer.acknowledged)
       return

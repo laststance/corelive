@@ -28,7 +28,7 @@ import {
   type NextAfterResult,
 } from '../NativeFooter'
 import { RepairDialog } from '../RepairDialog'
-import { useSingleUndo } from '../useSingleUndo'
+import { useSingleClick } from '../useSingleClick'
 
 import { useFinishedDay, useFinishedYear } from './useFinishedLines'
 import { useLocalDay } from './useLocalDay'
@@ -488,7 +488,7 @@ function DayLines({
   onMove: (line: DayLine) => void
   emptyText: string
 }) {
-  const undoOnce = useSingleUndo(onUndo)
+  const onlyFirstClick = useSingleClick()
   if (lines.length === 0)
     return (
       <p data-empty className="pb-1 text-muted-foreground">
@@ -497,14 +497,15 @@ function DayLines({
     )
   const clock = lineClock(timezone)
   return (
-    <ul>
+    // The next line comes under the pointer when one goes away.
+    <ul onClickCapture={onlyFirstClick}>
       {lines.map((line) => (
         <FinishedLineRow
           key={line.id}
           line={line}
           clock={clock}
           {...rowProps}
-          onUndo={undoOnce}
+          onUndo={onUndo}
         />
       ))}
     </ul>

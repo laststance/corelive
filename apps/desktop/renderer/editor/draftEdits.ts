@@ -94,28 +94,18 @@ export function editDraftRows(
   )
     suffix++
   const removed = previous.slice(prefix, previous.length - suffix)
-  const [before] = removed
   const rowStart = previous
     .slice(0, prefix)
     .reduce((sum, row) => sum + row.text.length + 1, 0)
+  const [before] = removed
   const isRewritten =
     before !== undefined &&
-    before.text !== '' &&
     range !== undefined &&
-    range.start <= (readLineMark(before.text, rowStart)?.end ?? rowStart) &&
-    range.end >= rowStart + before.text.length
+    hasAllWords(before.text, rowStart, range)
   if (gone) {
-    const after = prefix < rows.length - suffix ? rows[prefix] : undefined
-    const isOneRow = removed.length === 1 && rows.length - suffix - prefix === 1
-    if (
-      before?.completionId &&
-      after &&
-      // An edit that goes on into other rows, such as Return, leaves the first part of the line where it was.
-      (isOneRow || range !== undefined) &&
-      isStillFinished(before, after, rowStart, range)
-    )
-      rows[prefix] = { ...after, completionId: before.completionId }
-    returnRecords(removed, rows, prefix, rows.length - suffix, gone)
+    const to = rows.length - suffix
+    keepRecords(removed, rows, { from: prefix, to, rowStart, range })
+    returnRecords(removed, rows, prefix, to, gone)
   }
   const edit: DraftEdit = {
     version,
@@ -129,26 +119,71 @@ export function editDraftRows(
   return { rows, edit }
 }
 
-/** Tells whether a changed row is still the line that was finished, so that its record gets the new words.
- * It is, as long as the edit left its mark alone. Another line that was pasted in its place has a mark of its own.
+/** Tells whether an edit takes all words of a row away, whatever spaces around them it leaves.
  * @param rowStart - Where the row starts in the note.
- * @example isStillFinished(before, after, 0, { start: 10, end: 13 }) // => true for a word of "- [x] Pay teh rent"
+ * @example hasAllWords('  - [ ] Tea ', 0, { start: 8, end: 11 }) // => true
  */
-function isStillFinished(
-  before: DraftRow,
-  after: DraftRow,
+function hasAllWords(
+  row: string,
   rowStart: number,
-  range: TextEditRange | undefined,
+  range: TextEditRange,
 ): boolean {
-  const mark = readLineMark(before.text, rowStart)
+  if (row.trim() === '') return false
+  const words = row.slice(readLineMark(row)?.end ?? 0).trimStart()
   return (
-    mark?.isFinished === true &&
-    readLineMark(after.text)?.isFinished === true &&
-    (range === undefined ||
-      range.start >= mark.end ||
-      // Only its indentation changed.
-      range.end <= mark.start)
+    range.start <= rowStart + row.length - words.length &&
+    range.end >= rowStart + row.trimEnd().length
   )
+}
+
+/** Lets a finished line keep its record when an edit changes it but leaves its mark alone, so that the record gets
+ * the new words. The mark of the first changed row stands before the edit, and the one of the last row behind it.
+ * Another line that was pasted in its place has a mark of its own.
+ * @param place - Where the changed rows start and end, in rows and in the text.
+ * @example keepRecords(removed, rows, { from: 0, to: 1, rowStart: 0, range: { start: 10, end: 13 } })
+ */
+function keepRecords(
+  removed: readonly DraftRow[],
+  rows: DraftRow[],
+  {
+    from,
+    to,
+    rowStart,
+    range,
+  }: {
+    from: number
+    to: number
+    rowStart: number
+    range: TextEditRange | undefined
+  },
+): void {
+  const first = removed[0]
+  const last = removed.at(-1)
+  if (!first || !last || from === to) return
+  const give = (index: number, { completionId }: DraftRow): void => {
+    const row = rows[index]!
+    if (completionId && !row.completionId && readLineMark(row.text)?.isFinished)
+      rows[index] = { ...row, completionId }
+  }
+  const isOneRow = removed.length === 1 && to - from === 1
+  const mark = readLineMark(first.text, rowStart)
+  // An edit that goes on into other rows, such as Return, leaves the first part of the line where it was.
+  if (mark?.isFinished && (range ? range.start >= mark.end : isOneRow))
+    give(from, first)
+  if (!range) return
+  const lastStart =
+    rowStart +
+    removed.slice(0, -1).reduce((sum, row) => sum + row.text.length + 1, 0)
+  const lastMark = readLineMark(last.text, lastStart)
+  // Only the spaces before it changed, or other lines were pasted between them.
+  if (
+    lastMark?.isFinished &&
+    range.end <= lastMark.start &&
+    rows[to - 1]!.text.endsWith(
+      last.text.slice(Math.max(0, range.end - lastStart)),
+    )
+  )
+    give(to - 1, last)
 }
 
 /** Remembers the records of finished lines that went away, and gives them back to lines that return.
@@ -170,18 +205,24 @@ function returnRecords(
   for (const { completionId, text } of removed)
     if (completionId && !here.has(completionId)) gone.set(completionId, text)
   if (gone.size === 0) return
+  const bare: number[] = []
+  for (let index = to - 1; index >= from; index--)
+    if (
+      !rows[index]!.completionId &&
+      readLineMark(rows[index]!.text)?.isFinished
+    )
+      bare.push(index)
+  if (bare.length === 0) return
   // Of two lines with the same words, the one that went away last comes back first. So both start at the end.
-  const newestFirst = [...gone].reverse()
-  for (let index = to - 1; index >= from; index--) {
-    const { completionId, ...row } = rows[index]!
-    if (completionId || !readLineMark(row.text)?.isFinished) continue
-    for (const [id, text] of newestFirst) {
-      if (!gone.has(id)) continue
-      if (text !== row.text) continue
-      rows[index] = { ...row, completionId: id }
-      gone.delete(id)
-      break
-    }
+  const idsOf = new Map<string, string[]>()
+  for (const [id, text] of gone)
+    if (!idsOf.get(text)?.push(id)) idsOf.set(text, [id])
+  for (const index of bare) {
+    const row = rows[index]!
+    const completionId = idsOf.get(row.text)?.pop()
+    if (completionId === undefined) continue
+    rows[index] = { ...row, completionId }
+    gone.delete(completionId)
   }
 }
 

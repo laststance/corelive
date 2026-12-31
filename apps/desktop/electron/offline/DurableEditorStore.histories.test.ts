@@ -241,17 +241,32 @@ type Mac = Awaited<ReturnType<typeof start>>
 class Expected {
   private past: { note: number; finished: 1 | -1; before: string }[] = []
   private future: { note: number; finished: 1 | -1; after: string }[] = []
+  private typedOver: {
+    note: number
+    text: string
+    past: { note: number; finished: 1 | -1; before: string }[]
+    isExact: boolean
+  } | null = null
   private typed: string[] = []
   private untyped: string[] = []
   /** Opening and an agent can leave other spaces or lines behind than the ones that were there. */
   private isExact = true
 
-  type(before: string): void {
+  /** @param after - Typing can also bring back the text from before it, and Command+Z then goes on with the line. */
+  type(note: number, before: string, after: string): void {
     this.typed.push(before)
     this.untyped = []
-    this.past = []
+    this.leaveLines(note, before, after)
+  }
+
+  private leaveLines(note: number, before: string, after: string): void {
+    const { past, isExact } = this
+    if (past.length > 0) this.typedOver = { note, text: before, past, isExact }
+    const isBack =
+      this.typedOver?.note === note && this.typedOver.text === after
+    this.past = isBack ? this.typedOver!.past : []
+    this.isExact = isBack ? this.typedOver!.isExact : true
     this.future = []
-    this.isExact = true
   }
 
   /** The text changed, and nobody typed it. */
@@ -270,6 +285,7 @@ class Expected {
     this.past.push({ note, finished, before })
     this.future = []
     this.isExact &&= finished === 1
+    if (finished === 1) this.typedOver = null
     this.forgetTyping()
   }
 
@@ -289,8 +305,7 @@ class Expected {
     }
     const typed = this.typed.pop()
     if (typed === undefined) return null
-    this.past = []
-    this.future = []
+    this.leaveLines(note, now, typed)
     this.untyped.push(now)
     return { finished: 0, text: typed }
   }
@@ -306,8 +321,7 @@ class Expected {
     }
     const typed = this.untyped.pop()
     if (typed === undefined) return null
-    this.past = []
-    this.future = []
+    this.leaveLines(note, now, typed)
     this.typed.push(now)
     return { finished: 0, text: typed }
   }
@@ -375,7 +389,7 @@ test.each(HISTORIES)(
         const after = before.slice(0, place) + piece + before.slice(place)
         store.edit(after, caret)
         expect(mac.text()).toBe(after)
-        expected.type(before)
+        expected.type(note, before, after)
       } else if (kind === 3) {
         const to = Math.min(before.length, place + 1 + random(12))
         store.setSelection(caret)
@@ -384,7 +398,7 @@ test.each(HISTORIES)(
         const after = before.slice(0, start) + before.slice(end)
         store.edit(after, { start, end })
         expect(mac.text()).toBe(after)
-        if (after !== before) expected.type(before)
+        if (after !== before) expected.type(note, before, after)
       } else if (kind <= 5) {
         store.setSelection(caret)
         // Sometimes the account gets lines in the same moment, or the person writes on below.
@@ -396,7 +410,7 @@ test.each(HISTORIES)(
         if (isWritingOn) {
           const { length } = before
           store.edit(written, { start: length, end: length })
-          expected.type(before)
+          expected.type(note, before, written)
         }
         const isFinished = await finishing
         await sending

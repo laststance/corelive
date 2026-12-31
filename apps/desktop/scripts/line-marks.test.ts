@@ -403,6 +403,47 @@ describe.skipIf(
       },
     )
 
+    test('a word that is inserted into the finished line after something else moved the caret stays in the line', async () => {
+      // Arrange
+      await write('Call dentist')
+      await page.keyboard.press('Meta+Enter')
+      await expect
+        .poll(async () => note.inputValue())
+        .toBe('- [x] Call dentist')
+
+      // Act: VoiceOver and dictation move it without a key.
+      await select(11)
+      await insert('the ')
+
+      // Assert
+      await expect
+        .poll(async () => note.inputValue())
+        .toBe('- [x] Call the dentist')
+    })
+
+    test('after a composed word was canceled, the next letters stand below the finished line', async () => {
+      // Arrange
+      await write('Water the plants')
+      await page.keyboard.press('Meta+Enter')
+      await expect
+        .poll(async () => note.inputValue())
+        .toBe('- [x] Water the plants')
+
+      // Act
+      for (const text of ['か', ''])
+        await session.send('Input.imeSetComposition', {
+          text,
+          selectionStart: text.length,
+          selectionEnd: text.length,
+        })
+      await page.keyboard.type('Call Ada')
+
+      // Assert
+      await expect
+        .poll(async () => note.inputValue())
+        .toBe('- [x] Water the plants\nCall Ada')
+    })
+
     test('words that are inserted before the finish is saved stay whole too', async () => {
       // Arrange
       await write('Water the plants')

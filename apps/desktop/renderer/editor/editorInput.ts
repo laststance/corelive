@@ -125,9 +125,13 @@ export function useEditorInput(options: {
     let caret = from
     if (options.isNotesOnly || caret !== selectionEnd) return false
     const { row, start } = rowAt(value, caret)
-    if (options.isJustFinished?.() && lineMarkAt(value, caret)?.isFinished) {
+    const rowEnd = start + row.length
+    const isDone =
+      lineMarkAt(value, caret)?.isFinished === true ||
+      options.isFinishing?.(rowEnd) === true
+    if (isDone && options.isJustFinished?.()) {
       // Command+Return works anywhere in a line, and the next thing belongs below it.
-      caret = start + row.length
+      caret = rowEnd
       field.setSelectionRange(caret, caret)
     }
     const isAfterFinish = options.isAfterFinish?.() === true
@@ -241,6 +245,22 @@ export function useEditorInput(options: {
     return (): void =>
       field?.removeEventListener('beforeinput', onNativeBeforeInput)
   }, [ref])
+  /** VoiceOver and dictation move the caret without a key or the mouse, which React does not tell. */
+  const onSelectionChange = useEffectEvent((): void => {
+    const field = options.ref.current
+    if (!field || document.activeElement !== field) return
+    settleCaret(field)
+    options.onSelection?.({
+      start: field.selectionStart,
+      end: field.selectionEnd,
+      direction: field.selectionDirection,
+    })
+  })
+  useEffect(() => {
+    document.addEventListener('selectionchange', onSelectionChange)
+    return (): void =>
+      document.removeEventListener('selectionchange', onSelectionChange)
+  }, [])
   const selection = (event: SyntheticEvent<HTMLTextAreaElement>): void => {
     settleCaret(event.currentTarget)
     // React also tells this while a key goes down, when the browser has not moved the caret yet.
