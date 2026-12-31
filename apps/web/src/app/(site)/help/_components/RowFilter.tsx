@@ -153,8 +153,11 @@ export function RowFilter({
       if (heading) counts.set(heading.id, inPart)
       // A row that fits has to be seen. Without a word, a folded list is closed again.
       const fold = section.querySelector('details')
-      if (fold)
+      if (fold) {
         fold.open = isFiltered || fold.contains(rowInAddress(list.current!))
+        // Its button counts all rows of the list, and not the ones that the word leaves.
+        fold.querySelector('summary')!.hidden = isFiltered
+      }
       shown += inPart
     }
     // The picture has its room back before a row is looked for, or it would push that row down again.
@@ -176,7 +179,12 @@ export function RowFilter({
   }, [query, setCounts])
 
   // The first draw is the one of the server, which knows no word. After that the address has it.
-  useInitialEffect(() => setQuery(wordInAddress(list.current!)))
+  useInitialEffect(() => {
+    const word = wordInAddress(list.current!)
+    // The browser went to the row before the word hid the ones above it.
+    if (word) wanted.current = rowInAddress(list.current!)
+    setQuery(word)
+  })
 
   useUpdateEffect(() => {
     const address = new URL(window.location.href)
@@ -296,8 +304,7 @@ export function RowFilter({
       )}
       <div
         ref={list}
-        // Rows come and go with each letter, and the browser would move the page to hold one of them.
-        className="[&_::highlight(help-found)]:bg-foreground/15 mt-6 space-y-14 [overflow-anchor:none]"
+        className="[&_::highlight(help-found)]:bg-foreground/15 mt-6 space-y-14"
       >
         {children}
         {count === 0 && (

@@ -347,6 +347,8 @@ test('an article that names a place in Settings says how to open Settings', asyn
 test.each([
   ['delete-account', /^To use CoreLive Dashboard again, click Sign in/],
   ['remove', /^In Settings\s▸ Application, turn off/],
+  // One of the lines for what can go wrong.
+  ['install', /^You do not see Move to Applications\?/],
   ['window-is-gone', /^Turn off Hide when switching apps/],
   ['new-mac', /^Fonts, colors, Finished lines and Daily lines come along/],
   // Several of its parts name a place in Settings, and a person reads only one of them.
@@ -533,13 +535,11 @@ test('the article about reports says what works without a GitHub account', async
   expect(
     screen.getByRole('link', { name: 'bring your writing back from a copy' }),
   ).toHaveAttribute('href', '/help/bring-writing-back')
-  const report = new URL(
-    screen
-      .getByRole('link', {
-        name: 'start a new report (on another website, in a new tab)',
-      })
-      .getAttribute('href')!,
-  )
+  const link = screen.getByRole('link', {
+    name: 'start a new report (on another website, in a new tab)',
+  })
+  expect(link).toHaveAttribute('target', '_blank')
+  const report = new URL(link.getAttribute('href')!)
   expect(report.searchParams.get('body')).toMatch(
     /What I did[^]+What happened[^]+What I expected[^]+Version of CoreLive/,
   )
@@ -1068,6 +1068,82 @@ test('tools that few people need are folded, and a word of the filter opens them
   expect(row).not.toBeVisible()
 })
 
+// Value: protects=a person who comes from the search to a tool in a folded list; fails_when=the page opens with the list
+// closed, or a link on the page leaves it closed; no_claim=browsers that open the list by themselves.
+test('a link to a row in a folded list opens the list', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '#paste_text')
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+
+  // Act: the page opens at this address
+  show('/help/reference/agent-tools', <AgentToolsPage />)
+
+  // Assert
+  expect(document.getElementById('paste_text')).toBeVisible()
+  expect(document.getElementById('open_live_editor')).not.toBeVisible()
+
+  // Act: a link on the page leads to another list
+  window.history.replaceState(null, '', '#open_live_editor')
+  act(() => {
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+
+  // Assert
+  expect(document.getElementById('open_live_editor')).toBeVisible()
+})
+
+// Value: protects=a person who reads a list that says "Show these 6 tools" while one is shown; fails_when=the button of a
+// folded list stays while somebody filters, or does not come back; no_claim=the count beside the field.
+test('the button of a folded list is only there while nothing is filtered', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+  const button = screen.getByText(/^Show these \d+ settings and buttons$/)
+  const field = screen.getByRole('searchbox', { name: /^Filter/ })
+  expect(button).toBeVisible()
+
+  // Act and assert
+  await user.type(field, 'save')
+  expect(button).not.toBeVisible()
+  await user.clear(field)
+  expect(button).toBeVisible()
+})
+
+// Value: protects=a person who looks for the message that they see; fails_when=the parts that belong together have no line
+// above the first one, or one above each; no_claim=the list of parts beside the text.
+test('parts that belong together stand below one line', async () => {
+  // Act
+  show('/help/does-not-open', await visitArticle('does-not-open'))
+
+  // Assert: once in the list of parts, and once above the first part
+  for (const group of [
+    'No message',
+    'A message from macOS',
+    'A message from CoreLive',
+  ])
+    expect(screen.getAllByText(group), group).toHaveLength(2)
+})
+
+// Value: protects=a new person who has no word to search for; fails_when=the start page has no short list before the long
+// one; no_claim=which questions are the best ones.
+test('the start page names five questions before all others', async () => {
+  // Act
+  show('/help', await HelpPage())
+
+  // Assert
+  expect(
+    within(screen.getByRole('list', { name: 'Read these first' }))
+      .getAllByRole('link')
+      .map(({ textContent }) => textContent),
+  ).toEqual([
+    'How do I bring a finished line back?',
+    'Where did my window go?',
+    'Where is my writing?',
+    'How do I make a copy of all my writing?',
+    'Do I need an account?',
+  ])
+})
+
 // Value: protects=a person who goes back to a list that they had filtered; fails_when=Back clears the word of the filter,
 // because the row of the same address is hidden at that moment; no_claim=where the browser scrolls.
 test('Back brings the word of the filter again, also when the address has a row', async () => {
@@ -1083,8 +1159,6 @@ test('Back brings the word of the filter again, also when the address has a row'
   onTestFinished(() => window.history.replaceState(null, '', '/'))
   act(() => {
     window.dispatchEvent(new PopStateEvent('popstate'))
-  })
-  act(() => {
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   })
 

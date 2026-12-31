@@ -45,9 +45,12 @@ const READ_FIRST = [
   'account',
 ]
 
-/** Thirty links with a strong line below them would be a wall, so the line is as quiet as a border. */
+/**
+ * Thirty links with a strong line below them would be a wall, so the line is as quiet as a border. With the
+ * keyboard, a link stays below the search and the title of its part, which stay at the top.
+ */
 const QUESTION_LINK_CLASS =
-  'inline-block py-1 underline decoration-border underline-offset-4 outline-none rounded-sm text-pretty hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-3'
+  'inline-block py-1 underline decoration-border underline-offset-4 outline-none rounded-sm text-pretty hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-3 max-lg:scroll-mt-20 max-sm:scroll-mt-28'
 
 /** A title that a link on this page led to gets the quiet fill of the rows in the reference. */
 const MARKED_TITLE_CLASS =
