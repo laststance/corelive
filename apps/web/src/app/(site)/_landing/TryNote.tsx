@@ -156,7 +156,7 @@ function TodaySummary({ count }: { count: number }) {
         <p role="status" className="type-small text-muted-foreground">
           {count === 0
             ? 'Rest day'
-            : `${count} ${count === 1 ? 'thing' : 'things'} done`}
+            : `${count} finished ${count === 1 ? 'line' : 'lines'}`}
         </p>
       </div>
     </div>
@@ -419,6 +419,13 @@ export function TryNote() {
                       field.selectionStart === field.selectionEnd
                     )
                       field.setSelectionRange(title, title)
+                    const caret = field.selectionStart
+                    // Whoever clicks behind the last line goes on writing. Behind another finished line they correct it.
+                    if (caret !== nextLineAtRef.current)
+                      nextLineAtRef.current =
+                        field.value.slice(caret).trim() === ''
+                          ? nextLineAt(field.value, caret)
+                          : null
                   }}
                   onPaste={(event) => {
                     const pasted = event.clipboardData.getData('text/plain')
@@ -469,7 +476,7 @@ export function TryNote() {
                 `Write ${note.text === '' ? 'a' : 'another'} line`
               ) : (
                 <>
-                  Finish this line
+                  Finish the line
                   {/* A finger has no use for the keys. */}
                   <span className="pointer-coarse:hidden ml-1 inline-flex gap-1">
                     <Modifier />
@@ -491,10 +498,6 @@ export function TryNote() {
               >
                 <Undo2 />
                 Undo
-                <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
-                  <Modifier />
-                  <Key>Z</Key>
-                </span>
               </Button>
             )}
             {history.future.length > 0 && (
@@ -510,11 +513,6 @@ export function TryNote() {
               >
                 <Redo2 />
                 Redo
-                <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
-                  <Key sign="⇧">shift</Key>
-                  <Modifier />
-                  <Key>Z</Key>
-                </span>
               </Button>
             )}
             <p
@@ -530,7 +528,7 @@ export function TryNote() {
               {refused === 'text' &&
                 `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
               {refused === null &&
-                'This note is only for trying: a reload brings the example back.'}
+                'Enter is the return key of a Mac. This note is only for trying: a reload brings the example back.'}
             </p>
           </div>
         </div>

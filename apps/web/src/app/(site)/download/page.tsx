@@ -10,8 +10,8 @@ import { CodeLine } from '../_components/CodeLine'
 import { DownloadButton } from '../_components/DownloadButton'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
-import editorDark from '../_landing/pictures/live-editor-dark.webp'
-import editorLight from '../_landing/pictures/live-editor-light.webp'
+import yearDark from '../help/_pictures/year-dark.webp'
+import yearLight from '../help/_pictures/year-light.webp'
 import { CORELIVE_SENTENCE } from '../sentence'
 
 import { formatReleaseDay } from './formatRelease'
@@ -26,14 +26,14 @@ export const metadata: Metadata = {
   alternates: { canonical: '/download' },
 }
 
-/** The three steps in one line. The address always gives the newest file. */
+/** The three steps as one command, one row for each part. The address always gives the newest file. */
 const INSTALL_COMMAND = [
   'curl -fL -o /tmp/CoreLive.dmg https://corelive.app/download/mac',
   'hdiutil attach -quiet -nobrowse -mountpoint /tmp/CoreLive /tmp/CoreLive.dmg',
   'ditto /tmp/CoreLive/CoreLive.app /Applications/CoreLive.app',
   'hdiutil detach -quiet /tmp/CoreLive',
   'open /Applications/CoreLive.app',
-].join(' && ')
+].join(' &&\n')
 
 /** What a careful person asks before opening an app from the internet, and after it. */
 function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
@@ -76,7 +76,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
       title: 'Your writing',
       answers: [
         {
-          question: 'Where is it?',
+          question: 'Where is my writing?',
           answer:
             'On your Mac. You can write without an account and without a connection. If you connect CoreLive Dashboard, your finished lines go to your account with their times, also the earlier ones, and so do the names and colors of your categories. The text of your notes and files stays on the Mac.',
         },
@@ -84,8 +84,9 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           question: 'What stays when I remove the app?',
           answer: (
             <>
-              Drag CoreLive from Applications to the Trash. Your writing stays
-              in this folder until you delete it.
+              If you use the Chrome extension, turn it off in the settings
+              first. Then drag CoreLive from Applications to the Trash. Your
+              writing stays in this folder until you delete it.
               <CodeLine label="Copy the folder">
                 ~/Library/Application Support/CoreLive
               </CodeLine>
@@ -115,11 +116,17 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
             </>
           ),
         },
+      ],
+    },
+    {
+      title: 'Terminal',
+      isWide: true,
+      answers: [
         {
           question: 'Can I install it with Terminal?',
           answer: (
             <>
-              Yes. This line downloads the newest version, copies it to
+              Yes. This command downloads the newest version, copies it to
               Applications, and opens it.
               <CodeLine label="Copy the command">{INSTALL_COMMAND}</CodeLine>
             </>
@@ -135,26 +142,30 @@ export default async function DownloadPage() {
   const release = await getReleaseForPage()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-12 pt-16 md:pb-16 md:pt-24')}>
-      <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_480px]">
+      <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div>
           <h1 className="type-hero text-balance">CoreLive for Mac</h1>
           <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
-            {CORELIVE_SENTENCE}
+            {CORELIVE_SENTENCE} It is free.
           </p>
           <div className="mt-8">
             <DownloadButton release={release} />
           </div>
         </div>
         <AppPicture
-          light={editorLight}
-          dark={editorDark}
-          width={480}
-          height={340}
-          alt="LiveEditor with three finished lines, Send the invoice, Pay the rent and Fix the lamp, and the open line Call Ada about Friday. Below it stands Saved on this Mac."
+          light={yearLight}
+          dark={yearDark}
+          isFramed={false}
+          width={400}
+          height={560}
+          alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
         />
       </div>
 
-      <h2 className="type-h1 mt-20 text-balance md:mt-28">
+      <h2
+        id="steps"
+        className="type-h1 mt-20 scroll-mt-8 text-balance md:mt-28"
+      >
         Install it in three steps
       </h2>
       <InstallSteps release={release} />
