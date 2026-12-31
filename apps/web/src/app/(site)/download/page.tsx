@@ -139,7 +139,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           id: 'which-mac',
           question: 'Which Mac does it need?',
           answer:
-            'A Mac with an M1 chip or later and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not. The same window shows the version of macOS.',
+            'A Mac with Apple silicon and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not. The same window shows the version of macOS.',
         },
         {
           question: 'Who has checked it?',

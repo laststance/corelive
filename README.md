@@ -12,7 +12,7 @@ You need a Mac with Apple silicon and macOS 13 or later.
 2. Open the file, and drag CoreLive to **Applications**.
 3. Open CoreLive, and write your first line.
 
-Releases are signed and notarized by Apple. CoreLive looks for updates and asks before it installs one.
+Releases are signed and notarized by Apple. CoreLive looks for updates and asks before it downloads one.
 
 ## Help
 

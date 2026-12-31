@@ -163,7 +163,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Your days and your year',
-    text: 'To read your days, this Mac has to be connected with an account.',
+    text: 'All of these except the last one need a Mac that is connected with an account.',
     tools: [
       {
         name: 'read_activity_day',
@@ -440,7 +440,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'resolve_sync_detail',
         title: 'Decide about a category that differs',
         text: 'Uses one of the answers that **Sync details** offers for a category.',
-        ask: 'Keep the name from the Dashboard for that category.',
+        ask: 'Keep the name from CoreLive Dashboard for that category.',
       },
       {
         name: 'list_pending_records',

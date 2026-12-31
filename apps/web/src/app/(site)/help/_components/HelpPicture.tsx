@@ -78,7 +78,7 @@ const PICTURES: Readonly<
     light: dashboardLight,
     dark: dashboardDark,
     alt: 'CoreLive Dashboard. A heatmap shows a year of days in warm colors, and below it stand the last seven days.',
-    says: 'The dashboard with a year of example lines.',
+    says: 'CoreLive Dashboard with a year of example lines.',
   },
   details: {
     light: detailsLight,

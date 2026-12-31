@@ -43,6 +43,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
   },
   {
     title: 'In Your year',
+    text: 'Click a cell first, or press [[tab]] twice.',
     isFromWindows: true,
     entries: [
       { keys: ['←', '→'], text: 'Goes to the week before or after.' },

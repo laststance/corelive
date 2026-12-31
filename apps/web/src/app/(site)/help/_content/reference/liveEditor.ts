@@ -221,7 +221,7 @@ export const LIVE_EDITOR: ReferencePage = {
           covers: ['Dismiss', 'Dismiss message'],
           text: 'Closes a message.',
         },
-        { name: 'Close', text: 'Closes Details or a form.' },
+        { name: 'Close', text: 'Closes **Details**, **Your year** or a form.' },
         {
           name: 'Retry details',
           text: 'Loads the lists again when they could not be read.',
