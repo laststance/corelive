@@ -1132,3 +1132,48 @@ test('without an answer of the shell, Disconnect hands out no command that remov
   expect(failure).toEqual({ reason: 'shell-silent', command: null })
   expect(agent.connection).toEqual({ state: 'on' })
 })
+
+// Value: protects=an entry that the person made by hand, in the folder that only Terminal knows; fails_when=Connect again hands out a command that puts CoreLive in its place although nobody has looked at it; no_claim=none beyond protects.
+test('without an answer of the shell, Connect again hands out no command that replaces an entry', async () => {
+  // Arrange: one agent that needs the old entry removed first, and one that writes over it
+  const old =
+    '{"mcpServers":{"corelive":{"command":"/Applications/Old.app/Contents/Helpers/corelive-mcp"}}}'
+  const byHand =
+    '{"mcpServers":{"corelive":{"command":"/Users/ann/bin/notes-server","env":{"MODE":"mine"}}}}'
+  await install('claude', '.claude.json', { variable: 'CLAUDE_CONFIG_DIR' })
+  await install('gemini', '.gemini/settings.json', {
+    variable: 'GEMINI_CLI_HOME',
+  })
+  for (const settings of ['.claude.json', '.gemini/settings.json']) {
+    await writeAtHome(settings, old)
+    await writeAtHome(`mine/${settings}`, byHand)
+  }
+  const agents = await open({ shell: 'exit 1' })
+
+  // Act: the person runs in Terminal whatever the rows show
+  const changes = [
+    await agents.change('claude', true),
+    await agents.change('gemini', true),
+  ]
+  for (const { failure } of changes)
+    if (failure?.command)
+      spawnSync('/bin/sh', ['-c', failure.command], {
+        env: {
+          HOME: home,
+          CLAUDE_CONFIG_DIR: join(home, 'mine'),
+          GEMINI_CLI_HOME: join(home, 'mine'),
+        },
+      })
+
+  // Assert
+  expect(await readAtHome('mine/.claude.json')).toBe(byHand)
+  expect(await readAtHome('mine/.gemini/settings.json')).toBe(byHand)
+  expect(changes.map(({ failure }) => failure)).toEqual([
+    { reason: 'shell-silent', command: null },
+    { reason: 'shell-silent', command: null },
+  ])
+  expect(changes.map(({ agent }) => agent.connection.state)).toEqual([
+    'other',
+    'other',
+  ])
+})
