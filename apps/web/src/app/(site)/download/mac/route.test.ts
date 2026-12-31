@@ -86,7 +86,7 @@ test.each([
   ['an error page', new Response('Not Found', { status: 404 })],
   ['a page in another form', new Response('<html>Sign in</html>')],
   [
-    'a release without a DMG',
+    'a release without files',
     new Response("version: 0.40.0\nreleaseDate: '2027-01-01T00:00:00.000Z'\n"),
   ],
   [
@@ -143,6 +143,83 @@ test('a script gets the newest file when it is known', async () => {
 
   // Act
   const response = await GET(fromCurl)
+
+  // Assert
+  expect(response.headers.get('location')).toBe(
+    'https://github.com/laststance/corelive/releases/download/v0.32.1/CoreLive-0.32.1-arm64.dmg',
+  )
+})
+
+/** What Safari 26 on a Mac sends when somebody presses the button. */
+const SAFARI =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
+
+test.each([
+  [
+    'Safari gets the ZIP, which it unpacks by itself',
+    '',
+    SAFARI,
+    'CoreLive-0.32.1-arm64-mac.zip',
+  ],
+  [
+    'Safari gets the disk image when somebody asks for it',
+    '?file=dmg',
+    SAFARI,
+    'CoreLive-0.32.1-arm64.dmg',
+  ],
+  [
+    'Chrome gets the disk image',
+    '',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
+    'CoreLive-0.32.1-arm64.dmg',
+  ],
+  [
+    'an iPhone, which sends the address to a Mac, gets the disk image',
+    '',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1',
+    'CoreLive-0.32.1-arm64.dmg',
+  ],
+])('%s', async (_name, query, userAgent, fileName) => {
+  // Arrange
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(UPDATE_FILE)),
+  )
+
+  // Act
+  const response = await GET(
+    new Request(`https://www.corelive.app/download/mac${query}`, {
+      headers: { accept: 'text/html,*/*;q=0.8', 'user-agent': userAgent },
+    }),
+  )
+
+  // Assert
+  expect(response.headers.get('location')).toBe(
+    `https://github.com/laststance/corelive/releases/download/v0.32.1/${fileName}`,
+  )
+})
+
+test('Safari gets the disk image of a release without a ZIP', async () => {
+  // Arrange
+  const withoutZip = UPDATE_FILE.replace(
+    /  - url: \S+\.zip\n    sha512: \S+\n    size: \d+\n/,
+    '',
+  )
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(withoutZip)),
+  )
+
+  // Act
+  const response = await GET(
+    new Request('https://www.corelive.app/download/mac', {
+      headers: {
+        accept: 'text/html',
+        'user-agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Safari/605.1.15',
+      },
+    }),
+  )
 
   // Assert
   expect(response.headers.get('location')).toBe(

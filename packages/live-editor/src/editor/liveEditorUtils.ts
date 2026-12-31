@@ -412,3 +412,52 @@ export function normalizeCompletedTitle(raw: string): LiveEditorCompletedTitle {
   if (trimmed.length <= COMPLETED_TITLE_MAX_LENGTH) return trimmed
   return trimmed.slice(0, COMPLETED_TITLE_MAX_LENGTH)
 }
+
+/** Finds the row that holds the caret, with where it starts.
+ * @example rowAt('One\nTwo', 5) // => { row: 'Two', start: 4 }
+ */
+export function rowAt(
+  text: string,
+  caret: number,
+): { row: string; start: number } {
+  const start = caret === 0 ? 0 : text.lastIndexOf('\n', caret - 1) + 1
+  const end = text.indexOf('\n', caret)
+  return { row: text.slice(start, end < 0 ? undefined : end), start }
+}
+
+/** Tells whether the caret stands right behind the words of a finished line.
+ * Whoever goes on writing there after Command+Enter means the next line.
+ * @example isAtFinishedEnd('- [x] Ship it', 13) // => true
+ */
+export function isAtFinishedEnd(text: string, caret: number): boolean {
+  const { row, start } = rowAt(text, caret)
+  return caret === start + row.length && splitFinishedLine(row) !== null
+}
+
+/** Finds where the words of a finished line start when the caret is inside its `- [x] `.
+ * @returns The place, or null for every other caret.
+ * @example titleStartAt('- [x] Ship it', 3) // => 6
+ */
+export function titleStartAt(text: string, caret: number): number | null {
+  const { row, start } = rowAt(text, caret)
+  const prefix = splitFinishedLine(row)?.prefix.length ?? 0
+  return caret < start + prefix ? start + prefix : null
+}
+
+/** Tells whether a row has words that are not finished yet.
+ * @example isOpenLine('- [x] Ship it') // => false
+ */
+export function isOpenLine(row: string): boolean {
+  return row.trim() !== '' && splitFinishedLine(row) === null
+}
+
+/** Finds the line that Command+Enter means. Many people press Return after a line by habit, and the
+ * empty row it leaves means the line above.
+ * @returns A place inside that line. It is the caret itself when nothing better is near.
+ * @example lineAtCaret('Water the plants\n', 17) // => 16
+ */
+export function lineAtCaret(text: string, caret: number): number {
+  if (rowAt(text, caret).row.trim() !== '') return caret
+  const above = text.slice(0, caret).trimEnd().length
+  return isOpenLine(rowAt(text, above).row) ? above : caret
+}

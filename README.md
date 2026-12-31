@@ -1,6 +1,6 @@
 # CoreLive
 
-CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.
+CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account.
 
 You need no account and no connection. **Your year** shows the lines you finished on each of the last 365 days.
 

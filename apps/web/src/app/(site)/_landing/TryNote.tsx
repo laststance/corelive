@@ -1,6 +1,15 @@
 'use client'
 
-import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
+import {
+  isAtFinishedEnd,
+  lineAtCaret,
+  splitFinishedLine,
+  titleStartAt,
+} from '@corelive/live-editor/checkbox-lines'
+import {
+  FinishedCheck,
+  FinishedLineChecks,
+} from '@corelive/live-editor/finished-line-checks'
 import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
 import {
   getHeatmapIntensityFromCount,
@@ -13,6 +22,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type InputEvent,
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
@@ -40,6 +50,13 @@ const FIELD_PADDING_CLASS = 'px-5 sm:px-6'
 const FIELD_FONT_CLASS = 'font-sans'
 const FIELD_FONT_STYLE = { fontSize: '24px', lineHeight: 1.5 }
 
+/** The layers over the field, which draw the strikes and the check marks. */
+const LAYER = {
+  paddingClassName: FIELD_PADDING_CLASS,
+  fontClassName: FIELD_FONT_CLASS,
+  fontStyle: FIELD_FONT_STYLE,
+}
+
 const NOTE_ROWS = 5
 
 const CLOCK = new Intl.DateTimeFormat('en-US', {
@@ -64,6 +81,19 @@ const FIRST_HISTORY: NoteHistory = {
   run: null,
 }
 
+/** Finds where the next letter means a new line: right behind the words of a finished one.
+ * @returns The caret, or null when it stands anywhere else.
+ * @example nextLineAt('- [x] Ship it', 13) // => 13
+ */
+const nextLineAt = (text: string, caret: number): number | null =>
+  isAtFinishedEnd(text, caret) ? caret : null
+
+/** Finishes the line that the keys mean: the one with the caret, or the one above an empty row.
+ * @example finishAt(EXAMPLE_NOTE, EXAMPLE_NOTE.text.length, Date.now())
+ */
+const finishAt = (note: DemoNote, caret: number, now: number) =>
+  finishLine(note, lineAtCaret(note.text, caret), now)
+
 /** How long a second click counts as part of the first one and not as a new wish. */
 const DOUBLE_CLICK_MS = 500
 
@@ -84,7 +114,7 @@ function StaticNote({ text }: { text: string }) {
           <span key={index} className="block">
             {finished ? (
               <>
-                {finished.prefix}
+                <FinishedCheck>{finished.prefix}</FinishedCheck>
                 <s className="decoration-muted-foreground decoration-2">
                   {finished.title}
                 </s>
@@ -195,9 +225,11 @@ export function TryNote() {
   const lastCaretRef = useRef(history.present.caret)
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
+  /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
+  const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
   const hintId = useId()
   /** The button names what the keys do now, so it follows the line with the caret. */
-  const canFinish = finishLine(note, labelCaret, 0) !== null
+  const canFinish = finishAt(note, labelCaret, 0) !== null
 
   useCycleEffect(() => {
     keptNote.history = history
@@ -222,7 +254,8 @@ export function TryNote() {
     if (next === history) return
     // The field needs the new text before the caret can move, and both have to be done before the
     // next key: a caret that moves later would tear the words of a fast writer apart.
-    const { caret } = next.present
+    const { caret, note: shown } = next.present
+    nextLineAtRef.current = nextLineAt(shown.text, caret)
     flushSync(() => {
       setHistory(next)
       setRefused(null)
@@ -236,8 +269,25 @@ export function TryNote() {
 
   /** Finishes the line with the caret. An empty or finished line changes nothing, as in the app. */
   const finish = (): void => {
-    const result = finishLine(note, lastCaretRef.current, Date.now())
+    const result = finishAt(note, lastCaretRef.current, Date.now())
     if (result) show(change(history, result, lastCaretRef.current, null))
+  }
+
+  /**
+   * Starts a new line for whoever goes on writing behind the line that they just finished, as the app does.
+   * The browser inserts the line break itself, so the change arrives like a typed one.
+   * @param field - The note, just before new letters arrive.
+   * @returns Whether a new line was started.
+   */
+  const leaveFinishedLine = (field: HTMLTextAreaElement): boolean => {
+    const { selectionStart, selectionEnd } = field
+    if (
+      selectionStart !== selectionEnd ||
+      selectionStart !== nextLineAtRef.current
+    )
+      return false
+    document.execCommand('insertText', false, '\n')
+    return true
   }
 
   /** Opens an empty line at the end and puts the caret there. */
@@ -312,6 +362,7 @@ export function TryNote() {
                   spellCheck={false}
                   value={note.text}
                   onChange={(event) => {
+                    nextLineAtRef.current = null
                     const field = event.currentTarget
                     const text = field.value
                     const added = text.length - note.text.length
@@ -331,7 +382,7 @@ export function TryNote() {
                     const at = Date.now()
                     const { nativeEvent } = event
                     const kind =
-                      nativeEvent instanceof InputEvent
+                      nativeEvent instanceof window.InputEvent
                         ? nativeEvent.inputType
                         : ''
                     const next = {
@@ -347,7 +398,41 @@ export function TryNote() {
                   onSelect={(event) => {
                     moveCaret(event.currentTarget.selectionStart)
                   }}
+                  onBeforeInput={(event: InputEvent<HTMLTextAreaElement>) => {
+                    const { data } = event
+                    if (isEditorComposing(event) || !data) return
+                    const isLeft =
+                      !data.startsWith('\n') &&
+                      leaveFinishedLine(event.currentTarget)
+                    // The new line stands for the space that somebody types between two things.
+                    if (isLeft && data.trim() === '') event.preventDefault()
+                  }}
+                  onClick={(event) => {
+                    const field = event.currentTarget
+                    const title = titleStartAt(
+                      field.value,
+                      field.selectionStart,
+                    )
+                    // The check mark covers "- [x] ", so a click on it means the line and not these letters.
+                    if (
+                      title !== null &&
+                      field.selectionStart === field.selectionEnd
+                    )
+                      field.setSelectionRange(title, title)
+                  }}
+                  onPaste={(event) => {
+                    const pasted = event.clipboardData.getData('text/plain')
+                    // A text that is refused must not leave an empty line behind.
+                    const isFitting =
+                      note.text.length + 1 + pasted.length <=
+                      DEMO_NOTE_MAX_LENGTH
+                    if (pasted !== '' && isFitting)
+                      leaveFinishedLine(event.currentTarget)
+                  }}
                   onKeyDown={(event) => {
+                    // An input method takes this key before any letter arrives, so its new line has to be there now.
+                    if (event.keyCode === 229 && !event.nativeEvent.isComposing)
+                      leaveFinishedLine(event.currentTarget)
                     // The browser reports a moved caret later than the next key.
                     lastCaretRef.current = event.currentTarget.selectionStart
                     runKeys(event.nativeEvent)
@@ -356,13 +441,12 @@ export function TryNote() {
                   style={FIELD_FONT_STYLE}
                 />
                 <FinishedLineStrikes
+                  {...LAYER}
                   text={note.text}
                   isMarkdown={false}
                   strikeWidthPx={2}
-                  paddingClassName={FIELD_PADDING_CLASS}
-                  fontClassName={FIELD_FONT_CLASS}
-                  fontStyle={FIELD_FONT_STYLE}
                 />
+                <FinishedLineChecks {...LAYER} text={note.text} />
               </div>
             ) : (
               <StaticNote text={note.text} />
@@ -446,7 +530,7 @@ export function TryNote() {
               {refused === 'text' &&
                 `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
               {refused === null &&
-                'CoreLive marks a finished line with - [x]. This note is only for trying: a reload brings the example back.'}
+                'This note is only for trying: a reload brings the example back.'}
             </p>
           </div>
         </div>
@@ -460,8 +544,8 @@ export function TryNote() {
         />
         <figcaption className="type-small mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-muted-foreground">
           <span>
-            A made-up year. The last square is today. You see your own year in
-            CoreLive Dashboard, with a free account.
+            A made-up year. The last square is today. CoreLive shows you your
+            own year.
           </span>
           <span className="flex items-center gap-1.5">
             Fewer
