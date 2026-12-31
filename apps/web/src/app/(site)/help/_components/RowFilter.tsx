@@ -119,6 +119,7 @@ export function RowFilter({
   const field = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const status = useRef<HTMLParagraphElement>(null)
+  const pictureBox = useRef<HTMLDivElement>(null)
   /** The person changed the word just now. An address with a word may lead to a row further down. */
   const isTyped = useRef(false)
   /** The row that a link leads to while the filter still hides it. */
@@ -156,6 +157,8 @@ export function RowFilter({
         fold.open = isFiltered || fold.contains(rowInAddress(list.current!))
       shown += inPart
     }
+    // The picture has its room back before a row is looked for, or it would push that row down again.
+    if (pictureBox.current) pictureBox.current.hidden = isFiltered
     markFound(found, isFiltered ? spellings.flat() : [])
     setCount(isFiltered ? shown : null)
     setCounts(isFiltered ? counts : null)
@@ -190,15 +193,17 @@ export function RowFilter({
         fold.open = true
         row!.scrollIntoView()
       }
-      // The browser cannot go to a hidden row, so all rows come back first.
-      if (!row?.closest('[hidden]')) return
+      // The browser cannot go to a hidden row, so all rows come back first. With a word in the address
+      // that finds the row, `followAddress` brings back only those.
+      if (!row?.closest('[hidden]') || wordInAddress(list.current!)) return
       wanted.current = row
       setQuery('')
     }
     /** Back can lead to an address with another word, which the field has to show. */
     const followAddress = (): void => {
-      showRowOfAddress()
-      if (!wanted.current) setQuery(wordInAddress(list.current!))
+      const row = rowInAddress(list.current!)
+      if (row?.closest('[hidden]')) wanted.current = row
+      setQuery(wordInAddress(list.current!))
     }
     window.addEventListener('hashchange', showRowOfAddress)
     window.addEventListener('popstate', followAddress)
@@ -285,7 +290,7 @@ export function RowFilter({
         {count !== null && `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
       {picture && (
-        <div hidden={count !== null} className="mt-4">
+        <div ref={pictureBox} className="mt-4">
           {picture}
         </div>
       )}

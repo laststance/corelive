@@ -115,7 +115,10 @@ export function ReferenceRows({
       {folded ? (
         <details className="group/rows mt-3">
           <summary className="type-body inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md font-medium underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            {folded}
+            <span className="group-open/rows:hidden">{folded}</span>
+            <span className="hidden group-open/rows:inline">
+              Close this list
+            </span>
             <ChevronDown
               aria-hidden="true"
               className="size-4 text-muted-foreground group-open/rows:rotate-180"

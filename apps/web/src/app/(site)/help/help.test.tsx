@@ -240,12 +240,20 @@ test('every article with steps says what to do when they do not work', async () 
     // Act
     show(`/help/${slug}`, await visitArticle(slug))
 
-    // Assert: what a person sees then stands there in bold, or the last line asks for it
-    const signs = [...document.querySelectorAll('strong')].map(
-      ({ textContent }) => textContent,
-    )
-    if (stuck) expect(signs, slug).toContain(plainText(stuck[0]!.sign))
-    else expect(screen.getByText(/^Does it still not work\?/)).toBeVisible()
+    // Assert: each sign stands there in bold, with its help right behind it
+    for (const { sign } of stuck ?? []) {
+      const shown = [...document.querySelectorAll('strong')].find(
+        ({ textContent }) => textContent === plainText(sign),
+      )
+      expect(shown, `${slug}: ${sign}`).toBeVisible()
+      // Keys look different on the page, so this only asks for a whole sentence behind the sign.
+      expect(
+        shown!.parentElement!.textContent.slice(shown!.textContent.length + 1),
+        `${slug}: ${sign}`,
+      ).toMatch(/^\S.{15}/)
+    }
+    if (!stuck)
+      expect(screen.getByText(/^Does it still not work\?/)).toBeVisible()
     cleanup()
   }
 })
@@ -527,7 +535,9 @@ test('the article about reports says what works without a GitHub account', async
   ).toHaveAttribute('href', '/help/bring-writing-back')
   const report = new URL(
     screen
-      .getByRole('link', { name: 'start a new report' })
+      .getByRole('link', {
+        name: 'start a new report (on another website, in a new tab)',
+      })
       .getAttribute('href')!,
   )
   expect(report.searchParams.get('body')).toMatch(
@@ -655,10 +665,11 @@ test('the article about reports is where every other page leads, and does not le
 
   // Assert
   expect(screen.queryByRole('link', { name: 'Tell us' })).toBeNull()
-  expect(screen.getByRole('link', { name: 'the list' })).toHaveAttribute(
-    'href',
-    'https://github.com/laststance/corelive/issues',
-  )
+  expect(
+    screen.getByRole('link', {
+      name: 'the list (on another website, in a new tab)',
+    }),
+  ).toHaveAttribute('href', 'https://github.com/laststance/corelive/issues')
 })
 
 test('the settings page explains each setting with its choices and its first value', async () => {
@@ -988,7 +999,9 @@ test('an article names each thing that can go wrong, with what helps right behin
   // Assert
   expect(
     [...document.querySelectorAll('strong')]
-      .filter(({ textContent }) => textContent.endsWith('?'))
+      .filter(
+        (sign) => sign.textContent.endsWith('?') && sign.checkVisibility(),
+      )
       .map(({ parentElement }) => parentElement!.textContent),
   ).toEqual([
     expect.stringMatching(
@@ -1053,6 +1066,31 @@ test('tools that few people need are folded, and a word of the filter opens them
 
   // Assert
   expect(row).not.toBeVisible()
+})
+
+// Value: protects=a person who goes back to a list that they had filtered; fails_when=Back clears the word of the filter,
+// because the row of the same address is hidden at that moment; no_claim=where the browser scrolls.
+test('Back brings the word of the filter again, also when the address has a row', async () => {
+  // Arrange: another word hides the row
+  const user = userEvent.setup()
+  show('/help/reference/agent-tools', <AgentToolsPage />)
+  const field = screen.getByRole('searchbox', { name: /^Filter/ })
+  await user.type(field, 'journal')
+  expect(document.getElementById('paste_text')).not.toBeVisible()
+
+  // Act: the browser goes back, and tells it in two events
+  window.history.replaceState(null, '', '?filter=paste#paste_text')
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  })
+  act(() => {
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+
+  // Assert
+  expect(field).toHaveValue('paste')
+  expect(document.getElementById('paste_text')).toBeVisible()
 })
 
 // Value: protects=a person who filters in the middle of a long page; fails_when=the results stay above the window, so

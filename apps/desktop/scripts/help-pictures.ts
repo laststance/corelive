@@ -108,35 +108,38 @@ async function openChromeWithExtension(
   options: BrowserContextOptions,
 ): Promise<BrowserContext> {
   const profile = await mkdtemp(join(tmpdir(), 'corelive-help-chrome-'))
+  /** Chrome still writes a little after its end. What is left then lies in the folder for temporary files. */
+  const removeProfile = async (): Promise<void> =>
+    rm(profile, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 200,
+    }).catch(() => undefined)
   const mode = options.colorScheme === 'dark' ? 2 : 1
-  await mkdir(join(profile, 'Default'))
-  await writeFile(
-    join(profile, 'Default/Preferences'),
-    JSON.stringify({
-      browser: { theme: { color_scheme: mode, color_scheme2: mode } },
-    }),
-  )
-  const context = await chromium.launchPersistentContext(profile, {
-    ...options,
-    // The small headless browser of the other pictures has no page for extensions.
-    channel: 'chromium',
-    args: [
-      `--disable-extensions-except=${EXTENSION}`,
-      `--load-extension=${EXTENSION}`,
-    ],
-  })
-  // Chrome still writes a little after its end.
-  context.once(
-    'close',
-    () =>
-      void rm(profile, {
-        recursive: true,
-        force: true,
-        maxRetries: 10,
-        retryDelay: 200,
+  try {
+    await mkdir(join(profile, 'Default'))
+    await writeFile(
+      join(profile, 'Default/Preferences'),
+      JSON.stringify({
+        browser: { theme: { color_scheme: mode, color_scheme2: mode } },
       }),
-  )
-  return context
+    )
+    const context = await chromium.launchPersistentContext(profile, {
+      ...options,
+      // The small headless browser of the other pictures has no page for extensions.
+      channel: 'chromium',
+      args: [
+        `--disable-extensions-except=${EXTENSION}`,
+        `--load-extension=${EXTENSION}`,
+      ],
+    })
+    context.once('close', () => void removeProfile())
+    return context
+  } catch (error) {
+    await removeProfile()
+    throw error
+  }
 }
 
 /** Makes one picture in both color schemes. Each scheme gets a fixture of its own, with an empty note. */

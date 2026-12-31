@@ -210,7 +210,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Click **Details** at the top of the window.',
               'Click **Change category** beside the line.',
-              'Choose the other category, and click **Confirm**.',
+              'Choose the other category, and click **Move**.',
             ],
             picture: 'two-finished-lines',
           },
@@ -636,7 +636,7 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Click **Not saved** at the top of the window. It is the **Details** button, which says this as long as something is not saved.',
           'Click **Retry**.',
-          'If it still says **Not saved**, click **Copy writing**, and paste the text into another app. **Copy unsaved categories** beside it copies all notes that are not saved.',
+          'If it still says **Not saved**, click **Copy writing**, and paste the text into another app. If you wrote in several categories, click **Copy unsaved categories** instead. It copies all of them.',
           'Check in __System Settings ▸ General ▸ Storage__ that your Mac has free space, and click **Retry** again.',
         ],
         worked:
@@ -644,7 +644,7 @@ export const TOPICS: readonly Topic[] = [
         stuck: [
           {
             sign: '**Retry** does not help, and your Mac has free space?',
-            text: 'Keep the text in the other app, and open the Apple menu. Choose __Force Quit…__, and end CoreLive there, because it does not quit by itself while something is not saved. Then restart your Mac, and open CoreLive again.',
+            text: 'First look whether the text of all your categories is in the other app, because the next step deletes what is not saved. Then open the Apple menu, choose __Force Quit…__, and end CoreLive there. It does not quit by itself while something is not saved. Restart your Mac, and open CoreLive again.',
           },
         ],
         notes: [
@@ -1531,7 +1531,7 @@ export const TOPICS: readonly Topic[] = [
         stuck: [
           {
             sign: 'The notes are empty?',
-            text: 'The older folder has another name, and CoreLive made a new `offline`. Quit CoreLive, rename the new one to `empty notes`, and rename the older folder to `offline`.',
+            text: 'Look at the folder `CoreLive` in Finder. If the older folder has another name there, such as `offline copy`, CoreLive made a new `offline`. Quit CoreLive, rename the new one to `empty notes`, and rename the older folder to `offline`.',
           },
         ],
         ways: [
@@ -1573,7 +1573,7 @@ export const TOPICS: readonly Topic[] = [
               },
               {
                 name: '`empty notes`',
-                text: 'A folder that CoreLive made new, because no `offline` was there. You can delete it.',
+                text: 'A folder that CoreLive made new, because no `offline` was there. Keep it until you have all that you need.',
               },
             ],
           },
