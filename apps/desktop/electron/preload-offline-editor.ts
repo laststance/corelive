@@ -1,7 +1,7 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import { contextBridge } from 'electron'
 
-import { subscribeToMain } from './ipc/subscribeToMain'
+import { subscribeToMain, subscribeWithEarlyEvent } from './ipc/subscribeToMain'
 import { typedInvoke } from './ipc/typedInvoke'
 import { isLocalEditorDocument } from './offline/localEditorOrigin'
 
@@ -27,6 +27,10 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
           offset,
           limit,
         ),
+      year: async (generation, query) =>
+        typedInvoke('offline-editor-year', generation, query),
+      yearDay: async (generation, query) =>
+        typedInvoke('offline-editor-year-day', generation, query),
       signIn: async () => typedInvoke('offline-editor-sign-in'),
       syncDetails: async (generation) =>
         typedInvoke('offline-editor-sync-details', generation),
@@ -44,6 +48,9 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       onShown: (listener) => subscribeToMain('offline-editor-shown', listener),
       onFileOpened: (listener) =>
         subscribeToMain('offline-editor-file-opened', listener),
+      onRevealed: (listener) =>
+        subscribeToMain('offline-editor-revealed', listener),
+      onOpenYear: subscribeWithEarlyEvent('offline-editor-open-year'),
       replyFlush: async (request, saved) =>
         typedInvoke('offline-editor-flush-result', request, saved),
     },

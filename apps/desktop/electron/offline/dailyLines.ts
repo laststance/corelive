@@ -7,11 +7,10 @@
  * @module dailyLines
  */
 import type { OfflineWorkspace } from '@corelive/desktop-contract/offline-workspace-v2'
-
 import {
   getTaskKey,
   parseCheckboxLine,
-} from '../../renderer/editor/liveEditorUtils'
+} from '@corelive/live-editor/checkbox-lines'
 
 import { effectiveCategory } from './effectiveCategory'
 

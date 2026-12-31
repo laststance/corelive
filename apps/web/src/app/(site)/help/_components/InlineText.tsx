@@ -59,7 +59,7 @@ export function InlineText({ text }: { text: string }) {
 /** A path that can go on in the next line after a slash, but not after its first one. Copied, it is still the same path.
  * @example <BreakablePath path="~/Library/Application Support/CoreLive/" />
  */
-export function BreakablePath({ path }: { path: string }) {
+function BreakablePath({ path }: { path: string }) {
   return path.split(/(?<=[\w.~]\/)/).map((part, index) => (
     // The parts of one path never move, so the place is a safe key.
     <Fragment key={index}>

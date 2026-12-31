@@ -28,7 +28,7 @@ import type { CompletionSyncOperation } from '@corelive/desktop-contract/offline
  * LiveEditor caller shares one source of truth for checkbox detection instead
  * of redefining the grammar.
  */
-const CHECKBOX_LINE_REGEX = /^([ \t]*)- \[([ x])\] (.+)$/
+const CHECKBOX_LINE_REGEX = /^([ \t]*)- \[([ x])\] (.+)$/s
 
 /** Maximum allowed Completed.title length, mirroring the `varchar(255)` title column in `apps/web/src/db/schema.ts`. */
 export const COMPLETED_TITLE_MAX_LENGTH = 255

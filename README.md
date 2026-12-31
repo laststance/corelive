@@ -2,7 +2,7 @@
 
 CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.
 
-You need no account and no connection. A heatmap shows a year of finished lines when you connect CoreLive Dashboard.
+You need no account and no connection. **Your year** shows the lines you finished on each of the last 365 days.
 
 ## Install
 
@@ -19,6 +19,7 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 [www.corelive.app/help](https://www.corelive.app/help) explains everything, from the first line to every setting, menu item, and key. In CoreLive, choose **Help ▸ Documentation**.
 
 - [Finish a line](https://www.corelive.app/help/finish-a-line), and [bring it back](https://www.corelive.app/help/undo)
+- [See your year](https://www.corelive.app/help/your-year)
 - [Open and save text files](https://www.corelive.app/help/files)
 - [Add a page from Chrome](https://www.corelive.app/help/chrome)
 - [Connect an AI agent](https://www.corelive.app/help/ai-agents), and [what it can do](https://www.corelive.app/help/reference/agent-tools)
@@ -43,11 +44,11 @@ You need [Docker](https://docs.docker.com/get-docker/), [pnpm](https://pnpm.io/)
 4. Run `pnpm db:migrate`.
 5. Run `pnpm dev`, and open `http://localhost:4991`.
 
-`pnpm electron:dev` starts the Mac app together with the web app. `pnpm electron:build:ts && pnpm electron` starts it alone.
+`pnpm electron:dev` starts the Mac app together with the web app. `pnpm build:assets && pnpm electron:build:ts && pnpm electron` starts it alone.
 
 Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, the theme check, and Fallow. Tests that need a real database run with `pnpm test:db`.
 
-`pnpm check:help` compares the help in `apps/web/src/app/(site)/help/_content` with the app. It fails when a setting, menu item, button, or agent tool has no help, or when the help names one that is gone. After a change of LiveEditor or Settings, `pnpm electron:build:ts && pnpm help:pictures` makes the pictures of the help again.
+`pnpm check:help` compares the help in `apps/web/src/app/(site)/help/_content` with the app. It fails when a setting, menu item, button, key, or agent tool has no help, or when the help names one that is gone. After a change of LiveEditor or Settings, `pnpm build:assets && pnpm electron:build:ts && pnpm help:pictures` makes the pictures of the help again.
 
 ### Check a change without touching the desktop
 
@@ -60,7 +61,9 @@ These commands draw the real screens with test data in a headless browser. They 
 | `pnpm qa:dashboard`                                             | CoreLive Dashboard                                 |
 | `pnpm qa:browser open <url>`, then `pnpm qa:browser screenshot` | Any page                                           |
 
-Run `pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
+Run `pnpm build:assets && pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
+
+The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`.
 
 ### Release the Mac app
 

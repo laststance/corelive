@@ -129,6 +129,8 @@ async function createFixture(
       worker.call('undoHistory', { offset, limit }),
     recoveryCopies: async (_generation, offset, limit) =>
       worker.call('recoveryCopies', { offset, limit }),
+    year: async (_generation, query) => worker.call('finishedYear', query),
+    yearDay: async (_generation, query) => worker.call('finishedDay', query),
     signIn: async () => undefined,
     syncDetails: async () => ({
       rows: [],
@@ -151,6 +153,8 @@ async function createFixture(
       return () => flushListeners.delete(listener)
     },
     onFileOpened: () => () => undefined,
+    onRevealed: () => () => undefined,
+    onOpenYear: () => () => undefined,
     onShown: (listener) => {
       shownListeners.add(listener)
       return () => shownListeners.delete(listener)

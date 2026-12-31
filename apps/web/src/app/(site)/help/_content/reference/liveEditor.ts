@@ -25,44 +25,94 @@ export const LIVE_EDITOR: ReferencePage = {
           also: ['Attention', 'Not saved', 'Saving'],
         },
         {
-          name: 'The arrow beside Details',
+          name: 'Your year',
           mark: 2,
+          text: 'Shows each of the last 365 days with the lines you finished on this Mac. [[⌘Y]] does the same.',
+        },
+        {
+          name: 'The arrow in the middle',
+          mark: 3,
           covers: ['Undo last completion'],
           text: `Puts the line you just finished back. The arrow stays for ${DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000} seconds, and Settings can change that.`,
         },
         {
           name: 'Follow Spaces',
-          mark: 3,
+          mark: 4,
           text: 'Shows LiveEditor on every desktop of your Mac.',
           starts: 'Off',
         },
         {
           name: '✕',
-          mark: 4,
+          mark: 5,
           covers: ['Close LiveEditor'],
           text: 'Hides LiveEditor. Your writing is saved first, and CoreLive keeps running.',
         },
         {
           name: 'The name of the category',
-          mark: 5,
+          mark: 6,
           covers: ['Writing category'],
           text: 'Opens the menu.',
         },
         {
           name: 'Opacity',
-          mark: 6,
+          mark: 7,
           text: `How solid the window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%.`,
           starts: '95%',
         },
         {
           name: 'The note',
-          mark: 7,
+          mark: 8,
           covers: ['Write one thing'],
           text: 'The place for your writing. [[⌘ Enter]] finishes the line you are in.',
         },
         {
           name: 'Keep line',
           text: 'Finishes the line you are in. It appears only on a touch screen.',
+        },
+      ],
+    },
+    {
+      title: 'Your year',
+      text: 'It opens over the note, from the button **Your year** or with [[⌘Y]].',
+      entries: [
+        {
+          name: 'A day',
+          covers: [],
+          text: 'Shows the lines of that day below. Point at it to see how many there are.',
+          fromData: [
+            'YearGrid.tsx: CALENDAR_DAY_FORMATS[style].format(new Date(`${isoDate}T00:00:00Z`))',
+          ],
+        },
+        {
+          name: 'Today',
+          text: 'Goes back to today.',
+        },
+        {
+          name: 'The calendar',
+          covers: ['Choose a day'],
+          text: 'Opens any day of the year.',
+        },
+        {
+          name: 'The arrow to the left',
+          covers: ['Previous day'],
+          text: 'Opens the day before.',
+        },
+        {
+          name: 'The arrow to the right',
+          covers: ['Next day'],
+          text: 'Opens the day after.',
+        },
+        {
+          name: 'Show more',
+          text: 'Shows the other lines of a day with many lines.',
+        },
+        {
+          name: 'Write a line',
+          text: 'Goes to the note. It appears while the year has no finished line.',
+        },
+        {
+          name: 'Try again',
+          text: 'Appears when lines could not be read. It reads them again.',
         },
       ],
     },

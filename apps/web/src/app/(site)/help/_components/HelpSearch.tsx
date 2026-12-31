@@ -192,8 +192,8 @@ export function HelpSearch({ className }: { className?: string }) {
       >
         <Search aria-hidden="true" />
         Search the help
-        <span aria-hidden="true" className="ml-auto max-sm:hidden">
-          <Keys>⌘K</Keys>
+        <span aria-hidden="true" className="pointer-coarse:hidden ml-auto">
+          ⌘K
         </span>
       </Button>
       <Dialog open={isOpen} onOpenChange={(next) => (next ? open() : close())}>

@@ -1,6 +1,6 @@
+import { CodeLine } from '../../_components/CodeLine'
 import type { Step } from '../_content/types'
 
-import { CodeBlock } from './CodeBlock'
 import { InlineText } from './InlineText'
 
 /**
@@ -23,8 +23,15 @@ export function Steps({ steps }: { steps: readonly Step[] }) {
               <p className="text-pretty text-base leading-7">
                 <InlineText text={text} />
               </p>
-              {copy.map((block) => (
-                <CodeBlock key={block.text} {...block} />
+              {copy.map(({ label, what, text: copied }) => (
+                <div key={copied}>
+                  {label && <p className="type-body font-medium">{label}</p>}
+                  <CodeLine
+                    label={`Copy ${what}${label ? ` for ${label}` : ''}`}
+                  >
+                    {copied}
+                  </CodeLine>
+                </div>
               ))}
             </div>
           </li>

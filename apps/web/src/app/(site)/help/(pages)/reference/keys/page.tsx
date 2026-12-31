@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Fragment } from 'react'
 
 import { InlineText } from '../../../_components/InlineText'
 import { Keys } from '../../../_components/Keys'
@@ -7,7 +8,6 @@ import {
   ReferenceRow,
   ReferenceRows,
 } from '../../../_components/ReferenceFrame'
-import { SignNames } from '../../../_components/SignNames'
 import { REFERENCE_SUMMARIES } from '../../../_content'
 import { anchorFor } from '../../../_content/anchors'
 import { plainText } from '../../../_content/parseInline'
@@ -30,7 +30,6 @@ export default function KeysPage() {
       title={title}
       text="Start with [[⌘ Enter]]. It is the only key you need."
       count={count}
-      intro={<SignNames />}
       sections={KEY_GROUPS.map((group) => ({
         title: group.title,
         count: group.entries.length,
@@ -42,11 +41,19 @@ export default function KeysPage() {
             <ReferenceRow
               key={text}
               id={anchorFor(group.title, plainText(text))}
-              isNarrow
+              find={keys.join(' ')}
               name={
-                <span className="flex flex-wrap gap-1.5">
-                  {keys.map((key) => (
-                    <Keys key={key}>{key}</Keys>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {keys.map((key, index) => (
+                    <Fragment key={key}>
+                      {/* Without the word, two keys look as if they were pressed together. */}
+                      {index > 0 && (
+                        <span className="font-normal text-muted-foreground">
+                          or
+                        </span>
+                      )}
+                      <Keys>{key}</Keys>
+                    </Fragment>
                   ))}
                 </span>
               }

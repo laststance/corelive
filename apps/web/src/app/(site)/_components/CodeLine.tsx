@@ -1,0 +1,69 @@
+'use client'
+
+import { Check, Copy } from 'lucide-react'
+import { Fragment, useState } from 'react'
+
+import { Button } from '@/components/ui/button'
+import { useMounted } from '@/hooks/use-mounted'
+import { cn } from '@/lib/utils'
+
+/**
+ * A command or a folder that a visitor takes along, with a button that copies it.
+ *
+ * It breaks after a space or a slash and never inside a word, because a person may type it. Lines
+ * and spaces at their start stay as they are, so it can hold a part of a settings file too.
+ * @param children - The text that the button copies, letter by letter.
+ * @param label - What the button copies, for a screen reader: "Copy the command".
+ * @example <CodeLine label="Copy the folder">~/Library</CodeLine>
+ */
+export function CodeLine({
+  children,
+  label,
+}: {
+  children: string
+  label: string
+}) {
+  const isScripted = useMounted()
+  const [result, setResult] = useState<'copied' | 'failed' | null>(null)
+
+  /** Copies the text, or says how to do it by hand when the browser refuses. */
+  const copy = async (): Promise<void> => {
+    // A screen reader says the same answer again only after it was gone.
+    setResult(null)
+    try {
+      await navigator.clipboard.writeText(children)
+      setResult('copied')
+    } catch {
+      setResult('failed')
+    }
+  }
+
+  return (
+    <div className="mt-2">
+      <div className="bg-muted/40 flex items-start gap-2 rounded-lg border p-1.5 pl-3 text-foreground">
+        <code className="type-data min-w-0 flex-1 self-center py-1 leading-5">
+          {children.split(/(?<= |[^\s"'(]\/)(?![/ ])/).map((part, index) => (
+            <Fragment key={index}>
+              <wbr />
+              <span className="whitespace-pre">{part}</span>
+            </Fragment>
+          ))}
+        </code>
+        <Button
+          variant="ghost"
+          aria-label={label}
+          onClick={copy}
+          className={cn('shrink-0 px-2.5', !isScripted && 'invisible')}
+        >
+          {result === 'copied' ? <Check /> : <Copy />}
+          Copy
+        </Button>
+      </div>
+      <p role="status" className="type-small text-muted-foreground">
+        {result === 'copied' && 'Copied.'}
+        {result === 'failed' &&
+          'The browser did not allow it. Select the text and copy it.'}
+      </p>
+    </div>
+  )
+}

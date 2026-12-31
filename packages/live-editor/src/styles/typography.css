@@ -13,7 +13,9 @@
 @utility type-h1 {
   font-family: var(--font-sans);
   font-size: 36px;
+  line-height: 1.15;
   font-weight: 600;
+  letter-spacing: -0.02em;
 }
 @utility type-h2 {
   font-family: var(--font-sans);

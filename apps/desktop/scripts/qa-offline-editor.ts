@@ -6,6 +6,10 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  FinishedDayQuerySchema,
+  FinishedYearQuerySchema,
+} from '@corelive/desktop-contract/offline-editor-api'
+import {
   DEVICE_OWNER_ID,
   DEVICE_WORKSPACE_FILE_NAME,
   OfflineWorkspaceSchema,
@@ -31,6 +35,7 @@ import {
   EDITOR_FIXTURES,
   type EditorFixtureSpec,
 } from './qa-fixture-states'
+import { addYearOfLines, YEAR_CATEGORY_NAMES } from './qa-year-fixture'
 
 const COMMAND = 'qa:offline-editor'
 const repo = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../..')
@@ -109,6 +114,7 @@ const INITIAL_SYNC: Record<EditorFixtureSpec['name'], SyncControl> = {
   'signed-out': 'local-only',
   'session-expired': 'sign-in-required',
   attached: 'idle',
+  year: 'local-only',
   recovery: 'local-only',
 }
 const QA_ACCOUNT_ID = 'synthetic-offline-qa'
@@ -158,7 +164,7 @@ async function createEditorFixture(
   await initializeDeviceWorkspace(data, {
     ...(bound ? { boundAccountId: QA_ACCOUNT_ID, displayEmail: QA_EMAIL } : {}),
     notes:
-      name === 'local-only' || name === 'recovery'
+      name === 'local-only' || name === 'recovery' || name === 'year'
         ? {}
         : name === 'signed-out' || name === 'session-expired'
           ? { 1: 'A small offline win\nAnother idea' }
@@ -170,6 +176,7 @@ async function createEditorFixture(
     ...(name === 'attached'
       ? { categoryNames: categories.map((category) => category.name) }
       : {}),
+    ...(name === 'year' ? { categoryNames: YEAR_CATEGORY_NAMES } : {}),
   })
   try {
     if (name === 'recovery') {
@@ -186,7 +193,10 @@ async function createEditorFixture(
       }))
       await writeFile(file.path, '{ "corrupt": ')
     } else {
+      if (name === 'year') await addYearOfLines(data)
       await worker.call('open', null)
+      // The first idle minute of the app does this too: only the last two days stay in the workspace.
+      if (name === 'year') await worker.call('archive', null)
       if (name === 'signed-out' || name === 'session-expired')
         await seedCompletions(worker)
     }
@@ -221,6 +231,14 @@ async function createEditorFixture(
     for (const response of clients)
       response.write(`event: ${event}\ndata: ${JSON.stringify(value)}\n\n`)
   }
+  let isYearWanted = false
+  /** Opens the year once the page has both asked for its snapshot and connected to the events. */
+  const sendWantedYear = (): void => {
+    if (!isYearWanted || clients.size === 0) return
+    isYearWanted = false
+    // After the snapshot itself, as in main.
+    setTimeout(() => broadcast('openYear', false))
+  }
   /** Maps the fixture's legacy control names onto the D2 sync status object. */
   const readySnapshot = async () => {
     const workspace = await worker.call('open', null)
@@ -244,7 +262,12 @@ async function createEditorFixture(
   const publish = async (): Promise<void> =>
     broadcast('changed', await snapshot())
   async function rpc(method: string, args: unknown[]): Promise<unknown> {
-    if (method === 'snapshot') return snapshot()
+    if (method === 'snapshot') {
+      // Main answers View ▸ Your Year like this when the page was still loading.
+      isYearWanted = name === 'year'
+      sendWantedYear()
+      return snapshot()
+    }
     if (method === 'getOpacity') return opacity
     if (method === 'setOpacity') {
       opacity = Number(args[0])
@@ -322,6 +345,10 @@ async function createEditorFixture(
         offset: Number(args[1]),
         limit: Number(args[2]),
       })
+    if (method === 'year')
+      return worker.call('finishedYear', FinishedYearQuerySchema.parse(args[1]))
+    if (method === 'yearDay')
+      return worker.call('finishedDay', FinishedDayQuerySchema.parse(args[1]))
     if (method === 'command') {
       if (fail) return { ok: false, reason: 'storage-failed' }
       try {
@@ -362,6 +389,7 @@ async function createEditorFixture(
       phase: z.enum(['ready', 'recovery']).optional(),
       restart: z.boolean().optional(),
       shown: z.boolean().optional(),
+      openYear: z.boolean().optional(),
       removeCategory: z.number().int().min(1).max(3).optional(),
       theme: z.string().max(80).optional(),
       settings: UserSettingsPatchSchema.optional(),
@@ -391,7 +419,9 @@ async function createEditorFixture(
     if (input.shown) {
       hidden = false
       broadcast('shown', null)
+      broadcast('revealed', null)
     }
+    if (input.openYear) broadcast('openYear', true)
     if (input.removeCategory)
       await worker.call('reconcile', {
         accountId: QA_ACCOUNT_ID,
@@ -482,11 +512,11 @@ async function createEditorFixture(
     }
   }
   const bridge = `
-const listeners={changed:new Set(),flush:new Set(),shown:new Set(),category:new Set()};
+const listeners={changed:new Set(),flush:new Set(),shown:new Set(),category:new Set(),openYear:new Set(),revealed:new Set()};
 const stream=new EventSource('/events'); for(const [event,set] of Object.entries(listeners))stream.addEventListener(event,e=>{const data=JSON.parse(e.data);for(const listener of set)listener(data)});
 const call=async(method,...args)=>{const response=await fetch('/rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({method,args})});const value=await response.json();if(!response.ok)throw new Error(value.error);return value.result};
 const listen=(event,listener)=>{listeners[event].add(listener);return()=>listeners[event].delete(listener)};
-window.liveEditorAPI={workspace:{version:1,snapshot:()=>call('snapshot'),draft:(...a)=>call('draft',...a),command:(...a)=>call('command',...a),retry:()=>call('retry'),details:(...a)=>call('details',...a),undoHistory:(...a)=>call('undoHistory',...a),recoveryCopies:(...a)=>call('recoveryCopies',...a),signIn:()=>call('signIn'),syncDetails:(...a)=>call('syncDetails',...a),copyWriting:(...a)=>call('copyWriting',...a),export:(...a)=>call('export',...a),previewRecovery:(...a)=>call('previewRecovery',...a),recover:(...a)=>call('recover',...a),replyFlush:(...a)=>call('replyFlush',...a),subscribe:l=>listen('changed',l),onFlush:l=>listen('flush',l),onShown:l=>listen('shown',id=>l(id??undefined)),onFileOpened:()=>()=>{}},window:{close:()=>call('hide'),getOpacity:()=>call('getOpacity'),setOpacity:v=>call('setOpacity',v),getBounds:async()=>null,setBounds:async()=>{}},spaces:{getVisibleOnAllWorkspaces:()=>call('getSpaces'),setVisibleOnAllWorkspaces:v=>call('setSpaces',v)},note:{get:async()=>{throw new Error('Legacy note path must not run')},set:async()=>{throw new Error('Legacy note path must not run')}}};
+window.liveEditorAPI={workspace:{version:1,snapshot:()=>call('snapshot'),draft:(...a)=>call('draft',...a),command:(...a)=>call('command',...a),retry:()=>call('retry'),details:(...a)=>call('details',...a),undoHistory:(...a)=>call('undoHistory',...a),recoveryCopies:(...a)=>call('recoveryCopies',...a),signIn:()=>call('signIn'),syncDetails:(...a)=>call('syncDetails',...a),copyWriting:(...a)=>call('copyWriting',...a),export:(...a)=>call('export',...a),previewRecovery:(...a)=>call('previewRecovery',...a),recover:(...a)=>call('recover',...a),replyFlush:(...a)=>call('replyFlush',...a),subscribe:l=>listen('changed',l),onFlush:l=>listen('flush',l),onShown:l=>listen('shown',id=>l(id??undefined)),year:(...a)=>call('year',...a),yearDay:(...a)=>call('yearDay',...a),onFileOpened:()=>()=>{},onOpenYear:l=>listen('openYear',l),onRevealed:l=>listen('revealed',l)},window:{close:()=>call('hide'),getOpacity:()=>call('getOpacity'),setOpacity:v=>call('setOpacity',v),getBounds:async()=>null,setBounds:async()=>{}},spaces:{getVisibleOnAllWorkspaces:()=>call('getSpaces'),setVisibleOnAllWorkspaces:v=>call('setSpaces',v)},note:{get:async()=>{throw new Error('Legacy note path must not run')},set:async()=>{throw new Error('Legacy note path must not run')}}};
 window.liveEditorEnv={isElectron:true,isLiveEditor:true,platform:'darwin'};
 window.__offlineFixture={control:async(input)=>{const response=await fetch('/control',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});if(!response.ok)throw new Error('Control failed');return response.json()}};
 `
@@ -516,6 +546,7 @@ window.__offlineFixture={control:async(input)=>{const response=await fetch('/con
         })
         response.write(': ready\n\n')
         clients.add(response)
+        sendWantedYear()
         request.on('close', () => clients.delete(response))
         return
       }

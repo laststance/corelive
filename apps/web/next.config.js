@@ -67,6 +67,9 @@ const nextConfig = {
   // Performance optimizations
   experimental: {
     optimizeCss: true,
+    // Most visitors of the public pages come once. The styles in the page save them a request that
+    // blocks the first paint; whoever comes back downloads about 22 KB again (measured in #281).
+    inlineCss: true,
     optimizePackageImports: [
       '@radix-ui/react-accordion',
       '@radix-ui/react-alert-dialog',

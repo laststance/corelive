@@ -4,7 +4,7 @@
  * It starts the headless fixtures of LiveEditor, Settings and CoreLive Dashboard, and the small
  * window of the Chrome extension. It uses them as a person would, draws the numbers of the steps on
  * them, and saves each one in light and in dark. Run it again after a change of these windows:
- * `pnpm electron:build:ts && pnpm help:pictures`. A name as argument makes only that picture.
+ * `pnpm build:assets && pnpm electron:build:ts && pnpm help:pictures`. A name as argument makes only that picture.
  *
  * @module help-pictures
  */
@@ -28,6 +28,8 @@ const PICTURES = join(repository, 'apps/web/src/app/(site)/help/_pictures')
 const TSX = join(repository, 'node_modules/tsx/dist/cli.mjs')
 /** The width of the Settings window on a new Mac. */
 const WIDTH = 360
+/** As narrow as LiveEditor can be with all buttons in one row. A new Mac opens it at 480. */
+const EDITOR_WIDTH = 460
 
 /** One thing that a person does in the window. The script in the browser reads these. */
 type Step =
@@ -38,19 +40,22 @@ type Step =
   | { choose: string }
   /** Scrolls until this text stands at the top, with some space above it. */
   | { show: string; below: number }
+  /** Takes the focus away, so that no ring is on the picture. */
+  | { blur: true }
   /** Changes the fixture, for example so that saving fails. */
   | { control: Record<string, unknown> }
 
 interface Picture {
   /** The fixture that `qa:offline-editor` or `qa:settings` offers. */
-  window: 'local-only' | 'recovery' | 'settings' | 'dashboard' | 'chrome'
+  window:
+    'local-only' | 'year' | 'recovery' | 'settings' | 'dashboard' | 'chrome'
   /** The state of Settings, as `qa-fixture-states.ts` names it. */
   state?: string
-  /** Without one, the width of the Settings window; LiveEditor works at that width too. */
+  /** Without one, {@link WIDTH} for Settings and {@link EDITOR_WIDTH} for LiveEditor. */
   width?: number
   height: number
   steps: Step[]
-  /** The number of each step of the article, with the name of what it is about. `text:` puts it above the words, where the control has no room. */
+  /** The number of each step of the article, with the name of what it is about. `text:` marks the words and not the control, and `above:` leaves its left side free. */
   marks?: Readonly<Record<number, string>>
 }
 
@@ -106,13 +111,21 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
     ],
     marks: {
       1: 'Details',
-      2: 'Undo last completion',
-      3: 'text:Follow Spaces',
-      4: 'Close LiveEditor',
-      5: 'Writing category',
-      6: 'text:Opacity',
-      7: 'Write one thing',
+      2: 'above:Your year',
+      3: 'above:Undo last completion',
+      4: 'text:Follow Spaces',
+      5: 'Close LiveEditor',
+      6: 'Writing category',
+      7: 'text:Opacity',
+      8: 'Write one thing',
     },
+  },
+  year: {
+    window: 'year',
+    width: 480,
+    height: 690,
+    // A window that a person opened with the mouse shows no ring around the title.
+    steps: [{ blur: true }],
   },
   details: {
     window: 'local-only',
@@ -133,7 +146,7 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       ...finish('Water the plants'),
       { type: 'Plan the weekend' },
       { click: 'Details' },
-      { show: 'Export writing', below: 150 },
+      { show: 'Export writing', below: 100 },
     ],
     marks: { 1: 'Details', 2: 'Export writing' },
   },
@@ -195,7 +208,7 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
   },
   recovery: {
     window: 'recovery',
-    height: 380,
+    height: 270,
     steps: [],
     marks: { 1: 'Export files', 2: 'Preview recovery copy' },
   },
@@ -317,7 +330,7 @@ const BROWSER_SCRIPT = `async (page) => {
     });
     const view = await context.newPage();
     await view.goto(url[colorScheme]);
-    await view.locator('textarea, select, h1').first().waitFor();
+    await view.locator('textarea:visible, select:visible, h1:visible, h2:visible').first().waitFor();
     await view.waitForTimeout(500);
     const named = (name, exact = false) => view
       .getByRole('button', { name, exact })
@@ -329,6 +342,7 @@ const BROWSER_SCRIPT = `async (page) => {
       .or(view.getByRole('slider', { name, exact }));
     for (const step of steps) {
       if (step.type) await view.keyboard.type(step.type);
+      else if (step.blur) await view.evaluate(() => document.activeElement.blur());
       else if (step.press) await view.keyboard.press(step.press);
       else if (step.click) await named(step.click).first().click();
       else if (step.fill) await view.getByRole('textbox', { name: step.fill }).fill(step.with);
@@ -355,7 +369,7 @@ const BROWSER_SCRIPT = `async (page) => {
     await view.waitForTimeout(900);
     const badges = [];
     for (const [number, name] of Object.entries(marks)) {
-      const words = name.replace('text:', '');
+      const words = name.replace(/^(text|above):/, '');
       // "Undo" is also in the name of the arrow beside Details, and in rows that are scrolled away.
       const seen = async (matches) => {
         for (const match of await matches.all())
@@ -366,7 +380,7 @@ const BROWSER_SCRIPT = `async (page) => {
           })) return match;
         return null;
       };
-      const control = words === name
+      const control = !name.startsWith('text:')
         ? (await seen(named(words, true))) ?? (await seen(named(words)))
         : null;
       const isControl = control !== null;
@@ -387,7 +401,7 @@ const BROWSER_SCRIPT = `async (page) => {
         const top = isAbove ? box.y - 14 : isLarge && box.height > 80 ? box.y - size / 2 : middle;
         badge.style.cssText = 'position:fixed;z-index:2147483647;display:flex;align-items:center;justify-content:center;'
           + 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;font:600 12px/1 -apple-system,system-ui,sans-serif;'
-          + 'left:' + Math.max(2, left) + 'px;top:' + top + 'px;'
+          + 'left:' + Math.max(2, left) + 'px;top:' + Math.max(2, top) + 'px;'
           + (isDark ? 'background:#fafafa;color:#0a0a0a;box-shadow:0 0 0 2px #0a0a0a' : 'background:#0a0a0a;color:#fafafa;box-shadow:0 0 0 2px #ffffff');
         document.body.append(badge);
       }
@@ -462,7 +476,7 @@ async function makePicture(
   {
     window,
     state = 'application',
-    width = WIDTH,
+    width = window === 'settings' ? WIDTH : EDITOR_WIDTH,
     height,
     steps,
     marks = {},

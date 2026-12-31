@@ -1,6 +1,8 @@
 import { DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS } from '@corelive/desktop-contract/live-editor-constants'
 import { DAILY_LINES_MAX } from '@corelive/desktop-contract/offline-workspace-v2'
 
+import { REPOSITORY_URL } from '../../download/releasesUrl'
+
 import { AGENT_TOOLS } from './reference/agentTools'
 import type { Topic } from './types'
 
@@ -52,7 +54,7 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'Click anywhere in the line. The arrow keys bring you there too.',
           'Press [[⌘ Enter]]. CoreLive writes `- [x]` in front of the line, and the words are crossed out.',
-          'To see the day and the time, press **Details** at the top of the window.',
+          'To see when you finished what, press **Your year** at the top of the window.',
         ],
         notes: [
           'Every time counts. When you do the same thing again tomorrow, write it and finish it again.',
@@ -92,6 +94,28 @@ export const TOPICS: readonly Topic[] = [
           'undo mistake wrong accident restore reopen uncheck unfinish return history',
       },
       {
+        slug: 'your-year',
+        label: 'See your year',
+        question: 'How do I see my year?',
+        answer:
+          'Press [[⌘Y]] in CoreLive. Each cell is one of the last 365 days, and it is warmer when you finished more lines.',
+        steps: [
+          'Press **Your year** at the top of the window, or [[⌘Y]].',
+          'Click a cell. Below it stand the lines of that day, with their time and category.',
+          'Press [[⌘Y]] again to go back to your note.',
+        ],
+        notes: [
+          'It needs no account. It shows the lines you finished on this Mac. [CoreLive Dashboard](/help/dashboard) shows those of all Macs that you connect.',
+          'Pages from Chrome and lines from an AI agent count too. A line that you undo does not.',
+          'The arrow keys go from day to day and from week to week. The button with the calendar opens any day of the year.',
+          'A day without a finished line is a “rest day”. A ring marks the best day of each month.',
+        ],
+        picture: 'year',
+        related: ['finish-a-line', 'dashboard', 'reference/live-editor'],
+        words:
+          'year heatmap history statistics calendar review activity past days journal',
+      },
+      {
         slug: 'clear-finished-lines',
         label: 'Clear finished lines',
         question: 'Can finished lines leave my note?',
@@ -103,7 +127,7 @@ export const TOPICS: readonly Topic[] = [
           'Set **Clear delay** to how long a line stays after you finish it.',
         ],
         notes: [
-          'A line that left the note is still in **Details**, and it still counts for your year.',
+          'A line that left the note is still in **Details** and in **Your year**.',
           'You can also delete a finished line from the note yourself, like any text. It stays in **Details** too.',
         ],
         picture: 'settings-clear',
@@ -120,6 +144,43 @@ export const TOPICS: readonly Topic[] = [
   {
     title: 'Fix a problem',
     articles: [
+      {
+        slug: 'does-not-open',
+        label: 'CoreLive does not open',
+        question: 'What if CoreLive does not open?',
+        answer:
+          'Open it from the Applications folder. When macOS shows a message, look for it here.',
+        ways: [
+          {
+            title: 'CoreLive is still in the window of the downloaded file',
+            text: 'Drag it to the Applications folder, and open it there.',
+          },
+          {
+            title:
+              'macOS asks whether you want to open an app from the internet',
+            text: 'Press __Open__. macOS asks this once for each app that you download.',
+          },
+          {
+            title: 'macOS says that the file is damaged',
+            text: 'The download is not complete. Delete the file, and [download it again](/download).',
+          },
+          {
+            title: 'macOS says that this Mac or its version is not supported',
+            text: 'Look at [what you need to run CoreLive](/help/requirements).',
+          },
+          {
+            title: "CoreLive says “Couldn't open LiveEditor”",
+            text: 'Press “Retry”. When that does not help, [download CoreLive](/download) and install it again. Your saved writing stays on your Mac.',
+          },
+          {
+            title: 'Nothing happens',
+            text: 'It may be open already, without a window. See [Where did my window go?](/help/window-is-gone)',
+          },
+        ],
+        related: ['requirements', 'window-is-gone', 'report-a-problem'],
+        words:
+          'open start launch install damaged unsupported supported crash broken not working starting',
+      },
       {
         slug: 'window-is-gone',
         label: 'The window is gone',
@@ -322,7 +383,7 @@ export const TOPICS: readonly Topic[] = [
           'Look whether CoreLive is in the Applications folder. The command points there.',
           {
             text: 'Run this in Terminal. When it shows an error, install CoreLive again from [the download page](/download).',
-            copy: [{ text: `ls ${AGENT_COMMAND}` }],
+            copy: [{ what: 'the command', text: `ls ${AGENT_COMMAND}` }],
           },
           'Compare the command in your agent with the one in [How do I connect an AI agent?](/help/ai-agents)',
           `Restart the agent, and ask it which CoreLive tools it has. There are ${TOOL_COUNT}.`,
@@ -343,7 +404,7 @@ export const TOPICS: readonly Topic[] = [
         before:
           'The list is public. Do not write your email address there, and leave private writing out of your pictures.',
         steps: [
-          'In CoreLive, choose **Help ▸ Report Issue**, or open [the list](https://github.com/laststance/corelive/issues).',
+          `In CoreLive, choose **Help ▸ Report Issue**, or open [the list](${REPOSITORY_URL}/issues).`,
           'Look whether the problem is there already.',
           'If not, press __New issue__, and say what you did, what happened, and what you expected.',
           'Add the version of CoreLive. It is in **CoreLive ▸ About CoreLive**.',
@@ -595,7 +656,7 @@ export const TOPICS: readonly Topic[] = [
           'In Finder, open the __Go__ menu, and choose __Go to Folder…__',
           {
             text: 'Paste this, and press [[Enter]].',
-            copy: [{ text: WRITING_FOLDER }],
+            copy: [{ what: 'the folder', text: WRITING_FOLDER }],
           },
         ],
         notes: [
@@ -640,7 +701,12 @@ export const TOPICS: readonly Topic[] = [
           'On the old Mac, quit CoreLive with [[⌘Q]].',
           {
             text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
-            copy: [{ text: '~/Library/Application Support/CoreLive/' }],
+            copy: [
+              {
+                what: 'the folder',
+                text: '~/Library/Application Support/CoreLive/',
+              },
+            ],
           },
           'Copy the folder `offline` to a USB stick, or send it with AirDrop.',
           'On the new Mac, install CoreLive and open it once. Then quit it with [[⌘Q]].',
@@ -672,11 +738,11 @@ export const TOPICS: readonly Topic[] = [
           'Press **Show Extension Folder**. Finder shows the folder.',
           {
             text: 'Paste this into the address bar of Chrome, and turn on __Developer mode__ on that page.',
-            copy: [{ text: 'chrome://extensions' }],
+            copy: [{ what: 'the address', text: 'chrome://extensions' }],
           },
           'Drop the folder on that page.',
           'Open a page you want to keep, and press the CoreLive button in the toolbar of Chrome, or [[⌥⇧K]].',
-          'Change the title under “Finished task” or the one under “Category” if you like, and press “Add to finished”.',
+          'Change the title under “Finished line” or the one under “Category” if you like, and press “Add to finished”.',
         ],
         notes: [
           'The line has the title of the page and its address. You find it in **Details**. It is not written into a note.',
@@ -704,14 +770,17 @@ export const TOPICS: readonly Topic[] = [
             copy: [
               {
                 label: 'Claude Code',
+                what: 'the command',
                 text: `claude mcp add --scope user --transport stdio corelive -- "${AGENT_COMMAND}"`,
               },
               {
                 label: 'Codex',
+                what: 'the command',
                 text: `codex mcp add corelive -- "${AGENT_COMMAND}"`,
               },
               {
                 label: 'Cursor',
+                what: 'the entry',
                 text: JSON.stringify(
                   {
                     mcpServers: {
@@ -729,6 +798,7 @@ export const TOPICS: readonly Topic[] = [
             text: 'Ask it something, to see that it works.',
             copy: [
               {
+                what: 'the question',
                 text: 'Read my current note, add "Send the invoice" as a task, and tell me what I finished today.',
               },
             ],
@@ -752,7 +822,7 @@ export const TOPICS: readonly Topic[] = [
         label: 'Connect an account',
         question: 'Do I need an account?',
         answer:
-          'No. You need one only for CoreLive Dashboard, which shows your year in the browser.',
+          'No. You need one only for CoreLive Dashboard, which shows the lines of all your Macs in the browser.',
         before:
           'With an account, your finished lines and their times leave your Mac, and so do the names of all your categories. A file that you opened has a category with its name, so that name goes too. The text of your notes and files stays on this Mac.',
         stepsTitle: 'Connect an account',
@@ -772,25 +842,25 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'dashboard',
-        label: 'See your year',
-        question: 'How do I see my year?',
+        label: 'Use CoreLive Dashboard',
+        question: 'What does CoreLive Dashboard show?',
         answer:
-          'Open CoreLive Dashboard in your browser. Each cell of its heatmap is one day of the last 365.',
+          'The lines you finished on all Macs that you connect, in your browser. You can open a day, and search all of them.',
+        stepsTitle: 'Open it',
         steps: [
           '[Connect this Mac with an account](/help/account), if you have not done it yet.',
           'Open [CoreLive Dashboard](/home). In CoreLive it is in the menu of the icon at the top right: **Open Dashboard in browser ↗**.',
           'Click a day to see what you finished.',
         ],
         notes: [
-          'A cell gets warmer when the day has more finished lines. A day without one is a “rest day”.',
-          'The arrow keys go from day to day and from week to week.',
-          'The “Completion journal” below lists all finished lines. You can search it, or choose a period and a category.',
+          'Each cell of the heatmap is one of the last 365 days. **Your year** in LiveEditor [shows the same for this Mac](/help/your-year), without an account.',
+          'The “Completion journal” lists all finished lines. You can search it, or choose a period and a category.',
           '**Skill Tree** holds only tasks from the old web to-do list. Lines from CoreLive for Mac are in the journal.',
         ],
         picture: 'dashboard',
-        related: ['account', 'reference/dashboard', 'missing-in-dashboard'],
+        related: ['your-year', 'account', 'missing-in-dashboard'],
         words:
-          'heatmap history statistics calendar journal review skill tree activity past',
+          'dashboard web browser online journal search skill tree heatmap several macs',
       },
       {
         slug: 'sign-out',
@@ -890,7 +960,12 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               {
                 text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, and paste this.',
-                copy: [{ text: '~/Library/Application Support/' }],
+                copy: [
+                  {
+                    what: 'the folder',
+                    text: '~/Library/Application Support/',
+                  },
+                ],
               },
               'Drag the folder `CoreLive` to the Trash. When the Trash is empty, your writing is gone for good.',
             ],

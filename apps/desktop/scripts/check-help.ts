@@ -83,6 +83,8 @@ const KEY_SIGNS: Readonly<Record<string, string>> = {
   Backspace: 'delete',
   Delete: 'delete',
   Escape: 'esc',
+  PageDown: 'pagedown',
+  PageUp: 'pageup',
 }
 
 /** What one part of the app has, for the summary. */

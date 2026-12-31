@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react'
 
-import { cn } from '@/lib/utils'
-
 import { LOOK_IT_UP } from '../_content'
 import { anchorFor } from '../_content/anchors'
 
@@ -101,20 +99,17 @@ export function ReferenceRows({
  * One name and what it does. A link to it gives it the focus and a quiet fill.
  * @param id - The address part of the row.
  * @param name - What stands on the left: the name, and what belongs to it.
- * @param isNarrow - The left side only holds a key.
  * @param find - Other words that the filter of the page finds it with.
  * @example <ReferenceRow id="file-new-task" name="New Task">Opens LiveEditor.</ReferenceRow>
  */
 export function ReferenceRow({
   id,
   name,
-  isNarrow = false,
   find = '',
   children,
 }: {
   id?: string
   name: ReactNode
-  isNarrow?: boolean
   find?: string
   children: ReactNode
 }) {
@@ -123,12 +118,7 @@ export function ReferenceRow({
       id={id}
       tabIndex={id ? -1 : undefined}
       data-row={find}
-      className={cn(
-        'type-body group/row grid scroll-mt-16 gap-x-4 gap-y-1.5 border-t py-4 outline-none target:-mx-3 target:bg-muted target:px-3 sm:gap-x-8 xl:scroll-mt-12',
-        isNarrow
-          ? 'grid-cols-[5.5rem_minmax(0,1fr)] sm:grid-cols-[7rem_minmax(0,1fr)]'
-          : 'sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]',
-      )}
+      className="type-body group/row grid scroll-mt-16 gap-x-4 gap-y-1.5 border-t py-4 outline-none target:-mx-3 target:bg-muted target:px-3 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] sm:gap-x-8 xl:scroll-mt-12"
     >
       <dt className="min-w-0 text-pretty font-medium leading-6">{name}</dt>
       <dd className="min-w-0 max-w-[65ch] space-y-1.5 text-pretty leading-6">

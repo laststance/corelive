@@ -18,6 +18,8 @@
 interface Copyable {
   /** For which program it is, when there are several. */
   label?: string
+  /** What it is, as in "Copy the command". */
+  what: string
   text: string
 }
 
@@ -87,6 +89,7 @@ export type PictureName =
   | 'settings-sound'
   | 'settings-updates'
   | 'settings-window'
+  | 'year'
 
 /** One name on a screen, and what it does. */
 export interface ReferenceEntry {

@@ -10,9 +10,8 @@ import { BackToHelp } from '../../_components/BackToHelp'
 import { HelpPicture, isWidePicture } from '../../_components/HelpPicture'
 import { InlineText } from '../../_components/InlineText'
 import { ReportMissing } from '../../_components/ReportMissing'
-import { SignNames } from '../../_components/SignNames'
 import { Steps } from '../../_components/Steps'
-import { ARTICLES, nameOfPage, textsOf, TOPICS } from '../../_content'
+import { ARTICLES, nameOfPage, TOPICS } from '../../_content'
 import { plainText } from '../../_content/parseInline'
 import type { Way } from '../../_content/types'
 
@@ -67,7 +66,6 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
       <p className="type-lead mt-4 max-w-[60ch] text-pretty">
         <InlineText text={answer} />
       </p>
-      <SignNames text={textsOf(article).join(' ')} />
 
       {/* The picture follows the steps on a phone, and stands beside all of the text on a wide screen. */}
       <div
@@ -75,7 +73,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           'mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-10',
           picture &&
             !isWidePicture(picture) &&
-            'xl:grid-cols-[minmax(0,1fr)_360px] xl:grid-rows-[auto_1fr]',
+            'xl:grid-cols-[minmax(0,1fr)_400px] xl:grid-rows-[auto_1fr]',
         )}
       >
         <div className="max-w-[68ch] space-y-10">

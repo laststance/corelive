@@ -162,9 +162,7 @@ export const DASHBOARD: ReferencePage = {
           name: 'A day of the heatmap',
           covers: [],
           text: 'Opens the day with its finished lines. Point at it to see how many there are.',
-          fromData: [
-            'ContributionGraph.tsx: CALENDAR_DAY_FORMATS[style].format(new Date(`${isoDate}T00:00:00Z`))',
-          ],
+          fromData: ['ContributionGraph.tsx: formatCalendarDay(dateKey)'],
         },
         {
           name: '7 days, 30 days',
@@ -187,9 +185,7 @@ export const DASHBOARD: ReferencePage = {
           name: 'The list of days',
           covers: ['Day to view'],
           text: 'Chooses a day of the chart without the mouse.',
-          fromData: [
-            'ActivityDaySelector.tsx: CALENDAR_DAY_FORMATS[style].format(new Date(`${isoDate}T00:00:00Z`))',
-          ],
+          fromData: ['ActivityDaySelector.tsx: formatCalendarDay(date)'],
         },
         { name: 'View day', text: 'Opens the chosen day.' },
         {

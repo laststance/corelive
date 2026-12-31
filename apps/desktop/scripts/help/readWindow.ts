@@ -374,6 +374,9 @@ export class WindowReader {
         PRESS_HANDLER.test(property.name.getText()),
     )
     if (/^[a-z]\w*$/.test(tag)) {
+      // A field that no one can see or reach, such as the one behind a button for a calendar.
+      if (this.literalsOf(element, 'aria-hidden').includes('true'))
+        return 'passive'
       if (HTML_KINDS[tag]) return HTML_KINDS[tag]
       const roles = this.literalsOf(element, 'role')
       const byRole = roles.map((role) => ROLE_KINDS[role]).find(Boolean)

@@ -1,7 +1,6 @@
-import Image, { type StaticImageData } from 'next/image'
+import type { StaticImageData } from 'next/image'
 
-import { cn } from '@/lib/utils'
-
+import { AppPicture } from '../../_components/AppPicture'
 import type { PictureName } from '../_content/types'
 import attentionDark from '../_pictures/attention-dark.webp'
 import attentionLight from '../_pictures/attention-light.webp'
@@ -47,6 +46,8 @@ import settingsUpdatesDark from '../_pictures/settings-updates-dark.webp'
 import settingsUpdatesLight from '../_pictures/settings-updates-light.webp'
 import settingsWindowDark from '../_pictures/settings-window-dark.webp'
 import settingsWindowLight from '../_pictures/settings-window-light.webp'
+import yearDark from '../_pictures/year-dark.webp'
+import yearLight from '../_pictures/year-light.webp'
 
 /** Each picture in both modes, with the words for people who cannot see it and the line below it. */
 const PICTURES: Readonly<
@@ -112,7 +113,7 @@ const PICTURES: Readonly<
   'live-editor': {
     light: liveEditorLight,
     dark: liveEditorDark,
-    alt: 'LiveEditor with numbers on its parts. 1 Details, 2 the arrow, 3 Follow Spaces, 4 the cross, 5 the name of the category, 6 Opacity, 7 the note.',
+    alt: 'LiveEditor with numbers on its parts. 1 Details, 2 Your year, 3 the arrow, 4 Follow Spaces, 5 the cross, 6 the name of the category, 7 Opacity, 8 the note.',
     says: 'The numbers are the ones in the list below.',
   },
   notes: {
@@ -187,6 +188,12 @@ const PICTURES: Readonly<
     alt: 'LiveEditor in Settings with the switches Keep on top and Hide when switching apps.',
     says: 'Two of the switches are here, in Settings.',
   },
+  year: {
+    light: yearLight,
+    dark: yearDark,
+    alt: 'Your year in LiveEditor: a cell for each of the last 365 days in warm colors, and below them the lines of today with their time and category.',
+    says: 'Your year with example lines. The open day stands below the cells.',
+  },
 }
 
 /** The pictures are twice as large as they are shown, so that they are sharp on a Mac. */
@@ -212,23 +219,13 @@ export function HelpPicture({ name }: { name: PictureName }) {
   const { light, dark, alt, says } = PICTURES[name]
   return (
     <figure style={{ maxWidth: light.width / PIXELS_PER_POINT }}>
-      {[light, dark].map((picture) => (
-        <Image
-          key={picture.src}
-          src={picture}
-          alt={alt}
-          width={picture.width / PIXELS_PER_POINT}
-          height={picture.height / PIXELS_PER_POINT}
-          loading="lazy"
-          className={cn(
-            'h-auto w-full rounded-xl border shadow-sm',
-            // Without scripts the page has no `data-theme`, and the system decides.
-            picture === light
-              ? 'noscript:[@media(prefers-color-scheme:dark)]:hidden dark:hidden'
-              : 'noscript:[@media(prefers-color-scheme:dark)]:block hidden dark:block',
-          )}
-        />
-      ))}
+      <AppPicture
+        light={light}
+        dark={dark}
+        alt={alt}
+        width={light.width / PIXELS_PER_POINT}
+        height={light.height / PIXELS_PER_POINT}
+      />
       <figcaption className="type-small mt-3 text-pretty text-muted-foreground">
         {says}
       </figcaption>

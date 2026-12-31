@@ -3,6 +3,10 @@ import { parentPort, workerData } from 'node:worker_threads'
 
 import { CompletionRangeSchema } from '@corelive/desktop-contract/completion-history'
 import {
+  FinishedDayQuerySchema,
+  FinishedYearQuerySchema,
+} from '@corelive/desktop-contract/offline-editor-api'
+import {
   DEVICE_ARCHIVE_FILE_NAME,
   DEVICE_OWNER_ID,
   DEVICE_WORKSPACE_FILE_NAME,
@@ -23,6 +27,7 @@ import {
   uploadKind,
 } from './completionUpload'
 import { draftTextPage } from './draftTextPage'
+import { finishedDay, finishedYear } from './finishedLines'
 import {
   workspaceView,
   type WorkspaceView,
@@ -169,6 +174,8 @@ type HistoryType =
   | 'previewRecovery'
   | 'recover'
   | 'mcpCompletionHistory'
+  | 'finishedYear'
+  | 'finishedDay'
 
 /** Executes trusted main-process requests in the same process's dedicated storage thread.
  * Domain commands and persisted inputs still cross runtime validation boundaries.
@@ -344,6 +351,16 @@ async function dispatchHistory(
       const archived = await readHistoryArchive()
       return deviceCompletionHistory(state, archived, range)
     }
+    case 'finishedYear': {
+      const query = FinishedYearQuerySchema.parse(request.input)
+      const { state, archived, isArchiveUnreadable } = await readFinishedLines()
+      return { ...finishedYear(state, archived, query), isArchiveUnreadable }
+    }
+    case 'finishedDay': {
+      const query = FinishedDayQuerySchema.parse(request.input)
+      const { state, archived, isArchiveUnreadable } = await readFinishedLines()
+      return { ...finishedDay(state, archived, query), isArchiveUnreadable }
+    }
     case 'recoveryCopies': {
       const { offset, limit } = pageSchema.parse(request.input)
       const state = await file.read()
@@ -409,6 +426,22 @@ async function readHistoryArchive() {
       })
     if (recovery) throw error
     return null
+  }
+}
+
+/** Reads both files for "Your year". The lines of the workspace are worth showing without the older ones,
+ * so an archive that cannot be read is reported and not thrown, whether it is damaged or the disk refuses it.
+ * @throws The storage error when the workspace itself cannot be read.
+ * @example const { state, archived, isArchiveUnreadable } = await readFinishedLines()
+ */
+async function readFinishedLines() {
+  // The workspace first: a line that moves to the archive meanwhile is then in both, and never in neither.
+  const state = await file.update((current) => current, { shared: true })
+  try {
+    const archived = await readHistoryArchive()
+    return { state, archived, isArchiveUnreadable: false }
+  } catch {
+    return { state, archived: null, isArchiveUnreadable: true }
   }
 }
 

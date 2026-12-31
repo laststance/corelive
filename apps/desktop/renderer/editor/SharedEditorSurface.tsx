@@ -8,7 +8,9 @@ import {
   LIVE_EDITOR_OPACITY_STEP,
 } from '@corelive/desktop-contract/live-editor-constants'
 import type { UserSettingsState } from '@corelive/desktop-contract/settings'
+import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
+import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
 import { Button } from '@corelive/live-editor/ui/button'
 import { Label } from '@corelive/live-editor/ui/label'
 import { Slider } from '@corelive/live-editor/ui/slider'
@@ -16,10 +18,8 @@ import { Switch } from '@corelive/live-editor/ui/switch'
 import type * as React from 'react'
 import { useId } from 'react'
 
-import { FinishedLineStrikes } from './FinishedLineStrikes'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { isApplePlatform } from './isApplePlatform'
-import { COMPLETED_TITLE_MAX_LENGTH } from './liveEditorUtils'
 import { MarkdownHighlights } from './MarkdownHighlights'
 
 interface EditorWindowSettings {
@@ -68,7 +68,10 @@ interface SharedEditorSurfaceProps {
   nativeHeader?: React.ReactNode
   nativeFooter?: React.ReactNode
   noteMaxLength?: number
+  /** A view over the note, such as Details. The note field stays mounted below it. */
   details?: React.ReactNode
+  /** The view needs the room of the category and opacity row, which changes nothing in it. */
+  hidesControls?: boolean
   isCategoryListPending: boolean
   isCategoryListError: boolean
   onRetryCategories?: () => void
@@ -103,6 +106,7 @@ export function SharedEditorSurface({
   nativeFooter,
   noteMaxLength = NOTE_MAX_LENGTH,
   details,
+  hidesControls = false,
   isCategoryListPending,
   isMounted,
   isLiveEditorConfigReady,
@@ -153,11 +157,13 @@ export function SharedEditorSurface({
         {/* Unmount the count observer when disabled, so Ember makes no background reads. */}
         {ember}
 
-        <EditorCategoryControls
-          categoryPicker={categoryPicker}
-          windowSettings={windowSettings}
-          opacityInputId={opacityInputId}
-        />
+        {!hidesControls && (
+          <EditorCategoryControls
+            categoryPicker={categoryPicker}
+            windowSettings={windowSettings}
+            opacityInputId={opacityInputId}
+          />
+        )}
       </div>
       {details}
       <EditorNoteField

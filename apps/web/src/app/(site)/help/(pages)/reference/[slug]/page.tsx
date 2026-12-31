@@ -73,16 +73,20 @@ export default async function ReferencePage({ params }: ReferencePageProps) {
             <ReferenceRow
               key={entry.name}
               id={anchorOf(title, entry)}
-              find={[entry.words, ...(entry.covers ?? [])].join(' ')}
+              find={[entry.words, entry.keys, ...(entry.covers ?? [])].join(
+                ' ',
+              )}
               name={
                 <span className="flex items-start gap-x-3">
                   {entry.mark && <StepNumber>{entry.mark}</StepNumber>}
-                  <span>{entry.name}</span>
-                  {entry.keys && (
-                    <span className="ml-auto">
-                      <Keys>{entry.keys}</Keys>
-                    </span>
-                  )}
+                  <span>
+                    {entry.name}
+                    {entry.keys && (
+                      <span className="mt-1.5 block">
+                        <Keys>{entry.keys}</Keys>
+                      </span>
+                    )}
+                  </span>
                 </span>
               }
             >

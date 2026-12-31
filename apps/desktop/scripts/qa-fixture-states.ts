@@ -15,7 +15,12 @@ import type {
 /** One editor fixture (DX1): the scene the headless editor starts in. */
 export interface EditorFixtureSpec {
   name:
-    'local-only' | 'signed-out' | 'session-expired' | 'attached' | 'recovery'
+    | 'local-only'
+    | 'signed-out'
+    | 'session-expired'
+    | 'attached'
+    | 'year'
+    | 'recovery'
   /** One-line description printed by `--help`. */
   description: string
   /** Text that must be visible before a screenshot counts as ready (DX3). */
@@ -47,6 +52,12 @@ export const EDITOR_FIXTURES: readonly EditorFixtureSpec[] = [
     description:
       'Bound and syncing against the in-process fake, with several categories and drafts',
     readyText: 'completion updates',
+  },
+  {
+    name: 'year',
+    description:
+      '"Your year" without an account: 365 days of finished lines, most of them in the archive',
+    readyText: 'In the last 365 days',
   },
   {
     name: 'recovery',

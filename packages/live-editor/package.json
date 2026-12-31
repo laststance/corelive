@@ -6,6 +6,9 @@
   "exports": {
     "./activity-card": "./src/activity-card.ts",
     "./day": "./src/toLocalDayKey.ts",
+    "./shiftIsoDate": "./src/shiftIsoDate.ts",
+    "./formatCalendarDay": "./src/formatCalendarDay.ts",
+    "./calcMonthlyMaxDates": "./src/calcMonthlyMaxDates.ts",
     "./hooks/*": "./src/hooks/*.ts",
     "./ui/button": "./src/ui/button.tsx",
     "./ui/card": "./src/ui/card.tsx",
@@ -30,7 +33,12 @@
     "./themes/axis": "./src/themes/themeAxis.ts",
     "./theme-tokens": "./src/themes/themeTokens.generated.ts",
     "./theme-transition": "./src/ThemeTransition.tsx",
-    "./styles/*": "./src/styles/*"
+    "./styles/*": "./src/styles/*",
+    "./field-mirror": "./src/editor/FieldMirror.tsx",
+    "./finished-line-strikes": "./src/editor/FinishedLineStrikes.tsx",
+    "./checkbox-lines": "./src/editor/liveEditorUtils.ts",
+    "./markdown-runs": "./src/editor/markdownRuns.ts",
+    "./keep-line": "./src/editor/keepLine.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

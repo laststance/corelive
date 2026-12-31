@@ -36,6 +36,42 @@ export interface OfflineUndoPage {
   total: number
   completions: OfflineCompletion[]
 }
+/** The length of the year in "Your year", today included. */
+export const FINISHED_YEAR_DAYS = 365
+/** Which year {@link OfflineEditorAPI.year} counts: the 365 days that end with `lastDay`. */
+export interface FinishedYearQuery {
+  /** The Mac's calendar day in `timezone`, as YYYY-MM-DD. */
+  lastDay: string
+  /** The IANA zone that decides on which day a line was finished. */
+  timezone: string
+}
+/** Finished lines for each day of a year, from this Mac only. */
+export interface FinishedYear {
+  /** Only the days that have finished lines, oldest first. */
+  days: { day: string; count: number }[]
+  total: number
+  /** The archive exists and cannot be read, so older lines are missing here. */
+  isArchiveUnreadable: boolean
+}
+export interface FinishedDayQuery {
+  day: string
+  timezone: string
+  offset: number
+  limit: number
+}
+/** One page of the lines that were finished on a day, newest first. */
+export interface FinishedDay {
+  total: number
+  lines: {
+    id: string
+    /** Null when an older version of CoreLive kept only the time of a line. */
+    title: string | null
+    completedAt: number
+    /** Null when that older version did not keep the category. */
+    categoryId: string | null
+  }[]
+  isArchiveUnreadable: boolean
+}
 export interface OfflineRecoveryPage {
   total: number
   copies: OfflineWorkspace['recoveryCopies']
@@ -89,6 +125,10 @@ export interface OfflineEditorAPI {
     offset: number,
     limit: number,
   ) => Promise<OfflineRecoveryPage>
+  /** Counts the finished lines of a year from the workspace and the archive; "Your year" shows them. */
+  year: (generation: number, query: FinishedYearQuery) => Promise<FinishedYear>
+  /** Reads the finished lines of one day. */
+  yearDay: (generation: number, query: FinishedDayQuery) => Promise<FinishedDay>
   signIn: () => Promise<void>
   /** Sync details page data (rows, History, C34 summary); read-only. */
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
@@ -102,6 +142,10 @@ export interface OfflineEditorAPI {
   onShown: (listener: (requestId?: string) => void) => () => void
   /** The writer opened a file, and its note is selected now. */
   onFileOpened: (listener: () => void) => () => void
+  /** Someone asked for LiveEditor: its key, the Dock or the menu bar. {@link onShown} also fires after each action of an agent. */
+  onRevealed: (listener: () => void) => () => void
+  /** The writer chose View ▸ Your Year. `canClose` is true when LiveEditor is in front, so the key also closes the year. */
+  onOpenYear: (listener: (canClose: boolean) => void) => () => void
   replyFlush: (request: OfflineFlushRequest, saved: boolean) => Promise<boolean>
 }
 
@@ -198,6 +242,14 @@ export interface OfflineIPCChannels {
     request: [number, number, number]
     response: OfflineRecoveryPage
   }
+  'offline-editor-year': {
+    request: [number, FinishedYearQuery]
+    response: FinishedYear
+  }
+  'offline-editor-year-day': {
+    request: [number, FinishedDayQuery]
+    response: FinishedDay
+  }
   'offline-editor-sign-in': { request: void; response: void }
   'offline-editor-sync-details': {
     request: number
@@ -270,11 +322,20 @@ const SETTINGS_CATEGORY_COMMAND_TYPES: ReadonlySet<string> = new Set([
 ])
 
 const generation = z.number().int().nonnegative()
-const pagination = z.tuple([
-  generation,
-  z.number().int().nonnegative(),
-  z.number().int().min(1).max(100),
-])
+const pageOffset = z.number().int().nonnegative()
+const pageLimit = z.number().int().min(1).max(100)
+const pagination = z.tuple([generation, pageOffset, pageLimit])
+const timezone = z.string().min(1).max(100)
+export const FinishedYearQuerySchema = z.strictObject({
+  lastDay: z.iso.date(),
+  timezone,
+})
+export const FinishedDayQuerySchema = z.strictObject({
+  day: z.iso.date(),
+  timezone,
+  offset: pageOffset,
+  limit: pageLimit,
+})
 /** Validates every offline invoke tuple before the exact window/frame authorization check. */
 export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-draft': z.tuple([generation, z.uuid()]),
@@ -284,6 +345,8 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-details': pagination,
   'offline-editor-undo-history': pagination,
   'offline-editor-recovery-copies': pagination,
+  'offline-editor-year': z.tuple([generation, FinishedYearQuerySchema]),
+  'offline-editor-year-day': z.tuple([generation, FinishedDayQuerySchema]),
   'offline-editor-sign-in': z.tuple([]),
   'offline-editor-sync-details': z.tuple([generation]),
   'offline-editor-copy': z.tuple([generation, z.string()]),

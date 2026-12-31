@@ -24,10 +24,6 @@ import {
   type WorkspaceArchive,
   type WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
-import { toLocalDayKey } from '@corelive/live-editor/day'
-
-import { diffDraftRows } from '../../renderer/editor/draftEdits'
-import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
 import {
   getTaskKey,
   markPlainLineCompleted,
@@ -35,7 +31,11 @@ import {
   parseCheckboxLine,
   uniqueTaskLines,
   setCheckboxStateAtLine,
-} from '../../renderer/editor/liveEditorUtils'
+} from '@corelive/live-editor/checkbox-lines'
+import { toLocalDayKey } from '@corelive/live-editor/day'
+
+import { diffDraftRows } from '../../renderer/editor/draftEdits'
+import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
 
 import {
   WorkspaceFileError,

@@ -3,8 +3,11 @@ import Link from 'next/link'
 
 import { cn } from '@/lib/utils'
 
+import { ClosingDownload } from '../_components/ClosingDownload'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
+import { describeDownload } from '../download/formatRelease'
+import { getReleaseForPage } from '../download/latestMacRelease'
 import { CORELIVE_SENTENCE } from '../sentence'
 
 import { HelpPicture } from './_components/HelpPicture'
@@ -31,7 +34,8 @@ const QUESTION_LINK_CLASS =
   'inline-block py-1 underline decoration-border underline-offset-4 outline-none rounded-sm text-pretty hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:py-2.5'
 
 /** Start of the help: the search, the first line, all questions, and the lists of names. */
-export default function HelpPage() {
+export default async function HelpPage() {
+  const version = describeDownload(await getReleaseForPage())
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-16 pt-10 md:pt-14')}>
       <h1 className="type-h1 leading-tight tracking-tight">Help</h1>
@@ -122,6 +126,8 @@ export default function HelpPage() {
           ))}
         </ul>
       </section>
+
+      <ClosingDownload version={version} />
     </div>
   )
 }

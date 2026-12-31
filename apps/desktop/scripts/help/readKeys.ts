@@ -87,7 +87,7 @@ export function readKeys(repository: string): Map<string, string[]> {
         // A table such as `{ ArrowUp: -1 }`, which the code looks the key up in.
         if (
           ts.isPropertyAssignment(node) &&
-          /^Arrow[A-Z]/.test(node.name.getText())
+          /^(Arrow|Page)[A-Z]/.test(node.name.getText())
         )
           add(ts.factory.createStringLiteral(node.name.getText()))
         if (ts.isSwitchStatement(node) && isKeyOf(node.expression))

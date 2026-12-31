@@ -84,7 +84,7 @@ test('Enter adds the page to the chosen category, and the popup closes', async (
   )
 
   // Act
-  await user.click(screen.getByRole('textbox', { name: 'Finished task' }))
+  await user.click(screen.getByRole('textbox', { name: 'Finished line' }))
   await user.keyboard('{Enter}')
 
   // Assert
@@ -134,7 +134,7 @@ test.each([
     )
     expect(screen.getByRole('combobox', { name: 'Category' })).toBeDisabled()
     await user.type(
-      screen.getByRole('textbox', { name: 'Finished task' }),
+      screen.getByRole('textbox', { name: 'Finished line' }),
       ' changed',
     )
 
@@ -197,7 +197,7 @@ test('after a refusal the title and the category can be changed', async () => {
     'CoreLive could not add this page.',
   )
   expect(screen.getByRole('combobox', { name: 'Category' })).toBeEnabled()
-  const title = screen.getByRole('textbox', { name: 'Finished task' })
+  const title = screen.getByRole('textbox', { name: 'Finished line' })
   await user.type(title, '!')
   expect(title).toHaveValue('How trees grow!')
 })
@@ -244,7 +244,7 @@ test('a title that is too long says how much CoreLive keeps', async () => {
       url: 'https://example.com/trees',
     },
   )
-  const title = screen.getByRole('textbox', { name: 'Finished task' })
+  const title = screen.getByRole('textbox', { name: 'Finished line' })
 
   // Act + Assert
   expect(
@@ -285,7 +285,7 @@ test('the hint about a long title stays as it is while the reader types', async 
 
   // Act
   await user.type(
-    screen.getByRole('textbox', { name: 'Finished task' }),
+    screen.getByRole('textbox', { name: 'Finished line' }),
     ' and why',
   )
 
@@ -305,7 +305,7 @@ test('when the category is gone, the popup loads the list again and keeps the ti
       categories: [{ id: READING, path: 'Reading', isDefault: true }],
     },
   ])
-  const title = screen.getByRole('textbox', { name: 'Finished task' })
+  const title = screen.getByRole('textbox', { name: 'Finished line' })
   await user.clear(title)
   await user.type(title, 'Trees')
 
@@ -363,7 +363,7 @@ test.each([
     expect(send.mock.calls.length).toBeGreaterThanOrEqual(3)
     expect(
       screen.getByRole<HTMLTextAreaElement>('textbox', {
-        name: 'Finished task',
+        name: 'Finished line',
       }).readOnly,
     ).toBe(isLocked)
   },

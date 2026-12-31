@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
 import appIcon from './app-icon.png'
-import { HeaderLink } from './HeaderLink'
+import { NavLink } from './NavLink'
 import { SITE_WIDTH_CLASS } from './siteWidth'
 
 /** Name and main links of the public pages. The site layout renders it above every one of them. */
@@ -29,16 +29,20 @@ export function SiteHeader() {
             height={28}
             className="ring-foreground/10 rounded-[6px] ring-1"
           />
-          CoreLive
+          {/* The three links need the room on the narrowest phones. */}
+          <span className="max-[359px]:sr-only">CoreLive</span>
         </Link>
         {/* The text of the last link ends where the content ends. */}
-        <nav aria-label="Main" className="-mr-4 flex items-center">
-          {/* A phone cannot use the file, and its narrow header has no room. */}
-          <HeaderLink href="/download" className="max-sm:hidden">
+        <nav aria-label="Main" className="-mr-2.5 flex items-center sm:-mr-4">
+          <NavLink href="/download" className="max-sm:px-2.5">
             Download
-          </HeaderLink>
-          <HeaderLink href="/help">Help</HeaderLink>
-          <HeaderLink href="/login">Sign in</HeaderLink>
+          </NavLink>
+          <NavLink href="/help" className="max-sm:px-2.5">
+            Help
+          </NavLink>
+          <NavLink href="/login" className="max-sm:px-2.5">
+            Sign in
+          </NavLink>
         </nav>
       </div>
     </header>

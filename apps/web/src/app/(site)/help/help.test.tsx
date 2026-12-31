@@ -24,6 +24,10 @@ import { ARTICLES, helpAddresses, nameOfPage } from './_content'
 import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
 
+vi.mock('../download/latestMacRelease', () => ({
+  getReleaseForPage: async () => null,
+}))
+
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof Navigation>()),
   usePathname: vi.fn(() => '/help'),
@@ -50,9 +54,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-test('the start page says what CoreLive is, and leads to the first line in three steps', () => {
+test('the start page says what CoreLive is, and leads to the first line in three steps', async () => {
   // Act
-  render(<SiteLayout>{HelpPage()}</SiteLayout>)
+  render(<SiteLayout>{await HelpPage()}</SiteLayout>)
 
   // Assert
   expect(screen.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible()
@@ -65,13 +69,13 @@ test('the start page says what CoreLive is, and leads to the first line in three
   ).toEqual([
     'Open CoreLive. If you do not have it yet, download it.',
     'Write one thing, for example: Water the plants.',
-    'Press ⌘ Enter. The line is finished, and it stays.',
+    'Press ⌘command return. The line is finished, and it stays.',
   ])
 })
 
-test('the start page has a link to every question and to every list of names', () => {
+test('the start page has a link to every question and to every list of names', async () => {
   // Act
-  render(<SiteLayout>{HelpPage()}</SiteLayout>)
+  render(<SiteLayout>{await HelpPage()}</SiteLayout>)
 
   // Assert
   const links = within(screen.getByRole('main'))
@@ -80,7 +84,7 @@ test('the start page has a link to every question and to every list of names', (
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(40)
+  expect(pages).toHaveLength(42)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -208,19 +212,15 @@ test('answers that do not follow each other have titles and no numbers', async (
   ).toBeNull()
 })
 
-test('a page says the names of the keys whose signs it uses, and no others', async () => {
+test('a key stands there with its sign and with the word that is printed on it', async () => {
   // Act
-  show('/help/open-from-any-app', await visitArticle('open-from-any-app'))
+  show('/help/finish-a-line', await visitArticle('finish-a-line'))
 
   // Assert
-  expect(screen.getByText('⌥ is the Option key.')).toBeVisible()
-  cleanup()
-
-  // Act
-  show('/help/free', await visitArticle('free'))
-
-  // Assert
-  expect(screen.queryByText(/is the .* key\.$/)).toBeNull()
+  const steps = screen.getByRole('region', { name: 'Steps' })
+  expect(
+    [...steps.querySelectorAll('kbd')].map((key) => key.textContent),
+  ).toEqual(['⌘command', 'return'])
 })
 
 test('the article about reports is where every other page leads, and does not lead to itself', async () => {
@@ -267,7 +267,9 @@ test('the menu page shows the keys beside the items', async () => {
 
   // Assert
   const row = document.getElementById('file-save-to-file')!
-  expect(within(row).getByText('⌘S').tagName).toBe('KBD')
+  expect(
+    [...row.querySelectorAll('kbd')].map((key) => key.textContent),
+  ).toEqual(['⌘command', 'S'])
 })
 
 test('the tool page has an example request for each tool, and says which ones only read', () => {
@@ -295,7 +297,7 @@ test('the page of keys starts with the key that finishes a line', () => {
   // Assert
   const first = screen.getAllByRole('definition')[0]!
   expect(first).toHaveTextContent('Finishes the line you are in.')
-  expect(first.previousElementSibling).toHaveTextContent('⌘ Enter')
+  expect(first.previousElementSibling).toHaveTextContent('⌘command')
 })
 
 test('an address without a page gives the 404 page with a search and a way back', async () => {
@@ -317,7 +319,7 @@ test('an address without a page gives the 404 page with a search and a way back'
   )
   expect(screen.getByRole('link', { name: /^Fix a problem/ })).toHaveAttribute(
     'href',
-    '/help/window-is-gone',
+    '/help/does-not-open',
   )
 })
 
@@ -345,7 +347,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(34)
+  expect(listArticles()).toHaveLength(36)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -365,8 +367,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 34 questions, 6 lists, 207 names of screens and menus, 102 tools and 14 keys.
-  expect(entries).toHaveLength(363)
+  // 36 questions, 6 lists, 217 names of screens and menus, 102 tools and 20 keys.
+  expect(entries).toHaveLength(381)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -464,30 +466,12 @@ test('the command for an agent can be copied with one press', async () => {
 
   // Act
   await user.click(
-    screen.getByRole('button', { name: 'Copy', description: 'Codex' }),
+    screen.getByRole('button', { name: 'Copy the command for Codex' }),
   )
 
   // Assert
   expect(await navigator.clipboard.readText()).toBe(
     'codex mcp add corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"',
   )
-  expect(screen.getByRole('button', { name: 'Copied' })).toBeVisible()
-  expect(screen.getByText('Codex: Copied.')).toHaveAttribute('role', 'status')
-})
-
-test('when the browser does not allow copying, the page says what to do', async () => {
-  // Arrange
-  const user = userEvent.setup()
-  show('/help/ai-agents', await visitArticle('ai-agents'))
-  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
-    new Error('Not allowed'),
-  )
-
-  // Act
-  await user.click(screen.getAllByRole('button', { name: 'Copy' })[0]!)
-
-  // Assert
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Select the text and press ⌘C.',
-  )
+  expect(screen.getByText('Copied.')).toBeVisible()
 })

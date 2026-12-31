@@ -53,6 +53,7 @@ export class MenuManager {
       NoteFiles,
       'open' | 'save' | 'saveAs'
     > | null = () => null,
+    private readonly openYear: () => void = () => undefined,
   ) {
     this.windowManager = null
     this._configManager = null
@@ -234,6 +235,12 @@ export class MenuManager {
     // reference needed, so these stay correct after main retirement. Explicit
     // accelerators are kept so the bindings don't shift from the previous build.
     const submenu: MenuItemConstructorOptions[] = [
+      {
+        label: 'Your Year',
+        accelerator: 'CmdOrCtrl+Y',
+        click: (): void => this.openYear(),
+      },
+      { type: 'separator' },
       { label: 'Reload', accelerator: 'CmdOrCtrl+R', role: 'reload' },
       {
         label: 'Force Reload',

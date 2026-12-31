@@ -42,6 +42,21 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     ],
   },
   {
+    title: 'In Your year',
+    isFromWindows: true,
+    entries: [
+      { keys: ['←', '→'], text: 'Goes to the week before or after.' },
+      { keys: ['↑', '↓'], text: 'Goes to the day before or after.' },
+      {
+        keys: ['page up', 'page down'],
+        text: 'Goes four weeks back or forward.',
+      },
+      { keys: ['Home', 'End'], text: 'Goes to the first day or to today.' },
+      { keys: ['Enter', 'Space'], text: 'Goes to the lines of the day.' },
+      { keys: ['esc'], text: 'Goes back to the note.' },
+    ],
+  },
+  {
     title: 'In a box for a shortcut',
     isFromWindows: true,
     text: 'The boxes are in **Settings ▸ Shortcuts & Sound**. Click one first.',
