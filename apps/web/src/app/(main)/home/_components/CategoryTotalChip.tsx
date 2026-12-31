@@ -53,8 +53,8 @@ export function CategoryTotalChip({
     </>
   )
   const chipClass = periodTotal
-    ? 'flex w-full items-center gap-2 text-left text-sm'
-    : 'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs'
+    ? 'pointer-coarse:min-h-11 flex min-h-8 w-full items-center gap-2 rounded-md text-left text-sm'
+    : 'pointer-coarse:min-h-11 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-xs'
   return (
     <li className="min-w-0 max-w-full">
       {onToggle ? (
@@ -62,11 +62,11 @@ export function CategoryTotalChip({
           type="button"
           className={cn(
             chipClass,
-            'min-h-11 cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           )}
           aria-expanded={expanded}
           aria-controls={controls}
-          aria-label={`${category.name}: ${category.count} ${category.count === 1 ? 'entry' : 'entries'}, ${expanded ? 'hide' : 'show'} breakdown`}
+          aria-label={`${category.name}: ${category.count} finished line${category.count === 1 ? '' : 's'}, ${expanded ? 'hide' : 'show'} breakdown`}
           onClick={onToggle}
         >
           {content}
@@ -75,15 +75,13 @@ export function CategoryTotalChip({
         <span className={chipClass}>{content}</span>
       )}
       {periodTotal ? (
+        // Neutral, so that only the days have warm color.
         <div
           aria-hidden="true"
-          className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted"
+          className="mb-1 h-1 overflow-hidden rounded-full bg-muted"
         >
           <div
-            className={cn(
-              'h-full rounded-full',
-              getColorDotClass(category.color),
-            )}
+            className="h-full rounded-full bg-muted-foreground"
             style={{ width: `${(category.count / periodTotal) * 100}%` }}
           />
         </div>

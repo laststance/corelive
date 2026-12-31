@@ -4,6 +4,7 @@ import type * as React from 'react'
 
 import '@/globals.css'
 
+import { CLERK_APPEARANCE, CLERK_TEXTS } from '@/lib/clerkLook'
 import { ApplicationProviders } from '@/providers/ApplicationProviders'
 
 export const metadata: Metadata = {
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
     default: 'CoreLive Dashboard',
   },
   description:
-    'Revisit your completed tasks and see how your activity adds up over the year.',
+    'See what you finished today, and every finished line of the year.',
 }
 
 interface RootLayoutProps {
@@ -23,7 +24,7 @@ interface RootLayoutProps {
 
 const RootLayout: React.FC<RootLayoutProps> = ({ children }) => {
   return (
-    <ClerkProvider>
+    <ClerkProvider appearance={CLERK_APPEARANCE} localization={CLERK_TEXTS}>
       <html lang="en" suppressHydrationWarning>
         {/* No font-family class: the stock shadcn/Tailwind system stacks apply
             (`--font-sans` / `--font-mono` defaults); no web font is loaded. */}

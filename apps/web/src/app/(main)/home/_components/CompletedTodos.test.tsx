@@ -78,7 +78,7 @@ test('applies search only when submitted, keeps other URL parameters, and distin
   )
   expect(await screen.findByText('Your year starts here')).toBeVisible()
   const input = screen.getByRole('searchbox', {
-    name: 'Search completed tasks',
+    name: 'Search finished lines',
   })
 
   // Act
@@ -91,7 +91,7 @@ test('applies search only when submitted, keeps other URL parameters, and distin
   await user.keyboard('{Enter}')
 
   // Assert
-  expect(await screen.findByText('No matching wins')).toBeVisible()
+  expect(await screen.findByText('No finished line matches')).toBeVisible()
   expect(screen.queryByText('Your year starts here')).toBeNull()
   expect(journal).toHaveBeenLastCalledWith(
     { limit: 10, offset: 0, search: 'Release_50%' },
@@ -120,9 +120,9 @@ test('reopens a journal search from its URL and Clear resets search, category, a
       <CompletedTodos categories={CATEGORIES} />
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('No matching wins')).toBeVisible()
+  expect(await screen.findByText('No finished line matches')).toBeVisible()
   const input = screen.getByRole('searchbox', {
-    name: 'Search completed tasks',
+    name: 'Search finished lines',
   })
   expect(input).toHaveValue('Release')
   expect(journal).toHaveBeenLastCalledWith(
@@ -132,14 +132,14 @@ test('reopens a journal search from its URL and Clear resets search, category, a
 
   // Act
   await user.click(
-    screen.getByRole('radio', { name: 'Show wins completed this month' }),
+    screen.getByRole('radio', { name: 'Show finished lines from this month' }),
   )
   await user.click(
-    screen.getByRole('combobox', { name: 'Filter wins by category' }),
+    screen.getByRole('combobox', { name: 'Filter finished lines by category' }),
   )
   await user.click(screen.getByRole('option', { name: 'Work' }))
   expect(window.location.search).toBe(
-    '?search=Release&date=2026-10-01&category=1',
+    '?search=Release&date=2026-10-01&period=month&category=1',
   )
   await user.clear(input)
   await user.type(input, 'Updated term')
@@ -199,7 +199,7 @@ test.each([
 
     // Assert
     const region = await screen.findByRole('region', {
-      name: 'Completion journal',
+      name: 'Journal',
     })
     expect(region).toHaveFocus()
     expect(scrollIntoView).toHaveBeenCalled()
@@ -227,9 +227,9 @@ test('a multiline journal link searches for the same single-line term displayed 
   )
 
   // Assert
-  expect(await screen.findByText('No matching wins')).toBeVisible()
+  expect(await screen.findByText('No finished line matches')).toBeVisible()
   expect(
-    screen.getByRole('searchbox', { name: 'Search completed tasks' }),
+    screen.getByRole('searchbox', { name: 'Search finished lines' }),
   ).toHaveValue('Release_50%')
   expect(journal).toHaveBeenCalledExactlyOnceWith(
     { limit: 10, offset: 0, search: 'Release_50%' },
@@ -255,10 +255,8 @@ test('a valid day detail link keeps focus outside the journal', async () => {
   )
 
   // Assert
-  expect(await screen.findByText('No matching wins')).toBeVisible()
-  expect(
-    screen.getByRole('region', { name: 'Completion journal' }),
-  ).not.toHaveFocus()
+  expect(await screen.findByText('No finished line matches')).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Journal' })).not.toHaveFocus()
   expect(scrollIntoView).not.toHaveBeenCalled()
   client.clear()
 })
@@ -283,7 +281,7 @@ test.each(['x'.repeat(201), 'One\0Two'])(
       </QueryClientProvider>,
     )
     const input = screen.getByRole('searchbox', {
-      name: 'Search completed tasks',
+      name: 'Search finished lines',
     })
     expect(input).toHaveValue(term)
     expect(
@@ -297,7 +295,7 @@ test.each(['x'.repeat(201), 'One\0Two'])(
     await user.type(input, 'Release{Enter}')
 
     // Assert
-    expect(await screen.findByText('No matching wins')).toBeVisible()
+    expect(await screen.findByText('No finished line matches')).toBeVisible()
     expect(journal).toHaveBeenCalledExactlyOnceWith(
       { limit: 10, offset: 0, search: 'Release' },
       expect.anything(),
@@ -307,8 +305,11 @@ test.each(['x'.repeat(201), 'One\0Two'])(
 )
 
 test.each([
-  ['pending', 'Pending tasks are available in the CoreLive desktop app.'],
-  ['archived', 'This task filter is unavailable in the completion journal.'],
+  [
+    'pending',
+    'Open lines are in CoreLive for Mac. The journal has finished ones.',
+  ],
+  ['archived', 'This link asks for something the journal does not have.'],
 ])(
   'the legacy %s filter explains how to open the journal before showing completed tasks',
   async (filter, message) => {
@@ -358,7 +359,9 @@ test('a failed journal search retries the same term and category', async () => {
       <CompletedTodos categories={CATEGORIES} />
     </QueryClientProvider>,
   )
-  expect(await screen.findByText('The journal could not load.')).toBeVisible()
+  expect(
+    await screen.findByText('The journal could not load. Nothing was changed.'),
+  ).toBeVisible()
 
   // Act
   const retry = screen.getByRole('button', { name: 'Retry journal' })
@@ -383,10 +386,8 @@ test('a failed journal search retries the same term and category', async () => {
   await user.keyboard('{Enter}')
 
   // Assert
-  expect(await screen.findByText('No matching wins')).toBeVisible()
-  expect(
-    screen.getByRole('region', { name: 'Completion journal' }),
-  ).toHaveFocus()
+  expect(await screen.findByText('No finished line matches')).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Journal' })).toHaveFocus()
   expect(journal).toHaveBeenCalledTimes(3)
   for (const [input] of journal.mock.calls) {
     expect(input).toEqual({
@@ -414,7 +415,7 @@ test('the journal stays in view when activity cards expand after opening a journ
     </QueryClientProvider>,
   )
   const region = await screen.findByRole('region', {
-    name: 'Completion journal',
+    name: 'Journal',
   })
   expect(region).toHaveFocus()
   expect(scrollIntoView).toHaveBeenCalledTimes(1)
@@ -449,9 +450,9 @@ test('a journal category link opens with its search and is restored by Back and 
       <CompletedTodos categories={CATEGORIES} />
     </QueryClientProvider>,
   )
-  await screen.findByText('No matching wins')
+  await screen.findByText('No finished line matches')
   const category = screen.getByRole('combobox', {
-    name: 'Filter wins by category',
+    name: 'Filter finished lines by category',
   })
   expect(category).toHaveTextContent('CoreLive')
   expect(journal).toHaveBeenCalledWith(
@@ -501,9 +502,11 @@ test('a category link filters the first journal page before the category list is
   )
 
   // Assert
-  expect(await screen.findByText('No wins in this view yet')).toBeVisible()
   expect(
-    screen.getByRole('combobox', { name: 'Filter wins by category' }),
+    await screen.findByText('No finished lines in this view'),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('combobox', { name: 'Filter finished lines by category' }),
   ).toHaveTextContent('Selected category')
   expect(journal).toHaveBeenCalledExactlyOnceWith(
     { limit: 10, offset: 0, categoryId: 2, includeSubcategories: true },
@@ -534,9 +537,9 @@ test('a removed category keeps other categories out of the journal until the use
       <CompletedTodos categories={CATEGORIES} />
     </QueryClientProvider>,
   )
-  await screen.findByText('No matching wins')
+  await screen.findByText('No finished line matches')
   const category = screen.getByRole('combobox', {
-    name: 'Filter wins by category',
+    name: 'Filter finished lines by category',
   })
   expect(category).toHaveTextContent('CoreLive')
 
@@ -553,7 +556,7 @@ test('a removed category keeps other categories out of the journal until the use
       'This category is unavailable. Choose another category or clear filters.',
     ),
   ).toBeVisible()
-  expect(screen.queryByText('No matching wins')).toBeNull()
+  expect(screen.queryByText('No finished line matches')).toBeNull()
   expect(journal).toHaveBeenCalledTimes(1)
 
   // Act
@@ -691,7 +694,7 @@ async function openJournalWithFailedPage() {
   const retry = await screen.findByRole('button', {
     name: 'Retry loading more',
   })
-  expect(screen.getByText('More wins could not load.')).toBeVisible()
+  expect(screen.getByText('More finished lines could not load.')).toBeVisible()
   expect(screen.getByText('Release 1')).toBeVisible()
   expect(screen.queryByText('Release 11')).toBeNull()
   expect(journal).toHaveBeenCalledTimes(2)
@@ -712,7 +715,7 @@ test.each(['successful', 'failed'])(
       .mockReturnValueOnce(failedRetry.promise)
       .mockReturnValueOnce(finalRetry.promise)
     const searchbox = screen.getByRole('searchbox', {
-      name: 'Search completed tasks',
+      name: 'Search finished lines',
     })
     retry.focus()
 
@@ -788,7 +791,7 @@ test('a failed journal page belongs to its search when navigating away and back'
     await client.invalidateQueries()
   })
   const searchbox = screen.getByRole('searchbox', {
-    name: 'Search completed tasks',
+    name: 'Search finished lines',
   })
 
   // Act
@@ -796,7 +799,7 @@ test('a failed journal page belongs to its search when navigating away and back'
   await user.type(searchbox, 'Draft{Enter}')
 
   // Assert
-  expect(await screen.findByText('No matching wins')).toBeVisible()
+  expect(await screen.findByText('No finished line matches')).toBeVisible()
   expect(
     screen.queryByRole('button', { name: 'Retry loading more' }),
   ).toBeNull()
@@ -877,7 +880,7 @@ test('switching a parent history to direct entries starts a fresh first page wit
   )
   await screen.findByText('First child win')
   await user.click(
-    screen.getByRole('combobox', { name: 'Filter wins by category' }),
+    screen.getByRole('combobox', { name: 'Filter finished lines by category' }),
   )
   await user.click(screen.getByRole('option', { name: 'Work' }))
   await waitFor(() =>
@@ -906,7 +909,7 @@ test('switching a parent history to direct entries starts a fresh first page wit
   expect(await screen.findByText('Direct Work win')).toBeVisible()
   expect(screen.queryByText('Second child page')).toBeNull()
   expect(screen.queryByText('First child win')).toBeNull()
-  expect(screen.getByText('1 in this view')).toBeVisible()
+  expect(screen.getByText('1 finished line in this view')).toBeVisible()
   expect(journal).toHaveBeenLastCalledWith(
     expect.objectContaining({
       categoryId: 1,
@@ -941,7 +944,11 @@ test('an empty history invites the visitor to write in the desktop app and links
   expect(await screen.findByText('Your year starts here')).toBeVisible()
   expect(
     screen.getByText(
-      "Check a line off in the CoreLive desktop app — it'll appear here",
+      /^Every line you finish in .* is kept here with its day\.$/,
+      {
+        selector: 'p',
+        normalizer: (text) => text,
+      },
     ),
   ).toBeVisible()
   const downloadLink = screen.getByRole('link', {
@@ -985,6 +992,169 @@ test('a failed background refetch keeps the loaded history visible instead of an
   // Assert
   await waitFor(() => expect(journal).toHaveBeenCalledTimes(2))
   expect(screen.getByText('Shipped the thing')).toBeVisible()
-  expect(screen.queryByText('The journal could not load.')).toBeNull()
+  expect(
+    screen.queryByText('The journal could not load. Nothing was changed.'),
+  ).toBeNull()
   client.clear()
+})
+
+// Value: protects=a period survives a reload, Back and a shared link; fails_when=the address is not read or a wrong range filters anything; no_claim=the calendar.
+test.each([
+  [
+    '?period=week',
+    {
+      completedFrom: new Date(2026, 8, 28),
+      completedBefore: new Date(2026, 9, 5),
+    },
+  ],
+  [
+    '?period=custom&from=2026-09-01&to=2026-09-02',
+    {
+      completedFrom: new Date(2026, 8, 1),
+      completedBefore: new Date(2026, 8, 3),
+    },
+  ],
+  // A range that ends before it starts, and a name that nobody knows, show everything.
+  ['?period=custom&from=2026-09-02&to=2026-09-01', {}],
+  ['?period=decade', {}],
+])(
+  'the address %s opens the journal with its period',
+  async (address, range) => {
+    // Arrange
+    window.history.replaceState(null, '', `/home${address}`)
+    journal.mockResolvedValue({ entries: [], total: 0, hasMore: false })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    })
+
+    // Act
+    render(
+      <QueryClientProvider client={client}>
+        <CompletedTodos categories={CATEGORIES} />
+      </QueryClientProvider>,
+    )
+
+    // Assert
+    await waitFor(() =>
+      expect(journal).toHaveBeenLastCalledWith(
+        { limit: 10, offset: 0, ...range },
+        expect.anything(),
+      ),
+    )
+    client.clear()
+  },
+)
+
+// Value: protects=a category that promises lines never ends in an empty list without a way on; fails_when=the old search stays or the category is lost; no_claim=the count in the sidebar.
+test('a category narrowed by an old search offers all of its lines', async () => {
+  // Arrange
+  window.history.replaceState(
+    null,
+    '',
+    '/home?category=1&search=Release&period=week',
+  )
+  journal.mockResolvedValue({ entries: [], total: 0, hasMore: false })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+
+  // Act
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Show all in Work' }),
+  )
+
+  // Assert
+  await waitFor(() =>
+    expect(journal).toHaveBeenLastCalledWith(
+      { limit: 10, offset: 0, categoryId: 1, includeSubcategories: true },
+      expect.anything(),
+    ),
+  )
+  expect(window.location.search).toBe('?category=1')
+  expect(screen.getByRole('searchbox')).toHaveValue('')
+  client.clear()
+})
+
+test('the heading of a day tells how many lines it has and opens the day', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+  journal.mockResolvedValue({
+    entries: [
+      {
+        source: 'completed',
+        id: 1,
+        title: 'Water the plants',
+        completedAt: new Date(2026, 9, 1, 9),
+        category: { id: 1, name: 'Work', color: 'blue', parent: null },
+      },
+    ],
+    total: 1,
+    nextOffset: null,
+    hasMore: false,
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <CompletedTodos
+        categories={CATEGORIES}
+        countByDay={(day) => (day === '2026-10-01' ? 12 : undefined)}
+      />
+    </QueryClientProvider>,
+  )
+
+  // Act
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Thursday, October 1, 2026' }),
+  )
+
+  // Assert
+  expect(screen.getByText('12 finished lines')).toBeVisible()
+  expect(window.location.search).toBe('?date=2026-10-01')
+  client.clear()
+})
+
+// Value: protects=emptying the search with its x shows every line again; fails_when=the empty field keeps the filter, so lines look lost; no_claim=the drawing of the x, which belongs to the browser.
+test('the x of the search field shows the whole journal again', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?search=zebra&period=month')
+  journal.mockResolvedValue({ entries: [], total: 0 })
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  const field = screen.getByRole('searchbox', { name: 'Search finished lines' })
+
+  // Act: the x fires an input event without a way of typing.
+  fireEvent.change(field, { target: { value: '' } })
+
+  // Assert
+  await waitFor(() => expect(window.location.search).toBe('?period=month'))
+})
+
+// Value: protects=a search that a filter hides is one press away from its line; fails_when=the empty result names no filter or offers no way past it; no_claim=what the server finds.
+test('a search without a hit in a category names the category and searches everywhere', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?search=zebra&category=1')
+  journal.mockResolvedValue({ entries: [], total: 0 })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('“zebra” is not in Work.')).toBeVisible()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search everywhere' }))
+
+  // Assert
+  expect(window.location.search).toBe('?search=zebra')
 })

@@ -7,6 +7,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams({ state: 'qa-flow' }),
 }))
 
+vi.mock('@clerk/nextjs', () => ({
+  useUser: () => ({
+    user: { emailAddresses: [{ emailAddress: 'hana@example.com' }] },
+  }),
+}))
+
 const fetchMock = vi.fn()
 let elapsedMs = 0
 
@@ -57,6 +63,8 @@ test('opens the native app synchronously from a completed sign-in button click',
   expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('button', { name: 'Open CoreLive' })).toBeVisible()
   expect(screen.queryByRole('link', { name: 'Open CoreLive' })).toBeNull()
+  // A shared browser can belong to someone else, so the page names the account.
+  expect(screen.getByText('hana@example.com')).toBeVisible()
 })
 
 test('shows a recoverable error when the browser cannot issue a fresh native ticket', async () => {
@@ -94,16 +102,12 @@ test('shows a recoverable error when the browser cannot issue a fresh native tic
   expect(
     screen.getByRole('heading', { name: 'Could not return to CoreLive' }),
   ).toBeVisible()
-  expect(
-    screen.getByRole('button', { name: 'Close this window' }),
-  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Close this tab' })).toBeVisible()
   expect(assign).not.toHaveBeenCalled()
 
   // Act: recover the return ticket without repeating browser authentication.
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-  await screen.findByText(
-    'A fresh secure return is ready. Select Open CoreLive.',
-  )
+  await screen.findByText('It is ready again. Press Open CoreLive.')
   expect(assign).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Open CoreLive' }))
 
@@ -142,9 +146,7 @@ test('prepares an expired native ticket before the next synchronous return click
 
   // Act
   fireEvent.click(screen.getByRole('button', { name: 'Open CoreLive' }))
-  await screen.findByText(
-    'A fresh secure return is ready. Select Open CoreLive.',
-  )
+  await screen.findByText('It is ready again. Press Open CoreLive.')
   expect(assign).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole('button', { name: 'Open CoreLive' }))
 
@@ -186,7 +188,7 @@ test('accepts a fresh return ticket when the browser clock is two minutes ahead'
   expect(assign).toHaveBeenCalledTimes(1)
   expect(fetchMock).toHaveBeenCalledTimes(1)
   expect(
-    screen.getByRole('heading', { name: 'Authentication Complete' }),
+    screen.getByRole('heading', { name: 'You are signed in' }),
   ).toBeVisible()
 })
 
@@ -208,7 +210,7 @@ test('offers a retry instead of opening a ticket consumed by slow network time',
 
   // Assert
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'The return ticket expired. Please try again.',
+    'That took too long. Please try again.',
   )
   expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
   expect(assign).not.toHaveBeenCalled()
@@ -248,9 +250,7 @@ test('refreshes the return ticket after sleep even when the monotonic clock paus
   fireEvent.click(screen.getByRole('button', { name: 'Open CoreLive' }))
 
   // Assert
-  await screen.findByText(
-    'A fresh secure return is ready. Select Open CoreLive.',
-  )
+  await screen.findByText('It is ready again. Press Open CoreLive.')
   expect(fetchMock).toHaveBeenCalledTimes(2)
   expect(assign).not.toHaveBeenCalled()
 })

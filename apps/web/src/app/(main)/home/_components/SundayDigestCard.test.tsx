@@ -86,7 +86,7 @@ describe('SundayDigestCard', () => {
     // Assert
     expect(screen.getByLabelText('A quiet Sunday recap')).toBeVisible()
     expect(
-      screen.getByText('The room was quiet this week — that is fine too.'),
+      screen.getByText('No finished lines this week. That is fine too.'),
     ).toBeVisible()
   })
 
@@ -98,7 +98,7 @@ describe('SundayDigestCard', () => {
     render(<SundayDigestCard dataByDate={data} now={LOCAL_SUNDAY} />)
 
     // Assert
-    expect(screen.getByText('6 things made it onto the wall.')).toBeVisible()
+    expect(screen.getByText('6 finished lines this week.')).toBeVisible()
   })
 
   test('shows a quiet week when all activity falls outside the seven-day window', () => {
@@ -110,11 +110,11 @@ describe('SundayDigestCard', () => {
 
     // Assert
     expect(
-      screen.getByText('The room was quiet this week — that is fine too.'),
+      screen.getByText('No finished lines this week. That is fine too.'),
     ).toBeVisible()
   })
 
-  test('shows the brightest day inside the week', () => {
+  test('shows the fullest day inside the week', () => {
     // Arrange
     const data = buildWeekFixture(2, [{ date: '2026-05-06', count: 6 }])
 
@@ -122,14 +122,14 @@ describe('SundayDigestCard', () => {
     render(<SundayDigestCard dataByDate={data} now={LOCAL_SUNDAY} />)
 
     // Assert
-    const brightestDay = screen.getByText('Brightest day:', { exact: true })
+    const brightestDay = screen.getByText('Fullest day:', { exact: true })
     expect(brightestDay).toBeVisible()
     expect(brightestDay).toHaveTextContent(
-      'Brightest day: Wednesday, May 6, 2026 6 things',
+      'Fullest day: Wednesday, May 6, 2026, 6 finished lines',
     )
   })
 
-  test('uses the singular "1 thing" for a one-item brightest day', () => {
+  test('uses the singular "1 finished line" for a day with one', () => {
     // Arrange
     const data = buildWeekFixture(0, [{ date: '2026-05-06', count: 1 }])
 
@@ -137,7 +137,7 @@ describe('SundayDigestCard', () => {
     render(<SundayDigestCard dataByDate={data} now={LOCAL_SUNDAY} />)
 
     // Assert
-    expect(screen.getByText('1 thing')).toBeVisible()
+    expect(screen.getByText('1 finished line')).toBeVisible()
   })
 
   test('dismisses the recap for the current Sunday', () => {
@@ -220,9 +220,11 @@ test('Sunday recap rolls Work children into six entries and keeps the whole week
   // Act
   render(<SundayDigestCard dataByDate={data} now={LOCAL_SUNDAY} />)
   // Assert
-  expect(screen.getByText('7 things made it onto the wall.')).toBeVisible()
+  expect(screen.getByText('7 finished lines this week.')).toBeVisible()
   expect(
-    screen.getByRole('button', { name: 'Work: 6 entries, show breakdown' }),
+    screen.getByRole('button', {
+      name: 'Work: 6 finished lines, show breakdown',
+    }),
   ).toBeVisible()
   expect(screen.getByText('General')).toBeVisible()
 })

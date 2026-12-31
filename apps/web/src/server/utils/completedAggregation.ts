@@ -94,6 +94,39 @@ export async function fetchCompletedEntries(
     .sort(compareCompletedEntries)
 }
 
+/**
+ * Finds the oldest finished line of an account, and when its newest one reached the server.
+ *
+ * The heatmap procedure sends both along: the first tells whether earlier years hold anything, the
+ * second tells a quiet day from a Mac that has not sent its lines.
+ * @returns The two instants, each null for an account without such a line.
+ * @example await findCompletionEdges(7) // => { firstCompletedAt: Date, lastReceivedAt: Date }
+ */
+export async function findCompletionEdges(
+  userId: number,
+): Promise<{ firstCompletedAt: Date | null; lastReceivedAt: Date | null }> {
+  const { rows } = await db.execute<{
+    first_ms: number | null
+    received_ms: number | null
+  }>(sql`
+    SELECT
+      (EXTRACT(EPOCH FROM LEAST(
+        (SELECT MIN(COALESCE("completedAt", "createdAt")) FROM "Completed"
+          WHERE "userId" = ${userId} AND archived = false),
+        (SELECT MIN(COALESCE("completedAt", "updatedAt")) FROM "Todo"
+          WHERE "userId" = ${userId} AND completed = true)
+      )) * 1000)::double precision AS first_ms,
+      (EXTRACT(EPOCH FROM (SELECT MAX("createdAt") FROM "Completed"
+        WHERE "userId" = ${userId})) * 1000)::double precision AS received_ms
+  `)
+  const toDate = (instant: number | null | undefined): Date | null =>
+    instant === null || instant === undefined ? null : new Date(instant)
+  return {
+    firstCompletedAt: toDate(rows[0]?.first_ms),
+    lastReceivedAt: toDate(rows[0]?.received_ms),
+  }
+}
+
 /** Reads display values and their proven sync identities in one database statement per MCP read.
  * @example await fetchCompletionHistoryRange(userId, { from, before })
  */

@@ -172,19 +172,19 @@ The palette is black, white, and the grays between them, plus one warm ramp for 
 
 ### The days
 
-- **Day 0 to Day 4** (`--hm-0` to `--hm-4`): the five levels of the heatmap. The number of completions decides the level.
+- **Day 0 to Day 4** (`--hm-0` to `--hm-4`): the five levels of the heatmap. The number of finished lines decides the level.
 
-| Completions on the day | Level | Name          |
-| ---------------------- | ----- | ------------- |
-| 0                      | 0     | rest day      |
-| 1                      | 1     | started       |
-| 2 to 3                 | 2     | good day      |
-| 4 to 6                 | 3     | full day      |
-| 7 or more              | 4     | cathedral lit |
+| Finished lines on the day | Level | Name          |
+| ------------------------- | ----- | ------------- |
+| 0                         | 0     | rest day      |
+| 1                         | 1     | started       |
+| 2 to 3                    | 2     | good day      |
+| 4 to 6                    | 3     | full day      |
+| 7 or more                 | 4     | very full day |
 
 ### Named Rules
 
-**The Heatmap Cathedral Rule.** The level depends on the count of completions and on nothing else. The same task done twice counts twice. A cell is 12px to 32px wide. On every theme the two hottest levels have a hue between 20 and 70, and `generate-theme-css.test.ts` fails otherwise.
+**The Heatmap Cathedral Rule.** The level depends on the count of finished lines and on nothing else. The same line finished twice counts twice. A cell is 12px to 32px wide, and at least 16px on a touch screen. A finger that hits the day beside the one it means goes there with one press in the open day, so the cell is the one control below 44px. On every theme the two hottest levels have a hue between 20 and 70, and `generate-theme-css.test.ts` fails otherwise.
 
 **The Days Only Rule.** Warm color never decorates. A button, a badge, or a background uses the neutral tokens and never `--hm-*`. `no-hardcoded-amber.test.ts` fails when an orange value stands outside the heatmap or outside a theme that is meant to have it.
 
@@ -219,11 +219,17 @@ There is one family for everything people read, and a second one for numbers tha
 
 Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. LiveEditor has 12px around its content and 8px between its rows.
 
-The Dashboard has a sidebar and one column that is at most 1180px wide with 16px on each side. The page title starts where the text of the cards starts. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
+The Dashboard has a sidebar and one column that is at most 1180px wide, with 16px on each side and 24px from `sm`. Titles, text, and lines share one left edge. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
+
+The Dashboard answers three questions from top to bottom: what I finished today, what my year looks like, and where a line from before is. Its sections are Today, Activity, the last 7 or 30 days, and the Journal. The list of lines comes before every chart, because the words of a person say more than a number.
 
 LiveEditor opens at 480 by 640px, and its screens have to work at 320px too.
 
 ### Named Rules
+
+**The One Page Rule.** The sections of a page stand on the page with 32px and a 1px line between them. They have no box. A card is for something that stands alone: a dialog, an error, or a choice such as a palette.
+
+**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves.
 
 **The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.
 
@@ -289,9 +295,15 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 ### The heatmap
 
-One cell is one day, and the grid shows 365 days in weeks. A cell is a button that opens its day. The arrow keys move by day and by week. The best day of each month has a thin ring.
+One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
+
+Where 53 weeks have no room beside each other, they stand in bands below each other: one on a wide screen, two on a tablet, three or four on a phone. No day is ever outside the screen.
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
+
+### Charts
+
+Bars are neutral, so that only the days have warm color. The dot of a category keeps the color that a person chose for it.
 
 ## Do's and Don'ts
 
@@ -314,14 +326,15 @@ One cell is one day, and the grid shows 365 days in weeks. A cell is a button th
 
 ## Motion
 
-Motion shows what changed and then stops. Today Ember, an optional cell above the note, fills in 400ms when a line is finished. A theme change fades in 200ms. Dialogs and menus fade in or out. With reduced motion, every change is instant.
+Motion shows what changed and then stops. Today Ember, an optional cell above the note, fills in 400ms when a line is finished. A theme change fades in 200ms. Dialogs and menus fade in or out. With reduced motion, every change is instant, and nothing on the page may wait for the end of a transition.
 
 ## Voice
 
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
-- The heatmap says "2 things done — good day". A day without a completion is a "rest day". Your year says "2 finished lines".
+- A line that is done is a "finished line", on every screen. The app never calls it a task, a win, or an entry.
+- The heatmap says "2 finished lines, good day". A day without one is a "rest day".
 - The first screen says "Write one thing. ⌘ Enter keeps it."
-- An error says what happened, what is safe, and what to press.
+- An error says what happened, what is safe, and what to press. It promises only what someone has checked.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.
 - Never write "productivity", "crush", "10x", or "you missed a day".

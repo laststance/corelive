@@ -6,8 +6,8 @@ import {
   getDayCategoryTotals,
 } from '@corelive/live-editor/activity-card'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ImageDown } from 'lucide-react'
-import { type RefObject, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { type RefObject, useRef } from 'react'
 import { match } from 'ts-pattern'
 
 import { Button } from '@/components/ui/button'
@@ -20,17 +20,16 @@ import {
 } from '@/components/ui/dialog'
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
 import { useKeyboardNav } from '@/hooks/useKeyboardNav'
-import { getColorDotClass } from '@/lib/category-colors'
+import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
-import { formatClockTime } from '@/lib/formatClockTime'
-import { getLocalTodayIsoDate } from '@/lib/getLocalTodayIsoDate'
-import { log } from '@/lib/logger'
 import { orpc } from '@/lib/orpc/client-query'
-import { getCompletionCategoryPath } from '@/lib/rollupCategoryTotals'
-import { cn } from '@/lib/utils'
+import { useSingleKeysOn } from '@/lib/singleKeys'
 
 import { CategoryTotals } from './CategoryTotals'
+import { describeDayCount } from './describeDayCount'
+import { FinishedLineRow } from './FinishedLineRow'
 import { getDayState } from './getDayState'
+import { SaveImageButton } from './SaveImageButton'
 
 interface DayDetailDialogProps {
   date: string | null
@@ -47,19 +46,15 @@ interface DayDetailDialogProps {
   onNavigate?: (dayOffset: -1 | 1) => void
 }
 
-/** Day actions stay 32px; on touch screens an invisible area makes each one 44px without overlapping its neighbor. */
-const DAY_ACTION_CLASS =
-  'pointer-coarse:size-8 relative size-8 pointer-coarse:after:absolute pointer-coarse:after:-inset-1.5'
-
 /**
- * Day-detail dialog opened from {@link ContributionGraph} or recent activity. Renders the day's
- * level band (paper → terracotta), state name, voice line, and a
- * compact list of the day's completed tasks. The cathedral-lit halo (soft
- * `--primary`-tinted box-shadow ring) only appears on full days (intensity 4); today
- * gets a pulse-dot "still going" footer when the count is non-zero.
+ * Shows one day: its color and name, its categories, and every line finished on it.
  *
- * @param date - YYYY-MM-DD date string; null collapses the dialog
- * @param onOpenChange - Forwarded to Radix Dialog to drive open state from the parent
+ * {@link ContributionGraph} opens it for the day in the address, from a cell, from Today, from the
+ * chart and from the journal. The arrow keys, J and K go to the day before and after, up to today.
+ * @param date - YYYY-MM-DD day; null keeps the dialog closed.
+ * @param onOpenChange - Reports a close.
+ * @param onNavigate - Moves by one day; without it there are no day buttons.
+ * @param fallbackFocusRef - Takes the focus when the opener is gone.
  * @example
  * <DayDetailDialog date={selectedDate} onOpenChange={(open) => !open && setSelectedDate(null)} />
  */
@@ -70,7 +65,8 @@ export const DayDetailDialog = function DayDetailDialog({
   fallbackFocusRef,
 }: DayDetailDialogProps) {
   const isClerkQueryReady = useClerkQueryReady()
-  const [isSaving, setIsSaving] = useState(false)
+  const areSingleKeysOn = useSingleKeysOn()
+  const today = useLocalDayKey()
   const previousFocusRef = useRef<HTMLElement | SVGElement | null>(null)
   /** Day of the heatmap cell that opened the dialog, if it was one. */
   const previousDayRef = useRef<string | undefined>(undefined)
@@ -91,16 +87,16 @@ export const DayDetailDialog = function DayDetailDialog({
     date && !isPlaceholderData ? getActivityCardInput(date, data) : null
   const isOpen = date !== null
   // Only a response for the selected query key can establish a rest day.
-  const state = data ? getDayState(data.count) : null
+  const state = data ? getDayState(data.count, date === today) : null
   const description = match({ isPaused, isError })
     .with({ isPaused: true }, () =>
       data
-        ? 'Offline. Showing the last loaded entries.'
+        ? 'Offline. Showing the last loaded lines.'
         : 'Connect to the internet to load this day.',
     )
     .with({ isError: true }, () =>
       data
-        ? 'Day details could not refresh. Showing the last loaded entries.'
+        ? 'Day details could not refresh. Showing the last loaded lines.'
         : 'Day details could not load.',
     )
     .otherwise(
@@ -110,47 +106,28 @@ export const DayDetailDialog = function DayDetailDialog({
           ? 'Loading day details…'
           : 'Waiting for your session…'),
     )
-  const isToday = date !== null && date === getLocalTodayIsoDate()
+  const isToday = date === today
 
-  /**
-   * Captures the day's stats as a PNG via html-to-image and triggers a
-   * browser download. The button stays disabled while a previous capture
-   * is in flight so a double-click doesn't spawn parallel toPng calls
-   * (each of which would append its own off-screen card).
-   */
-  const handleShare = async (): Promise<void> => {
-    if (!shareCard || isSaving) return
-    setIsSaving(true)
-    try {
-      const dataUrl = await exportDayAsImage(shareCard)
-      const anchor = document.createElement('a')
-      anchor.href = dataUrl
-      anchor.download = `corelive-${date}.png`
-      anchor.click()
-    } catch (error) {
-      // log.warn keeps the error visible without bubbling a toast — the
-      // button re-enables in the finally so the user can simply retry.
-      log.warn('Failed to export day as image', error)
-    } finally {
-      setIsSaving(false)
-    }
-  }
+  // Nobody can have finished a line tomorrow.
+  const hasNextDay = date !== null && date < today
 
   const handlePreviousDay = (): void => {
     onNavigate?.(-1)
   }
 
   const handleNextDay = (): void => {
+    if (!hasNextDay) return
     onNavigate?.(1)
   }
 
-  // j/k keyboard nav reuses the same `onNavigate` contract as the `< >`
-  // buttons, so the dialog has a single source of truth for day-stepping.
+  // The keys share the handlers of the two buttons, so both stop at today.
   // Esc dismiss is delegated to Radix Dialog natively (don't double-handle).
   useKeyboardNav({
     isOpen,
     onPrev: handlePreviousDay,
     onNext: handleNextDay,
+    // Dictated text would press J and K; the arrow keys stay.
+    hasLetters: areSingleKeysOn,
   })
 
   return (
@@ -186,69 +163,66 @@ export const DayDetailDialog = function DayDetailDialog({
           // Reveal only as far as needed, including inside the scrolling Dashboard.
           target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
         }}
-        className={cn(
-          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md',
-          state?.isCathedralLit && 'cathedral-lit',
-        )}
+        // The top edge stays, so the buttons for the days do not move away from the pointer.
+        className="top-4 max-h-[calc(100dvh-2rem)] translate-y-0 overflow-y-auto sm:top-[max(1rem,12dvh)] sm:max-h-[calc(100dvh-1rem-max(1rem,12dvh))] sm:max-w-xl"
       >
         {date && (
           <>
             <DialogHeader>
-              {/* A phone is too narrow for the title beside the day actions, so it starts below them. */}
-              <div className="flex items-center gap-3 pt-6 sm:pt-0">
+              <DialogTitle className="type-h2 flex items-center gap-3 pr-8 font-semibold first-letter:uppercase">
                 <span
-                  aria-hidden
-                  className="size-9 rounded-md border border-border bg-muted"
+                  aria-hidden="true"
+                  className="size-6 shrink-0 rounded-[5px] border bg-muted"
                   style={{ backgroundColor: state?.bandToken }}
                 />
-
-                <div className="flex flex-col items-start gap-0.5">
-                  <DialogTitle className="type-h2 font-semibold first-letter:uppercase">
-                    {state?.name ?? 'Day details'}
-                  </DialogTitle>
-                  <p className="type-small text-muted-foreground">
-                    {formatCalendarDay(date)}
-                  </p>
-                </div>
-                {/* Sits left of the Dialog's close X (top-4 right-4, 16px) on the same center line. */}
-                <div className="pointer-coarse:right-13 pointer-coarse:gap-3 absolute right-10 top-2 flex items-center gap-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className={DAY_ACTION_CLASS}
-                    onClick={handleShare}
-                    disabled={isSaving || !shareCard}
-                    aria-label="Save as image"
-                  >
-                    <ImageDown />
-                  </Button>
-                  {onNavigate && (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className={DAY_ACTION_CLASS}
-                        onClick={handlePreviousDay}
-                        aria-label="Previous day"
-                      >
-                        <ChevronLeft />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className={DAY_ACTION_CLASS}
-                        onClick={handleNextDay}
-                        aria-label="Next day"
-                      >
-                        <ChevronRight />
-                      </Button>
-                    </>
-                  )}
-                </div>
+                <span className="first-letter:uppercase">
+                  {state?.name ?? 'Day details'}
+                </span>
+              </DialogTitle>
+              <div className="flex items-center gap-1">
+                <p className="type-body min-w-0 flex-1">
+                  <time dateTime={date}>
+                    {formatCalendarDay(date, 'longWithWeekday')}
+                  </time>
+                  {data && data.count > 0
+                    ? ` · ${describeDayCount(data.count)}`
+                    : null}
+                </p>
+                {onNavigate ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={handlePreviousDay}
+                      title="Previous day (← or K)"
+                      aria-label="Previous day"
+                    >
+                      <ChevronLeft />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      // Stays focusable, so the keyboard keeps its place on the last day.
+                      aria-disabled={!hasNextDay}
+                      className="aria-disabled:text-muted-foreground/60 aria-disabled:cursor-default aria-disabled:hover:bg-background"
+                      onClick={handleNextDay}
+                      title={
+                        hasNextDay
+                          ? 'Next day (→ or J)'
+                          : 'Today is the last day'
+                      }
+                      aria-label="Next day"
+                    >
+                      <ChevronRight />
+                    </Button>
+                  </>
+                ) : null}
               </div>
               <DialogDescription
                 aria-live="polite"
-                className="pt-1 text-sm text-muted-foreground"
+                className="text-sm text-muted-foreground"
               >
                 {description}
               </DialogDescription>
@@ -257,7 +231,7 @@ export const DayDetailDialog = function DayDetailDialog({
             {isError && !isPaused && (
               <Button
                 variant="outline"
-                size="sm"
+                type="button"
                 className="justify-self-start"
                 disabled={!isClerkQueryReady || isFetching}
                 onClick={() => void refetch()}
@@ -268,8 +242,8 @@ export const DayDetailDialog = function DayDetailDialog({
             {data?.count === 0 && (
               <p className="text-sm text-muted-foreground">
                 {isToday
-                  ? 'Today is still open — there is no shape to it yet.'
-                  : 'No tasks landed on this day. Rest is a choice, not a void.'}
+                  ? 'Lines from your Mac show up here by themselves.'
+                  : 'Nothing finished on this day.'}
               </p>
             )}
             {data && data.count > 0 && (
@@ -279,50 +253,36 @@ export const DayDetailDialog = function DayDetailDialog({
                   categories={getDayCategoryTotals(data.tasks)}
                   label="Categories on this day"
                 />
-                <ul className="divide-y border-t">
+                <ul
+                  aria-label="Finished lines of this day"
+                  className="divide-y border-t"
+                >
                   {data.tasks.map((task) => (
-                    <li
-                      key={`${task.source}-${task.id}`}
-                      className="flex items-center gap-2 py-2.5"
-                    >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'inline-block size-2 shrink-0 rounded-full',
-                          getColorDotClass(task.category?.color),
-                        )}
-                      />
-
-                      <div className="min-w-0 flex-1">
-                        <span className="break-words text-sm text-foreground">
-                          {task.title}
-                        </span>
-                        {task.category ? (
-                          <p className="break-words text-xs text-muted-foreground">
-                            {getCompletionCategoryPath(task.category)}
-                          </p>
-                        ) : null}
-                      </div>
-                      <span className="ml-auto font-mono text-xs text-muted-foreground">
-                        {formatClockTime(task.completedAt)}
-                      </span>
+                    <li key={`${task.source}-${task.id}`}>
+                      <FinishedLineRow entry={task} />
                     </li>
                   ))}
                 </ul>
               </div>
             )}
-
-            {isToday && data && data.count > 0 && (
-              <p className="type-small flex items-center gap-2 text-muted-foreground">
-                <span
-                  aria-hidden
-                  className="inline-block size-1.5 rounded-full bg-primary motion-safe:animate-pulse"
-                />
-                Still going ·{' '}
-                <span className="font-mono tabular-nums">
-                  {formatClockTime(new Date())}
-                </span>
-              </p>
+            {data?.count === 0 ? null : (
+              <SaveImageButton
+                key={date}
+                detailLabel="Show the lines in the image"
+                filename={`corelive-${date}.png`}
+                createImage={
+                  shareCard &&
+                  (async (withLines) =>
+                    exportDayAsImage(
+                      withLines
+                        ? {
+                            ...shareCard,
+                            lines: data?.tasks.map(({ title }) => title),
+                          }
+                        : shareCard,
+                    ))
+                }
+              />
             )}
           </>
         )}

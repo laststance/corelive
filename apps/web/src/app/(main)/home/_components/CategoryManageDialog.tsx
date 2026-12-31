@@ -1,9 +1,9 @@
 'use client'
 
-import { ORPCError } from '@orpc/client'
 import { useQuery } from '@tanstack/react-query'
-import { Check, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { useId, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import {
   AlertDialog,
@@ -23,7 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   Select,
@@ -32,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
 import {
   getCategoryDeleteNotFoundReason,
@@ -44,14 +44,21 @@ import {
   getCategoryPath,
 } from '@/lib/categoryHierarchy'
 import { orpc } from '@/lib/orpc/client-query'
-import { pickUnusedCategoryColor } from '@/lib/pickUnusedCategoryColor'
 import {
-  CATEGORY_COLORS,
   CATEGORY_DELETE_NOT_FOUND_REASON,
-  type CategoryColor,
   type CategoryWithCount,
 } from '@/server/schemas/category'
 
+import {
+  CategoryColorPicker,
+  CategoryCreationForm,
+  CategoryNameField,
+  CategoryParentSelect,
+  categoryFormError,
+  categoryNameError,
+  isCategoryComposing,
+} from './CategoryCreationForm'
+import { describeDayCount } from './describeDayCount'
 import { useReturnFocus } from './useReturnFocus'
 
 interface CategoryManageDialogProps {
@@ -60,309 +67,21 @@ interface CategoryManageDialogProps {
 }
 
 /**
- * Blocks composition control keys before forms or cmdk treat them as commands.
- * @returns Whether the browser is composing, including Safari's 229 fallback.
- * @example
- * if (isCategoryComposing(event)) return
- */
-function isCategoryComposing(event: KeyboardEvent): boolean {
-  return event.nativeEvent.isComposing || event.keyCode === 229
-}
-
-/**
- * Offers root destinations for organization forms, preventing third-level nesting.
- * @example
- * <CategoryParentSelect categories={categories} value={null} onChange={setParent} />
- */
-function CategoryParentSelect({
-  categories,
-  value,
-  onChange,
-  disabled = false,
-}: {
-  categories: CategoryWithCount[]
-  value: number | null
-  onChange: (value: number | null) => void
-  disabled?: boolean
-}) {
-  return (
-    <Select
-      value={value === null ? 'root' : String(value)}
-      onValueChange={(selected) =>
-        onChange(selected === 'root' ? null : Number(selected))
-      }
-      disabled={disabled}
-    >
-      <SelectTrigger aria-label="Parent category" className="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value="root">None — main category</SelectItem>
-        {categories
-          .filter((category) => category.id > 0 && category.parentId === null)
-          .map((category) => (
-            <SelectItem key={category.id} value={String(category.id)}>
-              {category.name}
-            </SelectItem>
-          ))}
-      </SelectContent>
-    </Select>
-  )
-}
-
-/**
- * Exposes the existing color choices in a touch-sized select for create/edit forms.
- * @example
- * <CategoryColorSelect value="blue" onChange={setColor} />
- */
-function CategoryColorSelect({
-  value,
-  onChange,
-}: {
-  value: CategoryColor
-  onChange: (color: CategoryColor) => void
-}) {
-  return (
-    <Select
-      value={value}
-      onValueChange={(selected) => {
-        const color = CATEGORY_COLORS.find(
-          (candidate) => candidate === selected,
-        )
-        if (color) onChange(color)
-      }}
-    >
-      <SelectTrigger aria-label="Category color" className="w-full">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {CATEGORY_COLORS.map((color) => (
-          <SelectItem key={color} value={color}>
-            <span
-              className={`size-2 rounded-full ${getColorDotClass(color)}`}
-            />
-            {color}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
-}
-
-/**
- * Checks local form input before submitting, leaving spelling and case untouched.
- * @returns A human-readable issue or null when the server can validate the write.
- * @example
- * categoryNameError('Work', null, categories) // 'A main category named "Work" already exists.'
- */
-function categoryNameError(
-  name: string,
-  parentId: number | null,
-  categories: CategoryWithCount[],
-  excludingId?: number,
-): string | null {
-  const trimmed = name.trim()
-  if (!trimmed) return 'Enter a category name.'
-  if (trimmed.length > 30) return 'Use 30 characters or fewer.'
-  if (
-    categories.some(
-      (category) =>
-        category.id !== excludingId &&
-        category.name === trimmed &&
-        (category.parentId ?? null) === parentId,
-    )
-  )
-    return `A ${parentId === null ? 'main category' : 'subcategory'} named "${trimmed}" already exists.`
-  return null
-}
-
-/**
- * Displays server conflict messages while keeping transport errors actionable.
- * @returns User-facing explanation without implying an uncertain write rolled back.
- * @example
- * categoryFormError(new Error('fetch')) // 'Could not confirm the change. Check the refreshed list and retry.'
- */
-function categoryFormError(error: unknown): string {
-  return error instanceof ORPCError
-    ? error.message
-    : 'Could not confirm the change. Check the refreshed list and retry.'
-}
-
-/**
- * Shared create form preserves input on failure and only reports a confirmed server category.
- * @param onCreated - Picker selects the result; management only clears its form.
- * @example
- * <CategoryCreationForm categories={categories} onCreated={(category) => select(category.id)} />
- */
-function CategoryCreationForm({
-  categories,
-  initialName = '',
-  initialParentId = null,
-  onCreated,
-  onCancel,
-}: {
-  categories: CategoryWithCount[]
-  initialName?: string
-  initialParentId?: number | null
-  onCreated: (category: CategoryWithCount) => void
-  onCancel?: () => void
-}) {
-  const { createMutation } = useCategoryMutations()
-  const [form, setForm] = useState({
-    name: initialName,
-    parentId: initialParentId,
-    // Null until the visitor picks one; the suggestion then follows the parent and the list.
-    pickedColor: null as CategoryColor | null,
-    error: '',
-  })
-  const parentColor = categories.find(
-    (category) => category.id === form.parentId,
-  )?.color
-  const color =
-    form.pickedColor ?? parentColor ?? pickUnusedCategoryColor(categories)
-  const error = createMutation.isPending
-    ? ''
-    : form.error ||
-      (form.name.trim()
-        ? categoryNameError(form.name, form.parentId, categories)
-        : null)
-  const submit = async (): Promise<void> => {
-    const validation = categoryNameError(form.name, form.parentId, categories)
-    if (validation || createMutation.isPending) {
-      if (validation) setForm((current) => ({ ...current, error: validation }))
-      return
-    }
-    setForm((current) => ({ ...current, error: '' }))
-    try {
-      const category = await createMutation.mutateAsync({
-        name: form.name.trim(),
-        parentId: form.parentId,
-        // A subcategory without a choice inherits on the server; a main category needs its suggestion sent.
-        color:
-          form.pickedColor === null && form.parentId !== null
-            ? undefined
-            : color,
-      })
-      // Server IDs alone can be used as writing destinations.
-      if (category.id > 0) {
-        onCreated({
-          ...category,
-          _count: { todos: 0 },
-          recordCount: 0,
-          completionCount: 0,
-        })
-        setForm((current) => ({
-          ...current,
-          name: '',
-          pickedColor: null,
-          error: '',
-        }))
-      }
-    } catch (failure) {
-      setForm((current) => ({ ...current, error: categoryFormError(failure) }))
-    }
-  }
-  return (
-    <form
-      className="space-y-3"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void submit()
-      }}
-      onKeyDownCapture={(event) => {
-        if (
-          isCategoryComposing(event) &&
-          (event.key === 'Enter' ||
-            event.key === 'Escape' ||
-            event.keyCode === 229)
-        ) {
-          event.preventDefault()
-          event.stopPropagation()
-        }
-      }}
-    >
-      <div className="space-y-1">
-        <Label htmlFor="new-category-name">Name</Label>
-        <Input
-          id="new-category-name"
-          autoFocus={initialParentId !== null}
-          value={form.name}
-          aria-label="New category name"
-          placeholder="New category"
-          disabled={createMutation.isPending}
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              name: event.target.value,
-              error: '',
-            }))
-          }
-        />
-      </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label>Parent</Label>
-          <CategoryParentSelect
-            categories={categories}
-            value={form.parentId}
-            disabled={createMutation.isPending}
-            onChange={(parentId) =>
-              setForm((current) => ({ ...current, parentId, error: '' }))
-            }
-          />
-        </div>
-        <div className="space-y-1">
-          <Label>Color</Label>
-          <CategoryColorSelect
-            value={color}
-            onChange={(pickedColor) =>
-              setForm((current) => ({ ...current, pickedColor }))
-            }
-          />
-        </div>
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        {onCancel && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={createMutation.isPending}
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
-        )}
-        <Button
-          disabled={
-            !form.name.trim() ||
-            Boolean(categoryNameError(form.name, form.parentId, categories)) ||
-            createMutation.isPending
-          }
-        >
-          {createMutation.isPending ? 'Creating…' : 'Add'}
-        </Button>
-      </div>
-    </form>
-  )
-}
-
-/**
  * Keeps rename, recolor and reparent changes in one retained inline editor.
+ * It marks itself with `data-unsaved` while a change is not saved; see {@link hasUnsavedChange}.
  * @example
  * <CategoryEditor category={work} categories={categories} onClose={cancelEditing} />
  */
 function CategoryEditor({
   category,
   categories,
+  isAskedToFinish,
   onClose,
 }: {
   category: CategoryWithCount
   categories: CategoryWithCount[]
+  /** Whether something else was pressed while this change is not saved. */
+  isAskedToFinish: boolean
   onClose: () => void
 }) {
   const { updateMutation } = useCategoryMutations()
@@ -375,6 +94,12 @@ function CategoryEditor({
   const hasChildren = categories.some(
     (candidate) => candidate.parentId === category.id,
   )
+  // The same checks as for a new category, while the name is still being typed.
+  const error =
+    form.error ||
+    (form.name.trim()
+      ? categoryNameError(form.name, form.parentId, categories, category.id)
+      : null)
   const save = async (): Promise<void> => {
     const validation = categoryNameError(
       form.name,
@@ -402,12 +127,39 @@ function CategoryEditor({
       setForm((current) => ({ ...current, error: categoryFormError(failure) }))
     }
   }
+  const isUnsaved =
+    form.name !== category.name ||
+    form.color !== category.color ||
+    form.parentId !== category.parentId
   return (
-    <div className="w-full space-y-2">
+    <div
+      data-unsaved={isUnsaved ? '' : undefined}
+      className="my-1 w-full space-y-3 rounded-lg border p-3"
+      onKeyDown={(event) => {
+        // An open list is outside this element and closes itself first.
+        if (
+          event.key === 'Escape' &&
+          !isCategoryComposing(event) &&
+          event.target instanceof Node &&
+          event.currentTarget.contains(event.target)
+        ) {
+          event.stopPropagation()
+          onClose()
+        }
+      }}
+    >
       {category.isDefault ? (
-        <p>{category.name}</p>
+        <p className="text-sm font-medium">{category.name}</p>
       ) : (
-        <Input
+        <CategoryNameField
+          label="Name"
+          aria-label="Rename category"
+          autoFocus
+          value={form.name}
+          error={error}
+          onNameChange={(name) =>
+            setForm((current) => ({ ...current, name, error: '' }))
+          }
           onKeyDown={(event) => {
             if (isCategoryComposing(event)) {
               if (
@@ -424,74 +176,71 @@ function CategoryEditor({
               event.preventDefault()
               void save()
             }
-            if (event.key === 'Escape') {
-              event.stopPropagation()
-              onClose()
-            }
           }}
-          aria-label="Rename category"
-          value={form.name}
-          autoFocus
-          onChange={(event) =>
-            setForm((current) => ({
-              ...current,
-              name: event.target.value,
-              error: '',
-            }))
-          }
         />
       )}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <CategoryColorSelect
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium">Color</p>
+        <CategoryColorPicker
           value={form.color}
+          disabled={updateMutation.isPending}
           onChange={(color) => setForm((current) => ({ ...current, color }))}
         />
-        <CategoryParentSelect
-          categories={categories.filter(
-            (candidate) => candidate.id !== category.id,
-          )}
-          value={form.parentId}
-          disabled={
-            category.isDefault || hasChildren || updateMutation.isPending
-          }
-          onChange={(parentId) =>
-            setForm((current) => ({ ...current, parentId, error: '' }))
-          }
-        />
       </div>
-      {hasChildren && (
-        <p className="text-xs text-muted-foreground">
-          Move or promote the subcategories before changing this main category’s
-          parent.
-        </p>
+      {category.isDefault ? null : (
+        <div className="space-y-1.5">
+          <p aria-hidden="true" className="text-sm font-medium">
+            Parent category
+          </p>
+          <CategoryParentSelect
+            categories={categories.filter(
+              (candidate) => candidate.id !== category.id,
+            )}
+            value={form.parentId}
+            disabled={hasChildren || updateMutation.isPending}
+            onChange={(parentId) =>
+              setForm((current) => ({ ...current, parentId, error: '' }))
+            }
+          />
+          {hasChildren && (
+            <p className="text-xs text-muted-foreground">
+              This category has subcategories, so it stays a main category.
+            </p>
+          )}
+          {form.parentId !== category.parentId && (
+            <p className="text-xs text-muted-foreground">
+              Its finished lines move along to the new parent.
+            </p>
+          )}
+        </div>
       )}
-      {form.parentId !== category.parentId && (
-        <p className="text-xs text-muted-foreground">
-          Past entries will be grouped under the new parent.
-        </p>
-      )}
-      {form.error && (
+      {category.isDefault && form.error ? (
         <p role="alert" className="text-sm text-destructive">
           {form.error}
         </p>
-      )}
+      ) : null}
+      {isAskedToFinish && isUnsaved ? (
+        <p role="alert" className="text-sm text-destructive">
+          This change is not saved. Save or cancel it first.
+        </p>
+      ) : null}
       <div className="flex justify-end gap-2">
         <Button
-          variant="ghost"
-          size="icon"
+          type="button"
+          variant="outline"
           onClick={onClose}
           disabled={updateMutation.isPending}
           aria-label="Cancel editing"
         >
-          <X className="size-4" />
+          Cancel
         </Button>
         <Button
-          size="icon"
+          type="button"
           onClick={() => void save()}
           disabled={!form.name.trim() || updateMutation.isPending}
           aria-label="Save changes"
         >
-          <Check className="size-4" />
+          {updateMutation.isPending ? 'Saving…' : 'Save'}
         </Button>
       </div>
     </div>
@@ -508,10 +257,13 @@ function CategoryDeletion({
   category,
   categories,
   onClose,
+  onDeleted,
 }: {
   category: CategoryWithCount
   categories: CategoryWithCount[]
   onClose: () => void
+  /** Runs before the list loses the category, with what became of its lines. */
+  onDeleted: (notice: string) => void
 }) {
   const destinationSelectId = useId()
   const { deleteMutation } = useCategoryMutations()
@@ -554,7 +306,12 @@ function CategoryDeletion({
         id: category.id,
         targetCategoryId: destination.id,
       })
-      onClose()
+      onDeleted(
+        // Records that no journal shows, such as an open task of an old app, move without a word.
+        category.completionCount > 0
+          ? `${category.name} is deleted. Its ${describeDayCount(category.completionCount)} ${category.completionCount === 1 ? 'is' : 'are'} in ${getCategoryPath(destination, categories)} now.`
+          : `${category.name} is deleted.`,
+      )
     } catch (failure) {
       const reason = getCategoryDeleteNotFoundReason(failure)
       // The first attempt already deleted it (lost response): nothing left to do.
@@ -588,19 +345,17 @@ function CategoryDeletion({
             Delete “{getCategoryPath(category, categories)}”?
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {category.recordCount} direct{' '}
-            {category.recordCount === 1 ? 'entry' : 'entries'} will move to{' '}
-            {destination
-              ? getCategoryPath(destination, categories)
-              : 'your selected category'}
-            . Your entries will be kept. Writing in the desktop app stays on
-            each Mac. After it syncs, you choose where to keep it.
+            {`${describeDayCount(category.completionCount)} of its own will move to ${
+              destination
+                ? getCategoryPath(destination, categories)
+                : 'your selected category'
+            }. You cannot undo this. What you are writing in CoreLive for Mac stays there, and each Mac asks where to keep it after the next sync.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {children.length > 0 && (
           <p className="text-sm">
             {children.map((child) => child.name).join(', ')} will become main
-            categories. Their entries and writing stay where they are.
+            categories and keep their finished lines.
           </p>
         )}
         {conflicts.length > 0 && (
@@ -610,7 +365,7 @@ function CategoryDeletion({
             conflict with existing main categories.
           </p>
         )}
-        <Label htmlFor={destinationSelectId}>Move entries to</Label>
+        <Label htmlFor={destinationSelectId}>Move finished lines to</Label>
         <Select
           value={
             selectedDestinationId === null ? '' : String(selectedDestinationId)
@@ -626,7 +381,7 @@ function CategoryDeletion({
         >
           <SelectTrigger
             id={destinationSelectId}
-            aria-label="Move entries to"
+            aria-label="Move finished lines to"
             className="w-full"
           >
             <SelectValue />
@@ -708,17 +463,35 @@ export function CategoryManageDialog({
         ...current,
         editingId: editingRemoved ? null : current.editingId,
         deletingId: deletingRemoved ? null : current.deletingId,
+        // Deleted in another tab or on a Mac; our own delete says more, right after this.
         notice: 'This category is no longer available.',
       }))
-      document.getElementById('new-category-name')?.focus()
     }
   }, [categories, state.editingId, state.deletingId])
+  // The form with the focus is gone, and the one for a new category is visible again.
+  useUpdateEffect(() => {
+    if (state.notice)
+      document.querySelector<HTMLElement>('[data-new-category-name]')?.focus()
+  }, [state.notice])
 
   const returnFocus = useReturnFocus()
+  const [isCreationOpen, setIsCreationOpen] = useState(false)
+  const isMobile = useIsMobile()
+  const [isAskedToFinish, setIsAskedToFinish] = useState(false)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const hasUnsavedChange = (): boolean =>
+    contentRef.current?.querySelector('[data-unsaved]') !== null
+  /** Starts something else only when that throws no change away; else the open form says what is missing. */
+  const unlessUnsaved = (start: () => void): void => {
+    if (hasUnsavedChange()) setIsAskedToFinish(true)
+    else start()
+  }
   const requestCreation = (parentId: number | null): void => {
+    setIsCreationOpen(true)
     setState((current) => ({
       ...current,
       creation: { requestId: current.creation.requestId + 1, parentId },
+      editingId: null,
     }))
   }
 
@@ -727,6 +500,18 @@ export function CategoryManageDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
           {...returnFocus}
+          ref={contentRef}
+          // A press beside it must not throw a typed name away. The cross and Cancel still do.
+          onInteractOutside={(event) => {
+            const typedName =
+              contentRef.current?.querySelector<HTMLInputElement>(
+                '[data-new-category-name]',
+              )?.value
+            if (typedName?.trim()) event.preventDefault()
+            if (!hasUnsavedChange()) return
+            event.preventDefault()
+            setIsAskedToFinish(true)
+          }}
           onEscapeKeyDown={(event) => {
             if (
               event.isComposing ||
@@ -736,15 +521,15 @@ export function CategoryManageDialog({
             )
               event.preventDefault()
           }}
-          // Only the list scrolls; the header and the create form stay in view. A short window
-          // has no room for that, so there the whole dialog scrolls.
-          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-y-auto sm:max-w-md [@media(max-height:36rem)]:grid-rows-[auto_auto_auto]"
+          // Only the list scrolls; the header and the create form stay in view. A phone and a short
+          // window have no room for that, so there the whole dialog scrolls.
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-y-auto max-sm:grid-rows-[auto_auto_auto] sm:max-w-md [@media(max-height:36rem)]:grid-rows-[auto_auto_auto]"
         >
           <DialogHeader>
             <DialogTitle>Manage categories</DialogTitle>
             <DialogDescription>
-              Create main categories and subcategories, rename, recolor, move,
-              or delete. Your entries stay.
+              Add, edit or delete a category. No finished line is ever deleted
+              with it.
             </DialogDescription>
           </DialogHeader>
           <div
@@ -757,10 +542,17 @@ export function CategoryManageDialog({
               </p>
             )}
             {isError && (
-              <div role="alert">
-                Could not load categories.
-                <Button variant="outline" onClick={() => void refetch()}>
-                  Retry
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"
+              >
+                Categories could not load. Nothing was changed.
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void refetch()}
+                >
+                  Retry categories
                 </Button>
               </div>
             )}
@@ -774,13 +566,27 @@ export function CategoryManageDialog({
                     <CategoryEditor
                       category={category}
                       categories={categories}
-                      onClose={() =>
-                        setState((current) => ({ ...current, editingId: null }))
-                      }
+                      isAskedToFinish={isAskedToFinish}
+                      onClose={() => {
+                        setIsAskedToFinish(false)
+                        flushSync(() =>
+                          setState((current) => ({
+                            ...current,
+                            editingId: null,
+                          })),
+                        )
+                        // Back to the pencil that opened the form.
+                        document
+                          .querySelector<HTMLElement>(
+                            `[data-edit-category="${category.id}"]`,
+                          )
+                          ?.focus()
+                      }}
                     />
                   ) : (
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-h-10 items-center gap-2">
                       <span
+                        aria-hidden="true"
                         className={`size-2 shrink-0 rounded-full ${getColorDotClass(category.color)}`}
                       />
                       <span className="min-w-0 flex-1 break-words text-sm">
@@ -798,7 +604,11 @@ export function CategoryManageDialog({
                               variant="ghost"
                               size="icon"
                               className="shrink-0"
-                              onClick={() => requestCreation(category.id)}
+                              onClick={() =>
+                                unlessUnsaved(() =>
+                                  requestCreation(category.id),
+                                )
+                              }
                               aria-label={`Add subcategory to ${category.name}`}
                               title={`Add subcategory to ${category.name}`}
                             >
@@ -810,12 +620,16 @@ export function CategoryManageDialog({
                             size="icon"
                             className="shrink-0"
                             onClick={() =>
-                              setState((current) => ({
-                                ...current,
-                                editingId: category.id,
-                              }))
+                              unlessUnsaved(() =>
+                                setState((current) => ({
+                                  ...current,
+                                  editingId: category.id,
+                                })),
+                              )
                             }
-                            aria-label={`${category.isDefault ? 'Recolor' : 'Rename'} ${getCategoryPath(category, categories)}`}
+                            data-edit-category={category.id}
+                            title={`Edit ${category.name}`}
+                            aria-label={`Edit ${getCategoryPath(category, categories)}`}
                           >
                             <Pencil className="size-4" />
                           </Button>
@@ -836,6 +650,7 @@ export function CategoryManageDialog({
                                   deletingId: category.id,
                                 }))
                               }
+                              title={`Delete ${category.name}`}
                               aria-label={`Delete ${getCategoryPath(category, categories)}`}
                             >
                               <Trash2 className="size-4" />
@@ -855,25 +670,53 @@ export function CategoryManageDialog({
             )}
             {state.notice && <p role="status">{state.notice}</p>}
           </div>
-          <div className="border-t pt-4">
-            <CategoryCreationForm
-              // Every request starts a fresh form with its name field focused.
-              key={state.creation.requestId}
-              categories={categories}
-              initialParentId={state.creation.parentId}
-              onCreated={() => {
-                const finishedId = state.creation.requestId
-                // A form opened while this one was saving keeps what the visitor typed there.
-                setState((current) =>
-                  current.creation.requestId === finishedId
-                    ? {
-                        ...current,
-                        creation: { requestId: finishedId + 1, parentId: null },
-                      }
-                    : current,
-                )
-              }}
-            />
+          {/* One form at a time. Hidden and not removed, so that a typed name stays. */}
+          <div
+            className="space-y-3 border-t pt-4"
+            hidden={state.editingId !== null}
+          >
+            {/* On a phone the form would take the place of the list, so it waits behind its button. */}
+            {isMobile && !isCreationOpen ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={() => requestCreation(null)}
+              >
+                <Plus aria-hidden="true" />
+                New category
+              </Button>
+            ) : (
+              <>
+                <h3 className="text-sm font-semibold">New category</h3>
+                <CategoryCreationForm
+                  // Every request starts a fresh form with its name field focused.
+                  key={state.creation.requestId}
+                  categories={categories}
+                  initialParentId={state.creation.parentId}
+                  // On a phone its button was pressed for it.
+                  autoFocus={
+                    state.creation.parentId !== null ||
+                    (isMobile && isCreationOpen)
+                  }
+                  onCreated={() => {
+                    const finishedId = state.creation.requestId
+                    // A form opened while this one was saving keeps what the visitor typed there.
+                    setState((current) =>
+                      current.creation.requestId === finishedId
+                        ? {
+                            ...current,
+                            creation: {
+                              requestId: finishedId + 1,
+                              parentId: null,
+                            },
+                          }
+                        : current,
+                    )
+                  }}
+                />
+              </>
+            )}
           </div>
         </DialogContent>
       </Dialog>
@@ -883,6 +726,9 @@ export function CategoryManageDialog({
           categories={categories}
           onClose={() =>
             setState((current) => ({ ...current, deletingId: null }))
+          }
+          onDeleted={(notice) =>
+            setState((current) => ({ ...current, deletingId: null, notice }))
           }
         />
       )}

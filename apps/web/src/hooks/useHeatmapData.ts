@@ -30,19 +30,28 @@ export type HeatmapDay = {
 /**
  * Provides the dashboard with one annual snapshot, its calendar-day index,
  * and the state needed to distinguish loading, stale data and first-load failure.
- * @param days - Number of days to look back (default: 365)
+ *
+ * {@link Dashboard} reads the 365 days up to today, and an earlier year on demand; the year review
+ * reads the calendar year that has just ended.
+ * @param window.through - Last local day; without it the window ends today and moves on at midnight.
+ * @param window.days - Length of an earlier window.
+ * @param window.isEnabled - False keeps an optional window from being asked for.
  * @returns
- * - heatmapValues: Array of { date, count } with YYYY/MM/DD format for @uiw/react-heat-map
  * - dataByDate: Map keyed by YYYY-MM-DD for tooltip lookup
- * - streaks: { current, longest } consecutive-day streaks
- * - total: Total completed tasks in the period
+ * - total: Finished lines in the window
+ * - throughDate: Last day the answer covers; isCurrentDay tells whether it is the asked one
+ * - lastReceivedAt, firstDay: When the newest line arrived, and the day of the oldest one
  * - Query status and refetch for the activity area
  * @example
- * const { heatmapValues, dataByDate, streaks, total } = useHeatmapData(365)
- * // heatmapValues => [{ date: "2026/03/24", count: 5 }, ...]
+ * const { dataByDate, total } = useHeatmapData()
  * // dataByDate.get("2026-03-24") => { date: "2026-03-24", count: 5, categories: [...] }
+ * const lastYear = useHeatmapData({ through: '2026-12-31', isEnabled: isOpen })
  */
-export function useHeatmapData(days: number = HOME_HEATMAP_DAYS) {
+export function useHeatmapData({
+  through,
+  days = HOME_HEATMAP_DAYS,
+  isEnabled = true,
+}: { through?: string; days?: number; isEnabled?: boolean } = {}) {
   const isClerkQueryReady = useClerkQueryReady()
   const today = useLocalDayKey()
   // Report the browser's IANA zone so the server buckets completions by the
@@ -51,34 +60,28 @@ export function useHeatmapData(days: number = HOME_HEATMAP_DAYS) {
   // an absent/garbage zone makes the server fall back to UTC bucketing.
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
   const { data, isLoading, isError, isPaused, isFetching, refetch } = useQuery({
-    ...orpc.completed.heatmap.queryOptions({ input: { days, timezone } }),
-    enabled: isClerkQueryReady,
+    // Without `through` the input stays the one that the server has already answered for the first paint.
+    ...orpc.completed.heatmap.queryOptions({
+      input: { days, timezone, ...(through ? { through } : {}) },
+    }),
+    enabled: isClerkQueryReady && isEnabled,
   })
 
   // Keep the calendar-day index stable for the year-in-review effect.
-  const { heatmapValues, dataByDate } = useMemo(
-    () => ({
-      heatmapValues:
-        data?.data.map((d) => ({
-          date: d.date.replace(/-/g, '/'),
-          count: d.count,
-        })) ?? [],
-      dataByDate: new Map<string, HeatmapDay>(
-        data?.data.map((d) => [d.date, d]) ?? [],
-      ),
-    }),
+  const dataByDate = useMemo(
+    () => new Map<string, HeatmapDay>(data?.data.map((d) => [d.date, d]) ?? []),
     [data],
   )
 
   return {
-    heatmapValues,
     dataByDate,
-    streaks: data?.streaks ?? { current: 0, longest: 0 },
     total: data?.total ?? 0,
     hasData: data !== undefined,
     throughDate: data?.throughDate,
+    lastReceivedAt: data?.lastReceivedAt ?? null,
+    firstDay: data?.firstDay ?? null,
     // Compare coverage, not arrival time, since a response may cross midnight.
-    isCurrentDay: data?.throughDate === today,
+    isCurrentDay: data?.throughDate === (through ?? today),
     isLoading,
     isError,
     isPaused,

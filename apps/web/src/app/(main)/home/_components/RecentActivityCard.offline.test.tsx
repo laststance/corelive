@@ -28,10 +28,10 @@ test('when the chart cannot be loaded, the card says so and the day list still w
       'The chart could not be loaded. Reload the page to try again. Every day is in the list below.',
     ),
   ).toBeVisible()
-  expect(screen.getByText('Daily completions')).toBeVisible()
+  expect(screen.getByText('Finished lines per day')).toBeVisible()
 
   // Act
-  fireEvent.click(screen.getByRole('button', { name: 'View day' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open day' }))
 
   // Assert
   expect(window.location.search).toBe('?date=2026-10-01')

@@ -21,7 +21,10 @@ import {
   HeatmapResponseSchema,
 } from '../schemas/completed'
 import { calculateStreaks } from '../utils/calculateStreaks'
-import { fetchCompletedEntries } from '../utils/completedAggregation'
+import {
+  fetchCompletedEntries,
+  findCompletionEdges,
+} from '../utils/completedAggregation'
 
 /**
  * Fetches heatmap data for completed tasks, aggregated by the user's *local*
@@ -36,13 +39,16 @@ import { fetchCompletedEntries } from '../utils/completedAggregation'
  * → UTC (the legacy behavior). Not persisted — passed per request because no
  * server-only consumer needs a stored zone.
  *
- * @param input.days - Number of days to look back (default: 365, max 365)
+ * @param input.days - Number of days to look back (default: 365, max 366)
+ * @param input.through - Optional last local day; the year review and the earlier years use it
  * @param input.timezone - Optional IANA zone; omitted → UTC bucketing
  * @returns
  * - data: Array of daily entries with count and category breakdown
  * - streaks: Current and longest consecutive-day streaks
  * - total: Total completed tasks within the displayed local-day window
  * - throughDate: Inclusive local end date of the snapshot
+ * - lastReceivedAt: When the newest line of the account arrived here
+ * - firstDay: Local day of the oldest line of the account
  * - contentHash: Changes with every title, time or category in the window, also when no count does
  * @example
  * getHeatmap({ days: 365, timezone: 'Asia/Tokyo' })
@@ -53,7 +59,7 @@ export const getHeatmap = authMiddleware
   .output(HeatmapResponseSchema)
   .handler(async ({ input, context }) => {
     try {
-      const { days, timezone } = input
+      const { days, timezone, through } = input
       const { user } = context
       // `timezone` is optional on the schema; `toLocalDayKey(_, null)` is the
       // UTC fallback that reproduces the pre-L3 bucketing exactly.
@@ -62,21 +68,30 @@ export const getHeatmap = authMiddleware
       // Bucket completions by the user's LOCAL calendar day (L3). The window
       // edges and "today" are local-day keys; `shiftIsoDate` is tz-neutral
       // calendar-string math, so it stays correct on local keys.
-      const endDate = new Date()
-      const todayLocalKey = toLocalDayKey(endDate, zone)
-      // `days` local calendar days ending today = today + (days - 1) prior.
-      const startLocalKey = shiftIsoDate(todayLocalKey, -(days - 1))
+      const now = new Date()
+      const todayLocalKey = toLocalDayKey(now, zone)
+      const isPast = through !== undefined && through < todayLocalKey
+      const endLocalKey = isPast ? through : todayLocalKey
+      // `days` local calendar days up to the last one = that day + (days - 1) prior.
+      const startLocalKey = shiftIsoDate(endLocalKey, -(days - 1))
 
       // Over-fetch a UTC window wide enough to contain every instant that can
-      // map into [startLocalKey, todayLocalKey]. A local day can begin up to
+      // map into [startLocalKey, endLocalKey]. A local day can begin up to
       // ~14h before its UTC midnight, so one UTC buffer day below the start
-      // covers any IANA offset; the upper bound is "now" because no completion
-      // is dated in the future. Buffer-day spill is dropped by the in-loop
+      // covers any IANA offset. Above a past window one buffer day does the same;
+      // a window that ends today stops at "now", because no completion is dated in
+      // the future. Buffer-day spill is dropped by the in-loop
       // filter below (`fetchCompletedEntries` uses inclusive gte/lte bounds).
       const startDate = new Date(
         `${shiftIsoDate(startLocalKey, -1)}T00:00:00.000Z`,
       )
-      const entries = await fetchCompletedEntries(user.id, startDate, endDate)
+      const endDate = isPast
+        ? new Date(`${shiftIsoDate(endLocalKey, 1)}T23:59:59.999Z`)
+        : now
+      const [entries, edges] = await Promise.all([
+        fetchCompletedEntries(user.id, startDate, endDate),
+        findCompletionEdges(user.id),
+      ])
 
       // Both Completed rows and lifecycle Todos contribute to each local day.
       const dayMap = new Map<
@@ -97,7 +112,7 @@ export const getHeatmap = authMiddleware
       const contentHash = createHash('sha256')
       for (const entry of entries) {
         const dateKey = toLocalDayKey(entry.completedAt, zone)
-        if (dateKey < startLocalKey || dateKey > todayLocalKey) continue
+        if (dateKey < startLocalKey || dateKey > endLocalKey) continue
         totalInWindow++
         const { source, id, title, completedAt, category } = entry
         contentHash.update(
@@ -134,15 +149,19 @@ export const getHeatmap = authMiddleware
       // otherwise see a broken streak. `calculateStreaks` is pure on the keys.
       const streaks = calculateStreaks(
         data.map((d) => d.date),
-        todayLocalKey,
-        shiftIsoDate(todayLocalKey, -1),
+        endLocalKey,
+        shiftIsoDate(endLocalKey, -1),
       )
 
       return {
         data,
         streaks,
         total: totalInWindow,
-        throughDate: todayLocalKey,
+        throughDate: endLocalKey,
+        lastReceivedAt: edges.lastReceivedAt?.toISOString() ?? null,
+        firstDay: edges.firstCompletedAt
+          ? toLocalDayKey(edges.firstCompletedAt, zone)
+          : null,
         contentHash: contentHash.digest('hex'),
       }
     } catch (error) {
