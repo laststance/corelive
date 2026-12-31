@@ -55,6 +55,7 @@ export class OfflineAccountRegistry {
         version: 2,
         deviceId: randomUUID(),
         attachedAccountId: null,
+        deletedAccountId: null,
         signOutPending: false,
         pendingConnect: null,
       })

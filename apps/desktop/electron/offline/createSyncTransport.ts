@@ -25,6 +25,7 @@ import type {
   UnassignedPoolPageSchema,
 } from '@corelive/desktop-contract/dashboard-skills'
 import {
+  AccountWasDeletedOutputSchema,
   AccountWhoamiOutputSchema,
   SyncCategoryOutputSchema,
   SyncBootstrapOutputSchema,
@@ -184,6 +185,27 @@ export function createSyncTransport(
   }
 }
 
+/**
+ * Asks the server whether an account was deleted. The controller asks when the account of this Mac
+ * gives out no more tokens, so the question carries none.
+ * @returns The answer. Main hands over the configured app origin, as for {@link createSyncTransport}.
+ * @throws When the server cannot be reached, does not know the question, or answers something else.
+ * @example await askWasDeleted('https://corelive.app', 'user_123') // => true
+ */
+export async function askWasDeleted(
+  origin: string,
+  accountId: string,
+  fetcher: typeof fetch = fetch,
+): Promise<boolean> {
+  const client = createORPCClient<{
+    account: {
+      wasDeleted: Client<object, { accountId: string }, unknown, Error>
+    }
+  }>(accountLink(origin, null, fetcher))
+  const answer = await client.account.wasDeleted({ accountId })
+  return AccountWasDeletedOutputSchema.parse(answer).isDeleted
+}
+
 /** Gives the ordinary Mac app a typed dashboard client using the same authenticated network policy.
  * @example const client = createMcpAccountClient(origin, token)
  */
@@ -242,7 +264,11 @@ async function fetchAccountHistory(
 /** Pins credentials to the configured dashboard origin and applies the appropriate network deadline.
  * @example const link = accountLink(origin, token, fetch)
  */
-function accountLink(origin: string, token: string, fetcher: typeof fetch) {
+function accountLink(
+  origin: string,
+  token: string | null,
+  fetcher: typeof fetch,
+) {
   const configured = new URL(origin)
   const isLocal =
     configured.protocol === 'http:' &&
@@ -257,7 +283,7 @@ function accountLink(origin: string, token: string, fetcher: typeof fetch) {
   return new RPCLink({
     origin: target,
     url: '/api/orpc',
-    headers: { Authorization: `Bearer ${token}` },
+    headers: token === null ? {} : { Authorization: `Bearer ${token}` },
     fetch: async (url, init, _options, [router, procedure]) => {
       if (router === 'completed' && procedure === 'historyRange') {
         return fetchAccountHistory(fetcher, url, { ...init, redirect: 'error' })

@@ -384,6 +384,7 @@ async function ensureRegistry(
       workspace.binding?.accountId === activeAccountId
         ? activeAccountId
         : null,
+    deletedAccountId: null,
     signOutPending: false,
     pendingConnect: null,
   })

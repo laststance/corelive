@@ -1,6 +1,14 @@
 import { clerkClient } from '@clerk/nextjs/server'
-import { AccountWhoamiOutputSchema } from '@corelive/desktop-contract/offline-sync'
+import {
+  AccountWasDeletedInputSchema,
+  AccountWasDeletedOutputSchema,
+  AccountWhoamiOutputSchema,
+} from '@corelive/desktop-contract/offline-sync'
+import { os } from '@orpc/server'
+import { eq } from 'drizzle-orm'
 
+import { db } from '@/db'
+import { deletedAccountTable } from '@/db/schema'
 import { deleteAccountData } from '@/server/deletedAccount/deleteAccountData'
 import { deleteSignIn } from '@/server/deletedAccount/deleteSignIn'
 import { authMiddleware, signInMiddleware } from '@/server/middleware/auth'
@@ -65,4 +73,25 @@ export const deleteAccount = signInMiddleware
     assertAccount(context.clerkId, input.expectedAccountId)
     await deleteAccountData(context.clerkId)
     return { isSignInDeleted: await deleteSignIn(context.clerkId) }
+  })
+
+/**
+ * Tells a Mac whether the account it belongs to was deleted.
+ *
+ * The desktop controller asks when the account gives out no more tokens, and when somebody signs in
+ * with another account. A deleted account has no sign-in, so nobody can be asked for one here. The
+ * answer goes to whoever knows the random ID, and says nothing else about the account.
+ * @returns `isDeleted`: true only for an account in the table of deleted ones.
+ * @example await call(wasDeleted, { accountId: 'user_123' }, { context }) // => { isDeleted: true }
+ */
+export const wasDeleted = os
+  .$context<{ headers: Headers }>()
+  .input(AccountWasDeletedInputSchema)
+  .output(AccountWasDeletedOutputSchema)
+  .handler(async ({ input }) => {
+    const [deleted] = await db
+      .select({ clerkId: deletedAccountTable.clerkId })
+      .from(deletedAccountTable)
+      .where(eq(deletedAccountTable.clerkId, input.accountId))
+    return { isDeleted: deleted !== undefined }
   })

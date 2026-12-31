@@ -7,6 +7,7 @@ import { log } from '../logger'
 import type { WindowManager } from '../WindowManager'
 
 import {
+  askWasDeleted,
   createMcpAccountClient,
   createSyncTransport,
 } from './createSyncTransport'
@@ -37,6 +38,7 @@ export function createOfflineEditor(
     broker,
     transport: (token) => createSyncTransport(origin, token),
     mcpClient: (token) => createMcpAccountClient(origin, token),
+    wasDeleted: async (accountId) => askWasDeleted(origin, accountId),
     legacyNotes: () =>
       config.get<Record<string, string>>('liveEditor.notes', {}),
     requestFlush: async (generation) => ipc.flush(generation),

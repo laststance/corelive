@@ -61,9 +61,12 @@ import { dailyLinesCategory, missingDailyLines } from './dailyLines'
 import {
   categoryThatTookOver,
   effectiveCategory,
+  openCategory,
   settledCategory,
 } from './effectiveCategory'
 import { keepRows } from './keepRows'
+import { rebindArchive, rebindWorkspace } from './rebindAccount'
+import { fromRetired, isUndoable, toRetired } from './retiredCompletion'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
 import { WorkspaceCommandError } from './WorkspaceCommandError'
@@ -195,93 +198,6 @@ function ignoreDamage(error: unknown): null {
   throw error
 }
 
-/** Finds a category whose note can be opened: the default one for a category that the old format lost.
- * @example openCategory(state, completion.categoryId)
- */
-function openCategory(state: OfflineWorkspace, categoryId: string): string {
-  const isLost = state.categories.some(
-    (category) => category.id === categoryId && category.historical,
-  )
-  const fallback = state.categories.find((category) => category.isDefault)
-  return isLost && fallback ? fallback.id : categoryId
-}
-
-/**
- * Shortens a completion that both sides agree on to what an Undo or a move needs later.
- * @param completion - The live record.
- * @param remote - The same task as the dashboard has it.
- * @returns The record for `retiredCompletions`; {@link fromRetired} turns it back.
- * @example state.retiredCompletions[completion.id] = toRetired(completion, remote)
- */
-function toRetired(
-  completion: OfflineCompletion,
-  remote: NonNullable<OfflineCompletion['remote']>,
-): RetiredCompletion {
-  return {
-    completedAt: remote.completedAt,
-    originalCompletedAt: completion.originalCompletedAt,
-    originalCategoryId: completion.originalCategoryId,
-    categoryId: remote.categoryId,
-    timezone: completion.timezone,
-    cancelled: remote.cancelled,
-    ...(completion.restored ? { restored: true } : {}),
-    revision: completion.revision,
-    remoteRevision: remote.revision,
-    title: completion.title,
-    rawText: completion.rawText,
-  }
-}
-
-/**
- * Rebuilds a completion from a retired record, so Undo can treat it like any other.
- *
- * Retiring drops the place in the note. The finished row is found again by its completion id;
- * without one, Undo puts the text at the end of the note.
- * @param id - The completion's id.
- * @param retired - A record that kept its text; see {@link isUndoable}.
- * @param lineId - The row that still shows the completion, or a fresh id.
- * @param categoryId - Its category today, see {@link settledCategory}.
- * @param isLineVisible - Whether a note still shows it as a finished line.
- * @returns A completion the dashboard already knows.
- * @example const completion = fromRetired(id, retired, row?.id ?? this.nextId(), settledCategory(state, retired))
- */
-function fromRetired(
-  id: string,
-  retired: RetiredCompletion,
-  lineId: string,
-  categoryId: string,
-  isLineVisible = false,
-): OfflineCompletion {
-  const title = retired.title ?? ''
-  return {
-    id,
-    categoryId,
-    originalCategoryId: retired.originalCategoryId,
-    title,
-    rawText: retired.rawText ?? title,
-    lineId,
-    lineIndex: 0,
-    completedAt: retired.completedAt,
-    originalCompletedAt: retired.originalCompletedAt,
-    timezone: retired.timezone,
-    revision: Math.max(retired.revision, retired.remoteRevision),
-    undoUntil: retired.completedAt,
-    cancelled: retired.cancelled,
-    restored: retired.restored ?? false,
-    clearAfter: null,
-    // A finished line that is still in a note can be cleared later.
-    cleared: !isLineVisible,
-    remote: {
-      completionId: id,
-      revision: retired.remoteRevision,
-      cancelled: retired.cancelled,
-      categoryId,
-      title,
-      completedAt: retired.completedAt,
-    },
-  }
-}
-
 /**
  * Whether an edit was refused only because the dashboard deleted the task's category.
  *
@@ -355,19 +271,6 @@ function freeCategoryName(state: OfflineWorkspace, fileName: string): string {
     if (verdict.reason !== 'name-taken-local')
       throw new WorkspaceCommandError(verdict.reason)
   }
-}
-
-/**
- * Whether Undo can still put this record's text back. Time plays no part.
- * @param record - A live, retired or archived completion.
- * @returns
- * - Counted completion with its text on this Mac: true
- * - Undone, canceled, or retired before CoreLive kept the text: false
- * @example records.filter(isUndoable)
- */
-function isUndoable(record: OfflineCompletion | RetiredCompletion): boolean {
-  if (record.cancelled) return false
-  return 'lineId' in record ? !record.restored : record.title !== undefined
 }
 
 /**
@@ -585,7 +488,8 @@ export class WorkspaceService {
    * @example const moved = await service.archiveSettled()
    */
   async archiveSettled(): Promise<number> {
-    const roll = this.moveSettled()
+    // Not between the two writes of `rebind`, where a record could slip past both.
+    const roll = this.archiving.then(async () => this.moveSettled())
     this.archiving = roll.catch(() => undefined)
     return roll
   }
@@ -687,6 +591,45 @@ export class WorkspaceService {
     })
     this.unarchivedSinceRoll = 0
     return moved
+  }
+
+  /**
+   * Hands this Mac over from a deleted account to another one, when a person pressed Connect.
+   *
+   * Every finished line with its words counts as never sent afterwards, so the usual upload takes it
+   * once. The archive is written first: after a crash in between, the workspace still names the old
+   * account, and the next press does the rest.
+   * @param accounts - `from` has to be the account in the binding. The controller knows that it is deleted.
+   * @returns The workspace, bound to `to`. A Mac that is bound to `to` already stays as it is.
+   * @throws {@link WorkspaceCommandError} `command-conflict` when the Mac belongs to a third account.
+   * @throws {@link WorkspaceFileError} when the archive cannot be read; then nothing is changed.
+   * @example await service.rebind({ from: 'user_123', to: 'user_456', displayEmail: 'ann@example.com' })
+   */
+  async rebind(
+    accounts: WorkspaceWorkerCalls['rebind']['input'],
+  ): Promise<OfflineWorkspace> {
+    const run = this.archiving.then(async () => {
+      const before = await this.file.update((current) => current, {
+        shared: true,
+      })
+      const accountId = before.binding?.accountId
+      if (accountId === accounts.to) return before
+      if (accountId !== accounts.from)
+        throw new WorkspaceCommandError('command-conflict')
+      if (await this.readArchive())
+        await this.archive?.update((archive) =>
+          rebindArchive(archive, before, this.nextId),
+        )
+      this.archivedUnsent = null
+      return this.file.update((current) =>
+        rebindWorkspace(current, accounts, {
+          now: this.now(),
+          nextId: this.nextId,
+        }),
+      )
+    })
+    this.archiving = run.catch(() => undefined)
+    return run
   }
 
   /**
