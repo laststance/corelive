@@ -172,6 +172,7 @@ If the revision changes, read the same `categoryId` again from offset zero. Omit
 | The app is still starting             | Open CoreLive and retry a call that reported no effect.                                                                                                                  |
 | `category-unavailable`                | List categories and choose the intended destination.                                                                                                                     |
 | `revision-conflict` or `flush-failed` | Finish editing, read the current draft and keep any intervening changes.                                                                                                 |
+| `conflict-open`                       | The task was changed here and in the account. Read both versions with `list_pending_records`, then choose one with `resolve_completion_conflict`.                        |
 | `result-unknown` after adding a task  | Have the agent look up the original operation UUID with `get_task_addition_result`. If the lookup is inconclusive, report the unknown result and leave the draft intact. |
 | History says `device`                 | The answer covers this Mac. For `not-connected`, connect the account. For `account-unavailable`, retry when the account is reachable. Start a fresh history request.     |
 | `file-exists`                         | The existing file was preserved. Choose a different filename or explicitly request replacement.                                                                          |

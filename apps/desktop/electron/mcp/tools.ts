@@ -259,7 +259,7 @@ export const coreLiveTools = {
     z.strictObject({ categoryId: id, destinationId: id }),
   ),
   move_removed_category_writing: tool(
-    'Move writing from a removed category into a surviving category.',
+    'Move the writing that a category removed on the Dashboard left on this Mac into a surviving category. A category in use is refused; delete_category moves its writing.',
     false,
     z.strictObject({ sourceId: id, destinationId: id }),
   ),

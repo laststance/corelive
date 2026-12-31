@@ -43,7 +43,8 @@ interface ChromeExtensionOptions {
  * @returns
  * - `isOn`: whether Chrome's file for CoreLive exists
  * - `set`: writes or deletes that file; false when it could not
- * - `repair`: writes the file again when it names a helper elsewhere, after the app was moved
+ * - `repair`: writes the file again when it is not what this app writes, for example after the app was moved.
+ *   An edit by hand does not turn the connection off; the switch in Settings does
  * - `showFolder`: shows the extension's files in Finder; false in a development run
  * @example
  * const chrome = createChromeExtension({ resources: process.resourcesPath, home: homedir(), isPackaged: true, reveal })

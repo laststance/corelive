@@ -36,10 +36,10 @@ type CoreLiveWindow = 'editor' | 'settings'
 type WindowRole = Extract<McpCall, { args: { window: CoreLiveWindow } }>['name']
 
 /** Refuses to put LiveEditor away while a dialog waits there; hiding it would answer the dialog.
- * @example requireNoDialog(deps.windows)
+ * @example requireNoDialog(deps)
  */
-function requireNoDialog(windows: NativeActionContext['windows']): void {
-  if (windows.isLiveEditorDialogOpen())
+function requireNoDialog(deps: NativeActionContext): void {
+  if (deps.windows.isLiveEditorDialogOpen())
     throw new McpActionError(
       'operation-refused',
       'A dialog is open in LiveEditor. Hiding would answer it; ask the user to close it first.',
@@ -71,7 +71,7 @@ async function runWindowRole(
       'Open the requested CoreLive window first.',
     )
   if (target === 'editor' && role === 'close_window') {
-    requireNoDialog(deps.windows)
+    requireNoDialog(deps)
     if (!(await deps.windows.closeLiveEditor()))
       throw new McpActionError(
         'flush-failed',
@@ -310,7 +310,7 @@ export async function runNativeAction(
       return { status: 'requested' }
     },
     hide_live_editor: async () => {
-      requireNoDialog(windows)
+      requireNoDialog(deps)
       if (!(await windows.hideLiveEditor()))
         throw new McpActionError(
           'flush-failed',

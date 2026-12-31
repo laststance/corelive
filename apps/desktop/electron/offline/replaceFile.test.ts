@@ -14,6 +14,7 @@ import {
   mkdtemp,
   readdir,
   readFile,
+  rename,
   rm,
   stat,
   symlink,
@@ -229,4 +230,48 @@ test('a file that nobody may write is refused and keeps its text', async () => {
   // Assert
   await expect(save).rejects.toMatchObject({ code: 'EACCES' })
   expect(await readFile(path, 'utf8')).toBe('The old text')
+})
+
+test('a file that another app swaps for an equal one is not written before a new comparison', async () => {
+  // Arrange — the app keeps the first file as a backup, as many editors do.
+  const { folder, path } = await makeFile()
+  const backup = join(folder, 'backup.md')
+
+  // Act
+  const isReplaced = await replaceFile(
+    path,
+    Buffer.from('The new text'),
+    async () => {
+      await rename(path, backup)
+      await writeFile(path, 'The old text')
+      return true
+    },
+  )
+
+  // Assert — nothing was written, so the caller compares again.
+  expect(isReplaced).toBe(false)
+  expect(await readFile(backup, 'utf8')).toBe('The old text')
+  expect(await readFile(path, 'utf8')).toBe('The old text')
+})
+
+test('a link that goes up from a linked folder gets its file back where macOS looks for it', async () => {
+  // Arrange — "jump" is a folder elsewhere, so "jump/.." is not the folder of the link.
+  const { folder } = await makeFile()
+  await mkdir(join(folder, 'other', 'child'), { recursive: true })
+  await symlink(join(folder, 'other', 'child'), join(folder, 'jump'))
+  await symlink('jump/../gone.md', join(folder, 'shortcut.md'))
+  await writeFile(join(folder, 'gone.md'), 'Another file')
+
+  // Act
+  await replaceFile(
+    join(folder, 'shortcut.md'),
+    Buffer.from('The new text'),
+    async () => true,
+  )
+
+  // Assert
+  expect(await readFile(join(folder, 'other', 'gone.md'), 'utf8')).toBe(
+    'The new text',
+  )
+  expect(await readFile(join(folder, 'gone.md'), 'utf8')).toBe('Another file')
 })

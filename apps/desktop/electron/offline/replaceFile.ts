@@ -1,5 +1,5 @@
-import { open, readlink, realpath, rm, type FileHandle } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { open, readlink, rm, stat, type FileHandle } from 'node:fs/promises'
+import { dirname, isAbsolute } from 'node:path'
 
 /**
  * Writes a user's file so that a full disk cannot destroy what it held.
@@ -14,7 +14,7 @@ import { dirname, resolve } from 'node:path'
  * @param isUnchanged - Asked right before the old content goes.
  * @returns
  * - The file holds the new content: true
- * - `isUnchanged` said no, and nothing was written: false
+ * - `isUnchanged` said no, or another app just put a different file there; nothing was written: false
  * @throws The file system's error. The old content is back, unless the volume itself went away.
  * @example await replaceFile('/Users/me/plan.md', Buffer.from('Plan'), async () => true) // => true
  */
@@ -30,7 +30,10 @@ export async function replaceFile(
   if (file === null) return createFile(path, bytes, isUnchanged)
   try {
     if (!(await isUnchanged())) return false
-    const { size } = await file.stat()
+    const { size, dev, ino } = await file.stat()
+    // Many apps save by moving the old file away; this one is then a backup that nobody opens.
+    const now = await stat(path).catch(() => null)
+    if (now?.dev !== dev || now.ino !== ino) return false
     const head = Buffer.alloc(Math.min(size, bytes.length))
     await readAll(file, head)
     try {
@@ -85,8 +88,8 @@ async function createFile(
 async function missingTarget(path: string): Promise<string> {
   const to = await readlink(path).catch(() => null)
   if (to === null) return path
-  // A relative target starts at the real folder of the link.
-  return missingTarget(resolve(await realpath(dirname(path)), to))
+  // Joined as it is: `folder/..` leads elsewhere when the folder is a link, and only macOS knows where.
+  return missingTarget(isAbsolute(to) ? to : `${dirname(path)}/${to}`)
 }
 
 /** Fills the buffer from the start of the file.

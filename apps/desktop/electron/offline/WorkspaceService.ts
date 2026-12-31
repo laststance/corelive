@@ -1932,7 +1932,12 @@ export class WorkspaceService {
     ) {
       row.text = completion.rawText
       delete row.completionId
-    } else {
+    } else if (
+      // An earlier Undo put it back; the task counted again after a choice between two versions.
+      row === undefined ||
+      row.completionId !== undefined ||
+      row.text !== completion.rawText
+    ) {
       const next = draft.rows.findIndex(
         (item) => item.id === completion.nextRowId,
       )
@@ -1969,6 +1974,14 @@ export class WorkspaceService {
     // The dashboard canceled it, so its text was given up there; see {@link reviveSettled}.
     if (completion.cancelled)
       throw new WorkspaceCommandError('record-unavailable')
+
+    // Both versions are given up here, so the text that only the other one has stays under Preserved writing.
+    if (
+      completion.remote &&
+      completion.remote.title !== completion.title &&
+      this.hasOpenConflict(state, completion)
+    )
+      this.keepAlternative(state, completion, completion.remote.title)
 
     const draft = this.noteOf(state, completion)
 
@@ -2371,13 +2384,11 @@ export class WorkspaceService {
     )
       throw new WorkspaceCommandError('conflict-unavailable')
 
-    state.recoveryCopies.push({
-      id: this.nextId(),
-      categoryId: completion.categoryId,
-      text: command.choice === 'server' ? completion.rawText : remote.title,
-      reason: 'Conflict alternative',
-      createdAt: this.now(),
-    })
+    this.keepAlternative(
+      state,
+      completion,
+      command.choice === 'server' ? completion.rawText : remote.title,
+    )
 
     if (remote.cancelled && command.choice === 'local') {
       // Restore writing for a deliberate new Keep; never resurrect the cancelled identity.
@@ -2407,6 +2418,23 @@ export class WorkspaceService {
     }
 
     return
+  }
+
+  /** Keeps the text of the version that was not chosen under Preserved writing.
+   * @example this.keepAlternative(state, completion, remote.title)
+   */
+  private keepAlternative(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+    text: string,
+  ): void {
+    state.recoveryCopies.push({
+      id: this.nextId(),
+      categoryId: completion.categoryId,
+      text,
+      reason: 'Conflict alternative',
+      createdAt: this.now(),
+    })
   }
 
   /** Requeues only a definitely rejected dependency after an explicit retry; uncertain deliveries stay immutable.

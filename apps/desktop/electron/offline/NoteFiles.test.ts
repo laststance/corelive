@@ -1129,3 +1129,19 @@ test('a file too large for a note that changes twice brings the question twice',
   expect((await stat(path)).size).toBe(71 * 1024 * 1024)
   expect(app.messages()).toHaveLength(2)
 })
+
+test('an empty file with two names has one note', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  await writeFile(app.path('empty.md'), '')
+  await link(app.path('empty.md'), app.path('same.md'))
+  app.chooseToOpen(app.path('empty.md'))
+  await app.noteFiles.open()
+  app.chooseToOpen(app.path('same.md'))
+
+  // Act
+  await app.noteFiles.open()
+
+  // Assert
+  expect(app.categoryNames()).toEqual(['General', 'Work', 'empty'])
+})

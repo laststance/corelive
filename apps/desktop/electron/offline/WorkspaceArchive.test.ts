@@ -2109,6 +2109,66 @@ describe('A finished task can move to another category', () => {
 
     // Assert
     expect(noteText(await file.read())).toContain('Send the invoice')
+    expect((await file.read()).completions[id]!.cancelled).toBe(true)
+  })
+
+  // Value: protects=a note with one line for one task; fails_when=the second Undo adds the line that is still there again; no_claim=how the conflict arose.
+  test('a second Undo leaves the line that the first one put back', async () => {
+    // Arrange — finished, undone here, and meanwhile changed on the dashboard.
+    const lineId = randomUUID()
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.completions[id] = completion({
+        id,
+        lineId,
+        rawText: '- [ ] Send the invoice',
+      })
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        { id: lineId, text: '- [x] Send the invoice', completionId: id },
+      ]
+    })
+    await service.execute(undo())
+    await file.update((workspace) => {
+      const next = structuredClone(workspace)
+      const other = structuredClone(workspace)
+      inConflict(other)
+      next.revision++
+      next.outbox = other.outbox
+      next.completions[id]!.remote = other.completions[id]!.remote
+      return next
+    })
+    await service.execute({
+      type: 'resolveConflict',
+      commandId: randomUUID(),
+      completionId: id,
+      choice: 'server',
+      expectedLocalRevision: (await file.read()).completions[id]!.revision,
+      expectedRemoteRevision: 3,
+    })
+
+    // Act
+    await service.execute(undo())
+
+    // Assert
+    const workspace = await file.read()
+    expect(noteText(workspace)).toEqual(['- [ ] Send the invoice'])
+    expect(workspace.completions[id]!.cancelled).toBe(true)
+  })
+
+  // Value: protects=the words that another Mac gave a task; fails_when=an Undo cancels both versions and the other text is gone; no_claim=the list of preserved writing.
+  test('an Undo of a task with two versions keeps the other text', async () => {
+    // Arrange
+    const { file, service } = await createFixture(inConflict)
+
+    // Act
+    await service.execute(undo())
+
+    // Assert
+    const { recoveryCopies, completions } = await file.read()
+    expect(completions[id]!.cancelled).toBe(true)
+    expect(recoveryCopies).toMatchObject([
+      { text: 'Send the invoice to Mia', categoryId: categoryUuid(1) },
+    ])
   })
 
   // Value: protects=a conflict without the dashboard's version; fails_when=the task can neither be compared nor changed; no_claim=why the dashboard sent none.

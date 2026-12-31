@@ -132,9 +132,9 @@ async function hashOnDisk(path: string): Promise<string> {
  */
 async function identityOf(path: string): Promise<string> {
   try {
-    const { dev, ino, size } = await stat(path, { bigint: true })
-    // FAT drives give all empty files the same number.
-    return size === 0n ? await realpath(path) : `${dev}:${ino}`
+    const { dev, ino, nlink, size } = await stat(path, { bigint: true })
+    // FAT drives give all empty files the same number; they know no second names.
+    return size === 0n && nlink === 1n ? await realpath(path) : `${dev}:${ino}`
   } catch {
     return path
   }
