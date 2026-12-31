@@ -10,7 +10,7 @@ const CaretPlaceSchema = z.object({
 })
 
 /** Where the caret stood in the note that was open last. It holds numbers only and no writing. */
-export type CaretPlace = z.infer<typeof CaretPlaceSchema>
+type CaretPlace = z.infer<typeof CaretPlaceSchema>
 
 /**
  * Remembers the caret over a restart, for example after the move to the Applications folder.
