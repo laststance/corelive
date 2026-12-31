@@ -343,3 +343,32 @@ test.each([
     expect(await readFile(place, 'utf8')).toBe('Their text')
   },
 )
+
+test('a link that another app turns to another file during the save is noticed', async () => {
+  // Arrange — the link's own file is gone, so the save makes it again.
+  const { folder, path } = await makeFile()
+  const shortcut = join(folder, 'shortcut.md')
+  await symlink('gone.md', shortcut)
+
+  // Act
+  const outcome = inOwnProcess(
+    shortcut,
+    `const files = (await import('node:fs/promises')).default
+     const { open } = files
+     files.open = async (...args) => {
+       const file = await open(...args)
+       const sync = file.sync.bind(file)
+       file.sync = async () => {
+         await sync()
+         await files.rm(${JSON.stringify(shortcut)})
+         await files.symlink(${JSON.stringify(path)}, ${JSON.stringify(shortcut)})
+       }
+       return file
+     }
+     ;(await import('node:module')).syncBuiltinESMExports()`,
+  )
+
+  // Assert
+  expect(outcome).toBe('not written')
+  expect(await readFile(shortcut, 'utf8')).toBe('The old text')
+})

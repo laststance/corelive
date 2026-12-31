@@ -1,93 +1,130 @@
 import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
 
-/** The most pairs of lines that are compared; a longer change is matched by text alone. */
-const PAIR_LIMIT = 1_000_000
-
 /**
  * Finds the lines of a new text that a note had before, so that they keep their ids and tasks.
  *
  * A finished line that lost its id could not be undone in place, and of two equal lines the wrong one
  * would be undone. {@link WorkspaceService} calls it when a file that another app changed is loaded.
+ * A line that is there once in both texts, such as a heading, is surely the same one. It tells the
+ * equal lines below it apart, also after their part of the note moved.
  * @param before - The rows of the note; each is used once.
  * @param rows - The rows of the new text, with new ids.
  * @returns The new rows, with the earlier row wherever the line is the same one.
  * @example keepRows([run], [{ id: 'new', text: '- [x] Run' }]) // => [run]
  */
 export function keepRows(before: DraftRow[], rows: DraftRow[]): DraftRow[] {
-  // What is equal at both ends did not change.
-  let head = 0
-  while (head < rows.length && before[head]?.text === rows[head]!.text) head++
-  let tail = 0
-  while (
-    tail < Math.min(rows.length, before.length) - head &&
-    before.at(-1 - tail)!.text === rows.at(-1 - tail)!.text
-  )
-    tail++
-  const old = before.slice(head, before.length - tail)
-  const next = rows.slice(head, rows.length - tail)
-  const kept = longestInOrder(old, next)
-  keepMoved(old, next, kept)
-  return [
-    ...before.slice(0, head),
-    ...next.map((row, index) => kept.get(index) ?? row),
-    ...before.slice(before.length - tail),
-  ]
-}
-
-/** Matches as many lines as possible without changing their order, so an equal line in another part does not count.
- * @returns The earlier row by its place in `next`; empty when the change is too long to compare.
- * @example longestInOrder(old, next).get(0) // => the row that is line 0 now
- */
-function longestInOrder(
-  old: DraftRow[],
-  next: DraftRow[],
-): Map<number, DraftRow> {
+  const onceBefore = textsThereOnce(before)
+  const onceNow = textsThereOnce(rows)
+  const isLandmark = (text: string): boolean =>
+    onceBefore.has(text) && onceNow.has(text)
   const kept = new Map<number, DraftRow>()
-  if (old.length * next.length > PAIR_LIMIT) return kept
-  const width = next.length + 1
-  // How many lines can match from this pair on.
-  const longest = new Uint32Array((old.length + 1) * width)
-  for (let from = old.length - 1; from >= 0; from--)
-    for (let to = next.length - 1; to >= 0; to--)
-      longest[from * width + to] =
-        old[from]!.text === next[to]!.text
-          ? longest[(from + 1) * width + to + 1]! + 1
-          : Math.max(
-              longest[(from + 1) * width + to]!,
-              longest[from * width + to + 1]!,
-            )
-  let from = 0
-  let to = 0
-  while (from < old.length && to < next.length) {
-    if (old[from]!.text === next[to]!.text) kept.set(to++, old[from++]!)
-    else if (
-      longest[(from + 1) * width + to]! >= longest[from * width + to + 1]!
-    )
-      from++
-    else to++
-  }
-  return kept
+  keepEqual(
+    before,
+    rows,
+    kept,
+    namesBelowLandmarks(before, isLandmark),
+    namesBelowLandmarks(rows, isLandmark),
+  )
+  keepBetween(before, rows, kept)
+  // What is left moved away from its landmark.
+  keepEqual(before, rows, kept, textsOf(before), textsOf(rows))
+  return rows.map((row, index) => kept.get(index) ?? row)
 }
 
-/** Adds the lines that moved to another place, in order.
- * @param kept - The matches so far; changed in place.
- * @example keepMoved(old, next, kept)
+/** Reads the texts of rows.
+ * @example textsOf([{ id: 'a', text: 'Run' }]) // => ['Run']
  */
-function keepMoved(
-  old: DraftRow[],
-  next: DraftRow[],
+const textsOf = (rows: DraftRow[]): string[] => rows.map(({ text }) => text)
+
+/** Lists the texts that are in a note exactly once.
+ * @example textsThereOnce(rows).has('# Work')
+ */
+function textsThereOnce(rows: DraftRow[]): Set<string> {
+  const once = new Set<string>()
+  const seen = new Set<string>()
+  for (const { text } of rows) {
+    if (seen.has(text)) once.delete(text)
+    else once.add(text)
+    seen.add(text)
+  }
+  return once
+}
+
+/** Names each line by the landmark above it and its own text; a landmark by its own text alone.
+ * @example namesBelowLandmarks(rows, isLandmark) // => ['# Work', '# Work\n- [x] Run']
+ */
+function namesBelowLandmarks(
+  rows: DraftRow[],
+  isLandmark: (text: string) => boolean,
+): string[] {
+  let landmark = ''
+  return rows.map(({ text }) => {
+    if (!isLandmark(text)) return `${landmark}\n${text}`
+    landmark = text
+    return text
+  })
+}
+
+/** Keeps lines whose names are equal, in order.
+ * @param kept - The matches so far, by the place in `rows`; changed in place.
+ * @example keepEqual(before, rows, kept, textsOf(before), textsOf(rows))
+ */
+function keepEqual(
+  before: DraftRow[],
+  rows: DraftRow[],
+  kept: Map<number, DraftRow>,
+  namesBefore: string[],
+  names: string[],
+): void {
+  const used = new Set(kept.values())
+  /** The rows that are still free, by name; the first one is at the end. */
+  const free = new Map<string, DraftRow[]>()
+  for (let index = before.length - 1; index >= 0; index--) {
+    const row = before[index]!
+    if (used.has(row)) continue
+    const same = free.get(namesBefore[index]!)
+    if (same) same.push(row)
+    else free.set(namesBefore[index]!, [row])
+  }
+  for (const index of rows.keys()) {
+    const row = kept.has(index) ? undefined : free.get(names[index]!)?.pop()
+    if (row) kept.set(index, row)
+  }
+}
+
+/** Keeps equal lines that stand between the same two known lines as before.
+ * @param kept - The matches so far, by the place in `rows`; changed in place.
+ * @example keepBetween(before, rows, kept)
+ */
+function keepBetween(
+  before: DraftRow[],
+  rows: DraftRow[],
   kept: Map<number, DraftRow>,
 ): void {
   const used = new Set(kept.values())
-  const free = new Map<string, DraftRow[]>()
-  for (const row of [...old].reverse()) {
+  const placeOf = new Map(before.map((row, index) => [row, index]))
+  const free = new Map<string, number[]>()
+  for (const [index, row] of before.entries()) {
     if (used.has(row)) continue
     const same = free.get(row.text)
-    if (same) same.push(row)
-    else free.set(row.text, [row])
+    if (same) same.push(index)
+    else free.set(row.text, [index])
   }
-  for (const [index, { text }] of next.entries()) {
-    const row = kept.has(index) ? undefined : free.get(text)?.pop()
-    if (row) kept.set(index, row)
+  /** The place in `before` of the next known line, for each new line. */
+  const ends: number[] = []
+  let end = before.length
+  for (let index = rows.length - 1; index >= 0; index--) {
+    ends[index] = end
+    end = placeOf.get(kept.get(index)!) ?? end
+  }
+  let start = -1
+  for (const [index, { text }] of rows.entries()) {
+    const known = kept.get(index)
+    const place = known
+      ? placeOf.get(known)
+      : free.get(text)?.find((at) => at > start && at < ends[index]!)
+    if (place === undefined) continue
+    kept.set(index, before[place]!)
+    start = place
   }
 }

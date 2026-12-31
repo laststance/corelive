@@ -911,3 +911,36 @@ test('a task the dashboard moved, and this Mac moved on, waits for that second m
     { categoryId: categoryUuid(4), categoryMovePending: true },
   ])
 })
+
+test('a task between two categories that were deleted into each other is named by the default one', () => {
+  // Arrange — this Mac deleted "Work" into "Home"; the dashboard deleted "Home" into "Work" before the sync.
+  const workspace = buildDeviceWorkspace({
+    boundAccountId: accountId,
+    categoryNames: ['General', 'Work', 'Home'],
+  })
+  workspace.binding!.deletionReceipts = { [categoryUuid(3)]: categoryUuid(2) }
+  workspace.categoryMoves = { [categoryUuid(2)]: categoryUuid(3) }
+  workspace.retiredCompletions = {
+    [uuid(52)]: {
+      completedAt: at,
+      originalCompletedAt: at,
+      originalCategoryId: categoryUuid(2),
+      categoryId: categoryUuid(2),
+      timezone: 'UTC',
+      cancelled: false,
+      revision: 1,
+      remoteRevision: 1,
+      title: 'Send the invoice',
+      rawText: 'Send the invoice',
+    },
+  }
+
+  // Act
+  const { rows } = deviceCompletionHistory(workspace, null, {
+    from: at - 1,
+    before: at + 1,
+  })
+
+  // Assert
+  expect(rows).toMatchObject([{ categoryId: categoryUuid(1) }])
+})

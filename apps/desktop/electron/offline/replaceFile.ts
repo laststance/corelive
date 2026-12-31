@@ -72,7 +72,8 @@ async function createFile(
   try {
     await writeAll(file, bytes, 0)
     await file.sync()
-    return await isStillAt(target, file)
+    // A link can lead elsewhere by now, and the note keeps the link.
+    return await isStillAt(path, file)
   } catch (error) {
     // Another app can have put its own file there meanwhile.
     if (await isStillAt(target, file)) await rm(target, { force: true })

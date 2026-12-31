@@ -51,7 +51,9 @@ export function settledCategory(
  * then names the destination, which can have been deleted later itself.
  * @param state - The workspace with the deleted categories.
  * @param categoryId - The category a task was in.
- * @returns The last destination, or the same id when it was not deleted.
+ * @returns
+ * - The last destination, or the same id when it was not deleted
+ * - The default category when two were deleted into each other
  * @example categoryThatTookOver(state, known.categoryId)
  */
 export function categoryThatTookOver(
@@ -68,5 +70,9 @@ export function categoryThatTookOver(
     current = next
     next = receipts[current] ?? state.categoryMoves[current]
   }
-  return current
+  // This Mac and the dashboard deleted two categories into each other, so neither is left.
+  const isCircle = next !== undefined
+  return isCircle
+    ? (state.categories.find((category) => category.isDefault)?.id ?? current)
+    : current
 }

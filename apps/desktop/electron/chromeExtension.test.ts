@@ -239,6 +239,10 @@ test('the switch of a copy with its own data folder changes nothing', async () =
   const installed = await connect('/Applications/CoreLive.app')
   await installed.chrome.set(true)
   const before = await readFile(installed.file, 'utf8')
+  expect(JSON.parse(before)).toMatchObject({
+    path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+    allowed_origins: ['chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'],
+  })
   const copy = await connect('/tmp/CoreLive.app', true, installed.home, true)
 
   // Act
@@ -264,5 +268,11 @@ test('a file with the right place but without the extension is repaired at the s
   await chrome.repair()
 
   // Assert
-  expect(await readFile(file, 'utf8')).toBe(before)
+  expect(JSON.parse(await readFile(file, 'utf8'))).toEqual({
+    name: 'com.corelive.app',
+    description: 'CoreLive for Mac',
+    path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+    type: 'stdio',
+    allowed_origins: ['chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'],
+  })
 })

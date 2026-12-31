@@ -423,6 +423,15 @@ test('Settings gets neither the text of a note nor the place of a file', async (
     },
   ]
 
+  // Main answers its own callers with the whole workspace and the draft it wrote.
+  fixture.controller.command.mockResolvedValueOnce({
+    ok: true,
+    generation: 1,
+    revision: 1,
+    workspace,
+    writtenDraft: { categoryId: categoryUuid(1), draft: workspace.draft },
+  } as never)
+
   // Act
   const answers = [
     await fixture.handler('settings-window-snapshot')(fixture.settingsEvent),

@@ -52,8 +52,26 @@ test.each([
     lines: ['-'],
   },
   { change: 'nothing is left', before: ['Run'], after: [''], lines: ['-'] },
+  {
+    change: 'two parts change places',
+    before: ['# Work', 'Run', '# Home', 'Run', 'The end'],
+    after: ['# Home', 'Run', '# Work', 'Run', 'The end'],
+    lines: ['2', '3', '0', '1', '4'],
+  },
+  {
+    change: 'three parts turn around',
+    before: ['# A', 'Run', '# B', 'Run', '# C', 'Run'],
+    after: ['# C', 'Run', '# B', 'Run', '# A', 'Run'],
+    lines: ['4', '5', '2', '3', '0', '1'],
+  },
 ])('$change: each line stays the same one', ({ before, after, lines }) => {
-  expect(trace(before, after)).toEqual(lines)
+  // Arrange — the notes come from the table.
+
+  // Act
+  const traced = trace(before, after)
+
+  // Assert
+  expect(traced).toEqual(lines)
 })
 
 test('a very long file is matched by text, without a long wait', () => {
