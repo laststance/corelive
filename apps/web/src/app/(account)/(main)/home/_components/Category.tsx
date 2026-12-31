@@ -120,7 +120,13 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Categories</SidebarGroupLabel>
+      <SidebarGroupLabel>
+        Categories
+        {/* Activity beside it counts 365 days, so the sums differ. */}
+        <span className="ml-1.5 font-normal text-muted-foreground">
+          all years
+        </span>
+      </SidebarGroupLabel>
       <Popover open={addOpen} onOpenChange={setAddOpen}>
         <PopoverTrigger asChild>
           <SidebarGroupAction

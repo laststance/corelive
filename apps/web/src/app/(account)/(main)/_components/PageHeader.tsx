@@ -15,6 +15,8 @@ interface PageHeaderProps {
   actions?: ReactNode
   /** The page uses the whole window, like the Skill Tree, and not the 1180px column. */
   isWide?: boolean
+  /** The one thing to do from this page. It stands at the end, after Help. */
+  mainAction?: ReactNode
   /** Questions about this page, which Help answers first. */
   help?: ReactNode
   /** What the page shows, so Help explains its colors and keys and not the ones of the heatmap. */
@@ -33,6 +35,7 @@ interface PageHeaderProps {
 export function PageHeader({
   title,
   actions,
+  mainAction,
   isWide,
   help,
   helpAbout,
@@ -66,10 +69,19 @@ export function PageHeader({
             className="no-drag pointer-coarse:size-11 -ml-2 size-9"
           />
         ) : null}
-        <h1 className="type-h2 min-w-0 truncate font-semibold">{title}</h1>
-        <div className="no-drag ml-auto flex shrink-0 items-center gap-1 sm:-mr-2">
+        <h1 className="type-h2 min-w-0 truncate font-semibold max-[360px]:text-lg">
+          {title}
+        </h1>
+        <div
+          className={cn(
+            'no-drag ml-auto flex shrink-0 items-center gap-1 max-[360px]:gap-0',
+            // A button without a border ends where its word ends.
+            !mainAction && 'sm:-mr-2',
+          )}
+        >
           {actions}
           <PageHelp about={helpAbout}>{help}</PageHelp>
+          {mainAction}
         </div>
       </div>
     </header>
