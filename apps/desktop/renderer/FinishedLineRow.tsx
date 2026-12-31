@@ -3,6 +3,7 @@ import type {
   OfflineCompletion,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
+import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 import { Button } from '@corelive/live-editor/ui/button'
 
 /** The words of the row come first; its buttons turn to ink when they are wanted. */
@@ -54,6 +55,8 @@ export function FinishedLineRow<
         data-missing={line.title === null || undefined}
       >
         {line.title ?? 'The text of this line is on CoreLive Dashboard.'}
+        {/* A longer line is cut here; Undo brings all of it back. */}
+        {line.title?.length === COMPLETED_TITLE_MAX_LENGTH && '…'}
       </p>
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3">
         <p className="wrap-anywhere text-xs text-muted-foreground">

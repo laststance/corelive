@@ -1,11 +1,16 @@
 'use client'
 
+import { useUser } from '@clerk/nextjs'
 import { useSearchParams } from 'next/navigation'
 import { Suspense, useRef, useState } from 'react'
+import { match } from 'ts-pattern'
 
 import { OAuthError } from '@/components/auth/OAuthError'
+import { SignInProgress } from '@/components/auth/SignInProgress'
+import { MessageCard } from '@/components/MessageCard'
 import { Button } from '@/components/ui/button'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { log } from '@/lib/logger'
 
 /**
  * OAuth Callback Page - Browser-to-Electron Bridge with Sign-In Token
@@ -57,7 +62,7 @@ async function requestDesktopReturn(
     // An expired browser session needs a new sign-in, not repeated ticket requests.
     if (response.status === 401) {
       throw new Error(
-        'Your browser sign-in expired. Start sign-in again from CoreLive.',
+        'Your browser sign-in expired. Start sign-in again from CoreLive. Or sign in again here, and CoreLive opens by itself.',
         { cause: 401 },
       )
     }
@@ -83,7 +88,9 @@ async function requestDesktopReturn(
     expiresInSeconds <= 0 ||
     expiresInSeconds > 60
   ) {
-    throw new Error('No token received from server')
+    throw new Error(
+      'Could not prepare your return to CoreLive. Please try again.',
+    )
   }
   const validUntil = requestedAt + expiresInSeconds * 1000
   // macOS browsers can pause the monotonic clock during sleep; either local clock may expire the ticket.
@@ -93,7 +100,7 @@ async function requestDesktopReturn(
     validUntil <= performance.now() + 5000 ||
     wallClockDeadline <= Date.now() + 5000
   ) {
-    throw new Error('The return ticket expired. Please try again.')
+    throw new Error('That took too long. Please try again.')
   }
   // Desktop sign-in requires a short-lived ticket bound to the pending native OAuth attempt.
   return {
@@ -106,6 +113,7 @@ async function requestDesktopReturn(
 
 const OAuthCallbackContent = function OAuthCallbackContent() {
   const searchParams = useSearchParams()
+  const email = useUser().user?.emailAddresses[0]?.emailAddress
   const state = searchParams.get('state')
   const error = searchParams.get('error')
   const errorDescription = searchParams.get('error_description')
@@ -137,14 +145,22 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
     // Handle OAuth error from Clerk
     if (error) {
       setStatus('error')
-      setErrorMessage(errorDescription || error || 'Authentication failed')
+      log.error('The sign-in came back with an error:', {
+        error,
+        errorDescription,
+      })
+      setErrorMessage(
+        'The sign-in was stopped or refused. Go back to CoreLive and press “Continue in your browser” again.',
+      )
       return
     }
 
     // Validate required parameters
     if (!state) {
       setStatus('error')
-      setErrorMessage('Missing state parameter. Please try again.')
+      setErrorMessage(
+        'This sign-in link is not complete. Go back to CoreLive and press “Continue in your browser” again.',
+      )
       return
     }
 
@@ -184,7 +200,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         setErrorMessage(
           err instanceof Error
             ? err.message
-            : 'Failed to complete authentication',
+            : 'Could not prepare your return to CoreLive. Please try again.',
         )
       }
     }
@@ -224,7 +240,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         setErrorMessage(
           retryError instanceof Error
             ? retryError.message
-            : 'Failed to open CoreLive',
+            : 'Could not prepare your return to CoreLive. Please try again.',
         )
         setStatus(
           retryError instanceof Error && retryError.cause === 401
@@ -235,110 +251,56 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
-      <div
-        ref={recoveryContent}
-        aria-live="polite"
-        className="w-full max-w-md rounded-lg border border-border bg-card p-8"
-      >
-        {(status === 'loading' || status === 'creating-token') && (
-          <>
-            <div className="mb-4 flex justify-center">
-              <div className="h-12 w-12 rounded-full border-4 border-border border-t-primary motion-safe:animate-spin" />
-            </div>
-            <h1 className="mb-2 text-center text-xl font-semibold text-foreground">
-              {status === 'loading'
-                ? 'Processing Authentication'
-                : 'Creating Session'}
-            </h1>
-            <p className="text-center text-muted-foreground">
-              {status === 'loading'
-                ? 'Please wait while we complete your sign-in...'
-                : 'Preparing secure token for the app...'}
-            </p>
-          </>
-        )}
-
-        {status === 'redirecting' && (
-          <>
-            <div className="mb-4 flex justify-center">
-              <div className="bg-primary/10 h-12 w-12 rounded-full motion-safe:animate-pulse">
-                <svg
-                  className="h-12 w-12 text-primary"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M13 10V3L4 14h7v7l9-11h-7z"
-                  />
-                </svg>
-              </div>
-            </div>
-            <h1 className="mb-2 text-center text-xl font-semibold text-foreground">
-              Returning to CoreLive
-            </h1>
-            <p className="text-center text-muted-foreground">
-              Opening the desktop app...
-            </p>
-          </>
-        )}
-
-        {status === 'success' && (
-          <>
-            <div className="mb-4 flex justify-center">
-              <div className="bg-primary/10 flex h-12 w-12 items-center justify-center rounded-full">
-                <svg
-                  className="h-8 w-8 text-primary"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
-              </div>
-            </div>
-            <h1 className="mb-2 text-center text-xl font-semibold text-foreground">
-              Authentication Complete
-            </h1>
-            <p className="mb-4 text-center text-muted-foreground">
-              You can now return to the CoreLive desktop app.
-            </p>
-            <p className="mb-4 text-center text-sm text-muted-foreground">
+    <div ref={recoveryContent} aria-live="polite">
+      {match(status)
+        .with('loading', 'creating-token', () => <SignInProgress />)
+        .with('redirecting', () => (
+          <SignInProgress title="Opening CoreLive…">
+            Allow your browser to open CoreLive if it asks.
+          </SignInProgress>
+        ))
+        .with('success', () => (
+          <MessageCard
+            title="You are signed in"
+            product="CoreLive"
+            actions={
+              <Button type="button" onClick={reopenDesktopApp}>
+                Open CoreLive
+              </Button>
+            }
+          >
+            {email ? (
+              <p className="wrap-anywhere">
+                CoreLive for Mac uses the account{' '}
+                <span className="font-medium text-foreground">{email}</span>. If
+                this is not yours, sign out in CoreLive ▸ Settings ▸ Account.
+              </p>
+            ) : null}
+            <p>
               {returnRefreshed
-                ? 'A fresh secure return is ready. Select Open CoreLive.'
-                : "If CoreLive didn't open, try the button below."}
+                ? 'It is ready again. Press Open CoreLive.'
+                : 'CoreLive should be open now, and you can close this tab. If it did not open, press the button.'}
             </p>
-            <Button type="button" className="w-full" onClick={reopenDesktopApp}>
-              Open CoreLive
-            </Button>
-          </>
-        )}
-
-        {(status === 'error' || status === 'return-error') && (
+          </MessageCard>
+        ))
+        .with('error', 'return-error', (failure) => (
           <OAuthError
             title={
-              status === 'return-error'
+              failure === 'return-error'
                 ? 'Could not return to CoreLive'
-                : 'Authentication Failed'
+                : 'Sign-in did not work'
             }
             errorMessage={errorMessage}
-            onRetry={status === 'return-error' ? reopenDesktopApp : undefined}
+            onRetry={failure === 'return-error' ? reopenDesktopApp : undefined}
+            // An expired browser sign-in can be renewed right here; it comes back to this page.
+            signInHref={
+              failure === 'error' && state && !error
+                ? `/login?redirect_url=${encodeURIComponent(`/oauth/callback?state=${encodeURIComponent(state)}`)}`
+                : undefined
+            }
           />
-        )}
-      </div>
-
-      <p className="mt-4 text-center text-xs text-muted-foreground">
-        CoreLive — Every small effort counts.
-      </p>
+        ))
+        .exhaustive()}
     </div>
   )
 }
@@ -350,13 +312,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
  */
 const OAuthCallbackPage = function OAuthCallbackPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <div className="h-12 w-12 rounded-full border-4 border-border border-t-primary motion-safe:animate-spin" />
-        </div>
-      }
-    >
+    <Suspense fallback={<SignInProgress />}>
       <OAuthCallbackContent />
     </Suspense>
   )

@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { useId, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 
 import type { ActivityDay } from './recentActivity'
@@ -20,6 +21,7 @@ export function ActivityDaySelector({
   onOpenDay: (date: string) => void
 }) {
   const selectId = useId()
+  const today = useLocalDayKey()
 
   const handleDaySubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault()
@@ -45,7 +47,7 @@ export function ActivityDaySelector({
           {[...days].reverse().map(({ date, count }) => (
             <option key={date} value={date}>
               {formatCalendarDay(date)} ·{' '}
-              {count === 0 ? 'Rest day' : `${count} completed`}
+              {describeOption(count, date === today)}
             </option>
           ))}
         </select>
@@ -55,8 +57,16 @@ export function ActivityDaySelector({
         />
       </div>
       <Button variant="outline" type="submit">
-        View day
+        Open day
       </Button>
     </form>
   )
+}
+
+/** What stands behind the date in the list.
+ * @example describeOption(0, true) // => 'Still open'
+ */
+function describeOption(count: number, isToday: boolean): string {
+  if (count > 0) return `${count} finished`
+  return isToday ? 'Still open' : 'Rest day'
 }

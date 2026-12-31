@@ -29,6 +29,8 @@ export const YIR_MIN_ACTIVE_DAYS = 30
  *     { id: 2, name: 'reading', color: 'green', count: 71 },
  *     { id: 3, name: 'exercise', color: 'rose', count: 54 },
  *   ],
+ *   months: [31, 28, 40, 35, 36, 30, 33, 29, 41, 38, 37, 34],
+ *   fullestDay: { date: '2026-09-03', count: 11, categories: [] },
  *   year: 2026,
  *   eligible: true,
  * }
@@ -37,6 +39,10 @@ export type YearInReview = {
   totalCompleted: number
   activeDays: number
   topCategories: RootCategoryTotal[]
+  /** Finished lines of each month, January first. */
+  months: number[]
+  /** The day with the most finished lines, the first one on a tie, or null without any. */
+  fullestDay: HeatmapDay | null
   /** Calendar year the review is anchored on (year of the local `todayIso`). */
   year: number
   /**
@@ -72,7 +78,7 @@ const TOP_CATEGORIES_COUNT = 3
  * - `YearInReview` summary for `todayIso`'s calendar year
  * @example
  * aggregateYearInReview(new Map(), '2026-12-15')
- * // => { totalCompleted: 0, activeDays: 0, topCategories: [], year: 2026, eligible: false }
+ * // => { totalCompleted: 0, activeDays: 0, topCategories: [], months: [0, …], fullestDay: null, year: 2026, eligible: false }
  */
 export function aggregateYearInReview(
   dataByDate: Map<string, HeatmapDay>,
@@ -83,6 +89,8 @@ export function aggregateYearInReview(
 
   let totalCompleted = 0
   let activeDays = 0
+  let fullestDay: HeatmapDay | null = null
+  const months = Array.from({ length: 12 }, () => 0)
   const categoryTotals: HeatmapCategory[] = []
 
   for (const [isoDate, day] of dataByDate) {
@@ -90,6 +98,13 @@ export function aggregateYearInReview(
     if (day.count > 0) {
       activeDays++
       totalCompleted += day.count
+      months[Number(isoDate.slice(5, 7)) - 1]! += day.count
+      if (
+        !fullestDay ||
+        day.count > fullestDay.count ||
+        (day.count === fullestDay.count && isoDate < fullestDay.date)
+      )
+        fullestDay = day
     }
     categoryTotals.push(...day.categories)
   }
@@ -103,6 +118,8 @@ export function aggregateYearInReview(
     totalCompleted,
     activeDays,
     topCategories,
+    months,
+    fullestDay,
     year,
     eligible: activeDays >= YIR_MIN_ACTIVE_DAYS,
   }
@@ -135,27 +152,51 @@ export function aggregateYearInReview(
  */
 export function shouldAutoOpenYir(
   todayIso: string,
-  summary: YearInReview,
+  summary: Pick<YearInReview, 'eligible'>,
 ): boolean {
   const isDecember = todayIso.slice(5, 7) === '12'
   return isDecember && summary.eligible
 }
 
 /**
- * Decides whether the Activity card offers the "Year in review" button.
+ * Picks the day whose year the review is about. In January that is still the year that just ended.
+ * @param todayIso - Today's local date.
+ * @returns Today, or December 31 of the last year during January.
+ * @example getReviewDay('2027-01-02') // => '2026-12-31'
+ */
+export function getReviewDay(todayIso: string): string {
+  return todayIso.slice(5, 7) === '01'
+    ? `${Number(todayIso.slice(0, 4)) - 1}-12-31`
+    : todayIso
+}
+
+/**
+ * Counts the days of the year that a day belongs to, for a window that holds the whole year.
+ * @example getDaysInYear('2028-12-31') // => 366
+ */
+export function getDaysInYear(isoDate: string): number {
+  const year = Number(isoDate.slice(0, 4))
+  return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000
+}
+
+/**
+ * Decides whether the Activity section offers the "Year in review" button.
  *
- * Unlike the automatic opening, one active day is enough: the visitor asked for it.
+ * Unlike the automatic opening, one day with a line is enough: the visitor asked for it.
  * @param dataByDate - Heatmap days keyed by local date.
  * @param todayIso - Today's local date.
- * @returns True in December when the year has any completion.
+ * @param firstDay - Day of the oldest line; in January the loaded days have already lost the first ones of the year.
+ * @returns True in December and in January when the reviewed year has any finished line.
  * @example canReopenYearInReview(dataByDate, '2026-12-15') // => true
  */
 export function canReopenYearInReview(
   dataByDate: ReadonlyMap<string, HeatmapDay>,
   todayIso: string,
+  firstDay: string | null = null,
 ): boolean {
-  if (todayIso.slice(5, 7) !== '12') return false
-  const year = todayIso.slice(0, 4)
+  if (!['12', '01'].includes(todayIso.slice(5, 7))) return false
+  const year = getReviewDay(todayIso).slice(0, 4)
+  if (firstDay?.startsWith(year)) return true
   return [...dataByDate].some(
     ([date, { count }]) => date.startsWith(year) && count > 0,
   )

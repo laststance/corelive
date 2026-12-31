@@ -19,7 +19,7 @@ export default function FixtureLink({
     return <a href={href} onClick={onClick} {...props} />
   }
   const current = new URLSearchParams(window.location.search)
-  for (const key of ['activity', 'delete']) {
+  for (const key of ['activity', 'delete', 'network', 'skills']) {
     const value = current.get(key)
     if (value !== null && !destination.searchParams.has(key)) {
       destination.searchParams.set(key, value)
@@ -27,7 +27,6 @@ export default function FixtureLink({
   }
   if (destination.pathname === '/settings')
     destination.searchParams.set('view', 'appearance')
-  // The existing unsupported-view screen explains this fixture's scope.
   if (destination.pathname === '/skill-tree')
     destination.searchParams.set('view', 'skill-tree')
   const { pathname } = window.location

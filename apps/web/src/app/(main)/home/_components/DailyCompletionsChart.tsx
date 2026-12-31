@@ -1,9 +1,11 @@
 'use client'
 
+import { useRef, useState } from 'react'
 import {
   Bar,
   BarChart,
   CartesianGrid,
+  useActiveTooltipLabel,
   useXAxisScale,
   useYAxisScale,
   XAxis,
@@ -16,13 +18,14 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart'
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 
 import { DailyCompletionsFrame } from './DailyCompletionsFrame'
 import type { ActivityDay } from './recentActivity'
 
 const CHART_CONFIG = {
-  count: { label: 'Completed' },
+  count: { label: 'Finished lines' },
 } satisfies ChartConfig
 
 type DayControlsProps = {
@@ -75,6 +78,23 @@ function RestDayMarkers({ days, onOpenDay }: DayControlsProps) {
 }
 
 /**
+ * Tells the frame around the chart which day the arrow keys have reached.
+ * Only a component inside the chart can read it; {@link DailyCompletionsChart} mounts it there.
+ * @example <ReportActiveDay onChange={(date) => (activeDayRef.current = date)} />
+ */
+function ReportActiveDay({
+  onChange,
+}: {
+  onChange: (date: string | null) => void
+}) {
+  const label = useActiveTooltipLabel()
+  useCycleEffect(() => {
+    onChange(typeof label === 'string' ? label : null)
+  }, [label, onChange])
+  return null
+}
+
+/**
  * Plots one bar per local day. The paired native select exposes the same
  * dates and counts and opens the same detail dialog from the keyboard.
  * {@link RecentActivityCard} loads this file after the page, because of the size of recharts.
@@ -82,16 +102,27 @@ function RestDayMarkers({ days, onOpenDay }: DayControlsProps) {
  * <DailyCompletionsChart days={activity.days} onOpenDay={openDay} />
  */
 export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
+  const activeDayRef = useRef<string | null>(null)
+  const [rememberActiveDay] = useState(() => (date: string | null): void => {
+    activeDayRef.current = date
+  })
+
   return (
     <DailyCompletionsFrame>
       <ChartContainer
         config={CHART_CONFIG}
         className="h-40 w-full rounded-sm focus-within:outline-2 focus-within:outline-ring"
         data-testid="daily-completions-chart"
+        // The arrow keys of the chart move by a day; Enter opens the day they are on.
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || !activeDayRef.current) return
+          event.preventDefault()
+          onOpenDay(activeDayRef.current)
+        }}
       >
         <BarChart
           accessibilityLayer
-          aria-label="Daily completion counts"
+          aria-label="Finished lines per day"
           data={days}
           margin={{ top: 4, right: 8, bottom: 0, left: 0 }}
         >
@@ -123,7 +154,7 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
                   typeof date === 'string' ? formatCalendarDay(date) : null
                 }
                 formatter={(value) =>
-                  value === 0 ? 'Rest day' : `${value} completed`
+                  value === 0 ? 'Rest day' : `${value} finished`
                 }
                 hideIndicator
               />
@@ -132,7 +163,7 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
           <Bar
             dataKey="count"
             className="cursor-pointer"
-            fill="var(--primary)"
+            fill="var(--muted-foreground)"
             radius={[3, 3, 0, 0]}
             maxBarSize={32}
             onClick={({ originalDataIndex }) => {
@@ -142,6 +173,7 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
             isAnimationActive={false}
           />
           <RestDayMarkers days={days} onOpenDay={onOpenDay} />
+          <ReportActiveDay onChange={rememberActiveDay} />
         </BarChart>
       </ChartContainer>
     </DailyCompletionsFrame>

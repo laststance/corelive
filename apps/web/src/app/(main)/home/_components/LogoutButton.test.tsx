@@ -12,6 +12,8 @@ import { LogoutButton } from './LogoutButton'
 
 const clerk = vi.hoisted(() => ({ signOut: vi.fn(async () => undefined) }))
 vi.mock('@clerk/nextjs', () => ({ useClerk: () => clerk }))
+const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { error: toastError } }))
 vi.mock('@/lib/logger', () => ({ log: { error: vi.fn() } }))
 
 /** Mounts the actual menu item so tests click the same logout handler as the account menu.
@@ -136,4 +138,23 @@ test('logout continues after the native lock succeeds and remains compatible wit
   await user.click(screen.getByRole('button', { name: 'Account menu' }))
   await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
   await waitFor(() => expect(clerk.signOut).toHaveBeenCalledTimes(3))
+})
+
+// Value: protects=a person on a shared computer knows that the session is still open; fails_when=a refused logout closes the menu without a word; no_claim=Clerk.
+test('a failed logout says that the person is still signed in', async () => {
+  // Arrange
+  clerk.signOut.mockRejectedValueOnce(new Error('Network error'))
+  const user = userEvent.setup()
+  mountLogoutMenu()
+  await user.click(screen.getByRole('button', { name: 'Account menu' }))
+
+  // Act
+  await user.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledWith(
+      'You are still signed in. Logging out did not work. Try again.',
+    ),
+  )
 })

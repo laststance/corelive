@@ -259,17 +259,17 @@ test('the line below the note teaches the key for the first line, then Undo, the
   await waitFor(() =>
     expect(note).toHaveValue('- [x] Water the plants\n- [x] One\n- [x] Two'),
   )
-  await user.keyboard('{End}{Enter}Three{Meta>}{Enter}{/Meta}')
-
-  // Assert
-  await waitFor(() =>
-    expect(note).toHaveValue(
-      '- [x] Water the plants\n- [x] One\n- [x] Two\n- [x] Three',
+  await user.click(
+    await within(line()).findByRole(
+      'button',
+      { name: /^See it in Your year/ },
+      { timeout: 5000 },
     ),
   )
-  await waitFor(() => expect(line()).toHaveTextContent(/^Saved on this Mac$/), {
-    timeout: 5000,
-  })
+  await user.click(await screen.findByRole('button', { name: 'Back to note' }))
+
+  // Assert: who has seen the year only needs the key of the window.
+  expect(line()).toHaveTextContent('⌥ space shows and hides this window')
 }, 20_000)
 
 // Value: protects=the key that everybody presses after a mistake; fails_when=Command+Z does nothing after a finish, or
@@ -954,4 +954,62 @@ test('"Finish again" keeps the category that a finished line was moved to', asyn
   await screen.findByText('Finished again, with its old time.')
   expect(await within(details).findByText('Category 2')).toBeVisible()
   expect((await host.undoHistory(0, 0, 20, '')).total).toBe(1)
+})
+
+// Value: protects=an offer that is true; fails_when="Finish the line" stands beside a caret where the key does nothing; no_claim=none beyond protects.
+test('"Finish the line" is only offered where the caret is at an open line', async () => {
+  // Arrange
+  const { note, line } = await openEditor({
+    notes: { 1: '- [x] Buy milk\nPay the rent' },
+  })
+  const offer = (): HTMLElement | null =>
+    within(line()).queryByRole('button', { name: /^Finish the line/ })
+  const moveCaret = (place: number): void =>
+    act(() => {
+      note.setSelectionRange(place, place)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+  moveCaret(note.value.length)
+  expect(offer()).toBeVisible()
+
+  // Act
+  moveCaret(14)
+
+  // Assert
+  expect(offer()).toBeNull()
+})
+
+// Value: protects=taking back what was done in one go; fails_when=Undo after a selection opens only its last line; no_claim=what Command+Z does, which goes one by one.
+test('several lines that were finished together are counted, and Undo opens all of them', async () => {
+  // Arrange
+  const { user, note, line } = await openEditor({ notes: { 1: 'A\nB\nC' } })
+  act(() => note.setSelectionRange(0, 5))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await within(line()).findByText('3 lines finished. They stay with today.')
+
+  // Act
+  await user.click(within(line()).getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(
+    await within(line()).findByText('3 lines are open again.'),
+  ).toBeVisible()
+  expect(note).toHaveValue('A\nB\nC')
+  expect(note).toHaveFocus()
+})
+
+// Value: protects=typing on after a failed save; fails_when=Retry leaves the focus on the page and the next letters go nowhere; no_claim=what makes a disk fail.
+test('after Retry the caret is in the note again', async () => {
+  // Arrange
+  const { user, line, note, command } = await openEditor()
+  command.mockResolvedValueOnce({ ok: false, reason: 'storage-failed' })
+  await user.keyboard('Pay the rent')
+  const retry = await within(line()).findByRole('button', { name: 'Retry' })
+
+  // Act
+  await user.click(retry)
+
+  // Assert
+  await waitFor(() => expect(line()).toHaveTextContent('Saved on this Mac'))
+  expect(note).toHaveFocus()
 })

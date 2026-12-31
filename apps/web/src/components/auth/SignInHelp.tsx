@@ -1,0 +1,128 @@
+import { ChevronRight } from 'lucide-react'
+
+import { REPORT_URL } from '@/lib/constants/help'
+
+const LINK_CLASS =
+  'rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+/** Where a person needs help: one of the two forms, or a page that the Mac app opened in the browser. */
+type HelpTopicName = 'sign-in' | 'sign-up' | 'browser'
+
+const BLOCKED = {
+  question: 'The form does not appear.',
+  answer:
+    'A blocker in the browser stops it. Allow cookies and scripts for this site, then reload the page.',
+}
+const NO_CODE = {
+  question: 'The code does not arrive.',
+  answer:
+    'Look into the spam folder. A new code is one press away after half a minute.',
+}
+
+/** What stops people most often, with what helps. */
+const ANSWERS: Record<
+  HelpTopicName,
+  { title: string; items: { question: string; answer: string }[] }
+> = {
+  'sign-in': {
+    title: 'Trouble signing in?',
+    items: [
+      {
+        question: 'I forgot my password.',
+        answer:
+          'Type the address or the username and press Continue. The next page has “Forgot password?”. An account made with Google has no password: use Continue with Google.',
+      },
+      {
+        question: 'I forgot which address I used.',
+        answer:
+          'On your Mac, CoreLive ▸ Settings ▸ Account shows it. Or search your mail for the code that we sent when you made the account.',
+      },
+      BLOCKED,
+      NO_CODE,
+    ],
+  },
+  'sign-up': {
+    title: 'Questions before you start?',
+    items: [
+      {
+        question: 'Do I need an account?',
+        answer:
+          'No. CoreLive for Mac works without one. The account shows your finished lines in the browser too.',
+      },
+      {
+        question: 'What happens to my account later?',
+        answer:
+          'In Settings you can download every finished line as text, and change the address and the password.',
+      },
+      BLOCKED,
+      NO_CODE,
+    ],
+  },
+  browser: {
+    title: 'Trouble signing in?',
+    items: [
+      {
+        question: 'CoreLive does not open.',
+        answer:
+          'Open it yourself. If it still asks you to sign in, press its button again.',
+      },
+      {
+        question: 'I want to use another account.',
+        answer:
+          'Log out of CoreLive Dashboard in this browser first. Then press the button in CoreLive again.',
+      },
+      {
+        question: 'My account has a password and not Google.',
+        answer:
+          'Sign in at corelive.app in this browser. Then press the button in CoreLive again.',
+      },
+    ],
+  },
+}
+
+/**
+ * Answers for people who cannot sign in, in place, because they cannot reach the Help of the Dashboard.
+ * {@link AuthFrame} shows it below the forms, and {@link OAuthError} on a failed browser page.
+ * @param topic - The page that it stands on.
+ * @example <SignInHelp topic="sign-in" />
+ */
+export function SignInHelp({ topic }: { topic: HelpTopicName }) {
+  const { title, items } = ANSWERS[topic]
+  return (
+    <details className="group">
+      <summary
+        className={`pointer-coarse:min-h-11 inline-flex cursor-pointer list-none items-center gap-1 ${LINK_CLASS} [&::-webkit-details-marker]:hidden`}
+      >
+        <ChevronRight
+          aria-hidden="true"
+          className="size-4 group-open:rotate-90"
+        />
+        {title}
+      </summary>
+      <dl className="mt-3 space-y-3">
+        {items.map(({ question, answer }) => (
+          <div key={question}>
+            <dt className="font-medium text-foreground">{question}</dt>
+            <dd>{answer}</dd>
+          </div>
+        ))}
+        <div>
+          <dt className="font-medium text-foreground">Something else?</dt>
+          <dd>
+            <a
+              href={REPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={LINK_CLASS}
+            >
+              Write to us on GitHub
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            . Leave out your password and your address, because everybody can
+            read it.
+          </dd>
+        </div>
+      </dl>
+    </details>
+  )
+}

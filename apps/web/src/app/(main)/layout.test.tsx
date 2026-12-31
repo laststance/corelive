@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
@@ -25,16 +26,23 @@ vi.mock('@/providers/DashboardAppearanceProvider', () => ({
     <div data-account-theme>{children}</div>
   ),
   useDashboardThemeWriter: () => undefined,
+  useDashboardThemeStatus: () => 'idle',
+}))
+vi.mock('@clerk/nextjs', () => ({
+  useUser: () => ({ user: null }),
+  useClerk: () => ({ signOut: vi.fn(), openUserProfile: vi.fn() }),
 }))
 
 test('Settings shows one page title inside the shared main area', () => {
   // Arrange / Act
   render(
-    <ThemeProvider>
-      <MainLayout>
-        <SettingsPage />
-      </MainLayout>
-    </ThemeProvider>,
+    <QueryClientProvider client={new QueryClient()}>
+      <ThemeProvider>
+        <MainLayout>
+          <SettingsPage />
+        </MainLayout>
+      </ThemeProvider>
+    </QueryClientProvider>,
   )
 
   // Assert

@@ -22,6 +22,7 @@ type Ui =
   | { kind: 'clearing' }
   | { kind: 'flush-failed' }
   | { kind: 'offline' }
+  | { kind: 'failed' }
 
 /** Where focus should land once the next render has the target mounted (DA14). */
 type FocusTarget = 'heading' | 'sign-in' | 'sign-out' | 'cancel'
@@ -157,11 +158,11 @@ export function AccountSection({
   /**
    * Runs one account action; a rejected IPC call lands on `fallback` instead of a stuck busy state.
    * @param action - The action body.
-   * @param fallback - What to show after a rejection (idle unless a retry must stay offered).
+   * @param fallback - What to show after a rejection (a plain failure unless a retry must stay offered).
    */
   const guarded = async (
     action: () => Promise<void>,
-    fallback: Ui = { kind: 'idle' },
+    fallback: Ui = { kind: 'failed' },
   ): Promise<void> => {
     try {
       await action()
@@ -245,7 +246,11 @@ export function AccountSection({
   const openDashboardButton = (
     <Button
       data-primary="true"
-      onClick={() => void api.account.openDashboard()}
+      onClick={() =>
+        void guarded(async () => {
+          await api.account.openDashboard()
+        })
+      }
     >
       Open CoreLive Dashboard
     </Button>
@@ -428,14 +433,20 @@ export function AccountSection({
             </div>
           </div>
         )}
+        {ui.kind === 'failed' && (
+          <p role="alert" className="type-small text-destructive">
+            That did not work. Your writing is saved on this Mac. Please try
+            again.
+          </p>
+        )}
         {ui.kind === 'offline' && (
-          <p role="alert" className="type-small text-muted-foreground">
+          <p role="alert" className="type-small text-destructive">
             Sign-in needs an internet connection. Your writing is saved on this
             Mac.
           </p>
         )}
         {account.signIn === 'unreachable' && (
-          <p role="alert" className="type-small text-muted-foreground">
+          <p role="alert" className="type-small text-destructive">
             Could not reach the sign-in page. Your writing is saved on this Mac.
           </p>
         )}

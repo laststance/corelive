@@ -38,6 +38,7 @@ import {
 } from 'electron'
 import type { WebContents, Event as ElectronEvent } from 'electron'
 
+import { registerAgentHandlers } from './agents/registerAgentHandlers'
 import { applyAndSave } from './applyAndSave'
 import type { AutoUpdater as AutoUpdaterType } from './AutoUpdater'
 import { createChromeExtension } from './chromeExtension'
@@ -1420,6 +1421,11 @@ function setupIPCHandlers(): void {
   typedHandle('settings:setChromeExtension', async (_event, enabled) =>
     chromeExtension.set(enabled),
   )
+  let lastSettingsSection: string | null = null
+  typedHandle('settings:lastSection', (_event, section) => {
+    lastSettingsSection = section ?? lastSettingsSection
+    return lastSettingsSection
+  })
   typedHandle('settings:openDocumentation', async () =>
     shell.openExternal(DOCUMENTATION_URL),
   )
@@ -1429,6 +1435,8 @@ function setupIPCHandlers(): void {
     if (isShown) windowManager?.keepSettingsOpen()
     return isShown
   })
+
+  registerAgentHandlers(() => windowManager?.getSettingsWindow() ?? null)
 
   // OAuth IPC handlers for browser-based OAuth flows
   // OAuth IPC handlers (Zod-validated)

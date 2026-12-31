@@ -6,6 +6,7 @@ import { useRef, useState, useTransition, type ReactNode } from 'react'
 
 import { AccountSection } from './account/AccountSection'
 import { SyncDetailsPage } from './account/SyncDetailsPage'
+import { AgentsSection } from './agents/AgentsSection'
 import { AppUpdateSettings } from './AppUpdateSettings'
 import { DailyLinesSetting } from './DailyLinesSetting'
 import {
@@ -24,6 +25,7 @@ import {
 } from './PanelToggle'
 import { SettingRow, SettingsGroup } from './SettingRow'
 import {
+  findSection,
   SettingsNavigation,
   type SettingsSectionName,
 } from './SettingsNavigation'
@@ -101,7 +103,7 @@ function Step({ number, children }: { number: number; children: ReactNode }) {
  * <SettingsProvider api={api}><ElectronSettingsPage /></SettingsProvider>
  */
 export const ElectronSettingsPage = function ElectronSettingsPage() {
-  const { api } = useSettings()
+  const { api, saveFailed } = useSettings()
   const themePersistence = useThemePersistence()
   const [isResettingPopoverSize, startResetSizeTransition] = useTransition()
   const [view, setView] = useState<SettingsSectionName | 'sync-details'>(
@@ -124,6 +126,22 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
       ),
     [api],
   )
+
+  // A window that was closed starts where the last one was, for example at an agent that was just connected.
+  useCycleEffect(() => {
+    void window.settingsAPI?.settings
+      .lastSection(null)
+      .then((name) => {
+        const last = findSection(name)
+        if (last)
+          setView((current) => (current === 'Application' ? last : current))
+      })
+      .catch(() => undefined)
+  }, [])
+  const openSection = (name: SettingsSectionName): void => {
+    setView(name)
+    void window.settingsAPI?.settings.lastSection(name).catch(() => undefined)
+  }
 
   /** Back restores the Account heading unless an account action already restored focus. */
   const showSettings = (): void => {
@@ -165,7 +183,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
           view === 'sync-details' && <SyncDetailsPage onBack={showSettings} />
         }
         section={view === 'sync-details' ? null : view}
-        onSelect={setView}
+        onSelect={openSection}
         unsaved={isDailyLinesChanged ? 'Daily lines' : null}
       >
         <LiveEditorSettings>
@@ -256,6 +274,26 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     </ol>
                   </details>
                 </SettingsGroup>
+                <SettingsGroup title="Help">
+                  <SettingRow
+                    id="documentation"
+                    label="Documentation"
+                    description="How CoreLive works, and how an AI agent on this Mac can read and write your notes."
+                  >
+                    <Button
+                      id="documentation"
+                      variant="outline"
+                      size="sm"
+                      aria-label="Open documentation"
+                      aria-describedby="documentation-description"
+                      onClick={() =>
+                        void window.settingsAPI?.settings.openDocumentation()
+                      }
+                    >
+                      Open
+                    </Button>
+                  </SettingRow>
+                </SettingsGroup>
                 <SettingsGroup title="Settings window and file">
                   <SettingRow
                     id="settings-window-size"
@@ -281,26 +319,6 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     </Button>
                   </SettingRow>
                   {config}
-                </SettingsGroup>
-                <SettingsGroup title="Help">
-                  <SettingRow
-                    id="documentation"
-                    label="Documentation"
-                    description="How CoreLive works, and how an AI agent on this Mac can read and write your notes."
-                  >
-                    <Button
-                      id="documentation"
-                      variant="outline"
-                      size="sm"
-                      aria-label="Open documentation"
-                      aria-describedby="documentation-description"
-                      onClick={() =>
-                        void window.settingsAPI?.settings.openDocumentation()
-                      }
-                    >
-                      Open
-                    </Button>
-                  </SettingRow>
                 </SettingsGroup>
               </SettingsSection>
 
@@ -379,6 +397,8 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 <OfflineCategoryManagement />
               </SettingsSection>
 
+              <AgentsSection />
+
               <SettingsSection label="Updates">
                 <AppUpdateSettings />
               </SettingsSection>
@@ -387,6 +407,16 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 headingRef={accountHeadingRef}
                 onOpenSyncDetails={() => setView('sync-details')}
               />
+              {/* It stays at the edge of the window, because the changed control can be anywhere above. */}
+              {saveFailed && (
+                <p
+                  role="alert"
+                  className="sticky bottom-0 -mx-4 mt-6 border-t border-border bg-background px-4 py-3 text-sm text-destructive min-[520px]:-mx-6 min-[520px]:px-6"
+                >
+                  Your settings could not be saved on this Mac. Your last saved
+                  choices are kept. Please try again.
+                </p>
+              )}
             </>
           )}
         </LiveEditorSettings>

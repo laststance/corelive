@@ -54,12 +54,17 @@
 /* Below, "Monospace" would run into the next choice. */
 @container (min-width: 300px) {
   .settings-options {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
   }
 }
 @container (min-width: 480px) {
   .settings-theme-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container (min-width: 640px) {
+  .settings-theme-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 @container (max-width: 263px) {
@@ -70,8 +75,10 @@
   .settings-section [data-slot='toggle-group'] {
     flex-wrap: wrap;
     width: 100%;
+    height: auto;
   }
   .settings-section [data-slot='toggle-group-item'] {
     flex: 1 1 100%;
+    height: 44px;
   }
 }

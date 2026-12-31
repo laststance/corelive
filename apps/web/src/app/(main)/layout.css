@@ -10,3 +10,53 @@ textarea,
 select {
   -webkit-app-region: no-drag;
 }
+
+/* The searched words in the journal; see useMarkedSearch.ts. Neutral, because warm color belongs to days. */
+::highlight(journal-search) {
+  background-color: color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+
+/*
+ * Room of the heatmap while it loads. The same sums as layOutBands in ContributionGraph.tsx: 53 weeks in
+ * as many bands as the width needs, each with the names of its months and seven rows.
+ */
+.heatmap-room {
+  --bands: 1;
+  --weeks: 53;
+  height: calc(
+    var(--bands) * 20px + (var(--bands) - 1) * 12px + var(--bands) * 7 *
+      (100cqw - 28px) / var(--weeks)
+  );
+}
+@container (max-width: 769px) {
+  .heatmap-room {
+    --bands: 2;
+    --weeks: 27;
+  }
+}
+@container (max-width: 405px) {
+  .heatmap-room {
+    --bands: 3;
+    --weeks: 18;
+  }
+}
+@media (pointer: coarse) {
+  @container (max-width: 981px) {
+    .heatmap-room {
+      --bands: 2;
+      --weeks: 27;
+    }
+  }
+  @container (max-width: 513px) {
+    .heatmap-room {
+      --bands: 3;
+      --weeks: 18;
+    }
+  }
+  @container (max-width: 351px) {
+    .heatmap-room {
+      --bands: 4;
+      --weeks: 14;
+    }
+  }
+}

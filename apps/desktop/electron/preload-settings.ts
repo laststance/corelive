@@ -118,12 +118,21 @@ export function createSettingsBridge(): SettingsWindowAPI {
       resetPopoverSize: async () => typedInvoke('settings:resetPopoverSize'),
       openDocumentation: async (): Promise<void> =>
         typedInvoke('settings:openDocumentation'),
+      lastSection: async (section) =>
+        typedInvoke('settings:lastSection', section),
       getChromeExtension: async () =>
         typedInvoke('settings:getChromeExtension'),
       setChromeExtension: async (enabled) =>
         typedInvoke('settings:setChromeExtension', enabled),
       showChromeExtensionFolder: async () =>
         typedInvoke('settings:showChromeExtensionFolder'),
+    },
+    agents: {
+      list: async () => typedInvoke('agents:list'),
+      change: async (id, isWanted) =>
+        typedInvoke('agents:change', id, isWanted),
+      openInstallPage: async (id) => typedInvoke('agents:openInstallPage', id),
+      copy: async (text) => typedInvoke('agents:copy', text),
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: async () =>

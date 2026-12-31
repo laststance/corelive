@@ -40,17 +40,19 @@ type OAuthStartResult = { success: boolean; error?: string }
  */
 function plantOAuthBridge(result: OAuthStartResult) {
   const start = vi.fn(async () => result)
+  const cancel = vi.fn(async () => true)
   Object.defineProperty(window, 'electronAPI', {
     configurable: true,
     writable: true,
     value: {
       oauth: {
         start,
+        cancel,
         onError: vi.fn(() => (): void => {}),
       },
     },
   })
-  return start
+  return Object.assign(start, { cancel })
 }
 
 describe('ElectronOAuthButtons', () => {
@@ -66,7 +68,7 @@ describe('ElectronOAuthButtons', () => {
 
     // Act: the signed-out user presses the only sign-in affordance.
     fireEvent.click(
-      screen.getByRole('button', { name: /sign in with google/i }),
+      screen.getByRole('button', { name: /continue in your browser/i }),
     )
 
     // Assert: it starts the native Google flow and reflects the in-flight state
@@ -96,7 +98,7 @@ describe('ElectronOAuthButtons', () => {
 
     // Act
     fireEvent.click(
-      screen.getByRole('button', { name: /sign in with google/i }),
+      screen.getByRole('button', { name: /continue in your browser/i }),
     )
 
     // Assert: the failure is announced (role=alert) rather than swallowed, and
@@ -104,29 +106,19 @@ describe('ElectronOAuthButtons', () => {
     const errorMessage = await screen.findByText(/no supported browser found/i)
     expect(errorMessage).toHaveAttribute('role', 'alert')
     expect(
-      screen.getByRole('button', { name: /sign in with google/i }),
+      screen.getByRole('button', { name: /continue in your browser/i }),
     ).toBeEnabled()
   })
 
-  test('re-arms the sign-in button after an abandoned browser flow times out', async () => {
-    // Arrange: fake timers so we can fast-forward the abandonment backstop. The
-    // flow STARTS successfully (the system browser opens), but the user then
-    // ABANDONS it — closes the tab / picks no account — so onError never fires
-    // (the bridge's listener is registered but never invoked). Without the
-    // backstop the CTA would sit dead at "Opening browser…" until the window
-    // is reopened, which post-main-window-retirement (T18) is the only other
-    // escape.
+  test('offers to open the browser again or to cancel while the browser has the sign-in', async () => {
+    // Arrange: the browser opens, but the person closes its tab, and nothing reports that.
     vi.useFakeTimers()
     try {
       const start = plantOAuthBridge({ success: true })
       render(<ElectronOAuthButtons />)
-
-      // Act: press the only sign-in affordance; it enters the in-flight state.
       fireEvent.click(
-        screen.getByRole('button', { name: /sign in with google/i }),
+        screen.getByRole('button', { name: /continue in your browser/i }),
       )
-      // Let the awaited start() promise settle (its success path dispatches
-      // nothing further, leaving the button in its loading state).
       await act(async () => {
         await Promise.resolve()
       })
@@ -134,22 +126,116 @@ describe('ElectronOAuthButtons', () => {
         screen.getByRole('button', { name: /opening browser/i }),
       ).toBeDisabled()
 
-      // Act: the user walks away and the 25s backstop window elapses with no
-      // event from the main process.
+      // Act
       act(() => {
-        vi.advanceTimersByTime(25_000)
+        vi.advanceTimersByTime(2_000)
       })
 
-      // Assert: the CTA recovers to its idle, re-pressable state on its own —
-      // no window reopen required.
+      // Assert: the window says where to go on, and nothing opened a second tab.
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Finish in your browser. This window closes when you are signed in. The sign-in stays open for ten minutes.',
+      )
       expect(
-        screen.getByRole('button', { name: /sign in with google/i }),
+        screen.getByRole('button', { name: 'Open browser again' }),
       ).toBeEnabled()
-      // And the recovery is local UI only — it did not silently launch a second
-      // browser flow.
+      expect(start).toHaveBeenCalledTimes(1)
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      // The Mac app forgets it too, so the open tab cannot sign anybody in any more.
+      expect(start.cancel).toHaveBeenCalledTimes(1)
+
+      // Assert
+      expect(
+        screen.getByRole('button', { name: /continue in your browser/i }),
+      ).toBeEnabled()
       expect(start).toHaveBeenCalledTimes(1)
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  test('re-arms the sign-in button when the time of the Mac app for a sign-in is over', async () => {
+    // Arrange
+    vi.useFakeTimers()
+    try {
+      const start = plantOAuthBridge({ success: true })
+      render(<ElectronOAuthButtons />)
+      fireEvent.click(
+        screen.getByRole('button', { name: /continue in your browser/i }),
+      )
+      await act(async () => {
+        await Promise.resolve()
+      })
+
+      // Act
+      act(() => {
+        vi.advanceTimersByTime(2_000)
+      })
+      act(() => {
+        vi.advanceTimersByTime(600_000)
+      })
+
+      // Assert
+      expect(
+        screen.getByRole('button', { name: /continue in your browser/i }),
+      ).toBeEnabled()
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'This sign-in took too long. Press the button to start again.',
+      )
+      expect(start).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  // Value: protects=nobody reads a message for programmers; fails_when=the raw text of the Mac app or of Clerk is shown; no_claim=that each cause is found.
+  test.each([
+    [
+      'Invalid OAuth callback: missing state parameter',
+      'The answer from your browser was not complete. Press the button to start again.',
+    ],
+    [
+      'Google sign-in did not complete in Electron. Clerk status: needs_second_factor',
+      'Your account asks for one more step. Sign in at corelive.app in your browser first, then press the button again.',
+    ],
+  ])('explains "%s" in plain words', async (reason, sentence) => {
+    // Arrange
+    plantOAuthBridge({ success: true })
+    render(<ElectronOAuthButtons />)
+
+    // Act
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('electron-oauth-error', { detail: reason }),
+      )
+    })
+
+    // Assert
+    expect(await screen.findByRole('alert')).toHaveTextContent(sentence)
+    expect(screen.queryByText(reason)).toBeNull()
+  })
+
+  // Value: protects=a person who cancelled knows that the open tab can still sign them in; fails_when=the window looks as if the sign-in was gone; no_claim=why the Mac app could not cancel.
+  test('says that the browser tab still counts when the Mac app could not cancel', async () => {
+    // Arrange
+    const start = plantOAuthBridge({ success: true })
+    start.cancel.mockResolvedValue(false)
+    vi.useFakeTimers()
+    render(<ElectronOAuthButtons />)
+    fireEvent.click(
+      screen.getByRole('button', { name: /continue in your browser/i }),
+    )
+    await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+    // Act
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+    vi.useRealTimers()
+
+    // Assert
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The sign-in is still open in your browser. Close that tab, or finishing there signs you in.',
+    )
   })
 })

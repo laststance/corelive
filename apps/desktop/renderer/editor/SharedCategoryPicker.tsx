@@ -161,7 +161,7 @@ export function SharedCategoryPicker({
               )}
               <span className="min-w-0 truncate">
                 {active?.removed
-                  ? `${active.name} (removed)`
+                  ? `${active.name} (deleted)`
                   : (active?.name ??
                     unlistedActiveCategoryName ??
                     (isLoading ? 'Loading categories…' : 'No categories'))}
@@ -344,7 +344,7 @@ export function SharedCategoryPicker({
                         {state.query.trim()
                           ? hierarchy.paths.get(category.id)
                           : category.name}
-                        {category.removed && ' (removed)'}
+                        {category.removed && ' (deleted)'}
                       </span>
                       {category.id === activeCategoryId && (
                         <>

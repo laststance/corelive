@@ -59,21 +59,13 @@ function lineAtCaret(text: string, caret: number): number {
   return isOpen(rowAt(text, above).row) ? above : caret
 }
 
-/** Finds the open line that is nearest to the caret: first those above, then those below.
- * @returns Where it starts and ends, or null when no line is open.
- * @example nearestOpenLine('Water the plants\n- [x] Done', 25) // => { start: 0, end: 16 }
+/** Tells whether Command+Enter would finish a line now, so that nothing offers it where it would not.
+ * @example canFinishAt('- [x] Ship it', 13, 13) // => false
  */
-function nearestOpenLine(
-  text: string,
-  caret: number,
-): { start: number; end: number } | null {
-  let start = 0
-  const open = text.split('\n').flatMap((row) => {
-    const line = { start, end: start + row.length }
-    start = line.end + 1
-    return isOpen(row) ? [line] : []
-  })
-  return open.filter(({ end }) => end < caret).at(-1) ?? open[0] ?? null
+export function canFinishAt(text: string, start: number, end: number): boolean {
+  return start === end
+    ? isOpen(rowAt(text, lineAtCaret(text, start)).row)
+    : text.slice(start, end).split('\n').some(isOpen)
 }
 
 /**
@@ -147,14 +139,8 @@ export function useEditorInput(options: {
   const handleKeepLineClick = (): void => {
     const textarea = options.ref.current
     if (!textarea) return
-    const { value, selectionStart, selectionEnd } = textarea
-    const caret = lineAtCaret(value, selectionStart)
-    const isPlaced =
-      selectionStart !== selectionEnd || isOpen(rowAt(value, caret).row)
-    const nearest = isPlaced ? null : nearestOpenLine(value, selectionStart)
-    // Nobody can know which line a button far from it means, so the first press only shows it.
-    if (nearest) textarea.setSelectionRange(nearest.start, nearest.end)
-    else options.onKeep(textarea, caret)
+    const { value, selectionStart } = textarea
+    options.onKeep(textarea, lineAtCaret(value, selectionStart))
     textarea.focus()
   }
   return {

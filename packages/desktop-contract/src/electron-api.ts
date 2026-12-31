@@ -156,6 +156,12 @@ export interface ElectronSettingsAPI {
    * @returns Promise resolving to true on success, false on IPC failure.
    */
   resetPopoverSize: () => Promise<boolean>
+  /**
+   * Remembers the open section of Settings until CoreLive quits, so that a new window starts there.
+   * @param section - The section that was opened, or null to only ask.
+   * @returns Promise resolving to the remembered section, or null before the first one.
+   */
+  lastSection: (section: string | null) => Promise<string | null>
   /** Opens the documentation of CoreLive in the browser, like Help ▸ Documentation. */
   openDocumentation: () => Promise<void>
   /**

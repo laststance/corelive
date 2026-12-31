@@ -251,7 +251,3 @@ export function isCommonAppShortcut(accelerator: string): boolean {
     modifiers.length === 1 && MAC_MODIFIER_GLYPHS[modifiers[0] ?? ''] === '⌘'
   return hasOnlyCommand && (COMMON_APP_KEYS.has(key) || key === 'Tab')
 }
-
-/** Surfaced when the captured chord is already registered elsewhere (register returned false). */
-export const KEYBINDING_CONFLICT_MESSAGE =
-  "That combo's already in use — try another."

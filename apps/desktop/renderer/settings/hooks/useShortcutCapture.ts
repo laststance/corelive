@@ -16,10 +16,16 @@
  */
 import { useRef, useState } from 'react'
 
-import { KEYBINDING_CONFLICT_MESSAGE } from '../../keybinding'
+import { formatAcceleratorForDisplay } from '../../formatAcceleratorForDisplay'
 import { log } from '../lib/log'
 
-/** Error copy shown when the IPC call throws (vs. the conflict message on `false`). */
+/** Says that macOS refused a shortcut, because another app has it.
+ * @example describeConflict('CommandOrControl+3') // => 'Another app uses ⌘3. Choose other keys.'
+ */
+const describeConflict = (accelerator: string): string =>
+  `Another app uses ${formatAcceleratorForDisplay(accelerator, 'darwin')}. Choose other keys.`
+
+/** Error copy shown when the IPC call throws (vs. {@link describeConflict} on `false`). */
 const SHORTCUT_SAVE_FAILED_MESSAGE =
   'Could not change the shortcut. Please try again.'
 
@@ -99,7 +105,7 @@ export function useShortcutCapture({
       }
       if (ok === false) {
         // Already registered elsewhere (or substituted) — revert to last accepted.
-        onError(KEYBINDING_CONFLICT_MESSAGE)
+        onError(describeConflict(accelerator))
         setShortcut(lastGoodShortcutRef.current)
         return
       }

@@ -76,19 +76,19 @@ test('shows "No sync issues" with no sign-in prompt when nothing needs a look', 
   expect(screen.queryByText(/sign in/i)).toBeNull()
 })
 
-test('always offers Back to Settings at the top of the page', async () => {
+test('always offers Back to Account at the top of the page', async () => {
   // Arrange
   const user = userEvent.setup()
   const onBack = vi.fn()
   await renderWithSettings(<SyncDetailsPage onBack={onBack} />)
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Back to Settings/ }))
+  await user.click(screen.getByRole('button', { name: /Back to Account/ }))
 
   // Assert
   expect(onBack).toHaveBeenCalledOnce()
   const first = screen.getAllByRole('button')[0]
-  expect(first).toHaveAccessibleName(/Back to Settings/)
+  expect(first).toHaveAccessibleName(/Back to Account/)
 })
 
 test('a conflict row shows both values and Use / Keep actions', async () => {

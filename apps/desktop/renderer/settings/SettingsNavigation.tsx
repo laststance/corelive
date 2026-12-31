@@ -2,6 +2,7 @@ import { Button } from '@corelive/live-editor/ui/button'
 import {
   AppWindow,
   BellRing,
+  Bot,
   ChevronsUpDown,
   CircleUserRound,
   Download,
@@ -27,11 +28,20 @@ const sections = [
   { name: 'Appearance', icon: Palette },
   { name: 'Shortcuts & sound', icon: BellRing },
   { name: 'Categories', icon: Folder },
+  { name: 'AI agents', icon: Bot },
   { name: 'Updates', icon: Download },
   { name: 'Account', icon: CircleUserRound },
 ] as const
 
 type Section = (typeof sections)[number]
+
+/** Finds a section by its name, for the one that main remembers.
+ * @example findSection('Account') // => 'Account'
+ */
+export const findSection = (
+  name: string | null,
+): SettingsSectionName | undefined =>
+  sections.find((section) => section.name === name)?.name
 export type SettingsSectionName = Section['name']
 const CurrentSection = createContext<SettingsSectionName | 'standalone' | null>(
   'standalone',

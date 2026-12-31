@@ -14,23 +14,12 @@ import { useSettings } from './SettingsProvider'
  * @example <LiveEditorStatusSetting />
  */
 export function LiveEditorStatusSetting() {
-  const { settings, updateSettings, saveFailed } = useSettings()
+  const { settings, updateSettings } = useSettings()
   return (
     <SettingRow
       id="live-editor-show-status"
       label="Show save and sync status"
       description="One line below the note says what is saved. When something is not saved, LiveEditor always tells you."
-      note={
-        saveFailed && (
-          <p
-            className="type-small leading-5 text-muted-foreground"
-            role="status"
-          >
-            Your settings could not be saved on this Mac. Your last saved
-            choices are kept. Please try again.
-          </p>
-        )
-      }
     >
       <Switch
         id="live-editor-show-status"

@@ -6,6 +6,7 @@ import SignUpPage from '@/app/sign-up/[[...sign-up]]/page'
 
 // Without storage Clerk stays in this state for ever.
 vi.mock('@clerk/nextjs', () => ({
+  ClerkFailed: () => null,
   SignIn: () => null,
   SignUp: () => null,
   useUser: () => ({ user: undefined, isLoaded: false }),

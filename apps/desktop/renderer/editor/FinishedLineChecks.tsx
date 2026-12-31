@@ -11,7 +11,7 @@ import { rowAt } from './editorInput'
 /** Tells a layer that the caret moved; typing moves it too.
  * @example const stop = subscribeToCaret(() => render())
  */
-function subscribeToCaret(onChange: () => void): () => void {
+export function subscribeToCaret(onChange: () => void): () => void {
   document.addEventListener('selectionchange', onChange)
   return (): void => document.removeEventListener('selectionchange', onChange)
 }

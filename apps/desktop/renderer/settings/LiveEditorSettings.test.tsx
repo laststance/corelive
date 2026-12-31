@@ -255,7 +255,7 @@ describe('LiveEditorSettings', () => {
       await within(
         screen.getByRole('region', { name: 'Shortcuts & sound' }),
       ).findByRole('alert'),
-    ).toHaveTextContent("That combo's already in use — try another.")
+    ).toHaveTextContent('Another app uses ⌘3. Choose other keys.')
     expect(
       within(screen.getByRole('region', { name: 'LiveEditor' })).queryByRole(
         'alert',

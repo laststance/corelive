@@ -82,8 +82,14 @@ const currentSearch = () => location.search
 export const useSearchParams = () =>
   new URLSearchParams(useSyncExternalStore(subscribe, currentSearch))
 
+/** The address each fixture view stands for. */
+const VIEW_PATHS = new Map([
+  ['appearance', '/settings'],
+  ['skill-tree', '/skill-tree'],
+])
+
 export const usePathname = () =>
-  useSearchParams().get('view') === 'appearance' ? '/settings' : '/home'
+  VIEW_PATHS.get(useSearchParams().get('view') ?? 'home') ?? '/home'
 
 export const useRouter = () => ({
   push: () => undefined,

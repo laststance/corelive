@@ -21,10 +21,13 @@ export function NativeStateScene({
   snapshot,
   host,
   close,
+  onRecovered = () => undefined,
 }: {
   snapshot: Exclude<OfflineEditorSnapshot, { phase: 'ready' }>
   host: OfflineEditorAPI
   close: () => Promise<void>
+  /** The recovery copy is about to open, which the note says when this screen is gone. */
+  onRecovered?: () => void
 }) {
   const [preview, setPreview] = useState<OfflineRecoveryPreview | null>(null)
   const [busy, setBusy] = useState(false)
@@ -34,6 +37,7 @@ export function NativeStateScene({
     success?: string,
   ): Promise<void> => {
     if (busy) return
+    const pressed = document.activeElement
     setBusy(true)
     setMessage('')
     try {
@@ -50,6 +54,15 @@ export function NativeStateScene({
       )
     } finally {
       setBusy(false)
+      // A button that is off for a moment loses the focus.
+      requestAnimationFrame(() => {
+        if (
+          pressed instanceof HTMLElement &&
+          pressed.isConnected &&
+          document.activeElement === document.body
+        )
+          pressed.focus()
+      })
     }
   }
   const title = stateCopy[snapshot.phase].title
@@ -78,6 +91,20 @@ export function NativeStateScene({
       <h1 className="text-lg font-semibold">{title}</h1>
       <p>{stateCopy[snapshot.phase].description}</p>
       <div className="flex flex-wrap gap-2">
+        {snapshot.phase === 'recovery' && snapshot.canRecover && (
+          <Button
+            // The next step has the filled button once the copy is on the screen.
+            variant={preview ? 'outline' : 'default'}
+            disabled={busy}
+            onClick={() =>
+              void run(async () =>
+                setPreview(await host.previewRecovery(snapshot.generation)),
+              )
+            }
+          >
+            Preview recovery copy
+          </Button>
+        )}
         {snapshot.phase !== 'opening' && (
           <Button
             variant="outline"
@@ -115,20 +142,6 @@ export function NativeStateScene({
             >
               Show in Finder
             </Button>
-            {snapshot.canRecover && (
-              <Button
-                // The next step has the filled button once the copy is on the screen.
-                variant={preview ? 'outline' : 'default'}
-                disabled={busy}
-                onClick={() =>
-                  void run(async () =>
-                    setPreview(await host.previewRecovery(snapshot.generation)),
-                  )
-                }
-              >
-                Preview recovery copy
-              </Button>
-            )}
           </>
         )}
       </div>
@@ -140,6 +153,7 @@ export function NativeStateScene({
           host={host}
           generation={snapshot.generation}
           run={run}
+          onRecovered={onRecovered}
           onCancel={() => setPreview(null)}
         />
       )}
@@ -166,6 +180,7 @@ function RecoveryPreview({
   host,
   generation,
   run,
+  onRecovered,
   onCancel,
 }: {
   preview: OfflineRecoveryPreview
@@ -175,6 +190,7 @@ function RecoveryPreview({
   host: OfflineEditorAPI
   generation: number
   run: (operation: () => Promise<unknown>, success?: string) => Promise<void>
+  onRecovered: () => void
   onCancel: () => void
 }) {
   const { timezone } = useLocalDay()
@@ -249,10 +265,11 @@ function RecoveryPreview({
           variant={isEmpty ? 'outline' : 'default'}
           disabled={busy}
           onClick={() =>
-            void run(
-              async () => host.recover(generation),
-              'Recovery copy restored.',
-            )
+            void run(async () => {
+              const isOpen = await host.recover(generation)
+              if (isOpen) onRecovered()
+              return isOpen
+            }, 'Your recovery copy is open.')
           }
         >
           Use this copy

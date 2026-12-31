@@ -3,17 +3,24 @@ import type {
   OfflineEditorSnapshot,
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
-import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
 import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
 import { AlertCircle, CalendarDays, Undo2, X } from 'lucide-react'
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+  useSyncExternalStore,
+} from 'react'
 
 import type {
   DurableEditorSnapshot,
   DurableEditorStore,
   UndoneLine,
 } from './editor/DurableEditorStore'
+import { canFinishAt } from './editor/editorInput'
+import { subscribeToCaret } from './editor/FinishedLineChecks'
 import { finishKeys } from './editor/isApplePlatform'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 
@@ -25,6 +32,8 @@ export type ActionFeedback = {
   expiresAt?: number
   /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
   undoneBy?: Element | null
+  /** Takes back what the message says, when it was more than one line. */
+  onUndo?: () => void
   /** Takes an Undo back, so that a line of an earlier day does not lose its time. */
   onFinishAgain?: () => void
   /** Something the writer asked for did not happen, so the header asks for a look into Details. */
@@ -51,6 +60,10 @@ type FooterProps = {
   isNotesOnly: boolean
   /** The accelerator that brings LiveEditor back, or an empty string. */
   shortcut: string
+  /** The note, to know which line has the caret. */
+  field: RefObject<HTMLTextAreaElement | null>
+  /** Your year was opened since the window opened, so nothing has to lead there. */
+  hasSeenYear: boolean
   /** Finishes the line with the caret, like Command+Enter. */
   onFinishLine: () => void
   detailsButton: RefObject<HTMLButtonElement | null>
@@ -87,7 +100,18 @@ function justFinished({
  * @example <NativeFooter {...props} />
  */
 export function NativeFooter(props: FooterProps) {
-  const { text, detail, isFailure, actions } = describeStatus(props)
+  const isAtOpenLine = useSyncExternalStore(subscribeToCaret, () => {
+    const field = props.field.current
+    return (
+      field !== null &&
+      canFinishAt(field.value, field.selectionStart, field.selectionEnd)
+    )
+  })
+  const canFinish = props.view === 'note' && !props.isNotesOnly && isAtOpenLine
+  const { text, detail, isStrong, isFailure, actions } = describeStatus({
+    ...props,
+    canFinish,
+  })
   return (
     <footer className="flex h-10 shrink-0 items-center gap-2 border-t border-border pl-5 pr-2 font-sans text-xs">
       {isFailure && (
@@ -107,6 +131,7 @@ export function NativeFooter(props: FooterProps) {
         <p
           className={cn(
             detail ? 'truncate' : 'line-clamp-2',
+            isStrong && 'text-foreground',
             isFailure && 'font-medium text-foreground',
           )}
           title={text}
@@ -124,10 +149,21 @@ export function NativeFooter(props: FooterProps) {
   )
 }
 
+/** Somebody with more finished lines than this knows the way to Your year and the key of the window. */
+const HINTS_UNTIL = 6
+
+/** What the line below the note needs besides the state of LiveEditor. */
+type StatusProps = FooterProps & {
+  /** The caret is at a line that is not finished yet. */
+  canFinish: boolean
+}
+
 /** The message below the note, a quieter second line, and what stands at the right. */
 interface Status {
   text: string
   detail?: string
+  /** In ink: something good that is worth reading. */
+  isStrong?: boolean
   isFailure?: true
   actions?: ReactNode
 }
@@ -142,20 +178,20 @@ const isToday = (moment: number): boolean =>
  * @returns The status, or null when something else is more useful now.
  * @example describeFinish(props) // => { text: 'Finished. It stays with today.', actions: <Button>Undo</Button> }
  */
-function describeFinish(props: FooterProps): Status | null {
+function describeFinish(props: StatusProps): Status | null {
   const { state, main, store, view } = props
   // Details has Undo beside each line.
   const completion = view === 'details' ? undefined : justFinished(props)
   if (!completion) return null
   const isFirstTime = countFinished(main) <= 1
   // Somebody who types their second line needs the key again, and Command+Z still takes the first one back.
-  if (isFirstTime && !store.isAfterFinish() && hasOpenLine(state.text))
-    return null
+  if (isFirstTime && !store.isAfterFinish() && props.canFinish) return null
   return {
     // "Finish again" gives a line of an earlier day its old time.
     text: isToday(completion.completedAt)
       ? 'Finished. It stays with today.'
       : 'Finished. It stays with its day.',
+    isStrong: isFirstTime,
     ...(isFirstTime ? { detail: 'Type the next one.' } : {}),
     actions: (
       <Button
@@ -176,7 +212,7 @@ function describeFinish(props: FooterProps): Status | null {
 /** Picks what the line below the note says; the first case that applies wins.
  * @example describeStatus(props) // => { text: 'Saved on this Mac', actions: <NextStep {...props} /> }
  */
-function describeStatus(props: FooterProps): Status {
+function describeStatus(props: StatusProps): Status {
   const { state, main, store, view } = props
   // A view over the note shows its results by itself, below its list.
   const feedback =
@@ -191,7 +227,13 @@ function describeStatus(props: FooterProps): Status {
   if (feedback)
     return {
       text: feedback.text,
-      actions: <FeedbackActions {...props} feedback={feedback} />,
+      actions: (
+        <FeedbackActions
+          {...props}
+          feedback={feedback}
+          canDismiss={feedback.expiresAt === undefined}
+        />
+      ),
     }
   if (view === 'note' && state.error)
     return {
@@ -208,7 +250,7 @@ function describeStatus(props: FooterProps): Status {
     ...(sync && view !== 'details' ? { detail: sync } : {}),
     actions:
       // An open line comes first. The sign on Details still leads to the login.
-      main.sync.state === 'sign-in-to-sync' && !canFinish(props) ? (
+      main.sync.state === 'sign-in-to-sync' && !props.canFinish ? (
         view !== 'details' && <SignInButton {...props} />
       ) : (
         <NextStep {...props} />
@@ -225,30 +267,10 @@ function countFinished({ workspace }: FooterProps['main']): number {
   return Math.max(eligibleUndoCount, pendingCount, today.total)
 }
 
-/** Finds a line that Command+Enter could still finish.
- * @example hasOpenLine('- [x] Done\nCall the dentist') // => true
- */
-function hasOpenLine(text: string): boolean {
-  return text
-    .split('\n')
-    .some((row) => row.trim() !== '' && splitFinishedLine(row) === null)
-}
-
-/** Tells whether the line below the note has a line to finish.
- * @example canFinish({ view: 'note', isNotesOnly: false, state }) // => true
- */
-function canFinish({
-  view,
-  isNotesOnly,
-  state,
-}: Pick<FooterProps, 'view' | 'isNotesOnly' | 'state'>): boolean {
-  return view === 'note' && !isNotesOnly && hasOpenLine(state.text)
-}
-
 /** Offers what comes next in the note: to finish a line, by pointer or with the key it names.
  *
- * After the first line it leads to Your year, and after the next two it says how to get this window
- * back, because the window has no icon of its own.
+ * After the first lines it leads to Your year and says how to get this window back, because the
+ * window has no icon of its own.
  * @example <NextStep {...props} />
  */
 function NextStep({
@@ -256,13 +278,15 @@ function NextStep({
   main,
   view,
   isNotesOnly,
+  canFinish,
+  hasSeenYear,
   shortcut,
   onFinishLine,
   onYear,
-}: FooterProps) {
+}: StatusProps) {
   const finished = countFinished(main)
   if (view !== 'note' || isNotesOnly) return null
-  if (canFinish({ view, isNotesOnly, state }))
+  if (canFinish)
     return (
       <Button
         variant="ghost"
@@ -285,7 +309,9 @@ function NextStep({
     )
   // Someone with an account has used CoreLive before.
   if (main.sync.boundEmail !== null) return null
-  if (finished === 1)
+  // The two hints take turns, also for somebody who finishes a whole list at once.
+  if (finished > HINTS_UNTIL || finished === 0) return null
+  if (!hasSeenYear && finished % 2 === 1)
     return (
       <Button
         variant="ghost"
@@ -299,7 +325,7 @@ function NextStep({
         </kbd>
       </Button>
     )
-  if (finished === 0 || finished > 3 || !shortcut) return null
+  if (!shortcut) return null
   return (
     <p className="shrink-0 pr-3 text-right leading-4 text-muted-foreground">
       <kbd className="font-sans font-medium text-foreground">
@@ -463,6 +489,7 @@ export function NativeStatusActions(props: FooterProps) {
             <Button
               size="sm"
               variant="outline"
+              className="text-xs"
               onClick={() =>
                 void run(async () => store.copyUnsavedWriting(), {
                   success: 'Unsaved categories copied with their names.',
@@ -624,9 +651,14 @@ export function ActionMessage({
  */
 function FeedbackActions({
   feedback,
+  canDismiss = true,
   onDismiss,
   onSelect,
-}: { feedback: ActionFeedback } & Pick<FooterProps, 'onDismiss' | 'onSelect'>) {
+}: {
+  feedback: ActionFeedback
+  /** False for a message that goes away by itself a moment later. */
+  canDismiss?: boolean
+} & Pick<FooterProps, 'onDismiss' | 'onSelect'>) {
   return (
     <div className="flex shrink-0 items-center gap-1">
       {feedback.categoryId !== undefined && (
@@ -649,7 +681,18 @@ function FeedbackActions({
           Finish again
         </Button>
       )}
-      <DismissButton onDismiss={onDismiss} />
+      {feedback.onUndo && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-xs"
+          onClick={feedback.onUndo}
+        >
+          <Undo2 aria-hidden="true" />
+          Undo
+        </Button>
+      )}
+      {canDismiss && <DismissButton onDismiss={onDismiss} />}
     </div>
   )
 }

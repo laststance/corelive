@@ -5,7 +5,7 @@ import {
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 import { uniqueTaskLines } from '@corelive/live-editor/checkbox-lines'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 
 import { categoryRefusalCopy } from '../editor/categoryCopy'
 import { SelectField } from '../SelectField'
@@ -30,6 +30,7 @@ export function DailyLinesSetting({
 }) {
   const { snapshot, sendCategoryCommand } = useSettings()
   const formId = useId()
+  const field = useRef<HTMLTextAreaElement>(null)
   /** What the writer changed; null fields still follow the saved list. */
   const [edited, setEdited] = useState<{
     text: string | null
@@ -108,6 +109,8 @@ export function DailyLinesSetting({
       // Without the saved list to follow, the form keeps what was typed.
       if (!outcome.isUnread) setEdited({ text: null, categoryId: null })
       setMessage({ kind: 'saved', text: 'Saved.' })
+      // Save is off now, so the focus goes back to the lines when they are writable again.
+      requestAnimationFrame(() => field.current?.focus())
       onChanged?.(false)
     } finally {
       setIsSaving(false)
@@ -132,6 +135,7 @@ export function DailyLinesSetting({
         twice. An empty list turns this off.
       </p>
       <textarea
+        ref={field}
         aria-label="Daily lines"
         aria-describedby={`${formId}-hint`}
         rows={4}

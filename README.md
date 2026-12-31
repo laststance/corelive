@@ -40,20 +40,15 @@ Press the CoreLive button in the toolbar, or `⌥⇧K`, to add the page to your 
 
 ## Connect an AI agent
 
-An agent on the same Mac can read and write your notes and tasks through MCP. Register this command in your agent:
+An agent on the same Mac can read and change your notes and finished lines through MCP.
 
-```text
-/Applications/CoreLive.app/Contents/Helpers/corelive-mcp
-```
+1. Open **Settings ▸ AI agents**.
+2. Press **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI, or Devin CLI.
+3. Start a new session in the agent, and ask: "What did I finish today?"
 
-For Claude Code and Codex, run one of these commands in Terminal:
+CoreLive connects an agent with the agent's own command, and **Disconnect** takes the connection away. Both need CoreLive in your Applications folder. CoreLive does not ask before each step of a connected agent.
 
-```sh
-claude mcp add --scope user --transport stdio corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"
-codex mcp add corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"
-```
-
-Agents with a settings file, such as Cursor, use this entry:
+For any other agent, copy the command below **Another agent** and register it as an MCP server. Agents with a settings file, such as Cursor, use this entry:
 
 ```json
 {
@@ -65,8 +60,6 @@ Agents with a settings file, such as Cursor, use this entry:
   }
 }
 ```
-
-To check the connection, ask your agent: "Read my current note, add 'Send the invoice' as a task, and tell me what I finished today."
 
 ## Where your writing is
 

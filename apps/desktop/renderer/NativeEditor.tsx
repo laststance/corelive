@@ -65,6 +65,7 @@ export function NativeEditor({
   }>({ view: 'note', generation: 0 })
   /** View ▸ Your Year was chosen before the notes were open. */
   const [isYearWanted, setIsYearWanted] = useState(false)
+  const [isRecovered, setIsRecovered] = useState(false)
   const isOpening = snapshot.main.phase === 'opening'
   const onOpenYearEarly = useEffectEvent(() => {
     if (isOpening) setIsYearWanted(true)
@@ -93,6 +94,7 @@ export function NativeEditor({
         snapshot={snapshot.main}
         host={store.host}
         close={async () => api.window.close()}
+        onRecovered={() => setIsRecovered(true)}
       />
     )
   }
@@ -105,6 +107,7 @@ export function NativeEditor({
       state={snapshot}
       main={snapshot.main}
       view={opened.generation === generation ? opened.view : 'note'}
+      isRecovered={isRecovered}
       onView={(view) => setOpened({ view, generation })}
     />
   )
@@ -120,12 +123,15 @@ function PreparedEditor({
   state,
   main,
   view,
+  isRecovered,
   onView,
 }: {
   api: LiveEditorAPI
   store: DurableEditorStore
   state: DurableEditorSnapshot
   main: ReadySnapshot
+  /** The notes come from the recovery copy that the writer just chose. */
+  isRecovered: boolean
   view: EditorView
   onView: (view: EditorView) => void
 }) {
@@ -135,7 +141,12 @@ function PreparedEditor({
   /** Closing the year goes back to this button, or to the note when the menu opened it. */
   const isYearFromButton = useRef(false)
   const [retrying, setRetrying] = useState(false)
-  const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
+  const [hasSeenYear, setHasSeenYear] = useState(view === 'year')
+  const [feedback, setFeedback] = useState<ActionFeedback | null>(
+    isRecovered
+      ? { text: 'Your recovery copy is open.', origin: 'note' }
+      : null,
+  )
   useEffect(() => {
     if (feedback?.expiresAt === undefined) return
     // Only this acknowledged message expires; later action feedback keeps its own lifetime.
@@ -190,6 +201,7 @@ function PreparedEditor({
   }
   const toggleYear = (isFromButton: boolean): void => {
     if (view !== 'year') {
+      setHasSeenYear(true)
       isYearFromButton.current = isFromButton
       onView('year')
     } else if (isYearFromButton.current) {
@@ -246,6 +258,13 @@ function PreparedEditor({
       if (start !== end) {
         void store.completeLines(start, end).then((count) => {
           if (count === 0) answer('There is no open line in the selection.')
+          if (count > 1)
+            setFeedback({
+              text: `${count} lines finished. They stay with today.`,
+              origin: 'note',
+              expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+              onUndo: () => void undoLast(count),
+            })
         })
         return
       }
@@ -321,6 +340,25 @@ function PreparedEditor({
     })
   }
 
+  /** Takes back the lines that were finished together, from the last to the first. */
+  const undoLast = async (count: number): Promise<void> => {
+    setFeedback(null)
+    let opened = 0
+    for (; opened < count; opened++) {
+      const line = store.lastFinish()
+      if (!line || (await store.undo(line.id)) === null) break
+    }
+    setFeedback({
+      text:
+        opened === 1
+          ? 'The line is open again.'
+          : `${opened} lines are open again.`,
+      origin: 'note',
+      expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+    })
+    textarea.current?.focus()
+  }
+
   const undo = async (completion: UndoneLine): Promise<void> => {
     const pressedButton = document.activeElement
     const noteId = await store.undo(completion.id)
@@ -392,6 +430,8 @@ function PreparedEditor({
       await store.retry()
     } finally {
       setRetrying(false)
+      // The pressed button is gone with its message. Someone in Details keeps the place there.
+      if (view === 'note') textarea.current?.focus()
     }
   }
   const statusProps = {
@@ -404,6 +444,8 @@ function PreparedEditor({
     hasStatusLine: settings.liveEditorShowStatusBar,
     isNotesOnly,
     shortcut: windowSettings.shortcut,
+    field: textarea,
+    hasSeenYear,
     onFinishLine: input.handleKeepLineClick,
     detailsButton,
     onDetails: (): void =>

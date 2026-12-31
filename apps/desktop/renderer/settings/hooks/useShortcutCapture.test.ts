@@ -3,8 +3,6 @@ import '@testing-library/jest-dom/vitest'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, test, vi } from 'vitest'
 
-import { KEYBINDING_CONFLICT_MESSAGE } from '../../keybinding'
-
 import { useShortcutCapture } from './useShortcutCapture'
 
 describe('useShortcutCapture', () => {
@@ -45,7 +43,9 @@ describe('useShortcutCapture', () => {
 
     // Assert — reverted to the loaded value, with the conflict copy surfaced.
     expect(result.current.shortcut).toBe('Alt+Space')
-    expect(onError).toHaveBeenLastCalledWith(KEYBINDING_CONFLICT_MESSAGE)
+    expect(onError).toHaveBeenLastCalledWith(
+      'Another app uses ⌘B. Choose other keys.',
+    )
   })
 
   test('reverts the optimistic value without an error when no desktop bridge is present', async () => {
@@ -67,7 +67,9 @@ describe('useShortcutCapture', () => {
     // Assert — reverted to the loaded value with no error (nothing was saved, so
     // it must not commit the un-persisted chord as the new last-good).
     expect(result.current.shortcut).toBe('Alt+Space')
-    expect(onError).not.toHaveBeenCalledWith(KEYBINDING_CONFLICT_MESSAGE)
+    expect(onError).not.toHaveBeenCalledWith(
+      'Another app uses ⌘B. Choose other keys.',
+    )
   })
 
   test('rolls back and reports a generic failure when the persist call throws', async () => {

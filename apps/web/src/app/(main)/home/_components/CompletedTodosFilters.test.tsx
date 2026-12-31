@@ -86,6 +86,6 @@ test('the selected history category displays its full path instead of an ambiguo
   )
   // Assert
   expect(
-    screen.getByRole('combobox', { name: 'Filter wins by category' }),
+    screen.getByRole('combobox', { name: 'Filter finished lines by category' }),
   ).toHaveTextContent('Learning / Design')
 })

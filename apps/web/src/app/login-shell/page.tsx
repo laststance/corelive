@@ -6,17 +6,13 @@ export const metadata: Metadata = { title: { absolute: 'Sign in | CoreLive' } }
 
 /**
  * `/login-shell` — the page the Electron login window loads; a plain browser tab
- * only sees {@link LoginShell}'s desktop-only notice.
- * @returns The full-height login shell.
+ * only sees where it belongs.
+ * @returns The login shell, which scrolls when somebody enlarges the text.
  * @example
  * // https://corelive.app/login-shell (loaded by WindowManager.createLoginWindow)
  */
 const LoginShellPage = function LoginShellPage() {
-  return (
-    <div className="h-screen w-full overflow-hidden">
-      <LoginShell />
-    </div>
-  )
+  return <LoginShell />
 }
 
 export default LoginShellPage

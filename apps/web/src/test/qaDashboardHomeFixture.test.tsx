@@ -46,8 +46,8 @@ test('the last seven days show eight completions and opening today reveals an en
   render(
     <QueryClientProvider client={query}>{fixture.element}</QueryClientProvider>,
   )
-  const viewDay = await screen.findByRole('button', { name: 'View day' })
-  const journal = screen.getByRole('region', { name: 'Completion journal' })
+  const viewDay = await screen.findByRole('button', { name: 'Open day' })
+  const journal = screen.getByRole('region', { name: 'Journal' })
   expect(
     await within(journal).findByText('Sketch the first spread'),
   ).toBeVisible()
@@ -56,7 +56,7 @@ test('the last seven days show eight completions and opening today reveals an en
   fireEvent.click(viewDay)
 
   // Assert
-  const completed = screen.getByText('Completed', {
+  const completed = screen.getByText('Finished lines', {
     selector: 'dt',
   }).nextElementSibling
   expect(completed).toBeVisible()
@@ -282,7 +282,7 @@ test('the Journal link preserves search, category, and the active QA modes', asy
 
   // Assert
   expect(
-    await screen.findByText('No completions in the last year'),
+    await screen.findByText('No finished lines in the last 365 days'),
   ).toBeVisible()
   expect(screen.getByRole('link', { name: 'Journal' })).toHaveAttribute(
     'href',
@@ -307,7 +307,7 @@ test('journal results follow direct History API writes in the current page', asy
   render(
     <QueryClientProvider client={query}>{fixture.element}</QueryClientProvider>,
   )
-  const journal = screen.getByRole('region', { name: 'Completion journal' })
+  const journal = screen.getByRole('region', { name: 'Journal' })
   expect(
     await within(journal).findByText('Sketch the first spread'),
   ).toBeVisible()
@@ -347,7 +347,7 @@ test.each([
       </QueryClientProvider>,
     )
     const journal = await screen.findByRole('region', {
-      name: 'Completion journal',
+      name: 'Journal',
     })
 
     // Act

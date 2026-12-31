@@ -34,6 +34,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
     'Appearance',
     'Shortcuts & sound',
     'Categories',
+    'AI agents',
     'Updates',
     'Account',
   ])
@@ -221,7 +222,7 @@ test('opens Sync details from Account, hides the Settings sections behind it, an
   expect(account).not.toBeVisible()
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Back to Settings/ }))
+  await user.click(screen.getByRole('button', { name: /Back to Account/ }))
 
   // Assert
   expect(
@@ -232,7 +233,7 @@ test('opens Sync details from Account, hides the Settings sections behind it, an
   )
 })
 
-test('Back to Settings keeps focus on Sign in after sign-out completes in Sync details', async () => {
+test('Back to Account keeps focus on Sign in after sign-out completes in Sync details', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
@@ -263,7 +264,7 @@ test('Back to Settings keeps focus on Sign in after sign-out completes in Sync d
   })
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Back to Settings/ }))
+  await user.click(screen.getByRole('button', { name: /Back to Account/ }))
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
   // Assert
@@ -340,7 +341,7 @@ test('preserves an upload notice that arrives while Sync details covers Account'
   expect(fake.api.account.acknowledgeFirstUpload).not.toHaveBeenCalled()
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Back to Settings/ }))
+  await user.click(screen.getByRole('button', { name: /Back to Account/ }))
 
   // Assert
   expect(
@@ -735,4 +736,42 @@ test('Sync details keeps the list of sections with Account marked, and another s
   // Assert
   expect(screen.queryByRole('heading', { name: 'Sync details' })).toBeNull()
   expect(screen.getByRole('region', { name: 'Updates' })).toBeVisible()
+})
+
+// Value: protects=knowing that a choice did not hold; fails_when=the words stand only in one section while the changed control is in another; no_claim=what makes the disk fail.
+test('a setting that could not be saved says so in the open section', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  fake.api.preferences.patch.mockRejectedValue(new Error('EACCES'))
+  await user.click(screen.getByRole('button', { name: 'Finished lines' }))
+
+  // Act
+  await user.click(screen.getByRole('switch', { name: 'Clear finished lines' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Your settings could not be saved on this Mac. Your last saved choices are kept. Please try again.',
+    ),
+  ).toBeVisible()
+})
+
+// Value: protects=coming back to an agent that was just connected; fails_when=a new Settings window starts with Application again; no_claim=how long main remembers: until CoreLive quits.
+test('a new Settings window starts in the section that was open last', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake, unmount } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'AI agents' }))
+  expect(fake.api.settings.lastSection).toHaveBeenLastCalledWith('AI agents')
+  unmount()
+
+  // Act
+  await renderWithSettings(<ElectronSettingsPage />, {
+    lastSection: 'AI agents',
+  })
+
+  // Assert
+  expect(await screen.findByRole('region', { name: 'AI agents' })).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'Application' })).toBeNull()
 })

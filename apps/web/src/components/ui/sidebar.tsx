@@ -224,6 +224,8 @@ function Sidebar({
       />
       <div
         data-slot="sidebar-container"
+        // Outside the window it must not take the focus.
+        inert={state === 'collapsed' && collapsible === 'offcanvas'}
         className={cn(
           'w-(--sidebar-width) fixed inset-y-0 z-10 hidden h-svh transition-[left,right,width] duration-200 ease-linear md:flex',
           side === 'left'

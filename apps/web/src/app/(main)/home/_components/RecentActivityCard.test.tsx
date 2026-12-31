@@ -53,14 +53,18 @@ test('changing the period updates the dates, totals, and category breakdown toge
   expect(screen.getByText('7', { selector: 'dd' })).toBeVisible()
   expect(screen.getByText('1', { selector: 'dd' })).toBeVisible()
   expect(
-    screen.getByRole('button', { name: 'Work: 6 entries, show breakdown' }),
+    screen.getByRole('button', {
+      name: 'Work: 6 finished lines, show breakdown',
+    }),
   ).toBeVisible()
   expect(screen.getByText('Unassigned')).toBeVisible()
 
   // Act
   fireEvent.click(screen.getByRole('radio', { name: '30 days' }))
   fireEvent.click(
-    screen.getByRole('button', { name: 'Work: 9 entries, show breakdown' }),
+    screen.getByRole('button', {
+      name: 'Work: 9 finished lines, show breakdown',
+    }),
   )
 
   // Assert
@@ -82,11 +86,11 @@ test('a quiet 7-day window can switch to show older completions', () => {
     ['2026-09-12', { date: '2026-09-12', count: 3, categories: [] }],
   ])
   render(<RecentActivityCard dataByDate={data} throughDate="2026-10-01" />)
-  expect(screen.getByText('No completions in this period.')).toBeVisible()
-  expect(screen.queryByText('Daily completions')).toBeNull()
+  expect(screen.getByText('No finished lines in this period.')).toBeVisible()
+  expect(screen.queryByText('Finished lines per day')).toBeNull()
 
   // Act
-  fireEvent.click(screen.getByRole('button', { name: 'View day' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open day' }))
 
   // Assert
   expect(window.location.search).toBe('?date=2026-10-01')
@@ -95,9 +99,9 @@ test('a quiet 7-day window can switch to show older completions', () => {
   fireEvent.click(screen.getByRole('radio', { name: '30 days' }))
 
   // Assert
-  expect(screen.getByText('Daily completions')).toBeVisible()
+  expect(screen.getByText('Finished lines per day')).toBeVisible()
   expect(screen.getByText('3', { selector: 'dd' })).toBeVisible()
-  expect(screen.queryByText('No completions in this period.')).toBeNull()
+  expect(screen.queryByText('No finished lines in this period.')).toBeNull()
 })
 
 test('the native day selector adds the chosen date to the URL and preserves its existing query and fragment', () => {
@@ -111,14 +115,14 @@ test('the native day selector adds the chosen date to the URL and preserves its 
     'October 1, 2026 · Rest day',
   )
   expect(
-    screen.getByRole('option', { name: 'September 30, 2026 · 2 completed' }),
+    screen.getByRole('option', { name: 'September 30, 2026 · 2 finished' }),
   ).toBeVisible()
 
   // Act
   fireEvent.change(screen.getByRole('combobox', { name: 'Day to view' }), {
     target: { value: '2026-09-30' },
   })
-  fireEvent.click(screen.getByRole('button', { name: 'View day' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Open day' }))
 
   // Assert
   expect(

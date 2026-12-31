@@ -520,7 +520,9 @@ function FinishedLines({
         <p role="status" className="text-xs text-muted-foreground">
           {page.total === 0
             ? `No finished line has “${search}” in it.`
-            : `${page.total} finished ${page.total === 1 ? 'line has' : 'lines have'} “${search}” in it.`}
+            : page.total === 1
+              ? `1 finished line has “${search}” in it.`
+              : `${page.total} finished lines have “${search}” in them.`}
         </p>
       ) : page.total === 0 ? (
         <p className="text-muted-foreground">

@@ -65,7 +65,7 @@ function hasImportedWriting(
 /**
  * The Sync details page inside the Settings window (#216 DA7, DA9, DA13, DA14, C31, C34).
  *
- * Reached from Account and always headed by a sticky "Back to Settings". "Needs a look" lists
+ * Reached from Account and always headed by a sticky "Back to Account". "Needs a look" lists
  * actionable rows (or "No sync issues. Everything on this Mac is saved."); "History" lists the
  * latest resolved or informational entries, the migration summary when it reports anything,
  * "Open recovery copies" while any recovery copy is still waiting, and preserved v1 backups.
@@ -158,7 +158,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
       {/* DA13: stays visible while the page scrolls. */}
       <div className="sticky top-0 z-10 -mx-4 border-b bg-background px-4 py-2 min-[520px]:-mx-6">
         <Button variant="ghost" size="sm" onClick={onBack}>
-          <span aria-hidden="true">←</span> Back to Settings
+          <span aria-hidden="true">←</span> Back to Account
         </Button>
       </div>
       <h1
