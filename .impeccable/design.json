@@ -1,0 +1,620 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T10:34:59Z",
+  "title": "Design System: CoreLive",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "Page and card background in light",
+        "displayName": "Paper",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "ink": {
+        "role": "Text in light",
+        "displayName": "Ink",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "action": {
+        "role": "Filled button in light",
+        "displayName": "Action",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "action-text": {
+        "role": "Text on the filled button",
+        "displayName": "Action text",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "quiet-fill": {
+        "role": "Hover and selected rows",
+        "displayName": "Quiet fill",
+        "canonical": "oklch(0.97 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "quiet-text": {
+        "role": "Times and explanations",
+        "displayName": "Quiet text",
+        "canonical": "oklch(0.556 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "line": {
+        "role": "Borders and dividers",
+        "displayName": "Line",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "focus": {
+        "role": "Focus ring before the mix with ink",
+        "displayName": "Focus",
+        "canonical": "oklch(0.708 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "danger": {
+        "role": "Deleting and errors",
+        "displayName": "Danger",
+        "canonical": "oklch(0.577 0.245 27.325)",
+        "tonalRamp": [
+          "oklch(0.15 0.086 27.325)",
+          "oklch(0.25 0.147 27.325)",
+          "oklch(0.37 0.208 27.325)",
+          "oklch(0.49 0.245 27.325)",
+          "oklch(0.61 0.245 27.325)",
+          "oklch(0.73 0.196 27.325)",
+          "oklch(0.85 0.11 27.325)",
+          "oklch(0.95 0.037 27.325)"
+        ]
+      },
+      "day-0": {
+        "role": "Heatmap level 0",
+        "displayName": "Day 0",
+        "canonical": "oklch(0.96 0.008 80)",
+        "tonalRamp": [
+          "oklch(0.15 0.003 80)",
+          "oklch(0.25 0.005 80)",
+          "oklch(0.37 0.007 80)",
+          "oklch(0.49 0.008 80)",
+          "oklch(0.61 0.008 80)",
+          "oklch(0.73 0.006 80)",
+          "oklch(0.85 0.004 80)",
+          "oklch(0.95 0.001 80)"
+        ]
+      },
+      "day-1": {
+        "role": "Heatmap level 1",
+        "displayName": "Day 1",
+        "canonical": "oklch(0.89 0.06 75)",
+        "tonalRamp": [
+          "oklch(0.15 0.021 75)",
+          "oklch(0.25 0.036 75)",
+          "oklch(0.37 0.051 75)",
+          "oklch(0.49 0.06 75)",
+          "oklch(0.61 0.06 75)",
+          "oklch(0.73 0.048 75)",
+          "oklch(0.85 0.027 75)",
+          "oklch(0.95 0.009 75)"
+        ]
+      },
+      "day-2": {
+        "role": "Heatmap level 2",
+        "displayName": "Day 2",
+        "canonical": "oklch(0.78 0.11 70)",
+        "tonalRamp": [
+          "oklch(0.15 0.038 70)",
+          "oklch(0.25 0.066 70)",
+          "oklch(0.37 0.093 70)",
+          "oklch(0.49 0.11 70)",
+          "oklch(0.61 0.11 70)",
+          "oklch(0.73 0.088 70)",
+          "oklch(0.85 0.05 70)",
+          "oklch(0.95 0.017 70)"
+        ]
+      },
+      "day-3": {
+        "role": "Heatmap level 3",
+        "displayName": "Day 3",
+        "canonical": "oklch(0.65 0.14 60)",
+        "tonalRamp": [
+          "oklch(0.15 0.049 60)",
+          "oklch(0.25 0.084 60)",
+          "oklch(0.37 0.119 60)",
+          "oklch(0.49 0.14 60)",
+          "oklch(0.61 0.14 60)",
+          "oklch(0.73 0.112 60)",
+          "oklch(0.85 0.063 60)",
+          "oklch(0.95 0.021 60)"
+        ]
+      },
+      "day-4": {
+        "role": "Heatmap level 4",
+        "displayName": "Day 4",
+        "canonical": "oklch(0.55 0.16 40)",
+        "tonalRamp": [
+          "oklch(0.15 0.056 40)",
+          "oklch(0.25 0.096 40)",
+          "oklch(0.37 0.136 40)",
+          "oklch(0.49 0.16 40)",
+          "oklch(0.61 0.16 40)",
+          "oklch(0.73 0.128 40)",
+          "oklch(0.85 0.072 40)",
+          "oklch(0.95 0.024 40)"
+        ]
+      },
+      "paper-dark": {
+        "role": "Dark mode of paper",
+        "displayName": "Paper dark",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "card-dark": {
+        "role": "Dark mode of card",
+        "displayName": "Card dark",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "ink-dark": {
+        "role": "Dark mode of ink",
+        "displayName": "Ink dark",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "action-dark": {
+        "role": "Dark mode of action",
+        "displayName": "Action dark",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "quiet-fill-dark": {
+        "role": "Dark mode of quiet-fill",
+        "displayName": "Quiet fill dark",
+        "canonical": "oklch(0.269 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "quiet-text-dark": {
+        "role": "Dark mode of quiet-text",
+        "displayName": "Quiet text dark",
+        "canonical": "oklch(0.708 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "line-dark": {
+        "role": "Dark mode of line",
+        "displayName": "Line dark",
+        "canonical": "oklch(1 0 0 / 10%)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "focus-dark": {
+        "role": "Dark mode of focus",
+        "displayName": "Focus dark",
+        "canonical": "oklch(0.556 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.25 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.49 0 0)",
+          "oklch(0.61 0 0)",
+          "oklch(0.73 0 0)",
+          "oklch(0.85 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "danger-dark": {
+        "role": "Dark mode of danger",
+        "displayName": "Danger dark",
+        "canonical": "oklch(0.704 0.191 22.216)",
+        "tonalRamp": [
+          "oklch(0.15 0.067 22.216)",
+          "oklch(0.25 0.115 22.216)",
+          "oklch(0.37 0.162 22.216)",
+          "oklch(0.49 0.191 22.216)",
+          "oklch(0.61 0.191 22.216)",
+          "oklch(0.73 0.153 22.216)",
+          "oklch(0.85 0.086 22.216)",
+          "oklch(0.95 0.029 22.216)"
+        ]
+      },
+      "day-0-dark": {
+        "role": "Heatmap level 0",
+        "displayName": "Day 0 dark",
+        "canonical": "oklch(0.22 0.012 40)",
+        "tonalRamp": [
+          "oklch(0.15 0.004 40)",
+          "oklch(0.25 0.007 40)",
+          "oklch(0.37 0.01 40)",
+          "oklch(0.49 0.012 40)",
+          "oklch(0.61 0.012 40)",
+          "oklch(0.73 0.01 40)",
+          "oklch(0.85 0.005 40)",
+          "oklch(0.95 0.002 40)"
+        ]
+      },
+      "day-1-dark": {
+        "role": "Heatmap level 1",
+        "displayName": "Day 1 dark",
+        "canonical": "oklch(0.32 0.06 50)",
+        "tonalRamp": [
+          "oklch(0.15 0.021 50)",
+          "oklch(0.25 0.036 50)",
+          "oklch(0.37 0.051 50)",
+          "oklch(0.49 0.06 50)",
+          "oklch(0.61 0.06 50)",
+          "oklch(0.73 0.048 50)",
+          "oklch(0.85 0.027 50)",
+          "oklch(0.95 0.009 50)"
+        ]
+      },
+      "day-2-dark": {
+        "role": "Heatmap level 2",
+        "displayName": "Day 2 dark",
+        "canonical": "oklch(0.45 0.1 55)",
+        "tonalRamp": [
+          "oklch(0.15 0.035 55)",
+          "oklch(0.25 0.06 55)",
+          "oklch(0.37 0.085 55)",
+          "oklch(0.49 0.1 55)",
+          "oklch(0.61 0.1 55)",
+          "oklch(0.73 0.08 55)",
+          "oklch(0.85 0.045 55)",
+          "oklch(0.95 0.015 55)"
+        ]
+      },
+      "day-3-dark": {
+        "role": "Heatmap level 3",
+        "displayName": "Day 3 dark",
+        "canonical": "oklch(0.58 0.13 60)",
+        "tonalRamp": [
+          "oklch(0.15 0.045 60)",
+          "oklch(0.25 0.078 60)",
+          "oklch(0.37 0.111 60)",
+          "oklch(0.49 0.13 60)",
+          "oklch(0.61 0.13 60)",
+          "oklch(0.73 0.104 60)",
+          "oklch(0.85 0.059 60)",
+          "oklch(0.95 0.019 60)"
+        ]
+      },
+      "day-4-dark": {
+        "role": "Heatmap level 4",
+        "displayName": "Day 4 dark",
+        "canonical": "oklch(0.7 0.15 65)",
+        "tonalRamp": [
+          "oklch(0.15 0.052 65)",
+          "oklch(0.25 0.09 65)",
+          "oklch(0.37 0.128 65)",
+          "oklch(0.49 0.15 65)",
+          "oklch(0.61 0.15 65)",
+          "oklch(0.73 0.12 65)",
+          "oklch(0.85 0.068 65)",
+          "oklch(0.95 0.022 65)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "hero": {
+        "displayName": "Hero",
+        "purpose": "The first line of a public page."
+      },
+      "h1": {
+        "displayName": "H1",
+        "purpose": "The title of a public page or an article."
+      },
+      "h2": {
+        "displayName": "H2",
+        "purpose": "A section."
+      },
+      "h3": {
+        "displayName": "H3",
+        "purpose": "The title of a card."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Text that people read."
+      },
+      "note": {
+        "displayName": "Note",
+        "purpose": "The text of the note field, before a person changes it."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Times and explanations."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Badges and the ends of a scale."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Counts, sizes, and versions."
+      }
+    },
+    "shadows": [
+      {
+        "name": "control",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
+        "purpose": "Buttons, switches, and outlined toggles"
+      },
+      {
+        "name": "card",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "Cards"
+      },
+      {
+        "name": "floating",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "Dialogs"
+      }
+    ],
+    "motion": [
+      {
+        "name": "ember-sweep",
+        "value": "400ms ease-out",
+        "purpose": "Today Ember fills when a line is finished"
+      },
+      {
+        "name": "theme-transition",
+        "value": "200ms ease-out",
+        "purpose": "The whole page fades when the theme changes"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled button of a view.",
+      "html": "<button class=\"ds-primary\">Download for Mac</button>",
+      "css": ".ds-primary { font-family: ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease; border: 0; background: var(--primary, oklch(0.205 0 0)); color: var(--primary-foreground, oklch(0.985 0 0)); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-primary:hover { opacity: 0.9; } .ds-primary:active { opacity: 0.8; } .ds-primary:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring, oklch(0.708 0 0)) 75%, var(--foreground, oklch(0.145 0 0))); }"
+    },
+    {
+      "name": "Outline button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Every other action.",
+      "html": "<button class=\"ds-outline\">Open Details</button>",
+      "css": ".ds-outline { font-family: ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease; border: 1px solid var(--border, oklch(0.922 0 0)); background: var(--background, oklch(1 0 0)); color: var(--foreground, oklch(0.145 0 0)); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-outline:hover, .ds-outline:active { background: var(--accent, oklch(0.97 0 0)); } .ds-outline:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring, oklch(0.708 0 0)) 75%, var(--foreground, oklch(0.145 0 0))); }"
+    },
+    {
+      "name": "Delete button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Only for deleting.",
+      "html": "<button class=\"ds-delete\">Delete</button>",
+      "css": ".ds-delete { font-family: ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; justify-content: center; height: 36px; padding: 8px 16px; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease; border: 0; background: var(--destructive, oklch(0.577 0.245 27.325)); color: #fff; } .ds-delete:hover { opacity: 0.9; } .ds-delete:active { opacity: 0.8; } .ds-delete:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring, oklch(0.708 0 0)) 75%, var(--foreground, oklch(0.145 0 0))); }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A group of things that belong together.",
+      "html": "<section class=\"ds-card\"><h3 class=\"ds-card-title\">Activity</h3><p class=\"ds-card-text\">110 things done</p></section>",
+      "css": ".ds-card { font-family: ui-sans-serif, system-ui, sans-serif; padding: 24px; border: 1px solid var(--border, oklch(0.922 0 0)); border-radius: 14px; background: var(--card, oklch(1 0 0)); color: var(--card-foreground, oklch(0.145 0 0)); box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); } .ds-card-title { margin: 0 0 6px; font-size: 18px; font-weight: 600; } .ds-card-text { margin: 0; font-size: 14px; color: var(--muted-foreground, oklch(0.556 0 0)); }"
+    },
+    {
+      "name": "Note field",
+      "kind": "input",
+      "refersTo": "note-field",
+      "description": "The writing field. The caret is its focus sign.",
+      "html": "<textarea class=\"ds-note\" rows=\"4\" placeholder=\"Write one thing. ⌘ Enter keeps it.\"></textarea>",
+      "css": ".ds-note { font-family: ui-sans-serif, system-ui, sans-serif; width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid var(--border, oklch(0.922 0 0)); border-radius: 10px; background: var(--background, oklch(1 0 0)); color: var(--foreground, oklch(0.145 0 0)); font-size: 16px; line-height: 1.5; resize: none; } .ds-note:focus, .ds-note:focus-visible, .ds-note:hover, .ds-note:active { outline: none; }"
+    },
+    {
+      "name": "Finished line",
+      "kind": "custom",
+      "description": "A line after Command+Enter. The strike covers only the words.",
+      "html": "<p class=\"ds-done\">- [x] <span class=\"ds-done-text\">Water the plants</span></p>",
+      "css": ".ds-done { font-family: ui-sans-serif, system-ui, sans-serif; margin: 0; font-size: 16px; line-height: 1.5; color: var(--foreground, oklch(0.145 0 0)); } .ds-done-text { text-decoration: line-through 1px var(--muted-foreground, oklch(0.556 0 0)); }"
+    },
+    {
+      "name": "Week of the heatmap",
+      "kind": "custom",
+      "refersTo": "heatmap-cell",
+      "description": "Five levels. The number of completions decides the level.",
+      "html": "<div class=\"ds-days\"><button class=\"ds-day ds-day-0\" aria-label=\"Level 0\"></button><button class=\"ds-day ds-day-1\" aria-label=\"Level 1\"></button><button class=\"ds-day ds-day-2\" aria-label=\"Level 2\"></button><button class=\"ds-day ds-day-3\" aria-label=\"Level 3\"></button><button class=\"ds-day ds-day-4\" aria-label=\"Level 4\"></button></div>",
+      "css": ".ds-days { display: flex; gap: 2px; } .ds-day { width: 19px; height: 19px; padding: 0; border: 0; border-radius: 2px; cursor: pointer; } .ds-day:hover, .ds-day:active { filter: brightness(0.95); } .ds-day:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring, oklch(0.708 0 0)) 75%, var(--foreground, oklch(0.145 0 0))); } .ds-day-0 { background: var(--hm-0, oklch(0.96 0.008 80)); } .ds-day-1 { background: var(--hm-1, oklch(0.89 0.06 75)); } .ds-day-2 { background: var(--hm-2, oklch(0.78 0.11 70)); } .ds-day-3 { background: var(--hm-3, oklch(0.65 0.14 60)); } .ds-day-4 { background: var(--hm-4, oklch(0.55 0.16 40)); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The finished line stays.",
+    "overview": "Everything around the writing is neutral, and the days you filled have color. The interface is the stock shadcn Default theme with the fonts of the system. It has no brand color. The heatmap is the only place with warm color, because each cell is a day that you filled.\n\nThe app is a window beside other work. It is small, it opens on the text, and it asks for nothing. The web pages use the same parts at the same sizes, so the Mac app and the browser look like one product.",
+    "keyCharacteristics": [
+      "Neutral surfaces with zero chroma, in light and in dark",
+      "System fonts, with no web font to load",
+      "Warm color in the heatmap only",
+      "Thin borders and very light shadows",
+      "36px controls, and 44px on touch screens"
+    ],
+    "rules": [
+      {
+        "name": "The Heatmap Cathedral Rule",
+        "body": "The level depends on the count of completions and on nothing else. The same task done twice counts twice. A cell is 12px to 32px wide. On every theme the two hottest levels have a hue between 20 and 70, and `generate-theme-css.test.ts` fails otherwise.",
+        "section": "colors"
+      },
+      {
+        "name": "The Days Only Rule",
+        "body": "Warm color never decorates. A button, a badge, or a background uses the neutral tokens and never `--hm-*`. `no-hardcoded-amber.test.ts` fails when an orange value stands outside the heatmap or outside a theme that is meant to have it.",
+        "section": "colors"
+      },
+      {
+        "name": "The Writer's Font Rule",
+        "body": "The note field starts with the sans-serif font at 16px and a line height of 1.5. The font, the size, and the text color are a choice in Settings, and no other rule changes them.",
+        "section": "typography"
+      },
+      {
+        "name": "The Control height Rule",
+        "body": "A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do read every color from a token.",
+      "Do ship a default that needs no setting, and then offer the setting (Presets First, Then Options).",
+      "Do use one date style on a screen, from `formatCalendarDay.ts` (Dates).",
+      "Do show the whole reason next to the control that failed.",
+      "Do keep every action reachable with the keyboard."
+    ],
+    "donts": [
+      "Don't load a web font.",
+      "Don't use warm color outside the heatmap.",
+      "Don't put a card inside a card.",
+      "Don't show a streak, a percentage of finished tasks, a grade, or a comparison with other people.",
+      "Don't use confetti, bouncing motion, or animation that follows the scroll position.",
+      "Don't end the heatmap on a cool color."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "64af31d0a3cb65bc0ab985eb5da206c7682cfe352a5fdfa27e0d45247ff59e02"
+  }
+}

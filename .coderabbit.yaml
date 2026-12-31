@@ -92,7 +92,7 @@ reviews:
         - Never use `any`; prefer `unknown`. Avoid unnecessary type assertions (`as`).
         - Data access goes through oRPC (`src/server/procedures`, `/api/orpc/*`), not ad-hoc fetch shapes.
         - Auth: Clerk on client (`useUser`, `useAuth`); server uses `auth()` from `@clerk/nextjs/server`.
-        - UI must follow DESIGN.md: Warm Cathedral aesthetic, self-affirmation voice (no KPI guilt, streak shame, or gamified copy).
+        - UI must follow DESIGN.md: neutral surfaces, warm color in the heatmap only, a quiet voice (no streaks, grades, or completion rates).
         - Do not use banned fonts (Inter, Geist Sans, DM Sans, etc.) as primary typography.
         - Put magic numbers in `constants.ts` with `_MS` / `_PX` suffixes.
         - Code and comments in English. Run `pnpm validate` before merge.
