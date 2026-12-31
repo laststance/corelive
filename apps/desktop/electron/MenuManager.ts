@@ -12,6 +12,7 @@ import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 
 import type { AutoUpdater } from './AutoUpdater'
 import type { ConfigManager } from './ConfigManager'
+import { HELP_URL, WEBSITE_URL } from './constants'
 import { log } from './logger'
 import { formatNativeBindingForDisplay } from './nativeBinding'
 import type { NoteFiles } from './offline/NoteFiles'
@@ -305,13 +306,13 @@ export class MenuManager {
       {
         label: 'Learn More',
         click: (): void => {
-          shell.openExternal('https://github.com/laststance/corelive')
+          shell.openExternal(WEBSITE_URL)
         },
       },
       {
         label: 'Documentation',
         click: (): void => {
-          shell.openExternal('https://github.com/laststance/corelive#readme')
+          shell.openExternal(HELP_URL)
         },
       },
       {

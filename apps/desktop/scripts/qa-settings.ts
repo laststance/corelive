@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url'
 import type { SettingsSnapshot } from '@corelive/desktop-contract/offline-editor-api'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
 
+import { version } from '../package.json'
+
 import {
   exitWithFixtureError,
   parseFixtureArgs,
@@ -140,7 +142,7 @@ if (!spec) {
     },
     syncDetails: async () => ({ rows: spec.rows ?? [], history: [], migrationSummary: null, preservedBackups: [], dashboardOnlyCount: 0, recoveryCopyCount: 0 }),
     config: { get: async (_path, fallback) => fallback, set: async () => true, open: async () => true },
-    app: { getVersion: async () => '0.0.0' },
+    app: { getVersion: async () => ${JSON.stringify(version)} },
     updater: {
       checkForUpdates: async () => true,
       quitAndInstall: async () => true,
@@ -168,7 +170,8 @@ if (!spec) {
       show: async () => {},
       getOpacity: async () => 1,
       setOpacity: async (value) => value,
-      getShortcut: async () => '',
+      // The key of a new Mac.
+      getShortcut: async () => 'Alt+Space',
       setShortcut: async () => true,
       getShortcutSecondary: async () => '',
       setShortcutSecondary: async () => true,

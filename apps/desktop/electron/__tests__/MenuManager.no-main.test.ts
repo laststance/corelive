@@ -144,6 +144,29 @@ describe('MenuManager builds the application menu without a main window', () => 
     })
   })
 
+  // Value: protects=a person who asks for help lands on the help; fails_when=an item opens another page, such as
+  // the README it had before; no_claim=that the pages answer, which the website's own tests cover.
+  test.each([
+    ['Learn More', 'https://www.corelive.app/'],
+    ['Documentation', 'https://www.corelive.app/help'],
+    ['Report Issue', 'https://github.com/laststance/corelive/issues'],
+  ])('Help > %s opens %s', (label, address) => {
+    // Arrange
+    const menuManager = new MenuManager()
+    menuManager.initialize(
+      createStubWindowManager(),
+      {} as unknown as ConfigManager,
+    )
+    const help = findItemByLabel(lastBuiltTemplate(), 'Help')!
+      .submenu as MenuItemConstructorOptions[]
+
+    // Act
+    ;(findItemByLabel(help, label)!.click as () => void)()
+
+    // Assert
+    expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(address)
+  })
+
   // Value: protects=the usual file keys work on the selected note; fails_when=an item has another key or another
   // action, or a click before the workspace exists throws; no_claim=the keys themselves, checked in the VM.
   test('the File menu opens and saves files with the usual shortcuts', () => {

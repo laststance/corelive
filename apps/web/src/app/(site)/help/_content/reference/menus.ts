@@ -1,0 +1,159 @@
+import type { ReferencePage } from '../types'
+
+/** Every item of the menu bar, and of the menu of the CoreLive icon at the top right. */
+export const MENUS: ReferencePage = {
+  slug: 'menus',
+  title: 'Menus',
+  text: 'All items of the menu bar at the top of the screen, and of the CoreLive icon on its right side.',
+  unit: ['menu item', 'menu items'],
+  groups: [
+    {
+      title: 'CoreLive',
+      entries: [
+        {
+          name: 'About CoreLive',
+          text: 'Shows the version.',
+        },
+        { name: 'Settings...', keys: '⌘,', text: 'Opens Settings.' },
+        {
+          name: 'Check for Updates...',
+          text: 'Looks for a new version now.',
+        },
+        {
+          name: 'Services',
+          text: 'Actions of other apps on your Mac. macOS fills this menu.',
+        },
+        { name: 'Hide CoreLive', keys: '⌘H', text: 'Hides all its windows.' },
+        {
+          name: 'Hide Others',
+          text: 'Hides the windows of all other apps.',
+        },
+        { name: 'Show All', text: 'Shows the windows of all apps again.' },
+        {
+          name: 'Quit CoreLive',
+          keys: '⌘Q',
+          text: 'Saves your writing and quits. The shortcut works again when CoreLive is open.',
+        },
+      ],
+    },
+    {
+      title: 'File',
+      entries: [
+        {
+          name: 'New Task',
+          text: 'Opens LiveEditor. In a CoreLive window, [[⌘N]] does the same.',
+        },
+        {
+          name: 'Open File…',
+          keys: '⌘O',
+          text: 'Opens a text file as a note. The note gets a category with the name of the file.',
+        },
+        {
+          name: 'Save to File',
+          keys: '⌘S',
+          text: 'Writes the note to its file. The first time, it asks where to save.',
+        },
+        {
+          name: 'Save to File As…',
+          keys: '⇧⌘S',
+          text: 'Writes the note to another file. From then on that file belongs to the note.',
+        },
+      ],
+    },
+    {
+      title: 'Edit',
+      text: 'These change text, as in every app. To take back a finished line, use **Undo** in **Details**.',
+      entries: [
+        {
+          name: 'Undo',
+          keys: '⌘Z',
+          text: 'Takes back the last change of the text.',
+        },
+        { name: 'Redo', keys: '⇧⌘Z', text: 'Makes that change again.' },
+        { name: 'Cut', keys: '⌘X', text: 'Cuts the selected text.' },
+        { name: 'Copy', keys: '⌘C', text: 'Copies the selected text.' },
+        { name: 'Paste', keys: '⌘V', text: 'Pastes at the caret.' },
+        { name: 'Select All', keys: '⌘A', text: 'Selects the whole note.' },
+      ],
+    },
+    {
+      title: 'View',
+      entries: [
+        { name: 'Reload', keys: '⌘R', text: 'Loads the window again.' },
+        {
+          name: 'Force Reload',
+          keys: '⇧⌘R',
+          text: 'Loads the window again without stored parts.',
+        },
+        {
+          name: 'Toggle Developer Tools',
+          keys: '⌥⌘I',
+          text: 'Opens tools for people who work on CoreLive.',
+        },
+        {
+          name: 'Actual Size',
+          keys: '⌘0',
+          text: 'Shows the window at its normal size again.',
+        },
+        { name: 'Zoom In', keys: '⌘+', text: 'Makes everything larger.' },
+        { name: 'Zoom Out', keys: '⌘-', text: 'Makes everything smaller.' },
+        {
+          name: 'Toggle Fullscreen',
+          keys: '⌃⌘F',
+          text: 'Fills the screen with the window, or goes back.',
+        },
+      ],
+    },
+    {
+      title: 'Window',
+      entries: [
+        {
+          name: 'Minimize',
+          keys: '⌘M',
+          text: 'Puts the window into the Dock.',
+        },
+        { name: 'Close', keys: '⌘W', text: 'Closes the window.' },
+        {
+          name: 'LiveEditor Note',
+          text: 'Shows LiveEditor, or hides it when it is there.',
+        },
+        {
+          name: 'Bring All to Front',
+          text: 'Puts all CoreLive windows in front of other apps.',
+        },
+      ],
+    },
+    {
+      title: 'Help',
+      entries: [
+        { name: 'Learn More', text: 'Opens corelive.app in your browser.' },
+        { name: 'Documentation', text: 'Opens this help.' },
+        {
+          name: 'Report Issue',
+          text: 'Opens the list of known problems on GitHub, where you can add one.',
+        },
+        {
+          name: 'Keyboard Shortcuts',
+          keys: '⌘/',
+          text: 'Lists the keys that work now, with the ones you chose.',
+        },
+      ],
+    },
+    {
+      title: 'Menu bar icon',
+      text: 'Click the CoreLive icon at the top right of the screen.',
+      entries: [
+        {
+          name: 'Open Dashboard in browser ↗',
+          text: 'Opens CoreLive Dashboard.',
+        },
+        {
+          name: 'Toggle LiveEditor',
+          text: 'Shows LiveEditor, or hides it. Your shortcut stands beside it.',
+        },
+        { name: 'Settings', text: 'Opens Settings.' },
+        { name: 'Quit', text: 'Saves your writing and quits CoreLive.' },
+      ],
+    },
+  ],
+}

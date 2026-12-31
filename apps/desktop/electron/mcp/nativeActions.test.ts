@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { app } from 'electron'
+import { app, shell } from 'electron'
 import { expect, onTestFinished, test, vi } from 'vitest'
 
 import { ConfigManager } from '../ConfigManager'
@@ -29,7 +29,7 @@ vi.mock('electron', () => ({
   },
   ipcMain: { handle: vi.fn() },
   Menu: {},
-  shell: {},
+  shell: { openExternal: vi.fn(async () => undefined) },
 }))
 vi.mock('../logger', () => ({ log: { error: vi.fn() } }))
 
@@ -606,6 +606,27 @@ test.each([
     })
   },
 )
+
+// Value: protects=an agent opens the same pages as the Help menu; fails_when=a tool still opens the README on
+// GitHub; no_claim=that the pages answer.
+test.each([
+  ['open_documentation', 'https://www.corelive.app/help'],
+  ['open_project_page', 'https://www.corelive.app/'],
+] as const)('%s opens %s', async (name, address) => {
+  // Arrange
+  vi.mocked(shell.openExternal).mockClear()
+
+  // Act
+  const result = await runNativeAction(
+    {} as NativeActionContext,
+    {} as EditorRuntime,
+    { name, args: {} },
+  )
+
+  // Assert
+  expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(address)
+  expect(result).toEqual({ status: 'opened' })
+})
 
 test('open_about shows the non-modal About panel, not the blocking menu dialog', async () => {
   // Arrange

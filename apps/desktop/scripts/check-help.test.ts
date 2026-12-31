@@ -1,0 +1,467 @@
+import { spawnSync } from 'node:child_process'
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { expect, onTestFinished, test } from 'vitest'
+
+import type { ReferencePage } from '../../web/src/app/(site)/help/_content/types'
+
+import {
+  checkArticles,
+  checkWords,
+  compareMenus,
+  compareTools,
+  compareWindow,
+  macKeys,
+} from './help/compareHelp'
+import { findUnreadMenus } from './help/readMenus'
+import { WindowReader, type Control } from './help/readWindow'
+
+const repository = resolve(
+  fileURLToPath(new URL('.', import.meta.url)),
+  '../../..',
+)
+
+/** Copies the app with the script, so that a test can change it. The installed packages are shared. */
+function copyRepository(): string {
+  const copy = mkdtempSync(join(tmpdir(), 'corelive-help-'))
+  onTestFinished(() => rmSync(copy, { recursive: true, force: true }))
+  for (const path of [
+    'apps/desktop/chrome-extension',
+    'apps/desktop/electron',
+    'apps/desktop/package.json',
+    'apps/desktop/renderer',
+    'apps/desktop/scripts',
+    'apps/web/package.json',
+    'apps/web/src',
+    'packages/desktop-contract',
+    'packages/live-editor',
+  ])
+    cpSync(join(repository, path), join(copy, path), {
+      recursive: true,
+      filter: (source) => !/node_modules/.test(source),
+    })
+  for (const folder of ['', 'apps/desktop', 'apps/web', 'packages/live-editor'])
+    symlinkSync(
+      join(repository, folder, 'node_modules'),
+      join(copy, folder, 'node_modules'),
+    )
+  return copy
+}
+
+/** Changes one place of a file, and fails when the place is not there. */
+function change(root: string, file: string, from: string, to: string): void {
+  const path = join(root, file)
+  const source = readFileSync(path, 'utf8')
+  expect(source).toContain(from)
+  writeFileSync(path, source.replace(from, to))
+}
+
+/** Runs the command that CI runs. */
+function runCheck(root: string): {
+  status: number | null
+  stdout: string
+  stderr: string
+} {
+  return spawnSync(
+    process.execPath,
+    [
+      join(repository, 'node_modules/tsx/dist/cli.mjs'),
+      'scripts/check-help.ts',
+    ],
+    { cwd: join(root, 'apps/desktop'), encoding: 'utf8' },
+  )
+}
+
+/** Reads the controls of a window that is made of one file. */
+async function readControls(source: string): Promise<Control[]> {
+  const folder = mkdtempSync(join(tmpdir(), 'corelive-window-'))
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }))
+  writeFileSync(join(folder, 'Window.tsx'), source)
+  return (await new WindowReader(folder).read(['Window.tsx'])).controls
+}
+
+const namesIn = (controls: Control[]): string[][] =>
+  controls.map(({ names }) => names)
+
+// Value: protects=a help without a gap; fails_when=the app and the help differ in any name, key, message or link;
+// no_claim=that the explanations are right, which only a person who uses the app can tell.
+test('the help has every setting, menu item, button and agent tool, and nothing that is gone', () => {
+  // Act
+  const { status, stdout, stderr } = runCheck(repository)
+
+  // Assert
+  expect(stderr).toBe('')
+  expect(stdout).toContain('The help is complete: 0 missing, 0 out of date.')
+  expect(status).toBe(0)
+}, 60_000)
+
+const SETTINGS = 'apps/desktop/renderer/settings/ElectronSettingsPage.tsx'
+
+// Value: protects=a new, renamed or removed part of the app cannot be forgotten in the help; fails_when=the command
+// stays green after a change in the source, or does not name it; no_claim=controls that the code draws without JSX.
+test.each([
+  {
+    title: 'a new setting',
+    file: SETTINGS,
+    from: 'label="Start at Login"',
+    to: 'label="Start at Login" /><NativeSwitchRow id="scratch" label="Scratch setting"',
+    problems: ['mac-settings: the help does not have “Scratch setting”.'],
+  },
+  {
+    title: 'a renamed setting',
+    file: SETTINGS,
+    from: 'label="Keep on top"',
+    to: 'label="Stay on top"',
+    problems: [
+      'mac-settings: the help does not have “Stay on top”.',
+      'mac-settings: “Keep on top” does not exist any more.',
+    ],
+  },
+  {
+    title: 'a new item in the menu bar',
+    file: 'apps/desktop/electron/MenuManager.ts',
+    from: "label: 'New Task',",
+    to: "label: 'Print…', accelerator: 'CmdOrCtrl+P' }, {\n          label: 'New Task',",
+    problems: ['menus: the help does not have File > Print….'],
+  },
+  {
+    title: 'a menu item with another key',
+    file: 'apps/desktop/electron/MenuManager.ts',
+    from: "accelerator: 'CmdOrCtrl+O',",
+    to: "accelerator: 'Shift+CmdOrCtrl+O',",
+    problems: ['menus: File > Open File… has ⇧⌘O, and the help says ⌘O.'],
+  },
+  {
+    title: 'a new item in the menu of the menu bar icon',
+    file: 'apps/desktop/electron/SystemTrayManager.ts',
+    from: "label: 'Settings',",
+    to: "label: 'Pause' }, {\n          label: 'Settings',",
+    problems: ['menus: the help does not have Menu bar icon > Pause.'],
+  },
+  {
+    title: 'a new button in Details',
+    file: 'apps/desktop/renderer/NativeDetails.tsx',
+    from: 'Export writing\n        </Button>',
+    to: 'Export writing\n        </Button>\n        <Button>Print writing</Button>',
+    problems: ['live-editor: the help does not have “Print writing”.'],
+  },
+  {
+    title: 'a new item in the account menu of the Dashboard',
+    file: 'apps/web/src/components/AppSidebar.tsx',
+    from: '<LogoutButton />',
+    to: '<LogoutButton /><DropdownMenuItem>Invite a friend</DropdownMenuItem>',
+    problems: ['dashboard: the help does not have “Invite a friend”.'],
+  },
+  {
+    title: 'a new agent tool',
+    file: 'apps/desktop/electron/mcp/tools.ts',
+    from: '  append_unfinished_task: tool(',
+    to: "  print_note: tool('Print a note.', false, empty),\n  append_unfinished_task: tool(",
+    problems: ['agent-tools: the help does not have the tool print_note.'],
+  },
+  {
+    title: 'a renamed agent tool',
+    file: 'apps/desktop/electron/mcp/tools.ts',
+    from: '  open_about: tool(',
+    to: '  open_version: tool(',
+    problems: [
+      'agent-tools: the help does not have the tool open_version.',
+      'agent-tools: open_about does not exist any more.',
+    ],
+  },
+])(
+  '$title without help fails the command and is named',
+  ({ file, from, to, problems }) => {
+    // Arrange
+    const copy = copyRepository()
+    change(copy, file, from, to)
+
+    // Act
+    const { status, stderr } = runCheck(copy)
+
+    // Assert
+    for (const problem of problems) expect(stderr).toContain(`✗ ${problem}`)
+    expect(status).toBe(1)
+  },
+  60_000,
+)
+
+// Value: protects=a window that nobody listed; fails_when=a third window of the Mac app stays unread;
+// no_claim=windows that open a web address.
+test('a new window of the Mac app without a help page fails the command', () => {
+  // Arrange
+  const copy = copyRepository()
+  const renderer = join(copy, 'apps/desktop/renderer')
+  writeFileSync(
+    join(renderer, 'timer.html'),
+    '<script type="module" src="/timer.tsx"></script>',
+  )
+  writeFileSync(
+    join(renderer, 'timer.tsx'),
+    'export const Timer = () => <button>Start</button>',
+  )
+
+  // Act
+  const { status, stderr } = runCheck(copy)
+
+  // Assert
+  expect(stderr).toContain(
+    '✗ timer.html has controls, and no page of the help lists them.  (apps/desktop/renderer/timer.tsx:1)',
+  )
+  expect(status).toBe(1)
+}, 60_000)
+
+// Value: protects=menus that another file builds; fails_when=such a file goes unnoticed; no_claim=menus from a package.
+test('a menu in a file that the script does not read is found', () => {
+  // Arrange
+  const folder = mkdtempSync(join(tmpdir(), 'corelive-menus-'))
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }))
+  writeFileSync(join(folder, 'DockMenu.ts'), 'Menu.buildFromTemplate([])')
+  writeFileSync(join(folder, 'MenuManager.ts'), 'Menu.buildFromTemplate([])')
+
+  // Act / Assert
+  expect(findUnreadMenus(folder)).toEqual(['DockMenu.ts'])
+})
+
+test('help for a menu item that is gone fails the check', () => {
+  // Arrange
+  const page: ReferencePage = {
+    slug: 'menus',
+    title: 'Menus',
+    text: '',
+    unit: ['menu item', 'menu items'],
+    groups: [
+      {
+        title: 'File',
+        entries: [
+          { name: 'New Task', text: '' },
+          { name: 'Print…', text: '' },
+        ],
+      },
+    ],
+  }
+
+  // Act
+  const problems = compareMenus(page, [
+    { menu: 'File', name: 'New Task', accelerator: '' },
+  ])
+
+  // Assert
+  expect(problems).toEqual([
+    { text: 'menus: File > Print… does not exist any more.' },
+  ])
+})
+
+// Value: protects=people who let an agent read only; fails_when=a tool that changes something is still called
+// harmless, or a tool stands there twice; no_claim=what the tool really does.
+test('help that calls a tool harmless when it changes something fails the check', () => {
+  // Arrange
+  const readNote = {
+    name: 'read_draft',
+    title: 'Read a note',
+    text: '',
+    ask: '',
+    onlyReads: true,
+  } as const
+
+  // Act
+  const problems = compareTools(
+    [{ title: 'Notes', tools: [readNote, readNote] }],
+    new Map([['read_draft', { readOnly: false }]]),
+  )
+
+  // Assert
+  expect(problems.map(({ text }) => text)).toEqual([
+    'agent-tools: read_draft is there twice.',
+    'agent-tools: read_draft can change something, and the help says that it only reads.',
+    'agent-tools: read_draft can change something, and the help says that it only reads.',
+  ])
+})
+
+test.each([
+  ['Shift+CmdOrCtrl+S', '⇧⌘S'],
+  ['Ctrl+Command+F', '⌃⌘F'],
+  ['CmdOrCtrl+Plus', '⌘+'],
+  ['CmdOrCtrl+-', '⌘-'],
+  ['', ''],
+])('the key %s is written as a Mac shows it', (accelerator, keys) => {
+  expect(macKeys(accelerator)).toBe(keys)
+})
+
+// Value: protects=the name that a person sees; fails_when=a way to name a control is read wrong; no_claim=ways that
+// CoreLive does not use yet, which come back as unread.
+test.each([
+  {
+    title: 'text of a button, without its picture',
+    source: '<button><svg aria-hidden="true">x</svg> Save</button>',
+    names: ['Save'],
+  },
+  {
+    title: 'both texts of a condition',
+    source: "<button>{isNew ? 'Create' : 'Save'}</button>",
+    names: ['Create', 'Save'],
+  },
+  {
+    title: 'a label that is linked by its id',
+    source:
+      '<label htmlFor="size">Font size</label><input id="size" aria-label="Editor font size" />',
+    names: ['Font size'],
+  },
+  {
+    title: 'a label around the control, without the explanation in it',
+    source:
+      '<label><input type="checkbox" /><span>For notes<span>Nothing is finished.</span></span></label>',
+    names: ['For notes'],
+  },
+  {
+    title: 'the title of the setting around the control',
+    source:
+      '<div><h3 className="settings-label">Daily lines</h3><textarea /></div>',
+    names: ['Daily lines'],
+  },
+  {
+    title: 'the name for screen readers of a button that only has a picture',
+    source: '<button aria-label="Close LiveEditor">✕</button>',
+    names: ['Close LiveEditor'],
+  },
+])('reads $title', async ({ source, names }) => {
+  // Act
+  const controls = await readControls(
+    `export function Window({ isNew }) { return <>${source}</> }`,
+  )
+
+  // Assert
+  expect(namesIn(controls)).toEqual([names])
+})
+
+test('reads a name that another component gives, from every place that uses it', async () => {
+  // Act
+  const controls = await readControls(`
+    const LAST = 'Last'
+    function Row({ label }) { return <label>{label}<input type="checkbox" /></label> }
+    export function Window() { return <><Row label="First" /><Row label={LAST} /></> }
+  `)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([['First', 'Last']])
+})
+
+test('reads the choices of a list from the constant behind it', async () => {
+  // Act
+  const controls = await readControls(`
+    const SIZES = [{ id: 1, label: 'Small' }, { id: 2, label: 'Large' }] as const
+    export function Window() {
+      return <select aria-label="Size">{SIZES.map((size) => <option key={size.id}>{size.label}</option>)}</select>
+    }
+  `)
+
+  // Assert
+  expect(controls.map(({ kind, names }) => [kind, names])).toEqual([
+    ['field', ['Size']],
+    ['choice', ['Small', 'Large']],
+  ])
+})
+
+// Value: protects=the check from going quiet; fails_when=a name that the script cannot read passes without a word;
+// no_claim=nothing beyond protects.
+test('a name that only exists while the app runs needs an entry that says so', async () => {
+  // Arrange
+  const page: ReferencePage = {
+    slug: 'window',
+    title: 'Window',
+    text: '',
+    unit: ['button', 'buttons'],
+    groups: [{ title: 'All', entries: [] }],
+  }
+  const controls = await readControls(
+    'export function Window({ category }) { return <button>{category.name}</button> }',
+  )
+
+  // Act
+  const without = compareWindow(page, controls)
+  const answered = compareWindow(
+    {
+      ...page,
+      groups: [
+        {
+          title: 'All',
+          entries: [
+            {
+              name: 'A category',
+              covers: [],
+              text: '',
+              fromData: ['category.name'],
+            },
+          ],
+        },
+      ],
+    },
+    controls,
+  )
+
+  // Assert
+  expect(controls[0]).toMatchObject({ names: [], unread: 'category.name' })
+  expect(without).toHaveLength(1)
+  expect(without[0]!.at).toBe('Window.tsx:1')
+  expect(answered).toEqual([])
+})
+
+// Value: protects=articles that send people to a name, a message or a page that is there; fails_when=one of them is
+// gone and the check passes; no_claim=names of macOS and Chrome.
+test('an article that names something that is gone fails the check', () => {
+  // Act
+  const problems = checkWords(
+    [
+      {
+        page: 'undo',
+        text: 'Open **Settings ▸ Undo box**, wait for “All done”, and read [more](/help/redo). __Go__ is fine.',
+      },
+      { page: 'undo', text: 'Press **Settings**, and see “Saved”.' },
+    ],
+    {
+      names: new Set(['Settings']),
+      texts: 'Saved on this Mac',
+      addresses: new Set(['/help/undo']),
+    },
+  )
+
+  // Assert
+  expect(problems.map(({ text }) => text)).toEqual([
+    'undo: **Undo box** is on no screen of CoreLive.',
+    'undo: CoreLive never shows “All done”.',
+    'undo: the link /help/redo leads nowhere.',
+  ])
+})
+
+test('an article without a question, without a related page or with a dead one fails the check', () => {
+  // Act
+  const problems = checkArticles(
+    [
+      { slug: 'undo', question: 'Undo a line', answer: '', related: [] },
+      {
+        slug: 'redo',
+        question: 'How do I redo?',
+        answer: '',
+        related: ['gone'],
+      },
+    ],
+    new Set(['/help/undo', '/help/redo']),
+  )
+
+  // Assert
+  expect(problems.map(({ text }) => text)).toEqual([
+    'undo: the title is no question.',
+    'undo: the article leads to no other page.',
+    'redo: the related page gone does not exist.',
+  ])
+})

@@ -1,0 +1,249 @@
+import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
+import {
+  DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS,
+  LIVE_EDITOR_OPACITY_MIN,
+} from '@corelive/desktop-contract/live-editor-constants'
+
+import type { ReferencePage } from '../types'
+
+/** Every button, field and menu in the LiveEditor window, with Details. */
+export const LIVE_EDITOR: ReferencePage = {
+  slug: 'live-editor',
+  title: 'The LiveEditor window',
+  text: 'LiveEditor is the window you write in. Some of these buttons appear only when they are needed.',
+  unit: ['button or field', 'buttons and fields'],
+  groups: [
+    {
+      title: 'Around your writing',
+      entries: [
+        {
+          name: 'The note',
+          covers: ['Write one thing'],
+          text: 'The place for your writing. [[⌘ Enter]] finishes the line with the caret.',
+        },
+        {
+          name: 'Details',
+          text: 'Opens the list of your finished lines. The name changes when something needs you: **Attention** for a decision or a sign-in, **Not saved** when your writing could not be saved.',
+          also: ['Attention', 'Not saved', 'Saving'],
+        },
+        {
+          name: 'The arrow beside Details',
+          covers: ['Undo last completion'],
+          text: `Puts the line you just finished back. The arrow stays for ${DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000} seconds, and Settings can change that.`,
+        },
+        {
+          name: 'Follow Spaces',
+          text: 'Shows LiveEditor on every desktop of your Mac.',
+          starts: 'Off',
+        },
+        {
+          name: 'Opacity',
+          text: `How solid the window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%.`,
+          starts: '95%',
+        },
+        {
+          name: '✕',
+          covers: ['Close LiveEditor'],
+          text: 'Hides LiveEditor. Your writing is saved first, and CoreLive keeps running.',
+        },
+        {
+          name: 'Keep line',
+          text: 'Finishes the line with the caret. It appears only on a touch screen.',
+        },
+      ],
+    },
+    {
+      title: 'The category menu',
+      text: 'It opens from the name of the category above your writing.',
+      entries: [
+        {
+          name: 'The name of the category',
+          covers: ['Writing category'],
+          text: 'Opens the menu.',
+        },
+        {
+          name: 'Search categories',
+          text: 'Finds a category by its name. The arrow keys and [[Enter]] choose one.',
+        },
+        {
+          name: 'A category in the list',
+          text: 'Shows the note of that category.',
+          covers: [],
+          fromData: [
+            'state.query.trim() || category.id === activeCategoryId ? hierarchy.paths.get(category.id) : category.name',
+          ],
+        },
+        { name: 'Create category…', text: 'Opens an empty form.' },
+        {
+          name: 'Manage categories…',
+          text: 'Lists all categories. Click one to change or delete it.',
+          fromData: ['hierarchy.paths.get(category.id) ?? category.name'],
+        },
+        { name: 'Back', text: 'Goes back to the menu.' },
+        {
+          name: 'Retry',
+          text: 'Tries again when something could not be loaded or saved.',
+        },
+      ],
+    },
+    {
+      title: 'The form of a category',
+      entries: [
+        {
+          name: 'Name',
+          text: 'The name of the category, up to 30 characters. General keeps its name.',
+        },
+        {
+          name: 'Color',
+          text: 'The color that marks the category in CoreLive Dashboard.',
+          choices: CATEGORY_COLORS,
+          starts: 'blue',
+        },
+        {
+          name: 'Inside',
+          text: 'Puts the category inside another one. There are two levels.',
+          choices: ['Top level'],
+          starts: 'Top level',
+          fromData: ['category.name'],
+        },
+        {
+          name: 'For notes',
+          text: 'Makes this a place for notes, where nothing is finished.',
+          starts: 'Off',
+        },
+        { name: 'Create', text: 'Makes the category.' },
+        { name: 'Save', text: 'Saves your changes.' },
+        {
+          name: 'Move its writing to, then delete',
+          text: 'The category that gets the writing and the finished lines of the one you delete.',
+          choices: ['Choose a category'],
+          fromData: ['paths.get(category.id)'],
+        },
+        {
+          name: 'Delete category',
+          text: 'Deletes the category after its writing has moved.',
+        },
+      ],
+    },
+    {
+      title: 'Details',
+      text: 'Finished lines, changes that wait, and copies of earlier writing.',
+      entries: [
+        {
+          name: 'Undo',
+          text: 'Takes the finish away and puts the line back in its note. There is no time limit.',
+        },
+        {
+          name: 'Change category',
+          text: 'Moves a finished line to another category. Its time and your notes stay as they are.',
+        },
+        {
+          name: 'Export writing',
+          text: 'Saves a file with all your writing where you choose.',
+        },
+        {
+          name: 'Previous',
+          text: 'Shows the 20 entries before these.',
+        },
+        { name: 'Next', text: 'Shows the 20 entries after these.' },
+        {
+          name: 'Copy preserved writing',
+          text: 'Copies an earlier version of a note, so that you can paste it anywhere.',
+        },
+        {
+          name: 'Restore writing',
+          text: 'Adds an earlier version to the end of a note. What is in the note stays.',
+        },
+        {
+          name: 'View restored writing',
+          text: 'Shows the note that got the earlier version.',
+        },
+        {
+          name: 'View',
+          text: 'Appears when a line went back into another note. It shows that note.',
+        },
+        {
+          name: 'Dismiss',
+          covers: ['Dismiss', 'Dismiss message'],
+          text: 'Closes a message.',
+        },
+        { name: 'Close', text: 'Closes Details or a form.' },
+        {
+          name: 'Retry details',
+          text: 'Loads the lists again when they could not be read.',
+        },
+      ],
+    },
+    {
+      title: 'When a finished line needs you',
+      text: 'These appear in Details when CoreLive Dashboard could not take a finished line as it is.',
+      entries: [
+        {
+          name: 'Sign in to sync completions',
+          text: 'Opens the sign-in window when your sign-in has ended.',
+          also: ['Sign in'],
+        },
+        {
+          name: 'Choose category',
+          text: 'Appears when the category was removed in CoreLive Dashboard. You choose another one.',
+        },
+        {
+          name: 'Move writing',
+          text: 'Moves the writing of a removed category to another one.',
+        },
+        {
+          name: 'Destination category',
+          text: 'The category that gets the line or the writing.',
+          choices: ['Choose a category'],
+          fromData: ['categoryName(category.id)'],
+        },
+        { name: 'Correct time', text: 'Opens a field for the right time.' },
+        {
+          name: 'Corrected time',
+          text: 'The day and time when you finished the line. It cannot be in the future.',
+        },
+        {
+          name: 'Compare versions',
+          text: 'Shows both versions of a line that changed on this Mac and in your account.',
+        },
+        { name: 'Keep server', text: 'Keeps the version of your account.' },
+        {
+          name: 'Apply my version',
+          text: 'Keeps the version of this Mac. The other one stays under Preserved writing.',
+        },
+        { name: 'Retry sync', text: 'Sends the line again.' },
+        {
+          name: 'Confirm',
+          text: 'Does what the window describes.',
+          also: ['Move'],
+        },
+        { name: 'Cancel', text: 'Closes the window without a change.' },
+      ],
+    },
+    {
+      title: 'When your writing could not be saved or opened',
+      entries: [
+        {
+          name: 'Copy writing',
+          text: 'Copies the note, so that you can paste it into another app and lose nothing.',
+        },
+        {
+          name: 'Copy unsaved categories',
+          text: 'Copies the notes of all categories that are not saved, with their names.',
+        },
+        {
+          name: 'Export files',
+          text: 'Saves the files of CoreLive as they are, before you try anything else.',
+        },
+        {
+          name: 'Preview recovery copy',
+          text: 'Shows the newest good copy and its date.',
+        },
+        {
+          name: 'Use this copy',
+          text: 'Opens CoreLive with that copy. The original files stay on your Mac.',
+        },
+      ],
+    },
+  ],
+}
