@@ -128,7 +128,7 @@ A task that was finished in the wrong category can move at any time. Its title, 
 
 > Look at the tasks I finished this week and at my categories. List the tasks that are probably in the wrong category, each with a better one. Move them only after I say yes.
 
-The agent reads with `list_completions` and `list_categories` and moves one task at a time with `move_completion`. Only tasks that were finished on this Mac can move. In the list of `list_completions` the others have the source `account`; move those on the Mac where you finished them. You can also change one yourself in LiveEditor: Details → Recent completions → **Change category**.
+The agent reads with `list_completions` and `list_categories` and moves one task at a time with `move_completion`. Only tasks that were finished on this Mac can move. In the list of `list_completions` the others have the source `account`; move those on the Mac where you finished them. A task without a title in that list is from before CoreLive kept the text, and cannot move either. You can also change one yourself in LiveEditor: Details → Recent completions → **Change category**.
 
 ### Read and edit a long note
 

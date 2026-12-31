@@ -654,3 +654,23 @@ test('show_keyboard_shortcuts hosts its dialog on a visible window', async () =>
   await expect(opened).resolves.toEqual({ status: 'opened' })
   expect(showKeyboardShortcuts).toHaveBeenCalledWith(settingsWindow)
 })
+
+// Value: protects=an agent that hides LiveEditor while a dialog is open; fails_when=it is told that writing is not saved, which no retry can change; no_claim=the dialog itself.
+test('hiding LiveEditor with an open dialog names the dialog', async () => {
+  // Arrange
+  const context = {
+    windows: {
+      isLiveEditorDialogOpen: () => true,
+      hideLiveEditor: async () => false,
+    },
+  } as unknown as NativeActionContext
+
+  // Act
+  const hide = runNativeAction(context, {} as EditorRuntime, {
+    name: 'hide_live_editor',
+    args: {},
+  })
+
+  // Assert
+  await expect(hide).rejects.toMatchObject({ code: 'operation-refused' })
+})

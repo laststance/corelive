@@ -1511,4 +1511,359 @@ describe('A finished task can move to another category', () => {
       service.execute(move('00000000-0000-4000-8000-00000000c0fe')),
     ).rejects.toThrow('category-unavailable')
   })
+
+  /** A task whose two versions the writer has not compared yet. */
+  const inConflict = (workspace: OfflineWorkspace): void => {
+    connect(workspace)
+    workspace.completions[id] = completion({
+      id,
+      title: 'Send the invoice',
+      revision: 2,
+      remote: {
+        completionId: id,
+        revision: 3,
+        cancelled: false,
+        categoryId: categoryUuid(1),
+        title: 'Send the invoice to Mia',
+        completedAt: now - DAY,
+      },
+    })
+    const operationId = randomUUID()
+    workspace.outbox[operationId] = {
+      state: 'blocked',
+      failure: 'conflict',
+      operation: {
+        operationId,
+        completionId: id,
+        deviceId: workspace.deviceId,
+        revision: 2,
+        expectedRemoteRevision: 1,
+        kind: 'correctTime',
+        categoryId: categoryUuid(1),
+        title: 'Send the invoice',
+        completedAt: now - 10 * DAY,
+        originalCompletedAt: now - 10 * DAY,
+        timezone: 'Asia/Tokyo',
+      },
+    }
+  }
+
+  // Value: protects=the version of a task that another Mac wrote; fails_when=a move or a new time drops the conflict before the writer compared both; no_claim=the words in the dialog, which NativeDetails shows.
+  test.each([
+    { change: 'moved', command: () => move(categoryUuid(2)) },
+    {
+      change: 'given another time',
+      command: () => ({
+        type: 'correctTime',
+        commandId: randomUUID(),
+        completionId: id,
+        completedAt: now - 2 * DAY,
+      }),
+    },
+  ])(
+    'a task with two versions is not $change before one is chosen',
+    async ({ command }) => {
+      // Arrange
+      const { file, service } = await createFixture(inConflict)
+
+      // Act
+      const change = service.execute(command())
+
+      // Assert
+      await expect(change).rejects.toThrow('conflict-open')
+      const { completions, outbox } = await file.read()
+      expect(completions[id]).toMatchObject({
+        revision: 2,
+        remote: { title: 'Send the invoice to Mia' },
+      })
+      expect(Object.values(outbox)).toMatchObject([{ failure: 'conflict' }])
+    },
+  )
+
+  // Value: protects=the writing of a category that took over another one; fails_when=repairing the old one empties it; no_claim=none beyond protects.
+  test('a repair of a category that is gone leaves the one that took it over', async () => {
+    // Arrange — "Work" was deleted into "General".
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      addGarden(workspace)
+      workspace.categoryMoves = { [categoryUuid(2)]: categoryUuid(1) }
+      workspace.categories = workspace.categories.filter(
+        (category) => category.id !== categoryUuid(2),
+      )
+      delete workspace.drafts[categoryUuid(2)]
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        { id: randomUUID(), text: 'Buy milk' },
+      ]
+    })
+
+    // Act
+    const repair = service.execute({
+      type: 'moveCategory',
+      commandId: randomUUID(),
+      sourceId: categoryUuid(2),
+      destinationId: categoryUuid(3),
+    })
+
+    // Assert
+    await expect(repair).rejects.toThrow('category-unavailable')
+    const workspace = await file.read()
+    expect(workspace.categories.map(({ id: key }) => key)).toContain(
+      categoryUuid(1),
+    )
+    expect(noteText(workspace)).toEqual(['Buy milk'])
+  })
+
+  const record = (categoryId: string, isDefaultCategory?: boolean) => ({
+    type: 'recordCompletedTask',
+    commandId: randomUUID(),
+    completionId: id,
+    categoryId,
+    ...(isDefaultCategory ? { isDefaultCategory } : {}),
+    title: 'Send the invoice',
+    completedAt: now - 10 * DAY,
+    timezone: 'Asia/Tokyo',
+  })
+
+  // Value: protects=an agent that lost the answer and asks again; fails_when=the task is there twice, comes back after an Undo, or the agent is told to use a new id; no_claim=the agent itself.
+  test.each([
+    { state: 'archived', category: categoryUuid(1), isDefault: false },
+    { state: 'archived', category: categoryUuid(2), isDefault: true },
+    { state: 'undone', category: categoryUuid(1), isDefault: false },
+  ])(
+    'the same task sent again changes nothing when it is $state (without a category: $isDefault)',
+    async ({ state, category, isDefault }) => {
+      // Arrange
+      const { file, archive, service } = await createFixture((workspace) => {
+        workspace.completions[id] = completion({
+          id,
+          title: 'Send the invoice',
+          rawText: 'Send the invoice',
+          ...(state === 'undone' ? { cancelled: true, restored: true } : {}),
+        })
+      })
+      await service.archiveSettled()
+      const before = await archive.read()
+
+      // Act
+      await service.execute(record(category, isDefault))
+
+      // Assert
+      expect((await file.read()).completions[id]).toBeUndefined()
+      expect((await archive.read()).completions).toEqual(before.completions)
+    },
+  )
+
+  // Value: protects=clearing a finished line after its task moved; fails_when=CoreLive says it is cleared and the line stays; no_claim=none beyond protects.
+  test('the finished line of a task that was retired can be cleared after a move', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.retiredCompletions[id] = retired()
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        { id: randomUUID(), text: 'Buy milk' },
+        {
+          id: randomUUID(),
+          text: '- [x] Send the invoice',
+          completionId: id,
+        },
+      ]
+    })
+    await service.execute(move(categoryUuid(2)))
+
+    // Act
+    await service.execute({
+      type: 'clear',
+      commandId: randomUUID(),
+      completionId: id,
+    })
+
+    // Assert
+    expect(noteText(await file.read())).toEqual(['Buy milk'])
+  })
+
+  // Value: protects=a line that the writer keeps although the dashboard canceled its task; fails_when=it appears in the category's note while the finished line stays in the old one; no_claim=none beyond protects.
+  test('keeping this Mac\u2019s version puts the text back where its finished line is', async () => {
+    // Arrange — finished in "General", moved to "Work", then canceled on the dashboard.
+    const { file, service } = await createFixture((workspace) => {
+      inConflict(workspace)
+      const task = workspace.completions[id]!
+      task.categoryId = categoryUuid(2)
+      task.rawText = '- [ ] Send the invoice'
+      task.remote!.cancelled = true
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        { id: task.lineId, text: '- [x] Send the invoice', completionId: id },
+      ]
+    })
+
+    // Act
+    await service.execute({
+      type: 'resolveConflict',
+      commandId: randomUUID(),
+      completionId: id,
+      choice: 'local',
+      expectedLocalRevision: 2,
+      expectedRemoteRevision: 3,
+    })
+
+    // Assert
+    const workspace = await file.read()
+    expect(noteText(workspace)).toEqual(['- [ ] Send the invoice'])
+    expect(workspace.drafts[categoryUuid(2)]!.rows).toMatchObject([
+      { text: '' },
+    ])
+  })
+
+  // Value: protects=today's number on this Mac; fails_when=an Undo of an older task makes it fall to this Mac's own count; no_claim=the dashboard's own number.
+  test('undoing a task from an earlier day leaves the account\u2019s number for today', async () => {
+    // Arrange — 12 tasks today in the account, none of them on this Mac.
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      const today = workspaceToday(workspace, now, 'Asia/Tokyo')
+      workspace.checkpoint = {
+        day: today.day,
+        timezone: today.timezone,
+        total: 12,
+        fetchedAt: now,
+        identities: {},
+      }
+      workspace.retiredCompletions[id] = retired()
+    })
+
+    // Act
+    await service.execute(undo())
+
+    // Assert
+    expect(workspaceToday(await file.read(), now, 'Asia/Tokyo')).toMatchObject({
+      total: 12,
+      scope: 'account',
+    })
+  })
+
+  // Value: protects=undoing a task whose category the old format lost; fails_when=Undo is refused for good or the text goes to a note that nobody can open; no_claim=the import from the old format.
+  test('a task from a lost category goes back into the default category', async () => {
+    // Arrange
+    const lost = categoryUuid(9)
+    const { file, service } = await createFixture((workspace) => {
+      workspace.categories.push({
+        ...workspace.categories[0]!,
+        id: lost,
+        name: 'Earlier category',
+        isDefault: false,
+        historical: true,
+      })
+      workspace.completions[id] = completion({
+        id,
+        categoryId: lost,
+        originalCategoryId: lost,
+        rawText: 'Send the invoice',
+      })
+    })
+
+    // Act
+    await service.execute(undo())
+
+    // Assert
+    expect(noteText(await file.read())).toContain('Send the invoice')
+  })
+
+  // Value: protects=asking for the same Undo twice, and tasks the dashboard canceled; fails_when=the second request fails, or a canceled task comes back; no_claim=records from before this mark, which are refused.
+  test('a second Undo of a task that has synced meanwhile changes nothing', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.retiredCompletions[id] = retired({
+        cancelled: true,
+        restored: true,
+      })
+    })
+    const before = noteText(await file.read())
+
+    // Act
+    await service.execute(undo())
+
+    // Assert
+    expect(noteText(await file.read())).toEqual(before)
+  })
+
+  test('a task that the dashboard canceled is not undone from the archive', async () => {
+    // Arrange
+    const { service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({ id, cancelled: true })
+    })
+    await service.archiveSettled()
+
+    // Act
+    const late = service.execute(undo())
+
+    // Assert
+    await expect(late).rejects.toThrow('record-unavailable')
+  })
+
+  // Value: protects=an Undo after the dashboard deleted the category; fails_when=the cancellation names a category that the dashboard does not have; no_claim=the upload.
+  test('an Undo names the category that took over on the dashboard', async () => {
+    // Arrange — the dashboard deleted "Work" into "General"; its note still has writing here.
+    const { file, service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.binding!.deletionReceipts = {
+        [categoryUuid(2)]: categoryUuid(1),
+      }
+      workspace.completions[id] = completion({
+        id,
+        categoryId: categoryUuid(2),
+        remote: {
+          completionId: id,
+          revision: 1,
+          cancelled: false,
+          categoryId: categoryUuid(2),
+          title: 'Send the invoice',
+          completedAt: now - 10 * DAY,
+        },
+      })
+    })
+
+    // Act
+    await service.execute(undo())
+
+    // Assert
+    expect((await file.read()).completions[id]!.categoryId).toBe(
+      categoryUuid(1),
+    )
+  })
+
+  // Value: protects=a finished line whose file another app changed; fails_when=loading the file cuts the line from its task, so Undo adds a second line; no_claim=none beyond protects.
+  test('loading a changed file keeps the task of a finished line', async () => {
+    // Arrange
+    const lineId = randomUUID()
+    const { file, service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({
+        id,
+        lineId,
+        rawText: '- [ ] Send the invoice',
+      })
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        { id: lineId, text: '- [x] Send the invoice', completionId: id },
+      ]
+    })
+
+    // Act
+    await service.execute({
+      type: 'fileLoaded',
+      commandId: randomUUID(),
+      categoryId: categoryUuid(1),
+      text: '- [x] Send the invoice\nA line from another app',
+      file: {
+        path: '/Users/me/plan.md',
+        hash: 'a'.repeat(64),
+        crlf: false,
+        bom: false,
+      },
+    })
+    await service.execute(undo())
+
+    // Assert
+    expect(noteText(await file.read())).toEqual([
+      '- [ ] Send the invoice',
+      'A line from another app',
+    ])
+  })
 })

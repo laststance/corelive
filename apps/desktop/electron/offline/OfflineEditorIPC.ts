@@ -450,7 +450,11 @@ export class OfflineEditorIPC {
       'settings-window-category-command',
       async (event, generation, command) => {
         this.assertSettings(event, generation)
-        return this.controller.command(generation, command)
+        const result = await this.controller.command(generation, command)
+        // Settings never gets the text of a note; it reads the new categories from its snapshot.
+        return result.ok
+          ? { ...result, workspace: null, writtenDraft: undefined }
+          : result
       },
     )
     typedHandle('settings-window-sync-details', async (event, generation) => {
@@ -522,7 +526,11 @@ export class OfflineEditorIPC {
       generation: snapshot.generation,
       preferences: snapshot.workspace.preferences,
       dailyLines: snapshot.workspace.dailyLines,
-      categories: snapshot.workspace.categories,
+      // Where a file is on this Mac is not Settings' business.
+      categories: snapshot.workspace.categories.map((category) => ({
+        ...category,
+        file: null,
+      })),
       account,
     }
   }

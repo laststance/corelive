@@ -5,7 +5,10 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
 import { pathOf, serverToLocalMap } from '../offline/categoryState'
-import { effectiveCategory } from '../offline/effectiveCategory'
+import {
+  effectiveCategory,
+  settledCategory,
+} from '../offline/effectiveCategory'
 
 export interface DeviceHistoryRow {
   id: string
@@ -70,6 +73,7 @@ export function deviceCompletionHistory(
     localId: string | null,
     boundIdentity: boolean,
     pending: boolean,
+    record?: Parameters<typeof settledCategory>[1],
   ): void => {
     if (seen.has(id)) return
     seen.add(id)
@@ -77,7 +81,9 @@ export function deviceCompletionHistory(
       if (pending && boundIdentity) suppressedIds.push(id)
       return
     }
-    const categoryId = localId && effectiveCategory(state, localId)
+    const categoryId = record
+      ? settledCategory(state, record)
+      : localId && effectiveCategory(state, localId)
     rows.push({
       id,
       title: title ?? null,
@@ -103,6 +109,7 @@ export function deviceCompletionHistory(
         row.categoryId ?? row.originalCategoryId,
         true,
         row.revision > row.remoteRevision,
+        row,
       )
     for (const row of Object.values(source.completions))
       collect(
@@ -113,6 +120,7 @@ export function deviceCompletionHistory(
         row.categoryId,
         true,
         row.revision > (row.remote?.revision ?? 0),
+        row,
       )
   }
   // Older downgrade imports preserved a timestamp but could lose the source of a category.

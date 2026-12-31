@@ -33,6 +33,8 @@ const nextSteps: Record<string, string> = {
   'category-unavailable': 'List categories and confirm the intended target.',
   'revision-conflict':
     'Read the current revision and preserve intervening edits before saving.',
+  'conflict-open':
+    'Read the conflict with list_sync_conflicts and choose a version first.',
   'command-conflict':
     'Inspect the original operation. A separate request requires a fresh operation ID.',
   'account-changed':
@@ -249,6 +251,7 @@ async function runEditorAction(
         {
           type: 'recordCompletedTask',
           categoryId,
+          isDefaultCategory: args.categoryId === undefined,
           completionId,
           title: args.title,
           completedAt: args.completedAt

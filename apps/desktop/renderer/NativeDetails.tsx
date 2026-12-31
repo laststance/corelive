@@ -774,7 +774,13 @@ function PendingActions({
             const source = categories.find(
               (category) => category.id === completion.categoryId,
             )
-            if (source) onRepair({ kind: 'category', source })
+            // A category that is still in use keeps its other writing: only this task moves.
+            if (source)
+              onRepair(
+                source.removed
+                  ? { kind: 'category', source }
+                  : { kind: 'move', completion },
+              )
           }}
         >
           Choose category

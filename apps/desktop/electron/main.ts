@@ -1640,14 +1640,16 @@ app.on('window-all-closed', () => {
  * - Memory leaks from orphaned processes
  * - System resource leaks (tray icons persisting)
  */
-/** Drains acknowledged writing before either a normal quit or an updater restart.
+/** Drains acknowledged writing, and a file that is being saved, before either a normal quit or an updater restart.
  * @example if (await prepareForQuit()) app.quit()
  */
 async function prepareForQuit(): Promise<boolean> {
   if (quitAllowed || !offlineEditor) return true
   if (quitPreparation) return quitPreparation
-  quitPreparation = offlineEditor.controller
-    .shutdown()
+  const { controller, noteFiles } = offlineEditor
+  quitPreparation = noteFiles
+    .whenWritten()
+    .then(async () => controller.shutdown())
     .then((saved) => {
       if (saved) {
         quitAllowed = true

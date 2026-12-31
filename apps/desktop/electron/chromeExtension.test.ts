@@ -232,3 +232,37 @@ test('the button shows the extension inside the running app', async () => {
     '/Applications/CoreLive.app/Contents/Resources/chrome-extension',
   )
 })
+
+// Value: protects=the connection of the installed app; fails_when=a second copy with its own data folder replaces or deletes it; no_claim=how main.ts notices the folder.
+test('the switch of a copy with its own data folder changes nothing', async () => {
+  // Arrange
+  const installed = await connect('/Applications/CoreLive.app')
+  await installed.chrome.set(true)
+  const before = await readFile(installed.file, 'utf8')
+  const copy = await connect('/tmp/CoreLive.app', true, installed.home, true)
+
+  // Act
+  const answers = [await copy.chrome.set(true), await copy.chrome.set(false)]
+
+  // Assert
+  expect(answers).toEqual([false, false])
+  expect(await readFile(installed.file, 'utf8')).toBe(before)
+})
+
+// Value: protects=a connection that was edited by hand; fails_when=Settings says On while Chrome refuses the file; no_claim=that Chrome accepts it.
+test('a file with the right place but without the extension is repaired at the start', async () => {
+  // Arrange
+  const { chrome, file } = await connect('/Applications/CoreLive.app')
+  await chrome.set(true)
+  const before = await readFile(file, 'utf8')
+  await writeFile(
+    file,
+    JSON.stringify({ ...JSON.parse(before), allowed_origins: [] }),
+  )
+
+  // Act
+  await chrome.repair()
+
+  // Assert
+  expect(await readFile(file, 'utf8')).toBe(before)
+})

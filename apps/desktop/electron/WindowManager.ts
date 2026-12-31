@@ -349,8 +349,12 @@ export class WindowManager {
     enabled: boolean
     persisted: boolean
   } {
+    const before = this.getLiveEditorHideOnAppSwitch()
     const persisted =
       this.configManager?.set('liveEditor.hideOnAppSwitch', enabled) ?? false
+    // The next app switch reads this value, and the switch in Settings went back.
+    if (!persisted)
+      this.configManager?.set('liveEditor.hideOnAppSwitch', before)
     return { enabled, persisted }
   }
 
@@ -1178,6 +1182,13 @@ export class WindowManager {
   async closeLiveEditor(): Promise<boolean> {
     this.saveWindowState()
     return this.hideLiveEditor()
+  }
+
+  /** Tells whether a dialog of LiveEditor, like Save to File, waits for an answer.
+   * @example if (windowManager.isLiveEditorDialogOpen()) return
+   */
+  isLiveEditorDialogOpen(): boolean {
+    return this.isLiveEditorSheetOpen
   }
 
   /** Saves the live draft before hiding; a failed save leaves recovery actions visible.

@@ -87,7 +87,13 @@ export const DAILY_LINES_MAX = 30
 export const DAILY_LINE_MAX_LENGTH = 255
 
 const dailyLineList = z
-  .array(z.string().trim().min(1).max(DAILY_LINE_MAX_LENGTH))
+  .array(
+    // Kept as written, with the spaces before it; a note's row has no line break.
+    z
+      .string()
+      .max(DAILY_LINE_MAX_LENGTH)
+      .regex(/^(?=.*\S)[^\r\n]*$/),
+  )
   .max(DAILY_LINES_MAX)
 
 /** Lines that CoreLive adds to one category's note once a day. They stay on this Mac. */
@@ -150,6 +156,8 @@ export const RetiredCompletionSchema = z.object({
   categoryId: identity.optional(),
   timezone: z.string(),
   cancelled: z.boolean(),
+  /** Undone on this Mac, not canceled by the dashboard; files from before this mark do not say. */
+  restored: z.boolean().optional(),
   revision,
   remoteRevision: revision,
   title: z.string().min(1).max(255).optional(),
@@ -502,6 +510,8 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
   commandIdentity.extend({
     type: z.literal('recordCompletedTask'),
     categoryId: identity,
+    /** The caller named no category, so a repeated request can carry another one. */
+    isDefaultCategory: z.boolean().optional(),
     completionId: identity,
     title: z
       .string()

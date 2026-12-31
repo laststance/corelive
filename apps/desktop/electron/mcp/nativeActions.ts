@@ -298,6 +298,11 @@ export async function runNativeAction(
       return { status: 'requested' }
     },
     hide_live_editor: async () => {
+      if (windows.isLiveEditorDialogOpen())
+        throw new McpActionError(
+          'operation-refused',
+          'A dialog is open in LiveEditor. Hiding would answer it; ask the user to close it first.',
+        )
       if (!(await windows.hideLiveEditor()))
         throw new McpActionError(
           'flush-failed',

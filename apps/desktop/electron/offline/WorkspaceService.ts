@@ -58,7 +58,11 @@ import {
   waitingCompletionCount,
 } from './completionUpload'
 import { dailyLinesCategory, missingDailyLines } from './dailyLines'
-import { effectiveCategory } from './effectiveCategory'
+import {
+  categoryThatTookOver,
+  effectiveCategory,
+  settledCategory,
+} from './effectiveCategory'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
 import { WorkspaceCommandError } from './WorkspaceCommandError'
@@ -191,6 +195,7 @@ function isSettledRetired(retired: RetiredCompletion, now: number): boolean {
  * @param retired - A record that kept its text; see {@link isUndoable}.
  * @param lineId - The row that still shows the completion, or a fresh id.
  * @param categoryId - Its category today, see {@link settledCategory}.
+ * @param isLineVisible - Whether a note still shows it as a finished line.
  * @returns A completion the dashboard already knows.
  * @example const completion = fromRetired(id, retired, row?.id ?? this.nextId(), settledCategory(state, retired))
  */
@@ -199,6 +204,7 @@ function fromRetired(
   retired: RetiredCompletion,
   lineId: string,
   categoryId: string,
+  isLineVisible = false,
 ): OfflineCompletion {
   const title = retired.title ?? ''
   return {
@@ -215,9 +221,10 @@ function fromRetired(
     revision: Math.max(retired.revision, retired.remoteRevision),
     undoUntil: retired.completedAt,
     cancelled: retired.cancelled,
-    restored: false,
+    restored: retired.restored ?? false,
     clearAfter: null,
-    cleared: true,
+    // A finished line that is still in a note can be cleared later.
+    cleared: !isLineVisible,
     remote: {
       completionId: id,
       revision: retired.remoteRevision,
@@ -227,53 +234,6 @@ function fromRetired(
       completedAt: retired.completedAt,
     },
   }
-}
-
-/**
- * Finds the category that a record outside the live completions has today.
- *
- * Deleting a category rewrites live completions only, so an older record can still name it.
- * @param state - The workspace with the categories that were deleted into others.
- * @param record - A retired or archived completion.
- * @returns The id of the category that holds it now.
- * @example settledCategory(state, retired) // => the category that took over
- */
-function settledCategory(
-  state: OfflineWorkspace,
-  record: OfflineCompletion | RetiredCompletion,
-): string {
-  const categoryId = record.categoryId ?? record.originalCategoryId
-  // The dashboard never had this one, so its upload follows the note's writing and not the dashboard's deletion.
-  if ('remote' in record && !record.remote)
-    return effectiveCategory(state, categoryId)
-  return categoryThatTookOver(state, categoryId)
-}
-
-/**
- * Follows the deletions of a category on this Mac and on the dashboard to where its tasks are now.
- *
- * A deletion on the dashboard leaves the category here while its note has writing; `deletionReceipts`
- * then names the destination, which can have been deleted later itself.
- * @param state - The workspace with the deleted categories.
- * @param categoryId - The category a task was in.
- * @returns The last destination, or the same id when it was not deleted.
- * @example categoryThatTookOver(state, known.categoryId)
- */
-function categoryThatTookOver(
-  state: OfflineWorkspace,
-  categoryId: string,
-): string {
-  const receipts = state.binding?.deletionReceipts ?? {}
-  const visited = new Set<string>()
-  let current = categoryId
-  // The dashboard's own deletion comes first: the writer can have moved the note's writing elsewhere since.
-  let next = receipts[current] ?? state.categoryMoves[current]
-  while (next !== undefined && !visited.has(current)) {
-    visited.add(current)
-    current = next
-    next = receipts[current] ?? state.categoryMoves[current]
-  }
-  return current
 }
 
 /**
@@ -408,7 +368,8 @@ export class WorkspaceService {
       command.type === 'undo' || command.type === 'moveCompletion'
         ? command
         : null
-    const archived = late && (await this.findArchived(late))
+    const known = command.type === 'recordCompletedTask' ? command : late
+    const archived = known && (await this.findArchived(known))
     const saved = await this.file.update(
       (current) => {
         if (current.taskAdditionReceipts[command.commandId])
@@ -426,14 +387,10 @@ export class WorkspaceService {
           command.type === 'recordCompletedTask'
             ? forkWorkspace(current)
             : structuredClone(current)
-        if (
-          ('requireActiveCategory' in command &&
-            command.requireActiveCategory) ||
-          command.type === 'recordCompletedTask'
-        )
+        if ('requireActiveCategory' in command && command.requireActiveCategory)
           this.requireActiveCategory(state, command.categoryId)
         if (late) this.reviveSettled(state, late.completionId, archived)
-        this.apply(state, command)
+        this.apply(state, command, archived)
         // Trusted reducers can preserve larger documents; normal saves cannot grant themselves capacity.
         for (const [id, draft] of Object.entries(state.drafts)) {
           if (draft.revision !== current.drafts[id]?.revision)
@@ -725,7 +682,7 @@ export class WorkspaceService {
   }
 
   /**
-   * Finds a completion that only the archive still has, for an Undo or a move.
+   * Finds a completion that only the archive still has, for an Undo, a move or a repeated record.
    * @param command - The completion to change; a command that was applied before needs no search.
    * @returns The archived record, or null when the workspace has it or nothing does.
    * @throws {@link WorkspaceFileError} when the archive is needed and cannot be read.
@@ -771,13 +728,14 @@ export class WorkspaceService {
   ): void {
     if (state.completions[completionId]) return
     const record = state.retiredCompletions[completionId] ?? archived
-    if (!record) return
+    // The dashboard canceled it, so there is nothing to undo here; the command refuses.
+    if (!record || (record.cancelled && !record.restored)) return
     if ('lineId' in record) {
       state.completions[completionId] = {
         ...structuredClone(record),
         categoryId: settledCategory(state, record),
       }
-    } else if (isUndoable(record)) {
+    } else if (isUndoable(record) || record.restored) {
       const row = Object.values(state.drafts)
         .flatMap((draft) => draft.rows)
         .find((candidate) => candidate.completionId === completionId)
@@ -786,9 +744,14 @@ export class WorkspaceService {
         record,
         row?.id ?? this.nextId(),
         settledCategory(state, record),
+        row !== undefined,
       )
     } else return
     delete state.retiredCompletions[completionId]
+    // Today's number was read with this record as the dashboard has it, so a change counts against that.
+    const { remote } = state.completions[completionId]
+    if (state.checkpoint && remote)
+      state.checkpoint.identities[completionId] ??= remote
   }
 
   /**
@@ -1346,6 +1309,7 @@ export class WorkspaceService {
           categoryId: remote.categoryId,
           timezone: completion.timezone,
           cancelled: remote.cancelled,
+          ...(completion.restored ? { restored: true } : {}),
           revision: completion.revision,
           remoteRevision: remote.revision,
           title: completion.title,
@@ -1400,8 +1364,12 @@ export class WorkspaceService {
         // Read here, because midnight can pass while an earlier write finishes.
         const today = this.today()
         const { lines, lastAddedDay } = current.dailyLines
-        if (!lines.length || (lastAddedDay !== null && lastAddedDay >= today))
-          return current
+        // Tomorrow's date stays after a trip west; a later one came from a wrong clock.
+        const isDone =
+          lastAddedDay !== null &&
+          lastAddedDay >= today &&
+          lastAddedDay <= this.today(1)
+        if (!lines.length || isDone) return current
         const state = forkWorkspace(current)
         this.appendDailyLines(state, lines)
         state.dailyLines.lastAddedDay = today
@@ -1464,6 +1432,9 @@ export class WorkspaceService {
     })
     const category = this.liveCategory(state, command.categoryId)
     category.notesOnly = true
+    // A category that was removed on the Dashboard can still have this file; one file has one note.
+    for (const other of state.categories)
+      if (other.file?.path === command.file.path) other.file = null
     category.file = { ...command.file, savedRevision: 0 }
     state.drafts[command.categoryId] = {
       revision: 0,
@@ -1482,7 +1453,7 @@ export class WorkspaceService {
     const draft = this.draft(state, category.id)
     const replaced = draft.rows.map((row) => row.text).join('\n')
     if (replaced !== command.text) {
-      if (replaced.trim())
+      if (replaced !== '')
         state.recoveryCopies.push({
           id: this.nextId(),
           categoryId: category.id,
@@ -1490,7 +1461,7 @@ export class WorkspaceService {
           reason: 'Replaced by the text of its file',
           createdAt: this.now(),
         })
-      draft.rows = this.rows(command.text)
+      draft.rows = this.rowsLike(draft.rows, command.text)
       draft.revision++
     }
     category.file = { ...command.file, savedRevision: draft.revision }
@@ -1572,9 +1543,14 @@ export class WorkspaceService {
   }
 
   /** Applies a validated discriminated command inside the serialized disk transaction.
-   * @example this.apply(state, command)
+   * @param archived - What {@link findArchived} found for the command's completion.
+   * @example this.apply(state, command, archived)
    */
-  private apply(state: OfflineWorkspace, command: WorkspaceCommand): void {
+  private apply(
+    state: OfflineWorkspace,
+    command: WorkspaceCommand,
+    archived: OfflineCompletion | RetiredCompletion | null,
+  ): void {
     if (isCategoryCommand(command)) return this.applyToCategory(state, command)
     switch (command.type) {
       case 'save':
@@ -1582,7 +1558,7 @@ export class WorkspaceService {
       case 'complete':
         return this.completeLine(state, command)
       case 'recordCompletedTask':
-        return this.recordCompletedTask(state, command)
+        return this.recordCompletedTask(state, command, archived)
       case 'undo':
         return this.undoCompletion(state, command)
       case 'clear':
@@ -1645,26 +1621,33 @@ export class WorkspaceService {
   }
 
   /** Records completed work directly in history while preserving the current unfinished draft.
-   * A caller that lost the answer can send the same completion again; it stays one completion.
-   * @example this.recordCompletedTask(state, command)
+   * A caller that lost the answer can send the same completion again; it stays one completion, also
+   * after it was archived, undone or moved.
+   * @param archived - What {@link findArchived} found.
+   * @example this.recordCompletedTask(state, command, archived)
    */
   private recordCompletedTask(
     state: OfflineWorkspace,
     command: Extract<WorkspaceCommand, { type: 'recordCompletedTask' }>,
+    archived: OfflineCompletion | RetiredCompletion | null,
   ): void {
-    const rows = state.drafts[command.categoryId]?.rows
-    if (!rows) throw new WorkspaceCommandError('category-unavailable')
     const recorded =
       state.completions[command.completionId] ??
-      state.retiredCompletions[command.completionId]
+      state.retiredCompletions[command.completionId] ??
+      archived
     if (recorded) {
       if (
-        recorded.originalCategoryId === command.categoryId &&
+        // Without a named category the first request took the one that was selected then.
+        (command.isDefaultCategory ||
+          recorded.originalCategoryId === command.categoryId) &&
         recorded.rawText === command.title
       )
         return
       throw new WorkspaceCommandError('command-conflict')
     }
+    this.requireActiveCategory(state, command.categoryId)
+    const rows = state.drafts[command.categoryId]?.rows
+    if (!rows) throw new WorkspaceCommandError('category-unavailable')
     // A directly recorded completion has no visible draft row; Undo can restore its captured text.
     const completion: OfflineCompletion = {
       id: command.completionId,
@@ -1948,7 +1931,7 @@ export class WorkspaceService {
 
     this.restoreCapturedRow(draft, completion)
 
-    completion.categoryId = effectiveCategory(state, completion.categoryId)
+    completion.categoryId = settledCategory(state, completion)
 
     completion.cancelled = true
 
@@ -2016,7 +1999,8 @@ export class WorkspaceService {
     state: OfflineWorkspace,
     command: Extract<WorkspaceCommand, { type: 'moveCategory' }>,
   ): void {
-    const source = effectiveCategory(state, command.sourceId)
+    // A source that moved already must not name the category that took it over: all of that one would go.
+    const source = command.sourceId
 
     const destination = effectiveCategory(state, command.destinationId)
 
@@ -2212,9 +2196,15 @@ export class WorkspaceService {
     const shownIn = Object.entries(state.drafts).find(([, draft]) =>
       draft.rows.some((row) => row.completionId === completion.id),
     )?.[0]
+    const categoryId = effectiveCategory(state, completion.categoryId)
+    // A category that the old format lost has no note anyone can open.
+    const isLost = state.categories.some(
+      (category) => category.id === categoryId && category.historical,
+    )
+    const fallback = state.categories.find((category) => category.isDefault)
     return this.draft(
       state,
-      shownIn ?? effectiveCategory(state, completion.categoryId),
+      shownIn ?? (isLost && fallback ? fallback.id : categoryId),
     )
   }
 
@@ -2232,10 +2222,26 @@ export class WorkspaceService {
       throw new WorkspaceCommandError('record-unavailable')
     if (effectiveCategory(state, completion.categoryId) === command.categoryId)
       return
+    this.requireNoConflict(state, completion)
     completion.categoryId = command.categoryId
     completion.revision =
       Math.max(completion.revision, completion.remote?.revision ?? 0) + 1
     this.supersedeUnsent(state, completion)
+  }
+
+  /** Refuses to change a task whose two versions still have to be compared.
+   * The change would drop the conflict, and the next upload would replace the dashboard's version unseen.
+   * @example this.requireNoConflict(state, completion)
+   */
+  private requireNoConflict(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+  ): void {
+    const hasConflict = Object.values(state.outbox).some(
+      ({ operation, failure }) =>
+        operation.completionId === completion.id && failure === 'conflict',
+    )
+    if (hasConflict) throw new WorkspaceCommandError('conflict-open')
   }
 
   /** Applies the correctTime command inside the account's durable transaction.
@@ -2246,6 +2252,8 @@ export class WorkspaceService {
     command: Extract<WorkspaceCommand, { type: 'correctTime' }>,
   ): void {
     const completion = this.completion(state, command.completionId)
+
+    this.requireNoConflict(state, completion)
 
     completion.completedAt = command.completedAt
 
@@ -2296,10 +2304,7 @@ export class WorkspaceService {
 
     if (remote.cancelled && command.choice === 'local') {
       // Restore writing for a deliberate new Keep; never resurrect the cancelled identity.
-      const draft = this.draft(
-        state,
-        effectiveCategory(state, completion.categoryId),
-      )
+      const draft = this.noteOf(state, completion)
       if (!completion.restored) this.restoreCapturedRow(draft, completion)
       draft.revision++
       completion.restored = true
@@ -2467,6 +2472,19 @@ export class WorkspaceService {
    */
   private rows(text: string): DraftRow[] {
     return text.split('\n').map((line) => ({ id: this.nextId(), text: line }))
+  }
+
+  /** Makes the rows of a new text and keeps the lines that did not change, with their tasks.
+   * A finished line that lost its task could not be undone in place.
+   * @param before - The rows so far; each is used once, in order.
+   * @example const rows = this.rowsLike(draft.rows, '- [x] Run\nA new line')
+   */
+  private rowsLike(before: DraftRow[], text: string): DraftRow[] {
+    const left = [...before]
+    return this.rows(text).map((row) => {
+      const index = left.findIndex((known) => known.text === row.text)
+      return index === -1 ? row : left.splice(index, 1)[0]!
+    })
   }
 }
 

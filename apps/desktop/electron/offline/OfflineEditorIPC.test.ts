@@ -394,6 +394,55 @@ test('a Settings request for a previous generation is rejected before it reaches
   expect(fixture.controller.command).not.toHaveBeenCalled()
 })
 
+// Value: protects=private notes and file names; fails_when=a command from Settings or its snapshot answers with the text of a note or the place of a file; no_claim=none beyond protects.
+test('Settings gets neither the text of a note nor the place of a file', async () => {
+  // Arrange
+  const fixture = createFixture()
+  const { workspace } = fixture.controller.getSnapshot() as Extract<
+    OfflineEditorSnapshot,
+    { phase: 'ready' }
+  >
+  workspace.categories = [
+    {
+      id: categoryUuid(1),
+      name: 'Plans',
+      color: 'blue',
+      parentId: null,
+      isDefault: true,
+      removed: false,
+      historical: false,
+      notesOnly: true,
+      file: {
+        path: '/Users/me/PRIVATE PLAN.md',
+        hash: 'a'.repeat(64),
+        crlf: false,
+        bom: false,
+        savedRevision: 0,
+      },
+      fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
+    },
+  ]
+
+  // Act
+  const answers = [
+    await fixture.handler('settings-window-snapshot')(fixture.settingsEvent),
+    await fixture.handler('settings-window-category-command')(
+      fixture.settingsEvent,
+      1,
+      {
+        type: 'categoryRename',
+        commandId: randomUUID(),
+        categoryId: categoryUuid(1),
+        name: 'Reading',
+      },
+    ),
+  ]
+
+  // Assert
+  expect(answers).toMatchObject([{ phase: 'ready' }, { ok: true }])
+  expect(JSON.stringify(answers)).not.toContain('PRIVATE')
+})
+
 test('Settings category commands reach the workspace with the current generation', async () => {
   // Arrange
   const fixture = createFixture()

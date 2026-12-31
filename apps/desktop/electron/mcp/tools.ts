@@ -157,7 +157,8 @@ export const coreLiveTools = {
       rows: z.array(
         z.strictObject({
           ...DraftRowSchema.shape,
-          text: z.string().regex(/^[^\n]*$/),
+          // The editor joins rows with a line feed; a carriage return would shift every place after it.
+          text: z.string().regex(/^[^\r\n]*$/),
         }),
       ),
     }),
@@ -483,11 +484,9 @@ export const coreLiveTools = {
       choice: z.enum(['local', 'server']),
       expectedLocalRevision: revision,
       expectedRemoteRevision: revision,
-      expectedRemoteCategoryId: id
-        .optional()
-        .describe(
-          'remote.categoryId from the record you read; another category there refuses the choice.',
-        ),
+      expectedRemoteCategoryId: id.describe(
+        'remote.categoryId from the record you read; another category there refuses the choice.',
+      ),
     }),
   ),
   resolve_sync_detail: tool(

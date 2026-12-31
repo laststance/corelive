@@ -9,6 +9,8 @@ type WorkspaceCommandReason =
   | 'finished-line'
   | 'record-unavailable'
   | 'conflict-unavailable'
+  // The two versions of a task have to be compared before it can change.
+  | 'conflict-open'
   // Local category refusals (C5): never a storage failure.
   | CategoryRefusal
 
