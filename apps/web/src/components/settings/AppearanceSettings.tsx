@@ -59,7 +59,9 @@ export function AppearanceSettings(): ReactElement {
       <div
         className={cn(
           'mt-3 flex min-h-11 flex-wrap items-center gap-x-3 text-sm text-muted-foreground',
-          (isChanged || status !== 'idle') && 'sticky bottom-0 bg-background',
+          (isChanged || status !== 'idle') &&
+            'sticky bottom-0 border-t bg-background',
+          status === 'error' && 'text-destructive',
         )}
       >
         <p role="status">{STATUS_TEXT[status]}</p>

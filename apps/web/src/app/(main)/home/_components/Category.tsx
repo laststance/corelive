@@ -324,7 +324,7 @@ function CategorySidebarRow({
         // Keeps a long name from running under its number.
         className={completionCount > 0 ? 'pr-12' : undefined}
         aria-label={path}
-        title={`${path}: ${describeDayCount(category.completionCount)} in all`}
+        title={`${path}: ${describeDayCount(completionCount)} in all`}
         disabled={isConfirmed ? undefined : true}
       >
         {isConfirmed ? (

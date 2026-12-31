@@ -18,6 +18,7 @@ import {
 } from '@/lib/constants/completed'
 import { LOCAL_DAY_QUERY_ANCHOR_TIME } from '@/lib/constants/date'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
+import { isFocusFree } from '@/lib/isFocusFree'
 import {
   JOURNAL_ELEMENT_ID,
   JOURNAL_SEARCH_ELEMENT_ID,
@@ -509,7 +510,7 @@ function useInitialRetry(
     try {
       const result = await refetch({ cancelRefetch: false })
       // Keep the reader's place if they moved elsewhere while the request was pending.
-      if (result.isSuccess && document.activeElement === button) {
+      if (result.isSuccess && isFocusFree(button)) {
         journalRef.current?.focus({ preventScroll: true })
       }
     } finally {
