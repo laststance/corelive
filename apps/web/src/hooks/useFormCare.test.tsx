@@ -1865,3 +1865,74 @@ test('the button for Google has the focus after a lost request also when a press
     screen.getByRole('button', { name: 'Continue with Google' }),
   ).toHaveFocus()
 })
+
+// The next cases come from the critique of the running pages.
+
+test('a corrected field is not described by its old mistake any more, and gets it back when the answer is the same', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const Linked = () => {
+    const formRef = useFormCare(() => undefined)
+    return (
+      <div ref={formRef}>
+        <h1 className="cl-headerTitle">Sign in</h1>
+        <form>
+          <div className="cl-formField">
+            <input aria-label="Name" aria-describedby="reason" />
+            <p id="reason" className="cl-formFieldErrorText">
+              No account has this name.
+            </p>
+          </div>
+          <button type="submit">Continue</button>
+        </form>
+      </div>
+    )
+  }
+  const { container } = render(<Linked />)
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  expect(field).toHaveAccessibleDescription('No account has this name.')
+
+  // Act
+  fireEvent.input(field, { target: { value: 'hana_kato' } })
+  expect(field).not.toHaveAccessibleDescription()
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  reportRequest(422)
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+
+  // Assert
+  expect(field).toHaveAccessibleDescription('No account has this name.')
+})
+
+test('Enter in the boxes for the code presses Continue', () => {
+  // Arrange
+  const press = vi.fn()
+  const Code = () => {
+    const formRef = useFormCare(() => undefined)
+    return (
+      <div ref={formRef}>
+        <h1 className="cl-headerTitle">Check your email</h1>
+        <div className="cl-otpCodeField">
+          <input aria-label="Enter verification code" />
+        </div>
+        <button className="cl-formButtonPrimary" onClick={press}>
+          Continue
+        </button>
+      </div>
+    )
+  }
+  render(<Code />)
+
+  // Act
+  fireEvent.keyDown(
+    screen.getByRole('textbox', { name: 'Enter verification code' }),
+    { key: 'Enter' },
+  )
+  fireEvent.keyDown(
+    screen.getByRole('textbox', { name: 'Enter verification code' }),
+    { key: 'Enter', repeat: true },
+  )
+
+  // Assert
+  expect(press).toHaveBeenCalledTimes(1)
+})

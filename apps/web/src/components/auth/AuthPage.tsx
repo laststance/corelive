@@ -318,7 +318,7 @@ function ClerkForm({ flow }: { flow: AuthFlow }) {
   const [nextPath] = useState(() =>
     resolvePostLoginPath(readAuthQuery(), window.location.origin),
   )
-  const [names] = useState(() => {
+  const [names, setNames] = useState(() => {
     const now = Date.now()
     const left = leftBehind[flow]
     const typed = {
@@ -331,16 +331,32 @@ function ClerkForm({ flow }: { flow: AuthFlow }) {
     handedOver = { names: {}, until: 0 }
     delete leftBehind[flow]
   })
+  /** What stood in the first step when it was sent. "Change" on a later step would open it empty. */
+  const sentRef = useRef<TypedNames>({})
   // Clerk loads the form itself after its script, and draws nothing until it is there.
   const props = {
     forceRedirectUrl: nextPath,
     fallback: <AuthLoading flow={flow} isLeaving={false} />,
     ...names,
   }
-  return flow === 'sign-in' ? (
-    <SignIn {...props} />
-  ) : (
-    <SignUp path="/sign-up" {...props} />
+  if (flow === 'sign-up') return <SignUp path="/sign-up" {...props} />
+  return (
+    <div
+      className="contents"
+      onSubmitCapture={({ currentTarget }) => {
+        const sent = readTypedNames(currentTarget)
+        if (Object.keys(sent).length > 0) sentRef.current = sent
+      }}
+      onClickCapture={({ target }) => {
+        if (
+          target instanceof Element &&
+          target.closest('.cl-identityPreviewEditButton')
+        )
+          setNames({ initialValues: sentRef.current })
+      }}
+    >
+      <SignIn {...props} />
+    </div>
   )
 }
 

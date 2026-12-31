@@ -84,6 +84,8 @@ export function useFormCare(
     /** Fields that somebody corrects right now. Clerk does not mark one again that it has marked already.
      * It is weak, so that a field that is gone takes what was typed along. */
     const corrected = new WeakSet<HTMLInputElement>()
+    /** The ids of reasons that are hidden while somebody corrects their field; see {@link hideFromReaders}. */
+    const ownIds = new WeakMap<Element, string>()
     /** The reason that stood at a field when somebody began to correct it. */
     const reasonAtEdit = new WeakMap<Element, string>()
     const findFirstWrong = (): HTMLElement | null =>
@@ -161,7 +163,9 @@ export function useFormCare(
         (place) =>
           !place.closest(HIDDEN_SELECTOR) &&
           getComputedStyle(place).visibility !== 'hidden' &&
-          (linked === null || place.id === '' || linked.includes(place.id)),
+          (linked === null ||
+            place.id === '' ||
+            linked.includes(ownIds.get(place) ?? place.id)),
       )
       return reason?.textContent ?? ''
     }
@@ -190,6 +194,30 @@ export function useFormCare(
       )
     }
 
+    /** Takes the reasons of a field away from screen readers, which would go on reading them. The link of the field
+     * belongs to Clerk, so the reason gets another id, and the link leads nowhere for a while.
+     * @example hideFromReaders(field)
+     */
+    const hideFromReaders = (field: Element): void => {
+      for (const reason of field.querySelectorAll(ANSWER_SELECTOR)) {
+        if (reason.id === '' || ownIds.has(reason)) continue
+        ownIds.set(reason, reason.id)
+        reason.id += '-corrected'
+      }
+    }
+    /** Gives the reasons of a field their own ids back.
+     * @example showToReaders(field)
+     */
+    const showToReaders = (field: Element): void => {
+      for (const reason of field.querySelectorAll(ANSWER_SELECTOR)) {
+        const id = ownIds.get(reason)
+        // Clerk can have given the id to a new reason meanwhile.
+        if (id !== undefined && !root.querySelector(`[id="${id}"]`))
+          reason.id = id
+        ownIds.delete(reason)
+      }
+    }
+
     /** Shows the mistakes of an answer.
      * @example settleAnswer(press)
      */
@@ -204,6 +232,7 @@ export function useFormCare(
         // The answer is about other words than the ones that stand there now.
         if (!field || press.typed.has(input)) continue
         field.removeAttribute('data-edited')
+        showToReaders(field)
         if (corrected.delete(input) && readReason(field) !== '')
           input.setAttribute('aria-invalid', 'true')
         if (!press.isPasswordRefused) serverReasons.delete(input)
@@ -374,8 +403,9 @@ export function useFormCare(
       if (hasRules()) return
       for (const field of root.querySelectorAll('[data-edited]')) {
         const reason = readReason(field)
-        if (reason !== '' && reason !== reasonAtEdit.get(field))
-          field.removeAttribute('data-edited')
+        if (reason === '' || reason === reasonAtEdit.get(field)) continue
+        field.removeAttribute('data-edited')
+        showToReaders(field)
       }
     }
 
@@ -406,9 +436,9 @@ export function useFormCare(
         '[data-hint] input[aria-describedby]',
       )) {
         const ids = input.getAttribute('aria-describedby')?.split(' ') ?? []
-        const isReasonLinked = ids.some((id) =>
-          root.querySelector(`[id="${id}"]`)?.matches('.cl-formFieldErrorText'),
-        )
+        const isReasonLinked = [
+          ...root.querySelectorAll('.cl-formFieldErrorText'),
+        ].some((reason) => ids.includes(ownIds.get(reason) ?? reason.id))
         if (!isReasonLinked) input.removeAttribute('aria-describedby')
       }
       for (const alert of root.querySelectorAll('.cl-alert:not([role])'))
@@ -452,6 +482,7 @@ export function useFormCare(
       if (field && !field.hasAttribute('data-edited')) {
         reasonAtEdit.set(field, readReason(field))
         field.setAttribute('data-edited', '')
+        hideFromReaders(field)
       }
       const wasWrong = target.getAttribute('aria-invalid') === 'true'
       serverReasons.delete(target)
@@ -562,6 +593,17 @@ export function useFormCare(
         watch.begin(button, { isExact: true })
     }
 
+    /** Enter in the boxes for the code asks for the same as the button. Clerk itself hears it only there. */
+    const pressForCode = (event: KeyboardEvent): void => {
+      const { key, target, isComposing, repeat } = event
+      if (key !== 'Enter' || isComposing || !(target instanceof Element)) return
+      if (!target.closest('.cl-otpCodeField') || target.closest('form')) return
+      event.preventDefault()
+      // Somebody who holds the key asks once.
+      if (!repeat)
+        root.querySelector<HTMLElement>('.cl-formButtonPrimary')?.click()
+    }
+
     const checkLeft = (input: HTMLInputElement): void => {
       checkField(input)
       onHint(findRule(input) ?? '')
@@ -612,6 +654,7 @@ export function useFormCare(
     })
     root.addEventListener('input', markEdited)
     root.addEventListener('focusout', noteLeave)
+    root.addEventListener('keydown', pressForCode)
     root.addEventListener('focusin', noteArrival)
     // Clerk can stop the event, so it is heard on its way down.
     root.addEventListener('submit', markPressed, true)
@@ -628,6 +671,7 @@ export function useFormCare(
       observer.disconnect()
       root.removeEventListener('input', markEdited)
       root.removeEventListener('focusout', noteLeave)
+      root.removeEventListener('keydown', pressForCode)
       root.removeEventListener('focusin', noteArrival)
       root.removeEventListener('submit', markPressed, true)
       root.removeEventListener('click', noteNewCode, true)

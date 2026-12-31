@@ -150,7 +150,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         errorDescription,
       })
       setErrorMessage(
-        'The sign-in was stopped or refused. Go back to CoreLive and press “Continue in your browser” again.',
+        'The sign-in was stopped or refused. Go back to CoreLive and open the browser from there again.',
       )
       return
     }
@@ -159,7 +159,7 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
     if (!state) {
       setStatus('error')
       setErrorMessage(
-        'This sign-in link is not complete. Go back to CoreLive and press “Continue in your browser” again.',
+        'This sign-in link is not complete. Go back to CoreLive and open the browser from there again.',
       )
       return
     }
