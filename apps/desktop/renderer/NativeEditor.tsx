@@ -101,12 +101,6 @@ function PreparedEditor({
   const [details, setDetails] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
-  const [seenError, setSeenError] = useState(state.error)
-  if (state.error !== seenError) {
-    setSeenError(state.error)
-    // "Restored to …" beside "Could not save …" would read as one result.
-    if (state.error) setFeedback(null)
-  }
   useEffect(() => {
     if (feedback?.expiresAt === undefined) return
     // Only this acknowledged message expires; later action feedback keeps its own lifetime.
@@ -203,8 +197,13 @@ function PreparedEditor({
   )
 
   const undo = async (completion: OfflineCompletion): Promise<void> => {
+    const pressedButton = document.activeElement
     const noteId = await store.undo(completion.id)
-    if (noteId === null) return
+    if (noteId === null) {
+      // An earlier "Restored to …" beside the error would read as one result.
+      setFeedback(null)
+      return
+    }
     // A category can get another name while the answer is on its way.
     const answered = store.getSnapshot().main
     const { categories, selectedCategoryId } =
@@ -213,7 +212,7 @@ function PreparedEditor({
     setFeedback({
       text: `Restored to ${note ? getCategoryPath(note, categories) : 'its category'}.`,
       ...(noteId !== selectedCategoryId ? { categoryId: noteId } : {}),
-      isUndo: true,
+      undoneBy: pressedButton,
     })
   }
   const closeDetails = (): void => {

@@ -16,8 +16,8 @@ export type ActionFeedback = {
   text: string
   categoryId?: string
   expiresAt?: number
-  /** Undo takes away the button that was pressed, so {@link NativeDetails} moves the focus to the message. */
-  isUndo?: true
+  /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
+  undoneBy?: Element | null
 }
 export type ActionOutcome = {
   success: string
@@ -298,28 +298,35 @@ function SyncStatus({ main, store, run }: FooterProps) {
 }
 
 /** Announces an actual action result and offers optional navigation after cross-category restoration.
- * {@link NativeDetails} shows it below its lists.
- * @example <ActionMessage feedback={feedback} onDismiss={dismiss} onSelect={select} />
+ * {@link NativeDetails} shows it below its lists, together with the reason for a failure.
+ * Two lines of text in all leave room for the lists in the lowest window; the tooltips have the rest.
+ * @example <ActionMessage error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */
 export function ActionMessage({
+  error,
   feedback,
   onDismiss,
   onSelect,
 }: {
-  feedback: ActionFeedback
-} & Pick<FooterProps, 'onDismiss' | 'onSelect'>) {
+  error: string | null
+} & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
+  const lines = error && feedback ? 'truncate' : 'line-clamp-2'
   return (
     <div className="flex items-center">
-      <p
-        role="status"
-        // Two lines leave room for the lists in the lowest window; the tooltip has the rest.
-        // Padding here would show the top of a third line.
-        className="line-clamp-2 min-w-0 flex-1 text-xs"
-        title={feedback.text}
-      >
-        {feedback.text}
-      </p>
-      {feedback.categoryId !== undefined && (
+      {/* The space above and below stands here: on the text it would show the top of a third line. */}
+      <div className="min-w-0 flex-1 py-1.5 text-xs">
+        {error && (
+          <p className={lines} title={error}>
+            {error}
+          </p>
+        )}
+        {feedback && (
+          <p role="status" className={lines} title={feedback.text}>
+            {feedback.text}
+          </p>
+        )}
+      </div>
+      {feedback?.categoryId !== undefined && (
         <Button
           className="offline-action"
           variant="ghost"
@@ -329,16 +336,18 @@ export function ActionMessage({
           View
         </Button>
       )}
-      <Button
-        className="offline-action"
-        variant="ghost"
-        size="sm"
-        aria-label="Dismiss message"
-        title="Dismiss"
-        onClick={onDismiss}
-      >
-        <X aria-hidden="true" />
-      </Button>
+      {feedback && (
+        <Button
+          className="offline-action"
+          variant="ghost"
+          size="sm"
+          aria-label="Dismiss message"
+          title="Dismiss"
+          onClick={onDismiss}
+        >
+          <X aria-hidden="true" />
+        </Button>
+      )}
     </div>
   )
 }

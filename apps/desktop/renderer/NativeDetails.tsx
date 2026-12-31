@@ -178,8 +178,7 @@ export function NativeDetails({
   const messageSlot = useRef<HTMLDivElement>(null)
   /** A result that was there before Details opened has had its turn. */
   const seenFeedback = useRef(feedback)
-  /** The last button that was pressed since Details opened. */
-  const pressedButton = useRef<Element | null>(null)
+  const pane = useRef<HTMLDivElement>(null)
   const repairOpener = useRef<HTMLElement | null>(null)
   const [offsets, setOffsets] = useState({ details: 0, undo: 0, recovery: 0 })
   const [repair, setRepair] = useState<Repair | null>(null)
@@ -192,24 +191,26 @@ export function NativeDetails({
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null
+    // A new action begins, so the result of the last one is no longer the newest.
+    onDismiss()
     setRepair(next)
   }
   useEffect(() => {
     heading.current?.focus()
   }, [])
   useEffect(() => {
-    const isNewUndo =
-      feedback?.isUndo === true && feedback !== seenFeedback.current
+    const undoneBy =
+      feedback === seenFeedback.current ? undefined : feedback?.undoneBy
     seenFeedback.current = feedback
     // The pressed button is off while its command runs, which drops the focus, and after Undo it goes
-    // away with its row. Someone who went on to another control keeps their place, and an open dialog
-    // keeps the focus and shows its own error.
+    // away with its row. Someone who went on to another control keeps their place, and so does the
+    // Undo button in the header. An open dialog keeps the focus and shows its own error.
     const focused = document.activeElement
     const takesFocus =
       repair === null &&
       (focused === document.body
-        ? isNewUndo || error !== null
-        : isNewUndo && focused === pressedButton.current)
+        ? undoneBy !== undefined || error !== null
+        : focused === undoneBy && pane.current?.contains(focused) === true)
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- the message to focus exists only after this render
     if (takesFocus) messageSlot.current?.focus()
   }, [feedback, error, repair])
@@ -269,9 +270,7 @@ export function NativeDetails({
 
   return (
     <div
-      onClickCapture={(event) => {
-        pressedButton.current = (event.target as Element).closest('button')
-      }}
+      ref={pane}
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented && !repair) {
@@ -561,24 +560,16 @@ export function NativeDetails({
           tabIndex={-1}
           className="shrink-0 rounded border border-border bg-popover pl-3 text-sm text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          {error && (
-            <div className="py-1.5 pr-3">
-              <p className="line-clamp-2 text-xs" title={error}>
-                {error}
-              </p>
-            </div>
-          )}
-          {feedback && (
-            <ActionMessage
-              feedback={feedback}
-              onDismiss={() => {
-                onDismiss()
-                // The pressed button goes away; from the title Escape still closes Details.
-                heading.current?.focus({ preventScroll: true })
-              }}
-              onSelect={onSelect}
-            />
-          )}
+          <ActionMessage
+            error={error}
+            feedback={feedback}
+            onDismiss={() => {
+              onDismiss()
+              // The pressed button goes away; from the title Escape still closes Details.
+              heading.current?.focus({ preventScroll: true })
+            }}
+            onSelect={onSelect}
+          />
         </div>
       )}
     </div>
