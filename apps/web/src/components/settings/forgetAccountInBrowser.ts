@@ -1,4 +1,8 @@
 import { SELECTED_CATEGORY_STORAGE_KEY } from '@/hooks/useSelectedCategory'
+import {
+  THEME_OWNER_STORAGE_KEY,
+  THEME_STORAGE_KEY,
+} from '@/lib/constants/theme'
 import { openStorage } from '@/lib/openStorage'
 
 /**
@@ -14,6 +18,9 @@ export function forgetAccountInBrowser(clerkId: string): void {
   if (!storage) return
   // It names no account, but it is a category of the one that was open last.
   storage.removeItem(SELECTED_CATEGORY_STORAGE_KEY)
+  // Without its owner, the next person would start with this theme.
+  if (storage.getItem(THEME_OWNER_STORAGE_KEY) === clerkId)
+    storage.removeItem(THEME_STORAGE_KEY)
   const keys = Array.from({ length: storage.length }, (_, index) =>
     storage.key(index),
   )

@@ -178,7 +178,7 @@ describeIfDb('account.delete', () => {
     // Act
     const result = await call(
       deleteAccount,
-      { confirmation: 'delete' },
+      { confirmation: 'delete', expectedAccountId: ada.clerkId },
       ada.context,
     )
 
@@ -205,7 +205,11 @@ describeIfDb('account.delete', () => {
     // Arrange
     const ada = signInAsNewAccount()
     await useAccount(ada.clerkId)
-    await call(deleteAccount, { confirmation: 'delete' }, ada.context)
+    await call(
+      deleteAccount,
+      { confirmation: 'delete', expectedAccountId: ada.clerkId },
+      ada.context,
+    )
 
     // Act
     const nextRequest = call(whoami, undefined, ada.context)
@@ -229,12 +233,12 @@ describeIfDb('account.delete', () => {
     // Act
     const first = await call(
       deleteAccount,
-      { confirmation: 'delete' },
+      { confirmation: 'delete', expectedAccountId: ada.clerkId },
       ada.context,
     )
     const second = await call(
       deleteAccount,
-      { confirmation: 'delete' },
+      { confirmation: 'delete', expectedAccountId: ada.clerkId },
       ada.context,
     )
 
@@ -268,7 +272,7 @@ describeIfDb('account.delete', () => {
     // Act
     const result = await call(
       deleteAccount,
-      { confirmation: 'delete' },
+      { confirmation: 'delete', expectedAccountId: ada.clerkId },
       ada.context,
     )
 
@@ -286,7 +290,11 @@ describeIfDb('account.delete', () => {
     const before = await countRows(adaId)
 
     // Act
-    const attempt = call(deleteAccount, input as never, ada.context)
+    const attempt = call(
+      deleteAccount,
+      { expectedAccountId: ada.clerkId, ...input } as never,
+      ada.context,
+    )
 
     // Assert
     await expect(attempt).rejects.toMatchObject({ code: 'BAD_REQUEST' })
@@ -294,11 +302,31 @@ describeIfDb('account.delete', () => {
     expect(deleteUser).not.toHaveBeenCalled()
   })
 
+  test('an account that signed in after the question was asked is not deleted', async () => {
+    // Arrange: Ada confirmed in one tab, and Grace signed in from another tab of the browser
+    const ada = signInAsNewAccount()
+    const grace = signInAsNewAccount()
+    const graceId = await useAccount(grace.clerkId)
+    const before = await countRows(graceId)
+
+    // Act
+    const attempt = call(
+      deleteAccount,
+      { confirmation: 'delete', expectedAccountId: ada.clerkId },
+      grace.context,
+    )
+
+    // Assert
+    await expect(attempt).rejects.toMatchObject({ code: 'FORBIDDEN' })
+    expect(await countRows(graceId)).toEqual(before)
+    expect(deleteUser).not.toHaveBeenCalled()
+  })
+
   test('a request without a sign-in deletes nothing', async () => {
     // Arrange / Act
     const attempt = call(
       deleteAccount,
-      { confirmation: 'delete' },
+      { confirmation: 'delete', expectedAccountId: 'user_ada' },
       { context: { headers: new Headers() } },
     )
 

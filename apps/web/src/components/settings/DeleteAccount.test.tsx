@@ -25,12 +25,16 @@ vi.mock('@/lib/orpc/client-query', () => ({
   },
 }))
 
+let queryClient: QueryClient
+
 /** Opens the dialog as a person does from the Settings page. */
 async function openDialog() {
   const user = userEvent.setup()
+  queryClient = new QueryClient()
+  queryClient.setQueryData(['journal'], ['Water the plants'])
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <DeleteAccount clerkId="user_ada" />
+    <QueryClientProvider client={queryClient}>
+      <DeleteAccount clerkId="user_ada" email="ada@example.com" />
     </QueryClientProvider>,
   )
   await user.click(screen.getByRole('button', { name: 'Delete account' }))
@@ -63,7 +67,10 @@ test('the typed word deletes the account and leads to the start page', async () 
   await user.click(confirm)
 
   // Assert
-  expect(deleteOnServer.mock.calls[0]?.[0]).toEqual({ confirmation: 'delete' })
+  expect(deleteOnServer.mock.calls[0]?.[0]).toEqual({
+    confirmation: 'delete',
+    expectedAccountId: 'user_ada',
+  })
   expect(signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' })
   // Another person who uses this browser keeps their choices.
   expect(Object.keys(window.localStorage)).toEqual([
@@ -219,4 +226,59 @@ test('a second press after the account is gone says how to find out', async () =
       'You are no longer signed in. If you cannot sign in again, your account is deleted.',
     ),
   ).toBeVisible()
+})
+
+test('the dialog names the account that it deletes', async () => {
+  // Act
+  await openDialog()
+
+  // Assert
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('ada@example.com')
+})
+
+test('when only the sign-in is left, no finished line stays in the browser', async () => {
+  // Arrange
+  window.localStorage.setItem('REACT_QUERY_OFFLINE_CACHE', 'Water the plants')
+  deleteOnServer.mockResolvedValue({ isSignInDeleted: false })
+  const user = await openDialog()
+
+  // Act
+  await user.keyboard('delete{Enter}')
+
+  // Assert
+  expect(
+    await screen.findByText(/The sign-in could not be removed/),
+  ).toBeVisible()
+  expect(window.localStorage.getItem('REACT_QUERY_OFFLINE_CACHE')).toBeNull()
+  expect(queryClient.getQueryData(['journal'])).toBeUndefined()
+})
+
+test('another account that signed in meanwhile stays, and the person learns it', async () => {
+  // Arrange
+  deleteOnServer.mockRejectedValue(new ORPCError('FORBIDDEN'))
+  const user = await openDialog()
+
+  // Act
+  await user.keyboard('delete{Enter}')
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Nothing was deleted, because another account is signed in now. Reload the page.',
+    ),
+  ).toBeVisible()
+  expect(signOut).not.toHaveBeenCalled()
+})
+
+test('the next person does not start with the theme of the deleted account', async () => {
+  // Arrange
+  window.localStorage.setItem('corelive-theme', 'dark')
+  window.localStorage.setItem('corelive-dashboard-theme-owner', 'user_ada')
+  const user = await openDialog()
+
+  // Act
+  await user.keyboard('delete{Enter}')
+
+  // Assert
+  expect(window.localStorage.getItem('corelive-theme')).toBeNull()
 })

@@ -29,6 +29,8 @@ import { forgetAccountInBrowser } from './forgetAccountInBrowser'
  * @example describeFailure(new TypeError('Failed to fetch'))
  */
 function describeFailure(error: Error): string {
+  if (error instanceof ORPCError && error.code === 'FORBIDDEN')
+    return 'Nothing was deleted, because another account is signed in now. Reload the page.'
   // The answer to an earlier press was lost, and the sign-in ended with the account.
   if (error instanceof ORPCError && error.code === 'UNAUTHORIZED')
     return 'You are no longer signed in. If you cannot sign in again, your account is deleted.'
@@ -41,11 +43,19 @@ function describeFailure(error: Error): string {
  * {@link AccountSettings} renders it. The dialog stays open until everything is deleted, because the
  * second of two steps can fail, and then the same button has to be pressed again.
  * @param clerkId - Clerk ID of the account; the browser forgets what it keeps under it.
- * @example <DeleteAccount clerkId={user?.id} />
+ * @param email - Address that the dialog names, so that nobody deletes the wrong one of two accounts.
+ * @example <DeleteAccount clerkId={user.id} email="ada@example.com" />
  */
-export function DeleteAccount({ clerkId }: { clerkId: string | undefined }) {
+export function DeleteAccount({
+  clerkId,
+  email,
+}: {
+  clerkId: string
+  email: string | undefined
+}) {
   const { signOut } = useClerk()
-  const [isOpen, setIsOpen] = useState(false)
+  // The account that the open dialog names. The server refuses when another one is signed in by then.
+  const [askedFor, setAskedFor] = useState<string | null>(null)
   const [typed, setTyped] = useState('')
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -66,13 +76,18 @@ export function DeleteAccount({ clerkId }: { clerkId: string | undefined }) {
     event: FormEvent<HTMLFormElement>,
   ): Promise<void> => {
     event.preventDefault()
-    if (!isConfirmed || isBusy) return
+    if (!isConfirmed || isBusy || askedFor === null) return
     const result = await deletion
-      .mutateAsync({ confirmation: DELETE_ACCOUNT_CONFIRMATION })
+      .mutateAsync({
+        confirmation: DELETE_ACCOUNT_CONFIRMATION,
+        expectedAccountId: askedFor,
+      })
       .catch(() => null)
-    if (!result?.isSignInDeleted) return
+    if (!result) return
+    // The data is gone now, also when the sign-in is left.
     forgetQueries()
-    if (clerkId) forgetAccountInBrowser(clerkId)
+    forgetAccountInBrowser(askedFor)
+    if (!result.isSignInDeleted) return
     try {
       await signOut({ redirectUrl: '/' })
     } catch {
@@ -89,11 +104,11 @@ export function DeleteAccount({ clerkId }: { clerkId: string | undefined }) {
         finished lines on your Macs stay there.
       </p>
       <AlertDialog
-        open={isOpen}
+        open={askedFor !== null}
         onOpenChange={(willBeOpen) => {
           // Escape must not hide a deletion that is under way.
           if (isBusy) return
-          setIsOpen(willBeOpen)
+          setAskedFor(willBeOpen ? clerkId : null)
           if (willBeOpen) return
           setTyped('')
           deletion.reset()
@@ -115,9 +130,9 @@ export function DeleteAccount({ clerkId }: { clerkId: string | undefined }) {
             <AlertDialogHeader>
               <AlertDialogTitle>Delete your account?</AlertDialogTitle>
               <AlertDialogDescription>
-                This deletes your account and the finished lines, categories and
-                skills in it. The notes and finished lines on your Macs stay
-                there. This cannot be undone.
+                This deletes the account{email ? ` ${email}` : ''} and the
+                finished lines, categories and skills in it. The notes and
+                finished lines on your Macs stay there. This cannot be undone.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="grid gap-2">

@@ -311,7 +311,7 @@ describeIfDb('Clerk webhook deliveries against an existing database', () => {
   })
 
   test('stores a re-registered Clerk account without the address a deleted account still holds, leaving the stale row untouched', async () => {
-    // Arrange — no user.deleted handler exists, so the old account's row keeps the address.
+    // Arrange — Clerk deleted the old account, and its user.deleted event has not arrived yet.
     const staleClerkId = freshClerkId()
     const newClerkId = freshClerkId()
     const sharedEmail = `${newClerkId}@example.com`

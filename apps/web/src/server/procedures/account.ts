@@ -8,6 +8,7 @@ import {
   DeleteAccountInputSchema,
   DeleteAccountOutputSchema,
 } from '@/server/schemas/account'
+import { assertAccount } from '@/server/utils/assertAccount'
 
 /**
  * Reads the primary email of a Clerk user server-side, whenever `User.email` is still null (EA2).
@@ -54,12 +55,14 @@ export const whoami = authMiddleware
  * The data goes first. If Clerk fails after that, the person can still sign in and press again; the
  * other order could leave data that nobody can reach. Every step can be repeated.
  * @returns `isSignInDeleted`: false when the data is gone and the sign-in is not.
- * @example await orpc.account.delete.call({ confirmation: 'delete' }) // => { isSignInDeleted: true }
+ * @throws {ORPCError} FORBIDDEN when another account signed in after the person confirmed.
+ * @example await orpc.account.delete.call({ confirmation: 'delete', expectedAccountId: 'user_123' }) // => { isSignInDeleted: true }
  */
 export const deleteAccount = signInMiddleware
   .input(DeleteAccountInputSchema)
   .output(DeleteAccountOutputSchema)
-  .handler(async ({ context }) => {
+  .handler(async ({ context, input }) => {
+    assertAccount(context.clerkId, input.expectedAccountId)
     await deleteAccountData(context.clerkId)
     return { isSignInDeleted: await deleteSignIn(context.clerkId) }
   })

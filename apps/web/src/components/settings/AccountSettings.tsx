@@ -71,7 +71,7 @@ export function AccountSettings() {
         where you are signed in.
       </p>
       <LineExport />
-      <DeleteAccount clerkId={user?.id} />
+      {user ? <DeleteAccount clerkId={user.id} email={email} /> : null}
     </SettingsSection>
   )
 }
