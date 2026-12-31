@@ -30,7 +30,12 @@ const nameOfKey = (value: string): string =>
 const isKeyOf = (node: ts.Expression): boolean =>
   /(^|\.)(key|code)(\.toLowerCase\(\))?$/.test(node.getText())
 
-/** Tells whether the condition around a comparison also asks for ⌘. */
+/**
+ * Tells whether the condition around a comparison also asks for ⌘.
+ *
+ * `key === 'b' && metaKey` does. So does `key !== 'Enter' || !metaKey`, because it leaves out
+ * everything else.
+ */
 function needsCommand(comparison: ts.Node): boolean {
   let condition = comparison
   while (
@@ -38,8 +43,34 @@ function needsCommand(comparison: ts.Node): boolean {
     ts.isParenthesizedExpression(condition.parent)
   )
     condition = condition.parent
-  // `!event.metaKey` asks for the key without ⌘. `key !== 'Enter' || !(event.metaKey || …)` leaves out all but ⌘ Enter.
-  return /(?<!!\s*(?:\w+\.)?)\bmetaKey\b/.test(condition.getText())
+  const text = condition.getText()
+  if (!/\bmetaKey\b/.test(text)) return false
+  const isWithoutCommand = /!\s*(\w+\.)?metaKey\b|!\([^()]*\bmetaKey\b/.test(
+    text,
+  )
+  const isForOtherKeys =
+    ts.isBinaryExpression(comparison) &&
+    comparison.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
+  return isWithoutCommand === isForOtherKeys
+}
+
+/** Finds the text of a constant, in the function around a place first and then in the file. */
+function textOfConstant(name: ts.Node): string | undefined {
+  for (let scope: ts.Node = name; scope.parent; scope = scope.parent) {
+    const around = scope.parent
+    if (!ts.isBlock(around) && !ts.isSourceFile(around)) continue
+    for (const statement of around.statements)
+      if (ts.isVariableStatement(statement))
+        for (const { name: each, initializer } of statement.declarationList
+          .declarations)
+          if (
+            each.getText() === name.getText() &&
+            initializer &&
+            ts.isStringLiteralLike(initializer)
+          )
+            return initializer.text
+  }
+  return undefined
 }
 
 /**
@@ -62,18 +93,10 @@ export function readKeys(repository: string): Map<string, string[]> {
         ts.ScriptTarget.Latest,
         true,
       )
-      const constants = new Map<string, string>()
-      // Only those of the file: a function can use the same name for something else.
-      for (const statement of source.statements)
-        if (ts.isVariableStatement(statement))
-          for (const { name, initializer } of statement.declarationList
-            .declarations)
-            if (initializer && ts.isStringLiteralLike(initializer))
-              constants.set(name.getText(), initializer.text)
       const add = (node: ts.Node, comparison?: ts.Node): void => {
         const value = ts.isStringLiteralLike(node)
           ? node.text
-          : constants.get(node.getText())
+          : textOfConstant(node)
         if (value === undefined) return
         const key = nameOfKey(value)
         // Errors have a `code` and the browser's storage has a `key`. Those are no keys of a keyboard.

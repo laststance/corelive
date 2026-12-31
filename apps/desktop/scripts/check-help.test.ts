@@ -552,6 +552,12 @@ test.each([
     names: ['Save'],
   },
   {
+    title: 'every item of a list that is copied into new objects',
+    source:
+      "const ITEMS = [{ label: 'Save' }, { label: 'Erase all' }]\nexport function Window() { return <>{ITEMS.map((item) => ({ ...item })).map((item) => <button key={item.label}>{item.label}</button>)}</> }",
+    names: ['Save', 'Erase all'],
+  },
+  {
     title: 'texts of a list that stand in one button',
     source:
       "export function Window() { return <button>{['Save', ' changes'].map((word) => word)}</button> }",
@@ -610,15 +616,27 @@ test('reads the keys of a window, with or without ⌘', () => {
       if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return 3
       if (['j', '/'].includes(event.key)) return 4
       if (error.code === 'NOT_FOUND') return 5
+      if (event.key !== 'g' || !event.metaKey) return 6
     }
-    function other() { const SHORTCUT = 'k' }`,
+    function other(event) {
+      const SHORTCUT = 'k'
+      return event.key === SHORTCUT
+    }`,
   )
 
   // Act
   const keys = readKeys(folder)
 
   // Assert
-  expect([...keys.keys()].sort()).toEqual(['/', 'Escape', 'J', '⌘B', '⌘Enter'])
+  expect([...keys.keys()].sort()).toEqual([
+    '/',
+    'Escape',
+    'J',
+    'K',
+    '⌘B',
+    '⌘Enter',
+    '⌘G',
+  ])
 })
 
 test('a readable name does not hide another one that cannot be read', async () => {

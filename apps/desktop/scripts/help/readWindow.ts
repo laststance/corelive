@@ -828,15 +828,19 @@ export class WindowReader {
     const members: [string | symbol, Values][] = []
     for (const property of node.properties) {
       if (ts.isSpreadAssignment(property)) {
-        const [held] = await read(property.expression)
-        if (typeof held === 'object' && held !== null && !gapIn(held))
-          members.push(
-            ...Object.entries(held).map(([key, value]): [string, Values] => [
-              key,
-              [value],
-            ]),
-          )
-        else members.push([SPREAD, gapOf(property.expression)])
+        const all = await read(property.expression)
+        const objects = all.filter(
+          (held): held is object =>
+            typeof held === 'object' && held !== null && !gapIn(held),
+        )
+        // Each object brings its own value for a key, in the order of the list.
+        for (const key of new Set(objects.flatMap((held) => Object.keys(held))))
+          members.push([
+            key,
+            objects.map((held) => Reflect.get(held, key) as unknown),
+          ])
+        if (objects.length < all.length)
+          members.push([SPREAD, gapOf(property.expression)])
         continue
       }
       const value = ts.isPropertyAssignment(property)

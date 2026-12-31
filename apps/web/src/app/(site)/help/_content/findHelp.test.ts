@@ -159,3 +159,17 @@ test('a word that only looks alike is said to be close, and never stands above t
   expect(exact.isClose).toBe(false)
   expect(guess.isClose).toBe(true)
 })
+
+test('the beginning of a word in a text finds an entry, also when another one has it in its title', () => {
+  // Arrange
+  const entries = [
+    entry('Open File…', 'Menus'),
+    entry('Settings...', 'Menus', { detail: 'Opens Settings.' }),
+  ]
+
+  // Act
+  const found = findHelp(entries, 'open')
+
+  // Assert
+  expect(found.groups).toEqual([{ group: 'Menus', entries }])
+})

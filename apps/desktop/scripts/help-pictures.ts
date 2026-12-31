@@ -8,19 +8,20 @@
  *
  * @module help-pictures
  */
-import { execFile, spawn, type ChildProcess } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { spawn, type ChildProcess } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
 
+import { chromium, type Browser } from 'playwright-core'
 import sharp from 'sharp'
 
 import type { PictureName } from '../../web/src/app/(site)/help/_content/types'
+
+import { drawPicture, type Scene, type WindowStep } from './help/drawPicture'
 
 const here = fileURLToPath(new URL('.', import.meta.url))
 const repository = resolve(here, '../../..')
@@ -31,20 +32,6 @@ const WIDTH = 360
 /** As narrow as LiveEditor can be with all buttons in one row. A new Mac opens it at 480. */
 const EDITOR_WIDTH = 460
 
-/** One thing that a person does in the window. The script in the browser reads these. */
-type Step =
-  | { type: string }
-  | { press: string }
-  | { click: string }
-  | { fill: string; with: string }
-  | { choose: string }
-  /** Scrolls until this text stands at the top, with some space above it. */
-  | { show: string; below: number }
-  /** Takes the focus away, so that no ring is on the picture. */
-  | { blur: true }
-  /** Changes the fixture, for example so that saving fails. */
-  | { control: Record<string, unknown> }
-
 interface Picture {
   /** The fixture that `qa:offline-editor` or `qa:settings` offers. */
   window:
@@ -54,15 +41,15 @@ interface Picture {
   /** Without one, {@link WIDTH} for Settings and {@link EDITOR_WIDTH} for LiveEditor. */
   width?: number
   height: number
-  steps: Step[]
-  /** The number of each step of the article, with the name of what it is about. `above:` leaves its left side free, and `after:` stands behind the words. */
-  marks?: Readonly<Record<number, string>>
+  steps: WindowStep[]
+  /** The numbers on the picture, as {@link Scene} has them. */
+  marks?: Scene['marks']
 }
 
 /** The menu at the top of Settings, by its name for screen readers. */
 const SECTION = 'after:Current settings section'
 
-const finish = (line: string): Step[] => [
+const finish = (line: string): WindowStep[] => [
   { type: line },
   { press: 'Meta+Enter' },
   { press: 'End' },
@@ -70,7 +57,7 @@ const finish = (line: string): Step[] => [
 ]
 
 /** The menu stays open afterwards, with the new category in its list. */
-const makeCategory = (name: string): Step[] => [
+const makeCategory = (name: string): WindowStep[] => [
   { click: 'Create category…' },
   { fill: 'Name', with: name },
   { click: 'Create' },
@@ -268,7 +255,7 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
   },
   'settings-window': {
     window: 'settings',
-    height: 400,
+    height: 275,
     steps: [{ choose: 'LiveEditor' }, { show: 'Keep on top', below: 80 }],
   },
   'settings-clear': {
@@ -326,134 +313,11 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
   'settings-sign-out': {
     window: 'settings',
     state: 'signout-confirm',
-    height: 260,
+    height: 245,
     steps: [],
     marks: { 2: 'Sign out' },
   },
 }
-
-/**
- * Runs inside Playwright, in both color schemes. It is text, because the browser tool takes text.
- * `INPUT` is replaced by the picture, its address and the files to write.
- */
-const BROWSER_SCRIPT = `async (page) => {
-  const { url, width, height, steps, marks, files } = INPUT;
-  const browser = page.context().browser();
-  for (const colorScheme of ['light', 'dark']) {
-    const context = await browser.newContext({
-      deviceScaleFactor: 2,
-      colorScheme,
-      reducedMotion: 'reduce',
-      viewport: { width, height },
-    });
-    // The window of the extension asks Chrome for the open page and CoreLive for the categories.
-    await context.addInitScript(() => {
-      window.chrome = {
-        tabs: { query: async () => [{ title: 'How to repot a fern', url: 'https://example.com/ferns' }] },
-        runtime: {
-          sendNativeMessage: async () => ({
-            ok: true,
-            categories: [
-              { id: '1', path: 'General', isDefault: true },
-              { id: '2', path: 'Garden', isDefault: false },
-            ],
-          }),
-        },
-        storage: { local: { get: async () => ({ lastCategoryId: '2' }), set: async () => {} } },
-      };
-    });
-    const view = await context.newPage();
-    await view.goto(url[colorScheme]);
-    await view.locator('textarea:visible, select:visible, h1:visible, h2:visible').first().waitFor();
-    await view.waitForTimeout(500);
-    const named = (name, exact = false) => view
-      .getByRole('button', { name, exact })
-      .or(view.getByRole('combobox', { name, exact }))
-      .or(view.getByRole('option', { name, exact }))
-      .or(view.getByRole('textbox', { name, exact }))
-      .or(view.getByRole('switch', { name, exact }))
-      .or(view.getByRole('checkbox', { name, exact }))
-      .or(view.getByRole('slider', { name, exact }));
-    for (const step of steps) {
-      if (step.type) await view.keyboard.type(step.type);
-      else if (step.blur) await view.evaluate(() => document.activeElement.blur());
-      else if (step.press) await view.keyboard.press(step.press);
-      else if (step.click) await named(step.click).first().click();
-      else if (step.fill) await view.getByRole('textbox', { name: step.fill }).fill(step.with);
-      else if (step.choose) {
-        const box = view.getByRole('checkbox', { name: step.choose });
-        if (await box.count()) await box.check();
-        else await view.getByLabel('Current settings section').selectOption(step.choose);
-      } else if (step.show) {
-        await view.getByText(step.show, { exact: true }).first().evaluate((element, below) => {
-          if (element.closest('#completion-details')) {
-            element.style.scrollMarginTop = below + 'px';
-            element.scrollIntoView({ block: 'start' });
-            return;
-          }
-          // The last setting can stand at the top too.
-          element.closest('form, section').style.paddingBottom = '100vh';
-          window.scrollBy({ top: element.getBoundingClientRect().top - below, behavior: 'instant' });
-        }, step.below);
-      } else if (step.control) {
-        await view.request.post(url[colorScheme] + '/control', { data: step.control });
-      }
-      await view.waitForTimeout(350);
-    }
-    await view.waitForTimeout(900);
-    const badges = [];
-    for (const [number, name] of Object.entries(marks)) {
-      const words = name.replace(/^(above|after):/, '');
-      // "Undo" is also in the name of the arrow beside Details, and in rows that are scrolled away.
-      const seen = async (matches) => {
-        for (const match of await matches.all())
-          if (await match.evaluate((element) => {
-            const { x, y, width, height } = element.getBoundingClientRect();
-            const top = document.elementFromPoint(x + width / 2, y + height / 2);
-            return top !== null && (element.contains(top) || top.contains(element));
-          })) return match;
-        return null;
-      };
-      const control = name !== 'after:Follow Spaces'
-        ? (await seen(named(words, true))) ?? (await seen(named(words)))
-        : null;
-      const isControl = control !== null;
-      const target = control ?? view.getByText(words, { exact: true }).first();
-      const box = await target.boundingBox();
-      if (!box) throw new Error('Nothing to mark for ' + name);
-      badges.push({ number, box, isControl, isAbove: name.startsWith('above:'), isAfter: name.startsWith('after:') });
-    }
-    await view.evaluate(({ badges, isDark }) => {
-      // A wide window is shown smaller, so its numbers have to be larger.
-      const size = window.innerWidth > 600 ? 30 : 20;
-      for (const { number, box, isControl, isAbove, isAfter } of badges) {
-        const badge = document.createElement('div');
-        badge.textContent = number;
-        // On the edge of a large control, above a small one, and beside a text, so that nothing is covered.
-        const isLarge = isControl && box.width > 60;
-        const hasRoomAbove = isControl && !isLarge && !isAbove && box.y > 60;
-        const middle = box.y + box.height / 2 - size / 2;
-        const left = isAbove ? box.x - 12
-          : isAfter ? box.x + box.width + 5
-          : isLarge ? box.x - size / 2
-          : hasRoomAbove ? box.x + box.width / 2 - size / 2
-          : box.x - size - 3;
-        const top = isAbove ? box.y - 14
-          : isLarge && box.height > 80 ? box.y - size / 2
-          : hasRoomAbove ? box.y - size - 2
-          : middle;
-        badge.style.cssText = 'position:fixed;z-index:2147483647;display:flex;align-items:center;justify-content:center;'
-          + 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;font:600 ' + size * 0.6 + 'px/1 -apple-system,system-ui,sans-serif;'
-          + 'left:' + Math.max(2, left) + 'px;top:' + Math.max(2, top) + 'px;'
-          + (isDark ? 'background:#fafafa;color:#0a0a0a;box-shadow:0 0 0 2px #0a0a0a' : 'background:#0a0a0a;color:#fafafa;box-shadow:0 0 0 2px #ffffff');
-        document.body.append(badge);
-      }
-    }, { badges, isDark: colorScheme === 'dark' });
-    await view.screenshot({ path: files[colorScheme], caret: 'hide' });
-    await context.close();
-  }
-  return 'PICTURE_READY';
-}`
 
 /** Starts a fixture and waits for its address.
  * @param started - Gets the process at once, so that it can be stopped when another one fails to start.
@@ -474,17 +338,6 @@ async function startFixture(
       return url.replace(/\/$/, '')
     }
   throw new Error(`${args.join(' ')} did not start.`)
-}
-
-/** Runs a command of the headless browser and returns what it says.
- * @throws When the command fails, with everything that it said.
- */
-async function browser(...args: string[]): Promise<string> {
-  const { stdout } = await promisify(execFile)(process.execPath, [
-    join(repository, 'scripts/qa-browser.mjs'),
-    ...args,
-  ])
-  return stdout
 }
 
 /** Offers the built Chrome extension at an address, because a page from a file may load no modules. */
@@ -515,6 +368,7 @@ async function serveExtension(): Promise<{ url: string; close: () => void }> {
 
 /** Makes one picture in both color schemes. Each scheme gets a fixture of its own, with an empty note. */
 async function makePicture(
+  browser: Browser,
   name: PictureName,
   {
     window,
@@ -524,7 +378,6 @@ async function makePicture(
     steps,
     marks = {},
   }: Picture,
-  folder: string,
 ): Promise<void> {
   const started: ChildProcess[] = []
   const extension = window === 'chrome' ? await serveExtension() : null
@@ -541,28 +394,19 @@ async function makePicture(
       )
     }
     const [light, dark] = await Promise.all([open(), open()])
-    const files = {
-      light: join(folder, `${name}-light.png`),
-      dark: join(folder, `${name}-dark.png`),
-    }
-    const input = JSON.stringify({
-      url: { light, dark },
-      width,
-      height,
-      steps,
-      marks,
-      files,
-    })
-    const said = await browser(
-      'run-code',
-      BROWSER_SCRIPT.replace('INPUT', () => input),
-    )
-    if (!said.includes('PICTURE_READY') || said.includes('### Error'))
-      throw new Error(`${name}: ${said}`)
-    for (const file of Object.values(files))
-      await sharp(file)
+    for (const [colorScheme, url] of [
+      ['light', light],
+      ['dark', dark],
+    ] as const)
+      await sharp(
+        await drawPicture(
+          browser,
+          { url, width, height, steps, marks },
+          colorScheme,
+        ),
+      )
         .webp({ quality: 90, nearLossless: true })
-        .toFile(join(PICTURES, `${file.slice(folder.length + 1, -4)}.webp`))
+        .toFile(join(PICTURES, `${name}-${colorScheme}.webp`))
     process.stdout.write(`${name}\n`)
   } finally {
     extension?.close()
@@ -575,13 +419,12 @@ if (only && !(only in PICTURE_STEPS))
   throw new Error(
     `There is no picture ${only}. Choose one of: ${Object.keys(PICTURE_STEPS).join(', ')}.`,
   )
-const folder = await mkdtemp(join(tmpdir(), 'corelive-pictures-'))
-await browser('open', 'about:blank')
+// A browser of its own: the one of `pnpm qa:browser` can be in use.
+const browser = await chromium.launch()
 try {
   for (const [name, picture] of Object.entries(PICTURE_STEPS))
     if (!only || name === only)
-      await makePicture(name as PictureName, picture, folder)
+      await makePicture(browser, name as PictureName, picture)
 } finally {
-  await browser('close')
-  await rm(folder, { recursive: true, force: true })
+  await browser.close()
 }

@@ -169,7 +169,7 @@ function scoreOf(typed: string, entry: Prepared): number {
   return Math.max(
     best(entry.titleWords) * 50,
     other,
-    best(entry.detailWords) * 6,
+    best(entry.detailWords) * 8,
   )
 }
 
