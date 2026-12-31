@@ -56,7 +56,10 @@ test('the typed word deletes the account and leads to the start page', async () 
   // Arrange
   window.localStorage.setItem('corelive-selected-category', '7')
   window.localStorage.setItem('corelive.yir-shown-year.user_ada', '2026')
-  window.localStorage.setItem('queries', '{"buster":"v2:user_ada"}')
+  window.localStorage.setItem('REACT_QUERY_OFFLINE_CACHE', 'Water the plants')
+  window.localStorage.setItem('corelive-dashboard-theme-owner', 'user_ada')
+  // The editor that the website had once kept drafts only here.
+  window.localStorage.setItem('corelive.local-note.v1', 'user_ada: a draft')
   window.localStorage.setItem('corelive.yir-shown-year.user_grace', '2026')
   window.localStorage.setItem('corelive-deleted-account.user_alan', '')
   const user = await openDialog()
@@ -76,6 +79,7 @@ test('the typed word deletes the account and leads to the start page', async () 
   // Another person who uses this browser keeps their choices.
   expect({ ...window.localStorage }).toEqual({
     'corelive.yir-shown-year.user_grace': '2026',
+    'corelive.local-note.v1': 'user_ada: a draft',
     // Tells the other tabs of this browser to keep nothing more of the account.
     'corelive-deleted-account.user_ada': '',
     'corelive-deleted-account.user_alan': '',
@@ -287,41 +291,16 @@ test('the next person does not start with the theme of the deleted account', asy
   expect(window.localStorage.getItem('corelive-theme')).toBeNull()
 })
 
-test('a full browser storage makes room for the mark of the deleted account', async () => {
-  // Arrange: entries that name no account fill the storage
-  const user = await openDialog()
-  const kept = new Map([['something', 'x'.repeat(5_000_000)]])
-  vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
-    length: 0,
-    clear: () => kept.clear(),
-    key: () => null,
-    getItem: (key) => kept.get(key) ?? null,
-    removeItem: (key) => void kept.delete(key),
-    setItem: (key, value) => {
-      if (kept.has('something'))
-        throw new DOMException('full', 'QuotaExceededError')
-      kept.set(key, value)
-    },
-  })
-
-  // Act
-  await user.keyboard('delete{Enter}')
-  vi.restoreAllMocks()
-
-  // Assert
-  expect([...kept.keys()]).toEqual(['corelive-deleted-account.user_ada'])
-  expect(signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' })
-})
-
-test('a browser that stores nothing at all still leads to the start page', async () => {
+test('a full browser storage loses no draft that is only in this browser', async () => {
   // Arrange
   const user = await openDialog()
+  const kept = new Map([['corelive.local-note.v1', 'An old draft']])
   vi.spyOn(window, 'localStorage', 'get').mockReturnValue({
-    length: 0,
-    clear: () => {},
-    key: () => null,
-    getItem: () => null,
-    removeItem: () => {},
+    length: 1,
+    clear: () => kept.clear(),
+    key: () => 'corelive.local-note.v1',
+    getItem: (key) => kept.get(key) ?? null,
+    removeItem: (key) => void kept.delete(key),
     setItem: () => {
       throw new DOMException('full', 'QuotaExceededError')
     },
@@ -332,5 +311,6 @@ test('a browser that stores nothing at all still leads to the start page', async
   vi.restoreAllMocks()
 
   // Assert
+  expect(kept.get('corelive.local-note.v1')).toBe('An old draft')
   expect(signOut).toHaveBeenCalledExactlyOnceWith({ redirectUrl: '/' })
 })

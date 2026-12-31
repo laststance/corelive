@@ -14,7 +14,10 @@ const clerk = vi.hoisted((): { isLoaded: boolean; userId?: string | null } => ({
   isLoaded: true,
 }))
 vi.mock('@clerk/nextjs', () => ({ useAuth: () => clerk }))
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+})
 
 /** Shows what the cache holds. */
 function Journal() {
@@ -48,3 +51,24 @@ test.each([
     expect(screen.getByText(shown)).toBeVisible()
   },
 )
+
+// Value: protects=the lines of a deleted account while Clerk still knows its sign-in; fails_when=a page that the server made before the deletion arrives later and shows them; no_claim=how such a page arrives.
+test('a page that arrives after the account was deleted shows none of its lines', () => {
+  // Arrange
+  Object.assign(clerk, { isLoaded: true, userId: 'user_1' })
+  localStorage.setItem('corelive-deleted-account.user_1', '')
+  const server = new QueryClient()
+  server.setQueryData(['journal'], 'Plan')
+
+  // Act
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <AccountHydration accountId="user_1" state={dehydrate(server)}>
+        <Journal />
+      </AccountHydration>
+    </QueryClientProvider>,
+  )
+
+  // Assert
+  expect(screen.getByText('Empty')).toBeVisible()
+})
