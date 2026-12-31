@@ -98,6 +98,15 @@ const requested = new URLSearchParams(location.search).get('state');
 const name = requested ?? STATES[0].name;
 const spec = STATES.find((state) => state.name === name);
 const fixture = (window.__settingsFixture = { state: name, error: null, driven: false });
+// macOS draws the buttons of the window over the page, and only the red one is on.
+document.addEventListener('DOMContentLoaded', () => {
+  for (const [index, color] of ['#ff5f57', '#8e8e9366', '#8e8e9366'].entries()) {
+    const button = document.createElement('span');
+    button.setAttribute('aria-hidden', 'true');
+    button.style.cssText = 'position:fixed;z-index:99;top:16px;width:12px;height:12px;border-radius:50%;left:' + (16 + index * 20) + 'px;background:' + color;
+    document.body.append(button);
+  }
+});
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 if (!spec) {
   const valid = STATES.map((state) => state.name);

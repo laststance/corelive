@@ -1,9 +1,10 @@
 /**
- * Runs a callback immediately and again every time the window regains focus.
+ * Runs a callback immediately, and again when the window regains focus or main says that something changed.
  *
  * The Settings controls return this from their mount effect: the Settings
  * popover hides on blur and persists, so a value saved from another surface
- * while it was hidden is picked up when the visitor returns. Used by
+ * while it was hidden is picked up when the visitor returns. LiveEditor beside it has some of the same
+ * controls, so main tells an open window too. Used by
  * {@link usePanelSetting} and {@link LiveEditorSettings}.
  *
  * @param run - Work to repeat (typically a native preference re-read). Receives
@@ -26,8 +27,10 @@ export function runNowAndOnWindowFocus(
   }
   runOnce()
   window.addEventListener('focus', runOnce)
+  const unsubscribe = window.settingsAPI?.onChanged?.(runOnce)
   return (): void => {
     isCleanedUp = true
+    unsubscribe?.()
     window.removeEventListener('focus', runOnce)
   }
 }

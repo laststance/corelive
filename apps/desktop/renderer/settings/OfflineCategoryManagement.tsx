@@ -100,13 +100,14 @@ export function OfflineCategoryManagement() {
             </div>
             {/* The form stands at the category it changes, also in a long list. */}
             {mode?.kind === 'edit' && mode.categoryId === category.id && (
-              <div className="pb-3 pt-2">{form}</div>
+              <div className="-mx-3 pb-3 pt-2">{form}</div>
             )}
           </li>
         ))}
       </ul>
       {mode?.kind === 'create' ? (
-        form
+        // The form has the space of a menu around it. Here it starts where the list does.
+        <div className="-mx-3">{form}</div>
       ) : (
         <Button
           variant="outline"

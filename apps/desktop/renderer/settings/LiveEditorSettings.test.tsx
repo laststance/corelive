@@ -269,6 +269,49 @@ describe('LiveEditorSettings', () => {
     expect(box).toHaveTextContent('⌥ space')
   })
 
+  // Value: protects=Spotlight for every other app; fails_when=its keys can become the shortcut without a word; no_claim=the list of keys, see mac-shortcuts.test.ts.
+  test('refuses keys that macOS needs, and says what for', async () => {
+    // Arrange
+    installLiveEditorBridge({ opacity: 1, shortcut: 'Alt+Space' })
+    render(<LiveEditorSettings />)
+    const box = await screen.findByRole('button', { name: 'Shortcut' })
+
+    // Act
+    fireEvent.click(box)
+    fireEvent.keyDown(box, { key: ' ', code: 'Space', metaKey: true })
+
+    // Assert
+    expect(
+      await screen.findByText(
+        'macOS uses ⌘ space for Spotlight. Choose other keys.',
+      ),
+    ).toBeVisible()
+    expect(setShortcutMock).not.toHaveBeenCalled()
+    expect(box).toHaveAccessibleDescription(/⌥ space/)
+  })
+
+  // Value: protects=a way back to the first key; fails_when=a changed or removed shortcut has none, or it is offered with nothing to bring back; no_claim=none beyond protects.
+  test('a changed shortcut has a Reset that brings back ⌥ space and then goes away', async () => {
+    // Arrange
+    installLiveEditorBridge({
+      opacity: 1,
+      shortcut: 'CommandOrControl+Shift+B',
+    })
+    render(<LiveEditorSettings />)
+
+    // Act
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Reset Shortcut' }),
+    )
+
+    // Assert
+    await waitFor(() =>
+      expect(setShortcutMock).toHaveBeenCalledExactlyOnceWith('Alt+Space'),
+    )
+    expect(screen.queryByRole('button', { name: 'Reset Shortcut' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Shortcut' })).toHaveFocus()
+  })
+
   test('degrades gracefully when an old preload exposes liveEditor but not the settings getters', async () => {
     // Arrange: an OUTDATED desktop app exposes the `liveEditor` namespace
     // but predates the getOpacity/getShortcut settings getters that

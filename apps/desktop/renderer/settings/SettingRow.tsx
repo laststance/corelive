@@ -27,7 +27,7 @@ export function SettingRow({
   note?: ReactNode
 }) {
   return (
-    <div className="space-y-1">
+    <div data-setting className="space-y-1">
       <div className="settings-action-row flex items-center justify-between gap-4">
         <div className="min-w-0 space-y-0.5">
           <Label htmlFor={id} className="settings-label">
@@ -42,7 +42,7 @@ export function SettingRow({
             </p>
           )}
         </div>
-        <div className="shrink-0">{children}</div>
+        <div className="flex shrink-0 items-center gap-3">{children}</div>
       </div>
       {note}
     </div>
@@ -75,7 +75,9 @@ export function ResetButton({
         onReset()
         // The button goes away with its press.
         row
-          ?.querySelector<HTMLElement>('[role="slider"], [role="radio"]')
+          ?.querySelector<HTMLElement>(
+            '[role="slider"], [role="radio"], [aria-keyshortcuts]',
+          )
           ?.focus()
       }}
     >

@@ -147,7 +147,7 @@ export function EditorTextSettings(): ReactElement {
           )}
         </div>
         <RadioGroup
-          aria-label="LiveEditor font family"
+          aria-label="Font"
           value={liveEditorFontFamily}
           onValueChange={handleLiveEditorFontFamilyChange}
           className="settings-options gap-2"
@@ -201,7 +201,7 @@ export function EditorTextSettings(): ReactElement {
           )}
         </div>
         <RadioGroup
-          aria-label="LiveEditor text color"
+          aria-label="Text color"
           value={
             isCustomLiveEditorColor ? CUSTOM_COLOR_CHOICE : liveEditorTextColor
           }

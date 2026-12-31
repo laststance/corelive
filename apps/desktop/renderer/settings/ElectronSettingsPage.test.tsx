@@ -37,6 +37,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
     'AI agents',
     'Chrome',
     'Updates',
+    'Advanced',
     'Account',
   ])
   const application = screen.getByRole('region', { name: 'Application' })
@@ -185,6 +186,7 @@ test('calls resetPopoverSize through the preload when Reset size is pressed', as
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Advanced' }))
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Reset size' }))
@@ -680,7 +682,7 @@ test('Daily lines that wait for Save are marked in the list of sections until th
   ).toBeVisible()
 })
 
-// Value: protects=getting past the list of sections with the keyboard; fails_when=Tab stops at each of the eleven sections, or the arrow keys do nothing; no_claim=the menu of a narrow window, whose keys are the Mac's own.
+// Value: protects=getting past the list of sections with the keyboard; fails_when=Tab stops at each of the twelve sections, or the arrow keys do nothing; no_claim=the menu of a narrow window, whose keys are the Mac's own.
 test('the sections are one stop for Tab, and the arrow keys move between them', async () => {
   // Arrange
   const user = userEvent.setup()
@@ -779,33 +781,27 @@ test('a new Settings window starts in the section that was open last', async () 
   expect(screen.queryByRole('region', { name: 'Application' })).toBeNull()
 })
 
-// Value: protects=a way out of a window without a frame; fails_when=the button or Escape does nothing, or Escape in Sync details closes the window too; no_claim=what main does with the window, see WindowManager.settings-resize.test.ts.
-test('the close button and Escape put Settings away, and Escape in Sync details only goes back', async () => {
+// Value: protects=the key that closes every small window of a Mac; fails_when=Escape does nothing, or in Sync details closes the window too; no_claim=what main does with the window, see WindowManager.settings-resize.test.ts.
+test('Escape puts Settings away, and in Sync details it only goes back', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   const { close } = fake.api.settings
-
-  // Act
-  await user.click(screen.getByRole('button', { name: 'Close Settings' }))
-
-  // Assert
-  expect(close).toHaveBeenCalledOnce()
-
-  // Act
   await user.click(screen.getByRole('button', { name: 'Account' }))
   await user.click(screen.getByRole('button', { name: 'Sync details' }))
+
+  // Act
   await user.keyboard('{Escape}')
 
   // Assert
   expect(screen.getByRole('region', { name: 'Account' })).toBeVisible()
-  expect(close).toHaveBeenCalledOnce()
+  expect(close).not.toHaveBeenCalled()
 
   // Act
   await user.keyboard('{Escape}')
 
   // Assert
-  expect(close).toHaveBeenCalledTimes(2)
+  expect(close).toHaveBeenCalledOnce()
 })
 
 // Value: protects=a setting that seems broken; fails_when="Keep on top" can be on while the window goes away at each switch, or its
@@ -857,4 +853,22 @@ test('a palette follows the Mac when System is chosen, and stays with it', async
   )
   expect(screen.getByRole('radio', { name: 'System' })).toBeChecked()
   expect(document.documentElement.dataset.theme).toBe('harbor-light')
+})
+
+// Value: protects=somebody who has never heard the names in the list; fails_when=a section opens without a word about what it is; no_claim=the words themselves.
+test.each([
+  ['LiveEditor', 'LiveEditor is the window that you write in.'],
+  ['Finished lines', /^⌘ return finishes the line that you wrote\./],
+  ['Appearance', 'System changes with your Mac, for example at sunset.'],
+  ['Appearance', /^The strip in each picture shows the colors of your days/],
+])('"%s" says in a sentence what it is about', async (section, sentence) => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: section }))
+
+  // Assert
+  expect(screen.getByText(sentence)).toBeVisible()
 })

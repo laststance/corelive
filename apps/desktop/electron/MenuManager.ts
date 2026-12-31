@@ -28,6 +28,15 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
   '-': 'Minus',
 }
 
+/** Makes a menu item that only a development run has, so the help for people does not name it.
+ * @example developerItem('Reload', 'CmdOrCtrl+R', 'reload')
+ */
+const developerItem = (
+  label: string,
+  accelerator: string,
+  role: MenuItemConstructorOptions['role'],
+): MenuItemConstructorOptions => ({ label, accelerator, role })
+
 // ============================================================================
 // Menu Manager Class
 // ============================================================================
@@ -189,7 +198,7 @@ export class MenuManager {
       label: 'File',
       submenu: [
         {
-          label: 'New Task',
+          label: 'New Line',
           click: (): void => this.createNewTask(),
         },
         { type: 'separator' },
@@ -250,18 +259,19 @@ export class MenuManager {
         click: (): void => this.openDetails(),
       },
       { type: 'separator' },
-      { label: 'Reload', accelerator: 'CmdOrCtrl+R', role: 'reload' },
-      {
-        label: 'Force Reload',
-        accelerator: 'CmdOrCtrl+Shift+R',
-        role: 'forceReload',
-      },
-      {
-        label: 'Toggle Developer Tools',
-        accelerator: this.isMac ? 'Alt+Command+I' : 'Ctrl+Shift+I',
-        role: 'toggleDevTools',
-      },
-      { type: 'separator' },
+      // For work on CoreLive itself. The app that people install has no use for them.
+      ...(app.isPackaged
+        ? []
+        : [
+            developerItem('Reload', 'CmdOrCtrl+R', 'reload'),
+            developerItem('Force Reload', 'CmdOrCtrl+Shift+R', 'forceReload'),
+            developerItem(
+              'Toggle Developer Tools',
+              this.isMac ? 'Alt+Command+I' : 'Ctrl+Shift+I',
+              'toggleDevTools',
+            ),
+            { type: 'separator' as const },
+          ]),
       { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', role: 'resetZoom' },
       { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', role: 'zoomIn' },
       { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', role: 'zoomOut' },
@@ -282,7 +292,7 @@ export class MenuManager {
   /**
    * Creates the Window menu for window management.
    *
-   * Adds a "LiveEditor Note" entry that toggles the frameless panel via
+   * Adds a "Show or Hide LiveEditor" entry that toggles the frameless panel via
    * WindowManager; the global accelerator is owned by ShortcutManager.
    */
   createWindowMenu(): MenuItemConstructorOptions {
@@ -293,7 +303,7 @@ export class MenuManager {
       { label: 'Close', accelerator: 'CmdOrCtrl+W', role: 'close' },
       { type: 'separator' },
       {
-        label: 'LiveEditor Note',
+        label: 'Show or Hide LiveEditor',
         click: (): void => this.toggleLiveEditor(),
       },
     ]
@@ -354,7 +364,7 @@ export class MenuManager {
   // Menu action handlers
 
   /**
-   * Shows the desktop LiveEditor panel — the File ▸ New Task item. The panel
+   * Shows the desktop LiveEditor panel — the File ▸ New Line item. The panel
    * is the only task-writing surface (the web LiveEditor was deleted in #215),
    * and {@link WindowManager.showLiveEditor} creates it, reveals it when hidden
    * or keeps it visible and focused when already open (never toggles it hidden).
@@ -501,13 +511,13 @@ Copyright © 2025 CoreLive`,
    * Lists the keys that work now: those of the menu, and the one the person chose for LiveEditor.
    * Reading them from their source keeps this window from naming a key that does nothing.
    * @returns One line for each key, such as `Command + S: Save to File`.
-   * @example this.listShortcuts() // => ['Option + Space: Toggle LiveEditor', …]
+   * @example this.listShortcuts() // => ['Option + Space: Show or Hide LiveEditor', …]
    */
   private listShortcuts(): string[] {
     const own = [
-      { label: 'Toggle LiveEditor', key: 'toggleLiveEditor' },
-      { label: 'Toggle LiveEditor', key: 'toggleLiveEditorSecondary' },
-      { label: 'New Task', key: 'newTask' },
+      { label: 'Show or Hide LiveEditor', key: 'toggleLiveEditor' },
+      { label: 'Show or Hide LiveEditor', key: 'toggleLiveEditorSecondary' },
+      { label: 'New Line', key: 'newTask' },
     ].map(({ label, key }) => ({
       label,
       accelerator: this._configManager?.get<string>(`shortcuts.${key}`, ''),

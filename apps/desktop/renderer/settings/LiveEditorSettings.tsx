@@ -6,6 +6,7 @@ import {
   LIVE_EDITOR_OPACITY_MIN,
   LIVE_EDITOR_OPACITY_STEP,
 } from '@corelive/desktop-contract/live-editor-constants'
+import { findMacShortcut } from '@corelive/desktop-contract/mac-shortcuts'
 import { cn } from '@corelive/live-editor/cn'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { useMounted } from '@corelive/live-editor/hooks/use-mounted'
@@ -21,7 +22,7 @@ import { useShortcutCapture } from './hooks/useShortcutCapture'
 import { KeybindingCaptureInput } from './KeybindingCaptureInput'
 import { log } from './lib/log'
 import { runNowAndOnWindowFocus } from './lib/runNowAndOnWindowFocus'
-import { SettingRow, SliderRow } from './SettingRow'
+import { ResetButton, SettingRow, SliderRow } from './SettingRow'
 import { SettingsStateCard } from './SettingsStateCard'
 
 /**
@@ -58,10 +59,16 @@ function refuseShortcut(accelerator: string, other: string): string | null {
   if (accelerator === '') return null
   if (accelerator === other)
     return 'The other shortcut has these keys already. Choose other keys.'
+  const macShortcut = findMacShortcut(accelerator)
+  if (macShortcut)
+    return `macOS uses ${formatAcceleratorForDisplay(accelerator, 'darwin')} for ${macShortcut}. Choose other keys.`
   return isCommonAppShortcut(accelerator)
     ? `Every app needs ${formatAcceleratorForDisplay(accelerator, 'darwin')} for itself. Choose other keys.`
     : null
 }
+
+/** The shortcut of a new Mac, which main has in its first settings too. */
+const STANDARD_SHORTCUT = 'Alt+Space'
 
 /**
  * Reads the LiveEditor capability group from the Settings preload.
@@ -352,6 +359,12 @@ export const LiveEditorSettings = function LiveEditorSettings({
           description="Works in every app."
           note={errorFor('shortcuts')}
         >
+          {shortcut !== STANDARD_SHORTCUT && (
+            <ResetButton
+              label="Shortcut"
+              onReset={() => void handleShortcutCapture(STANDARD_SHORTCUT)}
+            />
+          )}
           <KeybindingCaptureInput
             id={shortcutId}
             value={shortcut}
@@ -386,8 +399,9 @@ export const LiveEditorSettings = function LiveEditorSettings({
           </SettingRow>
         )}
         <p className="type-small leading-5 text-muted-foreground">
-          Click a button, then press the keys. Press delete to remove the
-          shortcut, or esc to leave it as it is.
+          Click a button, then press the keys. One key alone works too, such as
+          the right ⌥. Press delete to remove the shortcut, or esc to leave it
+          as it is.
         </p>
       </>
     ),

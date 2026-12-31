@@ -1129,7 +1129,12 @@ function setupIPCHandlers(): void {
     // empty on every profile that never touched it and the box showed "unbound"
     // while Alt+Space was live. That empty box beside the second slot would read
     // as "slot 1 is free" right before the duplicate guard rejected it.
-    return configManager.get<string>('shortcuts.toggleLiveEditor', '') ?? ''
+    const chosen =
+      configManager.get<string>('shortcuts.toggleLiveEditor', '') ?? ''
+    // When another app has the chosen keys, the ones that work now are what every window has to name.
+    return chosen === ''
+      ? ''
+      : (shortcutManager?.getRegisteredShortcuts().toggleLiveEditor ?? chosen)
   })
 
   registerNativeSetting('live-editor-config-set-shortcut', (accelerator) =>

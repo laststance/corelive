@@ -24,15 +24,18 @@ function slugifySectionId(label: string): string {
  * narrow window shows the name in the menu only.
  *
  * @example
- * <SettingsSection label="Application">{controls}</SettingsSection>
+ * <SettingsSection label="Application" about="How CoreLive starts.">{controls}</SettingsSection>
  */
 export const SettingsSection = function SettingsSection({
   label,
+  about,
   children,
   id,
   headingRef,
 }: {
   label: SettingsSectionName
+  /** One plain sentence for somebody who does not know what the name means. */
+  about?: string
   children: React.ReactNode
   id?: string
   /** Lets a caller move focus to the heading (DA14: focus returns to the Account heading). */
@@ -56,7 +59,12 @@ export const SettingsSection = function SettingsSection({
       >
         {label}
       </h2>
-      <div className="space-y-6 min-[520px]:pt-4">{children}</div>
+      {about && (
+        <p className="type-small leading-5 text-muted-foreground min-[520px]:pt-1">
+          {about}
+        </p>
+      )}
+      <div className="space-y-6 pt-4">{children}</div>
     </section>
   )
 }

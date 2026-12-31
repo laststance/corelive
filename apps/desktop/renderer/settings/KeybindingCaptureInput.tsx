@@ -2,7 +2,7 @@
 
 import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 
 import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
 import {
@@ -103,6 +103,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
   disabled = false,
   className,
 }: KeybindingCaptureInputProps) {
+  const keysId = useId()
   const [isRecording, setIsRecording] = useState(false)
   /** A key without ⌘, ⌥ or ⌃ was pressed, which would take that key away from every app. */
   const [isModifierMissing, setIsModifierMissing] = useState(false)
@@ -211,7 +212,8 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
       type="button"
       id={id}
       aria-label={ariaLabel}
-      aria-describedby={ariaDescribedBy}
+      // The label hides the text of the button, so a screen reader gets the keys from here.
+      aria-describedby={cn(ariaDescribedBy, keysId)}
       aria-keyshortcuts={value || undefined}
       variant="outline"
       disabled={disabled}
@@ -227,11 +229,13 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
         className,
       )}
     >
-      {isRecording && isModifierMissing ? (
-        <span role="status">{KEYBINDING_CAPTURE_MODIFIER_LABEL}</span>
-      ) : (
-        getCaptureLabel(isRecording, value, platform)
-      )}
+      <span id={keysId}>
+        {isRecording && isModifierMissing ? (
+          <span role="status">{KEYBINDING_CAPTURE_MODIFIER_LABEL}</span>
+        ) : (
+          getCaptureLabel(isRecording, value, platform)
+        )}
+      </span>
     </Button>
   )
 }

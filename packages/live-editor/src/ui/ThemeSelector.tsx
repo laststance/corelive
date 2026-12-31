@@ -19,6 +19,8 @@ import { ToggleGroup, ToggleGroupItem } from './toggle-group'
 export interface ThemeSelectorProps {
   /** Host theme store: next-themes on the web, the preload preferences on the desktop. */
   persistence: ThemePersistence
+  /** One sentence below "Mode", for a host where it is not clear what System follows. */
+  modeHint?: string
   /** One sentence below "Palette", for a host whose previews need an explanation. */
   paletteHint?: string
   /** The device as its owner calls it, for the sentence about its light or dark setting. */
@@ -51,6 +53,7 @@ export const MODE_META: Record<
  */
 export const ThemeSelector = function ThemeSelector({
   persistence,
+  modeHint,
   paletteHint,
   device = 'your device',
 }: ThemeSelectorProps) {
@@ -112,7 +115,12 @@ export const ThemeSelector = function ThemeSelector({
         <>
           {/* Mode axis — Light / Dark, plus System for the Default family only. */}
           <div className="space-y-3">
-            <Label className="settings-label">Mode</Label>
+            <div className="space-y-1">
+              <Label className="settings-label">Mode</Label>
+              {modeHint ? (
+                <p className="type-small text-muted-foreground">{modeHint}</p>
+              ) : null}
+            </div>
             <ToggleGroup
               type="single"
               value={mode}

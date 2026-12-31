@@ -262,7 +262,7 @@ export const PICTURE_SCENES: Readonly<
   'settings-chrome': {
     window: 'settings',
     height: 560,
-    steps: [{ click: 'How to add it to Chrome' }],
+    steps: [open('Chrome'), { click: 'How to add it to Chrome' }],
     marks: {
       2: 'How to add it to Chrome',
       3: 'Show extension folder',

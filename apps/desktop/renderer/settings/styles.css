@@ -18,6 +18,21 @@ body,
   min-width: 0;
   margin: 0;
 }
+/* A Mac window does not select its labels. Command+A means the text of the field with the caret, or nothing. */
+body {
+  user-select: none;
+}
+input,
+textarea,
+[data-copy-failed] code {
+  user-select: text;
+}
+/* With a mouse, macOS shows the bar at all times, and its usual width crowds a small window. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 25%, transparent)
+    transparent;
+}
 body {
   overflow-y: auto;
   background: var(--background);

@@ -152,7 +152,7 @@ export interface ElectronSettingsAPI {
     IPCResponse<'settings:getLoginItemSettings'>
   >
   /**
-   * Resets the Settings popover window to default size (640×560) and
+   * Resets the Settings popover window to default size (740×680) and
    * re-anchors it to the tray icon.
    * @returns Promise resolving to true on success, false on IPC failure.
    */

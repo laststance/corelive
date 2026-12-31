@@ -9,6 +9,7 @@ import { MoveForSettings, useAppPlace } from '../MoveToApplications'
 import { AccountSection } from './account/AccountSection'
 import { SyncDetailsPage } from './account/SyncDetailsPage'
 import { AgentsSection } from './agents/AgentsSection'
+import { CopyText } from './agents/CopyText'
 import { AppUpdateSettings } from './AppUpdateSettings'
 import { DailyLinesSetting } from './DailyLinesSetting'
 import {
@@ -78,18 +79,25 @@ const saveChromeExtension = async (enabled: boolean): Promise<boolean> =>
   (await window.settingsAPI?.settings.setChromeExtension(enabled)) ?? false
 
 /** The switch that lets the extension reach CoreLive. Outside Applications it only stays to turn it off.
- * @example <ChromeSwitch canTurnOn />
+ * @example <ChromeSwitch canTurnOn onConfirmed={setIsChromeOn} />
  */
-function ChromeSwitch({ canTurnOn }: { canTurnOn: boolean }) {
+function ChromeSwitch({
+  canTurnOn,
+  onConfirmed,
+}: {
+  canTurnOn: boolean
+  onConfirmed: (isOn: boolean) => void
+}) {
   return (
     <NativeSwitchRow
       id="chrome-extension"
       label="Chrome extension"
-      description="Adds the page you read in Chrome to your finished lines. While this is off, CoreLive takes nothing from Chrome."
+      description="Lets the button in Chrome reach CoreLive. While this is off, CoreLive takes nothing from Chrome."
       defaultValue={false}
       load={loadChromeExtension}
       save={saveChromeExtension}
       canTurnOn={canTurnOn}
+      onConfirmed={onConfirmed}
     />
   )
 }
@@ -109,7 +117,7 @@ function Step({ number, children }: { number: number; children: ReactNode }) {
 }
 
 /** Puts the window away; main shows the same page the next time.
- * @example <SettingsNavigation onClose={closeSettings} />
+ * @example if (event.key === 'Escape') closeSettings()
  */
 const closeSettings = (): void =>
   void window.settingsAPI?.settings.close().catch(() => undefined)
@@ -118,7 +126,7 @@ const closeSettings = (): void =>
  * The bundled Settings window's page (#216 D5, DA1).
  *
  * Opens with Application so Dock, menu bar and startup preferences are immediately visible.
- * Account is last. The window hides when another app is clicked, so the open section and its
+ * The window hides when another app is clicked, so the open section and its
  * place stay for the next time. It stays beside LiveEditor, where most settings are seen. Opening Sync details keeps the sections mounted so Back can restore
  * focus without reloading preferences. Controls use the local preload bridge.
  * Mounted inside {@link SettingsProvider} by the bundled Settings entry point.
@@ -142,6 +150,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
   const [isInMenuBar, setIsInMenuBar] = useState(true)
   const [sizeAnswer, setSizeAnswer] = useState<string | null>(null)
   const [isFolderMissing, setIsFolderMissing] = useState(false)
+  const [isChromeOn, setIsChromeOn] = useState(false)
   const [isDailyLinesChanged, setIsDailyLinesChanged] = useState(false)
 
   useCycleEffect(
@@ -195,7 +204,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
     })
   }
 
-  /** Resets the Settings popover to 640×560 via IPC. */
+  /** Gives the window its first size again, through main. */
   const handleResetPopoverSize = (): void => {
     startResetSizeTransition(async () => {
       const isReset = await window.settingsAPI?.settings
@@ -226,13 +235,15 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
         }
         section={view === 'sync-details' ? null : view}
         onSelect={openSection}
-        onClose={closeSettings}
         unsaved={isDailyLinesChanged ? 'Daily lines' : null}
       >
         <LiveEditorSettings>
           {({ opacity, shortcuts, config, hasShortcut }) => (
             <>
-              <SettingsSection label="Application">
+              <SettingsSection
+                label="Application"
+                about="How CoreLive starts, and where you see its icon."
+              >
                 <SettingsGroup title="Icons and start">
                   <NativeSwitchRow
                     id="show-in-dock"
@@ -295,42 +306,24 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     </Button>
                   </SettingRow>
                 </SettingsGroup>
-                <SettingsGroup title="Settings window and file">
-                  <SettingRow
-                    id="settings-window-size"
-                    label="Size"
-                    description={
-                      sizeAnswer ? (
-                        <span role="status">{sizeAnswer}</span>
-                      ) : (
-                        'Drag an edge of the window to change it.'
-                      )
-                    }
-                  >
-                    <Button
-                      id="settings-window-size"
-                      variant="outline"
-                      size="sm"
-                      aria-label="Reset size"
-                      aria-describedby="settings-window-size-description"
-                      disabled={isResettingPopoverSize}
-                      onClick={handleResetPopoverSize}
-                    >
-                      Reset size
-                    </Button>
-                  </SettingRow>
-                  {config}
-                </SettingsGroup>
               </SettingsSection>
 
-              <SettingsSection label="Appearance">
+              <SettingsSection
+                label="Appearance"
+                about="The colors of LiveEditor, of Your year and of this window."
+              >
                 <ThemeSelector
                   persistence={themePersistence}
                   device="this Mac"
+                  modeHint="System changes with your Mac, for example at sunset."
+                  paletteHint="The strip in each picture shows the colors of your days in Your year, from 0 finished lines to 7 or more."
                 />
               </SettingsSection>
 
-              <SettingsSection label="Shortcuts & sound">
+              <SettingsSection
+                label="Shortcuts & sound"
+                about="Keys that bring CoreLive to the front from any app."
+              >
                 <SettingsGroup title="Show and hide LiveEditor">
                   {shortcuts}
                   {!hasShortcut && (
@@ -350,7 +343,10 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                 </SettingsGroup>
               </SettingsSection>
 
-              <SettingsSection label="LiveEditor">
+              <SettingsSection
+                label="LiveEditor"
+                about="LiveEditor is the window that you write in."
+              >
                 <SettingsGroup title="Text">
                   <EditorTextSettings />
                 </SettingsGroup>
@@ -395,21 +391,36 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   <TodayEmberSetting />
                 </SettingsGroup>
               </SettingsSection>
-              <SettingsSection label="Finished lines">
+              <SettingsSection
+                label="Finished lines"
+                about="⌘ return finishes the line that you wrote. Here you choose what happens to it then."
+              >
                 <FinishedLineSettings />
               </SettingsSection>
-              <SettingsSection label="Daily lines">
+              <SettingsSection
+                label="Daily lines"
+                about="Things that you do every day, written into a note for you."
+              >
                 <DailyLinesSetting onChanged={setIsDailyLinesChanged} />
               </SettingsSection>
 
-              <SettingsSection label="Categories">
+              <SettingsSection
+                label="Categories"
+                about="Each category has a note of its own, such as one for work and one for home."
+              >
                 <OfflineCategoryManagement />
               </SettingsSection>
 
               <AgentsSection />
 
-              <SettingsSection label="Chrome">
-                <ChromeSwitch canTurnOn={!needsMove} />
+              <SettingsSection
+                label="Chrome"
+                about="A button in Chrome adds the page that you read to your finished lines."
+              >
+                <ChromeSwitch
+                  canTurnOn={!needsMove}
+                  onConfirmed={setIsChromeOn}
+                />
                 {needsMove ? (
                   <p className="type-small leading-5">
                     Chrome finds CoreLive only in your Applications folder. Move
@@ -445,21 +456,59 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                         )}
                       </Step>
                       <Step number={2}>
-                        In Chrome, open the page{' '}
-                        <span className="select-all font-medium">
+                        <p className="mb-2">
+                          In Chrome, open this page, turn on Developer mode, and
+                          drop the folder there. This window waits for you.
+                        </p>
+                        <CopyText label="Copy the address">
                           chrome://extensions
-                        </span>
-                        , turn on Developer mode, and drop the folder there.
-                        This window waits for you.
+                        </CopyText>
                       </Step>
-                      <Step number={3}>Turn on the switch above.</Step>
+                      <Step number={3}>
+                        {isChromeOn
+                          ? 'The switch above is on, so press the CoreLive button in the toolbar of Chrome.'
+                          : 'Turn on the switch above.'}
+                      </Step>
                     </ol>
                   </details>
                 )}
               </SettingsSection>
 
-              <SettingsSection label="Updates">
+              <SettingsSection
+                label="Updates"
+                about="CoreLive looks for new versions, and asks before it downloads one."
+              >
                 <AppUpdateSettings />
+              </SettingsSection>
+
+              <SettingsSection
+                label="Advanced"
+                about="Most people never need these."
+              >
+                <SettingRow
+                  id="settings-window-size"
+                  label="Size"
+                  description={
+                    sizeAnswer ? (
+                      <span role="status">{sizeAnswer}</span>
+                    ) : (
+                      'Drag an edge of the window to change it.'
+                    )
+                  }
+                >
+                  <Button
+                    id="settings-window-size"
+                    variant="outline"
+                    size="sm"
+                    aria-label="Reset size"
+                    aria-describedby="settings-window-size-description"
+                    disabled={isResettingPopoverSize}
+                    onClick={handleResetPopoverSize}
+                  >
+                    Reset size
+                  </Button>
+                </SettingRow>
+                {config}
               </SettingsSection>
 
               <AccountSection

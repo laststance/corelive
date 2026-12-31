@@ -519,7 +519,10 @@ export class SystemTrayManager {
         {
           // A native lone-modifier binding renders as a label glyph, not an
           // Electron accelerator (which can't parse 'lone-modifier:*').
-          ...trayShortcutMenuFields('Toggle LiveEditor', liveEditorAccelerator),
+          ...trayShortcutMenuFields(
+            'Show or Hide LiveEditor',
+            liveEditorAccelerator,
+          ),
           click: (): void => {
             try {
               this.windowManager.toggleLiveEditor()

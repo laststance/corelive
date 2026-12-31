@@ -335,7 +335,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'The CoreLive icon is at the top right of the screen',
-            text: 'Click it, and choose **Toggle LiveEditor**. LiveEditor is the name of the window you write in.',
+            text: 'Click it, and choose **Show or Hide LiveEditor**. LiveEditor is the name of the window you write in.',
             picture: 'menu-bar-icon',
           },
           {
@@ -587,8 +587,8 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title:
-              '“Turn on “Chrome extension” in CoreLive → Settings → Application.”',
-            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Application**. Turn it on, close the small window, and press the CoreLive button in the toolbar again.',
+              '“Turn on “Chrome extension” in CoreLive → Settings → Chrome.”',
+            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Chrome**. Turn it on, close the small window, and press the CoreLive button in the toolbar again.',
           },
           {
             title: '“Open a web page first.”',
@@ -611,10 +611,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         worked:
           'The small window says “Added to” with the name of the category, and closes.',
-        related: [
-          'chrome',
-          'reference/mac-settings#application-chrome-extension',
-        ],
+        related: ['chrome', 'reference/mac-settings#chrome-chrome-extension'],
         words:
           'extension error browser not working open web page first turn on gone answer',
       },
@@ -839,7 +836,7 @@ export const TOPICS: readonly Topic[] = [
         explains: [
           'mac-settings#shortcuts-sound-shortcut',
           'mac-settings#shortcuts-sound-second-shortcut',
-          'menus#menu-bar-icon-toggle-liveeditor',
+          'menus#menu-bar-icon-show-or-hide-liveeditor',
         ],
         related: ['shortcut-does-nothing', 'keep-the-window', 'reference/keys'],
         words: 'shortcut hotkey keyboard global toggle quick change keys',
@@ -896,7 +893,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Hide the icon in the Dock',
-            text: 'Turn on **Hide app icon** in **Settings ▸ Application**. The menus of CoreLive at the top of the screen are gone then too.',
+            text: 'Turn off **Show in Dock** in **Settings ▸ Application**. The menus of CoreLive at the top of the screen are gone then too.',
           },
           {
             title: 'Hide the small icon at the top right of the screen',
@@ -917,14 +914,14 @@ export const TOPICS: readonly Topic[] = [
           '**Start at login** is in the same place. It opens CoreLive when you log in to your Mac.',
         ],
         explains: [
-          'mac-settings#application-hide-app-icon',
+          'mac-settings#application-show-in-dock',
           'mac-settings#application-show-in-menu-bar',
           'mac-settings#application-start-at-login',
         ],
         related: [
           'open-from-any-app',
           'window-is-gone',
-          'reference/mac-settings#application-hide-app-icon',
+          'reference/mac-settings#application-show-in-dock',
         ],
         words: 'dock menu bar tray remove launch at startup start login boot',
       },
@@ -945,7 +942,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Only your writing',
-            text: 'Change **Font**, **Font size** and **Text color** in **Settings ▸ LiveEditor**, which is the name of the window you write in. **Reset text** brings back the first font, size and color.',
+            text: 'Change **Font**, **Font size** and **Text color** in **Settings ▸ LiveEditor**, which is the name of the window you write in. **Reset** beside each of them brings back the first one.',
             picture: 'settings-text',
           },
         ],
@@ -1160,7 +1157,7 @@ export const TOPICS: readonly Topic[] = [
           'Add the CoreLive extension once. Then press its button on a page you read, and the page is in your finished lines of today.',
         stepsTitle: 'Add the extension once',
         steps: [
-          'In CoreLive, open **Settings ▸ Application**. When you see **Move to Applications** there, press it first.',
+          'In CoreLive, open **Settings ▸ Chrome**. When it asks you to move CoreLive first, press **Move to Applications** in **Settings ▸ Application**.',
           'Open **How to add it to Chrome**.',
           'Press **Show extension folder**. Finder shows the folder.',
           {
@@ -1194,13 +1191,13 @@ export const TOPICS: readonly Topic[] = [
         ],
         picture: 'settings-chrome',
         explains: [
-          'mac-settings#application-chrome-extension',
-          'mac-settings#application-show-extension-folder',
+          'mac-settings#chrome-chrome-extension',
+          'mac-settings#chrome-show-extension-folder',
         ],
         related: [
           'chrome-does-not-add',
           'categories',
-          'reference/mac-settings#application-chrome-extension',
+          'reference/mac-settings#chrome-chrome-extension',
         ],
         words: 'browser extension web article link url read bookmark website',
       },
@@ -1604,7 +1601,7 @@ export const TOPICS: readonly Topic[] = [
         before:
           'If you want a file with your writing, [make a copy](/help/copy-of-my-writing) before you remove CoreLive.',
         steps: [
-          'In **Settings ▸ Application**, turn off **Start at login** and **Chrome extension**.',
+          'Turn off **Start at login** in **Settings ▸ Application**, and **Chrome extension** in **Settings ▸ Chrome**.',
           'If you connected an AI agent, press **Disconnect** beside it in **Settings ▸ AI agents**. For Cursor or another agent that you connected by hand, delete the entry `corelive` in its settings file.',
           'Quit CoreLive with [[⌘Q]].',
           'In Finder, open the Applications folder, and drag CoreLive to the Trash.',

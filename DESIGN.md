@@ -222,7 +222,7 @@ The Dashboard has a sidebar and one column that is at most 1180px wide, with 16p
 
 The Dashboard answers three questions from top to bottom: what I finished today, what my year looks like, and where a line from before is. Its sections are Today, Activity, the last 7 or 30 days, and the Journal. The list of lines comes before every chart, because the words of a person say more than a number.
 
-LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 640 by 560px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place.
+LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 740 by 680px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place.
 
 ### Named Rules
 
@@ -292,7 +292,7 @@ What needs a decision comes first, then recovery copies, then the finished lines
 
 ### Settings
 
-The window stays while LiveEditor is used, because there the effect of a setting is seen. It goes away with its close button, with Escape, and when another app is clicked. The sections stand in four groups with a small space between them: the app, the notes, what is connected, and the rest.
+The window stays while LiveEditor is used, because there the effect of a setting is seen. It is a window of the Mac: its red button, Command+W and Escape put it away, and so does a click on another app. Its labels cannot be selected, and its scroll bar is thin. The sections stand under four captions: CoreLive, Writing, Connections and More. Account is the last one, and what almost nobody needs is in Advanced. A section begins with one plain sentence for somebody who does not know what its name means.
 
 Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A setting that was changed has its own **Reset** beside it, and there is no button that resets several at once. A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
 

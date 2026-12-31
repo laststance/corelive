@@ -26,7 +26,7 @@ import {
   PANEL_LOAD_RETRY_BASE_MS,
   SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
   SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
-  SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX,
+  SETTINGS_POPOVER_OLD_DEFAULT_SIZES_PX,
   SETTINGS_POPOVER_MAX_HEIGHT_PX,
   SETTINGS_POPOVER_MAX_WIDTH_PX,
   SETTINGS_POPOVER_MIN_HEIGHT_PX,
@@ -63,6 +63,8 @@ const __dirname = path.dirname(__filename)
 // Type Definitions
 // ============================================================================
 
+/** Where the window buttons stand in Settings; its page leaves this corner free. */
+const SETTINGS_BUTTONS_PLACE = { x: 16, y: 16 }
 /** The space between LiveEditor and Settings beside it. */
 const SETTINGS_GAP_PX = 12
 /** How long macOS may take to give the keyboard from one window to the next. */
@@ -317,6 +319,7 @@ export class WindowManager {
    */
   saveLiveEditorVisibleOnAllWorkspaces(enabled: boolean): boolean {
     const before = this.getLiveEditorVisibleOnAllWorkspaces()
+    queueMicrotask(() => this.tellSettings())
     if (this.setLiveEditorVisibleOnAllWorkspaces(enabled).persisted)
       return enabled
     this.setLiveEditorVisibleOnAllWorkspaces(before)
@@ -494,7 +497,7 @@ export class WindowManager {
   /**
    * Reads the size that the Settings window opens with; {@link createSettingsWindow} calls it.
    *
-   * A config file that holds exactly the old default gets the new one, because nobody chose that
+   * A config file that holds exactly an old default gets the new one, because nobody chose that
    * size. Any other size inside the limits stays, and a broken one falls back to the default.
    * @returns The width and the height in points.
    * @example const { width, height } = this.readSettingsPopoverSize()
@@ -508,9 +511,9 @@ export class WindowManager {
       'settingsPopover.height',
       SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
     )
-    const isOldDefault =
-      width === SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX.width &&
-      height === SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX.height
+    const isOldDefault = SETTINGS_POPOVER_OLD_DEFAULT_SIZES_PX.some(
+      (size) => size.width === width && size.height === height,
+    )
     return {
       width: clampDimension(
         isOldDefault ? undefined : width,
@@ -530,7 +533,7 @@ export class WindowManager {
   /**
    * Finds room for Settings beside an open LiveEditor, because most settings change how that looks.
    * @returns The place at the side with room, the right one first, or null when there is none.
-   * @example const place = this.placeBesideLiveEditor(640, 560)
+   * @example const place = this.placeBesideLiveEditor(740, 680)
    */
   private placeBesideLiveEditor(
     width: number,
@@ -789,6 +792,8 @@ export class WindowManager {
    * windowManager.showLoginWindow()
    */
   showLoginWindow(): void {
+    // Settings stands above all other windows, and would cover the page that somebody just asked for.
+    this.hideSettings()
     const loginWindow =
       this.loginWindow && !this.loginWindow.isDestroyed()
         ? this.loginWindow
@@ -1073,6 +1078,12 @@ export class WindowManager {
     this.isLiveEditorSheetOpen = false
     this.liveEditorWindow.on('sheet-begin', () => {
       this.isLiveEditorSheetOpen = true
+      // It could cover the question of the sheet.
+      this.hideSettings()
+    })
+    this.liveEditorWindow.on('focus', () => {
+      // Someone who writes again is done with the steps in the other app.
+      this.settingsStaysOpen = false
     })
     this.liveEditorWindow.on('sheet-end', () => {
       this.isLiveEditorSheetOpen = false
@@ -1361,7 +1372,22 @@ export class WindowManager {
     if (applied) panel?.setOpacity(opacity)
     const persisted =
       this.configManager?.set('liveEditor.opacity', opacity) ?? false
+    this.tellSettings()
     return { opacity, persisted, applied }
+  }
+
+  /** Lets an open Settings window read its values again, because ⋯ in LiveEditor changes some of them beside it.
+   * @example this.tellSettings()
+   */
+  private tellSettings(): void {
+    const settings = this.settingsWindow
+    if (
+      settings &&
+      !settings.isDestroyed() &&
+      settings.isVisible() &&
+      isLocalSettingsDocument(settings.webContents.getURL())
+    )
+      typedSend(settings.webContents, 'settings-window-changed')
   }
 
   /** Read current LiveEditor opacity (live window value, else config, else 1). */
@@ -1520,8 +1546,9 @@ export class WindowManager {
       minimizable: false,
       maximizable: false,
       fullscreenable: false,
-      frame: false,
-      transparent: true,
+      // The red button of every other window closes this one too, with Command+W.
+      titleBarStyle: 'hidden',
+      trafficLightPosition: SETTINGS_BUTTONS_PLACE,
       vibrancy: 'popover',
       visualEffectState: 'active',
       alwaysOnTop: true,
@@ -1617,6 +1644,12 @@ export class WindowManager {
         if (!isInLiveEditor && !isBack) hide()
       }, FOCUS_CHANGE_MS)
     })
+    // Closing puts it away. Its section and what was typed there stay for the next time.
+    settings.on('close', (event) => {
+      if (this.closingForQuit) return
+      event.preventDefault()
+      settings.hide()
+    })
     // Someone who came back from another app is done there, so the next click outside hides it again.
     this.settingsWindow.on('focus', () => {
       this.settingsStaysOpen = false
@@ -1662,7 +1695,7 @@ export class WindowManager {
     this.settingsStaysOpen = true
   }
 
-  /** Puts Settings away, for its close button and the Escape key. Its section and its edits stay for the next time.
+  /** Puts Settings away, for the Escape key and before the login window. Its section and its edits stay for the next time.
    * @example windowManager.hideSettings()
    */
   hideSettings(): void {
@@ -1676,10 +1709,12 @@ export class WindowManager {
    */
   openSettings(): void {
     if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
-      // Reposition in case tray icon moved (e.g., display change)
-      const { width, height } = this.settingsWindow.getBounds()
-      const { x, y } = this.calculateSettingsPopoverPosition(width, height)
-      this.settingsWindow.setPosition(x, y)
+      // Whoever moved it meant that place, as long as it is open.
+      if (!this.settingsWindow.isVisible()) {
+        const { width, height } = this.settingsWindow.getBounds()
+        const { x, y } = this.calculateSettingsPopoverPosition(width, height)
+        this.settingsWindow.setPosition(x, y)
+      }
       this.settingsWindow.show()
       this.settingsWindow.focus()
       if (this.settingsNeedsReload) this.reloadSettings(this.settingsWindow)
