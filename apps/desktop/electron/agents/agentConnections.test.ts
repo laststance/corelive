@@ -662,3 +662,15 @@ test('text inside a string stays when comments are taken out', () => {
     n: [1, 2],
   })
 })
+
+// Value: protects=people with years of history in the settings of an agent; fails_when=a very long text in them makes them unreadable; no_claim=none beyond protects.
+test('settings with a text of many megabytes are read', () => {
+  // Arrange
+  const text = JSON.stringify({ history: 'ab"c '.repeat(6_000_000), n: 1 })
+
+  // Act
+  const value = parseJsonWithComments(text)
+
+  // Assert
+  expect(value).toHaveProperty('n', 1)
+})

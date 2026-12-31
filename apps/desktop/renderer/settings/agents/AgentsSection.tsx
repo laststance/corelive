@@ -73,11 +73,12 @@ export function AgentsSection() {
     }
   }
 
-  const notice = isLost
-    ? 'CoreLive could not look for agents. Come back to this window to try again.'
-    : list
-      ? PLACE_NOTICES[list.place]
-      : 'Looking for agents on this Mac…'
+  let notice = list
+    ? PLACE_NOTICES[list.place]
+    : 'Looking for agents on this Mac…'
+  if (isLost)
+    notice =
+      'CoreLive could not look for agents. Come back to this window to try again.'
   return (
     <SettingsSection label="AI agents">
       <div>

@@ -1,15 +1,26 @@
 import type { AgentChange, AgentRow } from '@corelive/desktop-contract/agents'
+import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
 import { ArrowUpRight, Check } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { showMessage } from '../lib/showMessage'
+import { useSettingsSectionSelected } from '../SettingsNavigation'
 import { useSettings } from '../SettingsProvider'
 
 import { CopyText } from './CopyText'
 
 /** The first thing to ask, because every day has an answer to it. */
 const QUESTION = 'What did I finish today?'
+
+/** The word on the button; an agent that CoreLive cannot change has none. */
+const LABELS: Record<AgentRow['connection']['state'], string | null> = {
+  on: 'Disconnect',
+  off: 'Connect',
+  other: 'Connect again',
+  missing: null,
+  unreadable: null,
+}
 
 /** What the last press asked for, and why it did not happen. */
 interface Press {
@@ -46,7 +57,7 @@ function explain(name: string, failure: NonNullable<Press['failure']>): string {
   if (failure === 'unknown')
     return 'CoreLive could not ask for the change. Please try again.'
   return failure.reason === 'timeout'
-    ? `${name} did not answer in 30 seconds. Try again, or run this command in Terminal:`
+    ? `${name} did not answer in time. Try again, or run this command in Terminal:`
     : `${name} did not make the change. Run this command in Terminal to see why:`
 }
 
@@ -81,6 +92,12 @@ export function AgentRowItem({
   const [press, setPress] = useState<Press | null>(null)
   const { name, connection } = agent
   const isOn = connection.state === 'on'
+  const isSelected = useSettingsSectionSelected('AI agents')
+
+  useCycleEffect(() => {
+    // What was said about the last press is old news at the next visit.
+    if (!isSelected) setPress(null)
+  }, [isSelected])
 
   /** Asks main for the other state and keeps the reason when it did not happen. */
   const change = async (): Promise<void> => {
@@ -96,16 +113,7 @@ export function AgentRowItem({
   // The agent may have changed since the press, for example in Terminal.
   const isAsPressed = press !== null && press.isWanted === isOn
   const failure = isAsPressed ? null : press?.failure
-  const label =
-    connection.state === 'other'
-      ? 'Connect again'
-      : isOn
-        ? 'Disconnect'
-        : 'Connect'
-  const hasButton =
-    canChange &&
-    connection.state !== 'missing' &&
-    connection.state !== 'unreadable'
+  const label = LABELS[connection.state]
 
   return (
     <li className="py-3 first:pt-0 last:pb-0">
@@ -126,7 +134,7 @@ export function AgentRowItem({
             {work ?? describe(agent, lender)}
           </p>
         </div>
-        {hasButton && (
+        {canChange && label && (
           <Button
             variant="outline"
             size="sm"

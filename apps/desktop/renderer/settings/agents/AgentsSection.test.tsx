@@ -235,7 +235,7 @@ test.each<[AgentChange['failure'], string]>([
   ],
   [
     { reason: 'timeout', command: 'claude mcp add corelive -- /helper' },
-    'Claude Code did not answer in 30 seconds. Try again, or run this command in Terminal:',
+    'Claude Code did not answer in time. Try again, or run this command in Terminal:',
   ],
 ])(
   'a change that failed (%o) gives the command, until the agent is connected',
@@ -441,4 +441,36 @@ test('when the agents cannot be looked for, the section says so and tries again 
   // Assert
   await waitFor(() => expect(message).not.toBeInTheDocument())
   expect(screen.getByText('Another agent')).toBeVisible()
+})
+
+// Value: protects=the list at a later visit; fails_when=yesterday's next step or failure still stands there; no_claim=none beyond protects.
+test('what a press led to is gone after a visit to another section', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
+    agents: { agents: [claude({ state: 'off' })] },
+  })
+  fake.api.agents.change.mockResolvedValueOnce({
+    agent: claude({ state: 'off' }),
+    failure: { reason: 'refused', command: 'claude mcp add' },
+  })
+  const menu = screen.getByRole('combobox', {
+    name: 'Current settings section',
+  })
+  await user.selectOptions(menu, 'AI agents')
+  await user.click(
+    await screen.findByRole('button', { name: 'Connect Claude Code' }),
+  )
+  const before = (await screen.findByRole('alert')).textContent
+
+  // Act
+  await user.selectOptions(menu, 'Updates')
+  await user.selectOptions(menu, 'AI agents')
+
+  // Assert
+  expect(before).toContain('Claude Code did not make the change.')
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(
+    screen.getByRole('button', { name: 'Connect Claude Code' }),
+  ).toBeVisible()
 })

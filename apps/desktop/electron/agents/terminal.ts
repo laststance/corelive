@@ -6,10 +6,11 @@
  *
  * @module terminal
  */
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcessByStdio } from 'node:child_process'
 import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
+import type { Readable } from 'node:stream'
 
 /** How long something that a program left running may keep its output open after its end. */
 const LAST_OUTPUT_MS = 250
@@ -49,13 +50,20 @@ export async function runProgram(
   { cwd, env, limitMs }: RunOptions,
 ): Promise<ProgramEnd> {
   return new Promise((resolve) => {
-    // A process group of its own can be stopped as a whole.
-    const child = spawn(file, args, {
-      cwd,
-      env,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+    let child: ChildProcessByStdio<null, Readable, Readable>
+    try {
+      child = spawn(file, args, {
+        cwd,
+        env,
+        // A process group of its own can be stopped as a whole.
+        detached: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch {
+      // Node throws at once for a file that is no program, and reports other reasons as an event.
+      resolve({ end: 'not-started' })
+      return
+    }
     let output = ''
     let errors = ''
     child.stdout.setEncoding('utf8').on('data', (text) => (output += text))

@@ -331,6 +331,11 @@ export function createAgentConnections({
  * @example parseJsonWithComments('{ "a": 1, // why\n }') // { a: 1 }
  */
 export function parseJsonWithComments(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    // It may have comments. Plain JSON never gets here, however long it is.
+  }
   // Each pattern takes whole strings first, so that nothing inside a string is touched.
   const isolated = text
     .replace(/("(?:\\.|[^"\\])*")|\/\/.*|\/\*[\s\S]*?\*\//g, '$1')

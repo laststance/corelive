@@ -118,3 +118,22 @@ test('a pasted command keeps every word as it is', () => {
   expect(line).toBe(`/usr/bin/printf '%s|' -- '/It'\\''s "my" $HOME/a b' x`)
   expect(read).toBe(`--|/It's "my" $HOME/a b|x|`)
 })
+
+// Value: protects=a look at agents when one command is no real program; fails_when=the call rejects, because then the whole list fails; no_claim=none beyond protects.
+test('a file that macOS cannot start counts as not started', async () => {
+  // Arrange
+  const file = join(home, 'agent')
+  await writeFile(file, 'echo there is no line that names a shell\n', {
+    mode: 0o755,
+  })
+
+  // Act
+  const result = await runProgram(file, ['mcp'], {
+    cwd: home,
+    env: { PATH: '/usr/bin:/bin' },
+    limitMs: 30_000,
+  })
+
+  // Assert
+  expect(result).toEqual({ end: 'not-started' })
+})
