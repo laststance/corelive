@@ -570,6 +570,7 @@ function PreparedEditor({
    */
   const openLine = async (rowStart: number): Promise<void> => {
     const pressedText = textarea.current?.value ?? ''
+    const pressedNote = workspace.selectedCategoryId
     // Without words there is no line to open, only a sign that is left over. Its record keeps the words it had.
     const hasWords = rowAt(pressedText, rowStart).row.trim() !== '- [x]'
     const id = hasWords ? store.completionAt(rowStart) : null
@@ -587,7 +588,12 @@ function PreparedEditor({
     const field = textarea.current
     const mark = field && lineMarkAt(field.value, rowStart)
     // Another note, or other words, can be there by the time of the answer.
-    if (!field || !mark?.isFinished || field.value !== pressedText) return
+    const { main: answered } = store.getSnapshot()
+    const isSameNote =
+      answered.phase === 'ready' &&
+      answered.workspace.selectedCategoryId === pressedNote &&
+      field?.value === pressedText
+    if (!field || !mark?.isFinished || !isSameNote) return
     field.focus()
     const { selectionStart: caret } = field
     field.setSelectionRange(mark.start, mark.end)

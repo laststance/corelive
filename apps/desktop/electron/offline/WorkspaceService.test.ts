@@ -3105,6 +3105,29 @@ describe('a finished line with corrected words', () => {
     },
   )
 
+  // Value: protects=a name that somebody gave on CoreLive Dashboard; fails_when=cutting a line and pasting it back takes the name away; no_claim=lines with new words.
+  test('a line that comes back with its old words leaves the name from the dashboard alone', async () => {
+    // Arrange
+    const { file, service } = await finishedLine()
+    await file.update((current) => {
+      const changed = structuredClone(current)
+      changed.completions[completionA]!.title = 'Pay the rent for May'
+      return changed
+    })
+
+    // Act
+    const answered = await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(answered.completions[completionA]?.title).toBe(
+      'Pay the rent for May',
+    )
+  })
+
   // Value: protects=a correction from a crash; fails_when=the note and Details differ for good, or a name from CoreLive Dashboard is lost; no_claim=that the worker asks at its start.
   test('reaches the record at the next start when the app ended too early, and a name from the dashboard stays', async () => {
     // Arrange

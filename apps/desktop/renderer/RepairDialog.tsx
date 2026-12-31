@@ -270,9 +270,13 @@ function moveBack(
         categoryId,
       })
       .then((isBack) => {
+        const { main } = store.getSnapshot()
+        // It can have another name since.
+        const named =
+          main.phase === 'ready' ? main.workspace.categories : categories
         if (isBack)
           onFeedback(
-            `${lineName(title)} is back in ${nameCategory(categories, categoryId)}.`,
+            `${lineName(title)} is back in ${nameCategory(named, categoryId)}.`,
           )
       })
   return { onUndo, undoes: 'move' }

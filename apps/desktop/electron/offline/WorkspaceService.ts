@@ -2512,6 +2512,8 @@ export class WorkspaceService {
     )
       throw new WorkspaceCommandError('record-unavailable')
     this.requireNoConflict(state, completion)
+    // It was only away for a while, and CoreLive Dashboard can have given its record another name.
+    if (hasWordsOf(row.text, completion.rawText)) return
     const title = normalizeCompletedTitle(words.title)
     completion.rawText = correctedText(row.text, completion.rawText)
     // It waited to be cleared before the writer chose to keep finished lines, and now it has new words.

@@ -330,20 +330,28 @@ describe.skipIf(
     // Value: protects=one record for one finished line; fails_when=an edit around a line cuts it off from its record, so
     // that its check mark opens the words and Details still lists them; no_claim=lines that main cleared.
     test.each<
-      [what: string, note: string, act: (words: string) => Promise<void>]
+      [
+        what: string,
+        note: string,
+        opened: string,
+        act: (words: string) => Promise<void>,
+      ]
     >([
       [
         'Return behind it and Backspace',
+        '%',
         '%',
         async (): Promise<void> => press(['Enter', 'Backspace']),
       ],
       [
         'Return inside it and Command+Z',
         '%',
+        '%',
         async (): Promise<void> => press(['Alt+ArrowLeft', 'Enter', 'Meta+z']),
       ],
       [
         'Return inside it and Backspace',
+        '%',
         '%',
         async (): Promise<void> =>
           press(['Alt+ArrowLeft', 'Enter', 'Backspace']),
@@ -351,6 +359,7 @@ describe.skipIf(
       [
         'deleting the empty row above it',
         '\n%',
+        '%',
         async (): Promise<void> => {
           await select(0)
           await press(['Delete'])
@@ -359,6 +368,7 @@ describe.skipIf(
       [
         'deleting the line above it',
         'Above\n%',
+        '%',
         async (): Promise<void> => {
           await select(0, 6)
           await press(['Backspace'])
@@ -367,6 +377,7 @@ describe.skipIf(
       [
         'deleting the line below it',
         '%\nBelow',
+        '%',
         async (): Promise<void> => {
           const end = (await note.inputValue()).length
           await select(end - 6, end)
@@ -376,6 +387,7 @@ describe.skipIf(
       [
         'deleting it and Command+Z',
         'Above\n%',
+        'Above\n%',
         async (words): Promise<void> => {
           await select(6, 12 + words.length)
           await press(['Backspace', 'Meta+z'])
@@ -384,12 +396,13 @@ describe.skipIf(
       [
         'cutting it and pasting it lower',
         '%\nBelow\n',
+        'Below\n%\n',
         async (words): Promise<void> => {
           await select(0, 7 + words.length)
           await press(['Meta+x', 'Meta+ArrowDown', 'Meta+v'])
         },
       ],
-    ])('stay together after %s', async (_what, text, act) => {
+    ])('stay together after %s', async (_what, text, opened, act) => {
       // Arrange
       const words = `Pay for ${++lines} plants`
       await finish(text.replace('%', words), words)
@@ -405,7 +418,7 @@ describe.skipIf(
       await expect
         .poll(async () => (await titles()).includes(words))
         .toBe(false)
-      expect(await note.inputValue()).toMatch(new RegExp(`(^|\\n)${words}`))
+      expect(await note.inputValue()).toBe(opened.replace('%', words))
     })
 
     // Value: protects=the words of Details and Your year; fails_when=new words for a finished line stay in the note alone; no_claim=the time, which WorkspaceService covers.

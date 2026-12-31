@@ -9,9 +9,17 @@ import { app, systemPreferences } from 'electron'
  * @example windowManager.hourCycle = readHourCycle()
  */
 export function readHourCycle(): 'h12' | 'h23' {
-  if (systemPreferences.getUserDefault('AppleICUForce24HourTime', 'boolean'))
+  // Only macOS has these settings; a development run elsewhere goes by its language.
+  const hasDefaults = typeof systemPreferences.getUserDefault === 'function'
+  if (
+    hasDefaults &&
+    systemPreferences.getUserDefault('AppleICUForce24HourTime', 'boolean')
+  )
     return 'h23'
-  if (systemPreferences.getUserDefault('AppleICUForce12HourTime', 'boolean'))
+  if (
+    hasDefaults &&
+    systemPreferences.getUserDefault('AppleICUForce12HourTime', 'boolean')
+  )
     return 'h12'
   const { hour12 } = new Intl.DateTimeFormat(app.getSystemLocale(), {
     hour: 'numeric',

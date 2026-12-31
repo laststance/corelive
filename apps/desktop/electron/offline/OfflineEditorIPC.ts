@@ -103,6 +103,11 @@ export class OfflineEditorIPC {
   private snapshotReaders = 0
   readonly signIn: SignInCoordinator
 
+  /** The view that the View menu asked for last. */
+  private wantedView:
+    'offline-editor-open-year' | 'offline-editor-open-details' =
+    'offline-editor-open-year'
+
   /** The file that was exported last, for "Show in Finder" beside the result. */
   private exportedPath: string | null = null
 
@@ -379,10 +384,12 @@ export class OfflineEditorIPC {
       typedSend(front, event, true)
       return
     }
+    // While the page loads, only the first of these calls is answered, and the last choice counts.
+    this.wantedView = event
     // Only a window that is really shown gets it, not one whose start was called off.
     this.windows.showLiveEditor(() => {
       const page = this.windows.getLiveEditorWindow()?.webContents
-      if (page) typedSend(page, event, false)
+      if (page) typedSend(page, this.wantedView, false)
     })
   }
 

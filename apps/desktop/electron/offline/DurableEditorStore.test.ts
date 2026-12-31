@@ -1473,6 +1473,7 @@ test('two finished lines that change places take their records along', async () 
   await store.completeAt(0)
   await store.completeAt(12)
   const [one, two] = [store.completionAt(0), store.completionAt(12)]
+  expect(new Set([one, two, null]).size).toBe(3)
 
   // Act
   store.edit('- [x] Two\n- [x] One', { start: 0, end: 19 })

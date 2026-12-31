@@ -821,7 +821,7 @@ test('Undo below the year shows its result below the year and keeps the keyboard
 
   // Assert
   expect(
-    await screen.findByText(/^“.+” is open again in General\.$/),
+    await screen.findByText('“Draft” is open again in General.'),
   ).toBeVisible()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()

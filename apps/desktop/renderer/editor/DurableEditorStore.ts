@@ -1216,8 +1216,6 @@ export class DurableEditorStore {
       pressed ? { pressed } : {},
     )
     if (!accepted) return null
-    // Its text can come back with Command+Z, but its record does not.
-    for (const each of this.buffers) each.gone.delete(completionId)
     const noteId = this.written?.categoryId ?? null
     return noteId
   }
@@ -1615,6 +1613,9 @@ export class DurableEditorStore {
     if (command.type !== 'complete' && command.type !== 'undo') return
     if (command.type === 'complete' && pending.replacesId !== undefined)
       this.renameLine(pending.replacesId, command.completionId, command.rowId)
+    // Its text can come back with Command+Z, but its record does not.
+    if (command.type === 'undo')
+      for (const each of this.buffers) each.gone.delete(command.completionId)
     const line = this.newLine(pending)
     const isKnown =
       line !== null || this.lineSteps(command.completionId).length > 0

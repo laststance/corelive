@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 
-import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
 import { OFFLINE_IPC_ARGUMENT_SCHEMAS } from '@corelive/desktop-contract/offline-editor-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { UserSettingsStateSchema } from '@corelive/desktop-contract/settings'
@@ -889,6 +888,27 @@ test('View ▸ Details follows the same rule as the year', () => {
   ])
 })
 
+// Value: protects=the choice that somebody made last; fails_when=View ▸ Details right after View ▸ Your Year opens the year in a window that was still loading; no_claim=the loading.
+test('of two views that were chosen while the window loads, the last one opens', () => {
+  // Arrange: only the first request for a window that loads is answered.
+  const { ipc, editor, windows } = createFixture()
+  vi.spyOn(editor, 'isFocused').mockReturnValue(false)
+  const shown: ((() => void) | undefined)[] = []
+  windows.showLiveEditor.mockImplementation((onShown) => {
+    shown.push(onShown)
+  })
+
+  // Act
+  ipc.openYear()
+  ipc.openDetails()
+  shown[0]?.()
+
+  // Assert
+  expect(editor.webContents.send.mock.calls).toEqual([
+    ['offline-editor-open-details', false],
+  ])
+})
+
 test('a start of LiveEditor that was called off does not open the year at the next one', () => {
   // Arrange
   const { ipc, editor, windows } = createFixture()
@@ -933,7 +953,7 @@ test('the editor page opens the documentation, and no other page can', async () 
   await openDocumentation(event)
 
   // Assert
-  expect(open).toHaveBeenCalledExactlyOnceWith(DOCUMENTATION_URL)
+  expect(open).toHaveBeenCalledExactlyOnceWith('https://www.corelive.app/help')
   await expect(openDocumentation(settingsEvent)).rejects.toThrow()
   expect(open).toHaveBeenCalledOnce()
 })

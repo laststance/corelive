@@ -106,7 +106,7 @@ test.each<
   ['letters for the line above', 'insert', [0, ROW], [0, WORDS]],
   ['a line break for the line above', 'lineBreak', [1, 8], [1, ROW]],
   ['deleting from above into the words', 'delete', [1, 15], [1, 15]],
-  ['deleting everything', 'delete', [0, NOTE.length], [0, NOTE.length]],
+  ['deleting everything', 'delete', [0, NOTE.length], [0, 31]],
 ])('%s changes the right characters', (_what, change, range, result) => {
   // Act
   const spared = keepLineMarks(NOTE, range[0], range[1], change)

@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, type PointerEvent } from 'react'
 
 /**
  * Brings somebody who looked into a menu back to where they were writing.
@@ -13,7 +13,9 @@ import { useRef } from 'react'
 export function useReturnToNote() {
   const note = useRef<HTMLTextAreaElement | null>(null)
   return {
-    onPointerDown: (): void => {
+    onPointerDown: ({ currentTarget }: PointerEvent<HTMLElement>): void => {
+      // The press that closes the menu comes from inside it.
+      if (currentTarget.getAttribute('aria-expanded') === 'true') return
       const { activeElement } = document
       note.current =
         activeElement instanceof HTMLTextAreaElement ? activeElement : null

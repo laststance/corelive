@@ -613,6 +613,9 @@ async function readWaiting(
   completions: OfflineCompletion[],
 ): Promise<{ waitingIds: string[]; openedCount: number }> {
   const state = await file.read()
+  // An old line that was opened offline can be in the archive before it could be sent. Details counts without a damaged one.
+  const archived = await readHistoryArchive().catch(() => null)
+  const records = { ...archived?.completions, ...state.completions }
   const grouped = outboxByCompletion(state)
   const isWaiting = (completion: OfflineCompletion): boolean => {
     const entries = grouped.get(completion.id) ?? []
@@ -620,9 +623,10 @@ async function readWaiting(
   }
   return {
     waitingIds: completions.filter(isWaiting).map(({ id }) => id),
-    openedCount: Object.values(state.completions).filter(
+    openedCount: Object.values(records).filter(
       (completion) =>
         completion.cancelled &&
+        !state.retiredCompletions[completion.id] &&
         isWaiting(completion) &&
         !grouped.get(completion.id)?.some(({ state }) => state === 'blocked'),
     ).length,
