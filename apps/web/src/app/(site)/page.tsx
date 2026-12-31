@@ -49,12 +49,16 @@ export default async function StartPage() {
 
       <div className="grid gap-x-8 gap-y-14 py-20 md:py-28 lg:grid-cols-2">
         <section aria-labelledby="done-notepad">
-          <h2 id="done-notepad" className="type-h1 max-w-[20ch] text-balance">
+          <h2
+            id="done-notepad"
+            className="type-h1 max-w-[20ch] scroll-mt-8 text-balance"
+          >
             What is a done notepad?
           </h2>
           <p className="type-lead mt-4 max-w-[44ch] text-pretty text-muted-foreground">
             A place to write freely. ⌘ Enter finishes a line, and the finished
-            line stays with its day.
+            line stays with its day. A to-do list shows what is left. A done
+            notepad shows what you did.
           </p>
         </section>
         <section aria-labelledby="left-out">

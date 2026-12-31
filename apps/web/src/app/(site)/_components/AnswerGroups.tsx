@@ -39,15 +39,17 @@ export function AnswerGroups({
         <div
           key={title}
           id={groupId}
-          className="grid scroll-mt-8 gap-x-8 gap-y-6 border-t py-10 lg:grid-cols-[14rem_minmax(0,1fr)]"
+          className="group/answers grid scroll-mt-8 gap-x-8 gap-y-6 border-t py-10 lg:grid-cols-[14rem_minmax(0,1fr)]"
         >
-          <Heading className="type-h2 leading-tight">{title}</Heading>
+          <Heading className="type-h2 leading-tight underline-offset-4 group-target/answers:underline">
+            {title}
+          </Heading>
           <dl className={cn('-mb-8 gap-x-8', !isWide && 'md:columns-2')}>
             {answers.map(({ id, question, answer }) => (
               <div
                 key={question}
                 id={id}
-                className="scroll-mt-8 break-inside-avoid pb-8"
+                className="scroll-mt-8 break-inside-avoid pb-8 target:[&>dt]:underline target:[&>dt]:underline-offset-4"
               >
                 <dt className="type-body font-semibold">{question}</dt>
                 <dd

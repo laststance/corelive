@@ -33,7 +33,7 @@ function InstallStep({
       <div aria-hidden="true">{picture}</div>
       <div>
         <h3 className="type-h3">{title}</h3>
-        <p className="type-body mt-1 text-pretty text-muted-foreground">
+        <p className="type-body mt-1 max-w-[60ch] text-pretty text-muted-foreground">
           {text}
         </p>
       </div>
@@ -169,13 +169,13 @@ export function InstallSteps({ release }: { release: MacRelease | null }) {
         text={
           isInSafari
             ? `Click Downloads in the Dock, and then CoreLive. ${macQuestion}`
-            : `Double-click CoreLive in that window, or drag it to Applications first. Both work. ${macQuestion}`
+            : `Double-click CoreLive in that window. Or drag it to Applications first, which updates need. CoreLive can also move itself there later. ${macQuestion}`
         }
         picture={<OpenPicture isInWindow={!isInSafari} />}
       />
       <InstallStep
         title={`3. Write a line and press ⌘${NO_BREAK_SPACE}Enter`}
-        text="Hold ⌘ (Command) and press Return, the Enter key of a Mac. The line is finished and stays where you wrote it. If CoreLive is not in your Applications folder yet, it then offers to move there."
+        text="Hold ⌘ (Command) and press Return, the Enter key of a Mac. The line is finished and stays where you wrote it."
         picture={<FinishPicture />}
       />
     </ol>

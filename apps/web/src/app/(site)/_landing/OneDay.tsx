@@ -5,13 +5,13 @@ import type { ReactNode } from 'react'
 import { AppPicture } from '../_components/AppPicture'
 import { Key } from '../_components/Key'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
-import yearDark from '../help/_pictures/year-dark.webp'
-import yearLight from '../help/_pictures/year-light.webp'
 
 import popupDark from './pictures/chrome-popup-dark.webp'
 import popupLight from './pictures/chrome-popup-light.webp'
 import editorDark from './pictures/live-editor-dark.webp'
 import editorLight from './pictures/live-editor-light.webp'
+import yearDark from './pictures/year-dark.webp'
+import yearLight from './pictures/year-light.webp'
 
 /** The lines that the moments of the day finish, as the last moment lists them. */
 const FINISHED_LINES = [
@@ -161,9 +161,8 @@ export function OneDay() {
             <AppPicture
               light={yearLight}
               dark={yearDark}
-              isFramed={false}
               width={480}
-              height={672}
+              height={590}
               alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
             />
           }
@@ -178,7 +177,7 @@ export function OneDay() {
       </ol>
       <p className="type-body mt-6">
         <Link href="/download" className={TEXT_LINK_CLASS}>
-          Download CoreLive for Mac
+          How to install it
         </Link>
       </p>
     </section>

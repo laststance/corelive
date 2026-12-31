@@ -3,6 +3,7 @@
 import {
   isAtFinishedEnd,
   lineAtCaret,
+  rowAt,
   splitFinishedLine,
   titleStartAt,
 } from '@corelive/live-editor/checkbox-lines'
@@ -23,6 +24,7 @@ import {
   useState,
   useSyncExternalStore,
   type InputEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
@@ -93,6 +95,24 @@ const nextLineAt = (text: string, caret: number): number | null =>
  */
 const finishAt = (note: DemoNote, caret: number, now: number) =>
   finishLine(note, lineAtCaret(note.text, caret), now)
+
+/**
+ * Lets Backspace right behind the check mark take the whole mark away, so the line is open again.
+ * One letter less would show the raw "- [x]" to somebody who has never seen it.
+ */
+const selectWholeMark = ({
+  key,
+  currentTarget: field,
+}: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
+  const { value, selectionStart: caret } = field
+  if (key !== 'Backspace' || caret !== field.selectionEnd) return
+  const { row, start } = rowAt(value, caret)
+  const indent = row.length - row.trimStart().length
+  const markEnd = splitFinishedLine(row)?.prefix.length ?? 0
+  // At the very start of the row, Backspace joins two lines as everywhere.
+  if (caret > start + indent && caret <= start + markEnd)
+    field.setSelectionRange(start + indent, start + markEnd)
+}
 
 /** How long a second click counts as part of the first one and not as a new wish. */
 const DOUBLE_CLICK_MS = 500
@@ -226,6 +246,8 @@ export function TryNote() {
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
   /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
+  /** A pointer chooses the place of the caret itself. */
+  const isPointerRef = useRef(false)
   const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
   const hintId = useId()
   /** The button names what the keys do now, so it follows the line with the caret. */
@@ -330,7 +352,11 @@ export function TryNote() {
       if (!box || focused === fieldRef.current) return
       const { top, bottom } = box.getBoundingClientRect()
       const isInSight = top < window.innerHeight && bottom >= 0
-      const isFree = focused === null || focused === document.body
+      // A click on a text of the page puts the focus on <main>, and in Safari a click on a button does too.
+      const isFree =
+        focused === null ||
+        focused === document.body ||
+        focused.localName === 'main'
       if (!box.contains(focused) && !(isFree && isInSight)) return
       // The next letters belong to the note too.
       if (runKeys(event)) fieldRef.current?.focus({ preventScroll: true })
@@ -446,7 +472,25 @@ export function TryNote() {
                     if (pasted !== '' && isFitting)
                       leaveFinishedLine(event.currentTarget)
                   }}
+                  onPointerDown={() => {
+                    isPointerRef.current = true
+                  }}
+                  onBlur={() => {
+                    isPointerRef.current = false
+                  }}
+                  onFocus={(event) => {
+                    const field = event.currentTarget
+                    const kept = lastCaretRef.current
+                    // Safari puts the caret at the start when somebody comes with the Tab key, and does it after this event.
+                    if (!isPointerRef.current)
+                      requestAnimationFrame(() => {
+                        if (field.selectionEnd > 0) return
+                        field.setSelectionRange(kept, kept)
+                        moveCaret(kept)
+                      })
+                  }}
                   onKeyDown={(event) => {
+                    selectWholeMark(event)
                     // An input method takes this key before any letter arrives, so its new line has to be there now.
                     // Without room for a letter behind it, it would stay behind as an empty row.
                     if (
@@ -462,13 +506,16 @@ export function TryNote() {
                   className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground`}
                   style={FIELD_FONT_STYLE}
                 />
-                <FinishedLineStrikes
-                  {...LAYER}
-                  text={note.text}
-                  isMarkdown={false}
-                  strikeWidthPx={2}
-                />
-                <FinishedLineChecks {...LAYER} text={note.text} />
+                {/* In forced colors the drawing would cover the words, so the text stands there as it is saved. */}
+                <div className="contents forced-colors:hidden">
+                  <FinishedLineStrikes
+                    {...LAYER}
+                    text={note.text}
+                    isMarkdown={false}
+                    strikeWidthPx={2}
+                  />
+                  <FinishedLineChecks {...LAYER} text={note.text} />
+                </div>
               </div>
             ) : (
               <StaticNote text={note.text} />
@@ -542,8 +589,16 @@ export function TryNote() {
                 `This note is full at ${DEMO_NOTE_MAX_LENGTH} characters. Delete a line to go on.`}
               {refused === 'text' &&
                 `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
-              {refused === null &&
-                'Enter is the return key of a Mac. This note is only for trying: a reload brings the example back.'}
+              {refused === null && (
+                <>
+                  {/* Without a keyboard the first sentence explains nothing. */}
+                  <span className="pointer-coarse:hidden">
+                    Enter is the return key of a Mac.{' '}
+                  </span>
+                  This note is only for trying: a reload brings the example
+                  back.
+                </>
+              )}
             </p>
           </div>
         </div>

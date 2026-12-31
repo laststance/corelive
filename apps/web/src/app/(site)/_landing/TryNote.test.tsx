@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -132,6 +133,70 @@ test('the caret stands behind the finished line at once, so the next word lands 
     FINISHED_TEXT.length,
   ])
 })
+
+// Value: protects=the keys go on working after a click on a text of the page, and in Safari after a click on a button; fails_when=only <body> counts as "nowhere"; no_claim=which element a browser focuses
+test('the keys also work after a click on a text of the page', () => {
+  // Arrange
+  render(
+    <main tabIndex={-1}>
+      <TryNote />
+    </main>,
+  )
+  screen.getByRole('main').focus()
+
+  // Act
+  fireEvent.keyDown(document.activeElement!, { key: 'Enter', metaKey: true })
+
+  // Assert
+  expect(screen.getByRole('textbox')).toHaveValue(FINISHED_TEXT)
+})
+
+test.each([
+  ['comes with the Tab key goes on where they left the note', false, 92],
+  ['clicks at the start stays there', true, 0],
+])('whoever %s', async (_name, isPointer, caret) => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  if (isPointer) fireEvent.pointerDown(field)
+  fireEvent.focus(field)
+
+  // Act: Safari puts the caret at the start after the focus from the keyboard, and a pointer where it is
+  field.setSelectionRange(0, 0)
+  fireEvent.select(field)
+  await act(
+    async () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => done())
+      }),
+  )
+
+  // Assert
+  expect(field.selectionStart).toBe(caret)
+  expect(EXAMPLE_TEXT).toHaveLength(92)
+})
+
+test.each([
+  ['right behind the check mark', '- [x] '.length, 0, '- [x] '.length],
+  ['inside the hidden letters', '- ['.length, 0, '- [x] '.length],
+  ['in the words', '- [x] Wat'.length, '- [x] Wat'.length, '- [x] Wat'.length],
+  ['at the start of the row', 0, 0, 0],
+])(
+  'Backspace %s never leaves half of a "- [x]" behind',
+  (_name, caret, start, end) => {
+    // Arrange
+    render(<TryNote />)
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+    field.focus()
+    field.setSelectionRange(caret, caret)
+
+    // Act
+    fireEvent.keyDown(field, { key: 'Backspace' })
+
+    // Assert: the browser deletes the selection, or the letter before the caret
+    expect([field.selectionStart, field.selectionEnd]).toEqual([start, end])
+  },
+)
 
 test('the keys on another control belong to that control', () => {
   // Arrange

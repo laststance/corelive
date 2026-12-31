@@ -12,8 +12,10 @@ import { AtomicWorkspaceFile } from '../electron/offline/AtomicWorkspaceFile'
 /** The categories of the `year` fixture. */
 export const YEAR_CATEGORY_NAMES = ['General', 'Work', 'Home', 'Reading']
 const DAYS = 365
+/** Time between two lines of today. */
+const TODAY_GAP_MS = 95 * 60_000
 const LINES = [
-  'Send the invoice for November',
+  'Send the invoice',
   'Water the plants',
   'Answer the question about the printer',
   'Read chapter 4, and write down the two parts that were hard to understand',
@@ -53,9 +55,9 @@ function finishedLine(
   at.setDate(at.getDate() - daysAgo)
   if (daysAgo > 0) at.setHours(18 - index, (index * 17 + daysAgo) % 60, 0, 0)
   else {
-    // Today's lines lie just behind now, so none is in the future, and right after midnight none is yesterday's.
+    // Today's lines lie behind now, so none is in the future, and right after midnight none is yesterday's.
     const midnight = new Date(at).setHours(0, 0, 0, 0)
-    at.setTime(Math.max(midnight, at.getTime() - (index + 1) * 60_000))
+    at.setTime(Math.max(midnight, at.getTime() - (index + 1) * TODAY_GAP_MS))
   }
   const title = LINES[(daysAgo * 5 + index) % LINES.length]!
   const category = (daysAgo + index) % YEAR_CATEGORY_NAMES.length
@@ -70,7 +72,7 @@ function finishedLine(
     lineIndex: 0,
     completedAt: at.getTime(),
     originalCompletedAt: at.getTime(),
-    timezone: 'Asia/Tokyo',
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     revision: 1,
     undoUntil: at.getTime(),
     cancelled: false,

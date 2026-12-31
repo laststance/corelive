@@ -68,7 +68,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What does the app send without an account?',
         answer:
-          'One question to GitHub, shortly after the start and every four hours: is there a new version? The question carries a random number that stays the same. It is there for handing out a version step by step, and it does not say who you are. The app has no analytics and sends no crash reports.',
+          'One question to GitHub, shortly after the start and every four hours: is there a new version? The question carries a random number that stays the same. The updater adds it, CoreLive does not use it, and it does not say who you are. The app has no analytics and sends no crash reports.',
       },
       {
         question: 'What about AI agents?',
@@ -160,13 +160,13 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         question: 'How do I delete my account?',
         answer: (
           <>
+            To keep a copy of your finished lines, press Download as text first,{' '}
             <Link href="/settings" className={TEXT_LINK_CLASS}>
-              In the settings of CoreLive Dashboard
+              in the settings of CoreLive Dashboard
             </Link>
-            , press Delete account. Nobody can undo that. The notes and finished
-            lines on your Macs stay there. Only a line that says its text is on
-            CoreLive Dashboard loses its words. To keep a copy of your finished
-            lines, press Download as text first.{' '}
+            . Then press Delete account there. Nobody can undo that. The notes
+            and finished lines on your Macs stay. Only the words of a line that
+            says “The text of this line is on CoreLive Dashboard” are gone.{' '}
             <Link href="/help/delete-account" className={TEXT_LINK_CLASS}>
               Every step
             </Link>
@@ -176,12 +176,20 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What stays after that?',
         answer:
-          'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. The number also stays in your browser, in a cookie and in its storage, so that no open tab keeps your lines. Neon’s earlier states of the database hold the account for 30 days at most.',
+          'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. Your browser keeps that number too, so that it does not show your lines again. CoreLive also deletes your sign-in at Clerk. Neon’s earlier states of the database hold the account for 30 days at most.',
       },
       {
         question: 'How do I get a copy of my data?',
-        answer:
-          'Download as text, in the settings of CoreLive Dashboard, gives you every finished line in one file. On your Mac, copy the folder named under the next question.',
+        answer: (
+          <>
+            Download as text, in the settings of CoreLive Dashboard, gives you
+            every finished line in one file. On your Mac, everything is in this
+            folder.
+            <CodeLine label="Copy the folder with your data">
+              ~/Library/Application Support/CoreLive
+            </CodeLine>
+          </>
+        ),
       },
       {
         question: 'How do I delete what is on my Mac?',
@@ -191,7 +199,8 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
             <Link href="/help/remove" className={TEXT_LINK_CLASS}>
               remove CoreLive
             </Link>
-            , and then delete this folder. Files that you saved elsewhere stay.
+            , and then delete this folder. All your notes go with it. Files that
+            you saved elsewhere stay.
             <CodeLine label="Copy the folder to delete">
               ~/Library/Application Support/CoreLive
             </CodeLine>
@@ -241,7 +250,13 @@ export default function PrivacyPage() {
         <ul className="type-body flex flex-wrap gap-x-6 gap-y-2">
           {ANSWER_GROUPS.map(({ id, title }) => (
             <li key={id}>
-              <a href={`#${id}`} className={TEXT_LINK_CLASS}>
+              <a
+                href={`#${id}`}
+                className={cn(
+                  TEXT_LINK_CLASS,
+                  'pointer-coarse:min-h-11 inline-flex items-center',
+                )}
+              >
                 {title}
               </a>
             </li>

@@ -29,12 +29,26 @@ const READ_PAGE = {
   url: 'https://example.com/how-houseplants-drink',
 }
 
-/** Starts the LiveEditor of a new device and returns its address. */
-async function startLiveEditor() {
-  const child = spawn('pnpm', ['exec', 'tsx', 'scripts/qa-offline-editor.ts'], {
-    cwd: desktop,
-    stdio: ['ignore', 'pipe', 'inherit'],
-  })
+/** The place on earth where it is the afternoon now, so that the lines of today have times of a day. */
+const afternoon = (() => {
+  const offset = 16 - new Date().getUTCHours()
+  // The names of these zones count the other way round.
+  return offset === 0
+    ? 'Etc/GMT'
+    : `Etc/GMT${offset > 0 ? '-' : '+'}${Math.abs(offset)}`
+})()
+
+/** Starts the LiveEditor of a new device, or of one with a year of lines, and returns its address. */
+async function startLiveEditor(fixture = 'local-only') {
+  const child = spawn(
+    'pnpm',
+    ['exec', 'tsx', 'scripts/qa-offline-editor.ts', '--fixture', fixture],
+    {
+      cwd: desktop,
+      env: { ...process.env, TZ: afternoon },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    },
+  )
   // One JSON line says where it listens; other lines may stand around it.
   for await (const line of createInterface({ input: child.stdout })) {
     if (!line.startsWith('{')) continue
@@ -108,6 +122,32 @@ try {
     await context.close()
     process.off('exit', editor.stop)
     editor.stop()
+
+    const year = await startLiveEditor('year')
+    process.once('exit', year.stop)
+    const yearContext = await browser.newContext({
+      viewport: { width: 480, height: 590 },
+      deviceScaleFactor: 2,
+      colorScheme,
+      timezoneId: afternoon,
+    })
+    const yearPage = await yearContext.newPage()
+    await yearPage.goto(year.url)
+    // This fixture opens with Your year, like the app after a visit there.
+    await yearPage.getByText('In the last 365 days').waitFor()
+    await yearPage.mouse.move(0, 0)
+    await yearPage.waitForTimeout(800)
+    // It stands at the lines of today with the focus on the title; the picture shows neither.
+    await yearPage.evaluate(() => {
+      document.activeElement?.blur()
+      for (const element of document.querySelectorAll('*'))
+        element.scrollTop = 0
+    })
+    await yearPage.waitForTimeout(200)
+    await save(yearPage, `year-${colorScheme}.webp`)
+    await yearContext.close()
+    process.off('exit', year.stop)
+    year.stop()
 
     const popupContext = await browser.newContext({
       viewport: { width: 360, height: 330 },

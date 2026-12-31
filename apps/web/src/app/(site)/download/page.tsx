@@ -10,8 +10,8 @@ import { CodeLine } from '../_components/CodeLine'
 import { DownloadButton } from '../_components/DownloadButton'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
-import yearDark from '../help/_pictures/year-dark.webp'
-import yearLight from '../help/_pictures/year-light.webp'
+import yearDark from '../_landing/pictures/year-dark.webp'
+import yearLight from '../_landing/pictures/year-light.webp'
 import { CORELIVE_SENTENCE } from '../sentence'
 
 import { formatReleaseDay } from './formatRelease'
@@ -43,7 +43,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
       answers: [
         {
           id: 'which-mac',
-          question: 'Which Mac does it need?',
+          question: 'Which Mac do I need?',
           answer:
             'A Mac with Apple silicon and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not. The same window shows the version of macOS.',
         },
@@ -60,7 +60,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
               it again. When macOS says that this Mac or its version is not
               supported, see{' '}
               <a href="#which-mac" className={TEXT_LINK_CLASS}>
-                which Mac it needs
+                which Mac you need
               </a>
               . For anything else, see{' '}
               <Link href="/help/does-not-open" className={TEXT_LINK_CLASS}>
@@ -149,7 +149,10 @@ export default async function DownloadPage() {
         <div>
           <h1 className="type-hero text-balance">CoreLive for Mac</h1>
           <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
-            {CORELIVE_SENTENCE} It is free.
+            {CORELIVE_SENTENCE} It is free.{' '}
+            <Link href="/#done-notepad" className={TEXT_LINK_CLASS}>
+              What is a done notepad?
+            </Link>
           </p>
           <div className="mt-8">
             <DownloadButton release={release} />
@@ -158,9 +161,8 @@ export default async function DownloadPage() {
         <AppPicture
           light={yearLight}
           dark={yearDark}
-          isFramed={false}
           width={400}
-          height={560}
+          height={492}
           alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
         />
       </div>
