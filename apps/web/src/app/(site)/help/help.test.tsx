@@ -1,9 +1,15 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { usePathname } from 'next/navigation'
 import type * as Navigation from 'next/navigation'
 import type { ReactElement } from 'react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import NotFound from '../../not-found'
 import SiteLayout from '../layout'
@@ -48,6 +54,10 @@ function show(address: string, page: ReactElement): void {
     </SiteLayout>,
   )
 }
+
+/** Tells whether the filter left a row. */
+const isVisible = (element: HTMLElement): boolean =>
+  element.closest('[hidden]') === null
 
 afterEach(() => {
   cleanup()
@@ -189,7 +199,7 @@ test('a warning stands before the steps that need it', async () => {
 
   // Assert
   const warning = screen.getByRole('region', { name: 'Before you start' })
-  expect(warning).toHaveTextContent(/export it first, or it is lost/)
+  expect(warning).toHaveTextContent(/Lines you finished there are lost\./)
   expect(
     warning.compareDocumentPosition(
       screen.getByRole('region', { name: 'Copy the folder' }),
@@ -205,11 +215,7 @@ test('answers that do not follow each other have titles and no numbers', async (
   expect(
     screen.getByRole('heading', { level: 2, name: '“Open a web page first.”' }),
   ).toBeVisible()
-  expect(
-    within(screen.getByRole('article')).queryByRole('list', {
-      name: 'Steps',
-    }),
-  ).toBeNull()
+  expect(screen.queryByRole('region', { name: 'Steps' })).toBeNull()
 })
 
 test('a key stands there with its sign and with the word that is printed on it', async () => {
@@ -367,8 +373,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 36 questions, 6 lists, 217 names of screens and menus, 102 tools and 20 keys.
-  expect(entries).toHaveLength(381)
+  // 36 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(382)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -395,6 +401,9 @@ test('a link to a row says the name of the row and of its page', () => {
   )
   expect(nameOfPage('reference/agent-tools#read_draft')).toBe(
     'Read a note, in Tools for AI agents',
+  )
+  expect(nameOfPage('reference/keys#while-you-write-starts-a-new-line')).toBe(
+    'Starts a new line, in All keys',
   )
 })
 
@@ -474,4 +483,87 @@ test('the command for an agent can be copied with one press', async () => {
     'codex mcp add corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"',
   )
   expect(screen.getByText('Copied.')).toBeVisible()
+})
+
+// Value: protects=readers with an older Safari; fails_when=a reference page needs a function that Safari has only
+// since 17.4; no_claim=other functions that an old browser lacks.
+test('a reference page opens in a browser without checkVisibility', async () => {
+  // Arrange
+  const original = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    'checkVisibility',
+  )
+  Reflect.deleteProperty(Element.prototype, 'checkVisibility')
+  onTestFinished(() => {
+    if (original)
+      Object.defineProperty(Element.prototype, 'checkVisibility', original)
+  })
+
+  // Act
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Assert
+  expect(screen.getByRole('heading', { level: 1, name: 'Menus' })).toBeVisible()
+})
+
+test('a link to a row that the filter hides shows all rows again', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+  const field = screen.getByRole('searchbox')
+  await user.type(field, 'sound')
+  const row = document.getElementById('liveeditor-daily-lines')!
+  expect(row).not.toBeVisible()
+
+  // Act
+  window.location.hash = '#liveeditor-daily-lines'
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+
+  // Assert
+  await waitFor(() => expect(row).toBeVisible())
+  expect(row).toHaveFocus()
+  expect(field).toHaveValue('')
+})
+
+test('the list of parts only has the parts that the filter leaves', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+
+  // Act
+  await user.type(screen.getByRole('searchbox'), 'preview')
+
+  // Assert
+  const [parts] = screen.getAllByRole('navigation', { name: 'On this page' })
+  expect(
+    within(parts!)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['Shortcuts & Sound1'])
+})
+
+test('the filter of the keys knows "cmd" and any order of the keys', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/keys', KeysPage())
+  const field = screen.getByRole('searchbox')
+
+  // Act
+  await user.type(field, 'cmd shift s')
+
+  // Assert
+  expect(screen.getAllByRole('definition').filter(isVisible)).toHaveLength(1)
+
+  // Act
+  await user.clear(field)
+  await user.type(field, 'command return')
+
+  // Assert
+  expect(
+    screen
+      .getAllByRole('definition')
+      .filter(isVisible)
+      .map((row) => row.textContent),
+  ).toContain('Finishes the line you are in.')
 })

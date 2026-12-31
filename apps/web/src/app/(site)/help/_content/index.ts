@@ -96,6 +96,13 @@ export function nameOfPage(target: string): string {
   if (!page) throw new Error(`The help has no page ${target}.`)
   if (anchor === undefined) return page.title
   const row = [
+    ...KEY_GROUPS.flatMap(({ title, entries }) =>
+      entries.map(({ text }) => ({
+        page: 'keys',
+        name: plainText(text).replace(/\.$/, ''),
+        id: anchorFor(title, plainText(text)),
+      })),
+    ),
     ...AGENT_TOOL_LIST.map(({ name, title }) => ({
       page: 'agent-tools',
       name: title,

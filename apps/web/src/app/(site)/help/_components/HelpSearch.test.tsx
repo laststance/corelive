@@ -1,5 +1,6 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -29,6 +30,7 @@ function serve(...answers: (Response | Error)[]) {
 beforeEach(() => {
   assign = vi.fn()
   vi.spyOn(window.location, 'assign').mockImplementation(assign)
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
   // The list scrolls to the chosen result, and the test page has no layout.
   Element.prototype.scrollIntoView = vi.fn()
 })
@@ -171,7 +173,7 @@ test.each([
     render(<HelpSearch />)
 
     // Act
-    await user.keyboard('{Control>}k{/Control}')
+    await user.keyboard('{Meta>}k{/Meta}')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The search could not load.',
     )
@@ -284,4 +286,104 @@ test('⌘ and a click leave a result to the browser, which opens a new tab', asy
   expect(result).toHaveAttribute('href', '/help/first-line')
   expect(assign).not.toHaveBeenCalled()
   expect(screen.getByRole('dialog')).toBeVisible()
+})
+
+// Value: protects=the way on from an empty search; fails_when=the page jumps to the questions and then back to the
+// button, because the button takes the focus last; no_claim=the scrolling itself, which needs a real browser.
+test('on the start of the help, "all questions" leads there and does not come back to the button', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  window.history.replaceState(null, '', '/help')
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  render(<HelpSearch />)
+  const button = screen.getByRole('button', { name: 'Search the help' })
+
+  // Act
+  await user.click(button)
+  await screen.findAllByRole('option')
+  await user.keyboard('kanban')
+  await user.click(screen.getByRole('link', { name: 'all questions' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/help#questions'),
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(button).not.toHaveFocus()
+})
+
+test('after Try again, a person can go on typing', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(new TypeError('Failed to fetch'), Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  await user.click(await screen.findByRole('button', { name: 'Try again' }))
+  await screen.findAllByRole('option')
+  await user.keyboard('undo')
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
+})
+
+test('Escape that cancels a Japanese conversion leaves the search open', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+
+  // Act
+  fireEvent.keyDown(screen.getByRole('combobox'), {
+    key: 'Escape',
+    isComposing: true,
+  })
+
+  // Assert
+  expect(screen.getByRole('dialog')).toBeVisible()
+})
+
+test.each([
+  { platform: 'MacIntel', keys: '{Control>}k{/Control}', opens: false },
+  { platform: 'MacIntel', keys: '{Meta>}k{/Meta}', opens: true },
+  { platform: 'Win32', keys: '{Control>}k{/Control}', opens: true },
+])(
+  'on $platform, $keys opens the search: $opens',
+  async ({ platform, keys, opens }) => {
+    // Arrange
+    const user = userEvent.setup()
+    serve(Response.json(listSearchEntries()))
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform)
+    render(<HelpSearch />)
+
+    // Act
+    await user.keyboard(keys)
+
+    // Assert
+    // On a Mac, Control and K delete the rest of a line in every text field.
+    expect(screen.queryAllByRole('dialog')).toHaveLength(opens ? 1 : 0)
+  },
+)
+
+test('⌘ and a click on "all questions" keep the search open and leave the new tab to the browser', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+  await user.keyboard('kanban')
+
+  // Act
+  await user.keyboard('{Meta>}')
+  await user.click(screen.getByRole('link', { name: 'all questions' }))
+  await user.keyboard('{/Meta}')
+
+  // Assert
+  expect(screen.getByRole('dialog')).toBeVisible()
+  expect(assign).not.toHaveBeenCalled()
 })

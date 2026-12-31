@@ -229,6 +229,17 @@ async function checkHelp(repository: string): Promise<HelpReport> {
     ...checkArticles(ARTICLES, addresses),
     ...checkWords(textsOfTheHelp(), {
       names,
+      keys: new Set([
+        ...KEY_GROUPS.flatMap(({ entries }) =>
+          entries.flatMap((entry) => entry.keys),
+        ),
+        // One of these alone is a part of a key or moves the focus, in every app.
+        '⌃',
+        '⌥',
+        '⇧',
+        '⌘',
+        'tab',
+      ]),
       texts: readTexts(repository),
       addresses,
     }),
@@ -264,30 +275,59 @@ function compareKeys(keys: Record<keyof typeof OWN_KEYS, string>): Problem[] {
   })
 }
 
-/** Compares the keys that the windows listen for with the page of all keys. */
+/**
+ * Compares the keys that the windows listen for with the page of all keys.
+ *
+ * A group with `listenedIn` belongs to the files of that folder, so the same key in another window
+ * does not answer for it.
+ */
 function compareHandledKeys(keys: ReadonlyMap<string, string[]>): Problem[] {
+  const handled = [...keys].flatMap(([key, files]) => {
+    const isWithCommand = key.length > 1 && key.startsWith('⌘')
+    const plain = isWithCommand ? key.slice(1) : key
+    const sign = `${isWithCommand ? '⌘' : ''}${KEY_SIGNS[plain] ?? plain}`
+    return files.map((file) => ({ sign, file }))
+  })
   // The help puts a space before a word, as in "⌘ Enter".
-  const keysIn = (groups: typeof KEY_GROUPS): string[] =>
-    groups
-      .flatMap(({ entries }) => entries.flatMap((entry) => entry.keys))
-      .map((key) => key.replace(' ', ''))
-  const written = keysIn(KEY_GROUPS)
-  const handled = [...keys.keys()].map((key) => KEY_SIGNS[key] ?? key)
-  const missing = [...keys].flatMap(([key, files]) => {
-    const sign = KEY_SIGNS[key] ?? key
-    return written.includes(sign)
+  const groups = KEY_GROUPS.flatMap(({ title, entries, listenedIn }) =>
+    listenedIn === undefined
+      ? []
+      : [
+          {
+            title,
+            listenedIn,
+            keys: entries.flatMap((entry) =>
+              entry.keys.map((key) => key.replace(' ', '')),
+            ),
+          },
+        ],
+  )
+  const missing = handled.flatMap(({ sign, file }) =>
+    groups.some(
+      (group) => file.startsWith(group.listenedIn) && group.keys.includes(sign),
+    )
       ? []
       : [
           {
             text: `keys: the help does not have ${sign}, which a window listens for.`,
-            at: files[0],
+            at: file,
           },
-        ]
-  })
+        ],
+  )
   // The keys of all other groups come from the menus, the settings and Chrome.
-  const gone = keysIn(KEY_GROUPS.filter(({ isFromWindows }) => isFromWindows))
-    .filter((key) => !handled.includes(key))
-    .map((key) => ({ text: `keys: no window listens for ${key} any more.` }))
+  const gone = groups.flatMap((group) =>
+    group.keys
+      .filter(
+        (key) =>
+          !handled.some(
+            ({ sign, file }) =>
+              sign === key && file.startsWith(group.listenedIn),
+          ),
+      )
+      .map((key) => ({
+        text: `keys: no window listens for ${key} any more. It is in the group “${group.title}”.`,
+      })),
+  )
   return [...missing, ...gone]
 }
 
@@ -310,7 +350,7 @@ async function compareAnswers(
         join(electron, file),
         'utf8',
       ).matchAll(/\bbuttons: \[([^\]]*)\]/g))
-        for (const [, name = ''] of list.matchAll(/'([^']+)'/g))
+        for (const [, , name = ''] of list.matchAll(/(['"])(.*?)\1/g))
           answers.push({ name, at: `apps/desktop/electron/${file}` })
 
   const extension = 'apps/desktop/chrome-extension/popup.html'

@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -23,6 +24,7 @@ import {
   compareWindow,
   macKeys,
 } from './help/compareHelp'
+import { readKeys } from './help/readKeys'
 import { findUnreadMenus } from './help/readMenus'
 import { WindowReader, type Control } from './help/readWindow'
 
@@ -210,6 +212,41 @@ test.each([
       'keys: the help does not have X, which a window listens for.',
       'keys: no window listens for J any more.',
     ],
+  },
+  {
+    title: 'a new key with a sign',
+    file: 'apps/web/src/hooks/useKeyboardNav.ts',
+    from: "event.key === 'j'",
+    to: "event.key === '/' || event.key === 'j'",
+    problems: ['keys: the help does not have /, which a window listens for.'],
+  },
+  {
+    title: 'a key in a list',
+    file: 'apps/web/src/hooks/useKeyboardNav.ts',
+    from: "event.key === 'j'",
+    to: "['j', 'x'].includes(event.key)",
+    problems: ['keys: the help does not have X, which a window listens for.'],
+  },
+  {
+    title: 'arrow keys that only one of two windows has',
+    file: 'apps/web/src/app/(main)/home/_components/ContributionGraph.tsx',
+    from: '  ArrowUp: -1,',
+    to: '',
+    problems: ['keys: no window listens for ↑ any more.'],
+  },
+  {
+    title: 'a button with an apostrophe in a question of macOS',
+    file: 'apps/desktop/electron/offline/NoteFiles.ts',
+    from: "buttons: ['Load the File', 'Keep My Text']",
+    to: "buttons: ['Load the File', \"Don't Load\", 'Keep My Text']",
+    problems: ["No text of the help says “Don't Load”"],
+  },
+  {
+    title: 'another key for Your year, which articles name',
+    file: 'apps/desktop/electron/MenuManager.ts',
+    from: "accelerator: 'CmdOrCtrl+Y',",
+    to: "accelerator: 'CmdOrCtrl+J',",
+    problems: ['menus: View > Your Year has ⌘J, and the help says ⌘Y.'],
   },
   {
     title: 'a control that no window seems to draw',
@@ -507,6 +544,83 @@ test.each([
   expect(namesIn(controls)).toEqual([['Hidden']])
 })
 
+test.each([
+  {
+    title: 'a list whose items also hold pictures',
+    source:
+      "const ITEMS = [{ label: 'Save', icon: <i /> }]\nexport function Window() { return <button>{ITEMS.map((item) => item.label)}</button> }",
+    names: ['Save'],
+  },
+  {
+    title: 'texts of a list that stand in one button',
+    source:
+      "export function Window() { return <button>{['Save', ' changes'].map((word) => word)}</button> }",
+    names: ['Save changes'],
+  },
+  {
+    title: 'a control that is only hidden sometimes',
+    source:
+      "export function Window({ isOff }) { return <button aria-hidden={isOff ? 'true' : 'false'}>Save</button> }",
+    names: ['Save'],
+  },
+  {
+    title: 'a text that is not hidden',
+    source:
+      'export function Window() { return <button><b aria-hidden={false}>Save</b></button> }',
+    names: ['Save'],
+  },
+])('reads $title', async ({ source, names }) => {
+  // Act
+  const controls = await readControls(source)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([names])
+})
+
+test('a field that nobody can see or reach is no control', async () => {
+  // Act
+  const controls = await readControls(
+    'export function Window() { return <input type="date" aria-hidden="true" tabIndex={-1} /> }',
+  )
+
+  // Assert
+  expect(controls).toEqual([])
+})
+
+// Value: protects=the page of all keys; fails_when=a comparison is read as another key; no_claim=keys that a package
+// handles.
+test('reads the keys of a window, with or without ⌘', () => {
+  // Arrange
+  const folder = mkdtempSync(join(tmpdir(), 'corelive-keys-'))
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }))
+  for (const each of [
+    'apps/desktop/renderer',
+    'apps/web/src/app/(main)',
+    'apps/web/src/components',
+    'apps/web/src/hooks',
+    'packages/live-editor/src',
+  ])
+    mkdirSync(join(folder, each), { recursive: true })
+  writeFileSync(
+    join(folder, 'apps/desktop/renderer/keys.ts'),
+    `const SHORTCUT = 'b'
+    export function onKey(event) {
+      if (event.key === SHORTCUT && (event.metaKey || event.ctrlKey)) return 1
+      if (event.key === 'Escape' && !event.metaKey) return 2
+      if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return 3
+      if (['j', '/'].includes(event.key)) return 4
+      if (error.code === 'NOT_FOUND') return 5
+    }
+    function other() { const SHORTCUT = 'k' }`,
+  )
+
+  // Act
+  const keys = readKeys(folder)
+
+  // Assert
+  expect([...keys.keys()].sort()).toEqual(['/', 'Escape', 'J', '⌘B', '⌘Enter'])
+})
+
 test('a readable name does not hide another one that cannot be read', async () => {
   // Act
   const controls = await readControls(`
@@ -621,12 +735,13 @@ test('an article that names something that is gone fails the check', () => {
     [
       {
         page: 'undo',
-        text: 'Open **Settings ▸ Undo box**, wait for “All done”, and read [more](/help/redo). __Go__ is fine.',
+        text: 'Open **Settings ▸ Undo box** with [[⌘U]], wait for “All done”, and read [more](/help/redo). __Go__ is fine.',
       },
-      { page: 'undo', text: 'Press **Settings**, and see “Saved”.' },
+      { page: 'undo', text: 'Press **Settings** or [[⌘,]], and see “Saved”.' },
     ],
     {
       names: new Set(['Settings']),
+      keys: new Set(['⌘,']),
       texts: 'Saved on this Mac',
       addresses: new Set(['/help/undo']),
     },
@@ -635,6 +750,7 @@ test('an article that names something that is gone fails the check', () => {
   // Assert
   expect(problems.map(({ text }) => text)).toEqual([
     'undo: **Undo box** is on no screen of CoreLive.',
+    'undo: ⌘U is not on the page of all keys.',
     'undo: CoreLive never shows “All done”.',
     'undo: the link /help/redo leads nowhere.',
   ])

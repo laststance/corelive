@@ -10,8 +10,8 @@ interface KeyEntry {
 interface KeyGroup {
   title: string
   text?: string
-  /** The windows listen for these keys themselves, so `check-help.ts` looks for them in their code. */
-  isFromWindows?: true
+  /** The folder with the code that listens for these keys, so that `check-help.ts` finds them there. */
+  listenedIn?: string
   /** The rows of the menus already have these keys, so the search does not need them twice. */
   isFromMenus?: true
   entries: readonly KeyEntry[]
@@ -31,7 +31,7 @@ export const OWN_KEYS = {
 export const KEY_GROUPS: readonly KeyGroup[] = [
   {
     title: 'While you write',
-    isFromWindows: true,
+    listenedIn: 'apps/desktop/renderer/',
     entries: [
       { keys: ['⌘ Enter'], text: 'Finishes the line you are in.' },
       { keys: ['Enter'], text: 'Starts a new line.' },
@@ -44,7 +44,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
   {
     title: 'In Your year',
     text: 'Click a cell first, or press [[tab]] twice.',
-    isFromWindows: true,
+    listenedIn: 'apps/desktop/renderer/year/',
     entries: [
       { keys: ['←', '→'], text: 'Goes to the week before or after.' },
       { keys: ['↑', '↓'], text: 'Goes to the day before or after.' },
@@ -59,7 +59,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
   },
   {
     title: 'In a box for a shortcut',
-    isFromWindows: true,
+    listenedIn: 'apps/desktop/renderer/settings/',
     text: 'The boxes are in **Settings ▸ Shortcuts & Sound**. Click one first.',
     entries: [
       { keys: ['delete'], text: 'Turns the shortcut off.' },
@@ -107,7 +107,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
   },
   {
     title: 'In CoreLive Dashboard',
-    isFromWindows: true,
+    listenedIn: 'apps/web/src/',
     entries: [
       {
         keys: ['←', '→'],
@@ -126,6 +126,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
         keys: ['J', 'K'],
         text: 'Goes to the next or the previous day, in an open day.',
       },
+      { keys: ['esc'], text: 'Closes a form, a list or an open day.' },
       { keys: ['⌘B'], text: 'Hides the list on the left, or shows it again.' },
     ],
   },

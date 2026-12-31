@@ -254,7 +254,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Finish lines in another category',
-            text: 'Choose it in the menu above your writing. General is always there.',
+            text: 'Choose one that is not marked **For notes**, in the menu above your writing. On a new Mac, General is one.',
           },
           {
             title: 'Finish lines in this category',

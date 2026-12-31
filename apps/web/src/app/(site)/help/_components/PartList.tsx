@@ -1,10 +1,12 @@
 'use client'
 
 import { ChevronDown } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
+
+import { useShownRows } from './ShownRows'
 
 /** One part of a reference page. */
 export interface Part {
@@ -48,8 +50,18 @@ function PartLinks({
  * @param parts - The parts in the order of the page.
  * @example <PartList parts={[{ title: 'File', id: 'file', count: 5 }]} />
  */
-export function PartList({ parts }: { parts: readonly Part[] }) {
-  const [current, setCurrent] = useState(parts[0]?.id)
+export function PartList({ parts: allParts }: { parts: readonly Part[] }) {
+  const { counts } = useShownRows()
+  const parts = useMemo(
+    () =>
+      counts === null
+        ? allParts
+        : allParts
+            .map((part) => ({ ...part, count: counts.get(part.id) ?? 0 }))
+            .filter(({ count }) => count > 0),
+    [allParts, counts],
+  )
+  const [current, setCurrent] = useState(allParts[0]?.id)
   const bar = useRef<HTMLDetailsElement>(null)
 
   useCycleEffect(() => {
@@ -57,10 +69,9 @@ export function PartList({ parts }: { parts: readonly Part[] }) {
     const update = (): void => {
       const headings = parts
         .map(({ id }) => document.getElementById(id))
-        // The filter hides parts without a fitting row.
-        .filter((heading) => heading?.checkVisibility())
+        .filter((heading) => heading !== null)
       const passed = headings.filter(
-        (heading) => heading!.getBoundingClientRect().top < READING_LINE_PX,
+        (heading) => heading.getBoundingClientRect().top < READING_LINE_PX,
       )
       const isAtEnd =
         window.scrollY > 0 &&

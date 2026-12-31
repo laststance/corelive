@@ -70,6 +70,8 @@ export function HelpNavigation({
     const { current: shownList } = list
     const current = shownList?.querySelector('[aria-current]')
     if (!shownList || !current) return
+    // Room from an earlier page would be counted again.
+    shownList.style.paddingBottom = ''
     // Only the list moves: `scrollIntoView` would move the page too.
     const start = shownList.getBoundingClientRect().top - shownList.scrollTop
     const height = Math.min(
@@ -81,11 +83,14 @@ export function HelpNavigation({
       end <= shownList.scrollTop + height &&
       end - current.clientHeight >= shownList.scrollTop
     if (isShown) return
-    // A title of a topic comes first, so no line at the top is cut in half.
-    const titles = [...shownList.querySelectorAll('[data-topic]')].map(
-      (topic) => topic.getBoundingClientRect().top - start,
-    )
-    const top = titles.find((title) => title >= end - height) ?? 0
+    const currentTop = end - current.clientHeight
+    // A title of a topic comes first, so no line at the top is cut in half. In a low window the
+    // topic can be longer than the list, and then the open page counts more.
+    const top =
+      [...shownList.querySelectorAll('[data-topic]')]
+        .map((topic) => topic.getBoundingClientRect().top - start)
+        .find((title) => title >= end - height && title <= currentTop) ??
+      Math.max(0, end - height)
     // The last topics need some room below them to get that far up.
     const missing = top + shownList.clientHeight - shownList.scrollHeight
     if (missing > 0)

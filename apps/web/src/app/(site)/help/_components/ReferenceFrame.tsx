@@ -8,6 +8,7 @@ import { InlineText } from './InlineText'
 import { PartList, type Part } from './PartList'
 import { ReportMissing } from './ReportMissing'
 import { RowFilter } from './RowFilter'
+import { ShownRows } from './ShownRows'
 
 /**
  * Frame of a page that lists names: title, what it lists, a filter, and a list of its parts.
@@ -45,16 +46,18 @@ export function ReferenceFrame({
         </p>
         {intro}
       </div>
-      <PartList
-        parts={sections.map((section) => ({
-          ...section,
-          id: anchorFor(section.title),
-        }))}
-      />
-      <div className="min-w-0">
-        <RowFilter label={`Filter ${count}`}>{children}</RowFilter>
-        <ReportMissing />
-      </div>
+      <ShownRows>
+        <PartList
+          parts={sections.map((section) => ({
+            ...section,
+            id: anchorFor(section.title),
+          }))}
+        />
+        <div className="min-w-0">
+          <RowFilter label={`Filter ${count}`}>{children}</RowFilter>
+          <ReportMissing />
+        </div>
+      </ShownRows>
     </div>
   )
 }

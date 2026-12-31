@@ -36,6 +36,12 @@ test.each([
   ['cmd z', 'Undo'],
   ['command enter', 'Why does ⌘ Enter only start a new line?'],
   ['⌘k', '⌘K: Opens the search.'],
+  ['cmd shift s', 'Save to File As…'],
+  ['⌘⇧S', 'Save to File As…'],
+  ['cmd +', 'Zoom In'],
+  ['cmd -', 'Zoom Out'],
+  ['cmd+z', 'Undo'],
+  ['←', '← →: Goes to the week before or after.'],
   ['set_editor_opacity', 'Change how solid the window is'],
   ['mcp', 'How do I connect an AI agent?'],
   ["can't chrome", 'Why can’t Chrome add the page?'],
@@ -129,6 +135,7 @@ test('when no entry has every word, the closest ones come back and say so', () =
   expect(found).toEqual({
     groups: [{ group: 'Settings', entries: [entries[0]] }],
     isClose: true,
+    total: 1,
     words: ['export', 'calendar'],
   })
 })

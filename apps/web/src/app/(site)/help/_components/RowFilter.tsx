@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 
-import { wordsOf } from '../_content/findHelp'
+import { spellingsOf, wordsOf } from '../_content/findHelp'
+
+import { useShownRows } from './ShownRows'
 
 /**
  * A field above the rows of a reference page that hides the ones without the typed words.
@@ -27,27 +29,55 @@ export function RowFilter({
 }) {
   const [query, setQuery] = useState('')
   const [count, setCount] = useState<number | null>(null)
+  const { setCounts } = useShownRows()
   const field = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  /** The row that a link leads to while the filter still hides it. */
+  const wanted = useRef<HTMLElement | null>(null)
 
   useCycleEffect(() => {
-    const words = wordsOf(query)
+    const spellings = spellingsOf(query).map(wordsOf)
+    const isFiltered = spellings[0]!.length > 0
+    const counts = new Map<string, number>()
     let shown = 0
     for (const section of list.current!.querySelectorAll('section')) {
       const rows = [...section.querySelectorAll<HTMLElement>('[data-row]')]
-      // The title of a part counts for all of its rows.
-      const title = section.querySelector('h2')?.textContent ?? ''
+      const heading = section.querySelector('h2')
+      let inPart = 0
       for (const row of rows) {
-        const text = wordsOf(`${title} ${row.dataset.row} ${row.textContent}`)
-        row.hidden = !words.every((word) =>
-          text.some((part) => part.includes(word)),
+        // The title of a part counts for all of its rows.
+        const text = wordsOf(
+          `${heading?.textContent} ${row.dataset.row} ${row.textContent}`,
         )
-        if (!row.hidden) shown += 1
+        row.hidden = !spellings.some((words) =>
+          words.every((word) => text.some((part) => part.includes(word))),
+        )
+        if (!row.hidden) inPart += 1
       }
-      section.hidden = rows.length > 0 && rows.every((row) => row.hidden)
+      section.hidden = rows.length > 0 && inPart === 0
+      if (heading) counts.set(heading.id, inPart)
+      shown += inPart
     }
-    setCount(words.length > 0 ? shown : null)
-  }, [query])
+    setCount(isFiltered ? shown : null)
+    setCounts(isFiltered ? counts : null)
+    wanted.current?.scrollIntoView()
+    wanted.current?.focus({ preventScroll: true })
+    wanted.current = null
+  }, [query, setCounts])
+
+  useCycleEffect(() => {
+    const onHashChange = (): void => {
+      const id = decodeURIComponent(window.location.hash.slice(1))
+      const target = document.getElementById(id)
+      // The browser cannot go to a hidden row, so all rows come back first.
+      if (!target?.closest('[hidden]') || !list.current?.contains(target))
+        return
+      wanted.current = target
+      setQuery('')
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return (): void => window.removeEventListener('hashchange', onHashChange)
+  }, [])
 
   const clear = (): void => {
     setQuery('')
@@ -69,7 +99,9 @@ export function RowFilter({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') clear()
+            // Escape in an open conversion, for example of Japanese, belongs to the conversion.
+            if (event.key === 'Escape' && !event.nativeEvent.isComposing)
+              clear()
           }}
           className="pointer-coarse:h-11 h-10 pl-9"
         />

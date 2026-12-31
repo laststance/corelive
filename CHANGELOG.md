@@ -10,7 +10,7 @@
 - Undo a finished task at any time from Details, also after a restart or a sync.
 - Move a finished task to another category with **Change category** in Details.
 - **Hide when switching apps** in Settings ▸ LiveEditor puts LiveEditor away when you click another app or the desktop. It is off by default.
-- Add the page you just read in Chrome to your finished tasks, from the toolbar or with ⌥⇧K. Turn on **Chrome extension** in Settings ▸ Application. The [README](README.md) has the setup.
+- Add the page you just read in Chrome to your finished tasks, from the toolbar or with ⌥⇧K. Turn on **Chrome extension** in Settings ▸ Application. The [help](https://www.corelive.app/help/chrome) has the setup.
 - AI clients get three more tools: mark a category for notes, hide LiveEditor when switching apps, and move a finished task. There are 102 now.
 - Skill Tree on corelive.app starts with your own categories. You can add, rename and remove skills.
 

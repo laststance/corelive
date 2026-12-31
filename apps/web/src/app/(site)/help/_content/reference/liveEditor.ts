@@ -210,7 +210,7 @@ export const LIVE_EDITOR: ReferencePage = {
           name: 'Restore writing',
           // A restored copy leaves the list, so nobody gets to see the second button.
           covers: ['Restore writing', 'View restored writing'],
-          text: 'Adds the kept copy to the end of a note. What is in the note stays, and the copy leaves the list.',
+          text: 'Adds the kept copy to the end of a note. What is in the note stays, and the copy leaves the list. When you compare two versions of a finished line, it keeps the one of this Mac.',
         },
         {
           name: 'View',

@@ -173,15 +173,20 @@ const withoutStandIns = (values: Values): Values =>
     ? values.filter((value) => !(value instanceof PartialText))
     : values
 
-const readableText = (value: unknown): string =>
-  value instanceof PartialText
-    ? value.text
-    : value instanceof Gap
-      ? ''
-      : String(value)
+const readableText = (value: unknown): string => {
+  if (value instanceof PartialText) return value.text
+  if (value instanceof Gap) return ''
+  // A list between tags shows its items without anything between them.
+  return Array.isArray(value) ? value.map(readableText).join('') : String(value)
+}
 
-const gapIn = (value: unknown): Gap | null =>
-  value instanceof Gap ? value : value instanceof PartialText ? value.gap : null
+const gapIn = (value: unknown): Gap | null => {
+  if (value instanceof Gap) return value
+  if (value instanceof PartialText) return value.gap
+  return Array.isArray(value)
+    ? (value.map(gapIn).find((gap) => gap !== null) ?? null)
+    : null
+}
 
 /** Brings text from the source into the form that a person reads. */
 const clean = (text: string): string =>
@@ -375,8 +380,7 @@ export class WindowReader {
     )
     if (/^[a-z]\w*$/.test(tag)) {
       // A field that no one can see or reach, such as the one behind a button for a calendar.
-      if (this.literalsOf(element, 'aria-hidden').includes('true'))
-        return 'passive'
+      if (this.isAlwaysHidden(element)) return 'passive'
       if (HTML_KINDS[tag]) return HTML_KINDS[tag]
       const roles = this.literalsOf(element, 'role')
       const byRole = roles.map((role) => ROLE_KINDS[role]).find(Boolean)
@@ -623,7 +627,7 @@ export class WindowReader {
         // The choices of a list inside its label are no part of the label.
         if (HTML_KINDS[openingElement.tagName.getText()] === 'field') continue
         const isHidden =
-          this.hasAttribute(openingElement, 'aria-hidden') ||
+          this.isAlwaysHidden(openingElement) ||
           (!withHidden &&
             /\bsr-only\b/.test(
               this.attribute(openingElement, 'className')?.getText() ?? '',
@@ -657,6 +661,17 @@ export class WindowReader {
     if (ts.isJsxSelfClosingElement(expression)) return ['']
     if (expression.kind === ts.SyntaxKind.NullKeyword) return ['']
     return this.valuesOf(expression)
+  }
+
+  /** Tells whether `aria-hidden` hides an element in every state, and not only in some. */
+  private isAlwaysHidden(element: ts.JsxOpeningLikeElement): boolean {
+    if (!this.hasAttribute(element, 'aria-hidden')) return false
+    const value = this.attribute(element, 'aria-hidden')
+    // `<svg aria-hidden />`
+    if (value === undefined) return true
+    return /^(["']true["']|\{\s*(true|["']true["'])\s*\})$/.test(
+      value.getText(),
+    )
   }
 
   private hasAttribute(
@@ -768,7 +783,12 @@ export class WindowReader {
       (ts.isIdentifier(node) && node.text === 'undefined')
     )
       return []
-    if (hasTags(node) && !ts.isCallExpression(node)) return this.shownBy(node)
+    if (
+      ts.isJsxElement(node) ||
+      ts.isJsxFragment(node) ||
+      ts.isJsxSelfClosingElement(node)
+    )
+      return this.shownBy(node)
     if (ts.isArrayLiteralExpression(node)) {
       const items: Values = []
       for (const item of node.elements)

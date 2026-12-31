@@ -38,7 +38,8 @@ function needsCommand(comparison: ts.Node): boolean {
     ts.isParenthesizedExpression(condition.parent)
   )
     condition = condition.parent
-  return /\bmetaKey\b/.test(condition.getText())
+  // `!event.metaKey` asks for the key without ⌘. `key !== 'Enter' || !(event.metaKey || …)` leaves out all but ⌘ Enter.
+  return /(?<!!\s*(?:\w+\.)?)\bmetaKey\b/.test(condition.getText())
 }
 
 /**
@@ -62,6 +63,13 @@ export function readKeys(repository: string): Map<string, string[]> {
         true,
       )
       const constants = new Map<string, string>()
+      // Only those of the file: a function can use the same name for something else.
+      for (const statement of source.statements)
+        if (ts.isVariableStatement(statement))
+          for (const { name, initializer } of statement.declarationList
+            .declarations)
+            if (initializer && ts.isStringLiteralLike(initializer))
+              constants.set(name.getText(), initializer.text)
       const add = (node: ts.Node, comparison?: ts.Node): void => {
         const value = ts.isStringLiteralLike(node)
           ? node.text
@@ -69,25 +77,30 @@ export function readKeys(repository: string): Map<string, string[]> {
         if (value === undefined) return
         const key = nameOfKey(value)
         // Errors have a `code` and the browser's storage has a `key`. Those are no keys of a keyboard.
-        if (!/^([A-Z]([a-z]\w*)?| )$/.test(key)) return
+        if (!/^([A-Z][a-z]\w*|\S| )$/.test(key)) return
         const pressed = comparison && needsCommand(comparison) ? `⌘${key}` : key
         const files = keys.get(pressed) ?? []
         const file = join(folder, path)
         if (!files.includes(file)) keys.set(pressed, [...files, file])
       }
       const visit = (node: ts.Node): void => {
-        if (
-          ts.isVariableDeclaration(node) &&
-          node.initializer &&
-          ts.isStringLiteralLike(node.initializer)
-        )
-          constants.set(node.name.getText(), node.initializer.text)
         if (ts.isBinaryExpression(node) && isKeyOf(node.left))
           add(node.right, node)
-        // A table such as `{ ArrowUp: -1 }`, which the code looks the key up in.
+        // `['j', 'k'].includes(event.key)`
+        if (
+          ts.isCallExpression(node) &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          node.expression.name.text === 'includes' &&
+          ts.isArrayLiteralExpression(node.expression.expression) &&
+          node.arguments[0] &&
+          isKeyOf(node.arguments[0])
+        )
+          for (const key of node.expression.expression.elements) add(key, node)
+        // A table such as `{ ArrowUp: -1 }`, which the code looks the key up in. One with texts only names the keys.
         if (
           ts.isPropertyAssignment(node) &&
-          /^(Arrow|Page)[A-Z]/.test(node.name.getText())
+          /^(Arrow|Page)[A-Z]/.test(node.name.getText()) &&
+          !ts.isStringLiteralLike(node.initializer)
         )
           add(ts.factory.createStringLiteral(node.name.getText()))
         if (ts.isSwitchStatement(node) && isKeyOf(node.expression))

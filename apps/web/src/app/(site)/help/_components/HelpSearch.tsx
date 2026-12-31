@@ -1,7 +1,7 @@
 'use client'
 
 import { Search } from 'lucide-react'
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useMemo, useRef, useState, type MouseEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -27,6 +27,7 @@ import type { SearchEntry } from '../_content/searchHelp'
 import { Keys } from './Keys'
 
 const INDEX_URL = '/help/search.json'
+const QUESTIONS_URL = '/help#questions'
 
 /** What stands in the list before a person types: the questions of a first day. */
 const FIRST_QUESTIONS = [
@@ -37,11 +38,29 @@ const FIRST_QUESTIONS = [
   '/help/window-is-gone',
 ]
 
-const NOTHING: SearchResult = { groups: [], isClose: false, words: [] }
+const NOTHING: SearchResult = {
+  groups: [],
+  isClose: false,
+  total: 0,
+  words: [],
+}
+
+/** On a Mac, Control and K delete the rest of a line in every text field. */
+const isSearchKey = (event: KeyboardEvent): boolean =>
+  event.key.toLowerCase() === 'k' &&
+  (/mac|iphone|ipad/i.test(navigator.platform) ? event.metaKey : event.ctrlKey)
 
 type Index =
   | { state: 'none' | 'loading' | 'failed' }
   | { state: 'ready'; entries: SearchEntry[] }
+
+/** Tells whether a click asks for a new tab or window, which the browser opens itself. */
+const isForAnotherTab = ({ metaKey, ctrlKey, shiftKey }: MouseEvent): boolean =>
+  metaKey || ctrlKey || shiftKey
+
+/** Tells whether an address leads to a place on the open page. */
+const isOnThisPage = (href: string): boolean =>
+  href.split('#')[0] === window.location.pathname
 
 /** Makes the typed words bold inside a result.
  * @example <Marked text="Daily lines" words={['daily']} />
@@ -127,8 +146,7 @@ export function HelpSearch({ className }: { className?: string }) {
 
   useCycleEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey))
-        return
+      if (!isSearchKey(event)) return
       event.preventDefault()
       if (isOpen) close()
       else open()
@@ -137,7 +155,7 @@ export function HelpSearch({ className }: { className?: string }) {
     return (): void => window.removeEventListener('keydown', onKeyDown)
   })
 
-  const { groups, isClose, words } = useMemo((): SearchResult => {
+  const { groups, isClose, total, words } = useMemo((): SearchResult => {
     if (index.state !== 'ready') return NOTHING
     if (query.trim()) return findHelp(index.entries, query)
     return {
@@ -171,8 +189,7 @@ export function HelpSearch({ className }: { className?: string }) {
     leavingFor.current = href
     close()
     // A row of this page can only take the focus after the dialog has let it go.
-    if (href.split('#')[0] !== window.location.pathname)
-      window.location.assign(href)
+    if (!isOnThisPage(href)) window.location.assign(href)
   }
 
   return (
@@ -200,14 +217,22 @@ export function HelpSearch({ className }: { className?: string }) {
         <DialogContent
           ref={panel}
           showCloseButton={false}
+          onEscapeKeyDown={(event) => {
+            // Escape in an open conversion, for example of Japanese, belongs to the conversion.
+            if (event.isComposing) event.preventDefault()
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             const href = leavingFor.current
             leavingFor.current = null
             // The place that opens takes the focus, not the button behind the dialog.
-            if (href?.split('#')[0] === window.location.pathname)
+            if (href !== null && isOnThisPage(href)) {
+              const isSameRow = href.endsWith(window.location.hash || '#')
               window.location.assign(href)
-            else if (href === null && opener.current instanceof HTMLElement)
+              // The same address again is no change for the browser, and the filter may hide the row.
+              if (isSameRow)
+                window.dispatchEvent(new HashChangeEvent('hashchange'))
+            } else if (href === null && opener.current instanceof HTMLElement)
               opener.current.focus()
           }}
           className="top-[10vh] flex max-h-[80vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0 sm:max-w-2xl"
@@ -284,8 +309,7 @@ export function HelpSearch({ className }: { className?: string }) {
                         href={href}
                         tabIndex={-1}
                         onClick={(event) => {
-                          isForNewTab.current =
-                            event.metaKey || event.ctrlKey || event.shiftKey
+                          isForNewTab.current = isForAnotherTab(event)
                           if (!isForNewTab.current) event.preventDefault()
                         }}
                       >
@@ -313,15 +337,26 @@ export function HelpSearch({ className }: { className?: string }) {
                 <p>
                   The search could not load. Check your connection, or go to{' '}
                   <a
-                    href="/help#questions"
-                    onClick={close}
+                    href={QUESTIONS_URL}
+                    onClick={(event) => {
+                      if (isForAnotherTab(event)) return
+                      event.preventDefault()
+                      leaveFor(QUESTIONS_URL)
+                    }}
                     className={TEXT_LINK_CLASS}
                   >
                     all questions
                   </a>
                   .
                 </p>
-                <Button variant="outline" onClick={() => void load()}>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    // This button goes away now, and the field is where a person goes on.
+                    panel.current?.querySelector('input')?.focus()
+                    void load()
+                  }}
+                >
                   Try again
                 </Button>
               </div>
@@ -332,8 +367,12 @@ export function HelpSearch({ className }: { className?: string }) {
                   Nothing for “{query.trim()}”. Try another word, or look
                   through{' '}
                   <a
-                    href="/help#questions"
-                    onClick={close}
+                    href={QUESTIONS_URL}
+                    onClick={(event) => {
+                      if (isForAnotherTab(event)) return
+                      event.preventDefault()
+                      leaveFor(QUESTIONS_URL)
+                    }}
                     className={TEXT_LINK_CLASS}
                   >
                     all questions
@@ -363,7 +402,9 @@ export function HelpSearch({ className }: { className?: string }) {
               </p>
               <p role="status" className="ml-auto tabular-nums">
                 {index.state === 'ready' && query.trim()
-                  ? `${count} ${count === 1 ? 'result' : 'results'}`
+                  ? count < total
+                    ? `The best ${count} of ${total} results`
+                    : `${count} ${count === 1 ? 'result' : 'results'}`
                   : ''}
               </p>
             </div>

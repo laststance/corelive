@@ -11,6 +11,8 @@ export interface SearchResult {
   groups: SearchGroup[]
   /** No entry has all of the words, so these only have some of them. */
   isClose: boolean
+  /** How many entries fit, also those that are not among the groups. */
+  total: number
   /** The words that say something about the subject, to be marked in the results. */
   words: string[]
 }
@@ -33,27 +35,57 @@ const SMALL_WORDS = new Set(
   ),
 )
 
-/** What people write for the signs on the keys of a Mac. */
+/** What people write for the signs on the keys of a Mac. A `+` or `-` behind it only joins it to the next key. */
 const KEY_NAMES: readonly [RegExp, string][] = [
-  [/\b(command|cmd)\b[\s+-]*/g, '⌘'],
-  [/\b(option|opt|alt)\b[\s+-]*/g, '⌥'],
-  [/\bshift\b[\s+-]*/g, '⇧'],
-  [/\b(control|ctrl)\b[\s+-]*/g, '⌃'],
+  [/\b(command|cmd)\b\s*(?:[+-]\s*(?=\S))?/g, '⌘'],
+  [/\b(option|opt|alt)\b\s*(?:[+-]\s*(?=\S))?/g, '⌥'],
+  [/\bshift\b\s*(?:[+-]\s*(?=\S))?/g, '⇧'],
+  [/\b(control|ctrl)\b\s*(?:[+-]\s*(?=\S))?/g, '⌃'],
 ]
 
-/** Brings text into the form that is compared: small letters, "cant" for "can’t", and "⌘enter" for "⌘ Enter". */
+/** The order in which a Mac writes the signs. */
+const SIGN_ORDER = '⌃⌥⇧⌘'
+
+/**
+ * Brings text into the form that is compared: small letters, "cant" for "can’t", "⌘enter" for
+ * "⌘ Enter" and for "⌘ return", and the signs in the order of a Mac.
+ */
 const comparable = (text: string): string =>
   text
     .toLowerCase()
     .replace(/['’]/g, '')
     .replace(/([⌘⌥⇧⌃])\s+/g, '$1')
+    .replace(/([⌘⌥⇧⌃])return\b/g, '$1enter')
+    .replace(/[⌘⌥⇧⌃]{2,}/g, (signs) =>
+      [...signs]
+        .sort(
+          (left, right) => SIGN_ORDER.indexOf(left) - SIGN_ORDER.indexOf(right),
+        )
+        .join(''),
+    )
+
+/**
+ * The ways to read what a person typed: as it is, and with signs for the names of keys.
+ *
+ * The search and the filter of the reference pages use it.
+ * @returns The second one is there only when a name of a key is in it.
+ * @example spellingsOf('cmd z') // => ['cmd z', '⌘z']
+ */
+export function spellingsOf(query: string): string[] {
+  const typed = query.toLowerCase()
+  const withSigns = KEY_NAMES.reduce(
+    (text, [name, sign]) => text.replace(name, sign),
+    typed,
+  )
+  return withSigns === typed ? [typed] : [typed, withSigns]
+}
 
 /** Splits a text into the words that are compared.
  * @example wordsOf(' Always on top? ') // => ['always', 'on', 'top']
  */
 export function wordsOf(text: string): string[] {
   return comparable(text)
-    .split(/[^\p{L}\p{N}⌘⌥⇧⌃,/+_-]+/u)
+    .split(/[^\p{L}\p{N}⌘⌥⇧⌃←→↑↓,/+_-]+/u)
     .map((word) => word.replace(/^[,/+_-]+|(?<![⌘⌥⇧⌃])[,/+_-]+$/g, ''))
     .filter(Boolean)
 }
@@ -140,7 +172,8 @@ function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
   const subject = typed.filter((word) => !SMALL_WORDS.has(word))
   // "how do I" alone is no subject, so every word counts then.
   const needed = subject.length > 0 ? subject : typed
-  if (needed.length === 0) return { groups: [], isClose: false, words: [] }
+  if (needed.length === 0)
+    return { groups: [], isClose: false, total: 0, words: [] }
   const whole = comparable(query.trim())
   const scored = entries.map((entry) => {
     const ready = prepare(entry)
@@ -177,6 +210,7 @@ function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
       entries: members,
     })),
     isClose: results.length > 0 && most < needed.length,
+    total: results.length,
     words: needed,
   }
 }
@@ -195,11 +229,8 @@ export function findHelp(
   entries: readonly SearchEntry[],
   query: string,
 ): SearchResult {
-  const withSigns = KEY_NAMES.reduce(
-    (text, [name, sign]) => text.replace(name, sign),
-    query.toLowerCase(),
-  )
-  if (withSigns !== query.toLowerCase()) {
+  const [, withSigns] = spellingsOf(query)
+  if (withSigns !== undefined) {
     const byKey = findBy(entries, withSigns)
     // "command" is also a word of its own.
     if (byKey.groups.length > 0 && !byKey.isClose) return byKey

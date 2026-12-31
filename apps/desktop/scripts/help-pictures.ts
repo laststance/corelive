@@ -55,7 +55,7 @@ interface Picture {
   width?: number
   height: number
   steps: Step[]
-  /** The number of each step of the article, with the name of what it is about. `text:` marks the words and not the control, and `above:` leaves its left side free. */
+  /** The number of each step of the article, with the name of what it is about. `above:` leaves its left side free, and `after:` stands behind the words. */
   marks?: Readonly<Record<number, string>>
 }
 
@@ -113,10 +113,10 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       1: 'Details',
       2: 'above:Your year',
       3: 'above:Undo last completion',
-      4: 'text:Follow Spaces',
+      4: 'after:Follow Spaces',
       5: 'Close LiveEditor',
       6: 'Writing category',
-      7: 'text:Opacity',
+      7: 'Opacity',
       8: 'Write one thing',
     },
   },
@@ -245,7 +245,7 @@ const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
       { click: 'Clear finished lines' },
       { show: 'Clear finished lines', below: 90 },
     ],
-    marks: { 1: SECTION, 2: 'Clear finished lines', 3: 'text:Clear delay' },
+    marks: { 1: SECTION, 2: 'Clear finished lines', 3: 'Clear delay' },
   },
   'settings-daily-lines': {
     window: 'settings',
@@ -369,7 +369,7 @@ const BROWSER_SCRIPT = `async (page) => {
     await view.waitForTimeout(900);
     const badges = [];
     for (const [number, name] of Object.entries(marks)) {
-      const words = name.replace(/^(text|above):/, '');
+      const words = name.replace(/^(above|after):/, '');
       // "Undo" is also in the name of the arrow beside Details, and in rows that are scrolled away.
       const seen = async (matches) => {
         for (const match of await matches.all())
@@ -380,25 +380,33 @@ const BROWSER_SCRIPT = `async (page) => {
           })) return match;
         return null;
       };
-      const control = !name.startsWith('text:')
+      const control = !name.startsWith('after:')
         ? (await seen(named(words, true))) ?? (await seen(named(words)))
         : null;
       const isControl = control !== null;
       const target = control ?? view.getByText(words, { exact: true }).first();
       const box = await target.boundingBox();
       if (!box) throw new Error('Nothing to mark for ' + name);
-      badges.push({ number, box, isControl, isAbove: words !== name });
+      badges.push({ number, box, isControl, isAbove: name.startsWith('above:'), isAfter: name.startsWith('after:') });
     }
     await view.evaluate(({ badges, isDark }) => {
       const size = 20;
-      for (const { number, box, isControl, isAbove } of badges) {
+      for (const { number, box, isControl, isAbove, isAfter } of badges) {
         const badge = document.createElement('div');
         badge.textContent = number;
-        // On the edge of a large control. Beside a small one and beside a text, so that nothing is covered.
+        // On the edge of a large control, above a small one, and beside a text, so that nothing is covered.
         const isLarge = isControl && box.width > 60;
-        const left = isAbove ? box.x - 12 : isLarge ? box.x - size / 2 : box.x - size - 3;
+        const hasRoomAbove = isControl && !isLarge && !isAbove && box.y > 60;
         const middle = box.y + box.height / 2 - size / 2;
-        const top = isAbove ? box.y - 14 : isLarge && box.height > 80 ? box.y - size / 2 : middle;
+        const left = isAbove ? box.x - 12
+          : isAfter ? box.x + box.width + 5
+          : isLarge ? box.x - size / 2
+          : hasRoomAbove ? box.x + box.width / 2 - size / 2
+          : box.x - size - 3;
+        const top = isAbove ? box.y - 14
+          : isLarge && box.height > 80 ? box.y - size / 2
+          : hasRoomAbove ? box.y - size - 2
+          : middle;
         badge.style.cssText = 'position:fixed;z-index:2147483647;display:flex;align-items:center;justify-content:center;'
           + 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;font:600 12px/1 -apple-system,system-ui,sans-serif;'
           + 'left:' + Math.max(2, left) + 'px;top:' + Math.max(2, top) + 'px;'
@@ -528,6 +536,10 @@ async function makePicture(
 }
 
 const only = process.argv[2]
+if (only && !(only in PICTURE_STEPS))
+  throw new Error(
+    `There is no picture ${only}. Choose one of: ${Object.keys(PICTURE_STEPS).join(', ')}.`,
+  )
 const folder = await mkdtemp(join(tmpdir(), 'corelive-pictures-'))
 await browser('open', 'about:blank')
 try {

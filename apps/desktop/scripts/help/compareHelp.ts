@@ -203,6 +203,8 @@ export function compareTools(
 interface KnownWords {
   /** Names of controls, menus and choices. */
   names: ReadonlySet<string>
+  /** Every key on the page of all keys, and the ones that belong to macOS. */
+  keys: ReadonlySet<string>
   /** Everything that the app can show, as {@link readTexts} returns it. */
   texts: string
   /** Addresses of help pages, with their anchors. */
@@ -217,7 +219,7 @@ interface KnownWords {
  */
 export function checkWords(
   texts: readonly { page: string; text: string }[],
-  { names, texts: shown, addresses }: KnownWords,
+  { names, keys, texts: shown, addresses }: KnownWords,
 ): Problem[] {
   return dedupe(
     texts.flatMap(({ page, text }) =>
@@ -229,6 +231,12 @@ export function checkWords(
             .map((name) => ({
               text: `${page}: **${name}** is on no screen of CoreLive.`,
             }))
+        if (piece.kind === 'keys' && !keys.has(piece.text))
+          return [
+            {
+              text: `${page}: ${piece.text} is not on the page of all keys.`,
+            },
+          ]
         if (piece.kind === 'message' && !shown.includes(piece.text))
           return [{ text: `${page}: CoreLive never shows “${piece.text}”.` }]
         if (
