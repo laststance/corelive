@@ -27,7 +27,7 @@ export function JournalSearchButton() {
       <Search aria-hidden="true" />
       <span className="max-sm:sr-only">Search</span>
       {areSingleKeysOn ? (
-        <Kbd aria-hidden="true" className="pointer-coarse:hidden max-sm:hidden">
+        <Kbd aria-hidden="true" className="pointer-coarse:hidden max-lg:hidden">
           /
         </Kbd>
       ) : null}
