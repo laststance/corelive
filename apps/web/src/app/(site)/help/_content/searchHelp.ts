@@ -63,7 +63,7 @@ export function listSearchEntries(): SearchEntry[] {
           title: entry.name,
           detail: plainText(entry.text),
           group: title,
-          place: group.title,
+          ...(group.title === entry.name ? {} : { place: group.title }),
           ...(entry.keys ? { keys: entry.keys } : {}),
           words: [
             group.title,

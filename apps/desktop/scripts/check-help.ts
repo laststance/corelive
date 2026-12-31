@@ -34,6 +34,7 @@ import {
 import { LIVE_EDITOR } from '../../web/src/app/(site)/help/_content/reference/liveEditor'
 import { MAC_SETTINGS } from '../../web/src/app/(site)/help/_content/reference/macSettings'
 import { MENUS } from '../../web/src/app/(site)/help/_content/reference/menus'
+import { SETTINGS_HINT } from '../../web/src/app/(site)/help/_content/settingsHint'
 import type { ReferencePage } from '../../web/src/app/(site)/help/_content/types'
 
 import {
@@ -442,6 +443,7 @@ function namesInPage(page: ReferencePage): string[] {
 /** Every text of the help with marks in it, with the page it stands on. */
 function textsOfTheHelp(): { page: string; text: string }[] {
   return [
+    { page: 'every article about Settings', text: SETTINGS_HINT },
     ...ARTICLES.flatMap((article) =>
       textsOf(article).map((text) => ({ page: article.slug, text })),
     ),

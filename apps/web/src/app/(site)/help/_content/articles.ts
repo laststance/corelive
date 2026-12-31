@@ -329,8 +329,9 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             group: 'A message from macOS',
-            title: '__“CoreLive” is damaged and can’t be opened.__',
-            text: 'The file is not complete, or something changed it. Put it into the Trash, and [download CoreLive again](/download).',
+            title:
+              '__“CoreLive” is damaged and can’t be opened. You should move it to the Trash.__',
+            text: 'The file is not complete, or something changed it. Do that, and [download CoreLive again](/download).',
           },
           {
             group: 'A message from macOS',
@@ -357,7 +358,7 @@ export const TOPICS: readonly Topic[] = [
           {
             group: 'A message from CoreLive',
             title: "“Couldn't open” and the name of a window",
-            text: 'Press **Retry**. If the message comes back, press **Close**. Then open the Apple menu, choose __Force Quit…__, and end CoreLive there. After that, [download CoreLive](/download), and drag it to the Applications folder again.',
+            text: 'The window is LiveEditor or Settings. Press **Retry**. If the message comes back, press **Close**. Then open the Apple menu, choose __Force Quit…__, and end CoreLive there. After that, [download CoreLive](/download), and drag it to the Applications folder again.',
           },
           {
             group: 'A message from CoreLive',
@@ -796,7 +797,7 @@ export const TOPICS: readonly Topic[] = [
         explains: ['menus#help-report-issue'],
         related: ['updates', 'does-not-open', 'line-is-gone'],
         words:
-          'contact support email bug feedback idea wish request github issue question human help mail write form without account',
+          'contact support email bug feedback idea wish request github issue question human help mail',
       },
     ],
   },
@@ -1259,7 +1260,7 @@ export const TOPICS: readonly Topic[] = [
         explains: ['live-editor#details-restore-writing'],
         related: ['line-is-gone', 'copy-of-my-writing', 'where-is-my-writing'],
         words:
-          'restore recover backup recovery time machine lost get back deleted old older version earlier export import json folder offline revert history undelete',
+          'restore recover backup recovery time machine lost get back deleted earlier export import json folder offline revert history undelete',
       },
       {
         slug: 'new-mac',
@@ -1738,7 +1739,7 @@ export const TOPICS: readonly Topic[] = [
         answer:
           'CoreLive looks for a new version by itself, and asks before it downloads one.',
         steps: [
-          'Press **Check for updates** in **Settings ▸ Updates**. It also says when you have the newest version.',
+          'Press [[⌘,]] to open Settings, choose **Updates** on the left, and press **Check for updates**. It also says when you have the newest version.',
           'When a new version is there, press **Download Now**.',
           'When the download is done, press **Restart Now**, or **Restart to update** in **Settings ▸ Updates**. CoreLive saves your writing first.',
         ],
@@ -1746,7 +1747,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When the update does not work, quit CoreLive with [[⌘Q]], [download it](/download), and put it into the Applications folder again. When Finder asks, choose __Replace__. Your writing stays on your Mac.',
         notes: [
-          '**Settings ▸ Updates** shows the version you have. In an older CoreLive, **CoreLive ▸ About CoreLive** does.',
+          'Which version do you have? Press [[⌘,]] in CoreLive, and choose **Updates**. In an older CoreLive, choose **CoreLive ▸ About CoreLive**.',
           '**CoreLive ▸ Check for Updates...** does the same, but it says nothing when there is no new version.',
           'When CoreLive is not in the Applications folder yet, it first offers to move there, because it can update itself only there. With **Not Now**, everything stays as it is.',
           'When you press **Later**, CoreLive asks again another time. After the download, it installs the new version when you quit.',

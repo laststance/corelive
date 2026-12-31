@@ -135,6 +135,8 @@ test('an open search offers the pages that a person read before this one', async
   // Arrange
   const user = userEvent.setup()
   serve(Response.json(listSearchEntries()))
+  const { rerender } = render(<HelpSearch />)
+  // The frame stays while a person goes from page to page.
   for (const address of [
     '/help/free',
     '/help/sound',
@@ -146,8 +148,7 @@ test('an open search offers the pages that a person read before this one', async
     '/help/updates',
   ]) {
     vi.mocked(usePathname).mockReturnValue(address)
-    render(<HelpSearch />)
-    if (address !== '/help/updates') cleanup()
+    rerender(<HelpSearch />)
   }
 
   // Act

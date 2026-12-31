@@ -93,6 +93,17 @@ test.each([
   ['m1', 'What do I need to run CoreLive?'],
   ['input monitoring', 'Why does my shortcut do nothing?'],
   ['strikethrough', 'How do I bring a finished line back?'],
+  ['without an account', 'Do I need an account?'],
+  ['category form', 'How do I sort lines into categories?'],
+  ['restore backup', 'How do I bring my writing back from a copy?'],
+  ['time machine', 'How do I bring my writing back from a copy?'],
+  ['crash', 'What if CoreLive does not open?'],
+  ["Couldn't open LiveEditor", 'What if CoreLive does not open?'],
+  [
+    '“CoreLive” is damaged and can’t be opened. You should move it to the Trash.',
+    'What if CoreLive does not open?',
+  ],
+  ['which version do i have', 'How do I get the newest version?'],
 ])('a person who types "%s" sees "%s" first', (query, title) => {
   // Act
   const titles = titlesFor(query)

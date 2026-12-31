@@ -24,6 +24,10 @@ const FURTHER_LINK_CLASS = cn(
   'pointer-coarse:py-3 inline-block py-1',
 )
 
+/** The title of a part. The one that a link led to gets the quiet fill of the rows in the reference. */
+const PART_TITLE_CLASS =
+  'type-h3 scroll-mt-[calc(var(--bar)+2rem)] outline-none target:-mx-3 target:rounded-md target:bg-muted target:px-3 target:py-1'
+
 /** An address without an article gets the page of `not-found.tsx`, which needs no script. */
 export const dynamicParams = false
 
@@ -216,8 +220,8 @@ function ArticleBody({
             id="steps"
             tabIndex={-1}
             className={cn(
-              stepsTitle ? 'type-h3 mb-4' : 'sr-only',
-              'scroll-mt-[calc(var(--bar)+2rem)] outline-none',
+              stepsTitle ? 'mb-4' : 'sr-only',
+              stepsTitle && PART_TITLE_CLASS,
             )}
           >
             {stepsTitle ?? 'Steps'}
@@ -241,11 +245,7 @@ function ArticleBody({
         {!steps && <Signs article={article} />}
         {notes.length > 0 && (
           <section aria-labelledby="good-to-know">
-            <h2
-              id="good-to-know"
-              tabIndex={-1}
-              className="type-h3 scroll-mt-[calc(var(--bar)+2rem)] outline-none"
-            >
+            <h2 id="good-to-know" tabIndex={-1} className={PART_TITLE_CLASS}>
               Good to know
             </h2>
             <ul className="mt-3 list-disc space-y-3 pl-5 marker:text-muted-foreground">
@@ -282,7 +282,7 @@ function Ways({
             <h2
               id={anchorFor(title)}
               tabIndex={-1}
-              className="type-h3 scroll-mt-[calc(var(--bar)+2rem)] outline-none target:-mx-3 target:rounded-md target:bg-muted target:px-3 target:py-1"
+              className={PART_TITLE_CLASS}
             >
               <InlineText text={title} />
             </h2>

@@ -327,9 +327,9 @@ test('an article that names a place in Settings says how to open Settings', asyn
 
 // Value: protects=a person who reads "Settings ▸ Updates" and does not know how Settings opens; fails_when=the way
 // to Settings stands far below the text that names it, or on an article that needs none; no_claim=whether the key
-// itself is right, which `pnpm check:help` compares with the menu.
+// itself is right, which `pnpm check:help` looks up on the page of all keys.
 test.each([
-  ['updates', /^Press Check for updates in Settings/],
+  ['delete-account', /^On each Mac that you connected, press Sign out/],
   ['remove', /^In Settings\s▸ Application, turn off/],
   ['window-is-gone', /^Turn off Hide when switching apps/],
   ['new-mac', /^Fonts, colors, Finished lines and Daily lines come along/],
@@ -746,7 +746,7 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 45 questions, 6 lists, 221 names of screens and menus, 102 tools and 21 keys.
+  // 45 questions, 6 lists, 274 names of screens and menus, 102 tools and 27 keys.
   expect(entries).toHaveLength(454)
   expect(entries).toContainEqual(
     expect.objectContaining({

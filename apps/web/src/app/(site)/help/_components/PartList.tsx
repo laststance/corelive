@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { cn } from '@/lib/utils'
 
 import { PART_LIST_ID } from '../_content/anchors'
@@ -23,6 +24,9 @@ export interface Part {
 
 /** A part is the current one from the moment its heading is this far from the top, below the bars there. */
 const READING_LINE_PX = 170
+
+/** From this width, which Tailwind calls `xl`, the list stands beside the text. */
+const BESIDE_THE_TEXT = '(min-width: 1280px)'
 
 /** The links of {@link PartList} and {@link PartMenu}. */
 function PartLinks({
@@ -90,10 +94,17 @@ function useParts(allParts: readonly Part[]) {
         (heading) => heading.getBoundingClientRect().top < READING_LINE_PX,
       )
       const isAtEnd =
-        window.scrollY > 0 &&
         window.innerHeight + window.scrollY >=
-          document.documentElement.scrollHeight - 2
-      const heading = isAtEnd ? headings.at(-1) : (passed.at(-1) ?? headings[0])
+        document.documentElement.scrollHeight - 2
+      // At the end of the page, the part that a person pressed cannot get up to the line.
+      const pressed = isAtEnd
+        ? (headings.find(
+            (heading) =>
+              heading.matches(':target') &&
+              heading.getBoundingClientRect().top >= READING_LINE_PX,
+          ) ?? (window.scrollY > 0 ? headings.at(-1) : undefined))
+        : undefined
+      const heading = pressed ?? passed.at(-1) ?? headings[0]
       if (heading) setCurrent(heading.id)
     }
     const onScroll = (): void => {
@@ -102,9 +113,12 @@ function useParts(allParts: readonly Part[]) {
     }
     update()
     window.addEventListener('scroll', onScroll, { passive: true })
+    // A press on a part does not scroll a page that ends in the window.
+    window.addEventListener('hashchange', onScroll)
     return (): void => {
       cancelAnimationFrame(frame)
       window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('hashchange', onScroll)
     }
   }, [parts])
 
@@ -135,6 +149,8 @@ export function PartList({
 }) {
   const { parts, current } = useParts(allParts)
   const list = useRef<HTMLElement>(null)
+  // In the text, the list scrolls away, and a screen reader would say a mark that means nothing.
+  const isBeside = useMediaQuery(BESIDE_THE_TEXT) || !isInText
 
   useCycleEffect(() => {
     // In a low window the list scrolls by itself, and the mark has to stay in it.
@@ -143,7 +159,9 @@ export function PartList({
     if (!shown || !link || shown.scrollHeight <= shown.clientHeight) return
     const { top, bottom } = link.getBoundingClientRect()
     const edge = shown.getBoundingClientRect()
-    if (top < edge.top) shown.scrollTop += top - edge.top
+    // The title and the first group belong to the first part.
+    if (link === shown.querySelector('a')) shown.scrollTop = 0
+    else if (top < edge.top) shown.scrollTop += top - edge.top
     else if (bottom > edge.bottom) shown.scrollTop += bottom - edge.bottom
   }, [current])
 
@@ -175,7 +193,11 @@ export function PartList({
           <ul
             className={cn('type-small mt-1', isInText && 'max-xl:text-[15px]')}
           >
-            <PartLinks parts={parts} current={current} isInText={isInText} />
+            <PartLinks
+              parts={parts}
+              current={isBeside ? current : undefined}
+              isInText={isInText}
+            />
           </ul>
         </>
       )}
