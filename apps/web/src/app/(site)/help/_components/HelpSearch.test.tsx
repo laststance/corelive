@@ -135,6 +135,9 @@ test('an open search offers the pages that a person read before this one', async
   // Arrange
   const user = userEvent.setup()
   serve(Response.json(listSearchEntries()))
+  onTestFinished(() => {
+    vi.mocked(usePathname).mockReturnValue('/help')
+  })
   const { rerender } = render(<HelpSearch />)
   // The frame stays while a person goes from page to page.
   for (const address of [
