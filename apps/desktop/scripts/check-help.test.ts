@@ -660,6 +660,23 @@ test('a readable name does not hide another one that cannot be read', async () =
   ])
 })
 
+// Value: protects=a new setting next to a documented one; fails_when=the new one takes the title of its neighbor, so
+// that nobody sees that its help is missing; no_claim=titles without the class `settings-label`.
+test('a new setting does not take the title of the setting above it', async () => {
+  // Act
+  const controls = await readControls(`
+    export function Window() {
+      return <section>
+        <div><h3 className="settings-label">Window size</h3><button>Restore default size</button></div>
+        <input type="checkbox" aria-label="Play a tune" />
+      </section>
+    }
+  `)
+
+  // Assert
+  expect(namesIn(controls)).toEqual([['Restore default size'], ['Play a tune']])
+})
+
 test('the title of a setting names one field, and a second field beside it keeps its own name', async () => {
   // Act
   const controls = await readControls(`

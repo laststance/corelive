@@ -550,7 +550,8 @@ export class WindowReader {
 
   /**
    * The title of the setting that a control belongs to: the closest one in the blocks around it.
-   * It names only the first field of its block. A second field needs a name of its own.
+   * It names only the first field of its block. A second field needs a name of its own, and so does
+   * one that stands beside the block of another control with its title.
    */
   private settingTitle(
     element: ts.JsxOpeningLikeElement,
@@ -565,6 +566,18 @@ export class WindowReader {
       )
       if (!title) continue
       const file = this.fileOf.get(element.getSourceFile())!
+      const hasControl = (within: ts.Node): boolean =>
+        (ts.isJsxOpeningLikeElement(within) &&
+          this.kindOf(file, within) !== 'passive') ||
+        (ts.forEachChild(within, (child) => hasControl(child) || undefined) ??
+          false)
+      for (
+        let block: ts.Node = title.parent;
+        block !== node;
+        block = block.parent
+      )
+        // The title is about the control in its own block.
+        if (ts.isJsxElement(block) && hasControl(block)) return null
       const firstField = (within: ts.Node): ts.Node | undefined =>
         ts.isJsxOpeningLikeElement(within) &&
         this.kindOf(file, within) === 'field'
