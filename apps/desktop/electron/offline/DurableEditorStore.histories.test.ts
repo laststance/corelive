@@ -29,7 +29,10 @@ import {
   initializeDeviceWorkspace,
 } from './deviceWorkspaceFixture'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
-import { WorkspaceWorkerClient } from './WorkspaceWorkerClient'
+import {
+  WorkspaceWorkerClient,
+  WorkspaceWorkerError,
+} from './WorkspaceWorkerClient'
 
 const ACCOUNT = 'account-a'
 const NOTES = [categoryUuid(1), categoryUuid(2)] as const
@@ -132,13 +135,19 @@ async function start(directory: string) {
     version: 1,
     snapshot: async () => snapshot,
     command: async (generation, command) => {
-      const { writtenDraft, ...workspace } = await worker.call(
-        'command',
-        command,
-      )
-      publish(workspace)
-      const { revision } = workspace
-      return { ok: true, generation, revision, workspace, writtenDraft }
+      try {
+        const { writtenDraft, ...workspace } = await worker.call(
+          'command',
+          command,
+        )
+        publish(workspace)
+        const { revision } = workspace
+        return { ok: true, generation, revision, workspace, writtenDraft }
+      } catch (error) {
+        if (error instanceof WorkspaceWorkerError)
+          return { ok: false, reason: error.reason }
+        throw error
+      }
     },
     draft: async (_generation, categoryId) =>
       worker.call('draft', { categoryId }),
@@ -194,9 +203,11 @@ async function start(directory: string) {
       ),
     saved: async (categoryId: string) =>
       (await worker.call('draft', { categoryId })).draft.rows,
-    quit: async (): Promise<void> => {
+    save: async (): Promise<void> => {
       expect(await store.flush()).toBe(true)
       await store.settleCorrections()
+    },
+    quit: async (): Promise<void> => {
       store.disconnect()
       await worker.close()
     },
@@ -333,6 +344,7 @@ test.each(HISTORIES)(
         await mac.select(NOTES[note]!)
         expect(mac.text()).toBe(diaries[note]!.text)
       } else if (random(4) === 0) {
+        await mac.save()
         await mac.quit()
         // eslint-disable-next-line require-atomic-updates -- the steps of one history wait for each other
         mac = await start(directory)
@@ -344,8 +356,7 @@ test.each(HISTORIES)(
 
     /** Compares the note, the disk and the records. */
     const compare = async (): Promise<void> => {
-      await mac.store.flush()
-      await mac.store.settleCorrections()
+      await mac.save()
       const finished = await mac.finished()
       expect(finished.size).toBe(finishedCount)
       const rows = await mac.saved(NOTES[note]!)

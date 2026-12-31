@@ -117,7 +117,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'undo',
         question: 'How do I bring a finished line back?',
         answer:
-          'Press the check mark beside the line. [[⌘Z]] takes your steps back one by one, and a finished line is one of them. **Details** has **Undo** beside each finished line, without a time limit.',
+          'Press [[⌘Z]] right after you finish it, or **Undo** below the note. Later, **Undo** is beside the line in **Details**. There is no time limit.',
         steps: [
           'Press **Details** at the top of the window.',
           'Find the line under “Finished lines”. The newest one is at the top. When there are more than 20, you can type a word into **Search finished lines**.',
@@ -129,6 +129,7 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Bring back a line from earlier',
         notes: [
           `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
+          'When the line is still in the note, press its check mark. [[⌘Z]] gets there too: it takes your steps back one by one.',
           'When a line is only in the wrong category, press **Change category** instead. Its time stays.',
           'You want the line finished after all? Press [[⇧⌘Z]] after [[⌘Z]], or **Finish again** in **Details**. The line has its old time.',
           'When **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
