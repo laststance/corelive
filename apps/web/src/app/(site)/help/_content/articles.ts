@@ -553,7 +553,7 @@ export const TOPICS: readonly Topic[] = [
           'CoreLive could not open the file with your notes. The file is still on your Mac, and nothing was deleted.',
         steps: [
           'Click **Retry**. It tries to open the original files once more, and changes nothing in them.',
-          'If the message stays, click **Export files**, and save the file. Now you have everything as it is.',
+          'If the message stays, click **Export files**, and save the file. Now you have everything as it is. If that does not work, click **Show in Finder**, and copy the folder `offline` to another place.',
           'Click **Preview recovery copy**. You see the newest good copy and its date. What you wrote after that date may be missing in it.',
           'If it is the right one, click **Use this copy**. The files that did not open stay on your Mac too.',
         ],
@@ -690,7 +690,7 @@ export const TOPICS: readonly Topic[] = [
             steps: [
               'Click **Connect** beside the agent.',
               'If the agent refuses or does not answer in time, CoreLive shows a command. Click **Copy** beside it.',
-              'Open the app Terminal, paste the command, and press [[Enter]]. There you see why the agent refused.',
+              'Open the app Terminal, paste the command, and press [[Enter]]. There you see whether it works, or why the agent refused.',
             ],
           },
           {
@@ -702,7 +702,7 @@ export const TOPICS: readonly Topic[] = [
             group: 'Below the name of the agent',
             title:
               '“Connected to another copy of CoreLive”, or “has something else under the name corelive”',
-            text: 'The agent would start another program than the CoreLive that is open. Click **Connect again**. This CoreLive then takes the place of the other entry.',
+            text: 'The entry of the agent does not fit the CoreLive that is open. Click **Connect again**. This CoreLive then takes the place of the other entry.',
           },
           {
             group: 'Below the name of the agent',
@@ -724,13 +724,13 @@ export const TOPICS: readonly Topic[] = [
             group: 'Above the list',
             title:
               '“Your login shell did not answer” or “CoreLive could not look for agents”',
-            text: 'CoreLive asks your Mac which programs it has, and got no answer in time. Close Settings, and open it again with [[⌘,]]. If the message stays, quit CoreLive, and open it once more.',
+            text: 'CoreLive could not find out which programs your Mac has. Close Settings, and open it again with [[⌘,]]. If the message stays, quit CoreLive, and open it once more.',
           },
           {
             group: 'Not in the list',
             title: 'You use another agent, such as Cursor',
             steps: [
-              'Go to the end of **Settings ▸ AI agents**. There is a command below “Another agent”. If you see **Move to Applications** there, click it first.',
+              'Open **Settings ▸ AI agents**. If you see **Move to Applications** above the list, click it first. Then go to the end of the page. There is a command below “Another agent”.',
               'Click **Copy** beside the command.',
               'Compare it with the command for CoreLive in the settings of your agent. If they differ, paste the one from CoreLive there.',
               'Restart the agent.',
@@ -1281,9 +1281,10 @@ export const TOPICS: readonly Topic[] = [
           'If you use an account, take your Mac off the internet, so that CoreLive sends nothing from the older notes.',
           'Open CoreLive. Copy what you miss, and paste it into another app, such as TextEdit.',
         ],
-        worked: 'You see the notes of that day.',
+        worked:
+          'You see the notes of that day. If you use **Daily lines**, the ones for today are there too.',
         stuck:
-          'If the notes are empty, look at the name of the older folder. It has to be exactly `offline`.',
+          'If the notes are empty, the older folder has another name, and CoreLive made a new `offline`. Quit CoreLive, rename the new one to `offline-empty`, and rename the older folder to `offline`.',
         ways: [
           {
             title: 'Go back to your newest notes',
@@ -1316,7 +1317,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Your newest notes do not open at all',
-            text: 'Then stay with the older ones, and go online again. CoreLive goes on from them, also with your account. Rename `offline-newest` to `offline-damaged`, and keep it. It has the writing that did not open.',
+            text: 'Then stay with the older ones, and go online again. CoreLive goes on from them, also with your account. Lines that you finished after that day are only in CoreLive Dashboard then, and **Details** may ask you to decide about some lines. Rename `offline-newest` to `offline-damaged`, and keep it. It has the writing that did not open.',
           },
         ],
         related: [
@@ -1376,7 +1377,7 @@ export const TOPICS: readonly Topic[] = [
           'If the notes are not there, quit CoreLive. Rename the folder `offline` in the folder `CoreLive` to `offline-empty`, because CoreLive may have made it new. Then put the folder from the old Mac in again. Its name has to be `offline`.',
         notes: [
           'Fonts, colors, **Finished lines** and **Daily lines** come along. Set these again: all of **Settings ▸ Application** and **Settings ▸ Shortcuts & sound**, and in **Settings ▸ LiveEditor** the opacity and the three switches for the window. Connect your AI agents again too.',
-          'If you use an account, open **Details** on the new Mac, and click **Sign in**.',
+          'If you use an account, open **Details** on the new Mac, and click **Sign in**. If it is not there, click **Sign in** in **Settings ▸ Account**.',
         ],
         related: ['where-is-my-writing', 'account', 'copy-of-my-writing'],
         words:
