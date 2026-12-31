@@ -78,6 +78,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 // Value: protects=a lost connection is said and the keyboard is back on the pressed button; fails_when=Continue does nothing and says nothing; no_claim=Clerk's own class names, which QA checks in a browser.
@@ -539,7 +540,17 @@ function TwoFields({
 
 /** Lets the browser report how a request of the form ended, as the resource timing of a real browser does.
  * @example const reportRequest = watchRequests(); reportRequest(0) // the request was lost */
-function watchRequests(): (responseStatus: number, startTime?: number) => void {
+function watchRequests({ hasStatus = true }: { hasStatus?: boolean } = {}): (
+  responseStatus: number,
+  startTime?: number,
+) => void {
+  class Safari {
+    constructor(
+      readonly name: string,
+      _: number,
+      readonly startTime: number,
+    ) {}
+  }
   class Timing {
     constructor(
       readonly name: string,
@@ -558,10 +569,10 @@ function watchRequests(): (responseStatus: number, startTime?: number) => void {
     observe = vi.fn()
     disconnect = vi.fn()
   }
-  vi.stubGlobal('PerformanceResourceTiming', Timing)
+  vi.stubGlobal('PerformanceResourceTiming', hasStatus ? Timing : Safari)
   vi.stubGlobal('PerformanceObserver', Observer)
   return (responseStatus, startTime = performance.now()): void => {
-    const entry = new Timing(
+    const entry = new (hasStatus ? Timing : Safari)(
       'https://clerk.example.com/v1/client/sign_ins',
       responseStatus,
       startTime,
@@ -1023,4 +1034,834 @@ test('a press whose button never seems to turn is watched too', async () => {
   // Assert
   expect(screen.getByText('No answer: form')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus()
+})
+
+// Value: protects=a stolen password is never blamed on the connection; fails_when=Clerk wipes out the reason of the server before it is drawn, and the page says "There was no answer"; no_claim=the reason itself, which nobody can read then.
+test('a sign-up that the server refused without a visible reason points at the password', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { rerender } = render(<SignUpForm isLoading={false} />)
+  const password = screen.getByLabelText('password')
+  fireEvent.input(password, { target: { value: 'password123' } })
+
+  // Act
+  rerender(<SignUpForm isLoading />)
+  await act(async () => vi.advanceTimersByTimeAsync(20))
+  reportRequest(422)
+  rerender(<SignUpForm isLoading={false} />)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(password).toHaveAccessibleDescription(
+    'This password was not accepted. It may be in a public list of stolen passwords. Choose another one.',
+  )
+  expect(password).toHaveFocus()
+  expect(screen.queryByText(/^No answer/)).toBeNull()
+})
+
+test('a sign-in that the server refused without a visible reason is no lost connection', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { rerender } = render(<Form step={{ title: 'Enter your password' }} />)
+
+  // Act
+  rerender(<Form step={{ title: 'Enter your password', isLoading: true }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(20))
+  reportRequest(500)
+  rerender(<Form step={{ title: 'Enter your password' }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('No answer: refused')).toBeVisible()
+})
+
+// Value: protects=the same words in Safari, which hides how a request ended and reports only answered ones; fails_when=a refused password is called a lost connection there; no_claim=what future versions of Safari report.
+test('in Safari a refused password is named too', async () => {
+  // Arrange
+  const reportRequest = watchRequests({ hasStatus: false })
+  const { rerender } = render(<SignUpForm isLoading={false} />)
+  const password = screen.getByLabelText('password')
+  fireEvent.input(password, { target: { value: 'password123' } })
+
+  // Act
+  rerender(<SignUpForm isLoading />)
+  await act(async () => vi.advanceTimersByTimeAsync(20))
+  reportRequest(422)
+  rerender(<SignUpForm isLoading={false} />)
+  await act(async () => vi.advanceTimersByTimeAsync(2_600))
+
+  // Assert
+  expect(password).toHaveAccessibleDescription(
+    'That did not work. The password may be in a public list of stolen passwords. Choose another one.',
+  )
+})
+
+test('in Safari a sign-in that was answered but leads nowhere is called slow', async () => {
+  // Arrange
+  const reportRequest = watchRequests({ hasStatus: false })
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(200))
+  reportRequest(200)
+  await act(async () => vi.advanceTimersByTimeAsync(4_500))
+  const saidBefore = screen.queryByText(/^No answer/)
+  await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+  // Assert
+  expect(saidBefore).toBeNull()
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+})
+
+// The next cases hold what a second reader found: two presses must not mix.
+
+test('a field that nobody can correct does not stop the form', () => {
+  // Arrange
+  const send = vi.fn((event: Event) => event.preventDefault())
+  const Hidden = () => {
+    const formRef = useFormCare(() => undefined)
+    return (
+      <div ref={formRef} className="cl-signUp-start">
+        <h1 className="cl-headerTitle">Create an account</h1>
+        <form>
+          <input type="hidden" name="emailAddress" value="hana@" />
+          <button type="submit">Continue</button>
+        </form>
+      </div>
+    )
+  }
+  const { container } = render(<Hidden />)
+  const form = container.querySelector('form')!
+  form.addEventListener('submit', send)
+
+  // Act
+  fireEvent.submit(form)
+
+  // Assert
+  expect(send).toHaveBeenCalledTimes(1)
+})
+
+test('a sign-in that was accepted but leads nowhere is called slow, and not unanswered', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { container } = render(<Form step={{ title: 'Check your email' }} />)
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  reportRequest(200)
+  await act(async () => vi.advanceTimersByTimeAsync(4_500))
+  const saidBefore = screen.queryByText(/^No answer/)
+  await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+  // Assert
+  expect(saidBefore).toBeNull()
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+})
+
+test('a request that is slow first and lost later is called lost in the end', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(5_100))
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+
+  // Act
+  reportRequest(0)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('No answer: form')).toBeVisible()
+})
+
+test('a second press has nothing to do with the lost request of the first', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+  const form = container.querySelector('form')!
+  fireEvent.submit(form)
+  const startOfFirst = performance.now()
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  fireEvent.submit(form)
+
+  // Act
+  reportRequest(0, startOfFirst)
+  await act(async () => vi.advanceTimersByTimeAsync(2_000))
+
+  // Assert
+  expect(screen.queryByText(/^No answer/)).toBeNull()
+})
+
+test('an address that is not sent ends the watch of the press before', async () => {
+  // Arrange
+  const { container } = render(<Reported isLoading={false} />)
+  const form = container.querySelector('form')!
+  const address = screen.getByRole('textbox', { name: 'Address' })
+  fireEvent.input(address, { target: { value: 'hana@example.com' } })
+  fireEvent.submit(form)
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+
+  // Act
+  fireEvent.input(address, { target: { value: 'hana@' } })
+  fireEvent.submit(form)
+  await act(async () => vi.advanceTimersByTimeAsync(3_000))
+
+  // Assert
+  expect(screen.getByText('nowhere')).toBeVisible()
+})
+
+test('a title that is gone for a moment is no answer', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { container, rerender } = render(
+    <Form step={{ title: 'Enter your password' }} />,
+  )
+  fireEvent.submit(container.querySelector('form')!)
+
+  // Act
+  rerender(<Form step={{ title: '' }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(50))
+  rerender(<Form step={{ title: 'Enter your password' }} />)
+  reportRequest(0)
+  await act(async () => vi.advanceTimersByTimeAsync(1_400))
+
+  // Assert
+  expect(screen.getByText('No answer: form')).toBeVisible()
+})
+
+test('a new password does not get the reason of the one before', async () => {
+  // Arrange: the server has refused the first one.
+  watchRequests()
+  const { rerender } = render(<SignUpForm isLoading={false} />)
+  const password = screen.getByLabelText('password')
+  fireEvent.input(password, { target: { value: 'password123' } })
+  rerender(<SignUpForm isLoading />)
+  await act(async () => vi.advanceTimersByTimeAsync(20))
+  rerender(<SignUpForm isLoading={false} passwordError="It is stolen." />)
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  expect(password).toHaveAccessibleDescription('It is stolen.')
+
+  // Act: another one is on its way, and Clerk still shows the old reason.
+  fireEvent.input(password, { target: { value: 'another one 9' } })
+  rerender(<SignUpForm isLoading passwordError="It is stolen." />)
+  await act(async () => vi.advanceTimersByTimeAsync(200))
+
+  // Assert
+  expect(password.parentElement).not.toHaveAttribute('data-hint')
+  expect(password).toBeValid()
+})
+
+test('a server that is down is not taken for a refused password', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { rerender } = render(<SignUpForm isLoading={false} />)
+  const password = screen.getByLabelText('password')
+  fireEvent.input(password, { target: { value: 'long enough 1' } })
+
+  // Act
+  rerender(<SignUpForm isLoading />)
+  await act(async () => vi.advanceTimersByTimeAsync(20))
+  reportRequest(503)
+  rerender(<SignUpForm isLoading={false} />)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('No answer: refused')).toBeVisible()
+  expect(password).toBeValid()
+})
+
+test('Google that answered with an error is no lost connection', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { rerender } = render(<Form step={{ title: 'Sign in' }} />)
+
+  // Act
+  rerender(
+    <Form step={{ title: 'Sign in', isLoading: true, isGoogle: true }} />,
+  )
+  await act(async () => vi.advanceTimersByTimeAsync(20))
+  reportRequest(500)
+  rerender(<Form step={{ title: 'Sign in', isGoogle: true }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('No answer: refused')).toBeVisible()
+})
+
+test('a form that unlocks after a lost request offers its button again and not a reload', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { rerender } = render(<Form step={{ title: 'Check your email' }} />)
+  rerender(
+    <Form
+      step={{ title: 'Check your email', isLoading: true, isLocked: true }}
+    />,
+  )
+  await act(async () => vi.advanceTimersByTimeAsync(20))
+  reportRequest(0)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+  expect(screen.getByText('No answer: stuck')).toBeVisible()
+
+  // Act
+  rerender(<Form step={{ title: 'Check your email' }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('No answer: form')).toBeVisible()
+})
+
+test('the words about a slow answer go away when the password is refused', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { rerender } = render(<SignUpForm isLoading={false} />)
+  const password = screen.getByLabelText('password')
+  fireEvent.input(password, { target: { value: 'password123' } })
+  rerender(<SignUpForm isLoading />)
+  await act(async () => vi.advanceTimersByTimeAsync(5_100))
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+
+  // Act
+  reportRequest(422)
+  rerender(<SignUpForm isLoading={false} />)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.queryByText(/^No answer/)).toBeNull()
+  expect(password).toBeInvalid()
+})
+
+test('somebody who types beside the form keeps the focus', async () => {
+  // Arrange
+  const outside = document.createElement('input')
+  document.body.append(outside)
+  const { rerender } = render(<Form step={{ title: 'Sign in' }} />)
+  rerender(<Form step={{ title: 'Sign in', isLoading: true }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(20))
+  outside.focus()
+
+  // Act
+  rerender(<Form step={{ title: 'Sign in', fieldError: 'No account' }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+
+  // Assert
+  expect(outside).toHaveFocus()
+  outside.remove()
+})
+
+test('a form that was taken out of the page starts no endless loop', async () => {
+  // Arrange
+  const { container, rerender } = render(<Form step={{ title: 'Sign in' }} />)
+  rerender(<Form step={{ title: 'Sign in', isLoading: true }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(5_100))
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+  const root = container.querySelector('.cl-headerTitle')!.parentElement!
+  const changes = vi.fn()
+  new MutationObserver(changes).observe(root, {
+    childList: true,
+    subtree: true,
+  })
+
+  // Act
+  container.remove()
+  root.classList.add('changed')
+  await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+  // Assert
+  expect(changes.mock.calls.length).toBeLessThan(3)
+})
+
+// The next cases come from a reader who went through Clerk's source step by step.
+
+test('a server that is down does not bring an old mistake back to the corrected words', async () => {
+  // Arrange: "No account" was the answer to the address before.
+  const reportRequest = watchRequests()
+  const step = { title: 'Sign in', fieldError: 'No account' }
+  const { container, rerender } = render(<Form step={{ title: 'Sign in' }} />)
+  rerender(<Form step={step} />)
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  fireEvent.input(field, { target: { value: 'hana@example.com' } })
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  reportRequest(500)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(field.closest('.cl-formField')).toHaveAttribute('data-edited')
+  expect(screen.getByText('No answer: refused')).toBeVisible()
+})
+
+test('nobody hears of a mistake while Clerk asks for a proof, and the time of the proof is not slow', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+
+  // Act: the server wants a proof, and somebody needs eight seconds for it.
+  reportRequest(401)
+  const proof = document.createElement('div')
+  proof.id = 'cl-modal-captcha-wrapper'
+  document.body.append(proof)
+  await act(async () => vi.advanceTimersByTimeAsync(8_000))
+  const saidDuring = screen.queryByText(/^No answer/)
+  proof.remove()
+  await act(async () => vi.advanceTimersByTimeAsync(2_000))
+
+  // Assert
+  expect(saidDuring).toBeNull()
+  expect(screen.queryByText(/^No answer/)).toBeNull()
+})
+
+test('in Safari a password that needs longer is not called unanswered', async () => {
+  // Arrange
+  watchRequests({ hasStatus: false })
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(4_000))
+
+  // Assert
+  expect(screen.queryByText(/^No answer/)).toBeNull()
+})
+
+test('without a connection Safari says so at once', async () => {
+  // Arrange
+  watchRequests({ hasStatus: false })
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('No answer: form')).toBeVisible()
+})
+
+test('a new code that was not sent is reported', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const Code = () => {
+    const [trouble, setTrouble] = useState<string | null>(null)
+    const formRef = useFormCare(setTrouble)
+    return (
+      <div ref={formRef}>
+        <h1 className="cl-headerTitle">Check your email</h1>
+        <form>
+          <button type="button" className="cl-formResendCodeLink">
+            Send a new one
+          </button>
+        </form>
+        <p>{trouble}</p>
+      </div>
+    )
+  }
+  render(<Code />)
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Send a new one' }))
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  reportRequest(0)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('code')).toBeVisible()
+})
+
+test('a reason counts also when Clerk writes it into the second place of the field', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const Field = ({ isAnswered }: { isAnswered: boolean }) => {
+    const [trouble, setTrouble] = useState<string | null>(null)
+    const formRef = useFormCare(setTrouble)
+    return (
+      <div ref={formRef}>
+        <h1 className="cl-headerTitle">Sign in</h1>
+        <form>
+          <div className="cl-formField">
+            <input
+              aria-label="Name"
+              aria-describedby={isAnswered ? 'second' : undefined}
+            />
+            <p id="first" className="cl-formFieldErrorText">
+              Enter a name.
+            </p>
+            {isAnswered ? (
+              <p id="second" className="cl-formFieldErrorText">
+                No account has this name.
+              </p>
+            ) : null}
+          </div>
+          <button type="submit">Continue</button>
+        </form>
+        <p>trouble: {trouble ?? 'none'}</p>
+      </div>
+    )
+  }
+  const { container, rerender } = render(<Field isAnswered={false} />)
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  rerender(<Field isAnswered />)
+  reportRequest(422)
+  await act(async () => vi.advanceTimersByTimeAsync(1_500))
+
+  // Assert
+  expect(screen.getByText('trouble: none')).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
+})
+
+test('a refused password keeps its reason also when somebody sets a new one after "Forgot password"', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const NewPassword = () => {
+    const formRef = useFormCare(() => undefined)
+    return (
+      <div ref={formRef}>
+        <h1 className="cl-headerTitle">Set a new password</h1>
+        <form>
+          <div className="cl-formField">
+            <input name="password" aria-label="New password" />
+          </div>
+          <div className="cl-formField">
+            <input name="confirmPassword" aria-label="The same again" />
+          </div>
+          <button type="submit">Save</button>
+        </form>
+      </div>
+    )
+  }
+  const { container } = render(<NewPassword />)
+  const password = screen.getByRole('textbox', { name: 'New password' })
+  for (const field of screen.getAllByRole('textbox'))
+    fireEvent.input(field, { target: { value: 'password123' } })
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  reportRequest(422)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(password).toHaveAccessibleDescription(
+    'This password was not accepted. It may be in a public list of stolen passwords. Choose another one.',
+  )
+})
+
+test('a new password that was typed only once is not sent, and the second field says what is missing', () => {
+  // Arrange
+  const hints = vi.fn()
+  const NewPassword = () => {
+    const formRef = useFormCare(() => undefined, hints)
+    return (
+      <div ref={formRef}>
+        <h1 className="cl-headerTitle">Set a new password</h1>
+        <form>
+          <div className="cl-formField">
+            <input name="password" aria-label="New password" />
+          </div>
+          <div className="cl-formField">
+            <input name="confirmPassword" aria-label="The same again" />
+          </div>
+        </form>
+      </div>
+    )
+  }
+  const { container } = render(<NewPassword />)
+  fireEvent.input(screen.getByRole('textbox', { name: 'New password' }), {
+    target: { value: 'long enough 1' },
+  })
+
+  // Act
+  const wasSent = fireEvent.submit(container.querySelector('form')!)
+  screen.getByRole('textbox', { name: 'New password' }).focus()
+  screen.getByRole('textbox', { name: 'The same again' }).focus()
+
+  // Assert
+  const second = screen.getByRole('textbox', { name: 'The same again' })
+  expect(wasSent).toBe(false)
+  expect(second).toHaveFocus()
+  expect(second).toHaveAccessibleDescription('Type the same password here.')
+  expect(hints).toHaveBeenCalledWith('Type the same password here.')
+})
+
+test('a check for a person that runs unseen for long starts no endless loop', async () => {
+  // Arrange
+  watchRequests()
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+  const proof = document.createElement('div')
+  proof.id = 'cl-modal-captcha-wrapper'
+  proof.style.visibility = 'hidden'
+  document.body.append(proof)
+  const changes = vi.fn()
+  new MutationObserver(changes).observe(container, {
+    childList: true,
+    subtree: true,
+  })
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(8_000))
+
+  // Assert
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+  expect(changes.mock.calls.length).toBeLessThan(5)
+  proof.remove()
+})
+
+test('a mistake that was read and is being corrected is not followed by a second one', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { container, rerender } = render(
+    <Form step={{ title: 'Enter your password' }} />,
+  )
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  reportRequest(422)
+  rerender(
+    <Form
+      step={{ title: 'Enter your password', fieldError: 'Wrong password' }}
+    />,
+  )
+  await act(async () => vi.advanceTimersByTimeAsync(400))
+
+  // Act: Clerk takes its reason away as soon as somebody types.
+  fireEvent.input(screen.getByRole('textbox', { name: 'Name' }), {
+    target: { value: 'another' },
+  })
+  rerender(<Form step={{ title: 'Enter your password' }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(3_000))
+
+  // Assert
+  expect(screen.queryByText(/^No answer/)).toBeNull()
+})
+
+test('the words about a code that is not there yet go away when it was sent after all', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const Code = () => {
+    const [trouble, setTrouble] = useState<string | null>(null)
+    const formRef = useFormCare(setTrouble)
+    return (
+      <div ref={formRef}>
+        <h1 className="cl-headerTitle">Check your email</h1>
+        <form>
+          <button type="button" className="cl-formResendCodeLink">
+            Send a new one
+          </button>
+        </form>
+        <p>trouble: {trouble ?? 'none'}</p>
+      </div>
+    )
+  }
+  render(<Code />)
+  fireEvent.click(screen.getByRole('button', { name: 'Send a new one' }))
+  await act(async () => vi.advanceTimersByTimeAsync(5_100))
+  expect(screen.getByText('trouble: code')).toBeVisible()
+
+  // Act
+  reportRequest(200)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+
+  // Assert
+  expect(screen.getByText('trouble: none')).toBeVisible()
+})
+
+test('somebody who pressed beside the form after a lost request is not called back', async () => {
+  // Arrange
+  const reportRequest = watchRequests()
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  field.focus()
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  reportRequest(0)
+
+  // Act
+  field.blur()
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('No answer: form')).toBeVisible()
+  expect(document.body).toHaveFocus()
+})
+
+// The next cases come from the reader of the reworked watch.
+
+test('in Safari a right code whose next page never comes is called slow', async () => {
+  // Arrange
+  const reportRequest = watchRequests({ hasStatus: false })
+  const { rerender } = render(<Form step={{ title: 'Check your email' }} />)
+
+  // Act: the button goes on turning after the answer.
+  rerender(<Form step={{ title: 'Check your email', isLoading: true }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(100))
+  reportRequest(200)
+  await act(async () => vi.advanceTimersByTimeAsync(5_200))
+
+  // Assert
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+})
+
+test('in Safari a lost request does not bring an old mistake back to the corrected words', async () => {
+  // Arrange: "No account" was the answer to the words before.
+  watchRequests({ hasStatus: false })
+  const step = { title: 'Sign in', fieldError: 'No account' }
+  const { container, rerender } = render(<Form step={{ title: 'Sign in' }} />)
+  rerender(<Form step={step} />)
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  fireEvent.input(field, { target: { value: 'hana@example.com' } })
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  rerender(<Form step={{ ...step, isLoading: true }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  rerender(<Form step={step} />)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(field.closest('.cl-formField')).toHaveAttribute('data-edited')
+  expect(screen.getByText('No answer: form')).toBeVisible()
+})
+
+test('a slow answer does not bring an old mistake back to the corrected words', async () => {
+  // Arrange
+  watchRequests()
+  const step = { title: 'Enter your password', fieldError: 'Wrong password' }
+  const { container, rerender } = render(
+    <Form step={{ title: 'Enter your password' }} />,
+  )
+  rerender(<Form step={step} />)
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  fireEvent.input(field, { target: { value: 'another' } })
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(5_200))
+
+  // Assert
+  expect(field.closest('.cl-formField')).toHaveAttribute('data-edited')
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+})
+
+test.each([
+  { ending: 'is lost', status: 0, says: 'code' },
+  { ending: 'is sent', status: 200, says: 'none' },
+  { ending: 'is not asked for', status: null, says: 'none' },
+])(
+  'when the step for a code opens and the first code $ending, the page says: $says',
+  async ({ status, says }) => {
+    // Arrange
+    const reportRequest = watchRequests()
+    const Code = ({ isOpen }: { isOpen: boolean }) => {
+      const [trouble, setTrouble] = useState<string | null>(null)
+      const formRef = useFormCare(setTrouble)
+      return (
+        <div ref={formRef}>
+          <h1 className="cl-headerTitle">
+            {isOpen ? 'Check your email' : 'Sign in'}
+          </h1>
+          <form>
+            {isOpen ? (
+              <button type="button" className="cl-formResendCodeLink">
+                Send a new one
+              </button>
+            ) : null}
+          </form>
+          <p>trouble: {trouble ?? 'none'}</p>
+        </div>
+      )
+    }
+    const { rerender } = render(<Code isOpen={false} />)
+
+    // Act
+    rerender(<Code isOpen />)
+    await act(async () => vi.advanceTimersByTimeAsync(100))
+    if (status !== null) reportRequest(status)
+    await act(async () => vi.advanceTimersByTimeAsync(6_000))
+
+    // Assert
+    expect(screen.getByText(`trouble: ${says}`)).toBeVisible()
+  },
+)
+
+test('somebody who comes back from Google finds the form without old words', async () => {
+  // Arrange
+  watchRequests()
+  const { rerender } = render(<Form step={{ title: 'Sign in' }} />)
+  rerender(
+    <Form step={{ title: 'Sign in', isLoading: true, isGoogle: true }} />,
+  )
+  await act(async () => vi.advanceTimersByTimeAsync(5_100))
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+
+  // Act
+  act(() => {
+    window.dispatchEvent(
+      Object.assign(new Event('pageshow'), { persisted: true }),
+    )
+  })
+
+  // Assert
+  expect(screen.queryByText(/^No answer/)).toBeNull()
+})
+
+test('in Safari the words about a lost password request go away when the answer comes after all', async () => {
+  // Arrange
+  const reportRequest = watchRequests({ hasStatus: false })
+  const { container } = render(<Form step={{ title: 'Enter your password' }} />)
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(5_200))
+  expect(screen.getByText('No answer: form')).toBeVisible()
+
+  // Act
+  reportRequest(200)
+  await act(async () => vi.advanceTimersByTimeAsync(500))
+
+  // Assert
+  expect(screen.queryByText(/^No answer/)).toBeNull()
+})
+
+test('"Too many tries" of the press before does not hide that this one is slow', async () => {
+  // Arrange
+  watchRequests()
+  const { container } = render(
+    <Form step={{ title: 'Enter your password', alert: 'Too many tries.' }} />,
+  )
+
+  // Act
+  fireEvent.submit(container.querySelector('form')!)
+  await act(async () => vi.advanceTimersByTimeAsync(5_200))
+
+  // Assert
+  expect(screen.getByText('No answer: slow')).toBeVisible()
+})
+
+test('the button for Google has the focus after a lost request also when a press gives it none', async () => {
+  // Arrange: Safari takes the focus from the field and gives it to nobody.
+  watchRequests({ hasStatus: false })
+  const { rerender } = render(<Form step={{ title: 'Sign in' }} />)
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  field.focus()
+  field.blur()
+
+  // Act
+  rerender(
+    <Form step={{ title: 'Sign in', isLoading: true, isGoogle: true }} />,
+  )
+  await act(async () => vi.advanceTimersByTimeAsync(300))
+  rerender(<Form step={{ title: 'Sign in' }} />)
+  await act(async () => vi.advanceTimersByTimeAsync(1_300))
+
+  // Assert
+  expect(screen.getByText('No answer: google')).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Continue with Google' }),
+  ).toHaveFocus()
 })

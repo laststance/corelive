@@ -87,7 +87,8 @@ export const CLERK_APPEARANCE: ClerkProviderProps['appearance'] = {
     socialButtonsBlockButton: OUTLINE_BUTTON,
     alternativeMethodsBlockButton: OUTLINE_BUTTON,
     alternativeMethodsBlockButtonArrow: 'hidden',
-    formFieldInput: `h-9 max-h-none pointer-coarse:h-11 border border-control-border text-sm shadow-xs aria-invalid:border-destructive pointer-coarse:text-base ${FOCUS}`,
+    // The box for "Sign out of all other devices" has the same class as the fields.
+    formFieldInput: `h-9 max-h-none [&[type=checkbox]]:size-4 [&[type=checkbox]]:min-w-4 pointer-coarse:h-11 border border-control-border text-sm shadow-xs aria-invalid:border-destructive pointer-coarse:text-base ${FOCUS}`,
     formFieldInputShowPasswordButton:
       'pointer-coarse:inset-y-0 pointer-coarse:right-0 pointer-coarse:m-0 pointer-coarse:size-11',
     footerActionLink: TEXT_LINK,

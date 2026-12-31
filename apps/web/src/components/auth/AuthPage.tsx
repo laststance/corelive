@@ -193,7 +193,14 @@ function AuthForm({ flow }: { flow: AuthFlow }): ReactNode {
         .with(null, () => null)
         .with({ place: P.nonNullable }, ({ trouble, place }) =>
           createPortal(
-            <FormTroubleText trouble={trouble} onReload={reload} />,
+            <FormTroubleText
+              trouble={trouble}
+              button={
+                place.closest('form')?.querySelector('.cl-formButtonPrimary')
+                  ?.textContent
+              }
+              onReload={reload}
+            />,
             place,
           ),
         )
@@ -207,14 +214,17 @@ function AuthForm({ flow }: { flow: AuthFlow }): ReactNode {
 /**
  * Says right below the pressed button that no answer came, and which button to press again.
  * {@link AuthForm} shows it after {@link useFormCare} has waited long enough.
+ * @param button - What the button of the form says, when it is not "Continue".
  * @param onReload - Loads the page again, for a form that is locked.
  * @example <FormTroubleText trouble="google" onReload={reload} />
  */
 function FormTroubleText({
   trouble,
+  button,
   onReload,
 }: {
   trouble: FormTrouble
+  button?: string | null
   onReload: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
@@ -246,6 +256,16 @@ function FormTroubleText({
             () => 'There was no answer. Reload the page, then try again.',
           )
           .with(
+            'refused',
+            () =>
+              'That did not work, and no reason came. It is not your connection. Press the button again, or reload the page.',
+          )
+          .with(
+            'code',
+            () =>
+              'No code was sent yet. Check your connection, then send a new one.',
+          )
+          .with(
             'google',
             () =>
               'There was no answer. Check your connection, then press “Continue with Google” again.',
@@ -253,7 +273,7 @@ function FormTroubleText({
           .with(
             'form',
             () =>
-              'There was no answer. Check your connection, then press Continue again. What you typed is still there.',
+              `There was no answer. Check your connection, then press ${button && button !== 'Continue' ? `“${button}”` : 'Continue'} again. What you typed is still there.`,
           )
           .exhaustive()}
       </p>
