@@ -362,10 +362,10 @@ async function readAnswers(
     encoding: 'utf8',
   }))
     if (/\.ts$/.test(file) && !/\.test\.|__tests__/.test(file))
-      for (const [, list = ''] of readFileSync(
-        join(electron, file),
-        'utf8',
-      ).matchAll(/\bbuttons: \[([^\]]*)\]/g))
+      for (const [, list = ''] of readFileSync(join(electron, file), 'utf8')
+        // An example in a comment is no button.
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .matchAll(/\bbuttons: \[([^\]]*)\]/g))
         for (const [, , name = ''] of list.matchAll(/(['"])(.*?)\1/g))
           answers.push({ name, at: `apps/desktop/electron/${file}` })
 

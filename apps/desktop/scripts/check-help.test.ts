@@ -315,6 +315,28 @@ test('a new window of the Mac app without a help page fails the command', () => 
   expect(status).toBe(1)
 }, 60_000)
 
+// Value: protects=the questions that CoreLive asks in a window of macOS; fails_when=a comment with the old name of a
+// button hides that the button has another name now; no_claim=the text of the question.
+test('a renamed button in a question of macOS fails the command, also when a comment has the old name', () => {
+  // Arrange
+  const copy = copyRepository()
+  const updater = join(copy, 'apps/desktop/electron/AutoUpdater.ts')
+  const source = readFileSync(updater, 'utf8')
+  expect(source).toContain('* const { response } = await')
+  writeFileSync(
+    updater,
+    source.replace(/^(\s+buttons: \[.*)'Later'/gm, "$1'Remind me'"),
+  )
+
+  // Act
+  const { status, stderr } = runCheck(copy)
+
+  // Assert
+  expect(stderr).toContain('✗ updates: **Later** is on no screen of CoreLive.')
+  expect(stderr).toContain('✗ No text of the help says “Remind me”')
+  expect(status).toBe(1)
+}, 60_000)
+
 // Value: protects=menus that another file builds; fails_when=such a file goes unnoticed; no_claim=menus from a package.
 test('a menu in a file that the script does not read is found', () => {
   // Arrange
