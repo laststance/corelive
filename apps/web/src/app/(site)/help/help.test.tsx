@@ -1226,6 +1226,21 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   expect(screen.queryByText(/Did you look for/)).toBeNull()
 })
 
+// Value: protects=every reader; fails_when=a place of an article draws the marks of a text as they are, such as the stars of
+// a bold word; no_claim=texts of the lists of names.
+test('no article shows the marks that its texts are written with', async () => {
+  for (const { slug } of ARTICLES) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert: what a person copies or types may have such signs
+    const article = screen.getByRole('article').cloneNode(true) as HTMLElement
+    for (const code of article.querySelectorAll('code')) code.remove()
+    expect(article.textContent, slug).not.toMatch(/\*\*|__|\[\[|`|\]\(/)
+    cleanup()
+  }
+})
+
 // Value: protects=a person who is stuck; fails_when=an article about a problem does not say how to know that it is
 // over; no_claim=whether that sign is right.
 test('every article about a problem says when it worked, and where to go when it did not', async () => {

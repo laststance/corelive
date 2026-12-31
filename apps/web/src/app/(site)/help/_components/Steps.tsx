@@ -57,7 +57,11 @@ export function StepText({ step }: { step: Step }) {
       </p>
       {copy.map(({ label, what, text: copied }) => (
         <div key={copied}>
-          {label && <p className="type-body font-medium">{label}</p>}
+          {label && (
+            <p className="type-body font-medium">
+              <InlineText text={label} />
+            </p>
+          )}
           <CodeLine label={`Copy ${what}`}>{copied}</CodeLine>
         </div>
       ))}
