@@ -1,4 +1,7 @@
-import { parseAllCheckboxes } from '@corelive/live-editor/checkbox-lines'
+import {
+  parseAllCheckboxes,
+  parseCheckboxLine,
+} from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
 /** One row of the list beside the note. */
@@ -27,55 +30,107 @@ export const EXAMPLE_NOTE: DemoNote = {
 /** The most characters the note takes; the page is for trying and stores nothing. */
 export const DEMO_NOTE_MAX_LENGTH = 500
 
+/** Reads the title of each line, or null where a line is open or empty. */
+function readTitles(text: string): (string | null)[] {
+  return text.split('\n').map((line, index) => {
+    const row = parseCheckboxLine(line, index)
+    return row?.checked ? row.title : null
+  })
+}
+
+/**
+ * Counts the whole lines at the start of a text that an edit left alone.
+ * @param text - The text before or after the edit.
+ * @param length - How many characters at the start are unchanged.
+ * @example countWholeLines('Run\nRead', 3) // => 1
+ */
+function countWholeLines(text: string, length: number): number {
+  const breaks = text.slice(0, length).split('\n').length - 1
+  const endsWithLine = length === text.length || text[length] === '\n'
+  return endsWithLine ? breaks + 1 : breaks
+}
+
+/** Turns a text around, so that its end can be counted like its start. */
+function reverse(text: string): string {
+  return text.split('').reverse().join('')
+}
+
 /**
  * Makes the list follow a changed text.
  *
- * {@link TryNote} calls it for every edit. Rows before and after the edited place keep their times.
- * Between them, a line keeps its time while its title is the same, or when only titles changed.
- * Every other finished line is new and gets `now`.
+ * {@link TryNote} calls it for every edit. Lines above and below the edited place keep their times.
+ * In the edited place a line keeps its time when its title is still there, or when it is the same
+ * line with a corrected title. Every other finished line is new and gets `now`.
  * @param note - The note before the edit.
  * @param text - The whole text after the edit.
+ * @param caret - Offset of the caret after the edit. The text behind it is unchanged, which tells
+ * two equal lines apart.
  * @param now - The current time in milliseconds.
  * @returns The new note.
- * @example followText(EXAMPLE_NOTE, '', Date.now()).finished // => []
+ * @example followText(EXAMPLE_NOTE, '', 0, Date.now()).finished // => []
  */
 export function followText(
   note: DemoNote,
   text: string,
+  caret: number,
   now: number,
 ): DemoNote {
-  const titles = parseAllCheckboxes(text)
-    .filter((line) => line.checked)
-    .map((line) => line.title)
-  const shorter = Math.min(titles.length, note.finished.length)
-  let start = 0
-  while (start < shorter && titles[start] === note.finished[start]?.title)
-    start++
-  let end = 0
+  const shorter = Math.min(text.length, note.text.length)
+  let below = 0
   while (
-    end < shorter - start &&
-    titles.at(-1 - end) === note.finished.at(-1 - end)?.title
+    below < Math.min(shorter, text.length - caret) &&
+    text.at(-1 - below) === note.text.at(-1 - below)
   )
-    end++
+    below++
+  let above = 0
+  while (above < shorter - below && text[above] === note.text[above]) above++
+  const rows = note.finished[Symbol.iterator]()
+  const oldLines = readTitles(note.text).map((title) =>
+    title === null ? null : (rows.next().value ?? null),
+  )
+  const newLines = readTitles(text)
+  const linesAbove = Math.min(
+    countWholeLines(text, above),
+    countWholeLines(note.text, above),
+  )
+  const linesBelow = Math.min(
+    countWholeLines(reverse(text), below),
+    countWholeLines(reverse(note.text), below),
+    oldLines.length - linesAbove,
+    newLines.length - linesAbove,
+  )
+  const editedOld = oldLines.slice(linesAbove, oldLines.length - linesBelow)
+  const editedNew = newLines.slice(linesAbove, newLines.length - linesBelow)
 
-  const edited = titles.slice(start, titles.length - end)
-  const old = note.finished.slice(start, note.finished.length - end)
-  const isOnlyRenamed = edited.length === old.length
-  const unused = [...old]
-  const matched = edited.map((title) => {
-    const index = unused.findIndex((line) => line.title === title)
-    return index < 0 ? undefined : unused.splice(index, 1)[0]
+  // Equal titles first: a line that only moved keeps its time.
+  const unused = [...editedOld]
+  const kept = editedNew.map((title) => {
+    const index =
+      title === null ? -1 : unused.findIndex((line) => line?.title === title)
+    if (index < 0) return null
+    const [line] = unused.splice(index, 1, null)
+    return line ?? null
+  })
+  /** Finds the old row of a line at the edge of the edited place, when its title was corrected. */
+  const findCorrected = (title: string, index: number): FinishedLine | null => {
+    const isOneLine = editedOld.length === 1 && editedNew.length === 1
+    const first = index === 0 ? unused[0] : null
+    if (first && (isOneLine || first.title[0] === title[0])) return first
+    const last = index === editedNew.length - 1 ? unused.at(-1) : null
+    return last && last.title.at(-1) === title.at(-1) ? last : null
+  }
+  const edited = editedNew.map((title, index) => {
+    if (title === null) return null
+    const line = kept[index] ?? findCorrected(title, index)
+    return { title, finishedAt: line ? line.finishedAt : now }
   })
   return {
     text,
     finished: [
-      ...note.finished.slice(0, start),
-      ...edited.map((title, index) => {
-        const line = matched[index] ?? (isOnlyRenamed ? unused.shift() : null)
-        return { title, finishedAt: line ? line.finishedAt : now }
-      }),
-      ...note.finished.slice(note.finished.length - end),
-    ],
+      ...oldLines.slice(0, linesAbove),
+      ...edited,
+      ...oldLines.slice(oldLines.length - linesBelow),
+    ].filter((line) => line !== null),
   }
 }
 

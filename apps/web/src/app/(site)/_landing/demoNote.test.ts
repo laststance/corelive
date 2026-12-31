@@ -60,21 +60,21 @@ test.each([
 
 test('a deleted line and a line set back to open leave the list', () => {
   // Arrange / Act / Assert
-  expect(followText(RUN_AT_NOON, '', LATER).finished).toEqual([])
-  expect(followText(RUN_AT_NOON, '- [ ] Run', LATER).finished).toEqual([])
+  expect(followText(RUN_AT_NOON, '', 0, LATER).finished).toEqual([])
+  expect(followText(RUN_AT_NOON, '- [ ] Run', 4, LATER).finished).toEqual([])
 })
 
 test('a corrected title keeps the time at which the line was finished', () => {
   // Arrange / Act / Assert
-  expect(followText(RUN_AT_NOON, '- [x] Run 5 km', LATER).finished).toEqual([
-    { title: 'Run 5 km', finishedAt: NOON },
-  ])
+  expect(followText(RUN_AT_NOON, '- [x] Run 5 km', 14, LATER).finished).toEqual(
+    [{ title: 'Run 5 km', finishedAt: NOON }],
+  )
 })
 
 test('the same thing done twice is two rows with their own times', () => {
   // Arrange / Act / Assert
   expect(
-    followText(RUN_AT_NOON, '- [x] Run\n- [x] Run', LATER).finished,
+    followText(RUN_AT_NOON, '- [x] Run\n- [x] Run', 19, LATER).finished,
   ).toEqual([
     { title: 'Run', finishedAt: NOON },
     { title: 'Run', finishedAt: LATER },
@@ -92,10 +92,12 @@ test('a line that moves inside the note keeps its time', () => {
   }
 
   // Act / Assert
-  expect(followText(note, '- [x] Read\n- [x] Run', LATER).finished).toEqual([
-    { title: 'Read', finishedAt: LATER },
-    { title: 'Run', finishedAt: NOON },
-  ])
+  expect(followText(note, '- [x] Read\n- [x] Run', 20, LATER).finished).toEqual(
+    [
+      { title: 'Read', finishedAt: LATER },
+      { title: 'Run', finishedAt: NOON },
+    ],
+  )
 })
 
 test('a line finished above an equal one gets its own time', () => {
@@ -123,19 +125,19 @@ test('renaming one of two equal lines keeps both times in place', () => {
   }
 
   // Act / Assert
-  expect(followText(note, '- [x] Run 5 km\n- [x] Run', LATER).finished).toEqual(
-    [
-      { title: 'Run 5 km', finishedAt: NOON },
-      { title: 'Run', finishedAt: LATER },
-    ],
-  )
+  expect(
+    followText(note, '- [x] Run 5 km\n- [x] Run', 14, LATER).finished,
+  ).toEqual([
+    { title: 'Run 5 km', finishedAt: NOON },
+    { title: 'Run', finishedAt: LATER },
+  ])
 })
 
 test('a finished line pasted over the whole example is new, and not from earlier', () => {
   // Arrange / Act / Assert
-  expect(followText(EXAMPLE_NOTE, '- [x] Call Ada', NOON).finished).toEqual([
-    { title: 'Call Ada', finishedAt: NOON },
-  ])
+  expect(followText(EXAMPLE_NOTE, '- [x] Call Ada', 14, NOON).finished).toEqual(
+    [{ title: 'Call Ada', finishedAt: NOON }],
+  )
 })
 
 test('a title changed into that of another line keeps its own time', () => {
@@ -149,8 +151,51 @@ test('a title changed into that of another line keeps its own time', () => {
   }
 
   // Act / Assert
-  expect(followText(note, '- [x] Read\n- [x] Read', LATER).finished).toEqual([
+  expect(
+    followText(note, '- [x] Read\n- [x] Read', 10, LATER).finished,
+  ).toEqual([
     { title: 'Read', finishedAt: NOON },
     { title: 'Read', finishedAt: LATER },
+  ])
+})
+
+test('of two equal lines the one that stays keeps its time, whichever was deleted', () => {
+  // Arrange
+  const note: DemoNote = {
+    text: '- [x] Run\n- [x] Run',
+    finished: [
+      { title: 'Run', finishedAt: NOON },
+      { title: 'Run', finishedAt: LATER },
+    ],
+  }
+
+  // Act / Assert: the caret stands where the deleted line was
+  expect(followText(note, '- [x] Run', 0, LATER).finished).toEqual([
+    { title: 'Run', finishedAt: LATER },
+  ])
+  expect(followText(note, '- [x] Run', 9, LATER).finished).toEqual([
+    { title: 'Run', finishedAt: NOON },
+  ])
+})
+
+test('a paste that extends a finished line and adds another resets only the new one', () => {
+  // Arrange
+  const text =
+    '- [x] Water the plants\n- [x] Reply to the landlord\n- [x] Fix the login test today\n- [x] Extra\nBook the dentist'
+
+  // Act
+  const { finished } = followText(
+    EXAMPLE_NOTE,
+    text,
+    text.indexOf('\nBook'),
+    NOON,
+  )
+
+  // Assert
+  expect(finished).toEqual([
+    { title: 'Water the plants', finishedAt: null },
+    { title: 'Reply to the landlord', finishedAt: null },
+    { title: 'Fix the login test today', finishedAt: null },
+    { title: 'Extra', finishedAt: NOON },
   ])
 })

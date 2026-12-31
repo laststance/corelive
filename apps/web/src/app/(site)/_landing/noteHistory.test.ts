@@ -6,7 +6,7 @@ const EMPTY: NoteHistory = {
   past: [],
   present: { note: { text: '', finished: [] }, caret: 0 },
   future: [],
-  typedAt: null,
+  run: null,
 }
 
 /** Types a text letter by letter, one letter every 100 ms from the given time. */
@@ -21,7 +21,7 @@ function type(
       current,
       { note: { text, finished: [] }, caret: text.length },
       text.length - 1,
-      from + index * 100,
+      { kind: 'insertText', at: from + index * 100 },
     )
   }, history)
 }
@@ -63,4 +63,30 @@ test('each step remembers where the caret was before and after it', () => {
   // Act / Assert
   expect(undo(finished).present.caret).toBe(1)
   expect(redo(undo(finished)).present.caret).toBe(9)
+})
+
+test('a paste right after a letter is a step of its own', () => {
+  // Arrange
+  const pasted = change(
+    type(EMPTY, 'R', 0),
+    { note: { text: 'Read a book', finished: [] }, caret: 11 },
+    1,
+    { kind: 'insertFromPaste', at: 200 },
+  )
+
+  // Act / Assert
+  expect(undo(pasted).present.note.text).toBe('R')
+})
+
+test('a letter typed elsewhere right after another one is a step of its own', () => {
+  // Arrange
+  const moved = change(
+    type(EMPTY, 'Run', 0),
+    { note: { text: '5Run', finished: [] }, caret: 1 },
+    0,
+    { kind: 'insertText', at: 400 },
+  )
+
+  // Act / Assert
+  expect(undo(moved).present.note.text).toBe('Run')
 })

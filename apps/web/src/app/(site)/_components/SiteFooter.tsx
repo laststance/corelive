@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 import { cn } from '@/lib/utils'
 
-import { ALL_RELEASES_URL } from '../download/releasesUrl'
+import { ALL_RELEASES_URL, REPOSITORY_URL } from '../download/releasesUrl'
 
 import { SITE_WIDTH_CLASS } from './siteWidth'
 
@@ -43,18 +43,12 @@ export function SiteFooter() {
             </a>
           </li>
           <li>
-            <a
-              href="https://github.com/laststance/corelive"
-              className={LINK_CLASS}
-            >
+            <a href={REPOSITORY_URL} className={LINK_CLASS}>
               Source code
             </a>
           </li>
           <li>
-            <a
-              href="https://github.com/laststance/corelive/issues"
-              className={LINK_CLASS}
-            >
+            <a href={`${REPOSITORY_URL}/issues`} className={LINK_CLASS}>
               Report a problem
             </a>
           </li>

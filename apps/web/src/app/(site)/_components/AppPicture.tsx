@@ -16,7 +16,7 @@ export function AppPicture({
   width: number
   height: number
 }) {
-  const frame = 'h-auto max-w-full rounded-xl border shadow-lg'
+  const frame = 'h-auto max-w-full rounded-xl border'
   return (
     <>
       <Image

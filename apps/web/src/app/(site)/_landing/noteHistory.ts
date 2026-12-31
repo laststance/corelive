@@ -11,11 +11,26 @@ export interface NoteHistory {
   past: readonly NoteStep[]
   present: NoteStep
   future: readonly NoteStep[]
-  /** When the last letter was typed, or null after any other change. */
-  typedAt: number | null
+  /** The writing that can still go on in the same step, or null after any other change. */
+  run: TypingRun | null
 }
 
-/** Letters that follow each other within this time are taken back together. */
+/** Letters, deleted letters, or the letters of a Japanese word, one after the other. */
+interface TypingRun {
+  /** The `inputType` of the browser. */
+  kind: string
+  at: number
+}
+
+/** Kinds of input that come letter by letter. A paste or a cut is always a step of its own. */
+const TYPING_KINDS = [
+  'insertText',
+  'insertCompositionText',
+  'deleteContentBackward',
+  'deleteContentForward',
+]
+
+/** Letters of one kind that follow each other within this time are taken back together. */
 const TYPING_PAUSE_MS = 800
 
 /** More steps than anyone takes back while trying a page. */
@@ -29,7 +44,7 @@ const MAX_STEPS = 100
  * @param history - The history before the change.
  * @param next - The note after the change, and the caret in it.
  * @param caretBefore - Where the caret was before the change; it goes back there.
- * @param typedAt - The current time for typed letters, or null for a change that stands alone.
+ * @param input - The `inputType` of the browser and the time, or null for a finished line.
  * @returns The new history, without steps to redo.
  * @example change(history, { note, caret: 6 }, 0, null)
  */
@@ -37,22 +52,23 @@ export function change(
   history: NoteHistory,
   next: NoteStep,
   caretBefore: number,
-  typedAt: number | null,
+  input: TypingRun | null,
 ): NoteHistory {
-  const isSameWord =
-    typedAt !== null &&
-    history.typedAt !== null &&
-    typedAt - history.typedAt < TYPING_PAUSE_MS
+  const { run, present } = history
+  const goesOn =
+    run !== null &&
+    input?.kind === run.kind &&
+    input.at - run.at < TYPING_PAUSE_MS &&
+    caretBefore === present.caret
   return {
-    past: isSameWord
+    past: goesOn
       ? history.past
-      : [
-          ...history.past,
-          { note: history.present.note, caret: caretBefore },
-        ].slice(-MAX_STEPS),
+      : [...history.past, { note: present.note, caret: caretBefore }].slice(
+          -MAX_STEPS,
+        ),
     present: next,
     future: [],
-    typedAt,
+    run: input && TYPING_KINDS.includes(input.kind) ? input : null,
   }
 }
 
@@ -64,7 +80,7 @@ export function undo(history: NoteHistory): NoteHistory {
     past: history.past.slice(0, -1),
     present: previous,
     future: [history.present, ...history.future],
-    typedAt: null,
+    run: null,
   }
 }
 
@@ -76,6 +92,6 @@ export function redo(history: NoteHistory): NoteHistory {
     past: [...history.past, history.present],
     present: next,
     future: history.future.slice(1),
-    typedAt: null,
+    run: null,
   }
 }

@@ -23,7 +23,7 @@ import {
   formatReleaseDay,
 } from './formatRelease'
 import { getReleaseForPage, type MacRelease } from './latestMacRelease'
-import { ALL_RELEASES_URL } from './releasesUrl'
+import { ALL_RELEASES_URL, REPOSITORY_URL } from './releasesUrl'
 
 export const metadata: Metadata = {
   title: 'Download for Mac',
@@ -111,10 +111,8 @@ function FinishPicture() {
         <s className="decoration-muted-foreground decoration-2">Call Ada</s>
       </p>
       <p className="flex gap-1.5">
-        <Key sign="⌘" className="h-9 px-2.5">
-          command
-        </Key>
-        <Key className="h-9 px-2.5">enter</Key>
+        <Key sign="⌘">command</Key>
+        <Key>enter</Key>
       </p>
     </div>
   )
@@ -149,10 +147,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
                 which Mac it needs
               </a>
               . For anything else,{' '}
-              <a
-                href="https://github.com/laststance/corelive/issues"
-                className={TEXT_LINK_CLASS}
-              >
+              <a href={`${REPOSITORY_URL}/issues`} className={TEXT_LINK_CLASS}>
                 report the problem
               </a>
               .
@@ -210,7 +205,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
             <>
               Yes. This address always gives the newest file.
               <CodeLine label="Copy the command">
-                curl -L -o CoreLive.dmg https://corelive.app/download/mac
+                curl -fL -o CoreLive.dmg https://corelive.app/download/mac
               </CodeLine>
             </>
           ),

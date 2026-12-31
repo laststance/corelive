@@ -5,6 +5,7 @@ import { AppPicture } from '../_components/AppPicture'
 import { CodeLine } from '../_components/CodeLine'
 import { Key } from '../_components/Key'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
+import { REPOSITORY_URL } from '../download/releasesUrl'
 
 import popupDark from './pictures/chrome-popup-dark.webp'
 import popupLight from './pictures/chrome-popup-light.webp'
@@ -138,7 +139,7 @@ export function OneDay() {
           your finished lines. You set the extension up once, with a switch in
           CoreLive and a folder that you drop into Chrome.{' '}
           <a
-            href="https://github.com/laststance/corelive#add-the-page-you-read-in-chrome"
+            href={`${REPOSITORY_URL}#add-the-page-you-read-in-chrome`}
             className={TEXT_LINK_CLASS}
           >
             Set up the extension
@@ -152,7 +153,7 @@ export function OneDay() {
           An agent on your Mac, such as Claude Code or Codex, can write down
           what it finished for you. You connect it with one command.{' '}
           <a
-            href="https://github.com/laststance/corelive#connect-an-ai-agent"
+            href={`${REPOSITORY_URL}#connect-an-ai-agent`}
             className={TEXT_LINK_CLASS}
           >
             Connect another agent

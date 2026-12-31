@@ -381,3 +381,33 @@ test('a letter too many leaves the caret in its place and says that the note is 
     ),
   ).toBeVisible()
 })
+
+test('after the keys, the button opens a new line at once', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true })
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Write another line' }))
+
+  // Assert
+  expect(screen.getByRole('textbox')).toHaveValue(`${FINISHED_TEXT}\n`)
+})
+
+test('the button of an empty note only puts the caret there, so Redo stays', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  const field = screen.getByRole('textbox')
+  await user.clear(field)
+  await user.type(field, 'R')
+  await user.click(screen.getByRole('button', { name: /Undo/ }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Write a line' }))
+  await user.click(screen.getByRole('button', { name: /Redo/ }))
+
+  // Assert
+  expect(field).toHaveValue('R')
+})

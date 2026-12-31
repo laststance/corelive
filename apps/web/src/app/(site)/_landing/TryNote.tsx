@@ -86,6 +86,16 @@ function StaticNote({ text }: { text: string }) {
   )
 }
 
+/** The key that is held for the keys of the note: Command on a Mac, Control elsewhere. */
+function Modifier() {
+  const isCommand = useSyncExternalStore(
+    subscribeToNothing,
+    isApple,
+    () => true,
+  )
+  return isCommand ? <Key sign="⌘">command</Key> : <Key>Ctrl</Key>
+}
+
 /** Today in one look: its square, and how many things are done. */
 function TodaySummary({ count }: { count: number }) {
   return (
@@ -160,17 +170,12 @@ function TodayRows({
  */
 export function TryNote() {
   const isScripted = useMounted()
-  const modifier = useSyncExternalStore(
-    subscribeToNothing,
-    () => (isApple() ? '⌘' : 'Ctrl'),
-    () => '⌘',
-  )
   const [history, setHistory] = useState<NoteHistory>({
     past: [],
     // The open line is the last one, so the first press of the keys belongs there.
     present: { note: EXAMPLE_NOTE, caret: EXAMPLE_NOTE.text.length },
     future: [],
-    typedAt: null,
+    run: null,
   })
   const { note } = history.present
   /** What went over the limit last: one typed letter, or a pasted text. */
@@ -213,9 +218,7 @@ export function TryNote() {
   /** Finishes the line at a place in the text. An empty or finished line changes nothing. */
   const finishAt = (place: number | null): void => {
     const result = place === null ? null : finishLine(note, place, Date.now())
-    if (!result) return
-    finishedAtRef.current = performance.now()
-    show(change(history, result, lastCaretRef.current, null))
+    if (result) show(change(history, result, lastCaretRef.current, null))
   }
 
   /** Finishes the line where the caret was, or else the first open one. */
@@ -228,12 +231,13 @@ export function TryNote() {
   const writeAnother = (): void => {
     // The button changes under the pointer, so the second click of a double click lands here.
     if (performance.now() - finishedAtRef.current < DOUBLE_CLICK_MS) return
-    const text = note.text === '' ? '' : `${note.text.replace(/\n+$/, '')}\n`
-    const next = {
-      note: followText(note, text, Date.now()),
-      caret: text.length,
+    // An empty note has its empty line already.
+    if (note.text !== '') {
+      const text = `${note.text.replace(/\n+$/, '')}\n`
+      const caret = text.length
+      const next = { note: followText(note, text, caret, Date.now()), caret }
+      show(change(history, next, lastCaretRef.current, null))
     }
-    show(change(history, next, lastCaretRef.current, null))
     fieldRef.current?.focus()
   }
 
@@ -311,14 +315,22 @@ export function TryNote() {
                       setRefused(added === 1 ? 'letter' : 'text')
                       return
                     }
-                    const now = Date.now()
+                    const caret = field.selectionStart
+                    const at = Date.now()
+                    const { nativeEvent } = event
+                    const kind =
+                      nativeEvent instanceof InputEvent
+                        ? nativeEvent.inputType
+                        : ''
                     const next = {
-                      note: followText(note, text, now),
-                      caret: field.selectionStart,
+                      note: followText(note, text, caret, at),
+                      caret,
                     }
-                    setHistory(change(history, next, lastCaretRef.current, now))
+                    setHistory(
+                      change(history, next, lastCaretRef.current, { kind, at }),
+                    )
                     setRefused(null)
-                    lastCaretRef.current = next.caret
+                    lastCaretRef.current = caret
                   }}
                   onSelect={(event) => {
                     lastCaretRef.current = event.currentTarget.selectionStart
@@ -350,7 +362,11 @@ export function TryNote() {
               size="lg"
               variant="outline"
               className={isScripted ? undefined : 'invisible'}
-              onClick={openLine === null ? writeAnother : finishFromPage}
+              onClick={() => {
+                if (openLine === null) return writeAnother()
+                finishedAtRef.current = performance.now()
+                finishFromPage()
+              }}
             >
               {openLine === null ? (
                 `Write ${note.text === '' ? 'a' : 'another'} line`
@@ -359,8 +375,8 @@ export function TryNote() {
                   Finish this line
                   {/* A finger has no use for the keys. */}
                   <span className="pointer-coarse:hidden ml-1 inline-flex gap-1">
-                    <Key className="min-w-11">{modifier}</Key>
-                    <Key>Enter</Key>
+                    <Modifier />
+                    <Key>enter</Key>
                   </span>
                 </>
               )}
@@ -378,8 +394,9 @@ export function TryNote() {
               >
                 <Undo2 />
                 <span className="max-sm:sr-only">Undo</span>
-                <span className="pointer-coarse:hidden inline-flex max-sm:hidden">
-                  <Key>{modifier} Z</Key>
+                <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
+                  <Modifier />
+                  <Key>Z</Key>
                 </span>
               </Button>
             )}
