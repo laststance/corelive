@@ -6,7 +6,7 @@ import {
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { listSearchEntries } from '../_content/searchHelp'
 
@@ -66,7 +66,33 @@ test('with the keyboard alone, a person opens the search, finds Daily lines and 
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-test('an open search offers the questions of a first day, and says how many results a word has', async () => {
+// Value: protects=a result on the page that is open; fails_when=the browser is sent to the row while the dialog still
+// holds the focus, so that the row never gets it; no_claim=the focus itself, which needs a real browser.
+test('a result on the same page opens after the dialog is gone', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  window.history.replaceState(null, '', '/help/reference/mac-settings')
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  assign.mockImplementation(() => {
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+  render(<HelpSearch />)
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+  await user.keyboard('daily lines{Enter}')
+
+  // Assert
+  await waitFor(() =>
+    expect(assign).toHaveBeenCalledExactlyOnceWith(
+      '/help/reference/mac-settings#liveeditor-daily-lines',
+    ),
+  )
+})
+
+test('an open search offers the questions of a first day', async () => {
   // Arrange
   const user = userEvent.setup()
   serve(Response.json(listSearchEntries()))
@@ -88,16 +114,22 @@ test('an open search offers the questions of a first day, and says how many resu
     'Where is my writing?',
     'Where did my window go?',
   ])
+})
+
+test('a person who cannot see the list hears how many results a word has', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(<HelpSearch />)
 
   // Act
-  await user.keyboard('recovery copy')
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+  await screen.findAllByRole('option')
+  await user.keyboard('daily lines')
 
   // Assert
-  const results = await screen.findAllByRole('option')
-  expect(screen.getByText(`${results.length} results`)).toHaveAttribute(
-    'role',
-    'status',
-  )
+  expect(screen.getAllByRole('option')).toHaveLength(4)
+  expect(screen.getByText('4 results')).toHaveAttribute('role', 'status')
 })
 
 test('a word without results keeps the text and shows two ways on', async () => {
@@ -171,4 +203,35 @@ test('Escape closes the search, gives the focus back and forgets the word', asyn
   expect(screen.getByRole('combobox')).toHaveValue('')
   // The data is already there.
   expect(fetchData).toHaveBeenCalledOnce()
+})
+
+// Value: protects=the place of a person who uses the keyboard; fails_when=⌘K in the open search takes its own field
+// for the place to return to, or a way out keeps the old word; no_claim=nothing beyond protects.
+test('⌘K in the open search does not lose the way back, and Close forgets the word too', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  render(
+    <>
+      <a href="/help/undo">A link in the text</a>
+      <HelpSearch />
+    </>,
+  )
+  const link = screen.getByRole('link', { name: 'A link in the text' })
+  link.focus()
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+  await screen.findAllByRole('option')
+  await user.keyboard('undo{Meta>}k{/Meta}')
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+
+  // Assert
+  await waitFor(() => expect(link).toHaveFocus())
+
+  // Act
+  await user.keyboard('{Meta>}k{/Meta}')
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('')
 })

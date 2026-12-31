@@ -1,5 +1,7 @@
 import Link from 'next/link'
 
+import { cn } from '@/lib/utils'
+
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 
 /**
@@ -10,7 +12,13 @@ import { TEXT_LINK_CLASS } from '../../_components/textLink'
 export function BackToHelp({ topic }: { topic: string }) {
   return (
     <p className="type-small text-muted-foreground">
-      <Link href="/help" className={TEXT_LINK_CLASS}>
+      <Link
+        href="/help"
+        className={cn(
+          TEXT_LINK_CLASS,
+          'pointer-coarse:inline-block pointer-coarse:py-3',
+        )}
+      >
         Help
       </Link>
       <span aria-hidden="true"> / </span>

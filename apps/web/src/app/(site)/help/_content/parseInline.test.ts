@@ -27,13 +27,17 @@ test('names, messages, keys, code and links in a text are told apart', () => {
 })
 
 test('a mark that is not closed stays in the text', () => {
-  expect(parseInline('2 ** 3 [x] `')).toEqual([
-    { kind: 'text', text: '2 ** 3 [x] `' },
-  ])
+  // Act
+  const pieces = parseInline('2 ** 3 [x] `')
+
+  // Assert
+  expect(pieces).toEqual([{ kind: 'text', text: '2 ** 3 [x] `' }])
 })
 
 test('search engines get the text without marks', () => {
-  expect(plainText('Press [[⌘S]] in **Details**. See “Saved”.')).toBe(
-    'Press ⌘S in Details. See “Saved”.',
-  )
+  // Act
+  const text = plainText('Press [[⌘S]] in **Details**. See “Saved”.')
+
+  // Assert
+  expect(text).toBe('Press ⌘S in Details. See “Saved”.')
 })

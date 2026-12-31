@@ -3,7 +3,7 @@ import { plainText } from './parseInline'
 import { REFERENCE_PAGES } from './reference'
 import { AGENT_TOOLS } from './reference/agentTools'
 
-import { REFERENCE_SUMMARIES, TOPICS } from '.'
+import { nameOfPage, TOPICS } from '.'
 
 /** One thing that the search can find. */
 export interface SearchEntry {
@@ -64,7 +64,7 @@ export function listSearchEntries(): SearchEntry[] {
     ),
     {
       href: '/help/reference/keys',
-      title: REFERENCE_SUMMARIES.at(-1)!.title,
+      title: nameOfPage('reference/keys'),
       detail: 'Every key of CoreLive on one page.',
       group: ARTICLES_GROUP,
       words: 'keyboard shortcuts hotkeys press',

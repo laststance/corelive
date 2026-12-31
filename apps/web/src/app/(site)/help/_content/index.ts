@@ -53,20 +53,32 @@ export const REFERENCE_SUMMARIES: readonly ReferenceSummary[] = [
  * @param target - The address behind `/help/`, with or without a row of a reference page.
  * @returns The question of an article, the title of a reference page, or the name of the row.
  * @throws When there is no such page. `pnpm check:help` finds that before a visitor does.
- * @example nameOfPage('reference/mac-settings#appearance-palette') // => 'Palette, in Settings of the Mac app'
+ * @example nameOfPage('reference/mac-settings#appearance-palette') // => 'Palette, in Settings'
  */
 export function nameOfPage(target: string): string {
   const article = ARTICLES.find(({ slug }) => slug === target)
   if (article) return article.question
-  const [slug, anchor] = target.replace('reference/', '').split('#')
+  const [, slug = '', anchor] =
+    /^reference\/([^#]+)(?:#(.+))?$/.exec(target) ?? []
   const page = REFERENCE_SUMMARIES.find((candidate) => candidate.slug === slug)
   if (!page) throw new Error(`The help has no page ${target}.`)
   if (anchor === undefined) return page.title
-  const row = REFERENCE_PAGES.find((candidate) => candidate.slug === slug)
-    ?.groups.flatMap(({ title, entries }) =>
-      entries.map(({ name }) => ({ name, id: anchorFor(title, name) })),
-    )
-    .find(({ id }) => id === anchor)
+  const row = [
+    ...AGENT_TOOL_LIST.map(({ name, title }) => ({
+      page: 'agent-tools',
+      name: title,
+      id: name,
+    })),
+    ...REFERENCE_PAGES.flatMap(({ slug: owner, groups }) =>
+      groups.flatMap(({ title, entries }) =>
+        entries.map(({ name }) => ({
+          page: owner,
+          name,
+          id: anchorFor(title, name),
+        })),
+      ),
+    ),
+  ].find((candidate) => candidate.page === slug && candidate.id === anchor)
   if (!row) throw new Error(`The help has no row ${target}.`)
   return `${row.name}, in ${page.title}`
 }

@@ -226,19 +226,22 @@ const BROWSER_SCRIPT = `async (page) => {
 }`
 
 /** Starts a fixture and waits for its address.
- * @throws When the fixture ends before it has one, for example without a build.
+ * @param started - Gets the process at once, so that it can be stopped when another one fails to start.
+ * @throws When the fixture ends before it has an address, for example without a build.
  */
 async function startFixture(
   args: string[],
-): Promise<{ url: string; process: ChildProcess }> {
+  started: ChildProcess[],
+): Promise<string> {
   const child = spawn(process.execPath, [TSX, ...args], {
     cwd: join(repository, 'apps/desktop'),
     stdio: ['ignore', 'pipe', 'inherit'],
   })
+  started.push(child)
   for await (const line of createInterface({ input: child.stdout }))
     if (line.startsWith('{')) {
       const { url } = JSON.parse(line) as { url: string }
-      return { url: url.replace(/\/$/, ''), process: child }
+      return url.replace(/\/$/, '')
     }
   throw new Error(`${args.join(' ')} did not start.`)
 }
@@ -264,9 +267,13 @@ async function makePicture(
     window === 'settings'
       ? ['scripts/qa-settings.ts']
       : ['scripts/qa-offline-editor.ts', '--fixture', window]
-  const fixtures = await Promise.all([startFixture(args), startFixture(args)])
+  const started: ChildProcess[] = []
   try {
-    const [light, dark] = fixtures.map(({ url }) =>
+    const addresses = await Promise.all([
+      startFixture(args, started),
+      startFixture(args, started),
+    ])
+    const [light, dark] = addresses.map((url) =>
       window === 'settings' ? `${url}/?state=${state}` : url,
     )
     const files = {
@@ -289,7 +296,7 @@ async function makePicture(
         .toFile(join(PICTURES, `${file.slice(folder.length + 1, -4)}.webp`))
     process.stdout.write(`${name}\n`)
   } finally {
-    for (const fixture of fixtures) fixture.process.kill('SIGTERM')
+    for (const fixture of started) fixture.kill('SIGTERM')
   }
 }
 

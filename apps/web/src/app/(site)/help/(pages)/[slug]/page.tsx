@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
+import { cn } from '@/lib/utils'
+
 import { TEXT_LINK_CLASS } from '../../../_components/textLink'
 import { BackToHelp } from '../../_components/BackToHelp'
 import { CodeBlock } from '../../_components/CodeBlock'
@@ -10,6 +12,12 @@ import { InlineText } from '../../_components/InlineText'
 import { ReportMissing } from '../../_components/ReportMissing'
 import { ARTICLES, nameOfPage, TOPICS } from '../../_content'
 import { plainText } from '../../_content/parseInline'
+
+/** A line of its own, so it has room for a finger. */
+const FURTHER_LINK_CLASS = cn(
+  TEXT_LINK_CLASS,
+  'pointer-coarse:py-2.5 inline-block py-1',
+)
 
 interface ArticlePageProps {
   params: Promise<{ slug: string }>
@@ -111,16 +119,19 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             <h2 id="also-useful" className="type-h3">
               Also useful
             </h2>
-            <ul className="mt-3 space-y-2">
+            <ul className="mt-2">
               {related.map((target) => (
                 <li key={target}>
                   {/* An address with a row in it is for the browser, which gives that row the focus. */}
                   {target.includes('#') ? (
-                    <a href={`/help/${target}`} className={TEXT_LINK_CLASS}>
+                    <a href={`/help/${target}`} className={FURTHER_LINK_CLASS}>
                       {nameOfPage(target)}
                     </a>
                   ) : (
-                    <Link href={`/help/${target}`} className={TEXT_LINK_CLASS}>
+                    <Link
+                      href={`/help/${target}`}
+                      className={FURTHER_LINK_CLASS}
+                    >
                       {nameOfPage(target)}
                     </Link>
                   )}

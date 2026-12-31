@@ -9,7 +9,7 @@ import type { ReferencePage } from '../types'
 /** Every button, field and menu in the LiveEditor window, with Details. */
 export const LIVE_EDITOR: ReferencePage = {
   slug: 'live-editor',
-  title: 'The LiveEditor window',
+  title: 'LiveEditor',
   text: 'LiveEditor is the window you write in. Some of these buttons appear only when they are needed.',
   unit: ['button or field', 'buttons and fields'],
   groups: [
@@ -19,7 +19,7 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'The note',
           covers: ['Write one thing'],
-          text: 'The place for your writing. [[⌘ Enter]] finishes the line with the caret.',
+          text: 'The place for your writing. [[⌘ Enter]] finishes the line you are in.',
         },
         {
           name: 'Details',
@@ -48,7 +48,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Keep line',
-          text: 'Finishes the line with the caret. It appears only on a touch screen.',
+          text: 'Finishes the line you are in. It appears only on a touch screen.',
         },
       ],
     },
@@ -80,10 +80,6 @@ export const LIVE_EDITOR: ReferencePage = {
           fromData: ['hierarchy.paths.get(category.id) ?? category.name'],
         },
         { name: 'Back', text: 'Goes back to the menu.' },
-        {
-          name: 'Retry',
-          text: 'Tries again when something could not be loaded or saved.',
-        },
       ],
     },
     {
@@ -127,7 +123,7 @@ export const LIVE_EDITOR: ReferencePage = {
     },
     {
       title: 'Details',
-      text: 'Finished lines, changes that wait, and copies of earlier writing.',
+      text: 'Finished lines, changes that wait, and “Preserved writing”: copies that CoreLive kept of a note.',
       entries: [
         {
           name: 'Undo',
@@ -148,15 +144,13 @@ export const LIVE_EDITOR: ReferencePage = {
         { name: 'Next', text: 'Shows the 20 entries after these.' },
         {
           name: 'Copy preserved writing',
-          text: 'Copies an earlier version of a note, so that you can paste it anywhere.',
+          text: 'Copies the text of a copy that CoreLive kept, so that you can paste it anywhere.',
         },
         {
           name: 'Restore writing',
-          text: 'Adds an earlier version to the end of a note. What is in the note stays.',
-        },
-        {
-          name: 'View restored writing',
-          text: 'Shows the note that got the earlier version.',
+          // A restored copy leaves the list, so nobody gets to see the second button.
+          covers: ['Restore writing', 'View restored writing'],
+          text: 'Adds the kept copy to the end of a note. What is in the note stays, and the copy leaves the list.',
         },
         {
           name: 'View',
@@ -185,7 +179,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Choose category',
-          text: 'Appears when the category was removed in CoreLive Dashboard. You choose another one.',
+          text: 'Appears when the category was removed in CoreLive Dashboard. You choose another one, and all writing of the removed category moves there.',
         },
         {
           name: 'Move writing',
@@ -209,7 +203,7 @@ export const LIVE_EDITOR: ReferencePage = {
         { name: 'Keep server', text: 'Keeps the version of your account.' },
         {
           name: 'Apply my version',
-          text: 'Keeps the version of this Mac. The other one stays under Preserved writing.',
+          text: 'Keeps the version of this Mac. The other one stays under “Preserved writing”.',
         },
         { name: 'Retry sync', text: 'Sends the line again.' },
         {
@@ -223,6 +217,10 @@ export const LIVE_EDITOR: ReferencePage = {
     {
       title: 'When your writing could not be saved or opened',
       entries: [
+        {
+          name: 'Retry',
+          text: 'Tries again to save or to open your writing.',
+        },
         {
           name: 'Copy writing',
           text: 'Copies the note, so that you can paste it into another app and lose nothing.',

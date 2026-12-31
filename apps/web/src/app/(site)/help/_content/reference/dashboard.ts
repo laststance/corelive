@@ -47,7 +47,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Get CoreLive for Mac',
-          text: 'Opens the download of the Mac app.',
+          text: 'Opens the download of CoreLive for Mac.',
         },
       ],
     },
@@ -65,9 +65,9 @@ export const DASHBOARD: ReferencePage = {
         { name: 'Journal', text: 'Jumps to the list of all finished lines.' },
         {
           name: 'Skill Tree',
-          text: 'Opens the page that gathers finished lines under skills.',
+          text: 'Opens the page with your skills. It holds only tasks from the old web to-do list.',
         },
-        { name: 'Settings', text: 'Opens the settings of the Dashboard.' },
+        { name: 'Settings', text: 'Opens the settings of CoreLive Dashboard.' },
         {
           name: 'A category in the list',
           covers: [],
@@ -119,7 +119,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Rename',
-          text: 'Changes the name and the color. General only gets another color.',
+          text: 'Changes the name, the color and the place of a category. General only gets another color.',
           also: ['Recolor'],
         },
         {
@@ -143,7 +143,7 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: 'Year in review',
-          text: 'Shows how many lines you finished this year, on how many days, and your largest categories. The button appears after 30 days with a finished line.',
+          text: 'Shows how many lines you finished this year, on how many days, and your largest categories. The button is there in December.',
         },
         {
           name: 'Activity period',
@@ -228,42 +228,43 @@ export const DASHBOARD: ReferencePage = {
     },
     {
       title: 'Skill Tree',
+      text: 'Skill Tree holds only tasks from the old web to-do list. Lines from CoreLive for Mac are in the journal.',
       entries: [
         {
           name: 'A skill',
           covers: [],
-          text: 'Opens its finished lines. A skill gets warmer when it has more of them.',
+          text: 'Opens its tasks. A skill gets warmer when it has more of them.',
           fromData: ['node.name'],
         },
         { name: 'Add skill', text: 'Makes a new skill.' },
-        { name: 'Remove', text: 'Removes a skill that has no finished lines.' },
+        { name: 'Remove', text: 'Removes a skill that has no tasks.' },
         {
           name: 'Unassign',
-          text: 'Takes a finished line out of the skill.',
+          text: 'Takes a task out of the skill.',
         },
         {
           name: 'unassigned tasks',
-          text: 'Opens the list of finished lines without a skill. The button shows how many there are.',
+          text: 'Opens the list of tasks without a skill. The button shows how many there are.',
           also: ['unassigned task'],
         },
         {
           name: 'Search unassigned tasks',
-          text: 'Finds a line in that list.',
+          text: 'Finds a task in that list.',
         },
         {
           name: 'Assign to',
-          text: 'The skill for the lines you marked.',
+          text: 'The skill for the tasks you marked.',
           fromData: ['name'],
         },
         {
-          name: 'A finished line in the list',
+          name: 'A task in the list',
           covers: ['Drag onto a skill'],
           text: 'Mark it, or drag it onto a skill.',
           fromData: ['task.text'],
         },
         {
           name: 'Assign tasks',
-          text: 'Gives the marked lines that skill.',
+          text: 'Gives the marked tasks that skill.',
           also: ['Assign', 'Assign task'],
         },
         {

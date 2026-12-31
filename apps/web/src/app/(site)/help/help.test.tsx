@@ -20,7 +20,6 @@ import ReferencePage, {
 import AgentToolsPage from './(pages)/reference/agent-tools/page'
 import KeysPage from './(pages)/reference/keys/page'
 import { ARTICLES, helpAddresses, nameOfPage } from './_content'
-import { listSearchEntries } from './_content/searchHelp'
 import HelpNotFound from './not-found'
 import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
@@ -132,7 +131,7 @@ test('an article gives the answer in one sentence, then the steps, and then the 
   ).toHaveAttribute('href', '/help/finish-a-line')
   expect(
     within(further).getByRole('link', {
-      name: 'Undo, in The LiveEditor window',
+      name: 'Undo, in LiveEditor',
     }),
   ).toHaveAttribute('href', '/help/reference/live-editor#details-undo')
 })
@@ -222,7 +221,7 @@ test('the page of keys starts with the key that finishes a line', () => {
 
   // Assert
   const first = screen.getAllByRole('definition')[0]!
-  expect(first).toHaveTextContent('Finishes the line with the caret.')
+  expect(first).toHaveTextContent('Finishes the line you are in.')
   expect(first.previousElementSibling).toHaveTextContent('⌘ Enter')
 })
 
@@ -256,7 +255,7 @@ test('search engines get the question, the answer and one address for each page'
   // Assert
   expect(article).toEqual({
     title: 'How do I finish a line?',
-    description: 'Put the caret in the line, and press ⌘ Enter.',
+    description: 'Click in the line, and press ⌘ Enter.',
     alternates: { canonical: '/help/finish-a-line' },
   })
   expect(reference.alternates).toEqual({
@@ -281,19 +280,51 @@ test('search engines get the question, the answer and one address for each page'
 // no_claim=nothing beyond protects.
 test('every result of the search leads to a page or a row that exists', async () => {
   // Act
-  const entries = (await getSearchData().json()) as { href: string }[]
+  const entries = (await getSearchData().json()) as {
+    href: string
+    title: string
+    detail: string
+  }[]
 
   // Assert
-  expect(entries).toEqual(listSearchEntries())
+  // 30 questions, 201 names of screens and menus, 102 tools and the page of keys.
+  expect(entries).toHaveLength(334)
+  expect(entries).toContainEqual(
+    expect.objectContaining({
+      href: '/help/reference/mac-settings#liveeditor-keep-on-top',
+      title: 'Keep on top',
+      detail: 'Keeps LiveEditor above the windows of other apps.',
+    }),
+  )
+  expect(entries).toContainEqual(
+    expect.objectContaining({
+      href: '/help/reference/agent-tools#read_draft',
+      title: 'Read a note',
+    }),
+  )
   const addresses = new Set(helpAddresses())
   expect(
     entries.map(({ href }) => href).filter((href) => !addresses.has(href)),
   ).toEqual([])
 })
 
+test('a link to a row says the name of the row and of its page', () => {
+  // Act / Assert
+  expect(nameOfPage('reference/mac-settings#appearance-palette')).toBe(
+    'Palette, in Settings',
+  )
+  expect(nameOfPage('reference/agent-tools#read_draft')).toBe(
+    'Read a note, in Tools for AI agents',
+  )
+})
+
 test('a link to a page or a row that is gone is found before a visitor finds it', () => {
+  // Act / Assert
   expect(() => nameOfPage('reference/gone')).toThrow(
     'The help has no page reference/gone.',
+  )
+  expect(() => nameOfPage('mac-settings')).toThrow(
+    'The help has no page mac-settings.',
   )
   expect(() => nameOfPage('reference/menus#gone')).toThrow(
     'The help has no row reference/menus#gone.',

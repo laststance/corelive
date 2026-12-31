@@ -15,9 +15,9 @@ const GROUP_WEIGHT: Readonly<Record<string, number>> = {
   'Tools for AI agents': 0.5,
 }
 
-/** Brings text into the form that is compared: small letters, and one kind of apostrophe. */
+/** Brings text into the form that is compared: small letters, and "cant" for "can't" and "can’t". */
 const comparable = (text: string): string =>
-  text.toLowerCase().replaceAll('’', "'")
+  text.toLowerCase().replace(/['’]/g, '')
 
 /** Splits what a person typed into words. @example wordsOf(' Always on top ') // => ['always', 'on', 'top'] */
 export function wordsOf(query: string): string[] {

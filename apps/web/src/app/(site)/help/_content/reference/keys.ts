@@ -27,7 +27,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
   {
     title: 'While you write',
     entries: [
-      { keys: '⌘ Enter', text: 'Finishes the line with the caret.' },
+      { keys: '⌘ Enter', text: 'Finishes the line you are in.' },
       { keys: 'Enter', text: 'Starts a new line.' },
       {
         keys: 'esc',

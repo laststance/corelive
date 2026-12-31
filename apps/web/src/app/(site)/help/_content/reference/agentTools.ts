@@ -32,7 +32,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'edit_draft',
         title: 'Change a note',
-        text: 'Saves a new version of a note. When you typed something meanwhile, the agent has to read the note again first.',
+        text: 'Saves a new version of a note. CoreLive keeps no copy of the old one. When you typed something meanwhile, the agent has to read the note again first.',
         ask: 'Sort the lines in my note by topic.',
       },
     ],
@@ -43,7 +43,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'complete_draft_line',
         title: 'Finish a line of a note',
-        text: 'Finishes a line that is in the note, as [[⌘ Enter]] does.',
+        text: 'Finishes a line that is in the note, as [[⌘ Enter]] does. It also works in a category for notes.',
         ask: 'Finish the line about watering the plants.',
       },
       {
@@ -80,8 +80,8 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'correct_completion_time',
         title: 'Correct the time of a finished line',
-        text: 'Changes when you finished a line on this Mac.',
-        ask: 'I finished the laundry yesterday at 6 pm, not today.',
+        text: 'Works for the lines of the last two days that are not in your account yet.',
+        ask: 'I finished the laundry at 6 pm, not at 8.',
       },
       {
         name: 'list_completions',
@@ -160,7 +160,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Your days and your year',
-    text: 'These need an account that is connected with this Mac.',
+    text: 'To read your days, this Mac has to be connected with an account.',
     tools: [
       {
         name: 'read_activity_day',
@@ -171,7 +171,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       },
       {
         name: 'read_dashboard_overview',
-        title: 'Read the Dashboard',
+        title: 'Read CoreLive Dashboard',
         text: 'Reads what the first page of CoreLive Dashboard shows.',
         ask: 'What does my Dashboard show today?',
         onlyReads: true,
@@ -191,20 +191,20 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       },
       {
         name: 'read_dashboard_appearance',
-        title: 'Read the theme of the Dashboard',
+        title: 'Read the theme of CoreLive Dashboard',
         text: 'Reads which theme your account has saved.',
         ask: 'Which theme does my Dashboard use?',
         onlyReads: true,
       },
       {
         name: 'set_dashboard_appearance',
-        title: 'Change the theme of the Dashboard',
+        title: 'Change the theme of CoreLive Dashboard',
         text: 'Changes the theme in every browser where you are signed in.',
         ask: 'Use Harbor in dark for my Dashboard.',
       },
       {
         name: 'open_dashboard',
-        title: 'Open the Dashboard',
+        title: 'Open CoreLive Dashboard',
         text: 'Opens CoreLive Dashboard in your browser.',
         ask: 'Open my Dashboard.',
       },
@@ -212,31 +212,31 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Skill Tree',
-    text: 'These need an account that is connected with this Mac.',
+    text: 'Skill Tree holds only tasks from the old web to-do list, and no lines from CoreLive for Mac. To read it, this Mac has to be connected with an account.',
     tools: [
       {
         name: 'read_skill_tree',
         title: 'Read the Skill Tree',
-        text: 'Reads your skills and their finished lines. When you have no tree yet, it makes one from your categories.',
+        text: 'Reads your skills and their tasks. When you have no tree yet, it makes one from your categories.',
         ask: 'Which skills are in my Skill Tree?',
       },
       {
         name: 'list_unassigned_skill_tasks',
-        title: 'List finished lines without a skill',
-        text: 'Reads the finished lines that belong to no skill yet.',
-        ask: 'Which finished lines have no skill?',
+        title: 'List tasks without a skill',
+        text: 'Reads the tasks that belong to no skill yet.',
+        ask: 'Which tasks have no skill?',
         onlyReads: true,
       },
       {
         name: 'assign_task_to_skill',
-        title: 'Give a finished line a skill',
-        text: 'Puts a finished line under one of your skills.',
+        title: 'Give a task a skill',
+        text: 'Puts a task under one of your skills.',
         ask: 'Put ‘Read chapter 3’ under Reading in the Skill Tree.',
       },
       {
         name: 'remove_skill_assignment',
-        title: 'Take a finished line out of a skill',
-        text: 'The line stays finished and has no skill again.',
+        title: 'Take a task out of a skill',
+        text: 'The task stays, and it has no skill again.',
         ask: 'Take ‘Fix the bike’ out of Cooking.',
       },
       {
@@ -248,8 +248,8 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
     ],
   },
   {
-    title: 'Settings of the Mac app',
-    text: 'The page [Settings of the Mac app](/help/reference/mac-settings) explains each setting.',
+    title: 'Settings',
+    text: 'The page [Settings](/help/reference/mac-settings) explains each of them.',
     tools: [
       {
         name: 'read_settings',
@@ -303,7 +303,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'set_shortcut_sound_enabled',
         title: 'Turn the opening sound on or off',
-        text: 'It is the sound when a shortcut opens LiveEditor.',
+        text: 'It is the sound when a shortcut shows or hides LiveEditor.',
         ask: 'Turn off the opening sound.',
       },
       {
@@ -315,7 +315,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'set_shortcut_sound',
         title: 'Choose the opening sound',
-        text: 'Chooses one of the ten sounds, or all in turn.',
+        text: 'Chooses one of the ten sounds, or another one each time.',
         ask: 'Use Soft double thock as the opening sound.',
       },
       {
@@ -453,16 +453,16 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
     tools: [
       {
         name: 'list_recovery_copies',
-        title: 'List earlier versions of notes',
-        text: 'Reads the copies that Details shows under Preserved writing.',
-        ask: 'Are there older versions of my notes?',
+        title: 'List preserved writing',
+        text: 'Reads the copies of notes that **Details** shows under “Preserved writing”.',
+        ask: 'Did CoreLive keep copies of my notes?',
         onlyReads: true,
       },
       {
         name: 'restore_recovery_copy',
-        title: 'Bring an earlier version back',
+        title: 'Restore preserved writing',
         text: 'Adds the copy to the end of a note. What is in the note stays.',
-        ask: 'Put the older version of my Work note into General.',
+        ask: 'Put the kept copy of my Work note into General.',
       },
       {
         name: 'preview_recovery',
@@ -522,13 +522,13 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'minimize_window',
         title: 'Put a window into the Dock',
-        text: 'Works for LiveEditor and Settings.',
+        text: 'Works for LiveEditor.',
         ask: 'Minimize LiveEditor.',
       },
       {
         name: 'toggle_fullscreen',
         title: 'Fill the screen, or go back',
-        text: 'Works for LiveEditor and Settings.',
+        text: 'Works for LiveEditor.',
         ask: 'Show LiveEditor on the full screen.',
       },
       {
@@ -557,7 +557,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       },
       {
         name: 'force_reload_window',
-        title: 'Load a window again without stored parts',
+        title: 'Load a window again from the start',
         text: 'Helps when loading it again was not enough.',
         ask: 'Reload LiveEditor without the cache.',
       },
@@ -672,7 +672,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'show_keyboard_shortcuts',
         title: 'Show the shortcuts',
-        text: 'Opens the list of keys that work now.',
+        text: 'Opens the list of the keys you chose and those of the menus.',
         ask: 'Show me the CoreLive shortcuts.',
       },
       {

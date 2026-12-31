@@ -33,8 +33,8 @@ const seconds = (milliseconds: number): number => milliseconds / 1000
 /** Every setting and button in the Settings window of CoreLive for Mac. */
 export const MAC_SETTINGS: ReferencePage = {
   slug: 'mac-settings',
-  title: 'Settings of the Mac app',
-  text: 'Press [[⌘,]] in CoreLive to open Settings. A change works at once, and only Daily lines and categories have a Save button.',
+  title: 'Settings',
+  text: 'Press [[⌘,]] in CoreLive for Mac to open Settings. A change works at once. Only Daily lines and categories have a Save button.',
   unit: ['setting or button', 'settings and buttons'],
   groups: [
     {
@@ -43,7 +43,7 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Hide App Icon',
           words: 'dock',
-          text: 'Takes the CoreLive icon out of the Dock. CoreLive keeps running. Open it with your shortcut or with the icon in the menu bar.',
+          text: 'Takes the CoreLive icon out of the Dock. The menus of CoreLive at the top of the screen are gone too. Open it with your shortcut or with its icon at the top right.',
           starts: 'Off',
         },
         {
@@ -88,7 +88,7 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Show save and sync status',
-          text: 'Shows two lines below your writing. They say whether it is saved on this Mac, and whether finished lines wait to be sent to CoreLive Dashboard. Without them, CoreLive still saves and still tells you about a problem.',
+          text: 'Says below the note whether your writing is saved on this Mac. With an account, a second line says whether finished lines wait to be sent. When it is off, CoreLive still saves, and still tells you about a problem.',
           starts: 'On',
         },
         {
@@ -127,7 +127,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Clear delay',
-          text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**.`,
+          text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**, and it is never longer than **Completion feedback duration**.`,
           starts: `${DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS} ms`,
         },
         {
@@ -206,12 +206,12 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Shortcut opening sound',
           words: 'mute silent audio noise',
-          text: 'Plays a short sound when the shortcut opens LiveEditor.',
+          text: 'Plays a short sound when the shortcut shows or hides LiveEditor.',
           starts: 'On',
         },
         {
           name: 'Opening sound',
-          text: 'Which sound it is. **Shuffle all** plays them in turn.',
+          text: 'Which sound it is. **Shuffle all** plays another one each time.',
           choices: ['Shuffle all', ...labelsOf(SHORTCUT_OPEN_SOUND_CUES)],
           starts: 'Shuffle all',
         },

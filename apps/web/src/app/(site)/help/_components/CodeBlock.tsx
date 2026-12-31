@@ -4,6 +4,10 @@ import { Check, Copy } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
+
+/** How long the button says that it copied, before it can say so again. */
+const COPIED_FOR_MS = 2000
 
 /**
  * Text to paste into Terminal or a settings file, with a button that copies it.
@@ -16,6 +20,12 @@ import { Button } from '@/components/ui/button'
 export function CodeBlock({ label, text }: { label: string; text: string }) {
   const titleId = useId()
   const [state, setState] = useState<'ready' | 'copied' | 'refused'>('ready')
+
+  useCycleEffect(() => {
+    if (state !== 'copied') return undefined
+    const timer = setTimeout(() => setState('ready'), COPIED_FOR_MS)
+    return (): void => clearTimeout(timer)
+  }, [state])
 
   const copy = async (): Promise<void> => {
     try {

@@ -78,7 +78,8 @@ export function HelpSearch({ className }: { className?: string }) {
   const [index, setIndex] = useState<Index>({ state: 'none' })
   /** The result that Enter opens; a new query starts at the first one again. */
   const [chosen, setChosen] = useState('')
-  const isLeaving = useRef(false)
+  /** The address of the chosen result, until the browser opens it. */
+  const leavingFor = useRef<string | null>(null)
   /** What had the focus before, also when ⌘K opened the search from a link. */
   const opener = useRef<Element | null>(null)
 
@@ -97,9 +98,18 @@ export function HelpSearch({ className }: { className?: string }) {
     }
   }
   const open = (): void => {
+    // ⌘K in the open search must not make its own field the place to return to.
+    if (isOpen) return
     opener.current = document.activeElement
     setIsOpen(true)
     if (index.state === 'none' || index.state === 'failed') void load()
+  }
+
+  /** Every way out forgets the word, so that the next search starts empty. */
+  const close = (): void => {
+    setIsOpen(false)
+    setQuery('')
+    setChosen('')
   }
 
   useCycleEffect(() => {
@@ -131,9 +141,11 @@ export function HelpSearch({ className }: { className?: string }) {
 
   /** The browser itself opens the address, so that a row on this or another page gets the focus. */
   const leaveFor = (href: string): void => {
-    isLeaving.current = true
-    setIsOpen(false)
-    window.location.assign(href)
+    leavingFor.current = href
+    close()
+    // A row of this page can only take the focus after the dialog has let it go.
+    if (href.split('#')[0] !== window.location.pathname)
+      window.location.assign(href)
   }
 
   return (
@@ -156,21 +168,18 @@ export function HelpSearch({ className }: { className?: string }) {
           <Keys>⌘K</Keys>
         </span>
       </Button>
-      <Dialog
-        open={isOpen}
-        onOpenChange={(next) => {
-          setIsOpen(next)
-          if (!next) setQuery('')
-        }}
-      >
+      <Dialog open={isOpen} onOpenChange={(next) => (next ? open() : close())}>
         <DialogContent
           showCloseButton={false}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
-            // The page that opens takes the focus, not the button behind the dialog.
-            if (!isLeaving.current && opener.current instanceof HTMLElement)
+            const href = leavingFor.current
+            leavingFor.current = null
+            // The place that opens takes the focus, not the button behind the dialog.
+            if (href?.split('#')[0] === window.location.pathname)
+              window.location.assign(href)
+            else if (href === null && opener.current instanceof HTMLElement)
               opener.current.focus()
-            isLeaving.current = false
           }}
           className="top-[10vh] max-h-[80vh] translate-y-0 gap-0 overflow-hidden p-0 max-sm:top-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:rounded-none max-sm:border-0 sm:max-w-2xl"
         >
@@ -200,7 +209,7 @@ export function HelpSearch({ className }: { className?: string }) {
                 variant="ghost"
                 size="sm"
                 className="mr-2 sm:hidden"
-                onClick={() => setIsOpen(false)}
+                onClick={close}
               >
                 Close
               </Button>

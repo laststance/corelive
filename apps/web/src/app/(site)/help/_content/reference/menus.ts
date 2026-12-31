@@ -46,7 +46,7 @@ export const MENUS: ReferencePage = {
         {
           name: 'Open File…',
           keys: '⌘O',
-          text: 'Opens a text file as a note. The note gets a category with the name of the file.',
+          text: 'Opens a text file as a note. It gets a new category with the name of the file, and the category is marked **For notes**.',
         },
         {
           name: 'Save to File',
@@ -83,7 +83,7 @@ export const MENUS: ReferencePage = {
         {
           name: 'Force Reload',
           keys: '⇧⌘R',
-          text: 'Loads the window again without stored parts.',
+          text: 'Loads the window again from the start. Try it when **Reload** was not enough.',
         },
         {
           name: 'Toggle Developer Tools',
@@ -135,7 +135,7 @@ export const MENUS: ReferencePage = {
         {
           name: 'Keyboard Shortcuts',
           keys: '⌘/',
-          text: 'Lists the keys that work now, with the ones you chose.',
+          text: 'Lists the keys you chose, and those of the menus.',
         },
       ],
     },

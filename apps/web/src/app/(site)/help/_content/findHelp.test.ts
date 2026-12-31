@@ -32,8 +32,13 @@ test.each([
   ['⌘O', 'Open File…'],
   ['set_editor_opacity', 'Change how solid the window is'],
   ['mcp', 'How do I connect an AI agent?'],
+  ["can't chrome", 'Why can’t Chrome add the page?'],
 ])('a person who types "%s" sees "%s" first', (query, title) => {
-  expect(titlesFor(query)[0]).toBe(title)
+  // Act
+  const titles = titlesFor(query)
+
+  // Assert
+  expect(titles[0]).toBe(title)
 })
 
 test('every typed word has to fit, so more words give fewer results', () => {
@@ -68,8 +73,11 @@ test('a question stands above a setting with the same words, and a tool stands b
     entry('Sound', 'Questions'),
   ]
 
-  // Act / Assert
-  expect(findHelp(entries, 'sound').map(({ group }) => group)).toEqual([
+  // Act
+  const found = findHelp(entries, 'sound')
+
+  // Assert
+  expect(found.map(({ group }) => group)).toEqual([
     'Questions',
     'Settings',
     'Tools for AI agents',
@@ -77,6 +85,10 @@ test('a question stands above a setting with the same words, and a tool stands b
 })
 
 test('an empty search and a word that is nowhere give no results', () => {
-  expect(findHelp(listSearchEntries(), '  ')).toEqual([])
-  expect(findHelp(listSearchEntries(), 'kanban')).toEqual([])
+  // Arrange
+  const entries = listSearchEntries()
+
+  // Act / Assert
+  expect(findHelp(entries, '  ')).toEqual([])
+  expect(findHelp(entries, 'kanban')).toEqual([])
 })

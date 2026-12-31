@@ -211,7 +211,8 @@ async function createEditorFixture(
     delay = 0,
     clipboard = '',
     hidden = false
-  let opacity = 1,
+  // The value of a new Mac.
+  let opacity = 0.95,
     followsSpaces = false
   const clients = new Set<ServerResponse>()
   const flushes = new Map<string, (saved: boolean) => void>()

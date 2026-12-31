@@ -19,7 +19,9 @@ export const metadata: Metadata = {
 
 /** Every key on one page, the most used ones first. */
 export default function KeysPage() {
-  const { title, count } = REFERENCE_SUMMARIES.at(-1)!
+  const { title, count } = REFERENCE_SUMMARIES.find(
+    ({ slug }) => slug === 'keys',
+  )!
   return (
     <ReferenceFrame
       title={title}
