@@ -355,7 +355,7 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Sign in',
-          text: 'Opens the sign-in window.',
+          text: 'Opens the sign-in window. When the account of this Mac was deleted, you can sign in with another one.',
           also: ['Try again'],
         },
         {

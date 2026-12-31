@@ -67,9 +67,12 @@ import { dailyLinesCategory, missingDailyLines } from './dailyLines'
 import {
   categoryThatTookOver,
   effectiveCategory,
+  openCategory,
   settledCategory,
 } from './effectiveCategory'
+import { forgetInArchive, forgetInWorkspace } from './forgetAccount'
 import { keepRows } from './keepRows'
+import { fromRetired, isUndoable, toRetired } from './retiredCompletion'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
 import { WorkspaceCommandError } from './WorkspaceCommandError'
@@ -87,6 +90,14 @@ export const COMMAND_RECEIPT_WINDOW = 2000
 const ARCHIVE_DRAIN_ROLL_THRESHOLD = 1000
 
 const EMPTY_ARCHIVE: ReadonlyMap<string, OfflineCompletion> = new Map()
+
+/** The archive of a Mac that has put no line away yet. */
+const NO_LINES: WorkspaceArchive = {
+  version: 1,
+  ownerId: 'device',
+  completions: {},
+  retiredCompletions: {},
+}
 
 /** Settled records must be older than this before they leave the keep-path snapshot. */
 export const ARCHIVE_MIN_AGE_MS = 48 * 60 * 60 * 1000
@@ -201,93 +212,6 @@ function ignoreDamage(error: unknown): null {
   throw error
 }
 
-/** Finds a category whose note can be opened: the default one for a category that the old format lost.
- * @example openCategory(state, completion.categoryId)
- */
-function openCategory(state: OfflineWorkspace, categoryId: string): string {
-  const isLost = state.categories.some(
-    (category) => category.id === categoryId && category.historical,
-  )
-  const fallback = state.categories.find((category) => category.isDefault)
-  return isLost && fallback ? fallback.id : categoryId
-}
-
-/**
- * Shortens a completion that both sides agree on to what an Undo or a move needs later.
- * @param completion - The live record.
- * @param remote - The same task as the dashboard has it.
- * @returns The record for `retiredCompletions`; {@link fromRetired} turns it back.
- * @example state.retiredCompletions[completion.id] = toRetired(completion, remote)
- */
-function toRetired(
-  completion: OfflineCompletion,
-  remote: NonNullable<OfflineCompletion['remote']>,
-): RetiredCompletion {
-  return {
-    completedAt: remote.completedAt,
-    originalCompletedAt: completion.originalCompletedAt,
-    originalCategoryId: completion.originalCategoryId,
-    categoryId: remote.categoryId,
-    timezone: completion.timezone,
-    cancelled: remote.cancelled,
-    ...(completion.restored ? { restored: true } : {}),
-    revision: completion.revision,
-    remoteRevision: remote.revision,
-    title: completion.title,
-    rawText: completion.rawText,
-  }
-}
-
-/**
- * Rebuilds a completion from a retired record, so Undo can treat it like any other.
- *
- * Retiring drops the place in the note. The finished row is found again by its completion id;
- * without one, Undo puts the text at the end of the note.
- * @param id - The completion's id.
- * @param retired - A record that kept its text; see {@link isUndoable}.
- * @param lineId - The row that still shows the completion, or a fresh id.
- * @param categoryId - Its category today, see {@link settledCategory}.
- * @param isLineVisible - Whether a note still shows it as a finished line.
- * @returns A completion the dashboard already knows.
- * @example const completion = fromRetired(id, retired, row?.id ?? this.nextId(), settledCategory(state, retired))
- */
-function fromRetired(
-  id: string,
-  retired: RetiredCompletion,
-  lineId: string,
-  categoryId: string,
-  isLineVisible = false,
-): OfflineCompletion {
-  const title = retired.title ?? ''
-  return {
-    id,
-    categoryId,
-    originalCategoryId: retired.originalCategoryId,
-    title,
-    rawText: retired.rawText ?? title,
-    lineId,
-    lineIndex: 0,
-    completedAt: retired.completedAt,
-    originalCompletedAt: retired.originalCompletedAt,
-    timezone: retired.timezone,
-    revision: Math.max(retired.revision, retired.remoteRevision),
-    undoUntil: retired.completedAt,
-    cancelled: retired.cancelled,
-    restored: retired.restored ?? false,
-    clearAfter: null,
-    // A finished line that is still in a note can be cleared later.
-    cleared: !isLineVisible,
-    remote: {
-      completionId: id,
-      revision: retired.remoteRevision,
-      cancelled: retired.cancelled,
-      categoryId,
-      title,
-      completedAt: retired.completedAt,
-    },
-  }
-}
-
 /**
  * Whether an edit was refused only because the dashboard deleted the task's category.
  *
@@ -361,19 +285,6 @@ function freeCategoryName(state: OfflineWorkspace, fileName: string): string {
     if (verdict.reason !== 'name-taken-local')
       throw new WorkspaceCommandError(verdict.reason)
   }
-}
-
-/**
- * Whether Undo can still put this record's text back. Time plays no part.
- * @param record - A live, retired or archived completion.
- * @returns
- * - Counted completion with its text on this Mac: true
- * - Undone, canceled, or retired before CoreLive kept the text: false
- * @example records.filter(isUndoable)
- */
-function isUndoable(record: OfflineCompletion | RetiredCompletion): boolean {
-  if (record.cancelled) return false
-  return 'lineId' in record ? !record.restored : record.title !== undefined
 }
 
 /**
@@ -627,7 +538,8 @@ export class WorkspaceService {
    * @example const moved = await service.archiveSettled()
    */
   async archiveSettled(): Promise<number> {
-    const roll = this.moveSettled()
+    // Not between the two writes of `forgetAccount`, where a record could slip past both.
+    const roll = this.archiving.then(async () => this.moveSettled())
     this.archiving = roll.catch(() => undefined)
     return roll
   }
@@ -665,29 +577,21 @@ export class WorkspaceService {
       !Object.keys(chosen.retired).length
     )
       return 0
-    await archive.updateOrInitialize(
-      {
-        version: 1,
-        ownerId: 'device',
-        completions: {},
-        retiredCompletions: {},
-      },
-      (current) => {
-        const completions = { ...current.completions, ...chosen.completions }
-        // A retired record supersedes any stale never-uploaded copy left by an earlier upload.
-        for (const id of Object.keys(chosen.retired)) delete completions[id]
-        const retiredCompletions = { ...current.retiredCompletions }
-        // A late Undo brought this record back; its older retired copy would offer Undo again.
-        for (const id of Object.keys(chosen.completions))
-          delete retiredCompletions[id]
-        return {
-          ...current,
-          // The newest copy wins if a record was archived before and has changed since.
-          completions,
-          retiredCompletions: { ...retiredCompletions, ...chosen.retired },
-        }
-      },
-    )
+    await archive.updateOrInitialize(NO_LINES, (current) => {
+      const completions = { ...current.completions, ...chosen.completions }
+      // A retired record supersedes any stale never-uploaded copy left by an earlier upload.
+      for (const id of Object.keys(chosen.retired)) delete completions[id]
+      const retiredCompletions = { ...current.retiredCompletions }
+      // A late Undo brought this record back; its older retired copy would offer Undo again.
+      for (const id of Object.keys(chosen.completions))
+        delete retiredCompletions[id]
+      return {
+        ...current,
+        // The newest copy wins if a record was archived before and has changed since.
+        completions,
+        retiredCompletions: { ...retiredCompletions, ...chosen.retired },
+      }
+    })
     let moved = 0
     await this.file.update((current) => {
       const pending = new Set(
@@ -703,6 +607,8 @@ export class WorkspaceService {
         if (
           live &&
           live.revision === archived.revision &&
+          // An account that confirmed it meanwhile changes no revision of this Mac.
+          live.remote?.revision === archived.remote?.revision &&
           isSettledCompletion(live, pending, now)
         ) {
           delete completions[id]
@@ -729,6 +635,42 @@ export class WorkspaceService {
     })
     this.unarchivedSinceRoll = 0
     return moved
+  }
+
+  /**
+   * Forgets a deleted account, when a person pressed Connect for another one.
+   *
+   * The Mac is like one that never had an account afterwards. Every finished line with its words
+   * counts as never sent, so the usual first upload takes it once. The archive is written first:
+   * after a crash in between, the workspace still names the old account, and the next press does the rest.
+   * @param accountId - The account in the binding. The controller knows that it is deleted.
+   * @returns The workspace without a binding. A Mac without one stays as it is.
+   * @throws {@link WorkspaceCommandError} `command-conflict` when the Mac belongs to another account.
+   * @throws {@link WorkspaceFileError} when the archive cannot be read; then nothing is changed.
+   * @example await service.forgetAccount('user_123')
+   */
+  async forgetAccount(accountId: string): Promise<OfflineWorkspace> {
+    const run = this.archiving.then(async () => {
+      const before = await this.file.update((current) => current, {
+        shared: true,
+      })
+      if (!before.binding) return before
+      if (before.binding.accountId !== accountId)
+        throw new WorkspaceCommandError('command-conflict')
+      // An archive that is missing beside its recovery copy is lost lines and no empty archive.
+      await this.archive?.updateOrInitialize(NO_LINES, (archive) =>
+        forgetInArchive(archive, before, this.nextId),
+      )
+      this.archivedUnsent = null
+      return this.file.update((current) =>
+        forgetInWorkspace(current, {
+          now: this.now(),
+          nextId: this.nextId,
+        }),
+      )
+    })
+    this.archiving = run.catch(() => undefined)
+    return run
   }
 
   /**
@@ -949,6 +891,15 @@ export class WorkspaceService {
    */
   needsArchiveRoll(): boolean {
     return this.unarchivedSinceRoll >= ARCHIVE_DRAIN_ROLL_THRESHOLD
+  }
+
+  /**
+   * Whether records of the archive came back for an upload. Every finished line is written together
+   * with them, so the worker puts them away again once nothing is left to send.
+   * @example if (service.hasUnarchivedLines()) scheduleArchive(true)
+   */
+  hasUnarchivedLines(): boolean {
+    return this.unarchivedSinceRoll > 0
   }
 
   /**

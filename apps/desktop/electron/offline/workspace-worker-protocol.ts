@@ -144,6 +144,8 @@ export interface WorkspaceWorkerCalls {
     output: WorkspaceView
   }
   binding: { input: null; output: BindingInfo | null }
+  /** Makes a Mac that belonged to a deleted account like one that never had an account. */
+  forgetAccount: { input: { accountId: string }; output: WorkspaceView }
   localCategory: { input: { serverId: number }; output: string | null }
   recoveryCopies: {
     input: { offset: number; limit: number }

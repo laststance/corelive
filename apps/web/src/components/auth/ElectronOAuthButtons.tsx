@@ -209,6 +209,9 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
         )}
         {isOpening ? 'Opening browser…' : 'Continue in your browser'}
       </Button>
+      <p role="status" className="sr-only">
+        {isOpening ? 'Your browser opens.' : null}
+      </p>
       {hasFailed ? (
         <div className="type-small pt-2 text-muted-foreground">
           <SignInHelp topic="window" />

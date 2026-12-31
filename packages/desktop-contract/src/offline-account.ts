@@ -24,9 +24,16 @@ export const SignOutResultSchema = z.discriminatedUnion('status', [
 ])
 export type SignOutResult = z.infer<typeof SignOutResultSchema>
 
-/** DA3 states: A never attached, B attached, C bound but signed out, D another account signed in. */
+/**
+ * DA3 states: A never attached, B attached, C bound but signed out, D another account signed in.
+ * `account-deleted`: bound to an account that is gone, so another one can be connected.
+ */
 export type AccountState =
-  'never-attached' | 'attached' | 'signed-out' | 'other-account'
+  | 'never-attached'
+  | 'attached'
+  | 'signed-out'
+  | 'other-account'
+  | 'account-deleted'
 
 /**
  * Progress of a Settings-initiated sign-in (DA6, DX7): `in-progress` while the login window is

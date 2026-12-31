@@ -74,10 +74,37 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Help',
-          text: 'Answers the most common questions about the page, and lists the keys. The button **Help** at the top of each page and the key [[?]] do the same.',
+          covers: [
+            'Help',
+            'What is a finished line?',
+            'How do finished lines get here?',
+            'Why do my lines not arrive?',
+            'How do I change or undo one?',
+            'What do the colors mean?',
+            'Is something missing or broken?',
+            'What do the numbers beside the categories count?',
+            'What does the ring in some days mean?',
+            'Where are the years before?',
+            'What does Search look at?',
+            'How do I add a second Mac?',
+            'What happens when I delete the account?',
+            'What is Skill Tree?',
+            'What is Year in review?',
+            'What is a skill?',
+            'Where do the skills come from?',
+            'How do lines get into a skill?',
+            'How do I change a skill?',
+            'What do the colors of the circles mean?',
+            'Can I take that back?',
+            'Where are the settings of LiveEditor?',
+            'Why does my palette not follow light and dark?',
+            'How do I change my password or my address?',
+            'Can I take my finished lines with me?',
+          ],
+          text: 'Answers the most common questions about the page, and lists the keys. Press a question to read its answer. The button **Help** at the top of each page and the key [[?]] do the same.',
         },
         {
-          name: 'Log out',
+          name: 'Sign out',
           text: 'Ends the sign-in in this browser. Nothing is deleted.',
         },
         {
@@ -90,6 +117,11 @@ export const DASHBOARD: ReferencePage = {
     {
       title: 'Today and your year',
       entries: [
+        {
+          name: 'Write a line in CoreLive',
+          text: 'Opens LiveEditor on this Mac. You write there, and each line that you finish shows up here when the Mac is connected. On a phone or a PC the button says where to write.',
+          words: 'new add create',
+        },
         {
           name: 'Search',
           mark: 3,
@@ -105,7 +137,7 @@ export const DASHBOARD: ReferencePage = {
           covers: [],
           text: 'Opens the day with its finished lines. Point at it to see how many there are.',
           fromData: [
-            'HeatmapGrid.tsx: `${formatCalendarDay(day)}, ${count ? describeDayCount(count) : getDayState(0, day === today).name}`',
+            'HeatmapGrid.tsx: `${formatCalendarDay(day)}, ${count ? describeDayCount(count) : nameEmptyDay(day)}`',
           ],
         },
         {
@@ -333,6 +365,10 @@ export const DASHBOARD: ReferencePage = {
           text: 'Brings back the theme that you had before your first choice here.',
         },
         {
+          name: 'Try again',
+          text: 'Sends a theme once more that could not be saved.',
+        },
+        {
           name: 'Manage account',
           text: 'Opens your email address, your password, and the devices where you are signed in.',
           words: 'password email security',
@@ -341,6 +377,10 @@ export const DASHBOARD: ReferencePage = {
           name: 'Download as text',
           text: 'Saves one text file with every finished line, its day, time and category.',
           words: 'export download backup',
+        },
+        {
+          name: 'Cancel',
+          text: 'Stops a download that is under way. Nothing is saved.',
         },
         {
           name: 'Delete account',
@@ -352,11 +392,20 @@ export const DASHBOARD: ReferencePage = {
           text: 'Type `delete` here, and the button works.',
         },
         {
-          name: 'Single-letter keys',
+          name: 'Privacy',
+          text: 'Opens the page that says what the account keeps, and for how long.',
+        },
+        {
+          name: 'Single keys',
           text: 'Turns the keys [[/]], [[?]], [[J]] and [[K]] on or off in this browser. Turn them off when you dictate to your computer.',
           starts: 'On',
         },
         { name: 'Show all keys', text: 'Opens **Help** at the list of keys.' },
+        {
+          name: 'Check again',
+          also: ['Checking…'],
+          text: 'Asks once more whether a Mac sends lines to this account. It appears when that could not be checked.',
+        },
       ],
     },
     {

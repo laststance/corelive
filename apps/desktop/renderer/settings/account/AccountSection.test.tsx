@@ -127,6 +127,55 @@ test('state D names both accounts and offers Sign out as its only primary action
   expect(primaryButtons()).toEqual(['Sign out'])
 })
 
+// Value: protects=the one true sentence about a deleted account and the way on; fails_when=the address, the safety of the writing or Sign in is missing, or a button for the old account is left; no_claim=when main reports the state.
+test.each([
+  [
+    'raphtalia@example.com',
+    'The account raphtalia@example.com was deleted. Your notes and finished lines are still on this Mac. Sign in with any account to use CoreLive Dashboard again.',
+  ],
+  [
+    null,
+    'Your account was deleted. Your notes and finished lines are still on this Mac. Sign in with any account to use CoreLive Dashboard again.',
+  ],
+])(
+  'a deleted account (%s) says what is safe and offers Sign in as its only primary action',
+  async (boundEmail, sentence) => {
+    // Arrange / Act
+    await renderWithSettings(<Harness />, {
+      account: { state: 'account-deleted', boundEmail, waitingCount: 2 },
+    })
+
+    // Assert
+    const words = screen.getByText(/was deleted/).closest('p')
+    expect(words).toBeVisible()
+    expect(words).toHaveTextContent(sentence)
+    expect(primaryButtons()).toEqual(['Sign in'])
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull()
+    expect(screen.queryByText(/waiting to send/)).toBeNull()
+  },
+)
+
+// Value: protects=the same question as the first time; fails_when=the sentence about the deleted account hides it; no_claim=what Connect does.
+test('after a deleted account, another one gets the question of the first time', async () => {
+  // Arrange / Act
+  await renderWithSettings(<Harness />, {
+    account: {
+      state: 'account-deleted',
+      boundEmail: 'raphtalia@example.com',
+      pendingConnect: { displayEmail: 'new@example.com', promptId: 'prompt' },
+    },
+  })
+
+  // Assert
+  expect(
+    screen.getByText(/Connect this Mac to/).closest('p'),
+  ).toHaveTextContent(
+    'Connect this Mac to new@example.com? Your finished lines and categories will appear on CoreLive Dashboard. Your notes stay on this Mac.',
+  )
+  expect(primaryButtons()).toEqual(['Connect this Mac'])
+  expect(screen.queryByText(/was deleted/)).toBeNull()
+})
+
 test('a long email is shortened in the middle with the full address in the title and accessible name', async () => {
   // Arrange
   const email = 'someone.with.a.very.long.name@example-company.com'

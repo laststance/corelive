@@ -40,18 +40,18 @@ test('a visitor reads the version, the size and the Mac it needs before the down
   await visitDownloadPage(new Response(UPDATE_FILE))
 
   // Assert
-  // One button stands at the top and one behind the answers, each with its facts.
+  // One button stands at the top and one behind the answers. Each says it for a Mac and, below the address, for a phone.
   const needs = screen.getAllByText(
     /Needs an M1 chip or later and macOS 13 or later, not an Intel Mac\./,
   )
-  expect(needs).toHaveLength(2)
+  expect(needs).toHaveLength(4)
   expect(needs[0]).toBeVisible()
   expect(screen.getAllByText('Version 0.33.0, 128 MB')[0]).toBeVisible()
   expect(
     screen
-      .getAllByRole('link', { name: 'Which Mac do I have?' })
+      .getAllByRole('link', { name: 'Which Mac do I need?' })
       .map((link) => link.getAttribute('href')),
-  ).toEqual(['/download#which-mac', '/download#which-mac'])
+  ).toEqual(Array(4).fill('/download#which-mac'))
   expect(screen.getByText('CoreLive-0.33.0-arm64.dmg')).toBeVisible()
   expect(
     screen.getByText(/0\.33\.0, released on December 31, 2026\./),
@@ -67,7 +67,7 @@ test.each([
       '2. Open CoreLive',
       '3. Write a line and press ⌘ Enter',
     ],
-    /Click CoreLive twice in that window/,
+    /Double-click CoreLive in that window\. Or drag it to Applications first, which updates need\./,
   ],
   [
     'Safari',
@@ -105,10 +105,18 @@ test('without an answer of GitHub the page says so, and shows no invented versio
     screen.getByText(/The newest version could not be looked up just now\./),
   ).toBeVisible()
   expect(screen.queryByText(/^Version \d|arm64\.dmg/)).toBeNull()
-  // Both buttons still say which Mac they are for.
+  // Both buttons still say which Mac they are for, on a Mac and on a phone.
   const needs = screen.getAllByText(/Needs an M1 chip or later/)
-  expect(needs).toHaveLength(2)
+  expect(needs).toHaveLength(4)
   expect(needs[0]).toBeVisible()
+})
+
+test('the price stands beside the button, for whoever comes from a search', async () => {
+  // Arrange / Act
+  await visitDownloadPage(new Response(UPDATE_FILE))
+
+  // Assert
+  expect(screen.getByText(/without an account\. It is free\./)).toBeVisible()
 })
 
 test('the way back, the sign-in and the older versions are on every public page', async () => {

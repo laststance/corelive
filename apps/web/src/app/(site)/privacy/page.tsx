@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 
 import { cn } from '@/lib/utils'
 
@@ -18,10 +19,38 @@ export const metadata: Metadata = {
 /** Day of the last change of the facts below. Change it together with them. */
 const LAST_CHANGED = { iso: '2027-01-01', text: 'January 1, 2027' }
 
+/** Every change of this page, for whoever wants to know what is different. */
+const HISTORY_URL = `${REPOSITORY_URL}/commits/main/apps/web/src/app/(site)/privacy/page.tsx`
+
+/** The companies that see something, each with what it does and what it knows. */
+const COMPANIES = [
+  {
+    name: 'Clerk',
+    does: 'does the sign-in, so it has your email address, your name, and your sign-ins.',
+  },
+  {
+    name: 'Google',
+    does: 'knows that you sign in to CoreLive, if you use your Google account for it.',
+  },
+  {
+    name: 'Vercel',
+    does: 'runs this website, and keeps a log of the requests for 30 days at most.',
+  },
+  {
+    name: 'Neon',
+    does: 'keeps the database with your account, and its earlier states for 30 days at most.',
+  },
+  {
+    name: 'GitHub',
+    does: 'gives you the app and its updates, and shows what you write in a problem report to everyone.',
+  },
+] as const
+
 /** Each answer states what the code does. A change of the code that makes one wrong changes this page. */
 const ANSWER_GROUPS: readonly AnswerGroup[] = [
   {
     title: 'On your Mac',
+    id: 'mac',
     answers: [
       {
         question: 'What stays on the Mac?',
@@ -39,7 +68,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What does the app send without an account?',
         answer:
-          'One question to GitHub, shortly after the start and every four hours: is there a new version? The question carries a random number, which the software for updates adds and which stays the same. The app has no analytics and sends no crash reports.',
+          'One question to GitHub, shortly after the start and every four hours: is there a new version? The question carries a random number that stays the same. The updater adds it, CoreLive does not use it, and it does not say who you are. The app has no analytics and sends no crash reports.',
       },
       {
         question: 'What about AI agents?',
@@ -50,6 +79,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
   },
   {
     title: 'In your account',
+    id: 'account',
     answers: [
       {
         question: 'What goes to the account when I connect a Mac?',
@@ -75,6 +105,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
   },
   {
     title: 'On this website',
+    id: 'website',
     answers: [
       {
         question: 'Does reading these pages leave a trace?',
@@ -84,17 +115,25 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What is stored when I sign in?',
         answer:
-          'Cookies that keep you signed in, one with your time zone, and one that remembers the sidebar. The browser also keeps a copy of your finished lines and categories, so that CoreLive Dashboard opens faster. The copy goes away when you log out.',
+          'Cookies that keep you signed in, one with your time zone, and one that remembers the sidebar. The browser also keeps a copy of your finished lines and categories, so that CoreLive Dashboard opens faster. The copy goes away when you sign out.',
       },
     ],
   },
   {
     title: 'Who else has it',
+    id: 'others',
     answers: [
       {
         question: 'Which companies does CoreLive use?',
-        answer:
-          'Clerk does the sign-in and has your email address, your name, and your sign-ins. If you sign in with Google, Google knows that you do. Vercel runs this website and keeps a log of requests for a limited time. Neon keeps the database with your account. GitHub gives you the app and its updates, and shows what you write in a problem report to everyone.',
+        answer: (
+          <ul className="list-disc space-y-1.5 pl-5">
+            {COMPANIES.map(({ name, does }) => (
+              <li key={name}>
+                {name} {does}
+              </li>
+            ))}
+          </ul>
+        ),
       },
       {
         question: 'Who can read my finished lines?',
@@ -114,17 +153,78 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
   },
   {
     title: 'Delete it',
+    id: 'delete',
     answers: [
       {
         id: 'delete-account',
         question: 'How do I delete my account?',
+        answer: (
+          <>
+            To keep a copy of your finished lines, press Download as text first,{' '}
+            <Link href="/settings" className={TEXT_LINK_CLASS}>
+              in the settings of CoreLive Dashboard
+            </Link>
+            . Then press Delete account there. Nobody can undo that. The notes
+            and finished lines on your Macs stay. Only the words of a line that
+            says “The text of this line is on CoreLive Dashboard” are gone.{' '}
+            <Link href="/help/delete-account" className={TEXT_LINK_CLASS}>
+              Every step
+            </Link>
+          </>
+        ),
+      },
+      {
+        question: 'What stays after that?',
         answer:
-          'In CoreLive Dashboard, open Settings and press Delete account. The finished lines and everything else in the account are deleted first, and then the sign-in. Only the random number of the account and the time of the deletion stay, so that an old sign-in cannot bring it back. The number also stays in a cookie of your browser, so that no open tab keeps your lines. Neon keeps older states of the database for a limited time, and the account goes away there too when that time ends.',
+          'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. A Mac that was connected asks with that number whether the account was deleted. Your browser keeps it too, so that it does not show your lines again. Your sign-in at Clerk goes last. If that does not work, the page says so, and you press Delete account again. Neon’s earlier states of the database hold the account for 30 days at most.',
+      },
+      {
+        question: 'How do I get a copy of my data?',
+        answer: (
+          <>
+            Download as text, in the settings of CoreLive Dashboard, gives you
+            every finished line in one file. On your Mac, this folder has
+            everything but the files that you saved elsewhere.
+            <CodeLine label="Copy the folder with your data">
+              ~/Library/Application Support/CoreLive
+            </CodeLine>
+          </>
+        ),
       },
       {
         question: 'How do I delete what is on my Mac?',
-        answer:
-          'If you use the Chrome extension, turn it off in the settings first. Then quit CoreLive, drag it from Applications to the Trash, and delete the folder that is named above. Files that you saved elsewhere stay.',
+        answer: (
+          <>
+            First{' '}
+            <Link href="/help/remove" className={TEXT_LINK_CLASS}>
+              remove CoreLive
+            </Link>
+            , and then delete this folder. All your notes go with it. Files that
+            you saved elsewhere stay.
+            <CodeLine label="Copy the folder to delete">
+              ~/Library/Application Support/CoreLive
+            </CodeLine>
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    title: 'Ask us',
+    id: 'ask',
+    answers: [
+      {
+        question: 'Who can I ask?',
+        answer: (
+          <>
+            The people who make CoreLive, in the{' '}
+            <a href={`${REPOSITORY_URL}/issues`} className={TEXT_LINK_CLASS}>
+              list of problems on GitHub
+            </a>
+            . You need a GitHub account for that, and everyone can read it, so
+            leave out your email address and your lines.
+          </>
+        ),
       },
     ],
   },
@@ -136,14 +236,34 @@ export default function PrivacyPage() {
     <div className={cn(SITE_WIDTH_CLASS, 'pb-12 pt-16 md:pb-16 md:pt-24')}>
       <h1 className="type-h1 text-balance">Privacy</h1>
       <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
-        Your writing is on your Mac. It goes to an account only when you sign in
-        and connect the Mac.
+        Your notes stay on your Mac. Your finished lines go to an account only
+        when you connect one.
       </p>
-      <AnswerGroups groups={ANSWER_GROUPS} heading="h2" />
-      <p className="type-small mt-6 text-muted-foreground">
+      <p className="type-small mt-4 text-muted-foreground">
         Last changed on{' '}
-        <time dateTime={LAST_CHANGED.iso}>{LAST_CHANGED.text}</time>.
+        <time dateTime={LAST_CHANGED.iso}>{LAST_CHANGED.text}</time>.{' '}
+        <a href={HISTORY_URL} className={TEXT_LINK_CLASS}>
+          See each change
+        </a>
       </p>
+      <nav aria-label="On this page" className="mt-8">
+        <ul className="type-body flex flex-wrap gap-x-6 gap-y-2">
+          {ANSWER_GROUPS.map(({ id, title }) => (
+            <li key={id}>
+              <a
+                href={`#${id}`}
+                className={cn(
+                  TEXT_LINK_CLASS,
+                  'pointer-coarse:min-h-11 inline-flex items-center',
+                )}
+              >
+                {title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <AnswerGroups groups={ANSWER_GROUPS} heading="h2" />
     </div>
   )
 }

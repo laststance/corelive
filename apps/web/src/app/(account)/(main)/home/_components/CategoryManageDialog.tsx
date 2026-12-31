@@ -680,7 +680,11 @@ export function CategoryManageDialog({
                 No categories yet. Add your first one below.
               </p>
             )}
-            {state.notice && <p role="status">{state.notice}</p>}
+            {state.notice && (
+              <p role="status" className="text-sm">
+                {state.notice}
+              </p>
+            )}
           </div>
           {/* One form at a time. Hidden and not removed, so that a typed name stays. */}
           <div

@@ -74,6 +74,8 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
   const isClerkQueryReady = useClerkQueryReady()
 
   const [addOpen, setAddOpen] = useState(false)
+  /** A name that was typed and not saved, for the next time the form opens. */
+  const draftName = useRef<string | null>(null)
   const formRef = useRef<HTMLDivElement>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -118,7 +120,13 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>Categories</SidebarGroupLabel>
+      <SidebarGroupLabel>
+        Categories
+        {/* Activity beside it counts 365 days, so the sums differ. */}
+        <span className="ml-1.5 font-normal text-muted-foreground">
+          all years
+        </span>
+      </SidebarGroupLabel>
       <Popover open={addOpen} onOpenChange={setAddOpen}>
         <PopoverTrigger asChild>
           <SidebarGroupAction
@@ -136,7 +144,8 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
           className="w-72"
           side="bottom"
           align="start"
-          // A press beside it must not throw a typed name away. Escape and "+" still close it.
+          // A press beside it keeps it open with its name. Escape and "+" close it, and the name waits for
+          // the next time.
           onInteractOutside={(event) => {
             const name = formRef.current?.querySelector('input')?.value
             if (name?.trim()) event.preventDefault()
@@ -145,6 +154,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
           <CategoryCreationForm
             categories={categories}
             autoFocus
+            draftRef={draftName}
             onCreated={() => setAddOpen(false)}
           />
         </PopoverContent>

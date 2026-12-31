@@ -48,8 +48,8 @@ interface AccountSectionProps {
 /**
  * Settings ▸ Account, the last section (#216 DA1, DA3-DA6, DX6, DX7).
  *
- * Shows one of four states (never attached, attached, bound but signed out, a different account
- * signed in) with exactly one primary action each, plus the first-connect prompt and progress,
+ * Shows one of five states (never attached, attached, bound but signed out, a different account
+ * signed in, bound to a deleted account) with exactly one primary action each, plus the first-connect prompt and progress,
  * the inline sign-out confirm, and the sign-in offline / in-progress / unreachable notes. Main
  * owns every decision (`window.settingsAPI.account.*`); this component only renders the account
  * status from {@link useSettings} and reports the user's choices. Mounted by
@@ -380,6 +380,23 @@ export function AccountSection({
         {confirmRow ?? (
           <div className="flex flex-wrap gap-2">{signOutButton(true)}</div>
         )}
+      </>
+    )
+  } else if (account.state === 'account-deleted') {
+    body = (
+      <>
+        <p>
+          {account.boundEmail === null ? (
+            'Your account'
+          ) : (
+            <>
+              The account <MiddleTruncate text={account.boundEmail} />
+            </>
+          )}{' '}
+          was deleted. Your notes and finished lines are still on this Mac. Sign
+          in with any account to use CoreLive Dashboard again.
+        </p>
+        <div className="flex flex-wrap gap-2">{signInButton}</div>
       </>
     )
   } else if (account.state === 'signed-out') {

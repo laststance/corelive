@@ -47,15 +47,30 @@ export default async function StartPage() {
       </div>
       <TryNote />
 
-      <section aria-labelledby="left-out" className="py-20 md:py-28">
-        <h2 id="left-out" className="type-h1 max-w-[24ch] text-balance">
-          No due dates, no priorities, no boards, no streaks.
-        </h2>
-        <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
-          They tell you what is missing. CoreLive shows what you did, and an
-          empty day is a rest day.
-        </p>
-      </section>
+      <div className="grid gap-x-8 gap-y-14 py-20 md:py-28 lg:grid-cols-2">
+        <section aria-labelledby="done-notepad">
+          <h2
+            id="done-notepad"
+            className="type-h1 max-w-[20ch] scroll-mt-8 text-balance"
+          >
+            What is a done notepad?
+          </h2>
+          <p className="type-lead mt-4 max-w-[44ch] text-pretty text-muted-foreground">
+            A place to write freely. ⌘ Enter finishes a line, and the finished
+            line stays with its day. A to-do list shows what is left. A done
+            notepad shows what you did.
+          </p>
+        </section>
+        <section aria-labelledby="left-out">
+          <h2 id="left-out" className="type-h1 max-w-[20ch] text-balance">
+            No due dates, no priorities, no{'\u00A0'}boards, no streaks.
+          </h2>
+          <p className="type-lead mt-4 max-w-[44ch] text-pretty text-muted-foreground">
+            They tell you what is missing. CoreLive shows what you did, and an
+            empty day is a rest day.
+          </p>
+        </section>
+      </div>
 
       <OneDay />
 

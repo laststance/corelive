@@ -9,10 +9,14 @@ import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor
 import type { CompletionSyncTransport } from '@corelive/desktop-contract/offline-sync'
 import { DraftRowSchema } from '@corelive/desktop-contract/offline-workspace'
 import {
+  DEVICE_ARCHIVE_FILE_NAME,
   DEVICE_OWNER_ID,
   DEVICE_WORKSPACE_FILE_NAME,
   OfflineWorkspaceSchema,
+  WorkspaceArchiveSchema,
   type OfflineEditorSnapshot,
+  type RetiredCompletion,
+  type WorkspaceArchive,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
@@ -124,6 +128,8 @@ function syncCalls(transport: Transport): number {
     transport.bootstrap.mock.calls.length +
     transport.apply.mock.calls.length +
     transport.receipts.mock.calls.length +
+    transport.categoryApply.mock.calls.length +
+    transport.categoryReceipts.mock.calls.length +
     transport.checkpoint.mock.calls.length
   )
 }
@@ -196,6 +202,7 @@ async function createFixture(
     reset: vi.fn(),
     revoke: vi.fn<Options['broker']['revoke']>(async () => 'revoked'),
   }
+  const wasDeleted = vi.fn<Options['wasDeleted']>(async () => false)
   const requestFlush = vi.fn<Options['requestFlush']>(async () => true)
   const endLocalSession = vi.fn<Options['endLocalSession']>(async () => ({
     status: 'signed-out',
@@ -209,6 +216,7 @@ async function createFixture(
     workerScript: 'unused-with-actor-factory',
     broker,
     transport: () => transport,
+    wasDeleted,
     requestFlush,
     legacyNotes: () => ({}),
     onSnapshot: (snapshot) => snapshots.push(snapshot),
@@ -232,6 +240,7 @@ async function createFixture(
     workspaces,
     registry,
     broker,
+    wasDeleted,
     requestFlush,
     endLocalSession,
     transport,
@@ -1478,6 +1487,475 @@ test('a different account signed in over the bound one stays detached, sends not
     signedInEmail: 'b@example.com',
   })
   await expect(completeOneLine(fixture.controller)).resolves.toBeUndefined()
+})
+
+describe('a Mac whose account was deleted', () => {
+  const openArchive = (directory: string) =>
+    new AtomicWorkspaceFile({
+      directory,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_ARCHIVE_FILE_NAME,
+      parse: WorkspaceArchiveSchema.parse,
+    })
+
+  /** A line of ten days ago that the deleted account had confirmed. */
+  const oldLine = (title: string): RetiredCompletion => {
+    const completedAt = Date.now() - 10 * 86_400_000
+    return {
+      completedAt,
+      originalCompletedAt: completedAt,
+      originalCategoryId: categoryUuid(1),
+      timezone: 'UTC',
+      cancelled: false,
+      revision: 1,
+      remoteRevision: 1,
+      title,
+      rawText: title,
+    }
+  }
+
+  const archiveOf = (
+    retiredCompletions: WorkspaceArchive['retiredCompletions'],
+  ): WorkspaceArchive => ({
+    version: 1,
+    ownerId: DEVICE_OWNER_ID,
+    completions: {},
+    retiredCompletions,
+  })
+
+  /** A Mac of the deleted `account-a`, on which `account-b` can sign in. */
+  const createOrphan = async (attached = false) => {
+    const fixture = await createFixture({
+      bound: 'account-a',
+      attached,
+      identity: { clerkId: 'account-b', email: 'b@example.com' },
+    })
+    fixture.wasDeleted.mockImplementation(async (id) => id === 'account-a')
+    return fixture
+  }
+
+  // Value: protects=the one true sentence about a deleted account; fails_when=the Mac goes on saying "Offline" or "sign in again", loses its notes, or goes on asking; no_claim=the server's answer, which its own tests cover.
+  test.each([
+    [
+      'gives out no sign-in any more',
+      (fixture: Awaited<ReturnType<typeof createFixture>>) =>
+        fixture.broker.acquire.mockResolvedValue({ status: 'signed-out' }),
+    ],
+    [
+      'looks like a lost connection',
+      (fixture: Awaited<ReturnType<typeof createFixture>>) =>
+        fixture.broker.acquire.mockResolvedValue({ status: 'unavailable' }),
+    ],
+    [
+      'refuses the last valid sign-in',
+      (fixture: Awaited<ReturnType<typeof createFixture>>) =>
+        fixture.transport.bootstrap.mockRejectedValue(
+          Object.assign(new Error('deleted'), { code: 'UNAUTHORIZED' }),
+        ),
+    ],
+  ])('says so when the account %s', async (_name, breakAccount) => {
+    // Arrange
+    const fixture = await createFixture({ bound: 'account-a', attached: true })
+    fixture.wasDeleted.mockResolvedValue(true)
+    breakAccount(fixture)
+    const before = await readDevice(fixture.workspaces)
+
+    // Act
+    await fixture.controller.initialize()
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus()).toMatchObject({
+        state: 'account-deleted',
+        boundEmail: 'bound@example.com',
+      }),
+    )
+    fixture.controller.retrySync()
+    await completeOneLine(fixture.controller)
+
+    // Assert
+    expect(fixture.wasDeleted.mock.calls).toEqual([['account-a']])
+    // LiveEditor is like on a Mac without an account, so Details says of no line that it waits.
+    expect(fixture.controller.getSnapshot()).toMatchObject({
+      phase: 'ready',
+      sync: { state: 'local-only', boundEmail: null },
+    })
+    expect(await fixture.registry.read()).toMatchObject({
+      attachedAccountId: null,
+      deletedAccountId: 'account-a',
+    })
+    const after = await readDevice(fixture.workspaces)
+    expect(after.binding).toEqual(before.binding)
+    expect(Object.values(after.completions)).toHaveLength(1)
+    expect(fixture.transport.apply).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=everybody whose sign-in ran out or whose connection is gone; fails_when=anything but a clear yes takes the account away; no_claim=none beyond protects.
+  test.each([
+    ['no', async () => false],
+    [
+      'nothing, because the server cannot be reached',
+      async () => Promise.reject(new Error('fetch failed')),
+    ],
+  ])(
+    'an expired sign-in changes nothing when the server answers %s',
+    async (_name, answer) => {
+      // Arrange
+      const fixture = await createFixture({
+        bound: 'account-a',
+        attached: true,
+      })
+      fixture.broker.acquire.mockResolvedValue({ status: 'signed-out' })
+      fixture.wasDeleted.mockImplementation(answer)
+      const before = await fixture.registry.read()
+
+      // Act
+      await fixture.controller.initialize()
+      await waitForState(() => expect(fixture.wasDeleted).toHaveBeenCalled())
+
+      // Assert
+      expect(fixture.controller.accountStatus().state).toBe('attached')
+      expect(fixture.controller.getSnapshot()).toMatchObject({
+        sync: { state: 'sign-in-to-sync' },
+      })
+      expect(await fixture.registry.read()).toEqual(before)
+    },
+  )
+
+  // Value: protects=the server from a question every minute, and a Mac from an old answer; fails_when=a "no" is asked for again at once, or never again; no_claim=the length of the hour to the second.
+  test('asks again after an hour when the answer was no, and at once when there was none', async () => {
+    // Arrange
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.UTC(2027, 0, 1, 9) })
+    onTestFinished(() => void vi.useRealTimers())
+    const fixture = await createFixture({ bound: 'account-a', attached: true })
+    fixture.broker.acquire.mockResolvedValue({ status: 'signed-out' })
+    fixture.wasDeleted.mockRejectedValueOnce(new Error('fetch failed'))
+    /** Runs one more sync pass and waits until it is over. */
+    const pass = async (): Promise<void> => {
+      const passes = fixture.broker.acquire.mock.calls.length
+      fixture.controller.retrySync()
+      await waitForState(() =>
+        expect(fixture.broker.acquire.mock.calls.length).toBeGreaterThan(
+          passes,
+        ),
+      )
+      // The answer is handled in the turns after the pass.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+
+    // Act
+    await fixture.controller.initialize()
+    await waitForState(() => expect(fixture.wasDeleted).toHaveBeenCalledOnce())
+    await pass()
+    const afterFailure = fixture.wasDeleted.mock.calls.length
+    await pass()
+    await pass()
+    const afterNo = fixture.wasDeleted.mock.calls.length
+    vi.setSystemTime(Date.UTC(2027, 0, 1, 10, 1))
+    await pass()
+    const afterAnHour = fixture.wasDeleted.mock.calls.length
+
+    // Assert
+    expect([afterFailure, afterNo, afterAnHour]).toEqual([2, 2, 3])
+  })
+
+  // Value: protects=hearing of a deletion soon after the last sync that worked; fails_when=a "no" from before that sync silences the question for the rest of the hour; no_claim=none beyond protects.
+  test('asks again right away when sync has worked since the last answer', async () => {
+    // Arrange
+    const fixture = await createFixture({ bound: 'account-a', attached: true })
+    fixture.broker.acquire.mockResolvedValueOnce({ status: 'unavailable' })
+    await fixture.controller.initialize()
+    await waitForState(() => expect(fixture.wasDeleted).toHaveBeenCalledOnce())
+    fixture.controller.retrySync()
+    await waitForState(() =>
+      expect(fixture.controller.getSnapshot()).toMatchObject({
+        sync: { state: 'synced' },
+      }),
+    )
+    fixture.wasDeleted.mockResolvedValue(true)
+    fixture.broker.acquire.mockResolvedValue({ status: 'unavailable' })
+
+    // Act
+    fixture.controller.retrySync()
+
+    // Assert
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus().state).toBe('account-deleted'),
+    )
+  })
+
+  // Value: protects=a person whose deleted account still has a sign-in, because Clerk failed; fails_when=Settings goes on asking them to sign in to it; no_claim=none beyond protects.
+  test('says so when somebody signs in with the deleted account itself', async () => {
+    // Arrange: signed out on the Mac, and the server refuses the sign-in that is left
+    const fixture = await createFixture({ bound: 'account-a' })
+    fixture.wasDeleted.mockResolvedValue(true)
+    fixture.transport.whoami.mockRejectedValue(
+      Object.assign(new Error('deleted'), { code: 'UNAUTHORIZED' }),
+    )
+    await fixture.controller.initialize()
+
+    // Act
+    await fixture.controller.authenticated('account-a')
+
+    // Assert
+    expect(fixture.controller.accountStatus().state).toBe('account-deleted')
+    expect(fixture.wasDeleted.mock.calls).toEqual([['account-a']])
+  })
+
+  // Value: protects=how fast a line is finished after the upload of old ones; fails_when=they stay in the file that every line is written to; no_claim=the milliseconds, which the benchmark measures.
+  test('old lines go back into the archive soon after they were sent', async () => {
+    // Arrange: a line that the daily roll takes away shows when that roll is over
+    const fixture = await createOrphan()
+    const id = randomUUID()
+    await openArchive(fixture.workspaces).initialize(
+      archiveOf({ [id]: oldLine('Old') }),
+    )
+    await new AtomicWorkspaceFile({
+      directory: fixture.workspaces,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_WORKSPACE_FILE_NAME,
+      parse: OfflineWorkspaceSchema.parse,
+    }).update((state) => ({
+      ...state,
+      retiredCompletions: { [randomUUID()]: oldLine('Rolled at the start') },
+    }))
+    const readLines = async () => {
+      const state = await readDevice(fixture.workspaces)
+      return [state.completions, state.retiredCompletions]
+    }
+    const soon = { timeout: 8_000, interval: 200 }
+    await fixture.controller.initialize()
+    await vi.waitFor(
+      async () => expect(await readLines()).toEqual([{}, {}]),
+      soon,
+    )
+    await fixture.controller.authenticated('account-b')
+
+    // Act
+    await fixture.controller.connect(pendingPromptId(fixture.controller))
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus().firstUpload).toEqual({
+        state: 'done',
+        count: 2,
+      }),
+    )
+
+    // Assert
+    await vi.waitFor(
+      async () => expect(await readLines()).toEqual([{}, {}]),
+      soon,
+    )
+    const stored = await openArchive(fixture.workspaces).read()
+    expect(
+      (stored.completions[id] ?? stored.retiredCompletions[id])?.title,
+    ).toBe('Old')
+  }, 30_000)
+
+  // Value: protects=nothing goes to another account without the press; fails_when=signing in, Not now or a restart sends a line or changes the binding; no_claim=none beyond protects.
+  test('offers another account the question of the first time, and sends nothing before the answer', async () => {
+    // Arrange: signed out on the Mac first, and the account was deleted later
+    const fixture = await createOrphan()
+    await fixture.controller.initialize()
+    await completeOneLine(fixture.controller)
+
+    // Act
+    await fixture.controller.authenticated('account-b')
+    const offered = fixture.controller.accountStatus()
+    await fixture.controller.notNow(pendingPromptId(fixture.controller))
+    const declined = fixture.controller.accountStatus()
+    await fixture.controller.shutdown()
+    const relaunched = new OfflineEditorController({
+      ...fixture.options,
+      registry: new OfflineAccountRegistry(fixture.directory),
+    })
+    await relaunched.initialize()
+    const restarted = relaunched.accountStatus()
+    await relaunched.shutdown()
+
+    // Assert
+    expect(offered).toMatchObject({
+      state: 'account-deleted',
+      pendingConnect: { displayEmail: 'b@example.com' },
+    })
+    expect(declined).toMatchObject({
+      state: 'account-deleted',
+      boundEmail: 'bound@example.com',
+      pendingConnect: null,
+    })
+    expect(restarted.state).toBe('account-deleted')
+    expect(syncCalls(fixture.transport)).toBe(0)
+    expect((await readDevice(fixture.workspaces)).binding?.accountId).toBe(
+      'account-a',
+    )
+  })
+
+  // Value: protects=going on with another account; fails_when=Connect is refused, a line stays behind or goes twice, or the old address stays; no_claim=each kind of line, which forgetAccount.test.ts covers.
+  test('Connect hands the Mac over and sends its finished lines once', async () => {
+    // Arrange: account-b signs in over the connection that nobody has ended
+    const fixture = await createOrphan(true)
+    fixture.broker.acquire.mockResolvedValueOnce({ status: 'unavailable' })
+    await fixture.controller.initialize()
+    await completeOneLine(fixture.controller)
+    await fixture.controller.authenticated('account-b')
+
+    // Act
+    const accepted = await fixture.controller.connect(
+      pendingPromptId(fixture.controller),
+    )
+
+    // Assert
+    expect(accepted).toBe(true)
+    await waitForState(() =>
+      expect(fixture.controller.getSnapshot()).toMatchObject({
+        sync: { state: 'synced', waitingCount: 0, boundEmail: 'b@example.com' },
+      }),
+    )
+    expect(fixture.transport.apply).toHaveBeenCalledOnce()
+    expect(fixture.controller.accountStatus()).toMatchObject({
+      state: 'attached',
+      boundEmail: 'b@example.com',
+      firstUpload: { state: 'done', count: 1 },
+    })
+    expect((await readDevice(fixture.workspaces)).binding?.accountId).toBe(
+      'account-b',
+    )
+    expect(await fixture.registry.read()).toMatchObject({
+      attachedAccountId: 'account-b',
+      deletedAccountId: null,
+      pendingConnect: null,
+    })
+  })
+
+  // Value: protects=the words about the upload; fails_when=Settings says that the lines are there although nothing was sent; no_claim=none beyond protects.
+  test('says that lines are on their way as long as they are, also when all of them are old', async () => {
+    // Arrange: the only finished line is in the archive, and the server cannot be reached
+    const fixture = await createOrphan(true)
+    await openArchive(fixture.workspaces).initialize(
+      archiveOf({ [randomUUID()]: oldLine('Old') }),
+    )
+    fixture.transport.bootstrap.mockRejectedValue(new Error('fetch failed'))
+    await fixture.controller.initialize()
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus().state).toBe('account-deleted'),
+    )
+    await fixture.controller.authenticated('account-b')
+
+    // Act
+    await fixture.controller.connect(pendingPromptId(fixture.controller))
+    await waitForState(() =>
+      expect(fixture.controller.getSnapshot()).toMatchObject({
+        sync: { state: 'waiting' },
+      }),
+    )
+
+    // Assert
+    expect(fixture.controller.accountStatus()).toMatchObject({
+      firstUpload: { state: 'uploading', count: 1 },
+      waitingCount: 1,
+    })
+  })
+
+  // Value: protects=a person who deletes the second account too; fails_when=the answer about the first one silences the question about the second for an hour; no_claim=none beyond protects.
+  test('asks about the new account as soon as that one does not work', async () => {
+    // Arrange: a first "no" about account-a, which is deleted a moment later
+    const fixture = await createOrphan(true)
+    fixture.wasDeleted.mockResolvedValueOnce(false)
+    fixture.transport.bootstrap.mockRejectedValue(new Error('fetch failed'))
+    await fixture.controller.initialize()
+    await waitForState(() => expect(fixture.wasDeleted).toHaveBeenCalledOnce())
+    await fixture.controller.authenticated('account-b')
+
+    // Act
+    await fixture.controller.connect(pendingPromptId(fixture.controller))
+
+    // Assert
+    await waitForState(() =>
+      expect(fixture.wasDeleted.mock.calls).toEqual([
+        ['account-a'],
+        ['account-a'],
+        ['account-b'],
+      ]),
+    )
+  })
+
+  // Value: protects=a second try after a full disk; fails_when=the question is gone, or the Mac says connected although nothing was written; no_claim=which file failed, which forgetAccount.test.ts covers.
+  test('a Connect that cannot be written keeps the question and sends nothing', async () => {
+    // Arrange
+    const fixture = await createOrphan()
+    await fixture.controller.initialize()
+    await fixture.controller.authenticated('account-b')
+    const update = vi
+      .spyOn(fixture.registry, 'update')
+      .mockRejectedValueOnce(new Error('ENOSPC'))
+
+    // Act
+    const first = await fixture.controller
+      .connect(pendingPromptId(fixture.controller))
+      .catch((error: Error) => error)
+    const between = fixture.controller.accountStatus()
+    const sentBefore = syncCalls(fixture.transport)
+    const bindingBetween = (await readDevice(fixture.workspaces)).binding
+    update.mockRestore()
+    const second = await fixture.controller.connect(
+      pendingPromptId(fixture.controller),
+    )
+
+    // Assert
+    expect(first).toBeInstanceOf(Error)
+    expect(between.pendingConnect).toMatchObject({
+      displayEmail: 'b@example.com',
+    })
+    expect(sentBefore).toBe(0)
+    // Whoever changes their mind now is bound to neither account.
+    expect(bindingBetween).toBeNull()
+    expect(second).toBe(true)
+  })
+
+  // Value: protects=an account that still exists; fails_when=signing in with another one hands the Mac over; no_claim=none beyond protects.
+  test('stays with its account when the server cannot say that it was deleted', async () => {
+    // Arrange
+    const fixture = await createOrphan()
+    fixture.wasDeleted.mockRejectedValue(new Error('fetch failed'))
+    await fixture.controller.initialize()
+
+    // Act
+    await fixture.controller.authenticated('account-b')
+
+    // Assert
+    expect(fixture.controller.accountStatus()).toMatchObject({
+      state: 'other-account',
+      pendingConnect: null,
+    })
+    expect((await fixture.registry.read()).deletedAccountId).toBeUndefined()
+  })
+
+  // Value: protects=a sign-out that a person asked for while the question was open; fails_when=the late answer signs the Mac in or out again, or is forgotten; no_claim=none beyond protects.
+  test('a sign-out during the question wins, and the late answer is kept', async () => {
+    // Arrange
+    const fixture = await createFixture({ bound: 'account-a', attached: true })
+    fixture.broker.acquire.mockResolvedValue({ status: 'signed-out' })
+    const asked = deferred()
+    const answered = deferred()
+    fixture.wasDeleted.mockImplementationOnce(async () => {
+      asked.resolve()
+      await answered.promise
+      return true
+    })
+    await fixture.controller.initialize()
+    await asked.promise
+
+    // Act
+    const result = await fixture.controller.signOut()
+    answered.resolve()
+
+    // Assert
+    expect(result).toEqual({ status: 'signed-out' })
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus().state).toBe('account-deleted'),
+    )
+    expect(await fixture.registry.read()).toMatchObject({
+      attachedAccountId: null,
+      signOutPending: false,
+    })
+  })
 })
 
 test('the bound account signing in again re-attaches and resumes sync', async () => {

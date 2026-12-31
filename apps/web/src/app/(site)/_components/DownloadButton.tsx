@@ -64,6 +64,18 @@ function canShare(): boolean {
   return typeof navigator.share === 'function'
 }
 
+/** Says which Mac CoreLive needs, below the button and below the address for the Mac. */
+function NeededMac() {
+  return (
+    <p>
+      Needs an M1 chip or later and macOS 13 or later, not an Intel Mac.{' '}
+      <Link href="/download#which-mac" className={TEXT_LINK_CLASS}>
+        Which Mac do I need?
+      </Link>
+    </p>
+  )
+}
+
 /** Hands the address of the download page over to the visitor's Mac. {@link DownloadButton} shows it on every other device. */
 function OpenOnYourMac() {
   const isShareable = useSyncExternalStore(
@@ -129,11 +141,14 @@ function OpenOnYourMac() {
           </Button>
         </div>
       )}
-      <p role="status" className="type-small text-muted-foreground">
+      <p role="status" className="type-small min-h-5 text-muted-foreground">
         {copyResult === 'copied' && 'Copied. Paste it on your Mac.'}
         {copyResult === 'failed' &&
           'The browser did not allow it. Select the address above and copy it.'}
       </p>
+      <div className="type-small max-w-[48ch]">
+        <NeededMac />
+      </div>
     </>
   )
 }
@@ -195,34 +210,29 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
         <div role="status" className="type-small min-h-[4.25rem] max-w-[48ch]">
           {isPressed ? (
             <p>
-              {isInSafari ? (
-                <>
-                  Safari asks whether it may download. Press Allow. Then click
-                  Downloads in the Dock, and CoreLive in it. Nothing came?{' '}
-                  <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
-                    Choose the file that ends in .dmg
-                  </a>
-                </>
-              ) : (
-                <>
-                  Your browser asks for the file now. When it is there, open it,
-                  and open CoreLive in its window. Nothing came?{' '}
-                  <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
-                    Choose the file that ends in .dmg
-                  </a>
-                </>
-              )}
+              {isInSafari
+                ? 'Safari asks whether it may download. Press Allow. Then click Downloads in the Dock, and CoreLive in it.'
+                : 'The download starts now. Open the file when it is there, and then CoreLive in its window.'}{' '}
+              <Link href="/download#steps" className={TEXT_LINK_CLASS}>
+                See the three steps
+              </Link>
+              . Nothing came?{' '}
+              {/* It comes from GitHub, so it also works when the browser blocks downloads of this site. It is
+                  the same file as before, because the steps beside it describe that one. */}
+              <a
+                href={
+                  (isInSafari ? release?.zip : release?.dmg)?.url ??
+                  ALL_RELEASES_URL
+                }
+                className={TEXT_LINK_CLASS}
+              >
+                {release ? 'Get the file from GitHub' : 'Look at all versions'}
+              </a>
               .
             </p>
           ) : (
             <>
-              <p>
-                Needs an M1 chip or later and macOS 13 or later, not an Intel
-                Mac.{' '}
-                <Link href="/download#which-mac" className={TEXT_LINK_CLASS}>
-                  Which Mac do I have?
-                </Link>
-              </p>
+              <NeededMac />
               {version && (
                 <p className="mt-1 text-muted-foreground">{version}</p>
               )}

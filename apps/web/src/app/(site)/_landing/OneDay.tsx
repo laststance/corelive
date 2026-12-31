@@ -10,6 +10,8 @@ import popupDark from './pictures/chrome-popup-dark.webp'
 import popupLight from './pictures/chrome-popup-light.webp'
 import editorDark from './pictures/live-editor-dark.webp'
 import editorLight from './pictures/live-editor-light.webp'
+import yearDark from './pictures/year-dark.webp'
+import yearLight from './pictures/year-light.webp'
 
 /** The lines that the moments of the day finish, as the last moment lists them. */
 const FINISHED_LINES = [
@@ -92,7 +94,7 @@ export function OneDay() {
         One day with CoreLive
       </h2>
       <p className="type-lead mt-3 max-w-[50ch] text-pretty text-muted-foreground">
-        The day is made up. The first two pictures are the real app.
+        The day is made up. The pictures of windows are the real app.
       </p>
       <ol className="mt-10 border-b">
         <Moment
@@ -152,7 +154,32 @@ export function OneDay() {
           Every finished line has its time and its category. Nothing on this
           list asks you for more.
         </Moment>
+        <Moment
+          time="Any day"
+          title="And the whole year with it"
+          picture={
+            <AppPicture
+              light={yearLight}
+              dark={yearDark}
+              width={480}
+              height={590}
+              alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
+            />
+          }
+        >
+          Press Your year. Each square is a day, and a warm one holds many
+          finished lines. Click it to read them. It is all on your Mac, without
+          an account.{' '}
+          <Link href="/help/your-year" className={TEXT_LINK_CLASS}>
+            More about your year
+          </Link>
+        </Moment>
       </ol>
+      <p className="type-body mt-6">
+        <Link href="/download" className={TEXT_LINK_CLASS}>
+          How to install it
+        </Link>
+      </p>
     </section>
   )
 }

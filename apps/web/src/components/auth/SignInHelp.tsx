@@ -75,7 +75,7 @@ const ANSWERS: Record<
       {
         question: 'The browser took the wrong account.',
         answer:
-          'Log out at corelive.app in the browser. Then press the button here again.',
+          'Sign out at corelive.app in the browser. Then press the button here again.',
       },
       {
         question: 'Do I need an account?',
@@ -95,7 +95,7 @@ const ANSWERS: Record<
       {
         question: 'I want to use another account.',
         answer:
-          'Log out of CoreLive Dashboard in this browser first. Then press the button in CoreLive again.',
+          'Sign out of CoreLive Dashboard in this browser first. Then press the button in CoreLive again.',
       },
       {
         question: 'My account has a password and not Google.',
@@ -153,8 +153,9 @@ export function SignInHelp({ topic }: { topic: HelpTopicName }) {
                 Write to us on GitHub
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
-              . Leave out your password and your address, because everybody can
-              read it.
+            </dd>
+            <dd>
+              Leave out your password and your address. Everybody can read it.
             </dd>
           </div>
         )}

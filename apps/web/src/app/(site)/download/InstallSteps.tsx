@@ -1,9 +1,11 @@
 'use client'
 
 import { FinishedCheck } from '@corelive/live-editor/finished-line-checks'
-import { HardDrive } from 'lucide-react'
+import { ArrowRight, Folder, HardDrive } from 'lucide-react'
 import Image from 'next/image'
 import type { ReactNode } from 'react'
+
+import { cn } from '@/lib/utils'
 
 import appIcon from '../_components/app-icon.png'
 import { Key } from '../_components/Key'
@@ -28,12 +30,10 @@ function InstallStep({
   return (
     <li className="flex flex-col gap-4">
       {/* The text says the same, so a screen reader skips the picture. */}
-      <div aria-hidden="true" className="flex items-center lg:h-28">
-        {picture}
-      </div>
+      <div aria-hidden="true">{picture}</div>
       <div>
         <h3 className="type-h3">{title}</h3>
-        <p className="type-body mt-1 text-pretty text-muted-foreground">
+        <p className="type-body mt-1 max-w-[60ch] text-pretty text-muted-foreground">
           {text}
         </p>
       </div>
@@ -41,10 +41,30 @@ function InstallStep({
   )
 }
 
+/** The frame that all pictures of the steps share, so that the three stand in one line. */
+function StepFrame({
+  className,
+  children,
+}: {
+  className: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        'flex h-28 w-full max-w-80 rounded-lg border px-4 py-3 lg:max-w-none',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
 /** The downloaded file as it lies in the folder for downloads. */
 function FilePicture({ release }: { release: MacRelease | null }) {
   return (
-    <div className="flex w-full max-w-80 items-center gap-3 rounded-lg border px-4 py-3">
+    <StepFrame className="items-center gap-3">
       <HardDrive className="size-8 shrink-0 stroke-1 text-muted-foreground" />
       <div className="min-w-0">
         {/* Without the version there is no true name to show. */}
@@ -53,14 +73,14 @@ function FilePicture({ release }: { release: MacRelease | null }) {
           {release ? formatFileSize(release.dmg.size) : 'Disk image'}
         </p>
       </div>
-    </div>
+    </StepFrame>
   )
 }
 
 /** The question that Safari asks, with the button to press. */
 function AllowPicture() {
   return (
-    <div className="flex w-full max-w-80 flex-col gap-3 rounded-lg border px-4 py-3">
+    <StepFrame className="flex-col justify-center gap-3">
       <p className="type-small font-medium">
         Do you want to allow downloads on “corelive.app”?
       </p>
@@ -68,31 +88,44 @@ function AllowPicture() {
         <span className="text-muted-foreground">Cancel</span>
         <span className="font-semibold">Allow</span>
       </p>
+    </StepFrame>
+  )
+}
+
+/** An icon with its name, as in a window of the Finder. */
+function FinderIcon({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className="flex w-20 flex-col items-center gap-1">
+      {children}
+      <p className="type-small">{name}</p>
     </div>
   )
 }
 
-/** The app as it stands in the window of the disk image, or in Downloads. */
-function AppIconPicture() {
+/** The app in the window of the disk image beside Applications, or alone in Downloads. */
+function OpenPicture({ isInWindow }: { isInWindow: boolean }) {
   return (
-    <div className="text-center">
-      <Image
-        src={appIcon}
-        alt=""
-        width={60}
-        height={60}
-        className="mx-auto mb-1.5"
-      />
-      <p className="type-small">CoreLive</p>
-    </div>
+    <StepFrame className="items-center justify-center gap-3">
+      <FinderIcon name="CoreLive">
+        <Image src={appIcon} alt="" width={48} height={48} />
+      </FinderIcon>
+      {isInWindow && (
+        <>
+          <ArrowRight className="size-5 shrink-0 stroke-1 text-muted-foreground" />
+          <FinderIcon name="Applications">
+            <Folder className="size-12 stroke-1 text-muted-foreground" />
+          </FinderIcon>
+        </>
+      )}
+    </StepFrame>
   )
 }
 
 /** A finished line, and the two keys that finish it. */
 function FinishPicture() {
   return (
-    <div className="flex flex-col items-start gap-4">
-      <p className="text-2xl">
+    <StepFrame className="flex-col items-start justify-center gap-3">
+      <p className="text-xl">
         <FinishedCheck>{'- [x] '}</FinishedCheck>
         <s className="decoration-muted-foreground decoration-2">Call Ada</s>
       </p>
@@ -100,7 +133,7 @@ function FinishPicture() {
         <Key sign="⌘">command</Key>
         <Key>return</Key>
       </p>
-    </div>
+    </StepFrame>
   )
 }
 
@@ -136,13 +169,13 @@ export function InstallSteps({ release }: { release: MacRelease | null }) {
         text={
           isInSafari
             ? `Click Downloads in the Dock, and then CoreLive. ${macQuestion}`
-            : `Click CoreLive twice in that window. ${macQuestion}`
+            : `Double-click CoreLive in that window. Or drag it to Applications first, which updates need. CoreLive can also move itself there later. ${macQuestion}`
         }
-        picture={<AppIconPicture />}
+        picture={<OpenPicture isInWindow={!isInSafari} />}
       />
       <InstallStep
         title={`3. Write a line and press ⌘${NO_BREAK_SPACE}Enter`}
-        text="Hold ⌘ (Command) and press Return, the Enter key of a Mac. The line is finished and stays where you wrote it. CoreLive then offers to move to your Applications folder."
+        text="Hold ⌘ (Command) and press Return, the Enter key of a Mac. The line is finished and stays where you wrote it."
         picture={<FinishPicture />}
       />
     </ol>

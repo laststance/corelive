@@ -89,7 +89,7 @@ test('Account names who is signed in, opens the account, and logs out', async ()
 
   // Act
   await userEvent.click(screen.getByRole('button', { name: 'Manage account' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Log out' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Sign out' }))
 
   // Assert
   expect(clerk.openUserProfile).toHaveBeenCalledTimes(1)
@@ -99,7 +99,7 @@ test('Account names who is signed in, opens the account, and logs out', async ()
 test('Keyboard remembers that the single-letter keys are off', async () => {
   // Arrange
   render(<KeyboardSettings />)
-  const singleKeys = screen.getByRole('switch', { name: 'Single-letter keys' })
+  const singleKeys = screen.getByRole('switch', { name: 'Single keys' })
   expect(singleKeys).toBeChecked()
 
   // Act

@@ -222,6 +222,16 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
     },
   },
   {
+    name: 'account-deleted',
+    description: 'The account of this Mac was deleted on the website',
+    readyText: 'was deleted',
+    account: {
+      state: 'account-deleted',
+      boundEmail: BOUND_EMAIL,
+      waitingCount: 2,
+    },
+  },
+  {
     name: 'connect-confirm',
     description: 'First-connect confirmation before anything is bound or sent',
     readyText: 'Connect this Mac',

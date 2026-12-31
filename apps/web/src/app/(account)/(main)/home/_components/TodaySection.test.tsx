@@ -98,6 +98,7 @@ test('today shows the five newest lines, the true number, and a way to all of th
   // Assert
   expect(await screen.findByText('7 finished lines')).toBeVisible()
   expect(screen.getByText('very full day')).toBeVisible()
+  expect(screen.getByText('(7 or more lines)')).toBeVisible()
   const lines = within(screen.getByRole('list')).getAllByRole('listitem')
   expect(lines).toHaveLength(5)
   expect(lines[0]).toHaveTextContent('Six')

@@ -1,5 +1,6 @@
 'use client'
 
+import { ORPCError } from '@orpc/client'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useRef } from 'react'
@@ -16,6 +17,7 @@ import { COMPLETED_JOURNAL_INITIAL_OFFSET } from '@/lib/constants/completed'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { formatClockTime } from '@/lib/formatClockTime'
 import { getLocalDay } from '@/lib/getLocalDay'
+import { getHeatmapIntensityFromCount } from '@/lib/heatmap-intensity'
 import { isFocusFree } from '@/lib/isFocusFree'
 import { orpc } from '@/lib/orpc/client-query'
 import { getUnfilteredCompletedJournalInput } from '@/lib/utils/getUnfilteredCompletedJournalInput'
@@ -58,7 +60,8 @@ function FirstSteps() {
         ))}
       </ol>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Button asChild>
+        {/* The filled button of the page is "Write a line in CoreLive". */}
+        <Button asChild variant="outline">
           <MacDownloadLink>
             <Download aria-hidden="true" />
           </MacDownloadLink>
@@ -117,6 +120,11 @@ export function TodaySection({
         }
         description={
           <>
+            {/* Read once by a new person, and passed over by everybody else. */}
+            <span className="block text-pretty">
+              You write lines in CoreLive on your Mac. Each one that you finish
+              shows up here.
+            </span>
             <time dateTime={day}>
               {formatCalendarDay(day, 'longWithWeekday')}
             </time>
@@ -267,12 +275,16 @@ function LastReceived({ at, day }: { at: string; day: string }) {
   )
 }
 
+/** How many lines such a day has, by the levels of the heatmap. One line needs no words. */
+const DAY_LEVELS_IN_WORDS = ['0', '1', '2 or 3', '4 to 6', '7 or more'] as const
+
 /** The number of today with the color and the name of such a day.
  * @param isExact - False while only the first lines are known.
  * @example <TodayCount count={5} isExact />
  */
 function TodayCount({ count, isExact }: { count: number; isExact: boolean }) {
   const state = getDayState(count, true)
+  const level = getHeatmapIntensityFromCount(count)
   return (
     <p
       aria-live="polite"
@@ -285,7 +297,12 @@ function TodayCount({ count, isExact }: { count: number; isExact: boolean }) {
           className="size-3.5 rounded-[3px] border"
           style={{ backgroundColor: state.bandToken }}
         />
-        {state.name}
+        <span>{state.name}</span>
+        {isExact && count > 1 ? (
+          <span className="max-[360px]:hidden">
+            ({DAY_LEVELS_IN_WORDS[level]} lines)
+          </span>
+        ) : null}
       </span>
     </p>
   )
@@ -344,7 +361,7 @@ function TodayUnavailable({
 }: {
   journal: Pick<
     ReturnType<typeof useToday>['journal'],
-    'isPaused' | 'isFetching'
+    'isPaused' | 'isFetching' | 'error'
   >
   hasLines?: boolean
   isEverything?: boolean
@@ -362,10 +379,20 @@ function TodayUnavailable({
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <p role="status" className="text-sm text-muted-foreground">
-        {match({ hasLines, isEverything })
+        {match({
+          hasLines,
+          isEverything,
+          // The server has answered, with an error.
+          isAnswered: journal.error instanceof ORPCError,
+        })
           .with(
             { hasLines: true },
             () => 'Today could not refresh. These are the last loaded lines.',
+          )
+          .with(
+            { isEverything: true, isAnswered: true },
+            () =>
+              'CoreLive had a problem. It is not your connection. Nothing was changed.',
           )
           .with(
             { isEverything: true },

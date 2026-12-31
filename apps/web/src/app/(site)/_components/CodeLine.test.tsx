@@ -77,10 +77,37 @@ test('an entry of a settings file keeps its lines and the spaces before them', (
 
   // Assert
   expect(screen.getByRole('code').textContent).toBe('{\n  "args": []\n}')
-  // Every part keeps its spaces, which HTML would draw as one.
+  // Every row and every part keeps its spaces, which HTML would draw as one.
   expect(
-    screen.getByRole('code').querySelectorAll('span:not(.whitespace-pre)'),
+    screen
+      .getByRole('code')
+      .querySelectorAll('span:not(.whitespace-pre):not(.whitespace-pre-wrap)'),
   ).toHaveLength(0)
+})
+
+// Value: protects=a long path wraps in Safari too; fails_when=a row forbids line breaks, where WebKit ignores <wbr>; no_claim=how it looks, which `pnpm qa:widths` measures in both engines
+test('a row may wrap and its parts may not, so a long path breaks after a slash in every browser', () => {
+  // Act
+  render(
+    <CodeLine label="Copy the folder">
+      ~/Library/Application Support/CoreLive
+    </CodeLine>,
+  )
+
+  // Assert
+  const [row] = screen.getByRole('code').children
+  expect(row).toHaveClass('whitespace-pre-wrap')
+  expect(
+    [...row!.querySelectorAll('span')].map((part) => [
+      part.textContent,
+      part.className,
+    ]),
+  ).toEqual([
+    ['~/Library/', 'whitespace-pre'],
+    ['Application ', 'whitespace-pre'],
+    ['Support/', 'whitespace-pre'],
+    ['CoreLive', 'whitespace-pre'],
+  ])
 })
 
 test('an empty line between two commands is shown as it is copied', () => {

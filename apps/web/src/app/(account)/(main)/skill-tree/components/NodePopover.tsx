@@ -15,6 +15,7 @@ import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { getLocalDay } from '@/lib/getLocalDay'
+import { cn } from '@/lib/utils'
 
 import { describeAssignedCount } from '../lib/describeAssignedCount'
 import type { SkillNodeId, SkillNodeName, TodoId } from '../lib/domain-types'
@@ -23,6 +24,10 @@ import { useRowChecks } from '../useRowChecks'
 
 import { SkillMenu, type MenuSkill } from './SkillMenu'
 import { SkillNotice, type Notice } from './SkillNotice'
+
+/** A mouse sees the two buttons of a row on that row only; the checkbox does both jobs for many. */
+const ROW_BUTTON_CLASS =
+  '[@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:opacity-0 group-hover/row:pointer-events-auto group-hover/row:opacity-100 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 data-[state=open]:pointer-events-auto data-[state=open]:opacity-100'
 
 interface NodePopoverProps {
   open: boolean
@@ -265,8 +270,8 @@ export function NodePopover({
           )}
           {canRemove ? null : (
             <p className="type-small text-muted-foreground">
-              A line without a cross is only in this skill. Move it to another
-              one before you remove the skill.
+              A line that has no cross, when you point at it, is only in this
+              skill. Move it to another one before you remove the skill.
             </p>
           )}
         </div>
@@ -315,7 +320,7 @@ export function NodePopover({
             {assignedTasks.map((task, index) => (
               <li
                 key={task.id}
-                className="flex min-h-10 items-start gap-1 py-1.5"
+                className="group/row flex min-h-10 items-start gap-1 py-1.5"
                 onClickCapture={({ target, currentTarget }) => {
                   if (!(target instanceof Element)) return
                   const buttons = [...currentTarget.querySelectorAll('button')]
@@ -361,7 +366,10 @@ export function NodePopover({
                       type="button"
                       size="icon"
                       variant="ghost"
-                      className="size-8 shrink-0 text-muted-foreground"
+                      className={cn(
+                        'size-8 shrink-0 text-muted-foreground',
+                        ROW_BUTTON_CLASS,
+                      )}
                       aria-label={`Move ${task.text} to another skill`}
                       title="Move to another skill"
                     >
@@ -374,7 +382,10 @@ export function NodePopover({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    className="size-8 shrink-0 text-muted-foreground"
+                    className={cn(
+                      'size-8 shrink-0 text-muted-foreground',
+                      ROW_BUTTON_CLASS,
+                    )}
                     aria-label={`Take ${task.text} out of ${name}`}
                     title="Take out of this skill"
                     onClick={() => onUnassign(task.removableTodoId!)}

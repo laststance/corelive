@@ -579,8 +579,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 44 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(449)
+  // 44 questions, 6 lists, 222 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(454)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -706,7 +706,7 @@ test('both articles about agents name every state that Settings can show', async
       '“CoreLive cannot read”',
     ])
       expect(text).toContain(state)
-    expect(text).toContain('These pages are for CoreLive 0.34.0 and later.')
+    expect(text).toContain('These pages are for CoreLive 0.35.0 and later.')
     cleanup()
   }
 })
