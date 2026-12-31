@@ -1,18 +1,20 @@
 import { cn } from '@/lib/utils'
 
+import type { MacRelease } from '../download/latestMacRelease'
+
 import { DownloadButton } from './DownloadButton'
 
 /**
  * The end of the start page, of the download page and of the help: the promise, and the button once more.
- * @param version - Version and size of the newest release, or null when it is unknown.
+ * @param release - The newest release, or null when it is unknown.
  * @param isQuiet - A section like the others, for a page that is not about the download, such as the help.
- * @example <ClosingDownload version="Version 0.33.0, 128 MB" />
+ * @example <ClosingDownload release={release} />
  */
 export function ClosingDownload({
-  version,
+  release,
   isQuiet = false,
 }: {
-  version: string | null
+  release: MacRelease | null
   isQuiet?: boolean
 }) {
   return (
@@ -27,7 +29,7 @@ export function ClosingDownload({
         Write your first line.
       </h2>
       <div className="mt-8">
-        <DownloadButton version={version} />
+        <DownloadButton release={release} />
       </div>
     </section>
   )

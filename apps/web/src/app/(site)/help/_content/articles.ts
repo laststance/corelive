@@ -32,18 +32,17 @@ export const TOPICS: readonly Topic[] = [
         slug: 'install',
         question: 'How do I install CoreLive?',
         answer:
-          'Download it, drag it to the Applications folder, and open it there. You need no account.',
+          'Download it, open it, and write your first line. After that, CoreLive moves to your Applications folder with one press.',
         steps: [
-          '[Download CoreLive](/download), and open the file. It is in your Downloads folder.',
-          'A window opens with two icons. Drag CoreLive onto the Applications folder.',
-          'Open CoreLive in the Applications folder. When macOS asks, press __Open__.',
+          '[Download CoreLive](/download). When Safari asks, press __Allow__.',
+          'In Safari, click Downloads in the Dock, and then CoreLive. In another browser, open the file, and then CoreLive in the window that appears. When macOS asks, press __Open__.',
           'Write one thing, and press [[⌘ Enter]].',
+          'Press **Move to Applications** below the note. CoreLive moves there, and opens again with the same text.',
         ],
         ways: [
           {
-            title: 'You opened CoreLive in that window already',
-            text: 'That works too. After your first finished line, press **Move to Applications** below the note. CoreLive moves there, and opens again with the same text.',
-            picture: 'move-to-applications',
+            title: 'Move it yourself',
+            text: 'You can also drag CoreLive to the Applications folder in Finder, and open it there.',
           },
         ],
         worked:
@@ -54,6 +53,7 @@ export const TOPICS: readonly Topic[] = [
           '**Start at login**, updates, the Chrome extension and AI agents need CoreLive in the Applications folder.',
           'macOS can ask for the name and password of an administrator, when your account may not change that folder.',
         ],
+        picture: 'move-to-applications',
         explains: [
           'mac-settings#application-move-to-applications',
           'live-editor#around-your-writing-move-to-applications',
@@ -628,7 +628,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'agent-does-not-connect',
         question: 'Why does my AI agent not find CoreLive?',
         answer:
-          'Open **Settings ▸ AI agents**. The line below the name of the agent, or the one above the list, says what is wrong. **AI agents** is there from CoreLive 0.34.0 on.',
+          'Open **Settings ▸ AI agents**. The line below the name of the agent, or the one above the list, says what is wrong.',
         ways: [
           {
             title: '“Connected”',
@@ -1214,7 +1214,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'ai-agents',
         question: 'How do I connect an AI agent?',
         answer:
-          'Press **Connect** in **Settings ▸ AI agents**, from CoreLive 0.34.0 on. Then the agent can read and change your notes and finished lines.',
+          'Press **Connect** in **Settings ▸ AI agents**. Then the agent can read and change your notes and finished lines.',
         before:
           'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust, and [copy your writing](/help/copy-of-my-writing) first.',
         steps: [

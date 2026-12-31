@@ -298,7 +298,7 @@ export const MAC_SETTINGS: ReferencePage = {
     },
     {
       title: 'AI agents',
-      text: 'One line for each agent, with its state. It is there from CoreLive 0.34.0 on.',
+      text: 'One line for each agent, with its state.',
       entries: [
         {
           name: 'Connect',

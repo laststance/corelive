@@ -5,4 +5,4 @@
  * test fails when the two differ. Change it here first.
  */
 export const CORELIVE_SENTENCE =
-  'CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.'
+  'CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account.'

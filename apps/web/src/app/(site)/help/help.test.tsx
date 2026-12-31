@@ -75,7 +75,7 @@ test('the start page says what CoreLive is, and leads to the first line in three
   expect(screen.getByRole('heading', { level: 1, name: 'Help' })).toBeVisible()
   expect(
     screen.getByText(
-      'CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.',
+      'CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account.',
     ),
   ).toBeVisible()
   const firstLine = screen.getByRole('region', { name: 'Your first line' })
@@ -706,7 +706,7 @@ test('both articles about agents name every state that Settings can show', async
       '“CoreLive cannot read”',
     ])
       expect(text).toContain(state)
-    expect(text).toContain('from CoreLive 0.34.0 on')
+    expect(text).toContain('These pages are for CoreLive 0.34.0 and later.')
     cleanup()
   }
 })

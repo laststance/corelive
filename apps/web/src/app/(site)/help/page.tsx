@@ -6,7 +6,6 @@ import { cn } from '@/lib/utils'
 import { ClosingDownload } from '../_components/ClosingDownload'
 import { SITE_WIDTH_CLASS } from '../_components/siteWidth'
 import { TEXT_LINK_CLASS } from '../_components/textLink'
-import { describeDownload } from '../download/formatRelease'
 import { getReleaseForPage } from '../download/latestMacRelease'
 import { CORELIVE_SENTENCE } from '../sentence'
 
@@ -48,7 +47,7 @@ const TOPIC_TITLE_CLASS = cn('type-h3', MARKED_TITLE_CLASS)
 
 /** Start of the help: the search, the first line, all questions, and the lists of names. */
 export default async function HelpPage() {
-  const version = describeDownload(await getReleaseForPage())
+  const release = await getReleaseForPage()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-16 pt-10 md:pt-14')}>
       <h1 className="type-h1 leading-tight tracking-tight">Help</h1>
@@ -177,7 +176,7 @@ export default async function HelpPage() {
       <div className="mt-10">
         <ReportMissing />
       </div>
-      <ClosingDownload version={version} isQuiet />
+      <ClosingDownload release={release} isQuiet />
     </div>
   )
 }

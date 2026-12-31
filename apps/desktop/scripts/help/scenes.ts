@@ -111,6 +111,7 @@ export const PICTURE_SCENES: Readonly<
       ...finish('Water the plants'),
       { type: 'Call the dentist' },
     ],
+    marks: { 4: 'Move to Applications' },
   },
   year: {
     window: 'year',
