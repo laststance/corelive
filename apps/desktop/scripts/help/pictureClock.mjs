@@ -1,5 +1,5 @@
 /**
- * Sets the clock of a fixture to 9:40 of today, so that a picture shows a time at which people work,
+ * Sets the clock of a fixture to 16:30 of today, so that a picture shows a time at which people work,
  * whenever somebody makes it. The clock goes on from there.
  *
  * `help-pictures.ts` loads it into each fixture with `--import`, also into the worker that writes the

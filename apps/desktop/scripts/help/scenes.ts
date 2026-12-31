@@ -275,7 +275,7 @@ export const PICTURE_SCENES: Readonly<
   'dashboard-parts': {
     window: 'dashboard',
     width: 820,
-    height: 1400,
+    height: 1440,
     steps: [{ press: 'Escape' }],
     marks: { 1: 'Hana', 2: 'Manage categories', 3: 'Search', 4: 'November' },
   },

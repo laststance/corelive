@@ -69,8 +69,9 @@ function planLines({
   for (const element of document.querySelectorAll('body *')) {
     const box = element.getBoundingClientRect()
     if (!isShown(element)) continue
-    // Each cell of the heatmap is a `rect`.
-    if (element.matches('svg, rect, img, [role="slider"]'))
+    // Each cell of the heatmap is a `rect`. A line over a few of them hides less than one over a chart or a word.
+    if (element.matches('rect')) obstacles.push({ box, cost: 200 })
+    else if (element.matches('svg, img, [role="slider"]'))
       obstacles.push({ box, cost: 1000 })
     // The empty part of a button is only a little in the way.
     else if (element.matches('button, input, select, textarea'))
