@@ -4,11 +4,13 @@ import { cn } from '@corelive/live-editor/cn'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useRef, useState, type KeyboardEvent } from 'react'
 
+import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
 import {
   KEYBINDING_CAPTURE_EMPTY_LABEL,
+  KEYBINDING_CAPTURE_MODIFIER_LABEL,
   KEYBINDING_CAPTURE_RECORDING_LABEL,
-} from './lib/keybinding'
-import { formatAcceleratorForDisplay } from './utils/formatAcceleratorForDisplay'
+} from '../keybinding'
+
 import { keyboardEventToAccelerator } from './utils/keyboardEventToAccelerator'
 import { keyboardEventToLoneModifierBinding } from './utils/keyboardEventToLoneModifierBinding'
 
@@ -57,11 +59,11 @@ interface KeybindingCaptureInputProps {
  * @param platform - Glyph platform passed through to {@link formatAcceleratorForDisplay}.
  * @returns
  * - `'Press keys…'` while recording
- * - the glyph string (e.g. `'⌥Space'`) when a chord is bound
+ * - the glyph string (e.g. `'⌥ space'`) when a chord is bound
  * - `'Click to set'` when unbound
  * @example
  * getCaptureLabel(true, 'Alt+Space', 'darwin')  // 'Press keys…'
- * getCaptureLabel(false, 'Alt+Space', 'darwin') // '⌥Space'
+ * getCaptureLabel(false, 'Alt+Space', 'darwin') // '⌥ space'
  * getCaptureLabel(false, '', 'darwin')          // 'Click to set'
  */
 function getCaptureLabel(
@@ -83,7 +85,7 @@ function getCaptureLabel(
  * and reads `event.code` (physical key) so capture is keyboard-layout-independent.
  *
  * @param props - See {@link KeybindingCaptureInputProps}.
- * @returns A button showing the bound keys as glyphs (`⌥Space`), `Click to set`
+ * @returns A button showing the bound keys as glyphs (`⌥ space`), `Click to set`
  *   when unbound, or `Press keys…` while recording.
  * @example
  * <KeybindingCaptureInput value="Alt+Space" ariaLabel="Toggle LiveEditor" onChange={setAccel} />
@@ -99,6 +101,8 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
   className,
 }: KeybindingCaptureInputProps) {
   const [isRecording, setIsRecording] = useState(false)
+  /** A key without ⌘, ⌥ or ⌃ was pressed, which would take that key away from every app. */
+  const [isModifierMissing, setIsModifierMissing] = useState(false)
   // Lone-modifier capture is key-up based: a clean single-modifier key-down arms
   // this candidate, and the matching key-up commits it — but only if no other key
   // intervened. A ref (not state) because it changes within one capture gesture
@@ -112,6 +116,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
   const startRecording = (): void => {
     if (disabled) return
     loneModifierCandidateRef.current = null
+    setIsModifierMissing(false)
     setIsRecording(true)
   }
 
@@ -169,6 +174,12 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
     // key-down; any other key (a non-modifier, or a second modifier forming a
     // chord) returns null and disarms it, so a later modifier key-up won't commit.
     const loneModifierBinding = keyboardEventToLoneModifierBinding(nativeEvent)
+    setIsModifierMissing(
+      !loneModifierBinding &&
+        !nativeEvent.metaKey &&
+        !nativeEvent.ctrlKey &&
+        !nativeEvent.altKey,
+    )
     loneModifierCandidateRef.current = loneModifierBinding
       ? { code: nativeEvent.code, binding: loneModifierBinding }
       : null
@@ -206,13 +217,17 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
       onKeyUp={handleKeyUp}
       data-recording={isRecording || undefined}
       className={cn(
-        'w-36 font-mono font-medium tabular-nums',
+        'w-36 font-medium tabular-nums',
         // While it records it looks like a focused control.
         isRecording && 'border-ring ring-2 ring-ring',
         className,
       )}
     >
-      {getCaptureLabel(isRecording, value, platform)}
+      {isRecording && isModifierMissing ? (
+        <span role="status">{KEYBINDING_CAPTURE_MODIFIER_LABEL}</span>
+      ) : (
+        getCaptureLabel(isRecording, value, platform)
+      )}
     </Button>
   )
 }

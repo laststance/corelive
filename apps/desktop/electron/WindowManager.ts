@@ -26,6 +26,7 @@ import {
   PANEL_LOAD_RETRY_BASE_MS,
   SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
   SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
+  SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX,
   SETTINGS_POPOVER_MAX_HEIGHT_PX,
   SETTINGS_POPOVER_MAX_WIDTH_PX,
   SETTINGS_POPOVER_MIN_HEIGHT_PX,
@@ -169,6 +170,8 @@ export class WindowManager {
    * Prevents the blur→hide handler from closing the window mid-resize.
    */
   private settingsWindowIsResizing: boolean
+  /** The writer follows steps in another app, see {@link keepSettingsOpen}. */
+  private settingsStaysOpen = false
 
   /**
    * Creates a new WindowManager instance.
@@ -465,6 +468,42 @@ export class WindowManager {
     if (isOtherWindowOpen) return false
     this.showLiveEditor()
     return true
+  }
+
+  /**
+   * Reads the size that the Settings window opens with; {@link createSettingsWindow} calls it.
+   *
+   * A config file that holds exactly the old default gets the new one, because nobody chose that
+   * size. Any other size inside the limits stays, and a broken one falls back to the default.
+   * @returns The width and the height in points.
+   * @example const { width, height } = this.readSettingsPopoverSize()
+   */
+  private readSettingsPopoverSize(): { width: number; height: number } {
+    const width = this.configManager?.get<number>(
+      'settingsPopover.width',
+      SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
+    )
+    const height = this.configManager?.get<number>(
+      'settingsPopover.height',
+      SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
+    )
+    const isOldDefault =
+      width === SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX.width &&
+      height === SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX.height
+    return {
+      width: clampDimension(
+        isOldDefault ? undefined : width,
+        SETTINGS_POPOVER_MIN_WIDTH_PX,
+        SETTINGS_POPOVER_MAX_WIDTH_PX,
+        SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
+      ),
+      height: clampDimension(
+        isOldDefault ? undefined : height,
+        SETTINGS_POPOVER_MIN_HEIGHT_PX,
+        SETTINGS_POPOVER_MAX_HEIGHT_PX,
+        SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
+      ),
+    }
   }
 
   /**
@@ -1398,25 +1437,8 @@ export class WindowManager {
 
     log.info('🔧 Creating settings popover window...')
 
-    // Load persisted size, clamping out-of-range values (e.g. hand-edited config).
-    const windowWidth = clampDimension(
-      this.configManager?.get(
-        'settingsPopover.width',
-        SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
-      ),
-      SETTINGS_POPOVER_MIN_WIDTH_PX,
-      SETTINGS_POPOVER_MAX_WIDTH_PX,
-      SETTINGS_POPOVER_DEFAULT_WIDTH_PX,
-    )
-    const windowHeight = clampDimension(
-      this.configManager?.get(
-        'settingsPopover.height',
-        SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
-      ),
-      SETTINGS_POPOVER_MIN_HEIGHT_PX,
-      SETTINGS_POPOVER_MAX_HEIGHT_PX,
-      SETTINGS_POPOVER_DEFAULT_HEIGHT_PX,
-    )
+    const { width: windowWidth, height: windowHeight } =
+      this.readSettingsPopoverSize()
 
     const { x, y } = this.calculateSettingsPopoverPosition(
       windowWidth,
@@ -1530,10 +1552,14 @@ export class WindowManager {
     // Auto-hide on blur (popover behavior). Skip while the user is dragging a
     // resize handle — the window losing focus mid-resize should not close it.
     this.settingsWindow.on('blur', () => {
-      if (this.settingsWindowIsResizing) return
+      if (this.settingsWindowIsResizing || this.settingsStaysOpen) return
       if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
         this.settingsWindow.hide()
       }
+    })
+    // Someone who came back from another app is done there, so the next click outside hides it again.
+    this.settingsWindow.on('focus', () => {
+      this.settingsStaysOpen = false
     })
 
     // Cleanup on close
@@ -1549,6 +1575,7 @@ export class WindowManager {
         this.settingsPersistDebounceTimer = null
       }
       this.settingsWindowIsResizing = false
+      this.settingsStaysOpen = false
       this.settingsNeedsReload = false
       this.settingsWindow = null
     })
@@ -1562,6 +1589,17 @@ export class WindowManager {
     this.applyVisibleOnAllWorkspaces(this.settingsWindow, true)
 
     return this.settingsWindow
+  }
+
+  /**
+   * Leaves Settings on the screen while the writer does something in another app.
+   *
+   * Settings hides at every click outside. "Show extension folder" calls this, because the steps
+   * after it are done in Chrome. The next time Settings has the focus, it hides as before.
+   * @example windowManager.keepSettingsOpen()
+   */
+  keepSettingsOpen(): void {
+    this.settingsStaysOpen = true
   }
 
   /**

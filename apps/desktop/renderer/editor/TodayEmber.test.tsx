@@ -39,7 +39,9 @@ describe('TodayEmber copy — one honest line per state', () => {
     // Assert
     expect(screen.getByRole('status')).toHaveTextContent('Today')
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
-    expect(screen.queryByText('Nothing kept yet today')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Nothing finished yet today'),
+    ).not.toBeInTheDocument()
     expect(readCell().lit).toBe('false')
   })
 
@@ -49,7 +51,7 @@ describe('TodayEmber copy — one honest line per state', () => {
 
     // Assert
     expect(
-      screen.getByText("Can't reach your keeps right now"),
+      screen.getByText("Can't reach your finished lines right now"),
     ).toBeInTheDocument()
     expect(screen.queryByText('Your day starts here.')).not.toBeInTheDocument()
     expect(readCell().lit).toBe('false')
@@ -60,7 +62,7 @@ describe('TodayEmber copy — one honest line per state', () => {
     render(<TodayEmber count={0} />)
 
     // Assert
-    expect(screen.getByText('Nothing kept yet today')).toBeInTheDocument()
+    expect(screen.getByText('Nothing finished yet today')).toBeInTheDocument()
     expect(screen.getByText('Your day starts here.')).toBeInTheDocument()
     expect(readCell().lit).toBe('false')
   })
@@ -70,7 +72,9 @@ describe('TodayEmber copy — one honest line per state', () => {
     render(<TodayEmber count={1} />)
 
     // Assert
-    expect(screen.getByRole('status')).toHaveTextContent('1 thing kept today')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '1 finished line today',
+    )
     expect(
       screen.getByText("Finished lines gather here. They don't disappear."),
     ).toBeInTheDocument()
@@ -82,7 +86,9 @@ describe('TodayEmber copy — one honest line per state', () => {
     render(<TodayEmber count={12} />)
 
     // Assert
-    expect(screen.getByRole('status')).toHaveTextContent('12 things kept today')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '12 finished lines today',
+    )
     expect(screen.getByText('12')).toHaveClass('tabular-nums')
   })
 
@@ -91,7 +97,9 @@ describe('TodayEmber copy — one honest line per state', () => {
     render(<TodayEmber count={2} compact />)
 
     // Assert
-    expect(screen.getByRole('status')).toHaveTextContent('2 things kept today')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '2 finished lines today',
+    )
     expect(
       screen.queryByText("Finished lines gather here. They don't disappear."),
     ).not.toBeInTheDocument()
@@ -127,7 +135,7 @@ describe('TodayEmber motion — sweep on a keep, snap on an undo', () => {
 
     // Assert
     expect(readCell()).toEqual({ lit: 'false', settled: false, sweepKey: null })
-    expect(screen.getByText('Nothing kept yet today')).toBeInTheDocument()
+    expect(screen.getByText('Nothing finished yet today')).toBeInTheDocument()
   })
 
   test('does not sweep when it mounts already lit (a returning visitor)', () => {

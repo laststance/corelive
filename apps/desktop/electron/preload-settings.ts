@@ -118,6 +118,10 @@ export function createSettingsBridge(): SettingsWindowAPI {
       getLoginItemSettings: async () =>
         typedInvoke('settings:getLoginItemSettings'),
       resetPopoverSize: async () => typedInvoke('settings:resetPopoverSize'),
+      openDocumentation: async (): Promise<void> =>
+        typedInvoke('settings:openDocumentation'),
+      lastSection: async (section) =>
+        typedInvoke('settings:lastSection', section),
       getChromeExtension: async () =>
         typedInvoke('settings:getChromeExtension'),
       setChromeExtension: async (enabled) =>

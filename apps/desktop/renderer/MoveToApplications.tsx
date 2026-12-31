@@ -14,7 +14,7 @@ import type { DurableEditorStore } from './editor/DurableEditorStore'
  * @returns The place, or null until main has answered.
  * @example const place = useAppPlace(api)
  */
-function useAppPlace(api: AppPlaceAPI): AppPlace | null {
+export function useAppPlace(api: AppPlaceAPI): AppPlace | null {
   const [place, setPlace] = useState<AppPlace | null>(null)
   useCycleEffect(() => {
     let alive = true
@@ -71,7 +71,7 @@ function useHasFinishedLine({ store, main }: EditorProps): boolean {
   useCycleEffect(() => {
     let alive = true
     void store.host
-      .undoHistory(generation, 0, 1)
+      .undoHistory(generation, 0, 1, '')
       .then(({ total }) => alive && setIsFinishedBefore(total > 0))
       // The next finished line asks again.
       .catch(() => undefined)
@@ -132,7 +132,12 @@ function Line({
   children?: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-3 font-sans text-xs text-muted-foreground">
+    <div
+      className={cn(
+        'flex items-center gap-3 pl-5 pr-2 font-sans text-xs text-muted-foreground',
+        message && 'min-h-10 border-t border-border py-1',
+      )}
+    >
       <p role="status" className="min-w-0 flex-1 leading-4">
         {message}
       </p>
@@ -142,24 +147,22 @@ function Line({
 }
 
 /**
- * Shows settings that need the Applications folder, and the move in their place anywhere else.
+ * Offers the move in place of the settings that need the Applications folder.
  *
  * macOS and Chrome keep the path of the app for them, and that path goes away with the DMG.
- * {@link ElectronSettingsPage} puts its rows inside.
- * @example <InApplicationsFolder api={api.place}><NativeSwitchRow id="start-at-login" … /></InApplicationsFolder>
+ * {@link ElectronSettingsPage} shows it when the app runs from anywhere else.
+ * @example {place?.needsMove && <MoveForSettings api={api.place} place={place} />}
  */
-export function InApplicationsFolder({
+export function MoveForSettings({
   api,
-  children,
+  place,
 }: {
   api: AppPlaceAPI
-  children: ReactNode
+  place: AppPlace
 }) {
-  const place = useAppPlace(api)
-  if (!place?.needsMove) return <>{children}</>
   return (
     <MoveOffer api={api} place={place}>
-      Start at Login, the Chrome extension, updates and AI agents need it there.
+      Start at login, the Chrome extension, updates and AI agents need it there.
     </MoveOffer>
   )
 }

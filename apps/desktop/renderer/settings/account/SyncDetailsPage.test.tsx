@@ -76,19 +76,19 @@ test('shows "No sync issues" with no sign-in prompt when nothing needs a look', 
   expect(screen.queryByText(/sign in/i)).toBeNull()
 })
 
-test('always offers Back to Settings at the top of the page', async () => {
+test('always offers Back to Account at the top of the page', async () => {
   // Arrange
   const user = userEvent.setup()
   const onBack = vi.fn()
   await renderWithSettings(<SyncDetailsPage onBack={onBack} />)
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Back to Settings/ }))
+  await user.click(screen.getByRole('button', { name: /Back to Account/ }))
 
   // Assert
   expect(onBack).toHaveBeenCalledOnce()
   const first = screen.getAllByRole('button')[0]
-  expect(first).toHaveAccessibleName(/Back to Settings/)
+  expect(first).toHaveAccessibleName(/Back to Account/)
 })
 
 test('a conflict row shows both values and Use / Keep actions', async () => {
@@ -101,7 +101,7 @@ test('a conflict row shows both values and Use / Keep actions', async () => {
   const row = (await screen.findByText('Work')).closest('li')!
   expect(within(row).getByText('Color')).toBeVisible()
   expect(row).toHaveTextContent('On this Mac: red')
-  expect(row).toHaveTextContent('On the Dashboard: blue')
+  expect(row).toHaveTextContent('On CoreLive Dashboard: blue')
   expect(within(row).getByRole('button', { name: 'Use "red"' })).toBeVisible()
   expect(within(row).getByRole('button', { name: 'Keep "blue"' })).toBeVisible()
 })
@@ -250,7 +250,7 @@ test('a digest-mismatch row says the change was kept on this Mac and Try again r
   // Act
   expect(
     await screen.findByText(
-      "Couldn't apply a change. It was kept on this Mac.",
+      'Could not apply a change. It was kept on this Mac.',
     ),
   ).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Try again' }))
@@ -272,7 +272,9 @@ test('a blocked category deletion lets the user rename the remaining child', asy
 
   // Assert
   expect(
-    await screen.findByText(`Couldn't remove "Archive" on the Dashboard.`),
+    await screen.findByText(
+      `Could not remove "Archive" on CoreLive Dashboard.`,
+    ),
   ).toBeVisible()
 
   // Act
@@ -293,7 +295,7 @@ test('a blocked category deletion lets the user rename the remaining child', asy
   )
 })
 
-test('requests to keep the category on the Dashboard after a blocked deletion', async () => {
+test('requests to keep the category on CoreLive Dashboard after a blocked deletion', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(
@@ -303,7 +305,9 @@ test('requests to keep the category on the Dashboard after a blocked deletion', 
 
   // Act
   await user.click(
-    await screen.findByRole('button', { name: 'Keep it on the Dashboard' }),
+    await screen.findByRole('button', {
+      name: 'Keep it on CoreLive Dashboard',
+    }),
   )
 
   // Assert
@@ -316,7 +320,7 @@ test('requests to keep the category on the Dashboard after a blocked deletion', 
   )
 })
 
-test('a waiting row says the Dashboard has not confirmed yet and offers no action', async () => {
+test('a waiting row says CoreLive Dashboard has not confirmed yet and offers no action', async () => {
   // Arrange / Act
   await renderWithSettings(<SyncDetailsPage onBack={vi.fn()} />, {
     syncDetails: withRows([WAITING]),
@@ -325,12 +329,12 @@ test('a waiting row says the Dashboard has not confirmed yet and offers no actio
   // Assert
   const row = (await screen.findByText('Reading')).closest('li')!
   expect(
-    within(row).getByText('Waiting for the Dashboard to confirm a change'),
+    within(row).getByText('Waiting for CoreLive Dashboard to confirm a change'),
   ).toBeVisible()
   expect(within(row).queryAllByRole('button')).toHaveLength(0)
 })
 
-test('an informational row says it was changed back to match the Dashboard', async () => {
+test('an informational row says it was changed back to match CoreLive Dashboard', async () => {
   // Arrange / Act
   await renderWithSettings(<SyncDetailsPage onBack={vi.fn()} />, {
     syncDetails: withRows([
@@ -348,7 +352,7 @@ test('an informational row says it was changed back to match the Dashboard', asy
 
   // Assert
   expect(
-    await screen.findByText('Changed back to match the Dashboard.'),
+    await screen.findByText('Changed back to match CoreLive Dashboard.'),
   ).toBeVisible()
 })
 
@@ -388,7 +392,7 @@ test('a failed action shows "Couldn\'t apply. Try again." on the row and keeps i
   await user.click(await screen.findByRole('button', { name: 'Use "red"' }))
 
   // Assert
-  expect(await screen.findByText("Couldn't apply. Try again.")).toBeVisible()
+  expect(await screen.findByText('Could not apply. Try again.')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Use "red"' })).toBeEnabled()
 })
 
@@ -406,7 +410,7 @@ test('a rejected action returns the row to "Couldn\'t apply. Try again." with it
   await user.click(await screen.findByRole('button', { name: 'Use "red"' }))
 
   // Assert
-  expect(await screen.findByText("Couldn't apply. Try again.")).toBeVisible()
+  expect(await screen.findByText('Could not apply. Try again.')).toBeVisible()
   expect(screen.queryByText('Applying…')).toBeNull()
   expect(screen.getByRole('button', { name: 'Use "red"' })).toBeEnabled()
 })
@@ -484,9 +488,11 @@ test('History lists the migration summary with Open recovery copies, preserved b
   )
 
   // Assert
-  expect(history).toHaveTextContent('4 drafts, 120 keeps, 2 recovery copies')
+  expect(history).toHaveTextContent(
+    '4 drafts, 120 finished lines, 2 recovery copies',
+  )
   expect(history).toHaveTextContent('Kept as a backup: old-workspace.json')
-  expect(history).toHaveTextContent('Changed back to match the Dashboard.')
+  expect(history).toHaveTextContent('Changed back to match CoreLive Dashboard.')
   expect(fake.api.liveEditor.show).toHaveBeenCalledOnce()
 })
 
@@ -572,7 +578,7 @@ test('an import with no recovery copies waiting keeps its summary but offers no 
     await screen.findByRole('heading', { name: 'History' })
   ).closest('section')!
   expect(history).toHaveTextContent(
-    "Brought your earlier writing into this Mac's workspace: 2 drafts, 5 keeps, 0 recovery copies. 1 earlier files kept as backups.",
+    "Brought your earlier writing into this Mac's workspace: 2 drafts, 5 finished lines, 0 recovery copies. 1 earlier files kept as backups.",
   )
   expect(
     within(history).queryByRole('button', { name: 'Open recovery copies' }),
@@ -683,7 +689,7 @@ test('a fresh install with preserved backups lists them in History without "Noth
   ).toBeNull()
 })
 
-// Regression: /ship pre-landing review on 2026-11-03 — after the zero-count summary was hidden, History said "Nothing here yet." right under "Kept on the Dashboard only"
+// Regression: /ship pre-landing review on 2026-11-03 — after the zero-count summary was hidden, History said "Nothing here yet." right under "Kept on CoreLive Dashboard only"
 test('History with dashboard-only writing does not also say "Nothing here yet"', async () => {
   // Arrange
   const syncDetails = withRows([], {
@@ -708,7 +714,7 @@ test('History with dashboard-only writing does not also say "Nothing here yet"',
     await screen.findByRole('heading', { name: 'History' })
   ).closest('section')!
   expect(
-    within(history).getByText('Kept on the Dashboard only: 3'),
+    within(history).getByText('Kept on CoreLive Dashboard only: 3'),
   ).toBeVisible()
   expect(within(history).queryByText('Nothing here yet.')).toBeNull()
 })

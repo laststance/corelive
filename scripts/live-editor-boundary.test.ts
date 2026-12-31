@@ -33,6 +33,9 @@ const SHARED_SUBPATHS = [
   'hooks/',
   'cn',
   'categoryHierarchy',
+  // The color of a category, on the Dashboard and in the Mac app.
+  'categoryColors',
+  'pickUnusedCategoryColor',
   'heatmap-intensity',
   // The start page shows a working note, so finished lines are read and drawn by the same code (#281).
   'checkbox-lines',

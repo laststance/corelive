@@ -18,6 +18,8 @@ export function useEditorWindowSettings(
   onError: (message: string, error: unknown) => void,
 ) {
   const [opacity, setOpacity] = useState<number>(LIVE_EDITOR_OPACITY_MAX)
+  /** The key that brings the window back; empty until main answered, or without a key. */
+  const [shortcut, setShortcut] = useState('')
   const [isLiveEditorConfigReady, setIsLiveEditorConfigReady] =
     useState<boolean>(false)
   const [spacesTrackingEnabled, setSpacesTrackingEnabled] =
@@ -37,10 +39,12 @@ export function useEditorWindowSettings(
     void Promise.all([
       api.window.getOpacity(),
       api.spaces?.getVisibleOnAllWorkspaces?.() ?? Promise.resolve(false),
+      api.window.getShortcut(),
     ])
-      .then(([opacityValue, followsSpaces]) => {
+      .then(([opacityValue, followsSpaces, accelerator]) => {
         if (cancelled) return
         setOpacity(opacityValue)
+        setShortcut(accelerator)
         setSpacesTrackingEnabled(followsSpaces)
         setIsLiveEditorConfigReady(true)
       })
@@ -48,7 +52,10 @@ export function useEditorWindowSettings(
         // Failures here keep the safe defaults seeded by useState; surface
         // a toast so the user knows their persisted settings didn't load.
         if (cancelled) return
-        onError('Failed to load LiveEditor settings', error)
+        onError(
+          'Could not read the settings of this window, so it shows the default ones. Close LiveEditor and open it again.',
+          error,
+        )
         setIsLiveEditorConfigReady(true)
       })
     return (): void => {
@@ -66,7 +73,10 @@ export function useEditorWindowSettings(
       await getHost().window.setOpacity(clamped)
       onChanged()
     } catch (error) {
-      onError('Failed to update window opacity', error)
+      onError(
+        'Could not change the window opacity. It stays as it was. Please try again.',
+        error,
+      )
       // Reload the last confirmed native value after a failed optimistic update.
       const restored = await getHost()
         .window.getOpacity()
@@ -81,7 +91,7 @@ export function useEditorWindowSettings(
   }
 
   /**
-   * Applies the Mac Spaces tracking switch from the LiveEditor header.
+   * Applies "Show on all desktops" from the window options of LiveEditor.
    *
    * @param enabled - true keeps both utility panels visible across Spaces.
    * @returns Promise that settles after the main process confirms or rolls back.
@@ -104,7 +114,10 @@ export function useEditorWindowSettings(
       onChanged()
     } catch (error) {
       setSpacesTrackingEnabled(previous)
-      onError('Could not change Follow Spaces. Please try again.', error)
+      onError(
+        'Could not change “Show on all desktops”. It stays as it was. Please try again.',
+        error,
+      )
     } finally {
       isUpdatingSpacesTrackingRef.current = false
       setIsUpdatingSpacesTracking(false)
@@ -113,6 +126,7 @@ export function useEditorWindowSettings(
 
   return {
     opacity,
+    shortcut,
     spacesTrackingEnabled,
     isUpdatingSpacesTracking,
     isLiveEditorConfigReady,

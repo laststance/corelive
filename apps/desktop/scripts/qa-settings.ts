@@ -159,6 +159,8 @@ if (!spec) {
       getChromeExtension: async () => false,
       setChromeExtension: async () => true,
       showChromeExtensionFolder: async () => true,
+      openDocumentation: async () => undefined,
+      lastSection: async (section) => section,
     },
     agents: {
       list: async () => structuredClone(agents),
@@ -184,7 +186,7 @@ if (!spec) {
       show: async () => {},
       getOpacity: async () => 1,
       setOpacity: async (value) => value,
-      getShortcut: async () => '',
+      getShortcut: async () => 'Alt+Space',
       setShortcut: async () => true,
       getShortcutSecondary: async () => '',
       setShortcutSecondary: async () => true,

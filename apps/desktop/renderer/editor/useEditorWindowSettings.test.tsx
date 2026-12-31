@@ -23,6 +23,7 @@ test('a rejected opacity save restores the last native value instead of leaving 
   const host = {
     window: {
       getOpacity: vi.fn(async () => persistedState.opacity),
+      getShortcut: vi.fn(async () => 'Alt+Space'),
       setOpacity,
     },
     spaces: {

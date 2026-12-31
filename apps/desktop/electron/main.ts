@@ -20,6 +20,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  DOCUMENTATION_URL,
   LIVE_EDITOR_SHORTCUT_IDS,
   type LiveEditorShortcutId,
 } from '@corelive/desktop-contract/constants'
@@ -1448,7 +1449,20 @@ function setupIPCHandlers(): void {
   typedHandle('settings:setChromeExtension', async (_event, enabled) =>
     chromeExtension.set(enabled),
   )
-  typedHandle('settings:showChromeExtensionFolder', chromeExtension.showFolder)
+  let lastSettingsSection: string | null = null
+  typedHandle('settings:lastSection', (_event, section) => {
+    lastSettingsSection = section ?? lastSettingsSection
+    return lastSettingsSection
+  })
+  typedHandle('settings:openDocumentation', async () =>
+    shell.openExternal(DOCUMENTATION_URL),
+  )
+  typedHandle('settings:showChromeExtensionFolder', () => {
+    const isShown = chromeExtension.showFolder()
+    // The next steps are in Chrome, and Settings has the words for them.
+    if (isShown) windowManager?.keepSettingsOpen()
+    return isShown
+  })
 
   registerAgentHandlers(
     () => windowManager?.getSettingsWindow() ?? null,

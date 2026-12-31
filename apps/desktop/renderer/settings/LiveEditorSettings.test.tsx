@@ -110,7 +110,7 @@ function renderSplitSettings(): void {
       {(controls) => (
         <>
           <section aria-label="LiveEditor">{controls.opacity}</section>
-          <section aria-label="Shortcuts & Sound">{controls.shortcuts}</section>
+          <section aria-label="Shortcuts & sound">{controls.shortcuts}</section>
           <section aria-label="Application">{controls.config}</section>
         </>
       )}
@@ -151,7 +151,7 @@ describe('LiveEditorSettings', () => {
     expect(screen.getByText('70%')).toBeInTheDocument()
     // The capture box renders the bound chord as a macOS glyph, not the raw
     // "Alt+Space" accelerator string.
-    expect(screen.getByLabelText('Toggle shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
     expect(consoleErrorSpy).not.toHaveBeenCalledWith(
       expect.stringContaining(
         'React has detected a change in the order of Hooks',
@@ -167,7 +167,7 @@ describe('LiveEditorSettings', () => {
       secondaryShortcut: '',
     })
     render(<LiveEditorSettings />)
-    const secondBox = await screen.findByLabelText('Second toggle shortcut')
+    const secondBox = await screen.findByLabelText('Second shortcut')
 
     // Act: record ⌘3 into the SECOND box.
     fireEvent.click(secondBox)
@@ -176,7 +176,7 @@ describe('LiveEditorSettings', () => {
     // Assert: the second slot took the new chord and the first kept its own.
     expect(setShortcutSecondaryMock).toHaveBeenCalledWith('CommandOrControl+3')
     expect(setShortcutMock).not.toHaveBeenCalled()
-    expect(screen.getByLabelText('Toggle shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
   })
 
   test('hides the second shortcut box on a desktop app whose preload predates it', async () => {
@@ -192,13 +192,46 @@ describe('LiveEditorSettings', () => {
     render(<LiveEditorSettings />)
 
     // Assert: the first box still works; the second is not offered at all.
-    expect(await screen.findByLabelText('Toggle shortcut')).toHaveTextContent(
-      '⌥Space',
+    expect(await screen.findByLabelText('Shortcut')).toHaveTextContent(
+      '⌥ space',
     )
-    expect(
-      screen.queryByLabelText('Second toggle shortcut'),
-    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Second shortcut')).not.toBeInTheDocument()
   })
+
+  // Value: protects=copying and pasting in every other app; fails_when=a key that all apps need, or the key of the other slot, is saved; no_claim=keys that only some apps use.
+  test.each([
+    [
+      'KeyC',
+      { metaKey: true },
+      'Every app needs ⌘C for itself. Choose other keys.',
+    ],
+    [
+      'Space',
+      { altKey: true },
+      'The other shortcut has these keys already. Choose other keys.',
+    ],
+  ])(
+    'refuses %s for the second shortcut and says why in its row',
+    async (code, modifier, reason) => {
+      // Arrange
+      installLiveEditorBridge({
+        opacity: 0.7,
+        shortcut: 'Alt+Space',
+        secondaryShortcut: '',
+      })
+      render(<LiveEditorSettings />)
+      const secondBox = await screen.findByLabelText('Second shortcut')
+
+      // Act
+      fireEvent.click(secondBox)
+      fireEvent.keyDown(secondBox, { code, ...modifier })
+
+      // Assert
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason)
+      expect(setShortcutSecondaryMock).not.toHaveBeenCalled()
+      expect(secondBox).toHaveTextContent('Click to set')
+    },
+  )
 
   test('reverts the binding and explains why when the captured chord is already in use', async () => {
     // Arrange: load with Alt+Space bound, then make the next register attempt fail.
@@ -207,8 +240,8 @@ describe('LiveEditorSettings', () => {
       shortcut: 'Alt+Space',
     })
     renderSplitSettings()
-    const box = await screen.findByLabelText('Toggle shortcut')
-    expect(box).toHaveTextContent('⌥Space')
+    const box = await screen.findByLabelText('Shortcut')
+    expect(box).toHaveTextContent('⌥ space')
     // The main process rejects the next accelerator as already registered.
     setShortcutMock.mockResolvedValueOnce(false)
 
@@ -220,9 +253,9 @@ describe('LiveEditorSettings', () => {
     // accepted binding rather than keeping the rejected ⌘3.
     expect(
       await within(
-        screen.getByRole('region', { name: 'Shortcuts & Sound' }),
+        screen.getByRole('region', { name: 'Shortcuts & sound' }),
       ).findByRole('alert'),
-    ).toHaveTextContent("That combo's already in use — try another.")
+    ).toHaveTextContent('Another app uses ⌘3. Choose other keys.')
     expect(
       within(screen.getByRole('region', { name: 'LiveEditor' })).queryByRole(
         'alert',
@@ -233,7 +266,7 @@ describe('LiveEditorSettings', () => {
         'alert',
       ),
     ).toBeNull()
-    expect(box).toHaveTextContent('⌥Space')
+    expect(box).toHaveTextContent('⌥ space')
   })
 
   test('degrades gracefully when an old preload exposes liveEditor but not the settings getters', async () => {
@@ -309,7 +342,7 @@ describe('LiveEditorSettings', () => {
 
     // Assert: config and shortcut controls stay; the window toggle is gone.
     expect(openConfig).toBeVisible()
-    expect(screen.getByLabelText('Toggle shortcut')).toBeVisible()
+    expect(screen.getByLabelText('Shortcut')).toBeVisible()
     expect(
       screen.queryByRole('button', { name: 'Toggle LiveEditor window' }),
     ).not.toBeInTheDocument()
@@ -351,9 +384,9 @@ describe('LiveEditorSettings', () => {
     // Assert
     const application = screen.getByRole('region', { name: 'Application' })
     expect(await within(application).findByRole('alert')).toHaveTextContent(
-      'Failed to open config file',
+      'Could not open the file. Please try again.',
     )
-    const box = screen.getByLabelText('Toggle shortcut')
+    const box = screen.getByLabelText('Shortcut')
     fireEvent.click(box)
     fireEvent.keyDown(box, { code: 'Digit3', metaKey: true })
     expect(await within(application).findByRole('alert')).toBeVisible()
@@ -364,7 +397,7 @@ describe('LiveEditorSettings', () => {
     ).toBeNull()
     expect(
       within(
-        screen.getByRole('region', { name: 'Shortcuts & Sound' }),
+        screen.getByRole('region', { name: 'Shortcuts & sound' }),
       ).queryByRole('alert'),
     ).toBeNull()
   })
@@ -380,12 +413,12 @@ describe('LiveEditorSettings', () => {
     // Assert
     const liveEditor = await screen.findByRole('region', { name: 'LiveEditor' })
     expect(await within(liveEditor).findByRole('alert')).toHaveTextContent(
-      'Failed to load window opacity',
+      'Could not read the opacity. Close Settings and open it again.',
     )
-    expect(screen.getByLabelText('Toggle shortcut')).toHaveTextContent('⌥Space')
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
     expect(
       within(
-        screen.getByRole('region', { name: 'Shortcuts & Sound' }),
+        screen.getByRole('region', { name: 'Shortcuts & sound' }),
       ).queryByRole('alert'),
     ).toBeNull()
   })
@@ -441,25 +474,41 @@ describe('LiveEditorSettings', () => {
     openConfigMock.mockResolvedValueOnce(false)
     renderSplitSettings()
     expect(
-      await screen.findByText('Failed to load window opacity'),
+      await screen.findByText(
+        'Could not read the opacity. Close Settings and open it again.',
+      ),
     ).toBeVisible()
     expect(
-      await screen.findByText('Failed to load toggle shortcuts'),
+      await screen.findByText(
+        'Could not read the shortcuts. Close Settings and open it again.',
+      ),
     ).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Open config.json' }))
-    expect(await screen.findByText('Failed to open config file')).toBeVisible()
+    expect(
+      await screen.findByText('Could not open the file. Please try again.'),
+    ).toBeVisible()
 
     // Act: the Settings window regains focus and the native reads now succeed.
     fireEvent.focus(window)
 
     // Assert: only the successfully reloaded sources lose their error messages.
     await waitFor(() => {
-      expect(screen.queryByText('Failed to load window opacity')).toBeNull()
-      expect(screen.queryByText('Failed to load toggle shortcuts')).toBeNull()
+      expect(
+        screen.queryByText(
+          'Could not read the opacity. Close Settings and open it again.',
+        ),
+      ).toBeNull()
+      expect(
+        screen.queryByText(
+          'Could not read the shortcuts. Close Settings and open it again.',
+        ),
+      ).toBeNull()
     })
     expect(screen.getByText('70%')).toBeVisible()
-    expect(screen.getByLabelText('Toggle shortcut')).toHaveTextContent('⌥Space')
-    expect(screen.getByText('Failed to open config file')).toBeVisible()
+    expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
+    expect(
+      screen.getByText('Could not open the file. Please try again.'),
+    ).toBeVisible()
     expect(getOpacityMock).toHaveBeenCalledTimes(2)
     expect(getShortcutMock).toHaveBeenCalledTimes(2)
   })

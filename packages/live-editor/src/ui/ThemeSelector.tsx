@@ -21,6 +21,8 @@ export interface ThemeSelectorProps {
   persistence: ThemePersistence
   /** One sentence below "Palette", for a host whose previews need an explanation. */
   paletteHint?: string
+  /** The device as its owner calls it, for the sentence about its light or dark setting. */
+  device?: string
 }
 
 /** Label + icon for each mode-axis option (shared with the sidebar quick-switch). */
@@ -36,7 +38,7 @@ export const MODE_META: Record<
 /**
  * Two-axis theme picker for the Settings page: a mode toggle (Light / Dark /
  * System) plus a family grid whose cards preview each family's real tokens at the
- * current mode. System is offered only for the Default family (design Fork A —
+ * current mode. System is on only for the Default family (design Fork A —
  * every other family, Warm Cathedral included, is an explicit choice); while a
  * non-Default palette is active a helper line explains how to follow the device
  * setting. Picks flow through `useThemeAxis`, which maps the (family, mode) pair
@@ -50,17 +52,38 @@ export const MODE_META: Record<
 export const ThemeSelector = function ThemeSelector({
   persistence,
   paletteHint,
+  device = 'your device',
 }: ThemeSelectorProps) {
   const {
     family,
     mode,
+    isSystem,
     resolvedMode,
     availableModes,
     families,
     selectMode,
+    setMode,
     selectFamily,
     mounted,
   } = deriveThemeAxis(persistence)
+
+  // Trying a palette must not cost the choice to follow the Mac: going back to Default restores it.
+  const wasSystem = useRef(false)
+  const chooseMode = (value: string): void => {
+    // A press on the mode that is on already sends an empty value, which changes nothing.
+    if (value === '') return
+    wasSystem.current = false
+    selectMode(value)
+  }
+  const chooseFamily = (value: string): void => {
+    if (value === 'default' && wasSystem.current) {
+      wasSystem.current = false
+      setMode('system')
+      return
+    }
+    wasSystem.current ||= isSystem
+    selectFamily(value)
+  }
 
   // System only exists for Default, so every other palette gets the helper line.
   const showSystemHint = family !== 'default'
@@ -89,7 +112,7 @@ export const ThemeSelector = function ThemeSelector({
             <ToggleGroup
               type="single"
               value={mode}
-              onValueChange={selectMode}
+              onValueChange={chooseMode}
               // An arrow key chooses, like in the palettes below and in every other radio group.
               onKeyDown={({ key }) => {
                 followsFocus.current = key.startsWith('Arrow')
@@ -101,14 +124,16 @@ export const ThemeSelector = function ThemeSelector({
               aria-label="Theme mode"
               aria-describedby={showSystemHint ? systemHintId : undefined}
             >
-              {availableModes.map((modeChoice) => {
+              {(['light', 'dark', 'system'] as const).map((modeChoice) => {
                 const { label, Icon } = MODE_META[modeChoice]
                 return (
                   <ToggleGroupItem
                     key={modeChoice}
                     value={modeChoice}
+                    // It stays in sight, so nobody has to search for it, and the sentence of the picker says why it is off.
+                    disabled={!availableModes.includes(modeChoice)}
                     onFocus={() => {
-                      if (followsFocus.current) selectMode(modeChoice)
+                      if (followsFocus.current) chooseMode(modeChoice)
                     }}
                     aria-label={label}
                     data-testid={`theme-mode-${modeChoice}`}
@@ -134,7 +159,7 @@ export const ThemeSelector = function ThemeSelector({
             </div>
             <RadioGroup
               value={family}
-              onValueChange={selectFamily}
+              onValueChange={chooseFamily}
               aria-label="Theme palette"
               className="settings-theme-grid auto-rows-fr gap-3"
             >
@@ -190,7 +215,7 @@ export const ThemeSelector = function ThemeSelector({
                   id={systemHintId}
                   className="type-small text-muted-foreground"
                 >
-                  To follow your device&apos;s light or dark setting, choose the
+                  To follow {device}&apos;s light or dark setting, choose the
                   Default palette, then select System.
                 </p>
               )}

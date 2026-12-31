@@ -3,10 +3,10 @@
 /**
  * @fileoverview Manual app-update controls for the Electron Settings page.
  *
- * Surfaces a "Check for Updates" action when auto-update does not fire on its
+ * Surfaces a "Check for updates" action when auto-update does not fire on its
  * own. The mounted Settings page polls the main process's current status;
  * update checks resolve only after the native check settles. When a download finishes, a
- * "Restart to Update" button calls `updater.quitAndInstall()`.
+ * "Restart to update" button calls `updater.quitAndInstall()`.
  *
  * @module components/electron/AppUpdateSettings
  */
@@ -60,11 +60,11 @@ function formatUpdaterStatus(rawMessage: string): string {
   }
 
   if (rawMessage === 'Error in auto-updater') {
-    return "Couldn't check for updates. Try again in a moment."
+    return 'Could not check for updates. Try again in a moment.'
   }
 
   if (rawMessage === 'Failed to download update') {
-    return "Couldn't download the update. Try checking again."
+    return 'Could not download the update. Try checking again.'
   }
 
   return rawMessage
@@ -110,6 +110,12 @@ export const AppUpdateSettings = function AppUpdateSettings({
           : updaterStatus.message
             ? formatUpdaterStatus(updaterStatus.message)
             : null
+
+  const hasFailed =
+    !isChecking &&
+    (actionError !== null ||
+      updaterStatus.message === 'Error in auto-updater' ||
+      updaterStatus.message === 'Failed to download update')
 
   // Clear an old action error only when native update work advances, not on identical polls.
   useUpdateEffect(() => {
@@ -202,7 +208,7 @@ export const AppUpdateSettings = function AppUpdateSettings({
     } catch (installError: unknown) {
       log.error('Failed to restart for update:', installError)
       // Keep the ready update available while reporting a failed restart attempt.
-      setActionError("Couldn't restart CoreLive. Try again.")
+      setActionError('Could not restart CoreLive. Try again.')
     }
   }
 
@@ -234,7 +240,7 @@ export const AppUpdateSettings = function AppUpdateSettings({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           size="sm"
           onClick={handleCheckForUpdates}
           disabled={isChecking || downloadProgress !== null}
@@ -249,21 +255,24 @@ export const AppUpdateSettings = function AppUpdateSettings({
             ? 'Checking…'
             : downloadProgress
               ? 'Downloading…'
-              : 'Check for Updates'}
+              : 'Check for updates'}
         </Button>
 
         {updateDownloaded ? (
           <Button type="button" size="sm" onClick={handleRestartToUpdate}>
-            Restart to Update
+            Restart to update
           </Button>
         ) : null}
       </div>
 
       {statusMessage ? (
         <p
-          className="text-sm text-muted-foreground"
-          role="status"
-          aria-live="polite"
+          className={
+            hasFailed
+              ? 'text-sm text-destructive'
+              : 'text-sm text-muted-foreground'
+          }
+          role={hasFailed ? 'alert' : 'status'}
         >
           {statusMessage}
         </p>

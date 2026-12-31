@@ -1079,13 +1079,25 @@ export class OfflineEditorController {
     return this.requireContext(generation).worker.call('draftPage', input)
   }
 
+  /** The folder that holds the notes, their recovery copy and their archive. */
+  get filesFolder(): string {
+    return this.options.directory
+  }
+
   /** Keeps every eligible restart Undo available beyond the small initial toast projection.
-   * @example await controller.undoHistory(generation, 20, 50)
+   * @param search - Leaves only the lines that contain this text.
+   * @example await controller.undoHistory(generation, 20, 50, 'invoice')
    */
-  async undoHistory(generation: number, offset: number, limit: number) {
+  async undoHistory(
+    generation: number,
+    offset: number,
+    limit: number,
+    search = '',
+  ) {
     return this.requireContext(generation).worker.call('undoHistory', {
       offset,
       limit,
+      search,
     })
   }
 

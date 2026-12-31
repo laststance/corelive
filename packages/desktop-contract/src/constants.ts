@@ -30,6 +30,9 @@ export const AUTH_PATHNAMES: readonly string[] = [
   SIGN_UP_PATHNAME,
 ]
 
+/** Where Help ▸ Documentation and Settings ▸ Application ▸ Documentation lead. */
+export const DOCUMENTATION_URL = 'https://github.com/laststance/corelive#readme'
+
 /**
  * Chromium net error for an intentionally cancelled load (`net::ERR_ABORTED`).
  * It fires during the normal `/panel` → `/login` redirect chain, so the startup
@@ -128,11 +131,17 @@ export const WINDOW_STATE_MAX_HEIGHT_PX = 1500
 // Settings popover window
 // ============================================================================
 
-/** Default width of the Settings tray popover. */
-export const SETTINGS_POPOVER_DEFAULT_WIDTH_PX = 360
+/** Default width of the Settings tray popover: room for the sections beside their controls. */
+export const SETTINGS_POPOVER_DEFAULT_WIDTH_PX = 640
 
 /** Default height of the Settings tray popover. */
-export const SETTINGS_POPOVER_DEFAULT_HEIGHT_PX = 380
+export const SETTINGS_POPOVER_DEFAULT_HEIGHT_PX = 560
+
+/** The default size until version 0.33. A config file with exactly this size was never resized by hand. */
+export const SETTINGS_POPOVER_OLD_DEFAULT_SIZE_PX = {
+  width: 360,
+  height: 380,
+} as const
 
 /** Minimum width the user can drag the Settings popover to. */
 export const SETTINGS_POPOVER_MIN_WIDTH_PX = 320
@@ -168,62 +177,62 @@ export const DEFAULT_SHORTCUT_OPEN_SOUND_ENABLED = true
 export const SHORTCUT_OPEN_SOUND_CUES = [
   {
     id: 'balanced-deep-thock',
-    label: 'Balanced deep thock',
-    description: 'A restrained Realforce-like thock with a clean finish.',
+    label: 'Deep',
+    description: 'One low key press.',
     filename: '01-balanced-deep-thock.mp3',
   },
   {
     id: 'soft-double-thock',
-    label: 'Soft double thock',
-    description: 'Two soft keys with a warm, cushioned return.',
+    label: 'Soft, two taps',
+    description: 'Two soft key presses.',
     filename: '02-soft-double-thock.mp3',
   },
   {
     id: 'typebar-over-thock',
-    label: 'Typebar over thock',
-    description: 'A subtle typewriter strike layered over a deep key.',
+    label: 'Typewriter',
+    description: 'A typewriter key.',
     filename: '03-typebar-over-thock.mp3',
   },
   {
     id: 'velvet-capacitive-key',
-    label: 'Velvet capacitive key',
-    description: 'A muted electro-capacitive press with a velvety release.',
+    label: 'Quiet',
+    description: 'A key press that is hardly heard.',
     filename: '04-velvet-capacitive-key.mp3',
   },
   {
     id: 'damped-enter-latch',
-    label: 'Damped Enter latch',
-    description: 'A weightier Enter-key latch with soft damping.',
+    label: 'Return key',
+    description: 'The large return key of a keyboard.',
     filename: '05-damped-enter-latch.mp3',
   },
   {
     id: 'pbt-thock-metal-tick',
-    label: 'PBT thock + metal tick',
-    description: 'A compact PBT thock with a faint metal accent.',
+    label: 'Metal tick',
+    description: 'A short key press with a metal sound.',
     filename: '06-pbt-thock-metal-tick.mp3',
   },
   {
     id: 'felted-office-thock',
-    label: 'Felted office thock',
-    description: 'A quiet office key softened with felt.',
+    label: 'Office keyboard',
+    description: 'A quiet key of an office keyboard.',
     filename: '07-felted-office-thock.mp3',
   },
   {
     id: 'walnut-desk-thock',
-    label: 'Walnut desk thock',
-    description: 'A warm thock with a gentle wooden desk resonance.',
+    label: 'Wooden desk',
+    description: 'A key press on a wooden desk.',
     filename: '08-walnut-desk-thock.mp3',
   },
   {
     id: 'three-key-flourish',
-    label: 'Three-key flourish',
-    description: 'A brief three-key cadence with restrained rhythm.',
+    label: 'Three keys',
+    description: 'Three quick key presses.',
     filename: '09-three-key-flourish.mp3',
   },
   {
     id: 'press-release-mechanism',
-    label: 'Press-release mechanism',
-    description: 'A detailed press-and-release mechanism in one compact cue.',
+    label: 'Press and release',
+    description: 'A key going down and up.',
     filename: '10-press-release-mechanism.mp3',
   },
 ] as const

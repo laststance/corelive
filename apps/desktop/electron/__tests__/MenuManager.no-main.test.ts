@@ -342,7 +342,7 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
     'Command + W: Close',
     'Command + /: Keyboard Shortcuts',
     '',
-    'You can change the keys for LiveEditor in Settings → Shortcuts & Sound.',
+    'You can change the keys for LiveEditor in Settings → Shortcuts & sound.',
   ])
 })
 

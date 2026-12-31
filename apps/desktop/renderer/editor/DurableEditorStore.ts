@@ -15,6 +15,7 @@ import {
 } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
+import { keepCaretPlace, readCaretPlace } from './caretPlace'
 import type { CategoryCommandOutcome } from './categoryCopy'
 import {
   applyDraftEdits,
@@ -34,6 +35,8 @@ type Buffer = {
   base: OfflineDraft
   rows: DraftRow[]
   version: number
+  /** The version that the last finish was made of; letters typed since then make a higher one. */
+  finishedVersion: number
   acknowledged: number
   edits: DraftEdit[]
   selection: EditorSelection
@@ -94,6 +97,50 @@ const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
 const rowsText = (rows: DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
 
+/** The time that a line gets when it is finished again, and the id of its new completion. */
+interface FinishTime {
+  completionId: string
+  completedAt: number
+  timezone: string
+}
+
+/** A finished line as Details, Your year and the note list it, for a second finish after Undo. */
+export interface UndoneLine {
+  id: string
+  title: string | null
+  /** The words as they were typed. The title can have another name from CoreLive Dashboard. */
+  rawText?: string
+  /** The row that had the words; it is a new one after the line had cleared away. */
+  lineId?: string
+  completedAt: number
+  timezone?: string | null
+  /** Where the line was listed, which can differ from the note with its text. */
+  categoryId?: string | null
+}
+
+/** A line that was finished in this window, for Command+Z. */
+interface FinishedHere extends UndoneLine {
+  noteId: string
+}
+
+/**
+ * Finds the open row that Undo gave its words back, for {@link DurableEditorStore.finishAgain}.
+ * Its own row comes first, then the exact words, then the title: two rows can have the same title.
+ * @example findRow(rows, line)?.id
+ */
+function findRow(rows: DraftRow[], line: UndoneLine): DraftRow | undefined {
+  const open = rows.filter(({ completionId }) => completionId === undefined)
+  return (
+    open.find(({ id }) => id === line.lineId) ??
+    open.find(({ text }) => text === line.rawText) ??
+    open.find(
+      ({ text }) =>
+        normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
+        line.title,
+    )
+  )
+}
+
 /**
  * Owns the bundled editor's live buffer, ordered durable commands and acknowledgement-aware rebase.
  * React subscribes with useSyncExternalStore; the supplied host exposes named operations only.
@@ -136,9 +183,13 @@ export class DurableEditorStore {
   private initializing = false
   private selectionRevision = 0
   private notice: CompletionNotice | null = null
+  /** The lines that were finished since the writer last typed, the newest at the end; Command+Z takes them back one by one. */
+  private finishedSinceTyping: FinishedHere[] = []
+  /** The lines that were opened again since then, for Shift+Command+Z. */
+  private reopened: FinishedHere[] = []
   private exitRequestId: string | null = null
   /** The note that the last accepted command wrote; {@link undo} reads it. */
-  private writtenCategoryId: string | null = null
+  private written: OfflineDraftRecord | null = null
   /** File saves that wait for the end of a composition. */
   private readonly compositionWaiters: (() => void)[] = []
 
@@ -184,6 +235,7 @@ export class DurableEditorStore {
         // A file save lets the writer go on typing, and what is typed meanwhile is saved as usual.
         if (!request.keepsWriting) {
           this.exitRequestId = request.requestId
+          this.rememberCaret()
           this.publish()
         }
         const release = (): void => this.releaseFlush(request.requestId)
@@ -221,6 +273,20 @@ export class DurableEditorStore {
     }
   }
 
+  /** Keeps the place of the caret for the next start, because the window may be about to go.
+   * @example this.rememberCaret()
+   */
+  private rememberCaret(): void {
+    if (!this.current) return
+    const { categoryId, rows, selection } = this.current
+    keepCaretPlace({
+      noteId: categoryId,
+      textLength: rowsText(rows).length,
+      start: selection.start,
+      end: selection.end,
+    })
+  }
+
   /** Detaches UI subscriptions; native hide keeps this store mounted and uses the flush challenge.
    * @example store.disconnect()
    */
@@ -241,6 +307,8 @@ export class DurableEditorStore {
       rowsText(buffer.rows) === text
     )
       return
+    this.finishedSinceTyping = []
+    this.reopened = []
     const change = editDraftRows(buffer.rows, text, range, ++buffer.version)
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
@@ -379,7 +447,7 @@ export class DurableEditorStore {
   /** Captures a keep intent now; mark/clear/count/Undo feedback follows only a durable ACK.
    * @example await store.completeAt(textarea.selectionStart)
    */
-  async completeAt(caret: number): Promise<boolean> {
+  async completeAt(caret: number, time?: FinishTime): Promise<boolean> {
     const buffer = this.current
     if (!buffer || buffer.composing || this.main.phase !== 'ready') return false
     const intent = getKeepLineIntent(rowsText(buffer.rows), caret)
@@ -391,9 +459,11 @@ export class DurableEditorStore {
     const generation = buffer.generation
     const version = buffer.version
     const capturedSelectionVersion = buffer.selectionInputVersion
-    const completedAt = Date.now()
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    const completionId = crypto.randomUUID()
+    const { completionId, completedAt, timezone } = time ?? {
+      completionId: crypto.randomUUID(),
+      completedAt: Date.now(),
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }
     this.completing.add(row.id)
     this.cancelAutosave()
     try {
@@ -471,6 +541,162 @@ export class DurableEditorStore {
     }
   }
 
+  /** Finishes every open line that a selection touches, from the top.
+   * Each line is saved by itself, so a failure in between keeps the ones before it.
+   * @returns Whether there was an open line, and the ids of the completions that were saved.
+   * @example const { finished } = await store.completeLines(field.selectionStart, field.selectionEnd)
+   */
+  async completeLines(
+    start: number,
+    end: number,
+  ): Promise<{ hasOpenLine: boolean; finished: string[] }> {
+    const buffer = this.current
+    const finished: string[] = []
+    if (!buffer) return { hasOpenLine: false, finished }
+    let offset = 0
+    const open = buffer.rows.filter(({ text }) => {
+      const rowStart = offset
+      offset += text.length + 1
+      const isTouched = rowStart < end && rowStart + text.length > start
+      const kind = getKeepLineIntent(text, 0)?.kind
+      return isTouched && kind !== undefined && kind !== 'checked'
+    })
+    for (const { id } of open) {
+      // An earlier line can clear itself away meanwhile, which moves the ones below it.
+      const index = buffer.rows.findIndex((row) => row.id === id)
+      if (this.current !== buffer || index < 0) continue
+      const caret = lineStartOffset(rowsText(buffer.rows), index)
+      const completionId = crypto.randomUUID()
+      const time = {
+        completionId,
+        completedAt: Date.now(),
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      }
+      if (await this.completeAt(caret, time)) finished.push(completionId)
+    }
+    return { hasOpenLine: open.length > 0, finished }
+  }
+
+  /** Finds the completion of the finished line at the caret, to offer Undo for it.
+   * @returns Its id, or null for a line that was typed with its mark.
+   * @example store.completionAt(field.selectionStart)
+   */
+  completionAt(caret: number): string | null {
+    const rows = this.current?.rows ?? []
+    const index = rowsText(rows).slice(0, caret).split('\n').length - 1
+    return rows[index]?.completionId ?? null
+  }
+
+  /** Whether nothing was typed since the last finish in the open note, or since it opened.
+   * @example if (store.isAfterFinish()) startNewLine()
+   */
+  isAfterFinish(): boolean {
+    return this.current?.version === this.current?.finishedVersion
+  }
+
+  /** Finds the line that Command+Z takes back, or null when the writer has typed since.
+   * It works longer than the Undo button is shown, and only in the note that holds the line.
+   * @example const line = store.lastFinish()
+   */
+  lastFinish(): FinishedHere | null {
+    return (
+      this.finishedSinceTyping
+        .filter(({ noteId }) => noteId === this.current?.categoryId)
+        .at(-1) ?? null
+    )
+  }
+
+  /** Finishes the line again that was just opened, with its old time; Shift+Command+Z asks for it.
+   * @returns Whether there was such a line, so that the browser does not redo typing as well.
+   * @example if (store.redoFinish()) event.preventDefault()
+   */
+  redoFinish(): boolean {
+    const last = this.reopened.at(-1)
+    if (!last || last.noteId !== this.current?.categoryId) return false
+    this.reopened.pop()
+    void this.finishAgain(last, last.noteId)
+    return true
+  }
+
+  /**
+   * Finishes a line again after Undo, with the time and the category it had, so that it goes back to its day.
+   *
+   * "Finish again" beside the result of Undo calls it. The line can be in a note that is not open.
+   * Lines with the same words are equal, so any open one of them will do.
+   * @param line - The line as it was listed before Undo.
+   * @param noteId - The note that got its text, from {@link undo}.
+   * @returns
+   * - `finished`: as it was before Undo
+   * - `in-note`: finished, but in the category of the note, because the other one refused it
+   * - `refused`: the line is no longer there or could not be saved
+   * @example await store.finishAgain(line, noteId)
+   */
+  async finishAgain(
+    line: UndoneLine,
+    noteId: string,
+  ): Promise<'finished' | 'in-note' | 'refused'> {
+    const time = {
+      completionId: crypto.randomUUID(),
+      completedAt: line.completedAt,
+      timezone:
+        line.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    }
+    const isFinished =
+      this.current?.categoryId === noteId
+        ? await this.finishRow(line, time)
+        : await this.finishRowElsewhere(line, time, noteId)
+    if (!isFinished) return 'refused'
+    // The text can stand in another note than the line belongs to, after "Change category".
+    const isMoved =
+      !line.categoryId ||
+      line.categoryId === noteId ||
+      (await this.command({
+        type: 'moveCompletion',
+        commandId: crypto.randomUUID(),
+        completionId: time.completionId,
+        categoryId: line.categoryId,
+      }))
+    return isMoved ? 'finished' : 'in-note'
+  }
+
+  /** Finishes a row of the open note, for {@link finishAgain}.
+   * @example await this.finishRow(line, time)
+   */
+  private async finishRow(
+    line: UndoneLine,
+    time: FinishTime,
+  ): Promise<boolean> {
+    const rows = this.current?.rows ?? []
+    const index = rows.findIndex(({ id }) => id === findRow(rows, line)?.id)
+    return (
+      index >= 0 &&
+      this.completeAt(lineStartOffset(rowsText(rows), index), time)
+    )
+  }
+
+  /** Finishes a row of a note that is not open, for {@link finishAgain}. Only the answer to Undo shows its rows.
+   * @example await this.finishRowElsewhere(line, time, noteId)
+   */
+  private async finishRowElsewhere(
+    line: UndoneLine,
+    time: FinishTime,
+    noteId: string,
+  ): Promise<boolean> {
+    if (this.written?.categoryId !== noteId || this.isForNotes(noteId))
+      return false
+    const { rows, revision } = this.written.draft
+    const row = findRow(rows, line)
+    if (!row) return false
+    return this.command({
+      type: 'complete',
+      commandId: crypto.randomUUID(),
+      categoryId: noteId,
+      baseRevision: revision,
+      rowId: row.id,
+      ...time,
+    })
+  }
+
   /** Flushes writing before selection, Undo or a repair changes its durable rows/references.
    * @example await store.command({ type: 'undo', commandId, completionId })
    */
@@ -510,12 +736,26 @@ export class DurableEditorStore {
    * @example const noteId = await store.undo(completion.id)
    */
   async undo(completionId: string): Promise<string | null> {
+    // The line leaves the list now, so a second Command+Z before the answer takes the one before it.
+    const finish = this.finishedSinceTyping.find(
+      ({ id }) => id === completionId,
+    )
+    if (finish) {
+      this.finishedSinceTyping = this.finishedSinceTyping.filter(
+        (each) => each !== finish,
+      )
+      this.reopened.push(finish)
+    }
     const accepted = await this.command({
       type: 'undo',
       commandId: crypto.randomUUID(),
       completionId,
     })
-    return accepted ? this.writtenCategoryId : null
+    if (!accepted && finish) {
+      this.reopened = this.reopened.filter((each) => each !== finish)
+      this.finishedSinceTyping.push(finish)
+    }
+    return accepted ? (this.written?.categoryId ?? null) : null
   }
 
   /**
@@ -709,10 +949,11 @@ export class DurableEditorStore {
               },
             }
           : null)
-      this.writtenCategoryId = written?.categoryId ?? null
+      this.written = written
       if (written) this.acceptWrittenDraft(pending, written)
       if (result.workspace) this.acceptView(pending, result.workspace)
       this.acceptNotice(pending)
+      this.acceptFinish(pending)
       buffer.error = null
       buffer.saveFailed = false
       return true
@@ -887,6 +1128,28 @@ export class DurableEditorStore {
       this.notice = null
   }
 
+  /** Remembers a saved finish for Command+Z, also when only a Retry got the answer.
+   * Letters typed while the answer was on its way are what Command+Z has to take back first.
+   * @example this.acceptFinish(pending)
+   */
+  private acceptFinish({ buffer, command, noticeTitle }: PendingCommand): void {
+    if (
+      command.type !== 'complete' ||
+      command.categoryId !== buffer.categoryId ||
+      buffer.acknowledged !== buffer.version
+    )
+      return
+    buffer.finishedVersion = buffer.version
+    this.finishedSinceTyping.push({
+      id: command.completionId,
+      title: noticeTitle ?? null,
+      lineId: command.rowId,
+      completedAt: command.completedAt,
+      timezone: command.timezone,
+      noteId: command.categoryId,
+    })
+  }
+
   /** Uses a bounded acknowledgement wait; timing out never implies that the command was not committed.
    * @example const result = await this.withDeadline(host.command(generation, command))
    */
@@ -991,6 +1254,14 @@ export class DurableEditorStore {
         item.categoryId === workspace.selectedCategoryId,
     )
     if (!buffer) {
+      const { selectedCategoryId, draft } = workspace
+      const { length } = rowsText(draft.rows)
+      // Writing goes on at the end of a list of lines. A text in a category for notes opens at its start, as files do.
+      const usual = this.isForNotes(selectedCategoryId) ? 0 : length
+      const { start, end } = readCaretPlace(selectedCategoryId, length) ?? {
+        start: usual,
+        end: usual,
+      }
       buffer = {
         ownerId: workspace.ownerId,
         generation,
@@ -998,9 +1269,10 @@ export class DurableEditorStore {
         base: workspace.draft,
         rows: workspace.draft.rows,
         version: 0,
+        finishedVersion: 0,
         acknowledged: 0,
         edits: [],
-        selection: { ...EMPTY_SELECTION },
+        selection: { start, end, direction: 'none' },
         selectionInputVersion: 0,
         composing: false,
         error: null,

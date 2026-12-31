@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import type { AppPlace } from '@corelive/desktop-contract/app-place'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -195,15 +195,15 @@ test('Settings offers the move in place of the settings that need the Applicatio
   ).toBeVisible()
   expect(
     screen.getByText(
-      'Start at Login, the Chrome extension, updates and AI agents need it there.',
+      'Start at login, the Chrome extension, updates and AI agents need it there.',
     ),
   ).toBeVisible()
-  expect(screen.queryByRole('switch', { name: 'Start at Login' })).toBeNull()
+  expect(screen.queryByRole('switch', { name: 'Start at login' })).toBeNull()
   expect(screen.queryByRole('switch', { name: 'Chrome extension' })).toBeNull()
   expect(
-    screen.queryByRole('button', { name: 'Show Extension Folder' }),
+    screen.queryByRole('button', { name: 'Show extension folder' }),
   ).toBeNull()
-  expect(screen.getByRole('switch', { name: 'Hide App Icon' })).toBeVisible()
+  expect(screen.getByRole('switch', { name: 'Hide app icon' })).toBeVisible()
 
   // Act
   act(() =>
@@ -221,4 +221,27 @@ test('Settings offers the move in place of the settings that need the Applicatio
       'CoreLive could not be moved. Drag it from the Finder to Applications.',
     ),
   ).toBeVisible()
+})
+
+// Value: protects=turning a setting off that points to a place that goes away; fails_when=outside Applications a switch that is on is hidden, or one can be turned on; no_claim=that main turns it off, which its own tests cover.
+test('outside Applications, a setting that is on can be turned off but not on again', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
+    place: FROM_THE_DMG,
+    openAtLogin: true,
+  })
+  const toggle = await screen.findByRole('switch', { name: 'Start at login' })
+  expect(toggle).toBeChecked()
+  expect(screen.queryByRole('switch', { name: 'Chrome extension' })).toBeNull()
+
+  // Act
+  await user.click(toggle)
+
+  // Assert
+  await waitFor(() => expect(toggle).not.toBeChecked())
+  expect(fake.api.settings.setStartAtLogin).toHaveBeenCalledExactlyOnceWith(
+    false,
+  )
+  expect(toggle).toBeDisabled()
 })

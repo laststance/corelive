@@ -3,8 +3,6 @@ import type {
   LocalCategory,
   OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
-import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
-import { cn } from '@corelive/live-editor/cn'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { shiftIsoDate } from '@corelive/live-editor/shiftIsoDate'
 import { Button } from '@corelive/live-editor/ui/button'
@@ -17,13 +15,20 @@ import {
   type RefObject,
 } from 'react'
 
-import type { DurableEditorStore } from '../editor/DurableEditorStore'
+import { lineClock } from '../clock'
+import type {
+  DurableEditorStore,
+  UndoneLine,
+} from '../editor/DurableEditorStore'
+import { finishKeys } from '../editor/isApplePlatform'
+import { FinishedLineRow } from '../FinishedLineRow'
 import { ActionMessage, type ActionFeedback } from '../NativeFooter'
+import { RepairDialog } from '../RepairDialog'
 
 import { useFinishedDay, useFinishedYear } from './useFinishedLines'
 import { useLocalDay } from './useLocalDay'
 import { countLines, YearGrid, YearLegend } from './YearGrid'
-import { firstDayOfYear, isNarrow } from './yearLayout'
+import { firstDayOfYear } from './yearLayout'
 
 /** The width of an element, measured before the first paint and after each change.
  * @returns 0 until it is measured.
@@ -45,6 +50,11 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   return width
 }
 
+type DayLine = FinishedDay['lines'][number]
+
+/** Under this height the grid alone fills the window. */
+const LOW_WINDOW_PX = 560
+
 /**
  * Shows each day of the last 365 with the lines that were finished on this Mac, without an account.
  *
@@ -60,15 +70,22 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
 export function YourYear({
   store,
   main,
+  busy,
+  onUndo,
   onClose,
   onWrite,
   error,
   feedback,
   onDismiss,
   onSelect,
+  onFeedback,
 }: {
   store: DurableEditorStore
   main: Extract<OfflineEditorSnapshot, { phase: 'ready' }>
+  /** A command is running. */
+  busy: boolean
+  onUndo: (line: UndoneLine) => Promise<void>
+  onFeedback: (text: string) => void
   onClose: () => void
   onWrite: () => void
   error: string | null
@@ -77,6 +94,10 @@ export function YourYear({
   onSelect: (categoryId: string) => Promise<void>
 }) {
   const { today, timezone } = useLocalDay()
+  /** The line that gets another category. */
+  const [moving, setMoving] = useState<DayLine | null>(null)
+  /** The button that opened the dialog; its row can be gone when the dialog closes. */
+  const moveButton = useRef<Element | null>(null)
   /** Null follows today, also over midnight. */
   const [chosenDay, setChosenDay] = useState<string | null>(null)
   const firstDay = firstDayOfYear(today)
@@ -100,8 +121,9 @@ export function YourYear({
   /** Where the keyboard was last in this view. */
   const lastFocused = useRef<HTMLElement | null>(null)
   const daySection = useRef<HTMLElement>(null)
-  /** A cell was clicked, and the first line of its day has to come into sight when it is there. */
-  const isRevealing = useRef(false)
+  /** The first line of the day has to come into sight when it is there: after a click on a cell, and in a
+   * low window from the start, because the last weeks and their lines stand below its edge. */
+  const isRevealing = useRef(window.innerHeight < LOW_WINDOW_PX)
   const content = useRef<HTMLDivElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const dayTitle = useRef<HTMLHeadingElement>(null)
@@ -152,7 +174,7 @@ export function YourYear({
   return (
     <div
       ref={pane}
-      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
       onFocus={(event) => {
         lastFocused.current = event.target
       }}
@@ -167,11 +189,12 @@ export function YourYear({
         id="your-year"
         aria-labelledby="your-year-title"
         // The room of a scroll bar stays reserved. A bar that comes and goes would change the width, and the cells with it, without end.
-        className="min-h-12 min-w-0 flex-1 overflow-y-auto rounded border border-border bg-popover p-3 text-sm text-popover-foreground [scrollbar-gutter:stable]"
+        className="min-h-12 min-w-0 flex-1 overflow-y-auto px-5 py-4 text-sm [scrollbar-gutter:stable]"
       >
         <div ref={content} className="space-y-3">
           <div className="flex items-start justify-between gap-2">
-            <div className="space-y-0.5">
+            {/* The title stands as high as that of Details, whose row is as high as this button. */}
+            <div className="space-y-0.5 pt-1">
               <h2
                 id="your-year-title"
                 ref={title}
@@ -202,12 +225,12 @@ export function YourYear({
               </p>
             </div>
             <Button
-              className="offline-action -mr-2 -mt-2"
+              className="-mr-2.5"
               variant="ghost"
               size="sm"
               onClick={onClose}
             >
-              Close
+              Back to note
             </Button>
           </div>
           {(hasFailed || isWithoutOlder) && (
@@ -217,12 +240,7 @@ export function YourYear({
                   ? 'Could not read your finished lines. No file was changed.'
                   : 'Some older lines could not be read, so they are missing here. Their file is still on this Mac.'}
               </p>
-              <Button
-                className="offline-action"
-                variant="outline"
-                size="sm"
-                onClick={readAgain}
-              >
+              <Button variant="outline" size="sm" onClick={readAgain}>
                 Try again
               </Button>
             </div>
@@ -248,8 +266,8 @@ export function YourYear({
           )}
           {isEmpty && !isWithoutOlder && (
             <div className="space-y-2 border-t border-border pt-3">
-              <p>Write a line and press ⌘ Enter. It shows up here.</p>
-              <Button className="offline-action" onClick={onWrite}>
+              <p>Write a line and press {finishKeys()}. It shows up here.</p>
+              <Button size="sm" onClick={onWrite}>
                 Write a line
               </Button>
             </div>
@@ -279,7 +297,12 @@ export function YourYear({
                     lines={day.value.lines}
                     timezone={timezone}
                     categories={main.workspace.categories}
-                    isNarrow={isNarrow(width)}
+                    busy={busy}
+                    onUndo={onUndo}
+                    onMove={(line) => {
+                      moveButton.current = document.activeElement
+                      setMoving(line)
+                    }}
                     emptyText={
                       day.value.isArchiveUnreadable
                         ? 'No lines could be read for this day.'
@@ -289,11 +312,7 @@ export function YourYear({
                     }
                   />
                   {day.value.lines.length < day.value.total && (
-                    <Button
-                      className="offline-action"
-                      variant="outline"
-                      onClick={day.showMore}
-                    >
+                    <Button variant="outline" size="sm" onClick={day.showMore}>
                       Show more
                     </Button>
                   )}
@@ -303,6 +322,32 @@ export function YourYear({
           )}
         </div>
       </section>
+      {moving?.title && (
+        <RepairDialog
+          repair={{
+            kind: 'move',
+            completion: {
+              id: moving.id,
+              title: moving.title,
+              categoryId: moving.categoryId ?? '',
+            },
+          }}
+          main={main}
+          store={store}
+          onClose={() => setMoving(null)}
+          restoreFocus={() => {
+            const opener = moveButton.current
+            if (
+              opener instanceof HTMLButtonElement &&
+              opener.isConnected &&
+              !opener.disabled
+            )
+              opener.focus()
+            else (dayTitle.current ?? title.current)?.focus()
+          }}
+          onFeedback={onFeedback}
+        />
+      )}
       {(error || feedback) && (
         <div
           ref={(message) => {
@@ -311,7 +356,7 @@ export function YourYear({
               message?.focus({ preventScroll: true })
           }}
           tabIndex={-1}
-          className="shrink-0 rounded border border-border bg-popover pl-3 text-sm text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="shrink-0 border-t border-border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <ActionMessage
             error={error}
@@ -423,21 +468,22 @@ function DayHeader({
   )
 }
 
-/** Lists the lines of a day with their time and their category today.
+/** Lists the lines of a day, with the buttons that {@link NativeDetails} has for each.
  * @param emptyText - What stands here on a day without lines.
- * @example <DayLines lines={lines} timezone="Asia/Tokyo" categories={categories} isNarrow={false} emptyText="A rest day." />
+ * @example <DayLines lines={lines} timezone="Asia/Tokyo" categories={categories} busy={false} onUndo={undo} onMove={move} emptyText="A rest day." />
  */
 function DayLines({
   lines,
   timezone,
-  categories,
-  isNarrow: hasCategoryBelow,
   emptyText,
+  ...rowProps
 }: {
-  lines: FinishedDay['lines']
+  lines: DayLine[]
   timezone: string
   categories: LocalCategory[]
-  isNarrow: boolean
+  busy: boolean
+  onUndo: (line: DayLine) => Promise<void>
+  onMove: (line: DayLine) => void
   emptyText: string
 }) {
   if (lines.length === 0)
@@ -446,55 +492,17 @@ function DayLines({
         {emptyText}
       </p>
     )
-  const clock = new Intl.DateTimeFormat('en-US', {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  })
+  const clock = lineClock(timezone)
   return (
     <ul>
-      {lines.map(({ id, title, completedAt, categoryId }) => {
-        const category = categories.find((each) => each.id === categoryId)
-        return (
-          <li
-            key={id}
-            className="flex gap-3 border-t border-border py-2 first:border-t-0"
-          >
-            <time
-              dateTime={new Date(completedAt).toISOString()}
-              className="type-data shrink-0 leading-5 text-muted-foreground"
-            >
-              {clock.format(completedAt)}
-            </time>
-            <div
-              className={cn(
-                'flex min-w-0 flex-1 justify-between gap-x-3',
-                hasCategoryBelow && 'flex-col',
-              )}
-            >
-              <p
-                className={cn(
-                  'wrap-anywhere min-w-0 whitespace-pre-wrap leading-5',
-                  title === null && 'text-muted-foreground',
-                )}
-              >
-                {title ?? 'The text of this line is on CoreLive Dashboard.'}
-              </p>
-              {category && (
-                <p
-                  className={cn(
-                    'wrap-anywhere shrink-0 text-xs leading-5 text-muted-foreground',
-                    !hasCategoryBelow && 'max-w-1/3 text-right',
-                  )}
-                >
-                  {getCategoryPath(category, categories)}
-                </p>
-              )}
-            </div>
-          </li>
-        )
-      })}
+      {lines.map((line) => (
+        <FinishedLineRow
+          key={line.id}
+          line={line}
+          clock={clock}
+          {...rowProps}
+        />
+      ))}
     </ul>
   )
 }
