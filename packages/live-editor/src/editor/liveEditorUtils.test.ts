@@ -421,3 +421,19 @@ describe('normalizeCompletedTitle', () => {
     expect(result).toBe('a'.repeat(COMPLETED_TITLE_MAX_LENGTH))
   })
 })
+
+test('a finished line with a pasted line separator (U+2028) is still read as finished', () => {
+  // Arrange: some web pages and PDFs put this character where they show a new line
+  const finished = markPlainLineCompleted('Call\u2028Ada', 0)
+
+  // Act / Assert
+  expect(finished?.text).toBe('- [x] Call\u2028Ada')
+  expect(parseAllCheckboxes(finished?.text ?? '')).toEqual([
+    {
+      lineIndex: 0,
+      leadingWhitespace: '',
+      checked: true,
+      title: 'Call\u2028Ada',
+    },
+  ])
+})

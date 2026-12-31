@@ -16,6 +16,11 @@ sha512: SMUXb4rZ1PVO5Km4iMpLDi7Sus4TvCLC4d71Z4npvA7Myc9oOTEdULkZcjPdwqmzri==
 releaseDate: '2026-11-20T12:59:47.115Z'
 `
 
+/** What a browser sends when somebody presses the button. */
+const FROM_BROWSER = new Request('https://www.corelive.app/download/mac', {
+  headers: { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' },
+})
+
 const RELEASES_PAGE = 'https://github.com/laststance/corelive/releases'
 
 afterEach(() => {
@@ -30,7 +35,7 @@ test('gives the DMG of the newest release and not the update archive', async () 
   )
 
   // Act
-  const response = await GET()
+  const response = await GET(FROM_BROWSER)
 
   // Assert
   expect(response.status).toBe(302)
@@ -53,7 +58,7 @@ test('gives a release that was published a moment ago, although an older answer 
   )
 
   // Act
-  const response = await GET()
+  const response = await GET(FROM_BROWSER)
 
   // Assert
   expect(response.headers.get('location')).toBe(
@@ -71,7 +76,7 @@ test('opens the releases page when GitHub does not answer', async () => {
   )
 
   // Act
-  const response = await GET()
+  const response = await GET(FROM_BROWSER)
 
   // Assert
   expect(response.headers.get('location')).toBe(RELEASES_PAGE)
@@ -98,9 +103,49 @@ test.each([
     )
 
     // Act
-    const response = await GET()
+    const response = await GET(FROM_BROWSER)
 
     // Assert
     expect(response.headers.get('location')).toBe(RELEASES_PAGE)
   },
 )
+
+test('a script gets an error and never a page that it would save as a DMG', async () => {
+  // Arrange
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response('', { status: 503 })),
+  )
+  const fromCurl = new Request('https://www.corelive.app/download/mac', {
+    headers: { accept: '*/*' },
+  })
+
+  // Act
+  const response = await GET(fromCurl)
+
+  // Assert
+  expect(response.status).toBe(503)
+  expect(response.headers.get('location')).toBeNull()
+  expect(await response.text()).toBe(
+    'The newest file is unknown just now. All files: https://github.com/laststance/corelive/releases\n',
+  )
+})
+
+test('a script gets the newest file when it is known', async () => {
+  // Arrange
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(UPDATE_FILE)),
+  )
+  const fromCurl = new Request('https://www.corelive.app/download/mac', {
+    headers: { accept: '*/*' },
+  })
+
+  // Act
+  const response = await GET(fromCurl)
+
+  // Assert
+  expect(response.headers.get('location')).toBe(
+    'https://github.com/laststance/corelive/releases/download/v0.32.1/CoreLive-0.32.1-arm64.dmg',
+  )
+})

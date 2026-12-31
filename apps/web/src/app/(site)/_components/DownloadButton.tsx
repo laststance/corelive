@@ -1,9 +1,12 @@
 'use client'
 
 import { Check, Copy, Download, Share } from 'lucide-react'
+import Link from 'next/link'
 import { useId, useState, useSyncExternalStore } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { useInitialEffect } from '@/hooks/use-initial-effect'
+import { useMounted } from '@/hooks/use-mounted'
 
 import { ALL_RELEASES_URL } from '../download/releasesUrl'
 
@@ -28,6 +31,31 @@ function isMac(): boolean {
   )
 }
 
+/** The part of the User-Agent Client Hints that Chrome and Edge have. TypeScript does not know it. */
+interface ChipHints {
+  getHighEntropyValues?: (names: string[]) => Promise<{ architecture?: string }>
+}
+
+/**
+ * Tells whether this Mac has a chip that CoreLive cannot run on.
+ * @returns
+ * - true when Chrome or Edge reports an Intel chip
+ * - false on an Apple chip, and in Safari and Firefox, which do not tell
+ * @example await hasIntelChip() // => false
+ */
+async function hasIntelChip(): Promise<boolean> {
+  const { userAgentData } = navigator as Navigator & {
+    userAgentData?: ChipHints
+  }
+  try {
+    const hints = await userAgentData?.getHighEntropyValues?.(['architecture'])
+    return hints?.architecture === 'x86'
+  } catch {
+    // A browser may refuse to tell. The text below the button names the chip anyway.
+    return false
+  }
+}
+
 /** Tells whether the browser can open the share sheet, which reaches a Mac through AirDrop. */
 function canShare(): boolean {
   return typeof navigator.share === 'function'
@@ -41,11 +69,7 @@ function OpenOnYourMac() {
     () => false,
   )
   // The buttons need scripts. The address alone is enough without them.
-  const isScripted = useSyncExternalStore(
-    subscribeToNothing,
-    () => true,
-    () => false,
-  )
+  const isScripted = useMounted()
   const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null)
   const addressId = useId()
   const url = `https://${DOWNLOAD_PAGE_ADDRESS}`
@@ -117,13 +141,17 @@ function OpenOnYourMac() {
  * The start page and the download page render it. It is a plain link, so it also works without
  * scripts. A touch screen gets the address for the Mac from the style sheet alone; a PC gets it as
  * soon as the scripts run.
- * @param details - Version, size and requirements, written below the button.
- * @example <DownloadButton details="Needs an M1 chip or later and macOS 13 or later." />
+ * @param version - Version and size of the newest release, or null when it is unknown.
+ * @example <DownloadButton version="Version 0.33.0, 128 MB" />
  */
-export function DownloadButton({ details }: { details: string }) {
+export function DownloadButton({ version }: { version: string | null }) {
   // Without scripts, and before they run, everyone with a mouse gets the button for a Mac.
   const isOnMac = useSyncExternalStore(subscribeToNothing, isMac, () => true)
   const [isPressed, setIsPressed] = useState(false)
+  const [isIntel, setIsIntel] = useState(false)
+  useInitialEffect(() => {
+    void hasIntelChip().then(setIsIntel)
+  })
 
   if (!isOnMac) {
     return (
@@ -136,29 +164,52 @@ export function DownloadButton({ details }: { details: string }) {
   return (
     <>
       <div className="pointer-coarse:hidden flex flex-col items-start gap-3">
-        <Button asChild size="lg">
-          {/* A file and not a page, so the browser and not the router opens it. */}
-          <a href="/download/mac" onClick={() => setIsPressed(true)}>
-            <Download />
-            Download for Mac
-          </a>
-        </Button>
-        <p className="type-small max-w-[55ch] text-muted-foreground">
-          {details}
-        </p>
-        <p role="status" className="type-body max-w-[55ch]">
-          {isPressed && (
-            <>
-              When the download is finished, open the file, drag CoreLive to
-              Applications, and open it there. Nothing came?{' '}
-              <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
-                Choose the file yourself
+        {isIntel ? (
+          <p className="type-body max-w-[40ch]">
+            Your browser reports an Intel chip, and CoreLive does not run on
+            one.{' '}
+            <a href="/download/mac" className={TEXT_LINK_CLASS}>
+              Download it for another Mac
+            </a>
+          </p>
+        ) : (
+          <>
+            {/* The border shows only where the Mac replaces all colors for more contrast. */}
+            <Button asChild size="lg" className="border border-transparent">
+              {/* A file and not a page, so the browser and not the router opens it. */}
+              <a href="/download/mac" onClick={() => setIsPressed(true)}>
+                <Download />
+                Download for Mac
               </a>
-              , it ends in <span className="whitespace-nowrap">-arm64.dmg</span>
+            </Button>
+          </>
+        )}
+        {/* The next step takes the place of the needs, so the page does not move under the pointer. */}
+        <div role="status" className="type-small min-h-[4.25rem] max-w-[48ch]">
+          {isPressed ? (
+            <p>
+              Your browser asks for the file now. When it is there, open it,
+              drag CoreLive to Applications, and open it there. Nothing came?{' '}
+              <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
+                Choose the file that ends in .dmg
+              </a>
               .
+            </p>
+          ) : (
+            <>
+              <p>
+                Needs an M1 chip or later and macOS 13 or later, not an Intel
+                Mac.{' '}
+                <Link href="/download#which-mac" className={TEXT_LINK_CLASS}>
+                  Which Mac do I have?
+                </Link>
+              </p>
+              {version && (
+                <p className="mt-1 text-muted-foreground">{version}</p>
+              )}
             </>
           )}
-        </p>
+        </div>
       </div>
       <div className="pointer-coarse:flex hidden flex-col items-start gap-3">
         <OpenOnYourMac />

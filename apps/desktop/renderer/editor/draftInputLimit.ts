@@ -1,7 +1,6 @@
 import { LIVE_EDITOR_NOTE_LINES_PER_CAP } from '@corelive/desktop-contract/live-editor-constants'
 import type { OfflineDraft } from '@corelive/desktop-contract/offline-workspace'
-
-import { COMPLETED_TITLE_MAX_LENGTH } from './liveEditorUtils'
+import { COMPLETED_TITLE_MAX_LENGTH } from '@corelive/live-editor/checkbox-lines'
 
 /**
  * Retains editing capacity for writing enlarged by migration, recovery or completion.

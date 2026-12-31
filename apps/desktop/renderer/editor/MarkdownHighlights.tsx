@@ -1,8 +1,14 @@
 'use client'
-import * as React from 'react'
 
-import { FieldMirror, type FieldTextProps } from './FieldMirror'
-import { markdownRuns, type MarkdownKind } from './markdownRuns'
+import {
+  FieldMirror,
+  type FieldTextProps,
+} from '@corelive/live-editor/field-mirror'
+import {
+  markdownRuns,
+  type MarkdownKind,
+} from '@corelive/live-editor/markdown-runs'
+import * as React from 'react'
 
 /** Heavier glyphs of the same width: another font weight would move the text off the field's. */
 const HEAVY = '0.03em currentColor'

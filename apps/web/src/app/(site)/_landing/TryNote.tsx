@@ -1,0 +1,482 @@
+'use client'
+
+import { splitFinishedLine } from '@corelive/live-editor/checkbox-lines'
+import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes'
+import {
+  getHeatmapIntensityFromCount,
+  HEATMAP_LEVEL_TOKENS,
+} from '@corelive/live-editor/heatmap-intensity'
+import { isEditorComposing } from '@corelive/live-editor/keep-line'
+import { Redo2, Undo2 } from 'lucide-react'
+import {
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
+import { flushSync } from 'react-dom'
+
+import { Button } from '@/components/ui/button'
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useMounted } from '@/hooks/use-mounted'
+import { cn } from '@/lib/utils'
+
+import { Key } from '../_components/Key'
+
+import {
+  DEMO_NOTE_MAX_LENGTH,
+  EXAMPLE_NOTE,
+  finishLine,
+  followText,
+  type DemoNote,
+} from './demoNote'
+import { keptNote } from './keptNote'
+import { change, redo, undo, type NoteHistory } from './noteHistory'
+import { YearPicture } from './YearPicture'
+
+/** The text of the field and of its layer has to break at the same letters, so both share these. */
+const FIELD_PADDING_CLASS = 'px-5 sm:px-6'
+const FIELD_FONT_CLASS = 'font-sans'
+const FIELD_FONT_STYLE = { fontSize: '24px', lineHeight: 1.5 }
+
+const NOTE_ROWS = 5
+
+const CLOCK = new Intl.DateTimeFormat('en-US', {
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+/** The keyboard of a visitor never changes while a page is open. */
+const subscribeToNothing = () => (): void => {}
+const isApple = (): boolean => /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+/** Tells which words are printed on the keys. The page is for the Mac, so it starts with those. */
+function useIsApple(): boolean {
+  return useSyncExternalStore(subscribeToNothing, isApple, () => true)
+}
+
+/** The open line is the last one, so the first press of the keys belongs there. */
+const FIRST_HISTORY: NoteHistory = {
+  past: [],
+  present: { note: EXAMPLE_NOTE, caret: EXAMPLE_NOTE.text.length },
+  future: [],
+  run: null,
+}
+
+/** How long a second click counts as part of the first one and not as a new wish. */
+const DOUBLE_CLICK_MS = 500
+
+/** Draws the note as text before the scripts run, when no field can follow it yet. */
+function StaticNote({ text }: { text: string }) {
+  return (
+    <p
+      className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} whitespace-pre-wrap`}
+      style={{
+        ...FIELD_FONT_STYLE,
+        // The height of the field that takes its place, so nothing below it moves.
+        minHeight: `${NOTE_ROWS * FIELD_FONT_STYLE.lineHeight}em`,
+      }}
+    >
+      {text.split('\n').map((line, index) => {
+        const finished = splitFinishedLine(line)
+        return (
+          <span key={index} className="block">
+            {finished ? (
+              <>
+                {finished.prefix}
+                <s className="decoration-muted-foreground decoration-2">
+                  {finished.title}
+                </s>
+              </>
+            ) : (
+              line
+            )}
+          </span>
+        )
+      })}
+    </p>
+  )
+}
+
+/** The key that is held for the keys of the note: Command on a Mac, Control elsewhere. */
+function Modifier() {
+  return useIsApple() ? <Key sign="⌘">command</Key> : <Key>Ctrl</Key>
+}
+
+/** The key that finishes a line, with the word that is printed on it. */
+function EnterKey() {
+  return <Key>{useIsApple() ? 'return' : 'Enter'}</Key>
+}
+
+/** Today in one look: its square, and how many things are done. */
+function TodaySummary({ count }: { count: number }) {
+  return (
+    <div className="flex items-center gap-3 border-b px-5 py-4 sm:px-6 lg:border-b-0 lg:border-l lg:pt-6">
+      <span
+        aria-hidden="true"
+        className="size-8 rounded-[5px] [forced-color-adjust:none] motion-safe:transition-colors motion-safe:duration-[400ms] motion-safe:ease-out"
+        style={{
+          backgroundColor:
+            HEATMAP_LEVEL_TOKENS[getHeatmapIntensityFromCount(count)],
+        }}
+      />
+      <div>
+        <h2 className="type-h3 leading-tight">Today</h2>
+        <p role="status" className="type-small text-muted-foreground">
+          {count === 0
+            ? 'Rest day'
+            : `${count} ${count === 1 ? 'thing' : 'things'} done`}
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** Every finished line of the note with its time. From the sixth on it scrolls, and half a row shows that there is more. */
+function TodayRows({
+  finished,
+  listRef,
+}: {
+  finished: DemoNote['finished']
+  listRef: RefObject<HTMLUListElement | null>
+}) {
+  const newest = Math.max(...finished.map((line) => line.finishedAt ?? 0))
+  return (
+    <div className="border-t px-5 pb-5 pt-2 sm:px-6 lg:border-l lg:border-t-0">
+      <ul
+        ref={listRef}
+        aria-label="Finished today"
+        // A list that scrolls has to be reachable with the keyboard.
+        tabIndex={finished.length > 5 ? 0 : undefined}
+        className="max-h-[14.25rem] overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {finished.map((line, index) => (
+          <li
+            key={index}
+            data-newest={
+              line.finishedAt !== null && line.finishedAt === newest
+                ? ''
+                : undefined
+            }
+            className="type-body grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 border-t py-2 leading-6 first:border-t-0"
+          >
+            <span className="type-data leading-6 text-muted-foreground">
+              {line.finishedAt === null
+                ? 'earlier'
+                : CLOCK.format(line.finishedAt)}
+            </span>
+            <span className="break-words">{line.title}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * The note on the start page that a visitor can use, the list of today beside it, and the year.
+ *
+ * It reads and draws lines with the code of the Mac app. Nothing is stored or sent: a reload brings
+ * the example back.
+ * @example <TryNote />
+ */
+export function TryNote() {
+  const isScripted = useMounted()
+  const [history, setHistory] = useState(keptNote.history ?? FIRST_HISTORY)
+  const { note } = history.present
+  /** What went over the limit last: one typed letter, or a pasted text. */
+  const [refused, setRefused] = useState<'letter' | 'text' | null>(null)
+  const noteRef = useRef<HTMLDivElement>(null)
+  const fieldRef = useRef<HTMLTextAreaElement>(null)
+  const mainButtonRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  /** Where the caret was last, because the button takes the focus from the field. */
+  const lastCaretRef = useRef(history.present.caret)
+  const [labelCaret, setLabelCaret] = useState(history.present.caret)
+  const finishedAtRef = useRef(0)
+  const hintId = useId()
+  /** The button names what the keys do now, so it follows the line with the caret. */
+  const canFinish = finishLine(note, labelCaret, 0) !== null
+
+  useCycleEffect(() => {
+    keptNote.history = history
+  }, [history])
+
+  /** Remembers the caret for the keys and for the label of the button. */
+  const moveCaret = (caret: number): void => {
+    lastCaretRef.current = caret
+    setLabelCaret(caret)
+  }
+
+  // A field that the page fills has its caret at the start. This runs once, when the field appears:
+  // a second time would pull the caret out of the line that the visitor is writing.
+  useCycleEffect(() => {
+    if (!isScripted) return
+    const end = lastCaretRef.current
+    fieldRef.current?.setSelectionRange(end, end)
+  }, [isScripted])
+
+  /** Shows a step of the history with the caret of that step. */
+  const show = (next: NoteHistory): void => {
+    if (next === history) return
+    // The field needs the new text before the caret can move, and both have to be done before the
+    // next key: a caret that moves later would tear the words of a fast writer apart.
+    const { caret } = next.present
+    flushSync(() => {
+      setHistory(next)
+      setRefused(null)
+      moveCaret(caret)
+    })
+    fieldRef.current?.setSelectionRange(caret, caret)
+    listRef.current
+      ?.querySelector('[data-newest]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** Finishes the line with the caret. An empty or finished line changes nothing, as in the app. */
+  const finish = (): void => {
+    const result = finishLine(note, lastCaretRef.current, Date.now())
+    if (result) show(change(history, result, lastCaretRef.current, null))
+  }
+
+  /** Opens an empty line at the end and puts the caret there. */
+  const writeAnother = (): void => {
+    // The button changes under the pointer, so the second click of a double click lands here.
+    if (performance.now() - finishedAtRef.current < DOUBLE_CLICK_MS) return
+    // An empty note has its empty line already.
+    if (note.text !== '') {
+      const text = `${note.text.replace(/\n+$/, '')}\n`
+      const caret = text.length
+      const next = { note: followText(note, text, caret, Date.now()), caret }
+      show(change(history, next, lastCaretRef.current, null))
+    }
+    fieldRef.current?.focus()
+  }
+
+  /**
+   * Does what ⌘ Enter, ⌘Z and ⇧⌘Z ask for.
+   * @returns
+   * - true when the keys were one of these
+   * - false for every other key, and while Japanese text is being composed
+   */
+  const runKeys = (event: KeyboardEvent): boolean => {
+    const key = event.key.toLowerCase()
+    if (!(event.metaKey || event.ctrlKey) || isEditorComposing(event))
+      return false
+    if (key !== 'enter' && key !== 'z') return false
+    event.preventDefault()
+    if (key === 'z') show(event.shiftKey ? redo(history) : undo(history))
+    else if (!event.repeat) finish()
+    return true
+  }
+
+  // The keys also work before the first click and on the buttons of the note, but never when they
+  // belong to another control or when the note is out of sight. The field has its own handler.
+  useCycleEffect(() => {
+    const handleKey = (event: KeyboardEvent): void => {
+      const box = noteRef.current
+      const focused = document.activeElement
+      if (!box || focused === fieldRef.current) return
+      const { top, bottom } = box.getBoundingClientRect()
+      const isInSight = top < window.innerHeight && bottom >= 0
+      const isFree = focused === null || focused === document.body
+      if (!box.contains(focused) && !(isFree && isInSight)) return
+      // The next letters belong to the note too.
+      if (runKeys(event)) fieldRef.current?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', handleKey)
+    return (): void => window.removeEventListener('keydown', handleKey)
+  })
+
+  return (
+    <div>
+      <div
+        ref={noteRef}
+        className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]"
+      >
+        <div className="lg:col-start-2 lg:row-start-1">
+          <TodaySummary count={note.finished.length} />
+        </div>
+        <div className="flex flex-col lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          {/* The space stands around the part that scrolls, so a long note is never cut at the frame. */}
+          <div className="pb-4 pt-5 sm:pt-6">
+            {isScripted ? (
+              <div className="relative">
+                <textarea
+                  ref={fieldRef}
+                  aria-label="Note to try"
+                  aria-describedby={hintId}
+                  rows={NOTE_ROWS}
+                  placeholder="Write one thing."
+                  spellCheck={false}
+                  value={note.text}
+                  onChange={(event) => {
+                    const field = event.currentTarget
+                    const text = field.value
+                    const added = text.length - note.text.length
+                    // A cut text would lose letters without a word, so the whole change is refused.
+                    // A text that gets shorter is always fine: finishing a line can go over the limit.
+                    if (text.length > DEMO_NOTE_MAX_LENGTH && added > 0) {
+                      // React would put the old text back later, and the caret behind it.
+                      field.value = note.text
+                      field.setSelectionRange(
+                        lastCaretRef.current,
+                        lastCaretRef.current,
+                      )
+                      setRefused(added === 1 ? 'letter' : 'text')
+                      return
+                    }
+                    const caret = field.selectionStart
+                    const at = Date.now()
+                    const { nativeEvent } = event
+                    const kind =
+                      nativeEvent instanceof InputEvent
+                        ? nativeEvent.inputType
+                        : ''
+                    const next = {
+                      note: followText(note, text, caret, at),
+                      caret,
+                    }
+                    setHistory(
+                      change(history, next, lastCaretRef.current, { kind, at }),
+                    )
+                    setRefused(null)
+                    moveCaret(caret)
+                  }}
+                  onSelect={(event) => {
+                    moveCaret(event.currentTarget.selectionStart)
+                  }}
+                  onKeyDown={(event) => {
+                    // The browser reports a moved caret later than the next key.
+                    lastCaretRef.current = event.currentTarget.selectionStart
+                    runKeys(event.nativeEvent)
+                  }}
+                  className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground`}
+                  style={FIELD_FONT_STYLE}
+                />
+                <FinishedLineStrikes
+                  text={note.text}
+                  isMarkdown={false}
+                  strikeWidthPx={2}
+                  paddingClassName={FIELD_PADDING_CLASS}
+                  fontClassName={FIELD_FONT_CLASS}
+                  fontStyle={FIELD_FONT_STYLE}
+                />
+              </div>
+            ) : (
+              <StaticNote text={note.text} />
+            )}
+          </div>
+          <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 px-5 pb-5 sm:px-6 sm:pb-6">
+            {/* It keeps its place before the scripts run, but nobody can see or press it. */}
+            <Button
+              ref={mainButtonRef}
+              size="lg"
+              variant="outline"
+              className={cn('max-sm:px-3', !isScripted && 'invisible')}
+              onClick={() => {
+                if (!canFinish) return writeAnother()
+                finishedAtRef.current = performance.now()
+                finish()
+              }}
+            >
+              {!canFinish ? (
+                `Write ${note.text === '' ? 'a' : 'another'} line`
+              ) : (
+                <>
+                  Finish this line
+                  {/* A finger has no use for the keys. */}
+                  <span className="pointer-coarse:hidden ml-1 inline-flex gap-1">
+                    <Modifier />
+                    <EnterKey />
+                  </span>
+                </>
+              )}
+            </Button>
+            {history.past.length > 0 && (
+              <Button
+                size="lg"
+                variant="ghost"
+                className="max-sm:gap-1.5 max-sm:px-2"
+                onClick={() => {
+                  show(undo(history))
+                  // The button goes away with the last step, and the focus must not get lost with it.
+                  if (history.past.length === 1) mainButtonRef.current?.focus()
+                }}
+              >
+                <Undo2 />
+                Undo
+                <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
+                  <Modifier />
+                  <Key>Z</Key>
+                </span>
+              </Button>
+            )}
+            {history.future.length > 0 && (
+              <Button
+                size="lg"
+                variant="ghost"
+                className="max-sm:gap-1.5 max-sm:px-2"
+                onClick={() => {
+                  show(redo(history))
+                  if (history.future.length === 1)
+                    mainButtonRef.current?.focus()
+                }}
+              >
+                <Redo2 />
+                Redo
+                <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
+                  <Key sign="⇧">shift</Key>
+                  <Modifier />
+                  <Key>Z</Key>
+                </span>
+              </Button>
+            )}
+            <p
+              id={hintId}
+              role="status"
+              className={cn(
+                'type-small basis-full',
+                refused ? 'text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {refused === 'letter' &&
+                `This note is full at ${DEMO_NOTE_MAX_LENGTH} characters. Delete a line to go on.`}
+              {refused === 'text' &&
+                `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
+              {refused === null &&
+                'CoreLive marks a finished line with - [x]. This note is only for trying: a reload brings the example back.'}
+            </p>
+          </div>
+        </div>
+        <div className="lg:col-start-2 lg:row-start-2 lg:[&>div]:h-full">
+          <TodayRows finished={note.finished} listRef={listRef} />
+        </div>
+      </div>
+      <figure className="mt-8">
+        <YearPicture
+          todayLevel={getHeatmapIntensityFromCount(note.finished.length)}
+        />
+        <figcaption className="type-small mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-muted-foreground">
+          <span>
+            A made-up year. The last square is today. You see your own year in
+            CoreLive Dashboard, with a free account.
+          </span>
+          <span className="flex items-center gap-1.5">
+            Fewer
+            {HEATMAP_LEVEL_TOKENS.map((color) => (
+              <span
+                key={color}
+                aria-hidden="true"
+                className="size-3 rounded-[2px] [forced-color-adjust:none]"
+                style={{ backgroundColor: color }}
+              />
+            ))}
+            More finished lines
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+  )
+}

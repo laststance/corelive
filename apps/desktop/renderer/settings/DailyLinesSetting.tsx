@@ -3,11 +3,11 @@ import {
   DAILY_LINES_MAX,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
+import { uniqueTaskLines } from '@corelive/live-editor/checkbox-lines'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useId, useState } from 'react'
 
 import { categoryRefusalCopy } from '../editor/categoryCopy'
-import { uniqueTaskLines } from '../editor/liveEditorUtils'
 
 import { useSettings } from './SettingsProvider'
 

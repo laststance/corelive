@@ -71,7 +71,7 @@ To check the connection, ask your agent: "Read my current note, add 'Send the in
 
 Your writing is on your Mac, in `~/Library/Application Support/CoreLive/offline/`. To move to a new Mac, copy that whole folder. Time Machine and Migration Assistant copy it too.
 
-[CoreLive Dashboard](https://corelive.app/home) is optional. When you sign in and connect a Mac, the text, times, and categories of finished lines go to your account. Your notes and files stay on the Mac.
+[CoreLive Dashboard](https://corelive.app/home) is optional. When you sign in and connect a Mac, your finished lines go to your account with their times, also the earlier ones, and so do the names and colors of your categories. A file that you opened is a category with the name of the file. The text of your notes and files stays on the Mac.
 
 ## Develop
 
@@ -92,7 +92,7 @@ You need [Docker](https://docs.docker.com/get-docker/), [pnpm](https://pnpm.io/)
 4. Run `pnpm db:migrate`.
 5. Run `pnpm dev`, and open `http://localhost:4991`.
 
-`pnpm electron:dev` starts the Mac app together with the web app. `pnpm electron:build:ts && pnpm electron` starts it alone.
+`pnpm electron:dev` starts the Mac app together with the web app. `pnpm build:assets && pnpm electron:build:ts && pnpm electron` starts it alone.
 
 Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, the theme check, and Fallow. Tests that need a real database run with `pnpm test:db`.
 
@@ -107,7 +107,9 @@ These commands draw the real screens with test data in a headless browser. They 
 | `pnpm qa:dashboard`                                             | CoreLive Dashboard                                 |
 | `pnpm qa:browser open <url>`, then `pnpm qa:browser screenshot` | Any page                                           |
 
-Run `pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
+Run `pnpm build:assets && pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
+
+The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`.
 
 ### Release the Mac app
 
