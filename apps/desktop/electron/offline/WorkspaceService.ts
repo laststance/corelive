@@ -1932,12 +1932,7 @@ export class WorkspaceService {
     ) {
       row.text = completion.rawText
       delete row.completionId
-    } else if (
-      // An earlier Undo put it back; the task counted again after a choice between two versions.
-      row === undefined ||
-      row.completionId !== undefined ||
-      row.text !== completion.rawText
-    ) {
+    } else {
       const next = draft.rows.findIndex(
         (item) => item.id === completion.nextRowId,
       )
@@ -2403,8 +2398,8 @@ export class WorkspaceService {
       completion.title = remote.title
       completion.completedAt = remote.completedAt
       completion.cancelled = remote.cancelled
-      // Counted again on the dashboard, so an earlier Undo here does not hold any more.
-      completion.restored &&= remote.cancelled
+      if (completion.restored && !remote.cancelled)
+        this.takeBackUndo(state, completion)
       completion.revision = remote.revision
       for (const [id, entry] of Object.entries(state.outbox))
         if (
@@ -2418,6 +2413,23 @@ export class WorkspaceService {
     }
 
     return
+  }
+
+  /** Makes the line of an undone task a finished one again, because the task counts again.
+   * A line that was edited since is the writer's; the next Undo then adds the captured one.
+   * @example this.takeBackUndo(state, completion)
+   */
+  private takeBackUndo(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+  ): void {
+    completion.restored = false
+    const draft = this.noteOf(state, completion)
+    const row = draft.rows.find((item) => item.id === completion.lineId)
+    if (!row || row.completionId || row.text !== completion.rawText) return
+    row.text = checkedText(completion.rawText)
+    row.completionId = completion.id
+    draft.revision++
   }
 
   /** Keeps the text of the version that was not chosen under Preserved writing.
@@ -2588,44 +2600,27 @@ export class WorkspaceService {
    */
   private rowsLike(before: DraftRow[], text: string): DraftRow[] {
     const rows = this.rows(text)
-    const left = [...before]
-    // From both ends first: of two equal lines, the one that is still in its place is the same.
-    let head = 0
-    while (head < rows.length && left[head]?.text === rows[head]!.text) head++
-    let tail = 0
-    while (
-      tail < Math.min(rows.length, left.length) - head &&
-      left.at(-1 - tail)!.text === rows.at(-1 - tail)!.text
-    )
-      tail++
-    const middle = left.slice(head, left.length - tail)
-    /** Where each text still waits for its line, in order. */
-    const places = new Map<string, number[]>()
-    for (const [place, { text: known }] of middle.entries()) {
-      const same = places.get(known)
-      if (same) same.push(place)
-      else places.set(known, [place])
-    }
-    const changed = rows.slice(head, rows.length - tail)
-    const kept = new Set<number>()
-    // Lines in the same order first, so an equal line under another heading does not count; then lines that moved.
-    for (const isInOrder of [true, false]) {
-      let from = 0
-      for (const [index, row] of changed.entries()) {
-        const same = places.get(row.text)
-        const next = same?.findIndex((place) => place >= from) ?? -1
-        if (!same || next === -1 || kept.has(index)) continue
-        const [place] = same.splice(next, 1) as [number]
-        changed[index] = middle[place]!
-        kept.add(index)
-        if (isInOrder) from = place + 1
+    const used = new Set<DraftRow>()
+    // Of two equal lines, the one under the same line as before is the same; then lines that moved.
+    for (const isUnderSameLine of [true, false]) {
+      const nameOf = (list: DraftRow[], index: number): string =>
+        `${isUnderSameLine ? (list[index - 1]?.text ?? '') : ''}\n${list[index]!.text}`
+      const above = rows.map((_, index) => nameOf(rows, index))
+      const places = new Map<string, DraftRow[]>()
+      for (let index = before.length - 1; index >= 0; index--) {
+        if (used.has(before[index]!)) continue
+        const same = places.get(nameOf(before, index))
+        if (same) same.push(before[index]!)
+        else places.set(nameOf(before, index), [before[index]!])
+      }
+      for (const [index, name] of above.entries()) {
+        const row = used.has(rows[index]!) ? null : places.get(name)?.pop()
+        if (!row) continue
+        rows[index] = row
+        used.add(row)
       }
     }
-    return [
-      ...left.slice(0, head),
-      ...changed,
-      ...left.slice(left.length - tail),
-    ]
+    return rows
   }
 }
 

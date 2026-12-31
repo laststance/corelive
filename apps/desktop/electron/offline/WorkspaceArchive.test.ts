@@ -2146,6 +2146,9 @@ describe('A finished task can move to another category', () => {
       expectedRemoteRevision: 3,
     })
 
+    // The task counts again, so its line is a finished one, also after the task has retired.
+    expect(noteText(await file.read())).toEqual(['- [x] Send the invoice'])
+
     // Act
     await service.execute(undo())
 
@@ -2344,6 +2347,54 @@ describe('A finished task can move to another category', () => {
       'Read',
       '- [ ] Run',
       'Buy milk',
+    ])
+  })
+
+  test('two equal finished lines keep their own tasks when another line moves', async () => {
+    // Arrange
+    const secondId = '00000000-0000-4000-8000-00000000c003'
+    const lines = [
+      { text: '# Work' },
+      { text: '- [x] Run', completionId: id },
+      { text: '---' },
+      { text: '# Home' },
+      { text: '- [x] Run', completionId: secondId },
+      { text: 'The end' },
+    ].map((line) => ({ id: randomUUID(), ...line }))
+    const { file, service } = await createFixture((workspace) => {
+      for (const { id: lineId, completionId } of lines)
+        if (completionId)
+          workspace.completions[completionId] = completion({
+            id: completionId,
+            lineId,
+            rawText: '- [ ] Run',
+          })
+      workspace.drafts[categoryUuid(1)]!.rows = lines
+    })
+
+    // Act
+    await service.execute({
+      type: 'fileLoaded',
+      commandId: randomUUID(),
+      categoryId: categoryUuid(1),
+      text: '---\n# Work\n- [x] Run\n# Home\n- [x] Run\nThe very end',
+      file: {
+        path: '/Users/me/plan.md',
+        hash: 'a'.repeat(64),
+        crlf: false,
+        bom: false,
+      },
+    })
+    await service.execute(undo())
+
+    // Assert
+    expect(noteText(await file.read())).toEqual([
+      '---',
+      '# Work',
+      '- [ ] Run',
+      '# Home',
+      '- [x] Run',
+      'The very end',
     ])
   })
 })

@@ -49,31 +49,38 @@ async function makeFile() {
   return { folder, path }
 }
 
-/** Writes 5,000 letters in a process that may make no file longer than one block of 512 or 1,024 bytes.
- * The system then stops the write halfway with an error, like a disk that is full.
- * @param setUp - Code that runs in that process first.
- * @returns The code of the error.
- * @example fillUp('/tmp/plan.md') // => 'EFBIG'
+/** Writes 5,000 letters in a process of its own.
+ * @param setUp - Code that runs there first.
+ * @param limit - A shell command for the process, such as a limit.
+ * @returns What came of it, or the code of the error.
+ * @example inOwnProcess('/tmp/plan.md') // => 'written'
  */
-function fillUp(path: string, setUp = ''): string {
+function inOwnProcess(path: string, setUp = '', limit = 'true'): string {
   const module = new URL('./replaceFile.ts', import.meta.url).href
   const program = `
     ${setUp}
     const { replaceFile } = await import(${JSON.stringify(module)})
     await replaceFile(${JSON.stringify(path)}, Buffer.alloc(5000, 'n'), async () => true)
-      .then(() => console.log('written'), (error) => console.log(error.code))
+      .then((isWritten) => console.log(isWritten ? 'written' : 'not written'), (error) => console.log(error.code))
   `
   return execFileSync(
     '/bin/sh',
     [
       '-c',
-      'ulimit -f 1; exec "$0" --input-type=module -e "$1"',
+      `${limit}; exec "$0" --input-type=module -e "$1"`,
       process.execPath,
       program,
     ],
     { encoding: 'utf8' },
   ).trim()
 }
+
+/** Writes in a process that may make no file longer than one block of 512 or 1,024 bytes.
+ * The system then stops the write halfway with an error, like a disk that is full.
+ * @example fillUp('/tmp/plan.md') // => 'EFBIG'
+ */
+const fillUp = (path: string, setUp = ''): string =>
+  inOwnProcess(path, setUp, 'ulimit -f 1')
 
 test('a longer text that does not fit leaves the old one', async () => {
   // Arrange
@@ -301,3 +308,38 @@ test('a link that goes up from a linked folder gets its file back where macOS lo
   )
   expect(await readFile(join(folder, 'gone.md'), 'utf8')).toBe('Another file')
 })
+
+test.each([
+  { kind: 'an existing file', name: 'plan.md' },
+  { kind: 'a new file', name: 'new.md' },
+])(
+  'another app that puts its file over $kind during the save is noticed',
+  async ({ name }) => {
+    // Arrange — the other app is faster than the end of the write.
+    const { folder } = await makeFile()
+    const place = join(folder, name)
+    const theirs = join(folder, 'theirs.md')
+    await writeFile(theirs, 'Their text')
+
+    // Act
+    const outcome = inOwnProcess(
+      place,
+      `const files = (await import('node:fs/promises')).default
+       const { open } = files
+       files.open = async (...args) => {
+         const file = await open(...args)
+         const sync = file.sync.bind(file)
+         file.sync = async () => {
+           await sync()
+           await files.rename(${JSON.stringify(theirs)}, ${JSON.stringify(place)})
+         }
+         return file
+       }
+       ;(await import('node:module')).syncBuiltinESMExports()`,
+    )
+
+    // Assert
+    expect(outcome).toBe('not written')
+    expect(await readFile(place, 'utf8')).toBe('Their text')
+  },
+)

@@ -14,7 +14,7 @@ import { dirname, isAbsolute } from 'node:path'
  * @param isUnchanged - Asked right before the old content goes.
  * @returns
  * - The file holds the new content: true
- * - `isUnchanged` said no, or another app just put a different file there; nothing was written: false
+ * - `isUnchanged` said no, or another app put its own file there meanwhile, which is left alone: false
  * @throws The file system's error. The old content is back, unless the volume itself went away.
  * @example await replaceFile('/Users/me/plan.md', Buffer.from('Plan'), async () => true) // => true
  */
@@ -29,12 +29,13 @@ export async function replaceFile(
   })
   if (file === null) return createFile(path, bytes, isUnchanged)
   try {
-    if (!(await isUnchanged())) return false
-    // Many apps save by moving the old file away; this one is then a backup that nobody opens.
-    if (!(await isStillAt(path, file))) return false
     const { size } = await file.stat()
     const head = Buffer.alloc(Math.min(size, bytes.length))
     await readAll(file, head)
+    // As late as possible, so that little time is left for another app.
+    if (!(await isUnchanged())) return false
+    // Many apps save by moving the old file away; this one is then a backup that nobody opens.
+    if (!(await isStillAt(path, file))) return false
     try {
       await writeAll(file, bytes.subarray(head.length), head.length)
       await writeAll(file, bytes.subarray(0, head.length), 0)
@@ -47,7 +48,7 @@ export async function replaceFile(
       await file.truncate(size).catch(() => undefined)
       throw error
     }
-    return true
+    return await isStillAt(path, file)
   } finally {
     await file.close()
   }
@@ -71,7 +72,7 @@ async function createFile(
   try {
     await writeAll(file, bytes, 0)
     await file.sync()
-    return true
+    return await isStillAt(target, file)
   } catch (error) {
     // Another app can have put its own file there meanwhile.
     if (await isStillAt(target, file)) await rm(target, { force: true })
