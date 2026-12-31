@@ -771,3 +771,20 @@ test('the Sync details read is served to the editor window of the current genera
     handler('offline-editor-sync-details')(event, 0),
   ).rejects.toThrow()
 })
+
+test('the editor is told about an opened file, but not a page that is no editor', () => {
+  // Arrange
+  const { ipc, editor } = createFixture()
+
+  // Act
+  ipc.fileOpened()
+  vi.spyOn(editor.webContents, 'getURL').mockReturnValue(
+    'https://corelive.app/home',
+  )
+  ipc.fileOpened()
+
+  // Assert
+  expect(editor.webContents.send).toHaveBeenCalledExactlyOnceWith(
+    'offline-editor-file-opened',
+  )
+})

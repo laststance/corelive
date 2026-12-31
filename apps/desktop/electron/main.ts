@@ -37,6 +37,7 @@ import {
 } from 'electron'
 import type { WebContents, Event as ElectronEvent } from 'electron'
 
+import { applyAndSave } from './applyAndSave'
 import type { AutoUpdater as AutoUpdaterType } from './AutoUpdater'
 import { createChromeExtension } from './chromeExtension'
 import { ConfigManager } from './ConfigManager'
@@ -945,7 +946,7 @@ function setupIPCHandlers(): void {
     'live-editor-set-visible-on-all-workspaces',
     (_event, enabled) => {
       if (!windowManager) return false
-      return windowManager.setLiveEditorVisibleOnAllWorkspaces(enabled).enabled
+      return windowManager.saveLiveEditorVisibleOnAllWorkspaces(enabled)
     },
   )
 
@@ -956,7 +957,7 @@ function setupIPCHandlers(): void {
 
   typedHandle('live-editor-window-set-always-on-top', (_event, enabled) => {
     if (!windowManager) return false
-    return windowManager.setLiveEditorAlwaysOnTop(enabled).enabled
+    return windowManager.saveLiveEditorAlwaysOnTop(enabled)
   })
 
   typedHandle('live-editor-window-get-hide-on-app-switch', () => {
@@ -1272,7 +1273,7 @@ function setupIPCHandlers(): void {
   })
 
   // Hide App Icon (Dock visibility) IPC handler - macOS only
-  registerNativeSetting('settings:setHideAppIcon', (hide) => {
+  registerNativeSetting('settings:setHideAppIcon', async (hide) => {
     try {
       // This API is macOS-only - check platform first
       if (process.platform !== 'darwin') {
@@ -1280,24 +1281,28 @@ function setupIPCHandlers(): void {
         return true // Return true to indicate success (no-op on non-macOS)
       }
 
-      // accessory = no Dock icon / no Cmd+Tab entry; regular = normal app.
-      app.setActivationPolicy(hide ? 'accessory' : 'regular')
-
       // Persist so the main process re-applies this at the NEXT boot, before any
       // window shows — the renderer round-trip (ElectronStartupSync) that pushes
       // this can be slow or never run on a cold Start-at-Login restart (#112).
       // This write is also what SEEDS config for an existing user whose
       // hideAppIcon only ever lived in renderer localStorage.
       //
-      // Propagate the write result: if it fails (unwritable userData / full disk)
-      // the runtime policy still applied, but the next cold restart would read the
-      // OLD value and reintroduce #112 — so report the durable save failed instead
-      // of claiming success. The renderer gates its Redux/localStorage update on
-      // this boolean (ElectronSettingsPage.tsx:88), so a false keeps the toggle
-      // honest (not shown as saved).
-      const persisted = configManager
-        ? configManager.set(HIDE_APP_ICON_CONFIG_PATH, hide)
-        : false
+      // If the write fails (unwritable userData / full disk), the next cold restart
+      // would read the OLD value and reintroduce #112, so the icon goes back too and
+      // the switch says that nothing changed.
+      const persisted = await applyAndSave({
+        before:
+          configManager?.get<boolean>(HIDE_APP_ICON_CONFIG_PATH, false) ??
+          false,
+        next: hide,
+        apply: (isHidden) => {
+          // accessory = no Dock icon / no Cmd+Tab entry; regular = normal app.
+          app.setActivationPolicy(isHidden ? 'accessory' : 'regular')
+          return true
+        },
+        save: (isHidden) =>
+          configManager?.set(HIDE_APP_ICON_CONFIG_PATH, isHidden) ?? false,
+      })
 
       log.info(
         `Dock icon visibility changed: ${hide ? 'hidden' : 'visible'} (persisted: ${persisted})`,
@@ -1325,11 +1330,17 @@ function setupIPCHandlers(): void {
           )
           return false
         }
-        const didApply = await systemTrayManager.setMenuBarVisible(show)
+        const tray = systemTrayManager
         // Persist only a choice that actually applied, so the toggle stays truthful after a restart.
-        const didSave =
-          didApply &&
-          configManager?.set(SHOW_IN_MENU_BAR_CONFIG_PATH, show) === true
+        const didSave = await applyAndSave({
+          before:
+            configManager?.get<boolean>(SHOW_IN_MENU_BAR_CONFIG_PATH, true) ??
+            true,
+          next: show,
+          apply: async (isShown) => tray.setMenuBarVisible(isShown),
+          save: (isShown) =>
+            configManager?.set(SHOW_IN_MENU_BAR_CONFIG_PATH, isShown) === true,
+        })
         log.info(
           `settings:setShowInMenuBar - Menu bar ${show ? 'shown' : 'hidden'}: ${didSave}`,
         )
@@ -1351,8 +1362,10 @@ function setupIPCHandlers(): void {
       app.setLoginItemSettings({
         openAtLogin: startAtLogin,
       })
-      log.info(`Start at login setting changed: ${startAtLogin}`)
-      return true
+      // macOS can refuse without an error, for example until the person approves it.
+      const isRegistered = app.getLoginItemSettings().openAtLogin
+      log.info(`Start at login setting changed: ${isRegistered}`)
+      return isRegistered === startAtLogin
     } catch (error) {
       log.error(
         'settings:setStartAtLogin - Failed to change start at login setting:',

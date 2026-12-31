@@ -11,6 +11,10 @@ const HEADING = /^ {0,3}#{1,6}[ \t]+\S/
 /** Backticks after the first ones close them on the same line, so that is inline code and no fence. */
 const FENCE_OPEN = /^ {0,3}(?:(`{3,})[^`]*$|(~{3,}))/
 
+/** The address of a link; it can hold pairs of parentheses, as many addresses of Wikipedia do. */
+const ADDRESS = '(?:[^()\\s]|\\([^()\\s]*\\))+'
+/** The text in quotes that a link can have behind its address. */
+const TITLE = `(?:[ \\t]+(?:"[^"]*"|'[^']*'))?`
 /**
  * The marks inside a line. The first one that is complete wins, from left to right.
  * A bare address ends at a space, a quote, `<`, `>` or the first character outside ASCII, because Japanese
@@ -22,7 +26,7 @@ const INLINE = new RegExp(
   [
     '(?<code>(?<!`)(?<ticks>`+)(?!`).*?[^`]\\k<ticks>(?!`))',
     '(?<bold>\\*\\*(?=[^\\s*])(?:(?!\\*\\*).)*(?<![\\s*])\\*\\*|(?<!\\w)__(?=[^\\s_])(?:(?!__).)*(?<![\\s_])__(?!\\w))',
-    '(?<link>\\[[^[\\]]+\\]\\([^()\\s]+\\)|https?://[!#-;=?-~]+)',
+    `(?<link>\\[[^[\\]]+\\]\\(${ADDRESS}${TITLE}\\)|https?://[!#-;=?-~]+)`,
   ].join('|'),
   'g',
 )
@@ -51,6 +55,31 @@ function inlineRuns(line: string): MarkdownRun[] {
 }
 
 /**
+ * Finds the code blocks of a note, line by line.
+ *
+ * {@link markdownRuns} colors them, and `FinishedLineStrikes` leaves them alone.
+ * @param lines - The lines of the note.
+ * @returns For each line whether it belongs to a block, the marks included, and whether the block goes on after it.
+ * @example readCodeBlocks(['```', '- [x] Run', '```']).map(({ isCode }) => isCode) // => [true, true, true]
+ */
+export function readCodeBlocks(
+  lines: string[],
+): { isCode: boolean; isOpen: boolean }[] {
+  /** The mark that closes the open block, such as three backticks. */
+  let fence: string | null = null
+  return lines.map((line) => {
+    if (fence !== null) {
+      const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1]
+      if (closing?.startsWith(fence)) fence = null
+      return { isCode: true, isOpen: fence !== null }
+    }
+    const match = FENCE_OPEN.exec(line)
+    fence = match?.[1] ?? match?.[2] ?? null
+    return { isCode: fence !== null, isOpen: fence !== null }
+  })
+}
+
+/**
  * Finds the Markdown in a note for {@link MarkdownHighlights}.
  *
  * It reads line by line, because a mark never reaches over a line break except a code fence.
@@ -70,26 +99,15 @@ export function markdownRuns(text: string): MarkdownRun[] {
     if (last?.kind === run.kind) last.text += run.text
     else runs.push({ ...run })
   }
-  /** The mark that closes the open code fence, such as three backticks. */
-  let fence: string | null = null
   const lines = text.split('\n')
+  const blocks = readCodeBlocks(lines)
   for (const [index, line] of lines.entries()) {
-    if (fence !== null) {
-      add({ text: line, kind: 'code' })
-      const closing = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line)?.[1]
-      if (closing?.startsWith(fence)) fence = null
-    } else {
-      const match = FENCE_OPEN.exec(line)
-      const opening = match?.[1] ?? match?.[2]
-      if (opening) {
-        fence = opening
-        add({ text: line, kind: 'code' })
-      } else if (HEADING.test(line)) add({ text: line, kind: 'heading' })
-      else for (const run of inlineRuns(line)) add(run)
-    }
+    if (blocks[index]!.isCode) add({ text: line, kind: 'code' })
+    else if (HEADING.test(line)) add({ text: line, kind: 'heading' })
+    else for (const run of inlineRuns(line)) add(run)
     // A line break inside a code block belongs to it; any other one has no look.
     if (index < lines.length - 1)
-      add({ text: '\n', kind: fence === null ? null : 'code' })
+      add({ text: '\n', kind: blocks[index]!.isOpen ? 'code' : null })
   }
   return runs.some((run) => run.kind !== null) ? runs : []
 }

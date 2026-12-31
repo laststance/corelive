@@ -100,6 +100,8 @@ export interface OfflineEditorAPI {
   onFlush: (listener: (request: OfflineFlushRequest) => void) => () => void
   /** A request ID releases just that flush; an ordinary native reveal has no request ID. */
   onShown: (listener: (requestId?: string) => void) => () => void
+  /** The writer opened a file, and its note is selected now. */
+  onFileOpened: (listener: () => void) => () => void
   replyFlush: (request: OfflineFlushRequest, saved: boolean) => Promise<boolean>
 }
 

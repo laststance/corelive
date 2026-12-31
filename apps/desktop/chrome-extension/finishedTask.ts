@@ -12,7 +12,7 @@ const TRACKING_PARAMETER = /^(?:utm_.+|fbclid|gclid)$/
  * The popup shows it, and {@link finishedTask} puts it behind the title.
  * @param url - The tab's URL; missing for pages the extension may not see.
  * @returns
- * - Web page: the address without its `#` part and tracking parameters
+ * - Web page: the address without its `#` part, a name and password, and tracking parameters
  * - Address of more than 200 characters: the part before `?`, or an empty string when that is still longer
  * - Anything else, such as a Chrome page: null
  * @example pageAddress('https://a.dev/x?utm_source=mail&id=1#top') // => 'https://a.dev/x?id=1'
@@ -21,6 +21,9 @@ export function pageAddress(url: string | undefined): string | null {
   const page = URL.parse(url ?? '')
   if (!page || !/^https?:$/.test(page.protocol)) return null
   page.hash = ''
+  // A name and a password in the address are the reader's secret, and nobody needs them in a task.
+  page.username = ''
+  page.password = ''
   const tracking = [...page.searchParams.keys()].filter((name) =>
     TRACKING_PARAMETER.test(name),
   )

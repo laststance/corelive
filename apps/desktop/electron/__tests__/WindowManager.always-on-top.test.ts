@@ -221,3 +221,44 @@ describe('WindowManager always-on-top', () => {
     })
   })
 })
+
+// Value: protects=a switch in Settings that went back; fails_when=the window keeps the choice that could not be saved, or Settings shows no error; no_claim=agents, who are told that only the window changed.
+test.each([
+  {
+    setting: 'Keep on top',
+    configPath: 'liveEditor.alwaysOnTop',
+    save: (windows: WindowManager) => windows.saveLiveEditorAlwaysOnTop(true),
+    applied: (win: MockBrowserWindow) => win.setAlwaysOnTop,
+    read: (windows: WindowManager) => windows.getLiveEditorAlwaysOnTop(),
+  },
+  {
+    setting: 'Show on all desktops',
+    configPath: 'liveEditor.visibleOnAllWorkspaces',
+    save: (windows: WindowManager) =>
+      windows.saveLiveEditorVisibleOnAllWorkspaces(true),
+    applied: (win: MockBrowserWindow) => win.setVisibleOnAllWorkspaces,
+    read: (windows: WindowManager) =>
+      windows.getLiveEditorVisibleOnAllWorkspaces(),
+  },
+])(
+  '"$setting" that cannot be saved is refused, and the window is as before',
+  ({ configPath, save, applied, read }) => {
+    // Arrange — like the real one, `set` changes the memory also when the file cannot be written.
+    vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
+    createdWindows.length = 0
+    const { configManager } = createConfigStub({ [configPath]: false })
+    const windows = new WindowManager(SERVER_URL, configManager, null)
+    windows.createLiveEditorWindow()
+    const { win } = createdWindows.at(-1)!
+    const write = configManager.set.bind(configManager)
+    configManager.set = (path: string, value: unknown): boolean => {
+      write(path, value)
+      return false
+    }
+
+    // Act / Assert
+    expect(() => save(windows)).toThrow('Could not save the setting')
+    expect(read(windows)).toBe(false)
+    expect(applied(win).mock.lastCall![0]).toBe(false)
+  },
+)

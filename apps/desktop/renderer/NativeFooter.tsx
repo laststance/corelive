@@ -18,6 +18,8 @@ export type ActionFeedback = {
   expiresAt?: number
   /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
   undoneBy?: Element | null
+  /** Something the writer asked for did not happen, so the header asks for a look into Details. */
+  isProblem?: true
 }
 export type ActionOutcome = {
   success: string
@@ -82,10 +84,13 @@ export function NativeHeaderActions(props: FooterProps) {
     ? main.workspace.recentUndo.find((entry) => entry.id === state.notice?.id)
     : undefined
   const failed = state.save === 'failed'
+  // Only Details shows it, and nobody looks there without a sign.
+  const hasProblem = props.feedback?.isProblem === true
   const attention =
     main.sync.state === 'sign-in-to-sync' ||
     Boolean(state.error) ||
-    main.workspace.blockedCount > 0
+    main.workspace.blockedCount > 0 ||
+    hasProblem
   const label = props.retrying
     ? 'Saving'
     : failed
@@ -118,9 +123,11 @@ export function NativeHeaderActions(props: FooterProps) {
         aria-label={
           failed
             ? 'Not saved on this Mac. Open details and recovery'
-            : attention
-              ? 'Completion updates need attention. Open details'
-              : 'Details'
+            : hasProblem
+              ? 'Something needs attention. Open details'
+              : attention
+                ? 'Completion updates need attention. Open details'
+                : 'Details'
         }
         onClick={onDetails}
       >

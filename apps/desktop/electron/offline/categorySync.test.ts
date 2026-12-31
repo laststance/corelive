@@ -1081,3 +1081,28 @@ describe('categories for notes', () => {
     expect(refused.reason).toBe('category-unavailable')
   })
 })
+
+// Value: protects=one category for one press of Create; fails_when=a repeated command makes a second one, or "For notes" is lost; no_claim=when the form sends it again.
+test('a new category for notes is made once, also when its command comes twice', async () => {
+  // Arrange
+  const { service, file } = await createFixture()
+  const create = {
+    type: 'categoryCreate',
+    commandId: randomUUID(),
+    categoryId: '00000000-0000-4000-8000-0000000000c9',
+    name: 'Diary',
+    color: 'green',
+    parentId: null,
+    notesOnly: true,
+  }
+
+  // Act
+  await service.execute(create)
+  await service.execute(create)
+
+  // Assert
+  const { categories } = await file.read()
+  expect(categories.filter(({ name }) => name === 'Diary')).toMatchObject([
+    { id: '00000000-0000-4000-8000-0000000000c9', notesOnly: true },
+  ])
+})

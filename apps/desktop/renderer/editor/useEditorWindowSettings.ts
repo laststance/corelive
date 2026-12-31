@@ -104,7 +104,7 @@ export function useEditorWindowSettings(
       onChanged()
     } catch (error) {
       setSpacesTrackingEnabled(previous)
-      onError('Failed to update desktop tracking', error)
+      onError('Could not change Follow Spaces. Please try again.', error)
     } finally {
       isUpdatingSpacesTrackingRef.current = false
       setIsUpdatingSpacesTracking(false)

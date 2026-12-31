@@ -150,6 +150,7 @@ async function createFixture(
       flushListeners.add(listener)
       return () => flushListeners.delete(listener)
     },
+    onFileOpened: () => () => undefined,
     onShown: (listener) => {
       shownListeners.add(listener)
       return () => shownListeners.delete(listener)
@@ -1098,4 +1099,176 @@ test('Undo names the note of the category when an agent gave the old line other 
     'Destination writing',
     'Send the invoice',
   ])
+})
+
+// Value: protects=all later writing after one command that main refuses by its form; fails_when=the command is kept as "maybe saved" and sent again before every save, so nothing is saved until a restart; no_claim=which commands the schema refuses.
+test('writing is saved after main refused a command by its form', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  fixture.host.command = vi
+    .fn(fixture.host.command)
+    .mockRejectedValueOnce(
+      new Error(
+        "Error invoking remote method 'offline-editor-command': Error: IPC validation failed on 'offline-editor-command': 1.name: Too big: expected string to have <=255 characters",
+      ),
+    )
+  const outcome = await fixture.store.categoryCommand({
+    type: 'categoryRename',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+    name: 'n'.repeat(300),
+  })
+
+  // Act
+  fixture.store.edit('Typed afterwards', { start: 5, end: 5 })
+  const isSaved = await fixture.store.flush()
+
+  // Assert
+  expect(outcome).toEqual({ ok: false, reason: 'invalid-command' })
+  expect(isSaved).toBe(true)
+  const { draft } = await fixture.worker.call('draft', {
+    categoryId: CATEGORY_ONE,
+  })
+  expect(draft.rows.map((row) => row.text)).toEqual(['Typed afterwards'])
+})
+
+// Value: protects=a category that was made for notes a moment ago; fails_when=Command+Enter that waits behind another command finishes a line there; no_claim=the text field, which starts a new line in such a category.
+test('Command+Enter that waits finishes nothing in a category that became one for notes', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const delivery = fixture.hold('categorySetNotesOnly')
+  const change = fixture.store.categoryCommand({
+    type: 'categorySetNotesOnly',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_ONE,
+    notesOnly: true,
+  })
+  await delivery.ready()
+
+  // Act
+  const finishing = fixture.store.completeAt(0)
+  delivery.release()
+
+  // Assert
+  expect(await change).toEqual({ ok: true })
+  expect(await finishing).toBe(false)
+  const { draft } = await fixture.worker.call('draft', {
+    categoryId: CATEGORY_ONE,
+  })
+  expect(draft.rows.map((row) => row.text)).toEqual(['First', 'Second'])
+  expect(fixture.store.getSnapshot().error).toBeNull()
+})
+
+// Value: protects=text that is typed while an earlier change has no answer; fails_when=that change is refused at last and the text behind it is not saved; no_claim=how long main takes.
+test('typed text is saved although the change before it is refused on its second try', async () => {
+  // Arrange — the answer to the first try is lost.
+  const fixture = await createFixture()
+  const apply = fixture.host.command
+  fixture.host.command = vi
+    .fn(apply)
+    .mockRejectedValueOnce(new Error('No answer'))
+    .mockResolvedValueOnce({ ok: false, reason: 'category-unavailable' })
+  await fixture.store.command({
+    type: 'moveCompletion',
+    commandId: randomUUID(),
+    completionId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+  })
+  fixture.store.edit('Typed afterwards', { start: 5, end: 5 })
+
+  // Act
+  const isSaved = await fixture.store.flush()
+
+  // Assert
+  expect(isSaved).toBe(true)
+  const { draft } = await fixture.worker.call('draft', {
+    categoryId: CATEGORY_ONE,
+  })
+  expect(draft.rows.map((row) => row.text)).toEqual(['Typed afterwards'])
+  // The refusal stays: saving the text did not move the task.
+  expect(fixture.store.getSnapshot()).toMatchObject({
+    save: 'saved',
+    error: 'This category is not on this Mac any more. Choose another one.',
+  })
+})
+
+// Value: protects=finishing a line with Command+Enter; fails_when=the first try was lost and refused later, and the second press reports success while the line is still open; no_claim=who changed the note between.
+test('Command+Enter finishes the line also when its lost first try is refused', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const apply = fixture.host.command
+  fixture.host.command = vi
+    .fn(apply)
+    .mockRejectedValueOnce(new Error('No answer'))
+    .mockResolvedValueOnce({ ok: false, reason: 'revision-conflict' })
+  await expect(fixture.store.completeAt(1)).resolves.toBe(false)
+
+  // Act
+  const isFinished = await fixture.store.completeAt(1)
+
+  // Assert
+  expect(isFinished).toBe(true)
+  const { draft } = await fixture.worker.call('draft', {
+    categoryId: CATEGORY_ONE,
+  })
+  expect(draft.rows[0]!.completionId).toBeTruthy()
+  expect(fixture.store.getSnapshot().error).toBeNull()
+})
+
+// Value: protects=why a category was refused; fails_when=text saved right behind it takes the reason away, so the form believes that nobody answered; no_claim=none beyond protects.
+test('a refused category keeps its reason while text is saved behind it', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const apply = fixture.host.command
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  fixture.host.command = vi.fn(apply).mockImplementationOnce(async () => {
+    await promise
+    return { ok: false, reason: 'name-taken-local' }
+  })
+  const creating = fixture.store.categoryCommand({
+    type: 'categoryCreate',
+    commandId: randomUUID(),
+    categoryId: randomUUID(),
+    name: 'General',
+    color: 'blue',
+    parentId: null,
+  })
+  await vi.waitFor(() => expect(fixture.host.command).toHaveBeenCalledOnce())
+  fixture.store.edit('Typed meanwhile', { start: 5, end: 5 })
+  const saving = fixture.store.flush()
+
+  // Act
+  answer()
+
+  // Assert
+  await expect(creating).resolves.toEqual({
+    ok: false,
+    reason: 'name-taken-local',
+  })
+  await expect(saving).resolves.toBe(true)
+})
+
+test('a refusal that nobody knows by name still says that the writing is saved', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  fixture.host.command = async () => ({
+    ok: false,
+    reason: 'conflict-unavailable',
+  })
+
+  // Act
+  await fixture.store.command({
+    type: 'retrySync',
+    commandId: randomUUID(),
+    completionId: randomUUID(),
+  })
+
+  // Assert
+  expect(fixture.store.getSnapshot()).toMatchObject({
+    save: 'saved',
+    error: 'That change could not be applied. Your writing is still saved.',
+  })
 })

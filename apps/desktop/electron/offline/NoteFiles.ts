@@ -58,7 +58,8 @@ interface NoteFilesDeps {
   dialogs: Pick<Dialog, 'showOpenDialog' | 'showSaveDialog' | 'showMessageBox'>
   /** The window that dialogs belong to; null before LiveEditor was ever opened. */
   getEditorWindow: () => BrowserWindow | null
-  showEditor: () => void
+  /** Shows LiveEditor with the note of an opened file. */
+  showOpened: () => void
   documentsDirectory: () => string
 }
 
@@ -219,20 +220,21 @@ export class NoteFiles {
         (await hashOnDisk(path).catch(() => null)) === linked.file.hash
       const opened = isAsSaved ? null : await this.readText(path)
       if (!isAsSaved && !opened) return
-      if (linked?.file)
-        await this.openLinked(note, linked.id, linked.file, opened)
-      else if (opened)
-        await this.send(note.generation, {
-          type: 'fileOpened',
-          commandId: randomUUID(),
-          categoryId: randomUUID(),
-          name: parse(path).name,
-          text: opened.text,
-          file: opened.file,
-          // One that was removed on the Dashboard can still have this file; one file has one note.
-          unlinkedCategoryIds: all.map((category) => category.id),
-        })
-      this.deps.showEditor()
+      const isShown = linked?.file
+        ? await this.openLinked(note, linked.id, linked.file, opened)
+        : opened !== null &&
+          (await this.send(note.generation, {
+            type: 'fileOpened',
+            commandId: randomUUID(),
+            categoryId: randomUUID(),
+            name: parse(path).name,
+            text: opened.text,
+            file: opened.file,
+            // One that was removed on the Dashboard can still have this file; one file has one note.
+            unlinkedCategoryIds: all.map((category) => category.id),
+          }))
+      // A file that could not be opened leaves the window as it is, with its message.
+      if (isShown) this.deps.showOpened()
     })
   }
 
@@ -308,14 +310,17 @@ export class NoteFiles {
       if (answer === 2) return false
       if (answer === 1) {
         const opened = await this.readText(file.path)
-        if (opened)
-          await this.send(note.generation, {
+        const isLoaded =
+          opened !== null &&
+          (await this.send(note.generation, {
             type: 'fileLoaded',
             commandId: randomUUID(),
             categoryId: note.category.id,
             text: opened.text,
             file: opened.file,
-          })
+          }))
+        // The writer can have pressed Command+S over Details, which would hide the new text.
+        if (isLoaded) this.deps.showOpened()
         return false
       }
     }
@@ -332,6 +337,7 @@ export class NoteFiles {
 
   /** Shows the category a file already belongs to, with the newest text the writer wants.
    * @param opened - What the file holds, or null when that is what CoreLive wrote.
+   * @returns Whether the note is shown now.
    * @example await this.openLinked(note, linked.id, linked.file, opened)
    */
   private async openLinked(
@@ -339,15 +345,14 @@ export class NoteFiles {
     categoryId: string,
     linkedFile: NoteFile,
     opened: { text: string; file: Omit<NoteFile, 'savedRevision'> } | null,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const select: WorkspaceCommand = {
       type: 'select',
       commandId: randomUUID(),
       categoryId,
     }
     if (!opened || opened.file.hash === linkedFile.hash) {
-      await this.send(note.generation, select)
-      return
+      return this.send(note.generation, select)
     }
     const { draft } = await this.deps.controller.draft(
       note.generation,
@@ -365,7 +370,7 @@ export class NoteFiles {
         defaultId: 1,
         cancelId: 1,
       })) === 1
-    await this.send(
+    return this.send(
       note.generation,
       keepsNote
         ? select

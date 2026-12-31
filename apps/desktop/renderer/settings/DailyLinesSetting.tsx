@@ -41,10 +41,15 @@ export function DailyLinesSetting() {
   const { ordered, paths } = createCategoryHierarchy(live)
   const saved = snapshot.dailyLines
   const savedText = saved.lines.join('\n')
+  /** The id when the category is still there: it can be deleted while the form is open. */
+  const ifLive = (id: string | null | undefined): string | undefined =>
+    live.find((category) => category.id === id)?.id
   const savedCategoryId =
-    saved.categoryId ?? live.find((category) => category.isDefault)?.id ?? ''
+    ifLive(saved.categoryId) ??
+    live.find((category) => category.isDefault)?.id ??
+    ''
   const text = edited.text ?? savedText
-  const categoryId = edited.categoryId ?? savedCategoryId
+  const categoryId = ifLive(edited.categoryId) ?? savedCategoryId
   const isChanged = text !== savedText || categoryId !== savedCategoryId
 
   const save = async (): Promise<void> => {
@@ -82,7 +87,8 @@ export function DailyLinesSetting() {
         })
         return
       }
-      setEdited({ text: null, categoryId: null })
+      // Without the saved list to follow, the form keeps what was typed.
+      if (!outcome.isUnread) setEdited({ text: null, categoryId: null })
       setMessage({ kind: 'saved', text: 'Saved.' })
     } finally {
       setIsSaving(false)

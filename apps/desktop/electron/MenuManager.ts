@@ -13,8 +13,18 @@ import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 import type { AutoUpdater } from './AutoUpdater'
 import type { ConfigManager } from './ConfigManager'
 import { log } from './logger'
+import { formatNativeBindingForDisplay } from './nativeBinding'
 import type { NoteFiles } from './offline/NoteFiles'
 import type { WindowManager } from './WindowManager'
+
+/** What a Mac calls the keys of an Electron accelerator. */
+const KEY_NAMES: Readonly<Record<string, string>> = {
+  CmdOrCtrl: 'Command',
+  CommandOrControl: 'Command',
+  Ctrl: 'Control',
+  Alt: 'Option',
+  '-': 'Minus',
+}
 
 // ============================================================================
 // Menu Manager Class
@@ -27,8 +37,7 @@ export class MenuManager {
   /** Window manager reference */
   private windowManager: WindowManager | null
 
-  /** Config manager reference - stored for future use */
-  // @ts-ignore - Intentionally unused, stored for future features
+  /** Holds the keys that the person can change; {@link listShortcuts} reads them. */
   private _configManager: ConfigManager | null
 
   /** Platform is macOS */
@@ -127,6 +136,7 @@ export class MenuManager {
         { type: 'separator' },
         {
           label: 'Settings...',
+          accelerator: 'Command+,',
           click: (): void => this.openSettings(),
         },
         {
@@ -468,22 +478,42 @@ Copyright © 2025 CoreLive`,
     )
   }
 
+  /**
+   * Lists the keys that work now: those of the menu, and the one the person chose for LiveEditor.
+   * Reading them from their source keeps this window from naming a key that does nothing.
+   * @returns One line for each key, such as `Command + S: Save to File`.
+   * @example this.listShortcuts() // => ['Option + Space: Toggle LiveEditor', …]
+   */
+  private listShortcuts(): string[] {
+    const own = [
+      { label: 'Toggle LiveEditor', key: 'toggleLiveEditor' },
+      { label: 'Toggle LiveEditor', key: 'toggleLiveEditorSecondary' },
+      { label: 'New Task', key: 'newTask' },
+    ].map(({ label, key }) => ({
+      label,
+      accelerator: this._configManager?.get<string>(`shortcuts.${key}`, ''),
+    }))
+    const items = this.buildMenuTemplate()
+      // The keys for text are the same in every app.
+      .filter(({ label }) => label !== 'Edit')
+      .flatMap(({ submenu }) => (Array.isArray(submenu) ? submenu : []))
+    return [...own, ...items]
+      .filter(({ accelerator }) => Boolean(accelerator))
+      .map(
+        ({ label, accelerator }) =>
+          // A single key such as the right Option key has a name of its own.
+          `${formatNativeBindingForDisplay(String(accelerator))
+            .split('+')
+            .map((key) => KEY_NAMES[key] ?? key)
+            .join(' + ')}: ${label}`,
+      )
+  }
+
   showKeyboardShortcuts(hostWindow?: BrowserWindow): void {
     const shortcuts = [
-      'Ctrl/Cmd + N: New Task',
-      'Ctrl/Cmd + M: Minimize Window',
-      'Alt/Option + Space: Toggle LiveEditor',
-      'Ctrl/Cmd + Q: Quit Application',
-      'Ctrl/Cmd + ,: Settings',
-      'Ctrl/Cmd + R: Reload',
-      'Ctrl/Cmd + Shift + R: Force Reload',
-      'Ctrl/Cmd + 0: Reset Zoom',
-      'Ctrl/Cmd + Plus: Zoom In',
-      'Ctrl/Cmd + Minus: Zoom Out',
-      'Ctrl/Cmd + W: Close Window',
-      'F11 (Ctrl+Cmd+F on Mac): Toggle Fullscreen',
+      ...this.listShortcuts(),
       '',
-      '* Shortcut defaults can be changed from Settings > Keyboard Shortcuts',
+      'You can change the keys for LiveEditor in Settings → Shortcuts & Sound.',
     ]
 
     this.showMenuMessageBox(

@@ -59,11 +59,10 @@ p {
 
 #address {
   margin-bottom: 8px;
-  overflow: hidden;
   color: var(--muted);
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* The whole address: this is what is added. */
+  overflow-wrap: anywhere;
 }
 
 button {

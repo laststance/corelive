@@ -65,7 +65,10 @@ export function createOfflineEditor(
     flush: async (generation) => ipc.flushForFile(generation),
     dialogs: dialog,
     getEditorWindow: () => windows.getLiveEditorWindow(),
-    showEditor: () => windows.showLiveEditor(),
+    showOpened: () => {
+      windows.showLiveEditor()
+      ipc.fileOpened()
+    },
     documentsDirectory: () => app.getPath('documents'),
   })
   return { controller, ipc, noteFiles }

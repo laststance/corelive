@@ -301,16 +301,34 @@ export class OfflineEditorIPC {
    * @example ipc.shown()
    */
   shown(requestId?: string): void {
+    const editor = this.liveEditorContents()
+    if (editor) typedSend(editor, 'offline-editor-shown', requestId)
+  }
+
+  /** Tells the editor that a file was opened, so that Details does not stay over its note.
+   * @example ipc.fileOpened()
+   */
+  fileOpened(): void {
+    const editor = this.liveEditorContents()
+    if (editor) typedSend(editor, 'offline-editor-file-opened')
+  }
+
+  /** The editor's page when it can receive an event now.
+   * @returns
+   * - The bundled editor is loaded: its `webContents`
+   * - No window, still loading, crashed or another page: null
+   * @example const editor = this.liveEditorContents()
+   */
+  private liveEditorContents(): Electron.WebContents | null {
     const editor = this.windows.getLiveEditorWindow()
-    if (
-      editor &&
+    return editor &&
       !editor.isDestroyed() &&
       !editor.webContents.isDestroyed() &&
       !editor.webContents.isLoadingMainFrame() &&
       !editor.webContents.isCrashed() &&
       isLocalEditorDocument(editor.webContents.getURL())
-    )
-      typedSend(editor.webContents, 'offline-editor-shown', requestId)
+      ? editor.webContents
+      : null
   }
 
   /** Sends no data in the notification; Settings re-reads through its verified capability.
