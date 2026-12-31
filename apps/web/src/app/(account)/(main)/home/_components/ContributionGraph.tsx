@@ -264,9 +264,17 @@ export const ContributionGraph = function ContributionGraph({
             </div>
           }
           description={
-            isPast
-              ? `Finished lines from ${formatCalendarDay(firstDay)} to ${formatCalendarDay(lastDay)}`
-              : 'Finished lines in the last 365 days'
+            isPast ? (
+              `Finished lines from ${formatCalendarDay(firstDay)} to ${formatCalendarDay(lastDay)}`
+            ) : (
+              <>
+                Finished lines in the last 365 days
+                {/* In between, the sentence would push the buttons into a row of their own. */}
+                <span className="sm:hidden xl:inline">
+                  . Choose a day to read them.
+                </span>
+              </>
+            )
           }
           actions={
             <div
@@ -322,6 +330,7 @@ export const ContributionGraph = function ContributionGraph({
                     firstDay={firstDay > bandMonday ? firstDay : bandMonday}
                     lastDay={lastDay < bandSunday ? lastDay : bandSunday}
                     dataByDate={dataByDate}
+                    startDay={activity.firstDay}
                     layout={heatmapLayout}
                     tabStopDay={tabStopDay}
                     onSelectDay={setSelectedDate}
@@ -337,6 +346,10 @@ export const ContributionGraph = function ContributionGraph({
       <DayDetailDialog
         date={selectedDate}
         fallbackFocusRef={activityHeadingRef}
+        startDay={activity.firstDay}
+        knownCount={
+          selectedDate ? dataByDate.get(selectedDate)?.count : undefined
+        }
         onOpenChange={handleDayDetailOpenChange}
         onNavigate={handleNavigate}
       />
@@ -507,6 +520,7 @@ function HeatmapLegend() {
               style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
             />
             <span className="tabular-nums">{count}</span>
+            <span>{name}</span>
           </li>
         ))}
       </ul>
@@ -523,7 +537,8 @@ export function HeatmapPlaceholder() {
     <div aria-hidden="true" className="@container">
       {/* As high as the bands of layOutBands; see layout.css. */}
       <Skeleton className="heatmap-room w-full" />
-      <Skeleton className="mt-3 h-10 w-full sm:h-4" />
+      {/* The legend: one, two or three rows. */}
+      <Skeleton className="@min-[500px]:h-10 @min-[700px]:h-4 mt-3 h-[60px] w-full" />
     </div>
   )
 }

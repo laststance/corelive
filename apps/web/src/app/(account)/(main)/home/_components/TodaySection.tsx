@@ -1,5 +1,6 @@
 'use client'
 
+import { ORPCError } from '@orpc/client'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useRef } from 'react'
@@ -344,7 +345,7 @@ function TodayUnavailable({
 }: {
   journal: Pick<
     ReturnType<typeof useToday>['journal'],
-    'isPaused' | 'isFetching'
+    'isPaused' | 'isFetching' | 'error'
   >
   hasLines?: boolean
   isEverything?: boolean
@@ -362,10 +363,20 @@ function TodayUnavailable({
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <p role="status" className="text-sm text-muted-foreground">
-        {match({ hasLines, isEverything })
+        {match({
+          hasLines,
+          isEverything,
+          // The server has answered, with an error.
+          isAnswered: journal.error instanceof ORPCError,
+        })
           .with(
             { hasLines: true },
             () => 'Today could not refresh. These are the last loaded lines.',
+          )
+          .with(
+            { isEverything: true, isAnswered: true },
+            () =>
+              'CoreLive had a problem. It is not your connection. Nothing was changed.',
           )
           .with(
             { isEverything: true },

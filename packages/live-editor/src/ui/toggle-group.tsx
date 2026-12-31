@@ -24,8 +24,8 @@ const ToggleGroup = React.forwardRef<
       ref={ref}
       data-slot="toggle-group"
       className={cn(
-        // Matches the 36px default control height; touch screens get 44px.
-        'pointer-coarse:min-h-11 flex min-h-9 w-fit items-stretch rounded-lg bg-muted p-[3px]',
+        // Matches the 36px default control height; touch screens get 44px inside the tray.
+        'pointer-coarse:min-h-[3.125rem] flex min-h-9 w-fit items-stretch rounded-lg bg-muted p-[3px]',
         className,
       )}
       {...props}
