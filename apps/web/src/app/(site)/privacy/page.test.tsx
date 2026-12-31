@@ -30,11 +30,12 @@ test('a visitor learns what an account holds, who can read it and how to delete 
       'The text of your notes and files, your daily lines, and the settings of the app.',
     ),
   ).toBeVisible()
-  expect(
-    screen.getByText(
-      /press Delete account\. Nobody can undo that\. The notes and finished lines on your Macs stay there\. Only a line that says its text is on CoreLive Dashboard loses its words\. To keep a copy of your finished lines, press Download as text first\./,
-    ),
-  ).toBeVisible()
+  // The copy comes before the button that nobody can undo.
+  const answer = screen.getByText('How do I delete my account?').nextSibling
+  expect(answer).toBeVisible()
+  expect(answer?.textContent).toBe(
+    'To keep a copy of your finished lines, press Download as text first, in the settings of CoreLive Dashboard. Then press Delete account there. Nobody can undo that. The notes and finished lines on your Macs stay. Only the words of a line that says “The text of this line is on CoreLive Dashboard” are gone. Every step',
+  )
   expect(screen.getByRole('link', { name: 'Every step' })).toHaveAttribute(
     'href',
     '/help/delete-account',
