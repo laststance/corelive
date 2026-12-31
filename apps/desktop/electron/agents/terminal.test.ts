@@ -18,15 +18,16 @@ afterEach(async () => rm(home, { recursive: true, force: true }))
 
 // Value: protects=the PATH that a person set in the file of an interactive shell; fails_when=a real shell gets the question wrong; no_claim=fish and other shells that are not on every Mac.
 test.each([
-  ['/bin/zsh', '.zshrc'],
-  ['/bin/bash', '.bash_profile'],
+  ['/bin/zsh', '.zshrc', 'export PATH=', 'export CODEX_HOME='],
+  ['/bin/bash', '.bash_profile', 'export PATH=', 'export CODEX_HOME='],
+  ['/bin/tcsh', '.cshrc', 'setenv PATH ', 'setenv CODEX_HOME '],
 ])(
   '%s answers with the values that its start file %s sets',
-  async (shell, file) => {
+  async (shell, file, path, codexHome) => {
     // Arrange
     await writeFile(
       join(home, file),
-      'echo "hello $USER"\nexport PATH="/a folder/bin:/usr/bin:/bin"\nexport CODEX_HOME="/it\'s \\"mine\\""\n',
+      `echo "hello $HOME"\n${path}"/a folder/bin:/usr/bin:/bin"\n${codexHome}"/it's mine"\n`,
     )
 
     // Act
@@ -39,7 +40,7 @@ test.each([
     // Assert
     expect(answer).toEqual({
       PATH: '/a folder/bin:/usr/bin:/bin',
-      CODEX_HOME: '/it\'s "mine"',
+      CODEX_HOME: "/it's mine",
       NONE: '',
     })
   },
@@ -74,7 +75,8 @@ test('a program that leaves something running still counts as ended', async () =
   // Act
   const result = await runProgram(
     '/bin/sh',
-    ['-c', 'sleep 5 & echo done; exit 3'],
+    // It runs longer than the time limit, so waiting for it would end in a timeout.
+    ['-c', 'sleep 50 & echo done; exit 3'],
     options,
   )
 

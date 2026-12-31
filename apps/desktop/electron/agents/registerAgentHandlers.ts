@@ -54,8 +54,10 @@ export function registerAgentHandlers(
     assertSettings(event)
     const page = agents.installPage(id)
     if (page === null) return false
-    await shell.openExternal(page)
-    return true
+    return shell.openExternal(page).then(
+      () => true,
+      () => false,
+    )
   })
   typedHandle('agents:copy', (event, text) => {
     assertSettings(event)

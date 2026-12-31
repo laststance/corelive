@@ -1,11 +1,9 @@
 import type { AgentChange, AgentRow } from '@corelive/desktop-contract/agents'
-import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
 import { ArrowUpRight, Check } from 'lucide-react'
-import { Fragment, useId, useState, type ReactNode } from 'react'
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
 
 import { showMessage } from '../lib/showMessage'
-import { useSettingsSectionSelected } from '../SettingsNavigation'
 import { useSettings } from '../SettingsProvider'
 
 import { CopyText } from './CopyText'
@@ -42,6 +40,7 @@ const breakable = (path: string): ReactNode =>
 function describe(
   { name, connection }: AgentRow,
   lender: AgentRow | undefined,
+  canChange: boolean,
 ): ReactNode {
   switch (connection.state) {
     case 'on':
@@ -54,12 +53,14 @@ function describe(
       return 'Not installed'
     case 'other':
       return connection.app === null ? (
-        `${name} has something else under the name corelive. Connect again puts CoreLive in its place.`
+        `${name} has something else under the name corelive.${canChange ? ' Connect again puts CoreLive in its place.' : ''}`
       ) : (
         <>Connected to another copy of CoreLive: {breakable(connection.app)}</>
       )
     case 'unreadable':
-      return (
+      return connection.file === null ? (
+        `${name} did not say whether it is connected. Come back to this window to ask again.`
+      ) : (
         <>
           CoreLive cannot read {breakable(connection.file)}, so it changes
           nothing there. Correct the file, and come back to this window.
@@ -108,12 +109,7 @@ export function AgentRowItem({
   const [press, setPress] = useState<Press | null>(null)
   const { name, connection } = agent
   const isOn = connection.state === 'on'
-  const isSelected = useSettingsSectionSelected('AI agents')
-
-  useCycleEffect(() => {
-    // What was said about the last press is old news at the next visit.
-    if (!isSelected) setPress(null)
-  }, [isSelected])
+  const headingRef = useRef<HTMLHeadingElement>(null)
 
   /** Asks main for the other state and keeps the reason when it did not happen. */
   const change = async (): Promise<void> => {
@@ -124,10 +120,14 @@ export function AgentRowItem({
     const answer = await onChange(agent.id, isWanted).catch(() => null)
     setPress({ isWanted, failure: answer ? answer.failure : 'unknown' })
     setWork(null)
+    // The button is about to go away, and the focus with it.
+    if (answer && !LABELS[answer.agent.connection.state])
+      headingRef.current?.focus()
   }
 
   // The agent may have changed since the press, for example in Terminal.
-  const isAsPressed = press !== null && press.isWanted === isOn
+  const isAsPressed =
+    press !== null && connection.state === (press.isWanted ? 'on' : 'off')
   const failure = isAsPressed ? null : press?.failure
   const label = LABELS[connection.state]
 
@@ -135,7 +135,13 @@ export function AgentRowItem({
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <h3 className="settings-label">{name}</h3>
+          <h3
+            ref={headingRef}
+            tabIndex={-1}
+            className="settings-label rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {name}
+          </h3>
           <p
             id={stateId}
             role="status"
@@ -147,7 +153,7 @@ export function AgentRowItem({
                 className="mr-1 inline size-3.5 align-[-2px] text-foreground"
               />
             )}
-            {work ?? describe(agent, lender)}
+            {work ?? describe(agent, lender, canChange)}
           </p>
         </div>
         {canChange && label && (
@@ -183,7 +189,7 @@ export function AgentRowItem({
           <p className="mt-2">
             {isOn
               ? `Start a new session in ${name} and ask:`
-              : 'A session that is open now may keep CoreLive until you end it.'}
+              : 'A session that was open may keep CoreLive until you end it.'}
           </p>
         )}
       </div>

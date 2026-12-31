@@ -123,6 +123,7 @@ const agentsWith = (
   place: AgentList['place'] = 'ready',
 ): AgentList => ({
   place,
+  isShellSilent: false,
   helper: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
   agents: [
     { id: 'claude', name: 'Claude Code', alsoReads: null, hint: null },

@@ -199,6 +199,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
     agents: {
       list: vi.fn(async (): Promise<AgentList> => ({
         place: 'ready',
+        isShellSilent: false,
         helper: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
         agents: [],
         ...options.agents,

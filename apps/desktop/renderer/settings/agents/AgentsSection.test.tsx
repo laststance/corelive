@@ -62,6 +62,7 @@ test('agents are looked for only when their section opens, and again when the wi
   const row = await screen.findByRole('button', { name: 'Connect Claude Code' })
   fake.api.agents.list.mockResolvedValueOnce({
     place: 'ready',
+    isShellSilent: false,
     helper: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
     agents: [claude({ state: 'on' })],
   })
@@ -222,7 +223,7 @@ test('Disconnect says that an open session may keep CoreLive', async () => {
   )
   expect(
     await screen.findByText(
-      'A session that is open now may keep CoreLive until you end it.',
+      'A session that was open may keep CoreLive until you end it.',
     ),
   ).toBeVisible()
 })
@@ -261,6 +262,7 @@ test.each<[AgentChange['failure'], string]>([
     )
     fake.api.agents.list.mockResolvedValueOnce({
       place: 'ready',
+      isShellSilent: false,
       helper: '/helper',
       agents: [claude({ state: 'on' })],
     })
@@ -443,8 +445,8 @@ test('when the agents cannot be looked for, the section says so and tries again 
   expect(screen.getByText('Another agent')).toBeVisible()
 })
 
-// Value: protects=the list at a later visit; fails_when=yesterday's next step or failure still stands there; no_claim=none beyond protects.
-test('what a press led to is gone after a visit to another section', async () => {
+// Value: protects=the way to Terminal and back; fails_when=the command or the reason is gone because Settings hides when another app comes to the front; no_claim=none beyond protects.
+test('a failed change is still explained after Settings was hidden', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
@@ -461,16 +463,59 @@ test('what a press led to is gone after a visit to another section', async () =>
   await user.click(
     await screen.findByRole('button', { name: 'Connect Claude Code' }),
   )
-  const before = (await screen.findByRole('alert')).textContent
 
   // Act
-  await user.selectOptions(menu, 'Updates')
+  act(() => fake.hideWindow())
   await user.selectOptions(menu, 'AI agents')
 
   // Assert
-  expect(before).toContain('Claude Code did not make the change.')
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Claude Code did not make the change. Run this command in Terminal to see why:',
+  )
+  expect(within(rowOf('Claude Code')).getByRole('code')).toHaveTextContent(
+    'claude mcp add',
+  )
+})
+
+// Value: protects=what a person believes after Disconnect; fails_when=a state that nobody could read counts as disconnected, or the keyboard focus is lost with the button; no_claim=none beyond protects.
+test('Disconnect that ends in an unknown state claims nothing and keeps the focus in the row', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<AgentsSection />, {
+    agents: { agents: [claude({ state: 'on' })] },
+  })
+  fake.api.agents.change.mockResolvedValueOnce({
+    agent: claude({ state: 'unreadable', file: null }),
+    failure: null,
+  })
+  screen.getByRole('button', { name: 'Disconnect Claude Code' }).focus()
+
+  // Act
+  await user.keyboard('{Enter}')
+
+  // Assert
   expect(
-    screen.getByRole('button', { name: 'Connect Claude Code' }),
+    await screen.findByText(
+      'Claude Code did not say whether it is connected. Come back to this window to ask again.',
+    ),
+  ).toBeVisible()
+  expect(
+    screen.queryByText(/A session that was open may keep CoreLive/),
+  ).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Claude Code' })).toHaveFocus()
+})
+
+// Value: protects=the list of someone whose login shell hangs; fails_when=nothing says why an agent may be missing; no_claim=none beyond protects.
+test('the section says when it could look in the usual folders only', async () => {
+  // Arrange / Act
+  await renderWithSettings(<AgentsSection />, {
+    agents: { isShellSilent: true, agents: [claude({ state: 'missing' })] },
+  })
+
+  // Assert
+  expect(
+    screen.getByText(
+      'Your login shell did not answer, so CoreLive looked for agents in the usual folders only.',
+    ),
   ).toBeVisible()
 })

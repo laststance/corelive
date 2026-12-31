@@ -563,7 +563,18 @@ test('two presses at once run one command and get the same answer', async () => 
   ])
 
   // Assert
-  expect(first).toEqual(second)
+  const connected = {
+    agent: {
+      id: 'claude',
+      name: 'Claude Code',
+      connection: { state: 'on' },
+      alsoReads: null,
+      hint: null,
+    },
+    failure: null,
+  }
+  expect(first).toEqual(connected)
+  expect(second).toEqual(connected)
   expect(await readCalls()).toEqual([
     [
       'claude',
@@ -624,6 +635,9 @@ test('a test build in a home folder of its own registers its own data folder', a
 
   // Assert
   expect(agent.connection).toEqual({ state: 'on' })
+  expect((await agents.list()).helper).toBe(
+    '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp --user-data-dir=/private/tmp/qa data',
+  )
   expect((await readCalls()).at(-1)?.slice(-2)).toEqual([
     '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
     '--user-data-dir=/private/tmp/qa data',
@@ -672,4 +686,186 @@ test('settings with a text of many megabytes are read', () => {
 
   // Assert
   expect(value).toHaveProperty('n', 1)
+})
+
+// Value: protects=people who have used Claude Code for long, whose settings are still in its older file; fails_when=CoreLive reads the newer file and says that nothing changed; no_claim=that the real Claude Code writes there, which was tried with 2.1.358.
+test.each([
+  ['~/.claude', '', '.claude/.config.json'],
+  [
+    'the folder that the shell names',
+    'export CLAUDE_CONFIG_DIR="$HOME/mine"',
+    'mine/.config.json',
+  ],
+])(
+  'the older settings file of Claude Code in %s is the one that counts',
+  async (_name, shell, settings) => {
+    // Arrange
+    await install('claude', settings)
+    await writeAtHome(settings, '{"numStartups":3}')
+    const agents = await open({ shell })
+
+    // Act
+    const { agent, failure } = await agents.change('claude', true)
+
+    // Assert
+    expect(failure).toBeNull()
+    expect(agent.connection).toEqual({ state: 'on' })
+  },
+)
+
+// Value: protects=the older file when it is empty, which Claude Code passes over; fails_when=CoreLive reads the empty one; no_claim=none beyond protects.
+test('an empty older settings file of Claude Code does not count', async () => {
+  // Arrange
+  await install('claude', '.claude.json')
+  await writeAtHome('.claude/.config.json', '')
+  const agents = await open()
+
+  // Act
+  const { agent } = await agents.change('claude', true)
+
+  // Assert
+  expect(agent.connection).toEqual({ state: 'on' })
+})
+
+// Value: protects=the row of a slow Codex; fails_when=a correct file gets the blame, or an unknown state counts as a failed or finished change; no_claim=none beyond protects.
+test('Codex that does not answer is asked again later, and its file gets no blame', async () => {
+  // Arrange
+  await install('codex', '.codex/config.toml', {
+    before: `if (args[1] === 'get') await new Promise((resolve) => setTimeout(resolve, 600_000))`,
+  })
+  const agents = await open({ limits: { look: 3_000, change: 20_000 } })
+
+  // Act
+  const state = await stateOf(agents, 'codex')
+  const { agent, failure } = await agents.change('codex', false)
+
+  // Assert
+  expect(state).toEqual({ state: 'unreadable', file: null })
+  expect(agent.connection).toEqual({ state: 'unreadable', file: null })
+  expect(failure).toBeNull()
+})
+
+// Value: protects=a wish that comes while the opposite one runs; fails_when=it gets the answer of the other one and nothing happens; no_claim=none beyond protects.
+test('Disconnect during a running Connect waits for it and then disconnects', async () => {
+  // Arrange
+  await install('devin', '.config/devin/mcp_config.json')
+  const agents = await open()
+
+  // Act
+  const [connected, disconnected] = await Promise.all([
+    agents.change('devin', true),
+    agents.change('devin', false),
+  ])
+
+  // Assert
+  expect(connected.agent.connection).toEqual({ state: 'on' })
+  expect(disconnected.agent.connection).toEqual({ state: 'off' })
+  expect((await readCalls()).map((call) => call[2])).toEqual(['add', 'remove'])
+})
+
+// Value: protects=the person's agents from a check of a test build; fails_when=a variable of the shell leads out of the home folder of the check; no_claim=none beyond protects.
+test('a test build in a home folder of its own never follows a variable out of it', async () => {
+  // Arrange
+  const person = await mkdtemp(join(tmpdir(), 'corelive-person-'))
+  await install('codex', 'config.toml', { variable: 'CODEX_HOME' })
+  const agents = await open({
+    dataFolder: '/private/tmp/qa data',
+    accountHome: '/Users/ann',
+    shell: `export CODEX_HOME="${person}"`,
+    env: {
+      HOME: home,
+      PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+      CODEX_HOME: person,
+    },
+  })
+
+  // Act
+  const { agent } = await agents.change('codex', true)
+  const settings = await readFile(join(person, 'config.toml'), 'utf8').catch(
+    () => 'not there',
+  )
+  await rm(person, { recursive: true })
+
+  // Assert
+  expect(agent.connection).toEqual({ state: 'on' })
+  expect(settings).toBe('not there')
+})
+
+// Value: protects=the installed app; fails_when=the same home folder written with a slash at the end counts as another one; no_claim=none beyond protects.
+test('a test build in the home folder of the account stays a test build however the folder is written', async () => {
+  // Arrange
+  const agents = await open({
+    dataFolder: '/private/tmp/qa',
+    accountHome: `${home}/`,
+  })
+
+  // Act
+  const { place } = await agents.list()
+
+  // Assert
+  expect(place).toBe('test-build')
+})
+
+// Value: protects=someone who just installed an agent; fails_when=its folder, which is new in PATH, is not looked at until CoreLive starts again; no_claim=none beyond protects.
+test('after a visit to an install page the folders of Terminal are asked for again', async () => {
+  // Arrange
+  const agents = await open({
+    shell: '[ -d "$HOME/.volta/bin" ] && export PATH="$HOME/.volta/bin:$PATH"',
+  })
+  const before = await stateOf(agents, 'gemini')
+
+  // Act
+  agents.installPage('gemini')
+  await install('gemini', '.gemini/settings.json', { folder: '.volta/bin' })
+  const after = await stateOf(agents, 'gemini')
+
+  // Assert
+  expect(before).toEqual({ state: 'missing' })
+  expect(after).toEqual({ state: 'off' })
+})
+
+// Value: protects=the list of someone whose shell does not answer; fails_when=nothing says that only the usual folders were looked at; no_claim=none beyond protects.
+test('the list says when the login shell gave no answer', async () => {
+  // Arrange
+  const agents = await open({
+    shell: '[ -f "$HOME/quick" ] || exit 1',
+  })
+
+  // Act
+  const silent = await agents.list()
+  await writeAtHome('quick', '')
+  const quick = await agents.list()
+
+  // Assert
+  expect(silent.isShellSilent).toBe(true)
+  expect(quick.isShellSilent).toBe(false)
+})
+
+// Value: protects=settings that an editor saved with a byte order mark; fails_when=they count as broken; no_claim=none beyond protects.
+test('settings that begin with a byte order mark are read', () => {
+  // Arrange
+  const text = '\uFEFF{"mcpServers":{}}'
+
+  // Act
+  const value = parseJsonWithComments(text)
+
+  // Assert
+  expect(value).toEqual({ mcpServers: {} })
+})
+
+// Value: protects=the words for an entry with the helper of this app and other arguments; fails_when=this app is called another copy; no_claim=none beyond protects.
+test('the helper of this app with other arguments is no other copy of CoreLive', async () => {
+  // Arrange
+  await install('devin', '.config/devin/mcp_config.json')
+  await writeAtHome(
+    '.config/devin/mcp_config.json',
+    '{"mcpServers":{"corelive":{"command":"/Applications/CoreLive.app/Contents/Helpers/corelive-mcp","args":["--user-data-dir=/tmp/qa"]}}}',
+  )
+  const agents = await open()
+
+  // Act
+  const state = await stateOf(agents, 'devin')
+
+  // Assert
+  expect(state).toEqual({ state: 'other', app: null })
 })

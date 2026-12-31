@@ -76,6 +76,9 @@ export function AgentsSection() {
   let notice = list
     ? PLACE_NOTICES[list.place]
     : 'Looking for agents on this Mac…'
+  if (list?.place === 'ready' && list.isShellSilent)
+    notice =
+      'Your login shell did not answer, so CoreLive looked for agents in the usual folders only.'
   if (isLost)
     notice =
       'CoreLive could not look for agents. Come back to this window to try again.'

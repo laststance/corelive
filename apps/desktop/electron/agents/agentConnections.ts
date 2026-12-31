@@ -6,8 +6,8 @@
  *
  * @module agentConnections
  */
-import { readFile } from 'node:fs/promises'
-import { delimiter, dirname, join } from 'node:path'
+import { readFile, stat } from 'node:fs/promises'
+import { delimiter, dirname, join, relative } from 'node:path'
 
 import type {
   AgentChange,
@@ -79,7 +79,8 @@ interface Look {
  * - `list`: every agent with its state
  * - `change`: connects or disconnects one agent and says what its settings hold afterwards. A second
  *   press while the first one runs gets the answer of the first
- * - `installPage`: the address where an agent can be installed; null for an unknown agent
+ * - `installPage`: the address where an agent can be installed; null for an unknown agent. The login
+ *   shell is asked again afterwards
  * @example
  * const agents = createAgentConnections({ resources: process.resourcesPath, … })
  * const { failure } = await agents.change('codex', true)
@@ -97,27 +98,28 @@ export function createAgentConnections({
   limits = { look: LOOK_LIMIT_MS, change: CHANGE_LIMIT_MS },
 }: AgentConnectionsOptions) {
   const helper = join(dirname(resources), 'Helpers/corelive-mcp')
+  const isAccountHome = relative(home, accountHome) === ''
   // The helper finds a run with its own data folder only by that folder.
   const helperArgs =
     dataFolder === null ? [] : [`--user-data-dir=${dataFolder}`]
 
   const findPlace = (): AgentList['place'] => {
     // Such a run must not take the agents away from the installed app.
-    if (!isPackaged || (dataFolder !== null && home === accountHome))
+    if (!isPackaged || (dataFolder !== null && isAccountHome))
       return 'test-build'
     return isInApplicationsFolder() ? 'ready' : 'outside-applications'
   }
 
+  const variables = AGENTS.flatMap(({ settings }) => settings.variable ?? [])
   let question: ReturnType<typeof askLoginShell> | undefined
+  let hadNoAnswer = false
   const ask = async (): ReturnType<typeof askLoginShell> => {
-    const variables = AGENTS.flatMap(({ settings }) => settings.variable ?? [])
     const answer = await askLoginShell(shell, ['PATH', ...variables], {
       cwd: home,
       env,
       limitMs: limits.look,
     })
-    // A shell that was too slow once gets another chance at the next look.
-    if (answer === null) question = undefined
+    hadNoAnswer = answer === null
     return answer
   }
   /** Gets the folders and the variables that the agents' commands have in Terminal. */
@@ -131,13 +133,19 @@ export function createAgentConnections({
       ...systemFolders,
       ...(env.PATH?.split(delimiter) ?? []),
     ]
-    const set = Object.entries(answer ?? {}).filter(([, value]) => value !== '')
+    const places = variables.map((name) => {
+      const value = answer?.[name] || env[name]
+      // A run with a home folder of its own must not reach the person's settings through a variable.
+      const isAllowed = isAccountHome || value?.startsWith(`${home}/`)
+      return [name, isAllowed ? value : undefined]
+    })
     return {
+      isSilent: answer === null,
       path,
       folders,
       env: {
         ...env,
-        ...Object.fromEntries(set),
+        ...Object.fromEntries(places),
         HOME: home,
         PATH: [...new Set(folders)].filter(Boolean).join(delimiter),
       } as NodeJS.ProcessEnv,
@@ -145,29 +153,41 @@ export function createAgentConnections({
   }
   type Terminal = Awaited<ReturnType<typeof openTerminal>>
 
-  const settingsFile = ({ settings }: Agent, terminal: Terminal): string =>
-    join(
-      (settings.variable && terminal.env[settings.variable]) ||
-        join(home, settings.folder),
-      settings.file,
-    )
+  /** Finds the file in which an agent keeps its servers. */
+  const findSettings = async (
+    { settings: { variable, folder, file, older } }: Agent,
+    terminal: Terminal,
+  ): Promise<string> => {
+    const moved = variable && terminal.env[variable]
+    if (older) {
+      const olderFile = join(moved || join(home, older.folder), older.file)
+      const size = await stat(olderFile).then(
+        (found) => found.size,
+        () => 0,
+      )
+      if (size > 0) return olderFile
+    }
+    return join(moved || join(home, folder), file)
+  }
 
   /**
    * Reads the entry of CoreLive from the settings of an agent.
-   * @throws When they cannot be read. The message can quote them, so it goes nowhere.
+   * @returns The entry; null without one; `silent` when the command of the agent did not say.
+   * @throws When the settings cannot be read. The message can quote them, so it goes nowhere.
    */
   const readEntry = async (
     agent: Agent,
     program: string,
+    file: string,
     terminal: Terminal,
-  ): Promise<Entry | null> => {
+  ): Promise<Entry | null | 'silent'> => {
     if (agent.print) {
       const result = await runProgram(program, agent.print, {
         cwd: home,
         env: terminal.env,
         limitMs: limits.look,
       })
-      if (result.end !== 'exit') throw new Error('No answer')
+      if (result.end !== 'exit') return 'silent'
       if (result.code === 0) {
         const { transport, ...rest } = PrintedEntrySchema.parse(
           JSON.parse(result.output),
@@ -177,7 +197,7 @@ export function createAgentConnections({
       if (result.errors.includes('No MCP server named')) return null
       throw new Error('Not readable')
     }
-    const text = await readFile(settingsFile(agent, terminal), 'utf8').catch(
+    const text = await readFile(file, 'utf8').catch(
       (error: NodeJS.ErrnoException) => {
         // The agent has no settings yet.
         if (error.code === 'ENOENT') return ''
@@ -200,25 +220,41 @@ export function createAgentConnections({
     program: string,
     terminal: Terminal,
   ): Promise<Look> => {
-    let entry: Entry | null
+    const file = await findSettings(agent, terminal)
+    let entry: Entry | null | 'silent'
     try {
-      entry = await readEntry(agent, program, terminal)
+      entry = await readEntry(agent, program, file, terminal)
     } catch {
-      const file = shorten(settingsFile(agent, terminal))
-      return { connection: { state: 'unreadable', file }, hasEntry: false }
+      return {
+        connection: { state: 'unreadable', file: shorten(file) },
+        hasEntry: false,
+      }
     }
+    if (entry === 'silent')
+      return {
+        connection: { state: 'unreadable', file: null },
+        hasEntry: false,
+      }
     if (entry === null) return { connection: { state: 'off' }, hasEntry: false }
-    if (entry.disabled || entry.enabled === false)
-      return { connection: { state: 'off' }, hasEntry: true }
-    const isThisApp =
-      entry.command === helper &&
-      JSON.stringify(entry.args ?? []) === JSON.stringify(helperArgs)
-    if (isThisApp) return { connection: { state: 'on' }, hasEntry: true }
+
+    const isHelper = entry.command === helper
     const app = /^(.+\.app)\/Contents\/Helpers\/corelive-mcp$/.exec(
       entry.command ?? '',
     )?.[1]
+    const isTurnedOff = entry.disabled || entry.enabled === false
+    if (isTurnedOff && app)
+      return { connection: { state: 'off' }, hasEntry: true }
+    if (
+      isHelper &&
+      JSON.stringify(entry.args ?? []) === JSON.stringify(helperArgs)
+    )
+      return { connection: { state: 'on' }, hasEntry: true }
     return {
-      connection: { state: 'other', app: app ? shorten(app) : null },
+      // The helper of this app with other arguments is no other copy.
+      connection: {
+        state: 'other',
+        app: app && !isHelper ? shorten(app) : null,
+      },
       hasEntry: true,
     }
   }
@@ -232,6 +268,11 @@ export function createAgentConnections({
   })
 
   const list = async (): Promise<AgentList> => {
+    if (hadNoAnswer) {
+      // The shell was too slow the last time and gets another chance.
+      question = undefined
+      hadNoAnswer = false
+    }
     const terminal = await openTerminal()
     const rows = await Promise.all(
       AGENTS.map(async (agent) => {
@@ -244,7 +285,12 @@ export function createAgentConnections({
         )
       }),
     )
-    return { place: findPlace(), helper, agents: rows }
+    return {
+      place: findPlace(),
+      isShellSilent: terminal.isSilent,
+      helper: [helper, ...helperArgs].join(' '),
+      agents: rows,
+    }
   }
 
   const run = async (agent: Agent, isWanted: boolean): Promise<AgentChange> => {
@@ -282,7 +328,9 @@ export function createAgentConnections({
     const after = await lookAt(agent, program, terminal)
     const missing = stepsFrom(after)
     const row = toRow(agent, after.connection)
-    if (missing.length === 0) return { agent: row, failure: null }
+    // Nobody knows whether it worked when the settings cannot be read now; the row says that.
+    if (missing.length === 0 || row.connection.state === 'unreadable')
+      return { agent: row, failure: null }
     log.warn(`Could not change the connection with ${agent.id}`, { isLate })
     const name = terminal.path.includes(dirname(program))
       ? agent.command
@@ -298,7 +346,10 @@ export function createAgentConnections({
     }
   }
 
-  const running = new Map<string, Promise<AgentChange>>()
+  const running = new Map<
+    string,
+    { isWanted: boolean; answer: Promise<AgentChange> }
+  >()
   return {
     list,
     change: async (id: string, isWanted: boolean): Promise<AgentChange> => {
@@ -307,13 +358,25 @@ export function createAgentConnections({
       if (findPlace() !== 'ready')
         throw new Error('This copy of CoreLive cannot connect agents')
       const current = running.get(id)
-      if (current) return current
-      const change = run(agent, isWanted).finally(() => running.delete(id))
+      if (current?.isWanted === isWanted) return current.answer
+      // The opposite wish waits for the command that runs.
+      const before = current?.answer.catch(() => null) ?? Promise.resolve()
+      const change = {
+        isWanted,
+        answer: before
+          .then(async () => run(agent, isWanted))
+          .finally(() => {
+            if (running.get(id) === change) running.delete(id)
+          }),
+      }
       running.set(id, change)
-      return change
+      return change.answer
     },
-    installPage: (id: string): string | null =>
-      AGENTS.find((agent) => agent.id === id)?.installPage ?? null,
+    installPage: (id: string): string | null => {
+      // Whoever comes back from there may have an agent in a folder that is new in PATH.
+      question = undefined
+      return AGENTS.find((agent) => agent.id === id)?.installPage ?? null
+    },
   }
 }
 
@@ -322,7 +385,9 @@ export function createAgentConnections({
  * @throws When the text is no JSON.
  * @example parseJsonWithComments('{ "a": 1, // why\n }') // { a: 1 }
  */
-export function parseJsonWithComments(text: string): unknown {
+export function parseJsonWithComments(source: string): unknown {
+  // Some editors begin a file with a mark that is no part of the JSON.
+  const text = source.replace(/^\uFEFF/, '')
   try {
     return JSON.parse(text)
   } catch {

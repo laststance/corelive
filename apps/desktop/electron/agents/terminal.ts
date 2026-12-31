@@ -19,7 +19,7 @@ const LAST_OUTPUT_MS = 250
 const MARK = '--corelive-answer--'
 
 /** How a program ended. Its text may quote settings with tokens, so nobody logs or shows it. */
-export type ProgramEnd =
+type ProgramEnd =
   | { end: 'exit'; code: number | null; output: string; errors: string }
   | { end: 'timeout' }
   | { end: 'not-started' }
@@ -117,7 +117,9 @@ export async function askLoginShell(
 ): Promise<Record<string, string> | null> {
   const values = names.map((name) => `"$${name}"`).join(' ')
   const question = `/bin/sh -c 'printf "%s\\0" ${MARK} ${values} ${MARK}'`
-  const result = await runProgram(shell, ['-i', '-l', '-c', question], options)
+  // csh and tcsh refuse "-l" beside another option, and read their start file anyway.
+  const flags = shell.endsWith('csh') ? ['-i', '-c'] : ['-i', '-l', '-c']
+  const result = await runProgram(shell, [...flags, question], options)
   if (result.end !== 'exit') return null
   const [, answer] = result.output.split(`${MARK}\0`)
   // No first mark, or no last one: the shell stopped before or during the answer.

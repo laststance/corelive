@@ -15,8 +15,8 @@ export type AgentConnection =
   | { state: 'missing' }
   /** The name `corelive` stands for something else: another copy of the app, or no CoreLive (null). */
   | { state: 'other'; app: string | null }
-  /** The settings of the agent cannot be read, so CoreLive changes nothing there. */
-  | { state: 'unreadable'; file: string }
+  /** The settings of the agent cannot be read, or its command did not say (null). */
+  | { state: 'unreadable'; file: string | null }
 
 /** One line of the list. */
 export interface AgentRow {
@@ -37,7 +37,9 @@ export interface AgentList {
    * away, and `test-build` would take the agents away from the installed app.
    */
   place: 'ready' | 'outside-applications' | 'test-build'
-  /** The full path of the helper, for agents that are not in the list. */
+  /** The login shell gave no answer, so only the usual folders were looked at. */
+  isShellSilent: boolean
+  /** The command that starts the helper, for agents that are not in the list. */
   helper: string
   agents: AgentRow[]
 }
@@ -45,7 +47,7 @@ export interface AgentList {
 /** What came of one press. */
 export interface AgentChange {
   agent: AgentRow
-  /** Null when the settings of the agent now say what the person asked for. */
+  /** Null when the agent now is as the person asked, and when its state is all there is to say. */
   failure: {
     reason: 'timeout' | 'refused'
     /** The same change for Terminal. */

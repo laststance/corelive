@@ -23,7 +23,13 @@ export interface Agent {
   /** It refuses a name that it already has, so an old entry has to go first. */
   refusesKnownName?: true
   /** Where it keeps its servers: the variable that moves the folder, the usual folder, the file. */
-  settings: { variable?: string; folder: string; file: string }
+  settings: {
+    variable?: string
+    folder: string
+    file: string
+    /** An older file, from the home folder, that wins while it is there and not empty. */
+    older?: { folder: string; file: string }
+  }
   /** The arguments that print the entry as JSON, for settings that are not JSON. */
   print?: string[]
   /** The `id` of another agent whose servers it starts as well. */
@@ -55,6 +61,7 @@ export const AGENTS: readonly Agent[] = [
       variable: 'CLAUDE_CONFIG_DIR',
       folder: '',
       file: '.claude.json',
+      older: { folder: '.claude', file: '.config.json' },
     },
     installPage: 'https://code.claude.com/docs/en/setup',
   },
