@@ -55,8 +55,8 @@ export default async function HelpPage() {
         {CORELIVE_SENTENCE}
       </p>
       <p className="mt-2 max-w-[36rem] text-pretty text-muted-foreground">
-        A done notepad is a place to write freely. One key finishes a line, and
-        the finished line stays with its day.
+        A done notepad is a place to write freely. A line that you finish stays
+        there, and it is kept with its day.
       </p>
       {/* It stays in view on a phone, as on every other page of the help. */}
       <div className="mt-6 max-w-xl bg-background max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:max-w-none max-lg:px-4 max-lg:py-2">
