@@ -39,13 +39,20 @@ export type ActionFeedback = {
   onUndo?: () => void
   /** What it takes back, where "Undo" already means to open a finished line. */
   undoes?: 'move'
-  /** Leads to files that this Mac still has, such as those that did not open. */
+  /** Leads to files in Finder: those that did not open, or the one that was just written. */
   onShowFiles?: () => void
+  /** Names the button of {@link onShowFiles}. */
+  files?: 'old' | 'exported'
   /** Takes an Undo back, so that a line of an earlier day does not lose its time. */
   onFinishAgain?: () => void
   /** Something the writer asked for did not happen, so the header asks for a look into Details. */
   isProblem?: true
 }
+/** What can be done after a result of Details or Your year. */
+export type NextAfterResult = Pick<
+  ActionFeedback,
+  'onUndo' | 'undoes' | 'onShowFiles' | 'files'
+>
 export type ActionOutcome = {
   /** Left out when the writer sees by itself that it worked. */
   success?: string
@@ -390,7 +397,8 @@ function NextStep({
         Open the line again
       </Button>
     ) : null
-  if (finished === 0) return null
+  // Whoever closes the window before the first line has to know the way back.
+  if (finished === 0 && state.text !== '') return null
   if (!hasSeenYear && finished % 2 === 1)
     return (
       <Button
@@ -791,7 +799,7 @@ function FeedbackActions({
           className="text-[13px]"
           onClick={feedback.onShowFiles}
         >
-          Show old files
+          {feedback.files === 'exported' ? 'Show in Finder' : 'Show old files'}
         </Button>
       )}
       {feedback.onFinishAgain && (

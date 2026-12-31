@@ -1,0 +1,72 @@
+import {
+  markPlainLineCompleted,
+  parseCheckboxLine,
+  setCheckboxStateAtLine,
+} from './liveEditorUtils'
+
+/** Gives a row the look of a finished line; the main process writes it into the note.
+ * @example checkedText('Write release notes')
+ */
+export function checkedText(raw: string): string {
+  const parsed = parseCheckboxLine(raw, 0)
+  if (parsed) return setCheckboxStateAtLine(raw, 0, true)
+  return markPlainLineCompleted(raw, 0)?.text ?? raw
+}
+
+/** Gives the text that a finished row had before it was finished, with the words it has now.
+ * Finishing a line takes the spaces around its words away. They are only in the raw text, so they come back from
+ * there, except where the writer has typed new ones. Asking again with the result changes nothing.
+ * @param raw - What was written when the line was finished.
+ * @example openedText('- [x] Pay the rent', '  Pay teh rent') // => '  Pay the rent'
+ * @example openedText('- [x] Pay the rent', '- [ ] Pay teh rent') // => '- [ ] Pay the rent'
+ */
+export function openedText(row: string, raw: string): string {
+  if (row === checkedText(raw)) return raw
+  const markStart = row.indexOf('- [x] ')
+  const indent = row.slice(0, markStart)
+  const written = outerSpaces(row.slice(markStart + '- [x] '.length))
+  const checkbox = parseCheckboxLine(raw, 0)
+  // The words of a plain line can look like a checkbox themselves, after a correction.
+  if (!checkbox || written.words === raw.trim()) {
+    const old = outerSpaces(raw)
+    return (
+      (indent + written.before || old.before) +
+      written.words +
+      (written.after || old.after)
+    )
+  }
+  // A line that was typed with its mark opens without it, as any other one. Its indentation stays when it is finished.
+  const old = outerSpaces(
+    raw.slice(checkbox.leadingWhitespace.length + '- [ ] '.length),
+  )
+  return `${indent}- [ ] ${written.before || old.before}${written.words}${written.after || old.after}`
+}
+
+/** Gives the text of a finished line its corrected words, for its record.
+ * Spaces that the writer typed around them stay in the note alone, so that deleting them there is enough.
+ * @param row - The finished row of the note.
+ * @param raw - What was written when the line was finished.
+ * @example correctedText('- [x]  Pay the rent', 'Pay teh rent') // => 'Pay the rent'
+ */
+export function correctedText(row: string, raw: string): string {
+  const words = parseCheckboxLine(row, 0)?.title
+  const indent = parseCheckboxLine(raw, 0)?.leadingWhitespace ?? ''
+  return words === undefined ? raw : openedText(`${indent}- [x] ${words}`, raw)
+}
+
+/** Splits a text from the spaces around it.
+ * @example outerSpaces('  Tea ') // => { before: '  ', words: 'Tea', after: ' ' }
+ */
+function outerSpaces(text: string): {
+  before: string
+  words: string
+  after: string
+} {
+  const words = text.trim()
+  const start = text.indexOf(words)
+  return {
+    before: text.slice(0, start),
+    words,
+    after: text.slice(start + words.length),
+  }
+}

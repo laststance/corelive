@@ -42,6 +42,7 @@
     "./field-mirror": "./src/editor/FieldMirror.tsx",
     "./finished-line-strikes": "./src/editor/FinishedLineStrikes.tsx",
     "./finished-line-checks": "./src/editor/FinishedLineChecks.tsx",
+    "./finished-text": "./src/editor/finishedText.ts",
     "./line-signs": "./src/editor/LineSigns.tsx",
     "./line-marks": "./src/editor/lineMarks.ts",
     "./line-marks-font": "./src/editor/lineMarksFont.ts",

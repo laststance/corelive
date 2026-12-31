@@ -141,7 +141,7 @@ async function openEditor({
     signIn: vi.fn(async () => undefined),
     openSettings: vi.fn(async () => undefined),
     openDocumentation: vi.fn(async () => undefined),
-    showFiles: async () => undefined,
+    showFiles: vi.fn(async () => undefined),
     syncDetails: async () => ({
       rows: [],
       history: [],
@@ -234,7 +234,9 @@ test('the line below the note teaches the key for the first line, then Undo, the
     'placeholder',
     'Write one thing, such as “Call the dentist”.\n⌘ return finishes it, and it stays with its day.',
   )
-  expect(line()).toHaveTextContent(/^Your writing stays on this Mac$/)
+  expect(line()).toHaveTextContent(
+    /^Your writing stays on this Mac⌥ space shows and hides this window/,
+  )
 
   // Act
   await user.keyboard('Water the plants')
@@ -289,7 +291,7 @@ test('the line below the note teaches the key for the first line, then Undo, the
 }, 20_000)
 
 // Value: protects=the key that everybody presses after a mistake; fails_when=Command+Z does nothing after a finish, or
-// takes back the finish while the writer meant the letters typed since; no_claim=the undo of letters, which is the browser's own.
+// takes back the finish while the writer meant the letters typed since; no_claim=how letters are put together, see textHistory.test.ts.
 test('Command+Z takes back the line that was just finished, and leaves it alone after more typing', async () => {
   // Arrange
   const { user, note, line, command } = await openEditor()
@@ -1261,11 +1263,13 @@ test('Command+Enter on a selection of empty rows says that no line is open', asy
 })
 
 // Value: protects=text that nobody typed; fails_when=Command+Z or Shift+Command+Z writes words from before a finish into the note; no_claim=that Chromium keeps such steps, which was seen in it.
-test('the browser may not undo or redo steps from before a finish', async () => {
+test('the browser may not undo or redo steps itself, and Edit ▸ Undo and Redo take the steps of the note', async () => {
   // Arrange
   const { user, note } = await openEditor()
   await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
   await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+  await user.keyboard('{End}{Enter}B')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent\nB'))
   /** Asks like Chromium does before a step, and answers whether it may go on. */
   const mayStep = (inputType: string): boolean =>
     note.dispatchEvent(
@@ -1273,19 +1277,37 @@ test('the browser may not undo or redo steps from before a finish', async () => 
     )
 
   // Act / Assert
-  expect([mayStep('historyUndo'), mayStep('historyRedo')]).toEqual([
-    false,
-    false,
-  ])
+  for (const text of ['- [x] Pay the rent', 'Pay the rent', '', '']) {
+    expect(mayStep('historyUndo')).toBe(false)
+    await waitFor(() => expect(note).toHaveValue(text))
+  }
+  for (const text of [
+    'Pay the rent',
+    '- [x] Pay the rent',
+    '- [x] Pay the rent\nB',
+    '- [x] Pay the rent\nB',
+  ]) {
+    expect(mayStep('historyRedo')).toBe(false)
+    await waitFor(() => expect(note).toHaveValue(text))
+  }
+})
 
-  // Act: letters since then can be taken back.
-  await user.keyboard('{End}{Enter}B')
+// Value: protects=writing that was deleted; fails_when=Command+Z stops at a finished line and the words from before it are lost; no_claim=none beyond protects.
+test('Command+Z brings a deleted paragraph back, also after another line was finished', async () => {
+  // Arrange
+  const { user, note } = await openEditor({
+    notes: { 1: 'A long paragraph\nTea' },
+  })
+  note.setSelectionRange(0, 17)
+  await user.keyboard('{Backspace}')
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea'))
+
+  // Act
+  await user.keyboard('{Meta>}zz{/Meta}')
 
   // Assert
-  expect([mayStep('historyUndo'), mayStep('historyRedo')]).toEqual([
-    true,
-    false,
-  ])
+  await waitFor(() => expect(note).toHaveValue('A long paragraph\nTea'))
 })
 
 // Value: protects=the category that somebody gave a line; fails_when="Finish again" puts it back into the category of the note with its text; no_claim=none beyond protects.
@@ -1608,4 +1630,99 @@ test('a check mark whose record cannot be opened now stays, and the line below t
     ),
   )
   expect(note).toHaveValue('- [x] Water the plants')
+})
+
+test('Command+Z and Shift+Command+Z say so when there is nothing left to take back or to do again', async () => {
+  // Arrange
+  const { user, line } = await openEditor()
+
+  // Act / Assert
+  await user.keyboard('{Meta>}z{/Meta}')
+  await waitFor(() =>
+    expect(line()).toHaveTextContent('There is nothing left to undo.'),
+  )
+  await user.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}')
+  await waitFor(() =>
+    expect(line()).toHaveTextContent('There is nothing left to redo.'),
+  )
+})
+
+// Value: protects=the lines below the pressed one; fails_when=a double click on Undo opens two lines, and only one of them can be finished again; no_claim=the time of a double click in System Settings.
+test('a double click on Undo in Details opens one line', async () => {
+  // Arrange
+  const { user, note, host } = await openEditor({ notes: { 1: 'One\nTwo' } })
+  note.setSelectionRange(0, 7)
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] One\n- [x] Two'))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  const details = await screen.findByRole('region', { name: 'Details' })
+  const [first, second] = await within(details).findAllByRole('button', {
+    name: 'Undo',
+  })
+
+  await waitFor(() => expect(first).toBeEnabled())
+
+  // Act
+  fireEvent.click(first!, { detail: 1 })
+  fireEvent.click(second!, { detail: 1 })
+
+  // Assert
+  await screen.findByText(/ is open again in /)
+  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(1)
+})
+
+// Value: protects=knowing what the lists show; fails_when=the menu of categories stands over Details and Your year like a filter that does not filter; no_claim=the note, where it chooses.
+test('Details and Your year have the way back to the note where the note has its category', async () => {
+  // Arrange
+  const { user } = await openEditor()
+
+  for (const view of ['Details', 'Your year']) {
+    // Act
+    await user.click(screen.getByRole('button', { name: view }))
+
+    // Assert
+    const back = await screen.findByRole('button', { name: 'Back to note' })
+    expect(
+      screen.queryByRole('combobox', { name: /^Writing category/ }),
+    ).toBeNull()
+
+    // Act
+    await user.click(back)
+
+    // Assert
+    expect(
+      screen.getByRole('combobox', { name: /^Writing category/ }),
+    ).toBeVisible()
+  }
+})
+
+test('"Write a line" in empty Details leads to the note', async () => {
+  // Arrange
+  const { user, note } = await openEditor()
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Write a line' }))
+
+  // Assert
+  await waitFor(() => expect(note).toHaveFocus())
+  expect(note).toBeVisible()
+})
+
+test('after an export, "Show in Finder" beside the result shows the file', async () => {
+  // Arrange
+  const { user, host } = await openEditor()
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  await screen.findByRole('button', { name: 'Undo' })
+  await user.click(screen.getByRole('button', { name: 'Export writing' }))
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Show in Finder' }),
+  )
+
+  // Assert
+  expect(screen.getByText('Writing exported.')).toBeVisible()
+  expect(host.showFiles).toHaveBeenCalledExactlyOnceWith('export')
 })

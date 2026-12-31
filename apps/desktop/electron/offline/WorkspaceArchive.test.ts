@@ -384,6 +384,36 @@ describe('Undo has no time limit', () => {
     },
   )
 
+  // Value: protects=a correction of an old line from a crash; fails_when=the note and Details differ for good because the record is in the archive; no_claim=that the worker asks after its archive roll.
+  test('a line that was corrected before a crash gives its words to a record in the archive', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({
+        id,
+        title: 'Send teh invoice',
+        rawText: 'Send teh invoice',
+      })
+      workspace.drafts[categoryUuid(1)] = {
+        revision: 1,
+        rows: [
+          {
+            id: randomUUID(),
+            text: '- [x] Send the invoice',
+            completionId: id,
+          },
+        ],
+      }
+    })
+    expect(await service.archiveSettled()).toBe(1)
+
+    // Act
+    await service.correctLeftLines(true)
+
+    // Assert
+    const { completions } = await file.read()
+    expect(completions[id]?.title).toBe('Send the invoice')
+  })
+
   test('a retired completion whose finished row is still in the note is unchecked in place', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {

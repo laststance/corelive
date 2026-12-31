@@ -279,3 +279,42 @@ test('a click between the brackets stays there where no check mark is shown', ()
   // Assert
   expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3])
 })
+
+// Value: protects=the place of a pasted text; fails_when=a text that brings its own line break gets a second one, so cutting and pasting back adds an empty line; no_claim=the browser's own paste.
+test.each([
+  ['Next', 1],
+  ['\nNext', 0],
+  ['\r\nNext', 0],
+])('%j pasted behind a finished line gets %i line break', (text, breaks) => {
+  // Arrange
+  const { field } = openField(false, '- [x] Tea')
+  field.setSelectionRange(9, 9)
+
+  // Act
+  fireEvent.paste(field, { clipboardData: { getData: () => text } })
+
+  // Assert
+  expect(insertText).toHaveBeenCalledTimes(breaks)
+})
+
+// Value: protects=every character of a text that no key wrote; fails_when=dictation or a text expansion loses the space it begins with; no_claim=the program that writes it.
+test('a text without a key keeps the space it begins with, on its new line', () => {
+  // Arrange
+  const { field } = openField(false, '- [x] Tea')
+  field.setSelectionRange(9, 9)
+
+  // Act
+  fireEvent(
+    field,
+    Object.assign(new Event('textInput', { bubbles: true, cancelable: true }), {
+      data: '\u3000indented words',
+    }),
+  )
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith(
+    'insertText',
+    false,
+    '\n\u3000indented words',
+  )
+})

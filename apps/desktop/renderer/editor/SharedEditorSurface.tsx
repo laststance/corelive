@@ -144,7 +144,6 @@ export function SharedEditorSurface({
       {details}
       <EditorNoteField
         textareaProps={textareaProps}
-        noteId={activeCategoryId}
         isHidden={details !== undefined}
         noteInputId={noteInputId}
         placeholder={placeholder}
@@ -262,7 +261,6 @@ function EditorHeader({
  */
 function EditorNoteField({
   textareaProps,
-  noteId,
   isHidden,
   noteInputId,
   placeholder,
@@ -276,8 +274,6 @@ function EditorNoteField({
   SharedEditorSurfaceProps,
   'textareaProps' | 'isNoteFieldDisabled' | 'settings' | 'onLineSign'
 > & {
-  /** The category whose note is open. */
-  noteId: string | null
   isHidden: boolean
   noteInputId: string
   placeholder: string
@@ -350,7 +346,7 @@ function EditorNoteField({
           color: liveEditorTextColor,
         }}
       />
-      <FieldText fieldId={noteInputId} noteId={noteId} text={text} />
+      <FieldText fieldId={noteInputId} text={text} />
       {highlightMarkdown && (
         <MarkdownHighlights {...layerProps} color={liveEditorTextColor} />
       )}

@@ -103,6 +103,9 @@ export class OfflineEditorIPC {
   private snapshotReaders = 0
   readonly signIn: SignInCoordinator
 
+  /** The file that was exported last, for "Show in Finder" beside the result. */
+  private exportedPath: string | null = null
+
   constructor(
     private readonly windows: WindowManager,
     private readonly controller: OfflineEditorController,
@@ -213,9 +216,12 @@ export class OfflineEditorIPC {
       this.assertEditor(event)
       await shell.openExternal(DOCUMENTATION_URL)
     })
-    typedHandle('offline-editor-show-files', (event) => {
+    typedHandle('offline-editor-show-files', (event, which) => {
       this.assertEditor(event)
-      shell.showItemInFolder(this.controller.filesFolder)
+      shell.showItemInFolder(
+        (which === 'export' ? this.exportedPath : null) ??
+          this.controller.filesFolder,
+      )
     })
     typedHandle('offline-editor-sync-details', async (event, generation) => {
       this.assertEditor(event, generation)
@@ -244,6 +250,7 @@ export class OfflineEditorIPC {
           encoding: 'utf8',
           mode: 0o600,
         })
+        this.exportedPath = result.filePath
         return true
       } catch {
         return false

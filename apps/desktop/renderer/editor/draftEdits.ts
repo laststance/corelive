@@ -93,18 +93,20 @@ export function editDraftRows(
     suffix++
   const removed = previous.slice(prefix, previous.length - suffix)
   if (gone) {
+    const [before] = removed
+    const after = prefix < rows.length - suffix ? rows[prefix] : undefined
     const isOneRow = removed.length === 1 && rows.length - suffix - prefix === 1
     const rowStart = previous
       .slice(0, prefix)
       .reduce((sum, row) => sum + row.text.length + 1, 0)
     if (
-      isOneRow &&
-      isStillFinished(removed[0]!, rows[prefix]!, rowStart, range)
+      before?.completionId &&
+      after &&
+      // An edit that goes on into other rows, such as Return, leaves the first part of the line where it was.
+      (isOneRow || range !== undefined) &&
+      isStillFinished(before, after, rowStart, range)
     )
-      rows[prefix] = {
-        ...rows[prefix]!,
-        completionId: removed[0]!.completionId!,
-      }
+      rows[prefix] = { ...after, completionId: before.completionId }
     returnRecords(removed, rows, prefix, rows.length - suffix, gone)
   }
   const edit: DraftEdit = {
@@ -131,10 +133,12 @@ function isStillFinished(
 ): boolean {
   const mark = readLineMark(before.text, rowStart)
   return (
-    before.completionId !== undefined &&
     mark?.isFinished === true &&
     readLineMark(after.text)?.isFinished === true &&
-    (range === undefined || range.start >= mark.end)
+    (range === undefined ||
+      range.start >= mark.end ||
+      // Only its indentation changed.
+      range.end <= mark.start)
   )
 }
 
@@ -157,10 +161,13 @@ function returnRecords(
   for (const { completionId, text } of removed)
     if (completionId && !here.has(completionId)) gone.set(completionId, text)
   if (gone.size === 0) return
-  for (let index = from; index < to; index++) {
+  // Of two lines with the same words, the one that went away last comes back first. So both start at the end.
+  const newestFirst = [...gone].reverse()
+  for (let index = to - 1; index >= from; index--) {
     const { completionId, ...row } = rows[index]!
     if (completionId || !readLineMark(row.text)?.isFinished) continue
-    for (const [id, text] of gone) {
+    for (const [id, text] of newestFirst) {
+      if (!gone.has(id)) continue
       if (text !== row.text) continue
       rows[index] = { ...row, completionId: id }
       gone.delete(id)

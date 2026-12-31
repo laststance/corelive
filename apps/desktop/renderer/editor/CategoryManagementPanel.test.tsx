@@ -203,6 +203,8 @@ test('after a refused name, Create sends a new command', async () => {
     'There\'s already a category called "Work" here.',
   )
   await user.type(screen.getByRole('textbox', { name: 'Name' }), ' 2')
+  // It was about the name before.
+  expect(screen.queryByRole('alert')).toBeNull()
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Create' }))

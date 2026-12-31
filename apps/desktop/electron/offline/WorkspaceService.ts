@@ -30,9 +30,13 @@ import {
   normalizeCompletedTitle,
   parseCheckboxLine,
   uniqueTaskLines,
-  setCheckboxStateAtLine,
 } from '@corelive/live-editor/checkbox-lines'
 import { toLocalDayKey } from '@corelive/live-editor/day'
+import {
+  checkedText,
+  correctedText,
+  openedText,
+} from '@corelive/live-editor/finished-text'
 import { readLineMark } from '@corelive/live-editor/line-marks'
 
 import { diffDraftRows } from '../../renderer/editor/draftEdits'
@@ -474,9 +478,11 @@ export class WorkspaceService {
    *
    * The worker calls it once when it opens the workspace. A name that CoreLive Dashboard gave to a record is no
    * reason, because the words of the note are compared with the ones that the record was made of.
+   * @param hasTime - Also compares lines whose record is in the archive, which takes too long for the start.
    * @example await service.correctLeftLines()
    */
-  async correctLeftLines(): Promise<void> {
+  async correctLeftLines(hasTime = false): Promise<void> {
+    const stored = hasTime ? await this.readArchive().catch(ignoreDamage) : null
     const state = await this.file.update((current) => current, { shared: true })
     if (state.preferences.settings.liveEditorClearOnComplete) return
     for (const [noteId, { rows }] of Object.entries(state.drafts)) {
@@ -485,7 +491,9 @@ export class WorkspaceService {
         if (!completionId || !parseCheckboxLine(text, 0)?.checked) continue
         const record =
           state.completions[completionId] ??
-          state.retiredCompletions[completionId]
+          state.retiredCompletions[completionId] ??
+          stored?.retiredCompletions[completionId] ??
+          stored?.completions[completionId]
         if (!record?.rawText || record.cancelled) continue
         if (hasWordsOf(text, record.rawText)) continue
         await this.execute({
@@ -2049,7 +2057,10 @@ export class WorkspaceService {
     const row = draft.rows[occurrence]
 
     if (row?.completionId === completion.id) {
-      row.text = openedText(row.text, completion.rawText)
+      // Somebody has deleted the words but not the check mark, so the record is the last place that has them.
+      row.text = parseCheckboxLine(row.text, 0)?.title
+        ? openedText(row.text, completion.rawText)
+        : completion.rawText
       completion.lineId = row.id
       delete row.completionId
     } else if (
@@ -2502,7 +2513,7 @@ export class WorkspaceService {
       throw new WorkspaceCommandError('record-unavailable')
     this.requireNoConflict(state, completion)
     const title = normalizeCompletedTitle(words.title)
-    completion.rawText = openedText(row.text, completion.rawText)
+    completion.rawText = correctedText(row.text, completion.rawText)
     // It waited to be cleared before the writer chose to keep finished lines, and now it has new words.
     completion.clearAfter = null
     if (title === completion.title) return
@@ -2554,6 +2565,14 @@ export class WorkspaceService {
         this.restoreCapturedRow(state, draft, completion)
       draft.revision++
       completion.restored = true
+    }
+
+    if (command.choice === 'server') {
+      // The words of the note were not chosen, so they are no correction that is still to come.
+      const row = Object.values(state.drafts)
+        .flatMap(({ rows }) => rows)
+        .find(({ completionId }) => completionId === completion.id)
+      if (row) completion.rawText = correctedText(row.text, completion.rawText)
     }
 
     if (command.choice === 'server' || remote.cancelled) {
@@ -2825,73 +2844,18 @@ function localProjectionMapper(
   })
 }
 
-/** Reuses the editor's established checkbox grammar for durable completion/Undo.
- * @example checkedText('Write release notes')
- */
-function checkedText(raw: string): string {
-  const parsed = parseCheckboxLine(raw, 0)
-  if (parsed) return setCheckboxStateAtLine(raw, 0, true)
-  return markPlainLineCompleted(raw, 0)?.text ?? raw
-}
-
 /** Whether nothing is finished in a category; its text then stays on this Mac, also what looks like a finished line.
  * @example isForNotes(state, command.categoryId) // => true for a file or a diary
  */
 const isForNotes = (state: OfflineWorkspace, categoryId: string): boolean =>
   state.categories.some(({ id, notesOnly }) => id === categoryId && notesOnly)
 
-/** Gives the text that a finished row had before it was finished, with the words it has now.
- * Finishing a line takes the spaces around its words away. They are only in the raw text, so they come back from
- * there, except where the writer has typed new ones. Asking again with the result changes nothing.
- * @param raw - What was written when the line was finished.
- * @example openedText('- [x] Pay the rent', '  Pay teh rent') // => '  Pay the rent'
- * @example openedText('- [x] Pay the rent', '- [ ] Pay teh rent') // => '- [ ] Pay the rent'
- */
-function openedText(row: string, raw: string): string {
-  if (row === checkedText(raw)) return raw
-  const markStart = row.indexOf('- [x] ')
-  const indent = row.slice(0, markStart)
-  const written = outerSpaces(row.slice(markStart + '- [x] '.length))
-  const checkbox = parseCheckboxLine(raw, 0)
-  // The words of a plain line can look like a checkbox themselves, after a correction.
-  if (!checkbox || written.words === raw.trim()) {
-    const old = outerSpaces(raw)
-    return (
-      (indent + written.before || old.before) +
-      written.words +
-      (written.after || old.after)
-    )
-  }
-  // A line that was typed with its mark opens without it, as any other one. Its indentation stays when it is finished.
-  const old = outerSpaces(
-    raw.slice(checkbox.leadingWhitespace.length + '- [ ] '.length),
-  )
-  return `${indent}- [ ] ${written.before || old.before}${written.words}${written.after || old.after}`
-}
-
-/** Splits a text from the spaces around it.
- * @example outerSpaces('  Tea ') // => { before: '  ', words: 'Tea', after: ' ' }
- */
-function outerSpaces(text: string): {
-  before: string
-  words: string
-  after: string
-} {
-  const words = text.trim()
-  const start = text.indexOf(words)
-  return {
-    before: text.slice(0, start),
-    words,
-    after: text.slice(start + words.length),
-  }
-}
-
 /**
  * Finds the new rows of a save that are finished lines with a record, also after their words changed.
  *
  * The editor names the completion of such a row. The name counts for a finished row that goes away in the same
- * save, and for a line that was away for a while and returns with its words, as after Command+Z. A record that
- * another row has, that was undone or that says something else stays as it is.
+ * save, and for a line that was away for a while and returns, as after Command+Z. A record that another row has,
+ * or that was undone, stays as it is.
  * @returns The completions by the new id of their row.
  * @example keptRecords(state, draft.rows, command.rows).get(row.id)
  */
@@ -2920,9 +2884,7 @@ function keptRecords(
       const record =
         state.completions[completionId] ??
         state.retiredCompletions[completionId]
-      // One that is only in the archive cannot be compared here, and the editor had it on a row before.
-      if (record && (record.cancelled || !hasWordsOf(text, record.rawText)))
-        continue
+      if (record?.cancelled) continue
     }
     records.set(id, completionId)
     // One record belongs to one row.

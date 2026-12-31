@@ -348,7 +348,12 @@ export function CategoryManagementPanel({
         submit()
       }}
     >
-      <h2 className="wrap-anywhere text-[15px] font-medium">
+      <h2
+        // The default category has no field for its name, which would take the focus.
+        ref={isDefault ? focusOnMount : undefined}
+        tabIndex={-1}
+        className="wrap-anywhere w-fit rounded text-[15px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {mode.kind === 'create' ? 'New category' : `Edit ${target?.name}`}
       </h2>
       {isDefault ? (
@@ -363,7 +368,11 @@ export function CategoryManagementPanel({
             id={`${formId}-name`}
             value={name}
             maxLength={NAME_LIMIT}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value)
+              // It is about the name before.
+              if (error?.isName) setError(null)
+            }}
             aria-invalid={nameError !== null}
             aria-describedby={nameError ? `${formId}-name-error` : undefined}
             className="border-control-border aria-invalid:border-destructive h-9 rounded-md border bg-background px-2"

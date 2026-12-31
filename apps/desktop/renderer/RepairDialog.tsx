@@ -22,6 +22,8 @@ import { useState } from 'react'
 
 import { lineClock } from './clock'
 import type { DurableEditorStore } from './editor/DurableEditorStore'
+import { lineName } from './lineName'
+import type { NextAfterResult } from './NativeFooter'
 import { SelectField } from './SelectField'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
@@ -77,7 +79,7 @@ export function RepairDialog({
   store: DurableEditorStore
   onClose: (saved: boolean) => void
   restoreFocus: () => void
-  onFeedback: (text: string, onUndoMove?: () => void) => void
+  onFeedback: (text: string, next?: NextAfterResult) => void
 }) {
   /** The category this repair moves something out of, which is no destination either. */
   const sourceId =
@@ -139,7 +141,7 @@ export function RepairDialog({
       if (await store.command(command)) {
         const result =
           repair.kind === 'move'
-            ? `Moved to ${nameCategory(main.workspace.categories, shownDestination)}.`
+            ? `${lineName(repair.completion.title)} is in ${nameCategory(main.workspace.categories, shownDestination)} now.`
             : 'Change saved on this Mac.'
         onFeedback(
           main.sync.state === 'local-only'
@@ -243,23 +245,23 @@ export function RepairDialog({
 }
 
 /** Prepares the way back for a line that gets another category.
- * @returns What "Undo move" does, or undefined when its old category is no place to go back to.
- * @example onFeedback('Moved to Work.', moveBack(repair, categories, store, onFeedback))
+ * @returns "Undo move" for the result, or nothing when its old category is no place to go back to.
+ * @example onFeedback('“Fix the bike light” is in Work now.', moveBack(repair, categories, store, onFeedback))
  */
 function moveBack(
   repair: Repair,
   categories: LocalCategory[],
   store: DurableEditorStore,
   onFeedback: (text: string) => void,
-): (() => void) | undefined {
-  if (repair.kind !== 'move') return undefined
-  const { id, categoryId } = repair.completion
+): NextAfterResult {
+  if (repair.kind !== 'move') return {}
+  const { id, title, categoryId } = repair.completion
   const isOpen = categories.some(
     (category) =>
       category.id === categoryId && !category.removed && !category.historical,
   )
-  if (!isOpen) return undefined
-  return () =>
+  if (!isOpen) return {}
+  const onUndo = (): void =>
     void store
       .command({
         type: 'moveCompletion',
@@ -269,8 +271,11 @@ function moveBack(
       })
       .then((isBack) => {
         if (isBack)
-          onFeedback(`Back in ${nameCategory(categories, categoryId)}.`)
+          onFeedback(
+            `${lineName(title)} is back in ${nameCategory(categories, categoryId)}.`,
+          )
       })
+  return { onUndo, undoes: 'move' }
 }
 
 /** Converts confirmed inputs into a typed command, rejecting invalid times before IPC.

@@ -117,7 +117,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'undo',
         question: 'How do I bring a finished line back?',
         answer:
-          'Press the check mark beside the line. Right after you finish it, [[⌘Z]] does the same. **Details** has **Undo** beside each finished line, without a time limit.',
+          'Press the check mark beside the line. [[⌘Z]] takes your steps back one by one, and a finished line is one of them. **Details** has **Undo** beside each finished line, without a time limit.',
         steps: [
           'Press **Details** at the top of the window.',
           'Find the line under “Finished lines”. The newest one is at the top. When there are more than 20, you can type a word into **Search finished lines**.',
@@ -130,7 +130,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
           'When a line is only in the wrong category, press **Change category** instead. Its time stays.',
-          'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or **Finish again** in **Details**. The line has its old time.',
+          'You want the line finished after all? Press [[⇧⌘Z]] after [[⌘Z]], or **Finish again** in **Details**. The line has its old time.',
           'When **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
         ],
         picture: 'details',
@@ -365,11 +365,11 @@ export const TOPICS: readonly Topic[] = [
         slug: 'line-is-gone',
         question: 'Where did my line go?',
         answer:
-          'Did you delete it just now? Then press [[⌘Z]] before anything else. A line that you finished is still in **Details**, at the top of the window.',
+          'Did you delete it since you opened LiveEditor? Then press [[⌘Z]] until it is back. A line that you finished is still in **Details**, at the top of the window.',
         ways: [
           {
             title: 'You deleted it a moment ago',
-            text: 'Click in the note, and press [[⌘Z]]. After you finish a line or open another category, it no longer works.',
+            text: 'Click in the note, and press [[⌘Z]]. Each press takes one step back: words, deleted text, or a finished line. It works until CoreLive quits.',
           },
           {
             title: 'You deleted it earlier',

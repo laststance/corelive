@@ -10,12 +10,15 @@ const SEARCH_REST_MS = 250
  * The search field above the finished lines of Details.
  *
  * {@link NativeDetails} shows it once the lines fill more than one page.
+ * @param onType - Hears each change at once: the result of an action beside it would read as one of the search.
  * @param onSearch - Gets the text a moment after the last letter.
- * @example <SearchLines onSearch={(text) => setSearch(text)} />
+ * @example <SearchLines onType={dismiss} onSearch={(text) => setSearch(text)} />
  */
 export function SearchLines({
+  onType,
   onSearch,
 }: {
+  onType: () => void
   onSearch: (text: string) => void
 }) {
   const [text, setText] = useState('')
@@ -34,7 +37,10 @@ export function SearchLines({
         value={text}
         maxLength={255}
         spellCheck={false}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value)
+          onType()
+        }}
         onKeyDown={(event) => {
           // The first Escape empties the field; only the next one closes Details.
           if (event.key !== 'Escape' || text === '') return

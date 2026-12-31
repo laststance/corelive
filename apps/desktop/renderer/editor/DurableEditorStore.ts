@@ -16,6 +16,7 @@ import {
   lineStartOffset,
   normalizeCompletedTitle,
 } from '@corelive/live-editor/checkbox-lines'
+import { openedText } from '@corelive/live-editor/finished-text'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
 import { keepCaretPlace, readCaretPlace } from './caretPlace'
@@ -30,6 +31,18 @@ import {
 import type { EditorSelection } from './editorInput'
 import { isRefusedBySchema } from './isRefusedBySchema'
 import type { TextEditRange } from './rowIdentity'
+import {
+  applyChange,
+  findChange,
+  followChange,
+  joinStep,
+  MOST_STEPS,
+  reverseChange,
+  runOf,
+  type HistoryStep,
+  type TextChange,
+  type TextStep,
+} from './textHistory'
 
 type Buffer = {
   ownerId: string
@@ -70,6 +83,12 @@ type PendingCommand = {
   isRefused?: boolean
   /** See {@link FinishTime}. */
   replacesId?: string
+  /** The line whose check mark was pressed. Opening it is a step of its own. */
+  pressed?: UndoneLine
+  /** The step that stood above the one that is taken back, when somebody takes an older one back. */
+  above?: Step | undefined
+  /** What the answer changed in the open note. */
+  textChange?: TextChange
 }
 type CompletionNotice = { id: string; title: string; undoUntil: number }
 export interface DurableEditorSnapshot {
@@ -138,11 +157,15 @@ interface FinishedHere extends UndoneLine {
   noteId: string
 }
 
-/** What Command+Z takes back: a line that was finished, or one that was opened with its check mark. */
-interface LineStep {
+/** A line that was finished, or one that was opened with its check mark. Its record needs main, and not only its text. */
+interface LineStep extends HistoryStep {
   kind: 'finish' | 'open'
   line: FinishedHere
+  version: number
 }
+
+/** What Command+Z takes back. */
+type Step = LineStep | TextStep
 
 /**
  * Finds the open row that Undo gave its words back, for {@link DurableEditorStore.finishAgain}.
@@ -163,15 +186,24 @@ function findRow(rows: DraftRow[], line: UndoneLine): DraftRow | undefined {
 }
 
 /** Takes the mark from a line that somebody goes on writing in while main opens it again.
- * Its letters are not saved yet. Replayed as they are, they would bring a check mark back that has no record.
- * @example openPendingRow(buffer, command.completionId)
+ * Its letters are not saved yet. Replayed as they are, they would bring a check mark back that has no record. The
+ * box and the spaces that it had before the finish come from the answer.
+ * @example openPendingRow(buffer, command.completionId, record)
  */
-function openPendingRow(buffer: Buffer, completionId: string): void {
+function openPendingRow(
+  buffer: Buffer,
+  completionId: string,
+  { draft }: OfflineDraftRecord,
+): void {
+  const before = buffer.base.rows.find(
+    (row) => row.completionId === completionId,
+  )
+  const opened = draft.rows.find(({ id }) => id === before?.id)
   buffer.edits = buffer.edits.map((edit) => ({
     ...edit,
     inserted: edit.inserted.map((row) =>
       row.completionId === completionId
-        ? { id: row.id, text: row.text.replace('- [x] ', '') }
+        ? { id: row.id, text: openedText(row.text, opened?.text ?? '') }
         : row,
     ),
   }))
@@ -223,10 +255,18 @@ export class DurableEditorStore {
   private initializing = false
   private selectionRevision = 0
   private notice: CompletionNotice | null = null
-  /** The lines that were finished or opened since the writer last typed, the newest at the end; Command+Z takes them back one by one. */
-  private past: LineStep[] = []
-  /** What Command+Z took back since then, for Shift+Command+Z. */
-  private future: LineStep[] = []
+  /** What was typed, finished and opened in this window, the newest at the end; Command+Z takes it back one by one. */
+  private past: Step[] = []
+  /** What Command+Z took back since the last change, for Shift+Command+Z. */
+  private future: Step[] = []
+  /** The text of each note that was open before, as it was left. */
+  private readonly leftTexts = new Map<string, string>()
+  /** The step that Command+Z replays now; the answer says where its change stands. */
+  private replayed: LineStep | null = null
+  /** The corrections that are on their way to their records. */
+  private settling: Promise<unknown> = Promise.resolve()
+  /** The presses of Command+Z that wait for the ones before them. */
+  private turns: Promise<unknown> = Promise.resolve()
   private exitRequestId: string | null = null
   /** The note that the last accepted command wrote; {@link undo} reads it. */
   private written: OfflineDraftRecord | null = null
@@ -343,14 +383,55 @@ export class DurableEditorStore {
    */
   edit(text: string, range?: TextEditRange): void {
     const buffer = this.current
-    if (
-      !buffer ||
-      this.main.phase !== 'ready' ||
-      rowsText(buffer.rows) === text
-    )
-      return
-    this.past = []
+    if (!buffer || this.main.phase !== 'ready') return
+    const change = findChange(rowsText(buffer.rows), text, range)
+    if (!change) return
+    const lines = this.write(buffer, text, range)
     this.future = []
+    const last = this.past.at(-1)
+    const isSameNote = last?.noteId === buffer.categoryId
+    if (
+      isSameNote &&
+      last?.kind === 'text' &&
+      joinStep(last, change, buffer.composing)
+    ) {
+      // A line that the step has changed before keeps the text from its beginning.
+      for (const [id, line] of lines)
+        if (!last.lines.has(id)) last.lines.set(id, line)
+    } else {
+      this.past.push({
+        kind: 'text',
+        noteId: buffer.categoryId,
+        change,
+        run: runOf(change, buffer.composing),
+        version: buffer.version,
+        lines,
+      })
+      if (this.past.length > MOST_STEPS) this.past.shift()
+    }
+    this.publish()
+    this.scheduleAutosave()
+  }
+
+  /** Gives the open note another text and keeps the records of its finished lines with their rows.
+   * @param returning - The finished lines that the text brings back.
+   * @returns The finished lines that it changes, as they were.
+   * @example const lines = this.write(buffer, text, range)
+   */
+  private write(
+    buffer: Buffer,
+    text: string,
+    range?: TextEditRange,
+    returning: ReadonlyMap<string, string> = new Map(),
+  ): Map<string, string> {
+    const before = buffer.rows
+    const here = new Set(before.map(({ completionId }) => completionId))
+    const added = [...returning].filter(([id]) => !here.has(id))
+    for (const [id, line] of added) {
+      // The newest is asked first.
+      buffer.gone.delete(id)
+      buffer.gone.set(id, line)
+    }
     const change = editDraftRows(
       buffer.rows,
       text,
@@ -368,8 +449,12 @@ export class DurableEditorStore {
     for (const { completionId } of change.edit.inserted)
       if (completionId) buffer.corrected.add(completionId)
     this.coalesce(buffer)
-    this.publish()
-    this.scheduleAutosave()
+    const removed = new Set(change.edit.removedIds)
+    return new Map(
+      before.flatMap(({ id, text, completionId }) =>
+        completionId && removed.has(id) ? [[completionId, text]] : [],
+      ),
+    )
   }
 
   /** Records the live DOM selection without rerendering on each arrow key or pointer movement.
@@ -380,8 +465,10 @@ export class DurableEditorStore {
     if (!this.sameSelection(this.current.selection, selection))
       this.current.selectionInputVersion++
     this.current.selection = { ...selection }
-    if (this.caretRowId(this.current) !== this.current.editedRowId)
-      this.current.editedRowId = null
+    const rowId = this.caretRowId(this.current)
+    if (rowId !== this.current.editedRowId) this.current.editedRowId = null
+    // Whoever has been elsewhere comes back to correct the line and not to go on.
+    if (rowId !== this.current.restingRowId) this.current.restingRowId = null
     if (this.current.corrected.size > 0)
       void this.settleCorrections(this.caretRowId(this.current))
   }
@@ -396,6 +483,18 @@ export class DurableEditorStore {
    * @example await store.settleCorrections()
    */
   async settleCorrections(openRowId: string | null = null): Promise<void> {
+    // Whoever reads the records next must find the words that another call is still sending.
+    const settled = this.settling.then(async () =>
+      this.correctRecords(openRowId),
+    )
+    this.settling = settled.catch(() => undefined)
+    return settled
+  }
+
+  /** Sends the words of the corrected lines, one after another, for {@link settleCorrections}.
+   * @example await this.correctRecords(null)
+   */
+  private async correctRecords(openRowId: string | null): Promise<void> {
     const ownerId = this.current?.ownerId
     for (const buffer of this.buffers) {
       if (buffer.ownerId !== ownerId || buffer.composing) continue
@@ -776,34 +875,125 @@ export class DurableEditorStore {
     return null
   }
 
-  /** Finds what Command+Z takes back, or null when the writer has typed since.
-   * It works longer than the Undo button is shown, and only in the note that holds the line.
+  /** Finds what Command+Z takes back next in the open note.
+   * It works longer than the Undo button is shown.
    * @example const step = store.lastStep()
    */
-  lastStep(): LineStep | null {
+  lastStep(): Step | null {
+    return this.newestOf(this.past)
+  }
+
+  /** Finds the newest step of the open note on one side of the history.
+   * @example this.newestOf(this.future)
+   */
+  private newestOf(steps: readonly Step[]): Step | null {
     return (
-      this.past
-        .filter(({ line }) => line.noteId === this.current?.categoryId)
+      steps
+        .filter(({ noteId }) => noteId === this.current?.categoryId)
         .at(-1) ?? null
     )
   }
 
-  /** Finishes the line again that its check mark just opened; Command+Z asks for it.
-   * @example await store.undoOpen(step)
+  /** Lets presses of Command+Z work one after another, and after a finish that is still being saved.
+   * @param work - Reads the newest step only when it runs, because the press before it can change it.
+   * @example void store.inTurn(async () => takeBack(store.lastStep()))
    */
-  async undoOpen(step: LineStep): Promise<void> {
-    await this.replay(step, this.past, this.future, 'finish')
+  async inTurn(work: () => Promise<unknown>): Promise<void> {
+    const turn = this.turns.then(async () => {
+      if (this.completing.size > 0) await this.tail
+      await work()
+    })
+    this.turns = turn.catch(() => undefined)
+    await turn
   }
 
-  /** Does the step again that Command+Z just took back; Shift+Command+Z asks for it.
-   * @returns Whether there was such a step, so that the browser does not redo typing as well.
-   * @example if (store.redoStep()) event.preventDefault()
+  /** Takes a step back that is no finish: typed words, or a line that its check mark opened.
+   * @returns Whether it was possible.
+   * @example await store.takeBack(step)
    */
-  redoStep(): boolean {
-    const step = this.future.at(-1)
-    if (!step || step.line.noteId !== this.current?.categoryId) return false
-    void this.replay(step, this.future, this.past, step.kind)
+  async takeBack(step: Step): Promise<boolean> {
+    return step.kind === 'text'
+      ? this.replayText(
+          step,
+          this.past,
+          this.future,
+          reverseChange(step.change),
+        )
+      : this.replay(
+          step,
+          this.past,
+          this.future,
+          step.kind === 'open' ? 'finish' : 'open',
+        )
+  }
+
+  /** Does the step again that Command+Z took back last; Shift+Command+Z asks for it.
+   * @returns Whether there was such a step.
+   * @example if (await store.redoStep()) clearMessage()
+   */
+  async redoStep(): Promise<boolean> {
+    const step = this.newestOf(this.future)
+    if (!step) return false
+    if (step.kind === 'text')
+      this.replayText(step, this.future, this.past, step.change)
+    else await this.replay(step, this.future, this.past, step.kind)
     return true
+  }
+
+  /** Writes the text of a step into the note and moves the step to the other side of the history.
+   * @returns False when other words stand at its place; then the typing is forgotten and the note stays as it is.
+   * @example this.replayText(step, this.past, this.future, reverseChange(step.change))
+   */
+  private replayText(
+    step: TextStep,
+    from: Step[],
+    to: Step[],
+    change: TextChange,
+  ): boolean {
+    const buffer = this.current
+    const text = buffer && applyChange(rowsText(buffer.rows), change)
+    if (!buffer || text === null) {
+      this.forgetTyping()
+      return false
+    }
+    from.splice(from.indexOf(step), 1)
+    const { start, removed, inserted } = change
+    const range = { start, end: start + removed.length }
+    const lines = this.write(buffer, text, range, step.lines)
+    // The next letter begins a step of its own.
+    to.push({ ...step, run: null, lines })
+    const caret = start + inserted.length
+    buffer.selection = { start: caret, end: caret, direction: 'none' }
+    buffer.editedRowId = null
+    buffer.finishedVersion = buffer.version
+    buffer.restingRowId = this.caretRowId(buffer)
+    this.selectionRevision++
+    this.publish()
+    this.scheduleAutosave()
+    return true
+  }
+
+  /** Drops the steps of typing in the open note, whose places are not known any more.
+   * @example this.forgetTyping()
+   */
+  private forgetTyping(): void {
+    const noteId = this.current?.categoryId
+    const isKept = (step: Step): boolean =>
+      step.kind !== 'text' || step.noteId !== noteId
+    this.past = this.past.filter(isKept)
+    this.future = this.future.filter(isKept)
+  }
+
+  /** Lets the steps of a note follow what happened to it while another one was open.
+   * @example this.openHistory(buffer)
+   */
+  private openHistory(buffer: Buffer): void {
+    if (this.current)
+      this.leftTexts.set(this.current.categoryId, rowsText(this.current.rows))
+    const left = this.leftTexts.get(buffer.categoryId)
+    const change =
+      left === undefined ? null : findChange(left, rowsText(buffer.rows))
+    if (change) this.followFromOutside(null, buffer.categoryId, change)
   }
 
   /** Moves a step to the other side of the history and changes its line, or moves it back when that failed.
@@ -812,33 +1002,69 @@ export class DurableEditorStore {
    */
   private async replay(
     step: LineStep,
-    from: LineStep[],
-    to: LineStep[],
+    from: Step[],
+    to: Step[],
     change: LineStep['kind'],
   ): Promise<boolean> {
-    from.splice(from.indexOf(step), 1)
+    const index = from.indexOf(step)
+    const above = from
+      .slice(index + 1)
+      .find(({ noteId }) => noteId === step.noteId)
+    from.splice(index, 1)
     to.push(step)
+    let wanted: string | null = null
+    let version: number | undefined
+    let known: TextChange | null = null
     const makeChange = async (): Promise<boolean> => {
+      this.refusal = null
+      this.replayed = step
+      if (step.change && this.current && !above) {
+        known = step.change
+        version = this.current.version
+        wanted = applyChange(
+          rowsText(this.current.rows),
+          change === step.kind ? step.change : reverseChange(step.change),
+        )
+      }
       // Read only now: the step before this one can have given the line another record.
       const { line } = step
       return change === 'finish'
-        ? (await this.finishAgain(line, line.noteId, line.id)) !== 'refused'
-        : this.command({
-            type: 'undo',
-            commandId: crypto.randomUUID(),
-            completionId: line.id,
-          })
+        ? (await this.finishAgain(line, line.noteId, {
+            id: line.id,
+            place: step.change?.start,
+          })) !== 'refused'
+        : this.command(
+            {
+              type: 'undo',
+              commandId: crypto.randomUUID(),
+              completionId: line.id,
+            },
+            { above },
+          )
     }
     const replayed = this.replaying.then(makeChange)
     this.replaying = replayed.catch(() => false)
     const isDone = await replayed
-    // Someone who typed meanwhile has emptied both sides.
-    if (!isDone && to.includes(step)) {
-      to.splice(to.indexOf(step), 1)
-      // Without an answer nobody knows on which side it belongs, and Retry can still finish it.
-      if (!this.uncertain.has(this.current?.ownerId ?? '')) from.push(step)
+    this.replayed = null
+    if (isDone) {
+      // Main takes the spaces around the words away, and the place of the step stays only with the same text.
+      if (this.restoreSpaces(wanted, version)) step.change = known
+      return true
     }
-    return isDone
+    // Someone who typed meanwhile has emptied the other side.
+    if (!to.includes(step)) return false
+    to.splice(to.indexOf(step), 1)
+    // Without an answer nobody knows on which side it belongs, and Retry can still finish it.
+    if (this.uncertain.has(this.current?.ownerId ?? '')) return false
+    if (this.refusal !== null && !this.isRecordGone()) from.push(step)
+    // Nothing can change this line any more. The next press goes on with the step before it.
+    else if (step.change)
+      this.followFromOutside(
+        from,
+        step.noteId,
+        from === this.past ? step.change : reverseChange(step.change),
+      )
+    return false
   }
 
   /**
@@ -848,7 +1074,8 @@ export class DurableEditorStore {
    * Lines with the same words are equal, so any open one of them will do.
    * @param line - The line as it was listed before Undo.
    * @param noteId - The note that got its text, from {@link undo}.
-   * @param replacesId - The completion whose steps in the history of Command+Z go on with the new one.
+   * @param replaced - The completion whose steps in the history of Command+Z go on with the new one, and where its
+   * line starts in the open note, when that is known.
    * @returns
    * - `finished`: as it was before Undo
    * - `in-note`: finished, but in the category of the note, because the other one refused it
@@ -858,18 +1085,18 @@ export class DurableEditorStore {
   async finishAgain(
     line: UndoneLine,
     noteId: string,
-    replacesId?: string,
+    replaced?: { id: string; place: number | undefined },
   ): Promise<'finished' | 'in-note' | 'refused'> {
     const time: FinishTime = {
       completionId: crypto.randomUUID(),
       completedAt: line.completedAt,
       timezone:
         line.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-      ...(replacesId ? { replacesId } : {}),
+      ...(replaced ? { replacesId: replaced.id } : {}),
     }
     const isFinished =
       this.current?.categoryId === noteId
-        ? await this.finishRow(line, time)
+        ? await this.finishRow(line, time, replaced?.place)
         : await this.finishRowElsewhere(line, time, noteId)
     if (!isFinished) return 'refused'
     // The text can stand in another note than the line belongs to, after "Change category".
@@ -891,7 +1118,9 @@ export class DurableEditorStore {
   private async finishRow(
     line: UndoneLine,
     time: FinishTime,
+    place?: number,
   ): Promise<boolean> {
+    if (place !== undefined) return this.completeAt(place, time)
     const rows = this.current?.rows ?? []
     const index = rows.findIndex(({ id }) => id === findRow(rows, line)?.id)
     return (
@@ -926,9 +1155,13 @@ export class DurableEditorStore {
   }
 
   /** Flushes writing before selection, Undo or a repair changes its durable rows/references.
+   * @param step - What the history of Command+Z needs to know about the command.
    * @example await store.command({ type: 'undo', commandId, completionId })
    */
-  async command(command: WorkspaceCommand): Promise<boolean> {
+  async command(
+    command: WorkspaceCommand,
+    step: Pick<PendingCommand, 'pressed' | 'above'> = {},
+  ): Promise<boolean> {
     const buffer = this.current
     if (!buffer || this.main.phase !== 'ready' || buffer.composing) return false
     const generation = buffer.generation
@@ -953,6 +1186,7 @@ export class DurableEditorStore {
         version: buffer.acknowledged,
         submittedRows: buffer.base.rows,
         command,
+        ...step,
       })
     })
   }
@@ -970,28 +1204,21 @@ export class DurableEditorStore {
     pressed?: UndoneLine,
   ): Promise<string | null> {
     const finish = this.past.find(
-      ({ kind, line }) => kind === 'finish' && line.id === completionId,
+      (step): step is LineStep =>
+        step.kind === 'finish' && step.line.id === completionId,
     )
     if (finish && !pressed)
       return (await this.replay(finish, this.past, this.future, 'open'))
         ? (this.written?.categoryId ?? null)
         : null
-    const buffer = this.current
-    const version = buffer?.version
-    const accepted = await this.command({
-      type: 'undo',
-      commandId: crypto.randomUUID(),
-      completionId,
-    })
+    const accepted = await this.command(
+      { type: 'undo', commandId: crypto.randomUUID(), completionId },
+      pressed ? { pressed } : {},
+    )
     if (!accepted) return null
     // Its text can come back with Command+Z, but its record does not.
     for (const each of this.buffers) each.gone.delete(completionId)
     const noteId = this.written?.categoryId ?? null
-    // Letters that were typed meanwhile are what Command+Z has to take back first.
-    if (pressed && noteId !== null && buffer?.version === version) {
-      this.past.push({ kind: 'open', line: { ...pressed, noteId } })
-      this.future = []
-    }
     return noteId
   }
 
@@ -1190,7 +1417,7 @@ export class DurableEditorStore {
       if (written) this.acceptWrittenDraft(pending, written)
       if (result.workspace) this.acceptView(pending, result.workspace)
       this.acceptNotice(pending)
-      this.acceptFinish(pending)
+      this.acceptStep(pending)
       buffer.error = null
       buffer.saveFailed = false
       return true
@@ -1235,6 +1462,7 @@ export class DurableEditorStore {
     detail?: string,
   ): Promise<boolean> {
     const { buffer, generation, command } = pending
+    this.refusal = reason
     // C5: a definite category refusal is the form's state, never the storage error.
     if (
       CATEGORY_COMMAND_TYPES.has(command.type) &&
@@ -1268,7 +1496,6 @@ export class DurableEditorStore {
       )
     ) {
       this.uncertain.delete(buffer.ownerId)
-      this.refusal = reason
       return false
     }
     // A definite revision conflict can rebase a save; an unknown result must keep its command identity.
@@ -1376,44 +1603,163 @@ export class DurableEditorStore {
       this.notice = null
   }
 
-  /** Remembers a saved finish for Command+Z, also when only a Retry got the answer.
-   * Letters typed while the answer was on its way are what Command+Z has to take back first.
-   * @example this.acceptFinish(pending)
+  /** Remembers a saved finish or a pressed check mark for Command+Z, also when only a Retry got the answer.
+   * Letters typed while the answer was on its way are newer, so Command+Z takes them back first.
+   * @example this.acceptStep(pending)
    */
-  private acceptFinish({
-    buffer,
-    command,
-    noticeTitle,
-    replacesId,
-  }: PendingCommand): void {
-    if (command.type !== 'complete') return
-    const line: FinishedHere = {
-      id: command.completionId,
-      title: noticeTitle ?? null,
-      lineId: command.rowId,
-      completedAt: command.completedAt,
-      timezone: command.timezone,
-      noteId: command.categoryId,
-    }
-    if (replacesId !== undefined) {
-      for (const step of [...this.past, ...this.future])
-        if (step.line.id === replacesId) step.line = { ...step.line, ...line }
-      // The next letter behind it begins a new line, as after every finish.
-      if (buffer.acknowledged === buffer.version) {
-        buffer.finishedVersion = buffer.version
-        buffer.restingRowId = this.caretRowId(buffer)
-      }
-      return
-    }
-    if (
-      command.categoryId !== buffer.categoryId ||
-      buffer.acknowledged !== buffer.version
+  private acceptStep(pending: PendingCommand): void {
+    const { buffer, command, textChange, above } = pending
+    if (command.type === 'moveCompletion')
+      for (const step of this.lineSteps(command.completionId))
+        step.line = { ...step.line, categoryId: command.categoryId }
+    if (command.type !== 'complete' && command.type !== 'undo') return
+    if (command.type === 'complete' && pending.replacesId !== undefined)
+      this.renameLine(pending.replacesId, command.completionId, command.rowId)
+    const line = this.newLine(pending)
+    const isKnown =
+      line !== null || this.lineSteps(command.completionId).length > 0
+    const { change, index } = this.placeChange(
+      pending,
+      isKnown ? textChange : undefined,
+      above,
     )
-      return
+    // Nothing in the history knows this line, so it is a change from outside.
+    if (!isKnown && textChange)
+      this.followFromOutside(null, buffer.categoryId, textChange)
+    if (line) {
+      this.past.splice(index, 0, {
+        kind: command.type === 'complete' ? 'finish' : 'open',
+        noteId: line.noteId,
+        line,
+        change,
+        version: pending.version,
+      })
+      this.future = []
+    } else if (change && this.replayed)
+      this.replayed.change =
+        (command.type === 'complete') === (this.replayed.kind === 'finish')
+          ? change
+          : reverseChange(change)
+    if (command.type === 'complete' && buffer.acknowledged === buffer.version) {
+      // The next letter behind it begins a new line.
+      buffer.finishedVersion = buffer.version
+      buffer.restingRowId = this.caretRowId(buffer)
+    }
+  }
+
+  /** Names the line of a new step, or gives null for the answer to one that Command+Z or Details replays.
+   * @example const line = this.newLine(pending)
+   */
+  private newLine(pending: PendingCommand): FinishedHere | null {
+    const { buffer, command, replacesId, pressed } = pending
+    if (command.type === 'complete' && replacesId === undefined)
+      return {
+        id: command.completionId,
+        title: pending.noticeTitle ?? null,
+        lineId: command.rowId,
+        completedAt: command.completedAt,
+        timezone: command.timezone,
+        noteId: command.categoryId,
+      }
+    return pressed
+      ? { ...pressed, noteId: this.written?.categoryId ?? buffer.categoryId }
+      : null
+  }
+
+  /** Finds the steps that finished or opened a line, on both sides of the history.
+   * @example this.lineSteps(command.completionId)
+   */
+  private lineSteps(completionId: string): LineStep[] {
+    return [...this.past, ...this.future].filter(
+      (step): step is LineStep =>
+        step.kind !== 'text' && step.line.id === completionId,
+    )
+  }
+
+  /** Lets the history know a line under its new completion, after it was finished again.
+   * @example this.renameLine(replacesId, command.completionId, command.rowId)
+   */
+  private renameLine(before: string, after: string, lineId: string): void {
+    for (const step of this.lineSteps(before))
+      step.line = { ...step.line, id: after, lineId }
+    for (const step of [...this.past, ...this.future])
+      if (step.kind === 'text')
+        step.lines = new Map(
+          [...step.lines].map(([id, text]) => [
+            id === before ? after : id,
+            text,
+          ]),
+        )
+  }
+
+  /** Finds the place of an answer in the history: below what was typed since the command was sent.
+   * @param above - A step that is newer than the one that was taken back, wherever it stands.
+   * @returns Where the step belongs, and its change in the text of that moment.
+   * @example const { index, change } = this.placeChange(pending, textChange, undefined)
+   */
+  private placeChange(
+    { buffer, version }: PendingCommand,
+    textChange: TextChange | undefined,
+    above: Step | undefined,
+  ): { index: number; change: TextChange | null } {
+    const isNewer = (step: Step): boolean =>
+      step === above ||
+      (step.noteId === buffer.categoryId && step.version > version)
+    const found = this.past.findIndex(isNewer)
+    const index = found < 0 ? this.past.length : found
+    if (!textChange) return { index, change: null }
+    const change = followChange(
+      this.past.slice(index),
+      buffer.categoryId,
+      textChange,
+      false,
+    )
+    // Letters went into the line itself meanwhile, so no older place is sure any more.
+    if (!change) this.forgetTyping()
+    return { index: Math.min(index, this.past.length), change }
+  }
+
+  /** Gives a line the spaces back that main takes away when it finishes one, so that older steps find their places.
+   * @param wanted - The text that the note had at the step.
+   * @param version - The version of the note before the step; letters that came since stay.
+   * @returns Whether the note has that text now.
+   * @example this.restoreSpaces(wanted, version)
+   */
+  private restoreSpaces(
+    wanted: string | null,
+    version: number | undefined,
+  ): boolean {
+    const buffer = this.current
+    if (!buffer || wanted === null || buffer.version !== version) return false
+    const change = findChange(rowsText(buffer.rows), wanted)
+    if (!change) return true
+    if ((change.removed + change.inserted).trim() !== '') return false
+    const { start, removed } = change
+    const { selection } = buffer
+    this.write(buffer, wanted, { start, end: start + removed.length })
+    buffer.selection = selection
     buffer.finishedVersion = buffer.version
-    buffer.restingRowId = this.caretRowId(buffer)
-    this.past.push({ kind: 'finish', line })
-    this.future = []
+    this.selectionRevision++
+    this.publish()
+    this.scheduleAutosave()
+    return true
+  }
+
+  /** Lets the history follow a change that no step has, such as a line of an agent or the daily lines.
+   * @param steps - One side of the history, or both when it is left out.
+   * @example this.followFromOutside(null, buffer.categoryId, change)
+   */
+  private followFromOutside(
+    steps: Step[] | null,
+    noteId: string,
+    change: TextChange,
+  ): void {
+    if (steps !== this.future) followChange(this.past, noteId, change, false)
+    if (steps !== this.past) followChange(this.future, noteId, change, true)
+    const isPlaced = (step: HistoryStep & { kind: string }): boolean =>
+      step.kind !== 'text' || step.change !== null
+    this.past = this.past.filter(isPlaced)
+    this.future = this.future.filter(isPlaced)
   }
 
   /** Uses a bounded acknowledgement wait; timing out never implies that the command was not committed.
@@ -1471,6 +1817,10 @@ export class DurableEditorStore {
       this.notice = null
       this.deferred = null
       this.exitRequestId = null
+      // Another account has other notes.
+      this.past = []
+      this.future = []
+      this.leftTexts.clear()
     }
     this.main = snapshot
     if (snapshot.phase !== 'ready') {
@@ -1553,6 +1903,7 @@ export class DurableEditorStore {
     }
     if (this.current !== buffer) this.selectionRevision++
     buffer.generation = generation
+    if (this.current !== buffer) this.openHistory(buffer)
     this.current = buffer
     if (
       this.pending?.buffer === buffer ||
@@ -1588,20 +1939,26 @@ export class DurableEditorStore {
     buffer: Buffer,
     record: OfflineDraftRecord,
     acknowledged: number,
+    pending?: PendingCommand,
   ): void {
     const previous = buffer.rows
     buffer.categoryId = record.categoryId
     buffer.base = record.draft
     buffer.edits = buffer.edits.filter((edit) => edit.version > acknowledged)
     buffer.rows = applyDraftEdits(record.draft.rows, buffer.edits)
-    if (rowsText(previous) !== rowsText(buffer.rows)) {
-      buffer.selection = remapEditorSelection(
-        previous,
-        buffer.rows,
-        buffer.selection,
-      )
-      if (this.current === buffer) this.selectionRevision++
-    }
+    const change = findChange(rowsText(previous), rowsText(buffer.rows))
+    if (!change) return
+    buffer.selection = remapEditorSelection(
+      previous,
+      buffer.rows,
+      buffer.selection,
+    )
+    if (this.current !== buffer) return
+    this.selectionRevision++
+    const { type } = pending?.command ?? {}
+    if (pending && (type === 'complete' || type === 'undo'))
+      pending.textChange = change
+    else this.followFromOutside(null, buffer.categoryId, change)
   }
 
   /** Applies replies to their affected category; selection or cross-category Undo cannot transplant text.
@@ -1629,8 +1986,9 @@ export class DurableEditorStore {
           )
             this.buffers.delete(other)
       }
-      if (command.type === 'undo') openPendingRow(buffer, command.completionId)
-      this.acceptDraft(buffer, record, buffer.acknowledged)
+      if (command.type === 'undo')
+        openPendingRow(buffer, command.completionId, record)
+      this.acceptDraft(buffer, record, buffer.acknowledged, pending)
       return
     }
     const target = [...this.buffers].find(

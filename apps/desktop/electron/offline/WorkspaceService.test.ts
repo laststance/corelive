@@ -2887,6 +2887,102 @@ describe('a finished line with corrected words', () => {
     expect(opened.drafts[category1]!.rows[0]!.text).toBe('  Pay the rents  ')
   })
 
+  test('opens without a space that was typed before its words and deleted again', async () => {
+    // Arrange
+    const fixture = await finishedLine()
+    let { state } = fixture
+    for (const text of ['- [x]  Pay teh rent', '- [x] Pay teh rent']) {
+      await saveRows(fixture.service, state, ([finished, later]) => [
+        { ...finished!, id: randomUUID(), text },
+        later!,
+      ])
+      state = await fixture.service.execute({
+        type: 'correctWords',
+        commandId: randomUUID(),
+        completionId: completionA,
+      })
+    }
+
+    // Act
+    const opened = await fixture.service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(opened.drafts[category1]!.rows[0]!.text).toBe('Pay teh rent')
+  })
+
+  // Value: protects=the last copy of the words; fails_when=Undo leaves an empty line and takes the record away; no_claim=the check mark in the note, which opens nothing without words.
+  test('gets its words back from Undo when only the check mark was left', async () => {
+    // Arrange
+    const { service, state } = await finishedLine()
+    await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] ' },
+      later!,
+    ])
+
+    // Act
+    const opened = await service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(opened.drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      'Pay teh rent',
+      'Later',
+    ])
+  })
+
+  // Value: protects=the choice between two versions; fails_when=words of the note that were not chosen come back into the record later; no_claim=the dialog.
+  test('does not bring its words into the record after the version of the dashboard was chosen', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace('Tea\nLater')
+    const state = await service.execute(completionCommand(await file.read()))
+    const { operation } = (await freeze(service))[0]!
+    await service.acceptReceipts(accountId, [
+      {
+        operationId: operation.operationId,
+        completionId: completionA,
+        revision: 1,
+        status: 'rejected',
+        reason: 'conflict',
+        projection: {
+          completionId: completionA,
+          revision: 3,
+          cancelled: false,
+          categoryId: 1,
+          title: 'Coffee',
+          completedAt: instant,
+        },
+      },
+    ])
+    await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] Teas' },
+      later!,
+    ])
+
+    // Act
+    await service.execute({
+      type: 'resolveConflict',
+      commandId: randomUUID(),
+      completionId: completionA,
+      choice: 'server',
+      expectedRemoteRevision: 3,
+      expectedLocalRevision: 1,
+    })
+    await service.correctLeftLines()
+
+    // Assert
+    const { completions, drafts, outbox } = await file.read()
+    expect(completions[completionA]!.title).toBe('Coffee')
+    expect(Object.values(outbox)).toEqual([])
+    expect(drafts[category1]!.rows[0]!.text).toBe('- [x] Teas')
+  })
+
   test('opens as it was written when its new words look like a box', async () => {
     // Arrange
     const { service, state } = await finishedLine()
@@ -2982,7 +3078,8 @@ describe('a finished line with corrected words', () => {
   // Value: protects=one record for a line that goes away and returns, as after Command+Z; fails_when=a save in between cuts them apart, or another line takes the record; no_claim=what the editor names, see line-marks.test.ts.
   test.each([
     ['with its words', '- [x] Pay teh rent', false, completionA],
-    ['with other words', '- [x] Something else', false, undefined],
+    // The editor knows which line it was, also when it was corrected before the next save.
+    ['with corrected words', '- [x] Pay the rent', false, completionA],
     ['after it was opened in Details', '- [x] Pay teh rent', true, undefined],
   ])(
     'finds its record again when it returns %s',

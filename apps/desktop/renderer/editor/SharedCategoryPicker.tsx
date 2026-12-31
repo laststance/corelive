@@ -226,7 +226,7 @@ export function SharedCategoryPicker({
                 </Button>
                 <h2 className="text-sm font-medium">Manage categories</h2>
               </div>
-              {categories
+              {hierarchy.ordered
                 .filter((category) => !category.removed)
                 .map((category) => (
                   <Button
@@ -280,6 +280,10 @@ export function SharedCategoryPicker({
             <Command
               label="Search categories"
               shouldFilter={false}
+              // Return keeps the category that is open.
+              defaultValue={
+                activeCategoryId === null ? '' : `category:${activeCategoryId}`
+              }
               className="h-auto max-h-[min(24rem,var(--radix-popover-content-available-height))] min-h-0"
             >
               {notice && (

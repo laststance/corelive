@@ -161,8 +161,8 @@ export interface OfflineEditorAPI {
   openSettings: () => Promise<void>
   /** Opens the help in the browser of the Mac. */
   openDocumentation: () => Promise<void>
-  /** Shows the folder with the files of this Mac in Finder, for a writer whose notes did not open. */
-  showFiles: () => Promise<void>
+  /** Shows files in Finder: the ones with the writing of this Mac, or the one that was exported last. */
+  showFiles: (which?: 'export') => Promise<void>
   /** Sync details page data (rows, History, C34 summary); read-only. */
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
   copyWriting: (generation: number, text: string) => Promise<boolean>
@@ -297,7 +297,10 @@ export interface OfflineIPCChannels {
   'offline-editor-sign-in': { request: void; response: void }
   'offline-editor-open-settings': { request: void; response: void }
   'offline-editor-open-documentation': { request: void; response: void }
-  'offline-editor-show-files': { request: void; response: void }
+  'offline-editor-show-files': {
+    request: 'export' | undefined
+    response: void
+  }
   'offline-editor-sync-details': {
     request: number
     response: OfflineSyncDetails
@@ -403,7 +406,7 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-sign-in': z.tuple([]),
   'offline-editor-open-settings': z.tuple([]),
   'offline-editor-open-documentation': z.tuple([]),
-  'offline-editor-show-files': z.tuple([]),
+  'offline-editor-show-files': z.tuple([z.literal('export').optional()]),
   'offline-editor-sync-details': z.tuple([generation]),
   'offline-editor-copy': z.tuple([generation, z.string()]),
   'offline-editor-export': z.tuple([generation]),

@@ -92,7 +92,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Back to note',
-          text: 'Closes **Details** or **Your year**.',
+          text: 'Closes **Details** or **Your year**. It stands at the top left, where the note has its category.',
           words: 'close',
         },
       ],
@@ -251,7 +251,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Export writing',
-          text: 'Saves all notes and finished lines of this Mac in one file, where you choose.',
+          text: 'Saves all notes and finished lines of this Mac in one file, where you choose. **Show in Finder** beside the result leads to it.',
         },
         {
           name: 'Copy this text',

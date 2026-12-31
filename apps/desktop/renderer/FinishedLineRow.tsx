@@ -40,7 +40,8 @@ export function FinishedLineRow<
   categories: LocalCategory[]
   busy: boolean
   note?: string | null
-  onUndo: (line: Line) => Promise<void>
+  /** From {@link useSingleUndo}. */
+  onUndo: (line: Line, isPointer: boolean) => void
   onMove: (line: Line) => void
 }) {
   const textId = `line-${line.id}`
@@ -89,7 +90,8 @@ export function FinishedLineRow<
               className={ROW_ACTION_CLASS}
               aria-describedby={textId}
               disabled={busy}
-              onClick={() => void onUndo(line)}
+              // The key of a button has no count of clicks.
+              onClick={({ detail }) => onUndo(line, detail > 0)}
             >
               Undo
             </Button>

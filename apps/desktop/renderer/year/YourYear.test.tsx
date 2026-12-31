@@ -611,7 +611,7 @@ test('with an account the view says that it shows only this Mac and where the wh
   // Assert
   expect(
     screen.getByText(
-      'In the last 365 days, on this Mac only. CoreLive Dashboard shows your whole account.',
+      'No finished lines in the last 365 days, on this Mac only. CoreLive Dashboard shows your whole account.',
     ),
   ).toBeVisible()
 })

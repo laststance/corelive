@@ -42,7 +42,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       openSettings: async () => typedInvoke('offline-editor-open-settings'),
       openDocumentation: async () =>
         typedInvoke('offline-editor-open-documentation'),
-      showFiles: async () => typedInvoke('offline-editor-show-files'),
+      showFiles: async (which) =>
+        typedInvoke('offline-editor-show-files', which),
       syncDetails: async (generation) =>
         typedInvoke('offline-editor-sync-details', generation),
       copyWriting: async (generation, text) =>

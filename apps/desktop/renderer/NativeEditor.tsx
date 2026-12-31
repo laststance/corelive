@@ -5,6 +5,8 @@ import { lineStartOffset, rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 import { canHideLineMarks, lineMarkAt } from '@corelive/live-editor/line-marks'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
+import { Button } from '@corelive/live-editor/ui/button'
+import { ChevronLeft } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -31,6 +33,7 @@ import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
 import { WindowOptions } from './editor/WindowOptions'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
+import { lineName } from './lineName'
 import { MoveToApplicationsLine } from './MoveToApplications'
 import { NativeDetails } from './NativeDetails'
 import {
@@ -41,6 +44,7 @@ import {
   type ActionFeedback,
   type ActionOutcome,
   type EditorView,
+  type NextAfterResult,
 } from './NativeFooter'
 import { NativeStateScene } from './NativeStateScene'
 import { YourYear } from './year/YourYear'
@@ -60,6 +64,34 @@ const didOpen = async (opening: Promise<void>): Promise<boolean> =>
     () => false,
   )
 
+/** Leads from a view back to the note. It stands where the note has its category.
+ * @example <BackToNote onBack={showNote} />
+ */
+function BackToNote({ onBack }: { onBack: () => void }) {
+  return (
+    <Button
+      variant="ghost"
+      className="gap-1 pl-1.5 pr-3"
+      aria-label="Back to note"
+      title="Back to note"
+      onClick={onBack}
+    >
+      <ChevronLeft aria-hidden="true" />
+      <span className="max-[359px]:hidden">Back to note</span>
+    </Button>
+  )
+}
+
+/** Tells whether the state of the writing has the line at the bottom. The result of a view stands at the same place,
+ * and two lines there would be one too many.
+ * @example hasWritingStatus('details', feedback, state) // => false
+ */
+const hasWritingStatus = (
+  view: EditorView,
+  result: ActionFeedback | null,
+  { error, save }: DurableEditorSnapshot,
+): boolean => view === 'note' || save === 'failed' || !(result || error)
+
 /** Leaves out the answers of the note above it: they are no news in Details, unless the note had no line to show them in.
  * @example feedbackOverNote(feedback, settings.liveEditorShowStatusBar)
  */
@@ -70,17 +102,6 @@ const feedbackOverNote = (
   feedback?.origin === 'note' && !feedback.isProblem && hasStatusLine
     ? null
     : feedback
-
-/** Names a line in a result, cut like a title that is too long for one row.
- * @example lineName('Fix the bike light') // => '“Fix the bike light”'
- */
-function lineName(title: string | null): string {
-  if (!title) return 'The line'
-  const letters = [...title]
-  return letters.length > 40
-    ? `“${letters.slice(0, 40).join('').trimEnd()}…”`
-    : `“${title}”`
-}
 
 /** Mounts one durable store for the local document, with account transitions replacing the visible session.
  * @example <NativeEditor api={window.liveEditorAPI} store={store} />
@@ -296,6 +317,14 @@ function PreparedEditor({
     (category) =>
       category.id === workspace.selectedCategoryId && category.notesOnly,
   )
+  /** Answers a key that can do nothing here, because without a word it looks broken. */
+  const answerKey = (text: string, onUndo?: () => void): void =>
+    setFeedback({
+      text,
+      origin: 'note',
+      expiresAt: Date.now() + KEY_ANSWER_MS,
+      ...(onUndo ? { onUndo } : {}),
+    })
   const input = useEditorInput({
     ref: textarea,
     value: state.text,
@@ -322,21 +351,14 @@ function PreparedEditor({
     onKeep: (field, caret) => {
       if (state.exitPending) return
       const { value, selectionStart, selectionEnd } = field
-      // A key that does nothing without a word looks broken.
-      const answer = (text: string, onUndo?: () => void): void =>
-        setFeedback({
-          text,
-          origin: 'note',
-          expiresAt: Date.now() + KEY_ANSWER_MS,
-          ...(onUndo ? { onUndo } : {}),
-        })
       // The result of an earlier Undo beside the new line would read as one result.
       setFeedback(null)
       if (selectionStart !== selectionEnd) {
         void store
           .completeLines(selectionStart, selectionEnd)
           .then(({ hasOpenLine, finished }) => {
-            if (!hasOpenLine) answer('There is no open line in the selection.')
+            if (!hasOpenLine)
+              answerKey('There is no open line in the selection.')
             if (finished.length === 0) return
             // Lines that stay selected would be replaced by the next letters. Without a selection, somebody wrote on already.
             if (field.selectionStart !== field.selectionEnd) {
@@ -360,34 +382,31 @@ function PreparedEditor({
         return
       }
       const intent = getKeepLineIntent(value, caret)
-      if (!intent) answer('Write a line first.')
+      if (!intent) answerKey('Write a line first.')
       else if (
         intent.kind === 'checked' &&
         !settings.liveEditorClearOnComplete
       ) {
         const completionId = store.completionAt(caret)
-        answer(
+        answerKey(
           'This line is finished already.',
           completionId ? () => void undoTogether([completionId]) : undefined,
         )
       }
       void store.completeAt(caret)
     },
-    onUndoFinish: () => {
-      const step = store.lastStep()
-      if (!step) return false
-      if (step.kind === 'finish') void undo(step.line)
-      else {
-        setFeedback(null)
-        void store.undoOpen(step)
-      }
-      return true
-    },
-    onRedoFinish: () => {
-      const isRedone = store.redoStep()
-      if (isRedone) setFeedback(null)
-      return isRedone
-    },
+    onUndo: () =>
+      void store.inTurn(async () => {
+        const step = store.lastStep()
+        if (!step) return answerKey('There is nothing left to undo.')
+        if (step.kind === 'finish') return undo(step.line)
+        if (await store.takeBack(step)) setFeedback(null)
+      }),
+    onRedo: () =>
+      void store.inTurn(async () => {
+        if (await store.redoStep()) setFeedback(null)
+        else answerKey('There is nothing left to redo.')
+      }),
     onSelection: (selection) => store.setSelection(selection),
     onComposition: (composing) => store.setComposing(composing),
   })
@@ -521,13 +540,9 @@ function PreparedEditor({
   const undoLine = async (line: UndoneLine): Promise<void> => {
     await undo(line)
   }
-  /** Shows what an action of a view over the note did, with a way back when there is one. */
-  const announce = (text: string, onUndoMove?: () => void): void =>
-    setFeedback({
-      text,
-      origin: view,
-      ...(onUndoMove ? { onUndo: onUndoMove, undoes: 'move' } : {}),
-    })
+  /** Shows what an action of a view over the note did, with a way back or to its file when there is one. */
+  const announce = (text: string, next: NextAfterResult = {}): void =>
+    setFeedback({ text, origin: view, ...next })
   const run = async (
     operation: () => Promise<unknown>,
     outcome?: ActionOutcome,
@@ -554,8 +569,10 @@ function PreparedEditor({
    * @example await openLine(0)
    */
   const openLine = async (rowStart: number): Promise<void> => {
-    const id = store.completionAt(rowStart)
-    const pressedText = textarea.current?.value
+    const pressedText = textarea.current?.value ?? ''
+    // Without words there is no line to open, only a sign that is left over. Its record keeps the words it had.
+    const hasWords = rowAt(pressedText, rowStart).row.trim() !== '- [x]'
+    const id = hasWords ? store.completionAt(rowStart) : null
     if (id) {
       const line = await store.finishedLineAt(rowStart)
       // Without its time the line opens all the same, but nothing can finish it again as it was.
@@ -689,14 +706,21 @@ function PreparedEditor({
       settings={settings}
       categoryCount={workspace.categories.length}
       categoryPicker={
-        <SharedCategoryPicker
-          categories={pickerCategories}
-          activeCategoryId={workspace.selectedCategoryId}
-          unlistedActiveCategoryName={selectedPlaceholderName}
-          onCategoryValueChange={(value) => void select(value)}
-          onCategoryCommand={async (command) => store.categoryCommand(command)}
-          onCreated={showNote}
-        />
+        view === 'note' ? (
+          <SharedCategoryPicker
+            categories={pickerCategories}
+            activeCategoryId={workspace.selectedCategoryId}
+            unlistedActiveCategoryName={selectedPlaceholderName}
+            onCategoryValueChange={(value) => void select(value)}
+            onCategoryCommand={async (command) =>
+              store.categoryCommand(command)
+            }
+            onCreated={showNote}
+          />
+        ) : (
+          // The lists have the lines of all categories, so a category here would look like their filter.
+          <BackToNote onBack={showNote} />
+        )
       }
       ember={
         view === 'note' && settings.showTodayEmber ? (
@@ -712,7 +736,9 @@ function PreparedEditor({
       nativeFooter={
         settings.liveEditorShowStatusBar ? (
           <div className="shrink-0">
-            <NativeFooter {...statusProps} />
+            {hasWritingStatus(view, viewFeedback, state) && (
+              <NativeFooter {...statusProps} />
+            )}
             <MoveToApplicationsLine api={api.place} store={store} main={main} />
           </div>
         ) : undefined
@@ -746,6 +772,7 @@ function PreparedEditor({
             onUndo={undoLine}
             onSelect={select}
             onFeedback={announce}
+            onWrite={writeLine}
           />
         ) : undefined
       }

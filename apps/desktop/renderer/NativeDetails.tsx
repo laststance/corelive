@@ -30,7 +30,11 @@ import type {
 } from './editor/DurableEditorStore'
 import { finishKeys } from './editor/isApplePlatform'
 import { FinishedLineRow } from './FinishedLineRow'
-import { ActionMessage, type ActionFeedback } from './NativeFooter'
+import {
+  ActionMessage,
+  type ActionFeedback,
+  type NextAfterResult,
+} from './NativeFooter'
 import {
   completionTime,
   nameCategory,
@@ -39,6 +43,7 @@ import {
   type Repair,
 } from './RepairDialog'
 import { SearchLines } from './SearchLines'
+import { useSingleUndo } from './useSingleUndo'
 import { useLocalDay } from './year/useLocalDay'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
@@ -206,6 +211,7 @@ export function NativeDetails({
   onUndo,
   onSelect,
   onFeedback,
+  onWrite,
   actions,
   error,
   feedback,
@@ -223,7 +229,9 @@ export function NativeDetails({
   onClose: () => void
   onUndo: (completion: UndoneLine) => Promise<void>
   onSelect: (categoryId: string) => Promise<void>
-  onFeedback: (text: string, onUndoMove?: () => void) => void
+  onFeedback: (text: string, next?: NextAfterResult) => void
+  /** Leads to a note where a line can be written and finished. */
+  onWrite: () => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const messageSlot = useRef<HTMLDivElement>(null)
@@ -356,9 +364,6 @@ export function NativeDetails({
               busy={busy}
               onFeedback={onFeedback}
             />
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Back to note
-            </Button>
           </div>
         </div>
         {actions}
@@ -415,8 +420,10 @@ export function NativeDetails({
             busy={busy || data.loading}
             onUndo={onUndo}
             onMove={(completion) => openRepair({ kind: 'move', completion })}
+            onWrite={onWrite}
             search={data.search}
             isSearching={search !== '' || data.search !== ''}
+            onType={onDismiss}
             onSearch={searchLines}
             hasAccount={hasAccount}
             isAlone={blockedCount === 0 && data.pages.recovery.total === 0}
@@ -479,8 +486,10 @@ function FinishedLines({
   busy,
   onUndo,
   onMove,
+  onWrite,
   search,
   isSearching,
+  onType,
   onSearch,
   hasAccount,
   isAlone,
@@ -491,16 +500,19 @@ function FinishedLines({
   busy: boolean
   onUndo: (completion: UndoneLine) => Promise<void>
   onMove: (completion: OfflineCompletion) => void
+  onWrite: () => void
   /** What the page was read for; empty for all lines. */
   search: string
   /** Keeps the field, and the focus in it, until all lines are back. */
   isSearching: boolean
+  onType: () => void
   onSearch: (text: string) => void
   hasAccount: boolean
   /** No other list stands above this one. */
   isAlone: boolean
 } & More) {
   const { today, timezone } = useLocalDay()
+  const undoOnce = useSingleUndo(onUndo)
   const clock = lineClock(timezone)
   const waitingIds = new Set(hasAccount ? page.waitingIds : [])
   const openedCount = hasAccount ? page.openedCount : 0
@@ -520,7 +532,7 @@ function FinishedLines({
         Finished lines
       </h3>
       {(isSearching || page.total > SEARCH_FROM) && (
-        <SearchLines onSearch={onSearch} />
+        <SearchLines onType={onType} onSearch={onSearch} />
       )}
       {search !== '' ? (
         <p role="status" className="text-[13px] text-muted-foreground">
@@ -531,9 +543,12 @@ function FinishedLines({
               : `${page.total} finished lines have “${search}” in them.`}
         </p>
       ) : page.total === 0 ? (
-        <p className="text-muted-foreground">
-          Lines you finish show up here. Write a line and press {finishKeys()}.
-        </p>
+        <>
+          <p>Write a line and press {finishKeys()}. It shows up here.</p>
+          <Button size="sm" onClick={onWrite}>
+            Write a line
+          </Button>
+        </>
       ) : null}
       {openedCount > 0 && (
         <p className="type-small text-muted-foreground">
@@ -563,7 +578,7 @@ function FinishedLines({
                 categories={categories}
                 busy={busy}
                 note={waitingIds.has(completion.id) ? 'Waits to sync' : null}
-                onUndo={onUndo}
+                onUndo={undoOnce}
                 onMove={onMove}
               />
             ))}
@@ -784,7 +799,7 @@ function ExportWriting({
   generation: number
   store: DurableEditorStore
   busy: boolean
-  onFeedback: (text: string) => void
+  onFeedback: (text: string, next?: NextAfterResult) => void
 }) {
   const exportWriting = async (): Promise<void> => {
     try {
@@ -792,11 +807,12 @@ function ExportWriting({
         return onFeedback(
           'Save failed. Copy your live writing before exporting saved files.',
         )
-      onFeedback(
-        (await store.host.export(generation))
-          ? 'Writing exported.'
-          : 'Export was not completed.',
-      )
+      if (await store.host.export(generation))
+        onFeedback('Writing exported.', {
+          onShowFiles: () => void store.host.showFiles('export'),
+          files: 'exported',
+        })
+      else onFeedback('Export was not completed.')
     } catch {
       onFeedback('Could not export writing. Please try again.')
     }

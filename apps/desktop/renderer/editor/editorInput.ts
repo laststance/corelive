@@ -58,10 +58,10 @@ export function useEditorInput(options: {
   onChange: (text: string, editRange?: TextEditRange) => void
   /** @param caret - A place in the line that is meant; it can be another one than that of the caret. */
   onKeep: (textarea: HTMLTextAreaElement, caret: number) => void
-  /** Command+Z was pressed. Answers whether it took back a finish; else the browser undoes typing. */
-  onUndoFinish?: () => boolean
-  /** Shift+Command+Z was pressed. Answers whether it finished a line again. */
-  onRedoFinish?: () => boolean
+  /** Command+Z or Edit ▸ Undo. The browser forgets what was typed when a line is finished, so the host knows it. */
+  onUndo?: () => void
+  /** Shift+Command+Z or Edit ▸ Redo. */
+  onRedo?: () => void
   /** The category is for notes: Command+Enter writes a line break instead of keeping the line. */
   isNotesOnly?: boolean
   /** Whether nothing was typed since the last finish or since the note opened. */
@@ -183,6 +183,15 @@ export function useEditorInput(options: {
   }
   const onNativeBeforeInput = useEffectEvent((event: globalThis.InputEvent) => {
     const field = options.ref.current
+    const step = {
+      historyUndo: options.onUndo,
+      historyRedo: options.onRedo,
+    }[event.inputType]
+    if (step) {
+      event.preventDefault()
+      step()
+      return
+    }
     if (!field || !options.hasCheckMarks) return
     const change = changeOf(event)
     if (change && !spareLineMarks(field, change, event.inputType))
@@ -219,8 +228,8 @@ export function useEditorInput(options: {
       ref: options.ref,
       value: options.value,
       onPaste: (event: ClipboardEvent<HTMLTextAreaElement>): void => {
-        // A picture on the clipboard writes nothing into the note.
-        if (event.clipboardData.getData('text/plain') !== '')
+        // A picture on the clipboard writes nothing into the note, and a text can bring its own line break.
+        if (/^[^\r\n]/.test(event.clipboardData.getData('text/plain')))
           leaveFinishedLine(event.currentTarget)
         capture(event)
       },
@@ -242,7 +251,9 @@ export function useEditorInput(options: {
         const isFromKey = pressedKey.current === data
         pressedKey.current = null
         // Dictation and the emoji panel write without a key, and more than one character at once.
-        const next = isTyped && !isFromKey ? data.trimStart() : ''
+        const isWords = isTyped && !isFromKey && data.trim() !== ''
+        // The line break takes the place of the one space that dictation puts between two things.
+        const next = isWords ? data.replace(/^ (?=\S)/, '') : ''
         const isLeft = isTyped && leaveFinishedLine(event.currentTarget, next)
         // The new line stands for the space that somebody types between two things.
         if (isLeft && (next !== '' || data.trim() === ''))
@@ -267,9 +278,12 @@ export function useEditorInput(options: {
           event.key.toLowerCase() === 'z' &&
           event.metaKey &&
           !isEditorComposing(event) &&
-          (event.shiftKey ? options.onRedoFinish : options.onUndoFinish)?.()
+          // Without a host for them, the browser has its own steps.
+          (event.shiftKey ? options.onRedo : options.onUndo)
         ) {
           event.preventDefault()
+          if (event.shiftKey) options.onRedo?.()
+          else options.onUndo?.()
           return
         }
         if (options.hasCheckMarks) stepOverMark(event)

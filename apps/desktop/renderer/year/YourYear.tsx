@@ -22,8 +22,13 @@ import type {
 } from '../editor/DurableEditorStore'
 import { finishKeys } from '../editor/isApplePlatform'
 import { FinishedLineRow } from '../FinishedLineRow'
-import { ActionMessage, type ActionFeedback } from '../NativeFooter'
+import {
+  ActionMessage,
+  type ActionFeedback,
+  type NextAfterResult,
+} from '../NativeFooter'
 import { RepairDialog } from '../RepairDialog'
+import { useSingleUndo } from '../useSingleUndo'
 
 import { useFinishedDay, useFinishedYear } from './useFinishedLines'
 import { useLocalDay } from './useLocalDay'
@@ -85,7 +90,7 @@ export function YourYear({
   /** A command is running. */
   busy: boolean
   onUndo: (line: UndoneLine) => Promise<void>
-  onFeedback: (text: string, onUndoMove?: () => void) => void
+  onFeedback: (text: string, next?: NextAfterResult) => void
   onClose: () => void
   onWrite: () => void
   error: string | null
@@ -219,19 +224,9 @@ export function YourYear({
                 </p>
               )}
               <p className="type-small text-muted-foreground">
-                {main.sync.state === 'local-only'
-                  ? 'In the last 365 days, on this Mac.'
-                  : 'In the last 365 days, on this Mac only. CoreLive Dashboard shows your whole account.'}
+                {describeRange(isEmpty, main.sync.state !== 'local-only')}
               </p>
             </div>
-            <Button
-              className="-mr-2.5"
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-            >
-              Back to note
-            </Button>
           </div>
           {(hasFailed || isWithoutOlder) && (
             <div role="alert" className="flex flex-wrap items-center gap-x-2">
@@ -468,6 +463,12 @@ function DayHeader({
   )
 }
 
+/** Says which lines the grid has, below its title.
+ * @example describeRange(false, false) // => 'In the last 365 days, on this Mac.'
+ */
+const describeRange = (isEmpty: boolean, hasAccount: boolean): string =>
+  `${isEmpty ? 'No finished lines in' : 'In'} the last 365 days, on this Mac${hasAccount ? ' only. CoreLive Dashboard shows your whole account.' : '.'}`
+
 /** Lists the lines of a day, with the buttons that {@link NativeDetails} has for each.
  * @param emptyText - What stands here on a day without lines.
  * @example <DayLines lines={lines} timezone="Asia/Tokyo" categories={categories} busy={false} onUndo={undo} onMove={move} emptyText="A rest day." />
@@ -476,6 +477,7 @@ function DayLines({
   lines,
   timezone,
   emptyText,
+  onUndo,
   ...rowProps
 }: {
   lines: DayLine[]
@@ -486,6 +488,7 @@ function DayLines({
   onMove: (line: DayLine) => void
   emptyText: string
 }) {
+  const undoOnce = useSingleUndo(onUndo)
   if (lines.length === 0)
     return (
       <p data-empty className="pb-1 text-muted-foreground">
@@ -501,6 +504,7 @@ function DayLines({
           line={line}
           clock={clock}
           {...rowProps}
+          onUndo={undoOnce}
         />
       ))}
     </ul>

@@ -673,6 +673,8 @@ test('a failed Undo puts away the result of the Undo before', async () => {
     '“How trees grow https://example.com/trees” is open again in Reading / Books.',
   )
   fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
+  // A press within half a second would belong to a double click.
+  await new Promise((resolve) => setTimeout(resolve, 510))
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Undo' }))
@@ -1708,13 +1710,15 @@ test('"Undo move" beside the result puts the line back into its category', async
     'Work',
   )
   await user.click(screen.getByRole('button', { name: 'Move' }))
-  expect(await screen.findByText(/^Moved to Work\./)).toBeVisible()
+  expect(await screen.findByText(/^“.+” is in Work now\./)).toBeVisible()
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Undo move' }))
 
   // Assert
-  expect(await screen.findByText('Back in Reading / Books.')).toBeVisible()
+  expect(
+    await screen.findByText(/^“.+” is back in Reading \/ Books\.$/),
+  ).toBeVisible()
   expect(sent.mock.calls.map(([, command]) => command)).toMatchObject([
     { type: 'moveCompletion' },
     {

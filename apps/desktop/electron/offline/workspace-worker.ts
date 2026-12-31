@@ -100,12 +100,14 @@ function scheduleArchive(force = false): void {
   if ((archivedDay === day && !force) || archiveTimer) return
   archiveTimer = setTimeout(() => {
     archiveTimer = undefined
-    service.archiveSettled().then(
-      () => {
+    service
+      .archiveSettled()
+      .then(async () => {
         archivedDay = day
-      },
-      () => undefined,
-    )
+        // Corrections of old lines that a crash left behind. The start did not wait for the archive.
+        await service.correctLeftLines(true)
+      })
+      .catch(() => undefined)
   }, ARCHIVE_IDLE_MS)
   archiveTimer.unref()
 }
