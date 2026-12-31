@@ -293,6 +293,14 @@ export const PICTURE_SCENES: Readonly<
     ],
     marks: { 1: SECTION, 2: 'Daily lines', 3: 'Add to', 4: 'Save' },
   },
+  'settings-agents': {
+    window: 'settings',
+    // The fixture opens this section by itself.
+    state: 'agents-found',
+    height: 420,
+    steps: [],
+    marks: { 1: SECTION, 2: 'Connect Codex' },
+  },
   'settings-appearance': {
     window: 'settings',
     height: 352,

@@ -82,7 +82,7 @@ test('the start page says what CoreLive is, and leads to the first line in three
   ).toEqual([
     'Open CoreLive. If you do not have it yet, download it.',
     'Write one thing, for example: Water the plants.',
-    'Press ⌘command return. The line is finished, and it stays.',
+    'Press ⌘command return. CoreLive writes - [x] in front, the usual sign for done, and the line stays.',
   ])
 })
 
@@ -379,7 +379,7 @@ test('every result of the search leads to a page or a row that exists', async ()
 
   // Assert
   // 40 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(386)
+  expect(entries).toHaveLength(391)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -479,15 +479,35 @@ test('the command for an agent can be copied with one press', async () => {
   show('/help/ai-agents', await visitArticle('ai-agents'))
 
   // Act
-  await user.click(
-    screen.getByRole('button', { name: 'Copy the command for Codex' }),
-  )
+  await user.click(screen.getByRole('button', { name: 'Copy the command' }))
 
   // Assert
   expect(await navigator.clipboard.readText()).toBe(
-    'codex mcp add corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"',
+    '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
   )
   expect(screen.getByText('Copied.')).toBeVisible()
+})
+
+test('both articles about agents name every state that Settings can show', async () => {
+  for (const slug of ['ai-agents', 'agent-does-not-connect']) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    const text = document.getElementById('help-text')!.textContent
+    for (const state of [
+      '“Connected”',
+      '“Not connected”',
+      '“Not installed”',
+      '“Connected to another copy of CoreLive”',
+      '“has something else under the name corelive”',
+      '“did not say whether it is connected”',
+      '“CoreLive cannot read”',
+    ])
+      expect(text).toContain(state)
+    expect(text).toContain('from CoreLive 0.34.0 on')
+    cleanup()
+  }
 })
 
 // Value: protects=readers with an older Safari; fails_when=a reference page needs a function that Safari has only

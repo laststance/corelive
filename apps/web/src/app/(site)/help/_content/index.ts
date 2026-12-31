@@ -39,12 +39,15 @@ export function textsOf({
     answer,
     ...(before ? [before] : []),
     ...inSteps(steps),
-    ...ways.flatMap(({ title, text, steps: inside = [], worked: sign }) => [
-      title,
-      ...(text ? [text] : []),
-      ...inSteps(inside),
-      ...(sign ? [sign] : []),
-    ]),
+    ...ways.flatMap(
+      ({ title, text, steps: inside = [], terms = [], worked: sign }) => [
+        title,
+        ...(text ? [text] : []),
+        ...inSteps(inside),
+        ...terms.flatMap(({ name, text: meaning }) => [name, meaning]),
+        ...(sign ? [sign] : []),
+      ],
+    ),
     ...(worked ? [worked] : []),
     ...notes,
   ]

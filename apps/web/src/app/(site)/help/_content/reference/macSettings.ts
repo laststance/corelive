@@ -265,6 +265,33 @@ export const MAC_SETTINGS: ReferencePage = {
       ],
     },
     {
+      title: 'AI agents',
+      text: 'One line for each agent, with its state. It is there from CoreLive 0.34.0 on.',
+      entries: [
+        {
+          name: 'Connect',
+          text: 'Lets the agent beside it use CoreLive, with the own command of the agent.',
+          words: 'mcp claude code codex gemini antigravity devin',
+        },
+        {
+          name: 'Disconnect',
+          text: 'Takes the connection away. A session that is open may keep CoreLive until it ends.',
+        },
+        {
+          name: 'Connect again',
+          text: 'Appears when the agent uses another copy of CoreLive, or when another program has the name corelive. It puts this CoreLive in its place.',
+        },
+        {
+          name: 'Install page',
+          text: 'Appears when CoreLive did not find the agent on this Mac. It opens the page of its maker in your browser.',
+        },
+        {
+          name: 'Copy',
+          text: 'Copies the text beside it: the first question for a new agent, a command for Terminal, or the command below “Another agent”.',
+        },
+      ],
+    },
+    {
       title: 'Updates',
       entries: [
         {
@@ -357,6 +384,7 @@ export const MAC_SETTINGS: ReferencePage = {
             'Appearance',
             'Shortcuts & Sound',
             'Categories',
+            'AI agents',
             'Updates',
             'Account',
           ],

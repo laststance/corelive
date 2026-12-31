@@ -39,6 +39,8 @@ import recoveryDark from '../_pictures/recovery-dark.webp'
 import recoveryLight from '../_pictures/recovery-light.webp'
 import settingsAccountDark from '../_pictures/settings-account-dark.webp'
 import settingsAccountLight from '../_pictures/settings-account-light.webp'
+import settingsAgentsDark from '../_pictures/settings-agents-dark.webp'
+import settingsAgentsLight from '../_pictures/settings-agents-light.webp'
 import settingsAppearanceDark from '../_pictures/settings-appearance-dark.webp'
 import settingsAppearanceLight from '../_pictures/settings-appearance-light.webp'
 import settingsApplicationDark from '../_pictures/settings-application-dark.webp'
@@ -184,6 +186,12 @@ const PICTURES: Readonly<
     dark: settingsAccountDark,
     alt: 'Account in Settings asks whether to connect this Mac, with the buttons Connect this Mac and Not now.',
     says: 'CoreLive asks before it sends anything.',
+  },
+  'settings-agents': {
+    light: settingsAgentsLight,
+    dark: settingsAgentsDark,
+    alt: 'AI agents in Settings. Claude Code says Connected and has the button Disconnect. Codex says Not connected and has the button Connect. The others say Not installed and have the link Install page.',
+    says: 'Each agent has its state and its own button.',
   },
   'settings-appearance': {
     light: settingsAppearanceLight,

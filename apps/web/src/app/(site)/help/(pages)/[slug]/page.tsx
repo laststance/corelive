@@ -109,7 +109,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             </section>
           )}
           {/* The sign belongs to the last step, wherever that is. */}
-          {!ways && article.worked && <Worked text={article.worked} />}
+          {steps && article.worked && <Worked text={article.worked} />}
         </div>
         {picture && (
           <div
@@ -124,7 +124,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         {ways && (
           <div className="max-w-[34rem] space-y-10">
             <Ways ways={ways} />
-            {article.worked && <Worked text={article.worked} />}
+            {!steps && article.worked && <Worked text={article.worked} />}
           </div>
         )}
         {notes && (
@@ -187,7 +187,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 function Ways({ ways }: { ways: readonly Way[] }) {
   return (
     <div className="divide-y border-t">
-      {ways.map(({ title, text, steps, worked, picture }) => (
+      {ways.map(({ title, text, steps, terms, worked, picture }) => (
         <section key={title} className="space-y-3 py-6 last:pb-0">
           <h2 className="type-h3">
             <InlineText text={title} />
@@ -200,6 +200,20 @@ function Ways({ ways }: { ways: readonly Way[] }) {
           {steps && steps.length > 1 && <Steps steps={steps} />}
           {/* One thing to do is no list. */}
           {steps?.length === 1 && <StepText step={steps[0]!} />}
+          {terms && (
+            <dl className="space-y-4">
+              {terms.map(({ name, text: meaning }) => (
+                <div key={name}>
+                  <dt className="font-medium leading-7">
+                    <InlineText text={name} />
+                  </dt>
+                  <dd className="text-pretty leading-6">
+                    <InlineText text={meaning} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
           {worked && <Worked text={worked} />}
           {picture && (
             <div className="pt-2">

@@ -52,7 +52,7 @@ export function ReferenceFrame({
         <h1 className="type-h1 mt-2 text-balance leading-tight tracking-tight">
           {title}
         </h1>
-        <p className="type-lead mt-4 max-w-[60ch] text-pretty">
+        <p className="type-lead mt-4 max-w-[36rem] text-pretty">
           <InlineText text={text} />
         </p>
         {intro}
@@ -103,7 +103,7 @@ export function ReferenceRows({
         {title}
       </h2>
       {text && (
-        <p className="type-body mt-2 max-w-[65ch] text-pretty text-muted-foreground">
+        <p className="type-body mt-2 max-w-[31rem] text-pretty text-muted-foreground">
           <InlineText text={text} />
         </p>
       )}

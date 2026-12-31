@@ -1,7 +1,7 @@
+import { splitAtBreaks } from '@corelive/live-editor/ui/splitAtBreaks'
 import Link from 'next/link'
 import { Fragment } from 'react'
 
-import { splitAtBreaks } from '../../_components/splitAtBreaks'
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import { parseInline } from '../_content/parseInline'
 

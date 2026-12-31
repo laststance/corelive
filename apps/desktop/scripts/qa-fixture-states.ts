@@ -6,6 +6,11 @@
  *
  * @module qa-fixture-states
  */
+import type {
+  AgentChange,
+  AgentConnection,
+  AgentList,
+} from '@corelive/desktop-contract/agents'
 import type { SyncDetailRow } from '@corelive/desktop-contract/category-sync'
 import type {
   AccountStatus,
@@ -91,6 +96,10 @@ interface SettingsStateSpec {
   signIn?: 'opened' | 'offline'
   /** `signOut` and `clearAgain` result of the stub. */
   signOut?: StubbedSignOut
+  /** What Settings ▸ AI agents finds; the page then opens this section instead of Account. */
+  agents?: AgentList
+  /** What an agent answers to a press; without it, the press works. */
+  agentAnswer?: 'pending' | AgentChange['failure']
 }
 
 const BOUND_EMAIL = 'writer@example.com'
@@ -104,6 +113,37 @@ const OPEN_SYNC_DETAILS = '^(Sync details|\\d+ changes? needs? a look)$'
 
 const ROW_BASE: Pick<SyncDetailRow, 'dashboardValue' | 'macValue' | 'actions'> =
   { dashboardValue: null, macValue: null, actions: [] }
+
+/** Builds the list of {@link SettingsStateSpec.agents} from the state of each agent. */
+const agentsWith = (
+  states: Record<
+    'claude' | 'codex' | 'gemini' | 'antigravity' | 'devin',
+    AgentConnection
+  >,
+  place: AgentList['place'] = 'ready',
+): AgentList => ({
+  place,
+  isShellSilent: false,
+  helper: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+  agents: [
+    { id: 'claude', name: 'Claude Code', alsoReads: null, hint: null },
+    { id: 'codex', name: 'Codex', alsoReads: null, hint: null },
+    {
+      id: 'gemini',
+      name: 'Gemini CLI',
+      alsoReads: null,
+      hint: 'Gemini CLI uses CoreLive in folders that you trust.',
+    },
+    { id: 'antigravity', name: 'Antigravity CLI', alsoReads: null, hint: null },
+    { id: 'devin', name: 'Devin CLI', alsoReads: 'claude', hint: null },
+  ].map((agent) => ({
+    ...agent,
+    connection: states[agent.id as keyof typeof states],
+  })),
+})
+const ON: AgentConnection = { state: 'on' }
+const OFF: AgentConnection = { state: 'off' }
+const MISSING: AgentConnection = { state: 'missing' }
 
 /** Every Settings state, in `--screenshots` order. The first is the default. */
 export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
@@ -300,6 +340,100 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
       },
     ],
     drive: [OPEN_SYNC_DETAILS],
+  },
+  {
+    name: 'agents',
+    description: 'AI agents with every state that an agent can be in',
+    readyText: 'Another agent',
+    account: {},
+    agents: agentsWith({
+      claude: ON,
+      codex: {
+        state: 'other',
+        app: '~/Downloads/CoreLive.app',
+      },
+      gemini: { state: 'unreadable', file: '~/.gemini/settings.json' },
+      antigravity: MISSING,
+      devin: OFF,
+    }),
+  },
+  {
+    name: 'agents-found',
+    description:
+      'AI agents with one connected, one to connect and the rest missing',
+    readyText: 'Another agent',
+    account: {},
+    agents: agentsWith({
+      claude: ON,
+      codex: OFF,
+      gemini: MISSING,
+      antigravity: MISSING,
+      devin: MISSING,
+    }),
+  },
+  {
+    name: 'agents-connected',
+    description: 'AI agents right after the press on Connect',
+    readyText: 'Start a new session in Gemini CLI and ask:',
+    account: {},
+    agents: agentsWith({
+      claude: MISSING,
+      codex: MISSING,
+      gemini: OFF,
+      antigravity: MISSING,
+      devin: MISSING,
+    }),
+    drive: ['^Connect$'],
+  },
+  {
+    name: 'agents-working',
+    description: 'AI agents while a command runs (never ends in this fixture)',
+    readyText: 'Connecting…',
+    account: {},
+    agents: agentsWith({
+      claude: OFF,
+      codex: OFF,
+      gemini: MISSING,
+      antigravity: MISSING,
+      devin: MISSING,
+    }),
+    drive: ['^Connect$'],
+    agentAnswer: 'pending',
+  },
+  {
+    name: 'agents-failed',
+    description: 'AI agents after an agent refused the change',
+    readyText: 'did not make the change',
+    account: {},
+    agents: agentsWith({
+      claude: OFF,
+      codex: OFF,
+      gemini: MISSING,
+      antigravity: MISSING,
+      devin: MISSING,
+    }),
+    drive: ['^Connect$'],
+    agentAnswer: {
+      reason: 'refused',
+      command:
+        'claude mcp add --scope user --transport stdio corelive -- /Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+    },
+  },
+  {
+    name: 'agents-outside-applications',
+    description: 'AI agents while CoreLive runs from the Downloads folder',
+    readyText: 'CoreLive is not in your Applications folder yet',
+    account: {},
+    agents: agentsWith(
+      {
+        claude: { state: 'other', app: '/Applications/CoreLive.app' },
+        codex: OFF,
+        gemini: MISSING,
+        antigravity: OFF,
+        devin: OFF,
+      },
+      'outside-applications',
+    ),
   },
 ]
 

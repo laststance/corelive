@@ -302,6 +302,7 @@ const SPOKEN_NAMES: Readonly<Record<string, string>> = {
   'Current settings section': 'at the top',
   'Writing category': 'above your writing',
   July: 'A day of the heatmap',
+  'Connect Codex': 'Press **Connect** beside',
 }
 
 /**

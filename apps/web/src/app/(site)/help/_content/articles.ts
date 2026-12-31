@@ -536,23 +536,65 @@ export const TOPICS: readonly Topic[] = [
         label: 'The agent finds no CoreLive',
         question: 'Why does my AI agent not find CoreLive?',
         answer:
-          'Most often the path in the command is wrong, or the agent was not restarted.',
-        steps: [
-          'Check that CoreLive is in the Applications folder. The command points there.',
+          'Open **Settings ▸ AI agents**. The line below the name of the agent says what is wrong.',
+        ways: [
           {
-            text: 'Run this in Terminal. When all is well, it answers with the same path. When it says `No such file or directory`, install CoreLive again from [the download page](/download).',
-            copy: [{ what: 'the command', text: `ls ${AGENT_COMMAND}` }],
+            title: '“Connected”',
+            text: 'Start a new session in the agent, because an open one does not see the change. Gemini CLI uses CoreLive only in folders that you trust.',
           },
-          'Compare the command in your agent with the one in [How do I connect an AI agent?](/help/ai-agents)',
-          `Restart the agent, and ask it which CoreLive tools it has. There are ${TOOL_COUNT}.`,
+          {
+            title: '“Not connected”',
+            text: 'Press **Connect**. When the agent refuses or does not answer in time, CoreLive shows a command. Run it in Terminal, and you see the reason.',
+          },
+          {
+            title: '“Not installed”',
+            text: 'Press **Install page**, install the agent, and come back to Settings.',
+          },
+          {
+            title:
+              '“Connected to another copy of CoreLive”, or “has something else under the name corelive”',
+            text: 'Press **Connect again**.',
+          },
+          {
+            title: '“did not say whether it is connected”',
+            text: 'Click another window, and come back to Settings. CoreLive then asks the agent again.',
+          },
+          {
+            title: '“CoreLive cannot read” and the name of a file',
+            text: 'The settings file of the agent has a mistake in it. Correct the file, and come back to Settings.',
+          },
+          {
+            title: '“CoreLive is not in your Applications folder yet”',
+            text: 'Quit CoreLive, drag it to the Applications folder in Finder, and open it there. Then connect the agent.',
+          },
+          {
+            title: 'The agent is not in the list, such as Cursor',
+            steps: [
+              'Compare the command in the agent with the one below “Another agent”.',
+              {
+                text: 'Run this in Terminal. When all is well, it answers with the same path. When it says `No such file or directory`, install CoreLive again from [the download page](/download).',
+                copy: [{ what: 'the command', text: `ls ${AGENT_COMMAND}` }],
+              },
+              'Restart the agent.',
+            ],
+          },
         ],
-        worked: 'The agent lists tools of CoreLive, such as `read_draft`.',
+        worked: 'You ask the agent what you finished today, and it knows.',
         notes: [
+          '**AI agents** is in Settings from CoreLive 0.34.0 on. [Get the newest version](/help/updates).',
           'CoreLive starts by itself in the background when the agent needs it.',
         ],
-        related: ['ai-agents', 'reference/agent-tools'],
+        explains: [
+          'mac-settings#ai-agents-connect-again',
+          'mac-settings#ai-agents-install-page',
+        ],
+        related: [
+          'ai-agents',
+          'reference/agent-tools',
+          'reference/mac-settings#ai-agents-connect',
+        ],
         words:
-          'error not working server failed connection mcp claude codex cursor',
+          'error not working server failed connection mcp claude codex cursor gemini antigravity devin',
       },
       {
         slug: 'report-a-problem',
@@ -1028,35 +1070,63 @@ export const TOPICS: readonly Topic[] = [
         label: 'Connect an AI agent',
         question: 'How do I connect an AI agent?',
         answer:
-          'Run one command for Claude Code or Codex, or add one entry for Cursor. Then the agent can read and write your notes and finished lines.',
+          'Press **Connect** in **Settings ▸ AI agents**. Then the agent can read and change your notes and finished lines.',
         before:
-          'A connected agent can read all your notes in CoreLive. It can also replace the text of a note, and CoreLive keeps no copy of the old text. Connect only an agent that you trust, and [copy your writing](/help/copy-of-my-writing) first.',
+          'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step, and it keeps no copy of a note that an agent replaces. Connect only an agent that you trust, and [copy your writing](/help/copy-of-my-writing) first.',
+        steps: [
+          'Press [[⌘,]] to open Settings, and choose **AI agents** at the top. It is there from CoreLive 0.34.0 on. [Get the newest version](/help/updates).',
+          'Press **Connect** beside Claude Code, Codex, Gemini CLI, Antigravity CLI or Devin CLI. After a moment, it says “Connected”.',
+          {
+            text: 'Start a new session in the agent, and ask it something.',
+            copy: [{ what: 'the question', text: 'What did I finish today?' }],
+          },
+        ],
+        worked:
+          'The agent answers with your finished lines of today. If not, [this helps](/help/agent-does-not-connect).',
         ways: [
           {
-            title: 'Claude Code',
-            steps: [
+            title: 'What it says below the name of an agent',
+            terms: [
               {
-                text: 'Run this in Terminal, and restart Claude Code.',
-                copy: [
-                  {
-                    what: 'the command for Claude Code',
-                    text: `claude mcp add --scope user --transport stdio corelive -- "${AGENT_COMMAND}"`,
-                  },
-                ],
+                name: '“Connected”',
+                text: 'The agent can use CoreLive in every new session.',
+              },
+              {
+                name: '“Not connected”',
+                text: 'Press **Connect**. Devin CLI also uses the connection of Claude Code, and then it says so here.',
+              },
+              {
+                name: '“Not installed”',
+                text: 'CoreLive did not find the agent on this Mac. **Install page** opens the page of its maker.',
+              },
+              {
+                name: '“Connected to another copy of CoreLive”',
+                text: 'The agent starts a CoreLive in another folder. **Connect again** changes that.',
+              },
+              {
+                name: '“has something else under the name corelive”',
+                text: 'Another entry has the name. **Connect again** puts CoreLive in its place.',
+              },
+              {
+                name: '“did not say whether it is connected”',
+                text: 'Click another window, and come back to Settings. CoreLive then asks the agent again.',
+              },
+              {
+                name: '“CoreLive cannot read” and the name of a file',
+                text: 'The settings file of the agent has a mistake in it, so CoreLive changes nothing there. Correct the file first.',
               },
             ],
           },
           {
-            title: 'Codex',
+            title: 'Take the connection away',
+            text: 'Press **Disconnect** beside the agent. A session that was open may keep CoreLive until you end it.',
+          },
+          {
+            title: 'Any other agent',
             steps: [
               {
-                text: 'Run this in Terminal, and restart Codex.',
-                copy: [
-                  {
-                    what: 'the command for Codex',
-                    text: `codex mcp add corelive -- "${AGENT_COMMAND}"`,
-                  },
-                ],
+                text: 'Add this command to your agent as an MCP server with the name `corelive`. It is also in Settings, below “Another agent”.',
+                copy: [{ what: 'the command', text: AGENT_COMMAND }],
               },
             ],
           },
@@ -1092,47 +1162,17 @@ export const TOPICS: readonly Topic[] = [
               },
             ],
           },
-          {
-            title: 'Try it',
-            steps: [
-              {
-                text: 'Ask the agent something about your note.',
-                copy: [
-                  {
-                    what: 'the question',
-                    text: 'Read my current note, and tell me what I finished today.',
-                  },
-                ],
-              },
-            ],
-            worked:
-              'The agent answers with the text of your note. If not, [this helps](/help/agent-does-not-connect).',
-          },
-          {
-            title: 'Take the connection away',
-            steps: [
-              {
-                text: 'Run the command for your agent in Terminal. In Cursor, delete the entry from the file.',
-                copy: [
-                  {
-                    label: 'Claude Code',
-                    what: 'the command that disconnects Claude Code',
-                    text: 'claude mcp remove --scope user corelive',
-                  },
-                  {
-                    label: 'Codex',
-                    what: 'the command that disconnects Codex',
-                    text: 'codex mcp remove corelive',
-                  },
-                ],
-              },
-            ],
-          },
         ],
         notes: [
           'The agent has to run on the same Mac. You need no account for your notes and finished lines.',
           `The [list of tools](/help/reference/agent-tools) shows the ${TOOL_COUNT} things that an agent can do, with an example for each.`,
-          'The connection uses MCP, a common way for agents to use other programs. Many other agents that know MCP use the same entry as Cursor.',
+          'MCP is a common way for agents to use other programs. Most agents with a settings file take the same entry as Cursor.',
+        ],
+        picture: 'settings-agents',
+        explains: [
+          'mac-settings#ai-agents-connect',
+          'mac-settings#ai-agents-disconnect',
+          'mac-settings#ai-agents-copy',
         ],
         related: [
           'reference/agent-tools',
@@ -1140,7 +1180,7 @@ export const TOPICS: readonly Topic[] = [
           'where-is-my-writing',
         ],
         words:
-          'mcp claude codex cursor assistant automation server model context disconnect',
+          'mcp claude codex cursor gemini antigravity devin assistant automation server model context disconnect',
       },
       {
         slug: 'account',

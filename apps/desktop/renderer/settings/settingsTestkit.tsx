@@ -1,3 +1,4 @@
+import type { AgentChange, AgentList } from '@corelive/desktop-contract/agents'
 import type {
   AccountStatus,
   SignInStartResult,
@@ -67,6 +68,8 @@ export interface FakeSettingsOptions {
   syncDetails?: OfflineSyncDetails
   /** What main's login-item query reports for Start at Login. */
   openAtLogin?: boolean
+  /** The agents that main finds (default: none, in the installed app). */
+  agents?: Partial<AgentList>
 }
 
 /**
@@ -192,6 +195,20 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       getChromeExtension: vi.fn(async () => false),
       setChromeExtension: vi.fn(async () => true),
       showChromeExtensionFolder: vi.fn(async () => true),
+    },
+    agents: {
+      list: vi.fn(async (): Promise<AgentList> => ({
+        place: 'ready',
+        isShellSilent: false,
+        helper: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+        agents: [],
+        ...options.agents,
+      })),
+      change: vi.fn(async (): Promise<AgentChange> => {
+        throw new Error('Tell the test what the agent answers')
+      }),
+      openInstallPage: vi.fn(async () => true),
+      copy: vi.fn(async () => true),
     },
     floatingPanels: {
       getVisibleOnAllWorkspaces: vi.fn(async () => false),

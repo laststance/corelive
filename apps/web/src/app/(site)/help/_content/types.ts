@@ -32,6 +32,8 @@ export interface Way {
   title: string
   text?: string
   steps?: readonly Step[]
+  /** Words on the screen with what they mean. */
+  terms?: readonly { name: string; text: string }[]
   /** What a person sees when it worked. */
   worked?: string
   picture?: PictureName
@@ -91,6 +93,7 @@ export type PictureName =
   | 'notes-form'
   | 'recovery'
   | 'settings-account'
+  | 'settings-agents'
   | 'settings-appearance'
   | 'settings-application'
   | 'settings-chrome'
