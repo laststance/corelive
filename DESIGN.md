@@ -302,6 +302,8 @@ A page that explains a key shows it as `Key`: a 28px high box with a 1px border 
 
 An article with four parts or more has a list of them, and so has a shorter one with steps inside a part, unless a picture stands beside its steps. From 1280px the list stays beside the text, 236px wide, and marks the part that a person reads. On a narrower screen it stands before the parts, as underlined links. Once it has scrolled away, a bar at the top names the part and opens the same list.
 
+In the list of all pages, each topic opens and closes, and only the topic of the open page is open at first.
+
 The first text that names a place in Settings has a quiet line below it that says how Settings opens (`settingsHint.ts` adds it). **Open it in full size** is only below a picture that is drawn smaller than it is.
 
 ### Text to take along
