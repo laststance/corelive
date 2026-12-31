@@ -419,8 +419,11 @@ export class NoteFiles {
   ): Promise<boolean> {
     try {
       const outcome = await this.replaceAndLink(note, path, format, compared)
-      // Another app saved in the meantime, so the writer decides.
-      if (outcome === 'changed') return await this.writeLinked(note)
+      // Another app saved in the meantime. The writer decides, unless they just chose this file.
+      if (outcome === 'changed')
+        return await (compared === undefined
+          ? this.write(note, path, format)
+          : this.writeLinked(note))
       return outcome === 'saved' || (await this.reportForgotten())
     } catch (error) {
       // The linked file is gone with its folder.

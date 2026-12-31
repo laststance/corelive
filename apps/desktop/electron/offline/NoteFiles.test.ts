@@ -36,8 +36,12 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { AtomicWorkspaceFile } from './AtomicWorkspaceFile'
 import { buildDeviceWorkspace, categoryUuid } from './deviceWorkspaceFixture'
 import { NoteFiles } from './NoteFiles'
+import { replaceFile } from './replaceFile'
 import { workspaceView } from './workspace-worker-protocol'
 import { WorkspaceService } from './WorkspaceService'
+
+// The real one, except where a test answers for another app that is faster.
+vi.mock(import('./replaceFile'), { spy: true })
 
 const general = categoryUuid(1)
 const directories: string[] = []
@@ -1144,4 +1148,22 @@ test('an empty file with two names has one note', async () => {
 
   // Assert
   expect(app.categoryNames()).toEqual(['General', 'Work', 'empty'])
+})
+
+test('Save to File As… writes to the chosen file also when another app just swapped it', async () => {
+  // Arrange — the note has a file of its own already.
+  const app = await startApp('My plan')
+  app.chooseToSave(app.path('plan.md'))
+  await app.noteFiles.save()
+  app.type('My plan, longer')
+  app.chooseToSave(app.path('copy.md'))
+  vi.mocked(replaceFile).mockResolvedValueOnce(false)
+
+  // Act
+  await app.noteFiles.saveAs()
+
+  // Assert
+  expect(await readFile(app.path('copy.md'), 'utf8')).toBe('My plan, longer')
+  expect(await readFile(app.path('plan.md'), 'utf8')).toBe('My plan')
+  expect(app.shown()).toMatchObject({ file: 'copy.md', isInFile: true })
 })

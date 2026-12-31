@@ -30,10 +30,9 @@ export async function replaceFile(
   if (file === null) return createFile(path, bytes, isUnchanged)
   try {
     if (!(await isUnchanged())) return false
-    const { size, dev, ino } = await file.stat()
     // Many apps save by moving the old file away; this one is then a backup that nobody opens.
-    const now = await stat(path).catch(() => null)
-    if (now?.dev !== dev || now.ino !== ino) return false
+    if (!(await isStillAt(path, file))) return false
+    const { size } = await file.stat()
     const head = Buffer.alloc(Math.min(size, bytes.length))
     await readAll(file, head)
     try {
@@ -74,7 +73,8 @@ async function createFile(
     await file.sync()
     return true
   } catch (error) {
-    await rm(target, { force: true })
+    // Another app can have put its own file there meanwhile.
+    if (await isStillAt(target, file)) await rm(target, { force: true })
     throw error
   } finally {
     await file.close()
@@ -90,6 +90,15 @@ async function missingTarget(path: string): Promise<string> {
   if (to === null) return path
   // Joined as it is: `folder/..` leads elsewhere when the folder is a link, and only macOS knows where.
   return missingTarget(isAbsolute(to) ? to : `${dirname(path)}/${to}`)
+}
+
+/** Whether the path still leads to the file that is open.
+ * @example if (!(await isStillAt(path, file))) return false
+ */
+async function isStillAt(path: string, file: FileHandle): Promise<boolean> {
+  const opened = await file.stat()
+  const now = await stat(path).catch(() => null)
+  return now?.dev === opened.dev && now.ino === opened.ino
 }
 
 /** Fills the buffer from the start of the file.

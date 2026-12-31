@@ -51,12 +51,14 @@ async function makeFile() {
 
 /** Writes 5,000 letters in a process that may make no file longer than one block of 512 or 1,024 bytes.
  * The system then stops the write halfway with an error, like a disk that is full.
+ * @param setUp - Code that runs in that process first.
  * @returns The code of the error.
  * @example fillUp('/tmp/plan.md') // => 'EFBIG'
  */
-function fillUp(path: string): string {
+function fillUp(path: string, setUp = ''): string {
   const module = new URL('./replaceFile.ts', import.meta.url).href
   const program = `
+    ${setUp}
     const { replaceFile } = await import(${JSON.stringify(module)})
     await replaceFile(${JSON.stringify(path)}, Buffer.alloc(5000, 'n'), async () => true)
       .then(() => console.log('written'), (error) => console.log(error.code))
@@ -99,6 +101,30 @@ test('a new file that does not fit is not left behind, also behind a link', asyn
   // Assert
   expect(outcomes).toEqual(['EFBIG', 'EFBIG'])
   expect(await readdir(folder)).toEqual(['plan.md', 'shortcut.md'])
+})
+
+test('a new file that does not fit leaves the file that another app put there meanwhile', async () => {
+  // Arrange — the other app moves its file to the same place as soon as ours exists.
+  const { folder, path } = await makeFile()
+  const place = join(folder, 'new.md')
+
+  // Act
+  const outcome = fillUp(
+    place,
+    `const files = (await import('node:fs/promises')).default
+     const { open } = files
+     files.open = async (...args) => {
+       const file = await open(...args)
+       if (args[1] === 'wx')
+         await files.rename(${JSON.stringify(path)}, ${JSON.stringify(place)})
+       return file
+     }
+     ;(await import('node:module')).syncBuiltinESMExports()`,
+  )
+
+  // Assert
+  expect(outcome).toBe('EFBIG')
+  expect(await readFile(place, 'utf8')).toBe('The old text')
 })
 
 test.each([

@@ -2263,4 +2263,87 @@ describe('A finished task can move to another category', () => {
     // Assert
     expect(noteText(await file.read())).toEqual(['# Today', '- [ ] Run'])
   })
+
+  test('of two equal lines under two headings, the one under its own heading keeps its task', async () => {
+    // Arrange
+    const lineId = randomUUID()
+    const rows = ['# Work', '- [x] Run', '# Home', '- [x] Run', 'The end']
+    const { file, service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({
+        id,
+        lineId,
+        rawText: '- [ ] Run',
+      })
+      workspace.drafts[categoryUuid(1)]!.rows = rows.map((text, index) =>
+        index === 1
+          ? { id: lineId, text, completionId: id }
+          : { id: randomUUID(), text },
+      )
+    })
+
+    // Act — another app deleted the first part and changed the last line.
+    await service.execute({
+      type: 'fileLoaded',
+      commandId: randomUUID(),
+      categoryId: categoryUuid(1),
+      text: '# Home\n- [x] Run\nThe very end',
+      file: {
+        path: '/Users/me/plan.md',
+        hash: 'a'.repeat(64),
+        crlf: false,
+        bom: false,
+      },
+    })
+    await service.execute({
+      type: 'clear',
+      commandId: randomUUID(),
+      completionId: id,
+    })
+
+    // Assert
+    expect(noteText(await file.read())).toEqual([
+      '# Home',
+      '- [x] Run',
+      'The very end',
+    ])
+  })
+
+  test('a finished line that another app moved keeps its task', async () => {
+    // Arrange
+    const lineId = randomUUID()
+    const { file, service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({
+        id,
+        lineId,
+        rawText: '- [ ] Run',
+      })
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        { id: randomUUID(), text: 'Buy milk' },
+        { id: randomUUID(), text: 'Read' },
+        { id: lineId, text: '- [x] Run', completionId: id },
+      ]
+    })
+
+    // Act
+    await service.execute({
+      type: 'fileLoaded',
+      commandId: randomUUID(),
+      categoryId: categoryUuid(1),
+      text: 'Read\n- [x] Run\nBuy milk',
+      file: {
+        path: '/Users/me/plan.md',
+        hash: 'a'.repeat(64),
+        crlf: false,
+        bom: false,
+      },
+    })
+    await service.execute(undo())
+
+    // Assert
+    expect(noteText(await file.read())).toEqual([
+      'Read',
+      '- [ ] Run',
+      'Buy milk',
+    ])
+  })
 })

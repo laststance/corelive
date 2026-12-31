@@ -2599,12 +2599,31 @@ export class WorkspaceService {
     )
       tail++
     const middle = left.slice(head, left.length - tail)
+    /** Where each text still waits for its line, in order. */
+    const places = new Map<string, number[]>()
+    for (const [place, { text: known }] of middle.entries()) {
+      const same = places.get(known)
+      if (same) same.push(place)
+      else places.set(known, [place])
+    }
+    const changed = rows.slice(head, rows.length - tail)
+    const kept = new Set<number>()
+    // Lines in the same order first, so an equal line under another heading does not count; then lines that moved.
+    for (const isInOrder of [true, false]) {
+      let from = 0
+      for (const [index, row] of changed.entries()) {
+        const same = places.get(row.text)
+        const next = same?.findIndex((place) => place >= from) ?? -1
+        if (!same || next === -1 || kept.has(index)) continue
+        const [place] = same.splice(next, 1) as [number]
+        changed[index] = middle[place]!
+        kept.add(index)
+        if (isInOrder) from = place + 1
+      }
+    }
     return [
       ...left.slice(0, head),
-      ...rows.slice(head, rows.length - tail).map((row) => {
-        const index = middle.findIndex((known) => known.text === row.text)
-        return index === -1 ? row : middle.splice(index, 1)[0]!
-      }),
+      ...changed,
       ...left.slice(left.length - tail),
     ]
   }
