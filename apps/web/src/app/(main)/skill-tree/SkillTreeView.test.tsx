@@ -33,6 +33,8 @@ const { server, toastError } = vi.hoisted(() => ({
     received: [] as number[],
     beforePoolAnswer: Promise.resolve<void>(undefined),
     beforeSkillAnswer: Promise.resolve<void>(undefined),
+    /** Holds an answer back that the server has made already. */
+    afterSkillAnswer: Promise.resolve<void>(undefined),
     refuse: (message: string): void => {
       throw new Error(message)
     },
@@ -52,7 +54,9 @@ const { skillWrites } = vi.hoisted(() => {
       mutationFn: async (input: Input) => {
         await server.beforeSkillAnswer
         change(input)
-        return answer()
+        const made = answer()
+        await server.afterSkillAnswer
+        return made
       },
     })
   return {
@@ -171,6 +175,7 @@ beforeEach(() => {
   server.received = []
   server.beforePoolAnswer = Promise.resolve()
   server.beforeSkillAnswer = Promise.resolve()
+  server.afterSkillAnswer = Promise.resolve()
   server.refuse = (message) => {
     throw new ORPCError('CONFLICT', { message })
   }
@@ -768,4 +773,32 @@ test('a refusal leaves the focus on "Cancel"', async () => {
 
   // Assert
   expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+})
+
+// Value: protects=a skill that is gone; fails_when=the answer to an earlier change arrives last and brings it back, while the lists cannot be read; no_claim=the order in which the server saves.
+test('an answer that arrives late does not bring back a skill that was removed since', async () => {
+  // Arrange — the answer to the first removal was made before the second one, and is still on its way.
+  const user = await openPage()
+  const { promise, resolve: answer } = Promise.withResolvers<void>()
+  server.afterSkillAnswer = promise
+  await user.click(screen.getByRole('button', { name: /^Git,/ }))
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+  await user.keyboard('{Escape}')
+  server.afterSkillAnswer = Promise.resolve()
+  server.isTreeUnreachable = true
+  await user.click(screen.getByRole('button', { name: /^APIs,/ }))
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^APIs,/ })).toBeNull(),
+  )
+
+  // Act
+  answer()
+  await promise
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Git,/ })).toBeNull(),
+  )
+
+  // Assert
+  expect(screen.queryByRole('button', { name: /^APIs,/ })).toBeNull()
 })

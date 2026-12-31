@@ -1,6 +1,10 @@
 'use client'
 
-import { type QueryClient, useQueryClient } from '@tanstack/react-query'
+import {
+  type Query,
+  type QueryClient,
+  useQueryClient,
+} from '@tanstack/react-query'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { orpc } from '@/lib/orpc/client-query'
@@ -100,17 +104,31 @@ async function refreshDashboardViews(
     .catch(() => undefined)
 
   await refresh
+  const queryKey = orpc.completed.journal.key()
+  const isJournalOutdated = (): boolean =>
+    queryClient
+      .getQueryCache()
+      .findAll({ queryKey, type: 'active' })
+      .some(hasFailedRefresh)
   const signature = readDashboardChangeSignature(queryClient)
   // Unchanged heatmap and categories mean no completion moved: skip the per-page journal refetch.
-  if (signature === journalSignature) return signature
-  const queryKey = orpc.completed.journal.key()
+  if (signature === journalSignature && !isJournalOutdated()) return signature
   await queryClient.invalidateQueries({ queryKey })
-  const isRead = queryClient
-    .getQueryCache()
-    .findAll({ queryKey, type: 'active' })
-    // One that never loaded has its own Retry button, which another try would take away.
-    .every(({ state }) => state.data === undefined || state.status !== 'error')
-  return isRead ? signature : journalSignature
+  return isJournalOutdated() ? journalSignature : signature
+}
+
+/**
+ * Tells whether a query shows old entries because its last refresh failed.
+ * One that never loaded, or whose next page failed, has a Retry button of its own; reading it
+ * again from here would take that button away.
+ * @example hasFailedRefresh(queryClient.getQueryCache().find({ queryKey })!) // => false
+ */
+function hasFailedRefresh({ state }: Query): boolean {
+  return (
+    state.status === 'error' &&
+    state.data !== undefined &&
+    !state.fetchMeta?.fetchMore
+  )
 }
 
 /**

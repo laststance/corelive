@@ -47,6 +47,21 @@ import {
 } from './lib/optimistic'
 import { useSkillTreeQueries } from './useSkillTreeQueries'
 
+/** Marks adding, renaming and removing a skill, whose answers all hold the whole tree. */
+const SKILL_CHANGE_KEY = ['skill-tree', 'skill-change']
+
+/**
+ * Runs before a skill is added, renamed or removed.
+ * @returns When it was sent, to tell a late answer from a newer one.
+ * @throws `NO_CONNECTION` while the browser is offline. The request would first wait many seconds
+ *   for a sign-in token and say nothing.
+ * @example startSkillChange() // => 5312.4
+ */
+function startSkillChange(): number {
+  if (!onlineManager.isOnline()) throw NO_CONNECTION
+  return performance.now()
+}
+
 /**
  * The Skill Tree page: completed tasks gathered under the person's own skills.
  *
@@ -145,12 +160,22 @@ export const SkillTreeView = function SkillTreeView() {
 
   /** After every answer: another tab can have sorted tasks, and a refused change means an old list. */
   const changeOptions = {
-    // Without a connection it fails at once. Waiting for one, or for a sign-in token, would say nothing.
+    mutationKey: SKILL_CHANGE_KEY,
+    // {@link startSkillChange} answers without a connection; TanStack Query would wait for one.
     networkMode: 'always',
-    onMutate: (): void => {
-      if (!onlineManager.isOnline()) throw NO_CONNECTION
+    onMutate: startSkillChange,
+    onSuccess: async (
+      changedTree: NonNullable<typeof tree>,
+      _input: unknown,
+      sentAt: number,
+    ): Promise<void> => {
+      // An answer that was overtaken shows an older tree; the lists are read again anyway.
+      const isOvertaken = queryClient
+        .getMutationCache()
+        .findAll({ mutationKey: SKILL_CHANGE_KEY, status: 'success' })
+        .some(({ state }) => Number(state.context) > sentAt)
+      if (!isOvertaken) await showChangedTree(changedTree)
     },
-    onSuccess: showChangedTree,
     onSettled: () => void refreshAssignments(),
   } as const
   const addMutation = useMutation(

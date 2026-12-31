@@ -1,4 +1,5 @@
 import {
+  InfiniteQueryObserver,
   QueryClient,
   QueryClientProvider,
   QueryObserver,
@@ -186,6 +187,62 @@ describe('useDashboardFreshness', () => {
     expect(client.getQueryData(journalKey)).toEqual({ page: 'new' })
     expect(readJournal).toHaveBeenCalledTimes(2)
     for (const stop of stops) stop()
+    client.clear()
+  })
+
+  // Value: protects=a journal after a category was renamed on this page; fails_when=its refresh failed before the first poll, and no poll reads it again; no_claim=none beyond protects.
+  test('reads a journal again whose refresh failed before the first poll', async () => {
+    // Arrange — the rename has refreshed the other views already.
+    const client = mountFreshness()
+    const journalKey = orpc.completed.journal.key()
+    client.setQueryData(orpc.completed.heatmap.key(), { total: 1 })
+    client.setQueryData(journalKey, { page: 'old' })
+    const readJournal = vi
+      .fn(async () => ({ page: 'new' }))
+      .mockRejectedValueOnce(new Error('Network error'))
+    const stop = new QueryObserver(client, {
+      queryKey: journalKey,
+      queryFn: readJournal,
+    }).subscribe(() => undefined)
+    await act(async () => client.invalidateQueries({ queryKey: journalKey }))
+    expect(client.getQueryData(journalKey)).toEqual({ page: 'old' })
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 3))
+
+    // Assert
+    expect(client.getQueryData(journalKey)).toEqual({ page: 'new' })
+    expect(readJournal).toHaveBeenCalledTimes(2)
+    stop()
+    client.clear()
+  })
+
+  // Value: protects="Retry loading more" in the journal; fails_when=a poll takes a failed next page for a failed refresh and reads every loaded page again; no_claim=none beyond protects.
+  test('leaves a failed next page to its own Retry button', async () => {
+    // Arrange
+    const client = mountFreshness()
+    client.setQueryData(orpc.completed.heatmap.key(), { total: 1 })
+    const readPage = vi.fn(async ({ pageParam }: { pageParam: unknown }) => {
+      if (pageParam === 1) throw new Error('Network error')
+      return 'first page'
+    })
+    const observer = new InfiniteQueryObserver(client, {
+      queryKey: orpc.completed.journal.key(),
+      queryFn: readPage,
+      initialPageParam: 0,
+      getNextPageParam: () => 1,
+    })
+    const stop = observer.subscribe(() => undefined)
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+    await act(async () => observer.fetchNextPage())
+    expect(readPage).toHaveBeenCalledTimes(2)
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 2))
+
+    // Assert
+    expect(readPage).toHaveBeenCalledTimes(2)
+    stop()
     client.clear()
   })
 
