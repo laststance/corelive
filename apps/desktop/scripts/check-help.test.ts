@@ -575,6 +575,12 @@ test.each([
     names: ['Save'],
   },
   {
+    title: 'a value that stays when a copied object does not have it',
+    source:
+      "export function Window({ isNew }) { const base = isNew ? {} : { label: 'Connect' }; const props = { label: 'Install', ...base }; return <button>{props.label}</button> }",
+    names: ['Install', 'Connect'],
+  },
+  {
     title: 'every item of a list that is copied into new objects',
     source:
       "const ITEMS = [{ label: 'Save' }, { label: 'Erase all' }]\nexport function Window() { return <>{ITEMS.map((item) => ({ ...item })).map((item) => <button key={item.label}>{item.label}</button>)}</> }",
@@ -616,6 +622,16 @@ test('a field that nobody can see or reach is no control', async () => {
   expect(controls).toEqual([])
 })
 
+test('a hidden field stays no control when a constant says that it is hidden', async () => {
+  // Act
+  const controls = await readControls(
+    "const hidden = { 'aria-hidden': 'true' }\nexport function Window() { return <input {...hidden} /> }",
+  )
+
+  // Assert
+  expect(controls).toEqual([])
+})
+
 // Value: protects=the page of all keys; fails_when=a comparison is read as another key; no_claim=keys that a package
 // handles.
 test('reads the keys of a window, with or without ⌘', () => {
@@ -640,9 +656,14 @@ test('reads the keys of a window, with or without ⌘', () => {
       if (['j', '/'].includes(event.key)) return 4
       if (error.code === 'NOT_FOUND') return 5
       if (event.key !== 'g' || !event.metaKey) return 6
+      if ((event.key === 'm' && event.metaKey) || (event.key === 'Tab' && !event.metaKey)) return 7
     }
     function other(event) {
       const SHORTCUT = 'k'
+      return event.key === SHORTCUT
+    }
+    function unknown(event) {
+      const SHORTCUT = event.shiftKey ? 'x' : 'y'
       return event.key === SHORTCUT
     }`,
   )
@@ -656,9 +677,11 @@ test('reads the keys of a window, with or without ⌘', () => {
     'Escape',
     'J',
     'K',
+    'Tab',
     '⌘B',
     '⌘Enter',
     '⌘G',
+    '⌘M',
   ])
 })
 

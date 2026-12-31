@@ -21,6 +21,14 @@ const FILTER_PARAMETER = 'filter'
 /** The name of the marks in the browser, as the class of the list has it. */
 const FOUND_MARK = 'help-found'
 
+/** Tells whether a text has all words of one spelling. */
+function fits(text: string, spellings: readonly string[][]): boolean {
+  const inText = wordsOf(text)
+  return spellings.some((words) =>
+    words.every((word) => inText.some((part) => part.includes(word))),
+  )
+}
+
 /** Marks the typed words in the rows. A browser without this shows the rows without marks. */
 function markFound(
   rows: readonly HTMLElement[],
@@ -86,21 +94,17 @@ export function RowFilter({
     const counts = new Map<string, number>()
     let shown = 0
     const found: HTMLElement[] = []
-    /** Tells whether a text has all words of one spelling. */
-    const fits = (text: string): boolean => {
-      const inText = wordsOf(text)
-      return spellings.some((words) =>
-        words.every((word) => inText.some((part) => part.includes(word))),
-      )
-    }
     for (const section of list.current!.querySelectorAll('section')) {
       const rows = [...section.querySelectorAll<HTMLElement>('[data-row]')]
       const heading = section.querySelector('h2')
       const fitting = new Set(
-        rows.filter((row) => fits(`${row.dataset.row} ${row.textContent}`)),
+        rows.filter((row) =>
+          fits(`${row.dataset.row} ${row.textContent}`, spellings),
+        ),
       )
       // The title of a part finds all of its rows, but only when none of them has the word itself.
-      const isWholePart = fitting.size === 0 && fits(heading?.textContent ?? '')
+      const isWholePart =
+        fitting.size === 0 && fits(heading?.textContent ?? '', spellings)
       let inPart = 0
       for (const row of rows) {
         row.hidden = !isWholePart && !fitting.has(row)
@@ -125,7 +129,19 @@ export function RowFilter({
     const word = new URLSearchParams(window.location.search).get(
       FILTER_PARAMETER,
     )
-    if (word) setQuery(word)
+    if (!word) return
+    const spellings = spellingsOf(word).map(wordsOf)
+    const target = document.getElementById(
+      decodeURIComponent(window.location.hash.slice(1)),
+    )
+    // The link leads to a row as well. When the word would hide it, the row counts more.
+    if (
+      target?.dataset.row !== undefined &&
+      list.current?.contains(target) &&
+      !fits(`${target.dataset.row} ${target.textContent}`, spellings)
+    )
+      return
+    setQuery(word)
   })
 
   useUpdateEffect(() => {

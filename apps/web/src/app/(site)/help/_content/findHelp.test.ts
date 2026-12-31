@@ -164,7 +164,12 @@ test('a word that only looks alike is said to be close, and never stands above t
   const guess = findHelp(entries.slice(0, 1), 'print')
 
   // Assert
-  expect(exact.groups).toEqual([{ group: 'Questions', entries: [entries[1]] }])
+  expect(
+    exact.groups.map(({ group, entries: found }) => [
+      group,
+      ...found.map(({ title }) => title),
+    ]),
+  ).toEqual([['Questions', 'Print a note']])
   expect(exact.isClose).toBe(false)
   expect(guess.isClose).toBe(true)
 })
@@ -180,5 +185,10 @@ test('the beginning of a word in a text finds an entry, also when another one ha
   const found = findHelp(entries, 'open')
 
   // Assert
-  expect(found.groups).toEqual([{ group: 'Menus', entries }])
+  expect(
+    found.groups.map(({ group, entries: members }) => [
+      group,
+      ...members.map(({ title }) => title),
+    ]),
+  ).toEqual([['Menus', 'Open File…', 'Settings...']])
 })

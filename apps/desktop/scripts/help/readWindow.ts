@@ -459,7 +459,11 @@ export class WindowReader {
 
   /** The object that a constant holds or that its function returns, as in `const cellProps = { … }`. */
   private objectBehind(name: ts.Identifier): ts.ObjectLiteralExpression | null {
-    for (let scope: ts.Node = name; scope.parent; scope = scope.parent) {
+    for (
+      let scope: ts.Node | undefined = name;
+      scope;
+      scope = scope.parent as ts.Node | undefined
+    ) {
       if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue
       const held = constantIn(scope, name.text)?.initializer
       if (!held) continue
@@ -678,7 +682,19 @@ export class WindowReader {
 
   /** Tells whether `aria-hidden` hides an element in every state, and not only in some. */
   private isAlwaysHidden(element: ts.JsxOpeningLikeElement): boolean {
-    if (!this.hasAttribute(element, 'aria-hidden')) return false
+    if (!this.hasAttribute(element, 'aria-hidden'))
+      // `<input {...hidden} />` with a constant that says it.
+      return element.attributes.properties.some(
+        (property) =>
+          ts.isJsxSpreadAttribute(property) &&
+          ts.isIdentifier(property.expression) &&
+          this.objectBehind(property.expression)?.properties.some(
+            (member) =>
+              ts.isPropertyAssignment(member) &&
+              /^['"]aria-hidden['"]$/.test(member.name.getText()) &&
+              /^(['"]?)true\1$/.test(member.initializer.getText()),
+          ),
+      )
     const value = this.attribute(element, 'aria-hidden')
     // `<svg aria-hidden />`
     if (value === undefined) return true
@@ -841,19 +857,13 @@ export class WindowReader {
     const members: [string | symbol, Values][] = []
     for (const property of node.properties) {
       if (ts.isSpreadAssignment(property)) {
-        const all = await read(property.expression)
-        const objects = all.filter(
-          (held): held is object =>
-            typeof held === 'object' && held !== null && !gapIn(held),
+        members.push(
+          ...spreadMembers(
+            await read(property.expression),
+            members,
+            property.expression,
+          ),
         )
-        // Each object brings its own value for a key, in the order of the list.
-        for (const key of new Set(objects.flatMap((held) => Object.keys(held))))
-          members.push([
-            key,
-            objects.map((held) => Reflect.get(held, key) as unknown),
-          ])
-        if (objects.length < all.length)
-          members.push([SPREAD, gapOf(property.expression)])
         continue
       }
       const value = ts.isPropertyAssignment(property)
@@ -1338,6 +1348,40 @@ function propertyOf(values: Values, property: string, node?: ts.Node): Values {
     // The property can be in a part of the object that is not known.
     return SPREAD in value ? [Reflect.get<object, symbol>(value, SPREAD)] : []
   })
+}
+
+/**
+ * Reads what `...row` adds to an object.
+ *
+ * Each object of a list brings its own value for a key, in the order of the list. One without the
+ * key leaves the value that was there before.
+ */
+function spreadMembers(
+  all: Values,
+  before: readonly [string | symbol, Values][],
+  source: ts.Expression,
+): [string | symbol, Values][] {
+  const objects = all.filter(
+    (held): held is object =>
+      typeof held === 'object' && held !== null && !gapIn(held),
+  )
+  const keys = [...new Set(objects.flatMap((held) => Object.keys(held)))]
+  return [
+    ...keys.map((key): [string, Values] => {
+      const known = before.filter(([name]) => name === key).at(-1)?.[1] ?? []
+      return [
+        key,
+        objects.map((held, index) =>
+          key in held
+            ? (Reflect.get(held, key) as unknown)
+            : (known[index] ?? known[0]),
+        ),
+      ]
+    }),
+    ...(objects.length < all.length
+      ? [[SPREAD, gapOf(source)] satisfies [symbol, Values]]
+      : []),
+  ]
 }
 
 /** The value that a pattern gives a name when nobody passes one.

@@ -34,24 +34,35 @@ const isKeyOf = (node: ts.Expression): boolean =>
  * Tells whether the condition around a comparison also asks for ⌘.
  *
  * `key === 'b' && metaKey` does. So does `key !== 'Enter' || !metaKey`, because it leaves out
- * everything else.
+ * everything else. What is in another branch of the condition belongs to another key.
  */
 function needsCommand(comparison: ts.Node): boolean {
-  let condition = comparison
-  while (
-    ts.isBinaryExpression(condition.parent) ||
-    ts.isParenthesizedExpression(condition.parent)
-  )
-    condition = condition.parent
-  const text = condition.getText()
-  if (!/\bmetaKey\b/.test(text)) return false
-  const isWithoutCommand = /!\s*(\w+\.)?metaKey\b|!\([^()]*\bmetaKey\b/.test(
-    text,
-  )
   const isForOtherKeys =
     ts.isBinaryExpression(comparison) &&
     comparison.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
-  return isWithoutCommand === isForOtherKeys
+  const together = isForOtherKeys
+    ? ts.SyntaxKind.BarBarToken
+    : ts.SyntaxKind.AmpersandAmpersandToken
+  for (
+    let part = comparison;
+    ts.isBinaryExpression(part.parent) ||
+    ts.isParenthesizedExpression(part.parent);
+    part = part.parent
+  ) {
+    const { parent } = part
+    if (
+      !ts.isBinaryExpression(parent) ||
+      parent.operatorToken.kind !== together
+    )
+      continue
+    const other = (parent.left === part ? parent.right : parent.left).getText()
+    if (!/\bmetaKey\b/.test(other)) continue
+    const isWithoutCommand = /!\s*(\w+\.)?metaKey\b|!\([^()]*\bmetaKey\b/.test(
+      other,
+    )
+    return isWithoutCommand === isForOtherKeys
+  }
+  return false
 }
 
 /** Finds the text of a constant, in the function around a place first and then in the file. */
@@ -63,12 +74,11 @@ function textOfConstant(name: ts.Node): string | undefined {
       if (ts.isVariableStatement(statement))
         for (const { name: each, initializer } of statement.declarationList
           .declarations)
-          if (
-            each.getText() === name.getText() &&
-            initializer &&
-            ts.isStringLiteralLike(initializer)
-          )
-            return initializer.text
+          // The closest one counts, also when it has no text that can be read.
+          if (each.getText() === name.getText())
+            return initializer && ts.isStringLiteralLike(initializer)
+              ? initializer.text
+              : undefined
   }
   return undefined
 }

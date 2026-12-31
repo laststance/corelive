@@ -53,7 +53,7 @@ export function CodeLine({
     <div className="mt-2">
       <div className="bg-muted/40 flex items-start gap-2 rounded-lg border p-1.5 pl-3 text-foreground">
         <code className="type-data min-w-0 flex-1 self-center py-1 leading-5">
-          {(children.match(/[^\n]+\n?/g) ?? []).map((line, index) => {
+          {(children.match(/[^\n]*\n|[^\n]+$/g) ?? []).map((line, index) => {
             const start = line.length - line.trimStart().length
             return (
               // A line that is too long goes on below its own start, and not at the left edge.

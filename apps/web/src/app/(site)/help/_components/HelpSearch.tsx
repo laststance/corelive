@@ -245,6 +245,13 @@ export function HelpSearch({ className }: { className?: string }) {
         <DialogContent
           ref={panel}
           showCloseButton={false}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            const field = panel.current?.querySelector('input')
+            field?.focus()
+            // Typing replaces the word of the last search, and only now: later it is the person's own.
+            field?.select()
+          }}
           onEscapeKeyDown={(event) => {
             // Escape in an open conversion, for example of Japanese, belongs to the conversion.
             if (event.isComposing) event.preventDefault()
@@ -287,7 +294,6 @@ export function HelpSearch({ className }: { className?: string }) {
           >
             <div className="**:data-[slot=command-input-wrapper]:flex-1 **:data-[slot=command-input-wrapper]:border-b-0 flex items-center border-b">
               <CommandInput
-                onFocus={(event) => event.currentTarget.select()}
                 value={query}
                 onValueChange={(next) => {
                   setQuery(next)

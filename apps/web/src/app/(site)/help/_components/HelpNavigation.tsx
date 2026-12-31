@@ -99,8 +99,8 @@ export function HelpNavigation({
       top - FADE_PX + shownList.clientHeight - shownList.scrollHeight
     if (missing > 0)
       shownList.style.paddingBottom = `${LIST_END_PX + missing}px`
-    // The upper edge fades, and the title has to be below that.
-    shownList.scrollTop = Math.max(0, top - FADE_PX)
+    // The upper edge fades, and the title has to be below that. The open page counts more, though.
+    shownList.scrollTop = Math.max(0, top - FADE_PX, end - height)
   }, [pathname])
 
   return (
@@ -119,10 +119,15 @@ export function HelpNavigation({
         className="group shrink-0 lg:hidden"
         onToggle={(event) => {
           // The list is longer than the screen, so it opens where the person is.
-          if (event.currentTarget.open)
-            event.currentTarget
-              .querySelector('[aria-current]')
-              ?.scrollIntoView({ block: 'center' })
+          const pages = event.currentTarget.querySelector('nav')
+          const current = pages?.querySelector<HTMLElement>('[aria-current]')
+          if (!event.currentTarget.open || !pages || !current) return
+          // Only the list moves: `scrollIntoView` can move the page behind it too.
+          const { top, height } = current.getBoundingClientRect()
+          pages.scrollTop +=
+            top -
+            pages.getBoundingClientRect().top -
+            (pages.clientHeight - height) / 2
         }}
         onKeyDown={(event) => {
           if (event.key !== 'Escape' || !event.currentTarget.open) return

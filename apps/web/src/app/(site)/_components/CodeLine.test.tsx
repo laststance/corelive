@@ -61,3 +61,11 @@ test('an entry of a settings file keeps its lines and the spaces before them', (
     screen.getByRole('code').querySelectorAll('span:not(.whitespace-pre)'),
   ).toHaveLength(0)
 })
+
+test('an empty line between two commands is shown as it is copied', () => {
+  // Act
+  render(<CodeLine label="Copy the commands">{'first\n\nsecond'}</CodeLine>)
+
+  // Assert
+  expect(screen.getByRole('code').textContent).toBe('first\n\nsecond')
+})

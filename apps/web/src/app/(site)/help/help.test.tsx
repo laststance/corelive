@@ -608,6 +608,17 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   ).toHaveAttribute('href', '/help/daily-lines')
   cleanup()
 
+  // Act
+  vi.mocked(usePathname).mockReturnValue('/help/reference/key')
+  render(<NotFound />)
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'All keys?' })).toHaveAttribute(
+    'href',
+    '/help/reference/keys',
+  )
+  cleanup()
+
   // Act: one word of a longer address says nothing about what a person wanted
   vi.mocked(usePathname).mockReturnValue('/help/nothing')
   render(<NotFound />)
@@ -671,6 +682,22 @@ test('the word of the filter is in the address, and a page that opens with one s
 
   // Assert
   expect(window.location.search).toBe('')
+})
+
+test('a link with a word for the filter and a row that it hides shows the row', async () => {
+  // Arrange
+  window.history.replaceState(
+    null,
+    '',
+    '/help/reference/menus?filter=zoom#edit-undo',
+  )
+
+  // Act
+  show('/help/reference/menus', await visitReference('menus'))
+
+  // Assert
+  expect(document.getElementById('edit-undo')).toBeVisible()
+  expect(screen.getByRole('searchbox')).toHaveValue('')
 })
 
 test('a word in a row counts before the title of its part', async () => {

@@ -110,6 +110,8 @@ export class OfflineEditorController {
   private signOutRun: Promise<SignOutResult> | null = null
   /** The attempt of **Retry** on the recovery screen, while it runs. */
   private reopenRun: Promise<void> | null = null
+  /** CoreLive is quitting, so nothing may start another writer. */
+  private isShuttingDown = false
   private clearRun: Promise<SignOutResult> | null = null
   /** Queued and verifying login notifications can temporarily block an older connection prompt. */
   private readonly pendingSignIns = new Set<{ clerkId: string }>()
@@ -960,7 +962,7 @@ export class OfflineEditorController {
   retrySync(): void {
     if (!this.context) {
       // A second press waits for the first, so the files are never opened twice at once.
-      if (this.snapshot.phase === 'recovery')
+      if (this.snapshot.phase === 'recovery' && !this.isShuttingDown)
         this.reopenRun ??= this.initialize().finally(() => {
           this.reopenRun = null
         })
@@ -1181,10 +1183,22 @@ export class OfflineEditorController {
    * @example if (await controller.shutdown()) app.quit()
    */
   async shutdown(): Promise<boolean> {
+    this.isShuttingDown = true
+    const isDone = await this.closeWriter()
+    // A refused quit leaves CoreLive open, and then Retry has to work again.
+    if (!isDone) this.isShuttingDown = false
+    return isDone
+  }
+
+  /** Ends what is running, saves the open note, and closes the writer. {@link shutdown} calls it.
+   * @returns False when the note could not be saved, so CoreLive has to stay open.
+   */
+  private async closeWriter(): Promise<boolean> {
     // A sign-out or Clear again in flight finishes first, so quitting never strands it before its
     // journal (or detach) reaches disk.
     await this.signOutRun?.catch(() => undefined)
     await this.clearRun?.catch(() => undefined)
+    await this.reopenRun
     const generation = this.generation
     if (
       !(await this.options.requestFlush(generation)) ||

@@ -23,7 +23,9 @@ export function ClosestPage({
   // The server makes this page once for every wrong address, so only the browser knows which one it is.
   const isScripted = useMounted()
   const wrong = wordsOf(
-    (usePathname() ?? '').replace(/^\/help\b/, '').replace(/[/-]/g, ' '),
+    (usePathname() ?? '')
+      .replace(/^\/help(\/reference)?\b/, '')
+      .replace(/[/-]/g, ' '),
   )
   const [closest] = pages
     .map((page) => {

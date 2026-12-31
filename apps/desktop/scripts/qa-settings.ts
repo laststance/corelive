@@ -107,7 +107,7 @@ if (!spec) {
 } else {
   let account = { state:'never-attached', boundEmail:null, signedInEmail:null, waitingCount:0, needsALookCount:0, lastSyncedAt:null, pendingConnect:null, firstUpload:null, signIn:'idle', ...spec.account };
   const stored = { revision: 1, settings: SETTINGS, theme: 'system' };
-  const agents = spec.agents ?? { place: 'ready', helper: '', agents: [] };
+  const agents = spec.agents ?? { place: 'ready', isShellSilent: false, helper: '', agents: [] };
   const listeners = new Set();
   const emit = () => { for (const listener of listeners) listener(); };
   const done = async (result) => {
