@@ -13,7 +13,7 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
 import type { CategoryContext } from './categoryState'
-import { openCategory, settledCategory } from './effectiveCategory'
+import { categoryThatTookOver, openCategory } from './effectiveCategory'
 import { fromRetired } from './retiredCompletion'
 
 type Lines = Pick<WorkspaceArchive, 'completions' | 'retiredCompletions'>
@@ -36,17 +36,17 @@ function asNeverSent(
       rows.map((row) => [row.completionId, row.id] as const),
     ),
   )
-  const completions: Record<string, OfflineCompletion> = {
-    ...lines.completions,
-  }
+  /** The next account knows only the categories that are left, also for a line that never went anywhere. */
+  const categoryToday = (id: string): string =>
+    openCategory(state, categoryThatTookOver(state, id))
+  const completions: Record<string, OfflineCompletion> = {}
   const retiredCompletions = { ...lines.retiredCompletions }
-  for (const [id, line] of Object.entries(completions))
-    if (line.remote)
-      completions[id] = {
-        ...line,
-        categoryId: openCategory(state, settledCategory(state, line)),
-        remote: null,
-      }
+  for (const [id, line] of Object.entries(lines.completions))
+    completions[id] = {
+      ...line,
+      categoryId: categoryToday(line.categoryId),
+      remote: null,
+    }
   for (const [id, line] of Object.entries(retiredCompletions)) {
     const wasRemoved = line.cancelled && !line.restored
     // The first versions kept no words of a confirmed line, and an account takes none without them.
@@ -57,7 +57,7 @@ function asNeverSent(
         id,
         line,
         rowId ?? nextId(),
-        openCategory(state, settledCategory(state, line)),
+        categoryToday(line.categoryId ?? line.originalCategoryId),
         rowId !== undefined,
       ),
       remote: null,
@@ -69,15 +69,20 @@ function asNeverSent(
 
 /**
  * Forgets the account in the archive. It comes before {@link forgetInWorkspace}, whose binding it needs.
- * @returns A new archive.
- * @example await archive.update((current) => forgetInArchive(current, state, randomUUID))
+ * @returns A new archive, or the same one when it holds no lines.
+ * @example await archive.updateOrInitialize(empty, (current) => forgetInArchive(current, state, randomUUID))
  */
 export function forgetInArchive(
   archive: WorkspaceArchive,
   state: OfflineWorkspace,
   nextId: () => string,
 ): WorkspaceArchive {
-  return { ...archive, ...asNeverSent(archive, state, nextId) }
+  const hasLines =
+    Object.keys(archive.completions).length > 0 ||
+    Object.keys(archive.retiredCompletions).length > 0
+  return hasLines
+    ? { ...archive, ...asNeverSent(archive, state, nextId) }
+    : archive
 }
 
 /**
@@ -93,10 +98,15 @@ export function forgetInWorkspace(
   current: OfflineWorkspace,
   { now, nextId }: Pick<CategoryContext, 'now' | 'nextId'>,
 ): OfflineWorkspace {
+  const undecided = new Set(
+    Object.values(current.outbox)
+      .filter(({ failure }) => failure === 'conflict')
+      .map(({ operation }) => operation.completionId),
+  )
   // Only the deleted account had these words, and nobody has decided about them yet.
   const alternatives = Object.values(current.completions).flatMap(
-    ({ categoryId, title, remote }) =>
-      remote && remote.title !== title
+    ({ id, categoryId, title, remote }) =>
+      remote && remote.title !== title && undecided.has(id)
         ? [
             {
               id: nextId(),

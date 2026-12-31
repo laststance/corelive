@@ -4,7 +4,7 @@
  * The files are real. The new account is a list that takes what the usual upload sends.
  */
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -32,6 +32,7 @@ const now = Date.UTC(2027, 0, 1, 12)
 const DAY = 24 * 60 * 60 * 1000
 const GENERAL = categoryUuid(1)
 const WORK = categoryUuid(2)
+const HOME = categoryUuid(3)
 
 afterEach(async () => {
   await Promise.all(
@@ -100,12 +101,8 @@ function shortened(overrides: Partial<RetiredCompletion>): RetiredCompletion {
   }
 }
 
-/** Writes the two files of a Mac that belongs to `deleted@example.com`. */
-async function createMac(
-  seed: (workspace: OfflineWorkspace, archive: WorkspaceArchive) => void,
-) {
-  const directory = await mkdtemp(join(tmpdir(), 'corelive-forget-'))
-  directories.push(directory)
+/** Opens the two files of a Mac, as a start of CoreLive does. */
+function openMac(directory: string) {
   const file = new AtomicWorkspaceFile({
     directory,
     ownerId: DEVICE_OWNER_ID,
@@ -118,8 +115,19 @@ async function createMac(
     fileName: DEVICE_ARCHIVE_FILE_NAME,
     parse: WorkspaceArchiveSchema.parse,
   })
+  const service = new WorkspaceService(file, () => now, randomUUID, archive)
+  return { file, archive, service }
+}
+
+/** Writes the two files of a Mac that belongs to `deleted@example.com`. */
+async function createMac(
+  seed: (workspace: OfflineWorkspace, archive: WorkspaceArchive) => void,
+) {
+  const directory = await mkdtemp(join(tmpdir(), 'corelive-forget-'))
+  directories.push(directory)
+  const { file, archive, service } = openMac(directory)
   const workspace = buildDeviceWorkspace({
-    categoryNames: ['General', 'Work'],
+    categoryNames: ['General', 'Work', 'Home'],
     notes: { 1: 'One\n- [x] Two\n  three ', 2: 'Räume & 日本' },
     boundAccountId: 'user_deleted',
     displayEmail: 'deleted@example.com',
@@ -136,7 +144,8 @@ async function createMac(
   return {
     file,
     archive,
-    service: new WorkspaceService(file, () => now, randomUUID, archive),
+    service,
+    reopen: () => openMac(directory).service,
   }
 }
 
@@ -159,6 +168,14 @@ async function upload(
       {
         id: 72,
         name: 'Work',
+        color: 'green',
+        isDefault: false,
+        parentId: null,
+        removed: false,
+      },
+      {
+        id: 73,
+        name: 'Home',
         color: 'green',
         isDefault: false,
         parentId: null,
@@ -285,7 +302,7 @@ test('an undone line, a removed line and a line without words stay on the Mac', 
 
   // Assert
   expect(operations).toEqual([])
-  expect(before.total).toBe(1)
+  expect(before).toEqual({ days: [{ day: '2026-12-22', count: 1 }], total: 1 })
   expect(await year()).toEqual(before)
 })
 
@@ -306,6 +323,15 @@ test('the notes are the same to the last character', async () => {
   // Assert
   const after = await file.read()
   expect(after.drafts).toEqual(before.drafts)
+  expect(
+    [GENERAL, WORK].map((id) => [
+      after.drafts[id]?.revision,
+      after.drafts[id]?.rows.map(({ text }) => text),
+    ]),
+  ).toEqual([
+    [0, ['One', '- [x] Two', '  three ']],
+    [0, ['Räume & 日本']],
+  ])
   expect(after.categories).toEqual(before.categories)
   expect(after.selectedCategoryId).toBe(WORK)
   expect(after.recoveryCopies).toEqual([])
@@ -360,16 +386,18 @@ test('the other text of an open decision goes to the recovery copies, and the li
   ).toEqual([['Call Anna', GENERAL]])
 })
 
-// Value: protects=writing in a category that the deleted account had removed; fails_when=its note is gone, or its confirmed line stays behind; no_claim=none beyond protects.
-test('a category that was deleted in CoreLive Dashboard keeps its note, and its line goes where the category went', async () => {
+// Value: protects=writing in a category that the deleted account had removed; fails_when=its note is gone, or one of its lines waits for ever; no_claim=none beyond protects.
+test('a category that was deleted in CoreLive Dashboard keeps its note, and its lines go where the category went', async () => {
   // Arrange
-  const sent = sentLine({ title: 'From the old category', categoryId: WORK })
-  const { service, file } = await createMac((workspace) => {
+  const sent = sentLine({ title: 'Sent before', categoryId: WORK })
+  const unsent = line({ title: 'Finished offline', categoryId: WORK })
+  const { service, file } = await createMac((workspace, archive) => {
     workspace.completions = { [sent.id]: sent }
+    archive.completions = { [unsent.id]: unsent }
     workspace.categories[1]!.removed = true
     delete workspace.binding!.serverCategoryIds[WORK]
     delete workspace.binding!.base[WORK]
-    workspace.binding!.deletionReceipts = { [WORK]: GENERAL }
+    workspace.binding!.deletionReceipts = { [WORK]: HOME }
   })
 
   // Act
@@ -378,10 +406,14 @@ test('a category that was deleted in CoreLive Dashboard keeps its note, and its 
 
   // Assert
   expect(
-    operations.map(({ title, categoryId }) => [title, categoryId]),
-  ).toEqual([['From the old category', 71]])
-  const { drafts } = await file.read()
+    operations.map(({ title, categoryId }) => [title, categoryId]).sort(),
+  ).toEqual([
+    ['Finished offline', 73],
+    ['Sent before', 73],
+  ])
+  const { drafts, categories } = await file.read()
   expect(drafts[WORK]?.rows.map(({ text }) => text)).toEqual(['Räume & 日本'])
+  expect(categories.find(({ id }) => id === WORK)?.removed).toBe(true)
 })
 
 // Value: protects=the lines after a crash between the two writes; fails_when=the second press refuses, loses a line or sends one twice; no_claim=a crash inside one write, which AtomicWorkspaceFile covers.
@@ -389,7 +421,7 @@ test('a crash after the first write is repaired by the next press', async () => 
   // Arrange
   const hot = sentLine({ title: 'In the workspace' })
   const oldId = randomUUID()
-  const { service, file, archive } = await createMac((workspace, settled) => {
+  const { service, file, reopen } = await createMac((workspace, settled) => {
     workspace.completions = { [hot.id]: hot }
     settled.retiredCompletions = {
       [oldId]: shortened({ title: 'In the archive' }),
@@ -409,14 +441,10 @@ test('a crash after the first write is repaired by the next press', async () => 
     .forgetAccount('user_deleted')
     .catch((error: Error) => error)
   const between = await file.read()
-  file.update = update
-  await new WorkspaceService(
-    file,
-    () => now,
-    randomUUID,
-    archive,
-  ).forgetAccount('user_deleted')
-  const operations = await upload(service)
+  // CoreLive starts again and reads both files from the disk.
+  const restarted = reopen()
+  await restarted.forgetAccount('user_deleted')
+  const operations = await upload(restarted)
 
   // Assert
   expect(first).toBeInstanceOf(Error)
@@ -484,4 +512,92 @@ test('Undo works on an old line before and after it went to the new account', as
   expect(second.map(({ title, kind }) => [title, kind])).toEqual([
     ['Undone after', 'cancel'],
   ])
+})
+
+// Value: protects=a line that the new account confirms while the Mac puts old lines away; fails_when=it goes a second time, which the account refuses and the person has to decide about; no_claim=none beyond protects.
+test('a line that is confirmed during the roll into the archive is not sent again', async () => {
+  // Arrange
+  const old = sentLine({ title: 'Old' })
+  const { service, archive } = await createMac((workspace) => {
+    workspace.completions = { [old.id]: old }
+  })
+  await service.forgetAccount('user_deleted')
+  const store = archive.updateOrInitialize.bind(archive)
+  const sent: CompletionSyncOperation[] = []
+  archive.updateOrInitialize = async (empty, change) => {
+    const stored = await store(empty, change)
+    // The upload runs between the two writes of the roll.
+    sent.push(...(await upload(service)))
+    return stored
+  }
+
+  // Act
+  await service.archiveSettled()
+  sent.push(...(await upload(service)))
+
+  // Assert
+  expect(sent.map(({ title, kind }) => [title, kind])).toEqual([
+    ['Old', 'create'],
+  ])
+})
+
+// Value: protects=the list of recovery copies; fails_when=a text that Undo has already put there comes twice; no_claim=none beyond protects.
+test('the other text of a decision that Undo has settled is not kept twice', async () => {
+  // Arrange: the conflict is over, and only the old copy of the account still has the other title
+  const undone = sentLine({
+    title: 'Call Ann',
+    revision: 6,
+    cancelled: true,
+    restored: true,
+  })
+  const { service, file } = await createMac((workspace) => {
+    workspace.completions = {
+      [undone.id]: {
+        ...undone,
+        remote: {
+          ...undone.remote!,
+          title: 'Call Anna',
+          revision: 5,
+          cancelled: false,
+        },
+      },
+    }
+    workspace.recoveryCopies = [
+      {
+        id: randomUUID(),
+        categoryId: GENERAL,
+        text: 'Call Anna',
+        reason: 'Conflict alternative',
+        createdAt: now,
+      },
+    ]
+  })
+
+  // Act
+  await service.forgetAccount('user_deleted')
+
+  // Assert
+  expect((await file.read()).recoveryCopies.map(({ text }) => text)).toEqual([
+    'Call Anna',
+  ])
+})
+
+// Value: protects=older lines whose file is lost while its recovery copy is still there; fails_when=the Mac goes to the new account without them, and nobody knows; no_claim=how the file comes back.
+test('the account is not forgotten while the archive is missing and its recovery copy is not', async () => {
+  // Arrange
+  const { service, file, archive } = await createMac((_workspace, settled) => {
+    settled.retiredCompletions = {
+      [randomUUID()]: shortened({ title: 'Old' }),
+    }
+  })
+  await rename(archive.path, archive.recoveryPath)
+
+  // Act
+  const refusal = await service
+    .forgetAccount('user_deleted')
+    .catch((error: Error) => error)
+
+  // Assert
+  expect(refusal).toMatchObject({ reason: 'exists' })
+  expect((await file.read()).binding?.accountId).toBe('user_deleted')
 })

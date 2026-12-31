@@ -9,9 +9,11 @@ import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor
 import type { CompletionSyncTransport } from '@corelive/desktop-contract/offline-sync'
 import { DraftRowSchema } from '@corelive/desktop-contract/offline-workspace'
 import {
+  DEVICE_ARCHIVE_FILE_NAME,
   DEVICE_OWNER_ID,
   DEVICE_WORKSPACE_FILE_NAME,
   OfflineWorkspaceSchema,
+  WorkspaceArchiveSchema,
   type OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -124,6 +126,8 @@ function syncCalls(transport: Transport): number {
     transport.bootstrap.mock.calls.length +
     transport.apply.mock.calls.length +
     transport.receipts.mock.calls.length +
+    transport.categoryApply.mock.calls.length +
+    transport.categoryReceipts.mock.calls.length +
     transport.checkpoint.mock.calls.length
   )
 }
@@ -1531,9 +1535,10 @@ describe('a Mac whose account was deleted', () => {
 
     // Assert
     expect(fixture.wasDeleted.mock.calls).toEqual([['account-a']])
+    // LiveEditor is like on a Mac without an account, so Details says of no line that it waits.
     expect(fixture.controller.getSnapshot()).toMatchObject({
       phase: 'ready',
-      sync: { state: 'local-only' },
+      sync: { state: 'local-only', boundEmail: null },
     })
     expect(await fixture.registry.read()).toMatchObject({
       attachedAccountId: null,
@@ -1687,6 +1692,79 @@ describe('a Mac whose account was deleted', () => {
       deletedAccountId: null,
       pendingConnect: null,
     })
+  })
+
+  // Value: protects=the words about the upload; fails_when=Settings says that the lines are there although nothing was sent; no_claim=none beyond protects.
+  test('says that lines are on their way as long as they are, also when all of them are old', async () => {
+    // Arrange: the only finished line is in the archive, and the server cannot be reached
+    const fixture = await createOrphan(true)
+    const completedAt = Date.now() - 10 * 86_400_000
+    await new AtomicWorkspaceFile({
+      directory: fixture.workspaces,
+      ownerId: DEVICE_OWNER_ID,
+      fileName: DEVICE_ARCHIVE_FILE_NAME,
+      parse: WorkspaceArchiveSchema.parse,
+    }).initialize({
+      version: 1,
+      ownerId: DEVICE_OWNER_ID,
+      completions: {},
+      retiredCompletions: {
+        [randomUUID()]: {
+          completedAt,
+          originalCompletedAt: completedAt,
+          originalCategoryId: categoryUuid(1),
+          timezone: 'UTC',
+          cancelled: false,
+          revision: 1,
+          remoteRevision: 1,
+          title: 'Old',
+          rawText: 'Old',
+        },
+      },
+    })
+    fixture.transport.bootstrap.mockRejectedValue(new Error('fetch failed'))
+    await fixture.controller.initialize()
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus().state).toBe('account-deleted'),
+    )
+    await fixture.controller.authenticated('account-b')
+
+    // Act
+    await fixture.controller.connect(pendingPromptId(fixture.controller))
+    await waitForState(() =>
+      expect(fixture.controller.getSnapshot()).toMatchObject({
+        sync: { state: 'waiting' },
+      }),
+    )
+
+    // Assert
+    expect(fixture.controller.accountStatus()).toMatchObject({
+      firstUpload: { state: 'uploading', count: 1 },
+      waitingCount: 1,
+    })
+  })
+
+  // Value: protects=a person who deletes the second account too; fails_when=the answer about the first one silences the question about the second for an hour; no_claim=none beyond protects.
+  test('asks about the new account as soon as that one does not work', async () => {
+    // Arrange
+    const fixture = await createOrphan(true)
+    fixture.transport.bootstrap.mockRejectedValue(new Error('fetch failed'))
+    await fixture.controller.initialize()
+    await waitForState(() =>
+      expect(fixture.controller.accountStatus().state).toBe('account-deleted'),
+    )
+    await fixture.controller.authenticated('account-b')
+
+    // Act
+    await fixture.controller.connect(pendingPromptId(fixture.controller))
+
+    // Assert
+    await waitForState(() =>
+      expect(fixture.wasDeleted.mock.calls).toEqual([
+        ['account-a'],
+        ['account-b'],
+      ]),
+    )
   })
 
   // Value: protects=a second try after a full disk; fails_when=the question is gone, or the Mac says connected although nothing was written; no_claim=which file failed, which forgetAccount.test.ts covers.

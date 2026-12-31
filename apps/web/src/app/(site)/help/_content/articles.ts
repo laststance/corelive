@@ -1486,13 +1486,13 @@ export const TOPICS: readonly Topic[] = [
           'Type `delete` in the field, and press **Delete account** there.',
         ],
         worked:
-          'You see the start page of the website. **Settings ▸ Account** on each Mac that was connected says within two minutes that the account was deleted.',
+          'You see the start page of the website. When a Mac that was connected is online, **Settings ▸ Account** there says a little later that the account was deleted.',
         stuck:
           'When it says “Your data is deleted. The sign-in could not be removed. Try again.”, press **Delete account** once more.',
         notes: [
           'It deletes the finished lines, categories and skills in the account, and then the sign-in.',
           'The page about [privacy](/privacy) says what stays after that.',
-          'To use CoreLive Dashboard again, press **Sign in** in **Settings ▸ Account** on your Mac, and sign in with another account. CoreLive asks before it sends anything. After **Connect this Mac**, a copy of the finished lines on that Mac goes there. Lines that you had undone stay out.',
+          'To use CoreLive Dashboard again, press **Sign in** in **Settings ▸ Account** on your Mac, and sign in with another account. CoreLive asks before it sends anything. After **Connect this Mac**, a copy of the finished lines on that Mac goes there. Lines that you had undone stay out, and so do lines without their text.',
         ],
         explains: ['dashboard#settings-delete-account'],
         related: ['sign-out', 'remove', 'account'],

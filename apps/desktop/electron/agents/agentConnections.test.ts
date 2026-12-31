@@ -1045,3 +1045,23 @@ test('without an answer of the shell nothing is written where the settings may b
       .map(([command]) => command),
   ).toEqual(['agy'])
 })
+
+// Value: protects=an entry of the person in the folder that only Terminal knows; fails_when=the command for Terminal removes it, because the usual folder has an old one; no_claim=none beyond protects.
+test('without an answer of the shell the command for Terminal removes nothing', async () => {
+  // Arrange
+  await install('claude', '.claude.json')
+  await writeAtHome(
+    '.claude.json',
+    '{"mcpServers":{"corelive":{"command":"/Applications/Old.app/Contents/Helpers/corelive-mcp"}}}',
+  )
+  const agents = await open({ shell: 'exit 1' })
+
+  // Act
+  const { failure } = await agents.change('claude', true)
+
+  // Assert
+  expect(failure).toEqual({
+    reason: 'shell-silent',
+    command: `${home}/.local/bin/claude mcp add --scope user --transport stdio corelive -- /Applications/CoreLive.app/Contents/Helpers/corelive-mcp`,
+  })
+})

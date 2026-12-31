@@ -336,13 +336,13 @@ export function createAgentConnections({
       steps.map((step) => toShellLine([name, ...step])).join(' && ')
     // Terminal may use another folder than the usual one, and only the shell knows it.
     if (terminal.isSilent && agent.settings.variable) {
-      const steps = stepsFrom(before)
+      // What was found in the usual folder says nothing about the other one, so nothing there is removed for it.
+      const [step] = stepsFrom(before).slice(-1)
       return {
         agent: toRow(agent, before.connection),
-        failure:
-          steps.length === 0
-            ? null
-            : { reason: 'shell-silent', command: toCommand(steps) },
+        failure: step
+          ? { reason: 'shell-silent', command: toCommand([step]) }
+          : null,
       }
     }
 

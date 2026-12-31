@@ -252,8 +252,12 @@ async function dispatchCategorySync(
   request: RequestOf<CategorySyncType | ReadType | HistoryType>,
 ): Promise<unknown> {
   switch (request.type) {
-    case 'forgetAccount':
-      return view(await service.forgetAccount(request.input.accountId))
+    case 'forgetAccount': {
+      const forgotten = await service.forgetAccount(request.input.accountId)
+      // The view counts old lines only after they were read.
+      await service.pendingTotal()
+      return view(forgotten)
+    }
     case 'reconcile':
       return view(await service.reconcileCategories(request.input))
     case 'categoryPending':

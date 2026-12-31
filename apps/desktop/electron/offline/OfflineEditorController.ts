@@ -173,8 +173,8 @@ export class OfflineEditorController {
     const now = Date.now()
     if (!accountId || now < this.nextDeletionCheck) return
     this.nextDeletionCheck = now + NOT_DELETED_MS
-    // Without an answer the next pass asks again.
-    if ((await this.learnDeletion(accountId)) === null)
+    // Without an answer the next pass asks again, and after a "yes" the next account has its own question.
+    if ((await this.learnDeletion(accountId)) !== false)
       this.nextDeletionCheck = 0
   }
 
@@ -732,6 +732,8 @@ export class OfflineEditorController {
       return true
     })
     if (!accepted) return false
+    // Nothing is there before the first pass is through.
+    this.loopStatus = 'syncing'
     this.loop.wake()
     this.publishSync()
     return true
@@ -1400,7 +1402,11 @@ export class OfflineEditorController {
     const base = {
       waitingCount: view.pendingCount,
       lastSyncedAt: view.binding?.lastSyncedAt ?? null,
-      boundEmail: view.binding?.displayEmail ?? null,
+      // For LiveEditor, a Mac whose account is gone is a Mac without an account.
+      boundEmail:
+        view.binding && !this.isDeleted(view.binding.accountId)
+          ? view.binding.displayEmail
+          : null,
     }
     if (!this.isAttached()) return { state: 'local-only', ...base }
     switch (this.loopStatus) {

@@ -85,6 +85,14 @@ const ARCHIVE_DRAIN_ROLL_THRESHOLD = 1000
 
 const EMPTY_ARCHIVE: ReadonlyMap<string, OfflineCompletion> = new Map()
 
+/** The archive of a Mac that has put no line away yet. */
+const NO_LINES: WorkspaceArchive = {
+  version: 1,
+  ownerId: 'device',
+  completions: {},
+  retiredCompletions: {},
+}
+
 /** Settled records must be older than this before they leave the keep-path snapshot. */
 export const ARCHIVE_MIN_AGE_MS = 48 * 60 * 60 * 1000
 
@@ -527,29 +535,21 @@ export class WorkspaceService {
       !Object.keys(chosen.retired).length
     )
       return 0
-    await archive.updateOrInitialize(
-      {
-        version: 1,
-        ownerId: 'device',
-        completions: {},
-        retiredCompletions: {},
-      },
-      (current) => {
-        const completions = { ...current.completions, ...chosen.completions }
-        // A retired record supersedes any stale never-uploaded copy left by an earlier upload.
-        for (const id of Object.keys(chosen.retired)) delete completions[id]
-        const retiredCompletions = { ...current.retiredCompletions }
-        // A late Undo brought this record back; its older retired copy would offer Undo again.
-        for (const id of Object.keys(chosen.completions))
-          delete retiredCompletions[id]
-        return {
-          ...current,
-          // The newest copy wins if a record was archived before and has changed since.
-          completions,
-          retiredCompletions: { ...retiredCompletions, ...chosen.retired },
-        }
-      },
-    )
+    await archive.updateOrInitialize(NO_LINES, (current) => {
+      const completions = { ...current.completions, ...chosen.completions }
+      // A retired record supersedes any stale never-uploaded copy left by an earlier upload.
+      for (const id of Object.keys(chosen.retired)) delete completions[id]
+      const retiredCompletions = { ...current.retiredCompletions }
+      // A late Undo brought this record back; its older retired copy would offer Undo again.
+      for (const id of Object.keys(chosen.completions))
+        delete retiredCompletions[id]
+      return {
+        ...current,
+        // The newest copy wins if a record was archived before and has changed since.
+        completions,
+        retiredCompletions: { ...retiredCompletions, ...chosen.retired },
+      }
+    })
     let moved = 0
     await this.file.update((current) => {
       const pending = new Set(
@@ -565,6 +565,8 @@ export class WorkspaceService {
         if (
           live &&
           live.revision === archived.revision &&
+          // An account that confirmed it meanwhile changes no revision of this Mac.
+          live.remote?.revision === archived.remote?.revision &&
           isSettledCompletion(live, pending, now)
         ) {
           delete completions[id]
@@ -613,10 +615,10 @@ export class WorkspaceService {
       if (!before.binding) return before
       if (before.binding.accountId !== accountId)
         throw new WorkspaceCommandError('command-conflict')
-      if (await this.readArchive())
-        await this.archive?.update((archive) =>
-          forgetInArchive(archive, before, this.nextId),
-        )
+      // An archive that is missing beside its recovery copy is lost lines and no empty archive.
+      await this.archive?.updateOrInitialize(NO_LINES, (archive) =>
+        forgetInArchive(archive, before, this.nextId),
+      )
       this.archivedUnsent = null
       return this.file.update((current) =>
         forgetInWorkspace(current, {
