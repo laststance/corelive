@@ -84,12 +84,13 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   const parts = partsOf(article)
   const isLong = parts.length > 0
-  // A page that the text leads to already is not useful a second time, unless there is no other one.
+  // A page that the text or the last line leads to already is not useful a second time.
   const texts = textsOf(written).join('\n')
   const others = article.related.filter(
     (target) =>
       !texts.includes(`](/help/${target})`) &&
-      !texts.includes(`](/help/${target}#`),
+      !texts.includes(`](/help/${target}#`) &&
+      !neighbors.some(([, neighbor]) => neighbor?.slug === target),
   )
   const further = others.length > 0 ? others : article.related
 
@@ -116,7 +117,11 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         <PartList
           parts={parts}
           {...(isAboutCases(article)
-            ? { title: 'Go to the one that fits', label: 'What fits' }
+            ? {
+                title: 'Go to the one that fits',
+                label: 'What fits',
+                isChoice: true,
+              }
             : {})}
           isInText
         />
@@ -275,59 +280,65 @@ function ArticleBody({ article }: { article: Article }) {
 function Ways({ ways }: { ways: readonly Way[] }) {
   return (
     <div className="divide-y border-t">
-      {ways.map(({ title, text, steps, terms, worked, picture }) => (
-        <section
-          key={title}
-          aria-labelledby={anchorFor(title)}
-          className="space-y-3 py-6 last:pb-0"
-        >
-          <div className="group/title flex items-baseline gap-2">
-            <h2
-              id={anchorFor(title)}
-              tabIndex={-1}
-              className={PART_TITLE_CLASS}
-            >
-              <InlineText text={title} />
-            </h2>
-            {/* To send somebody this answer, a person copies the address of the link. */}
-            <a
-              href={`#${anchorFor(title)}`}
-              aria-label={`Link to ${plainText(title)}`}
-              className="pointer-coarse:hidden shrink-0 rounded-sm px-1 text-muted-foreground opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/title:opacity-100"
-            >
-              #
-            </a>
-          </div>
-          {text && (
-            <p className="text-pretty text-base leading-7">
-              <InlineText text={text} />
-            </p>
-          )}
-          {steps && steps.length > 1 && <Steps steps={steps} />}
-          {/* One thing to do is no list. */}
-          {steps?.length === 1 && <StepText step={steps[0]!} />}
-          {terms && (
-            <dl className="space-y-4">
-              {terms.map(({ name, text: meaning }) => (
-                <div key={name}>
-                  <dt className="font-medium leading-7">
-                    <InlineText text={name} />
-                  </dt>
-                  <dd className="text-pretty leading-6">
-                    <InlineText text={meaning} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {worked && <Worked text={worked} />}
-          {picture && (
-            <div className="pt-2">
-              <HelpPicture name={picture} />
+      {ways.map(
+        ({ title, group, text, steps, terms, worked, picture }, index) => (
+          <section
+            key={title}
+            aria-labelledby={anchorFor(title)}
+            className="space-y-3 py-6 last:pb-0"
+          >
+            {/* The list of parts has the same line above the same part. */}
+            {group !== undefined && group !== ways[index - 1]?.group && (
+              <p className="type-body text-muted-foreground">{group}</p>
+            )}
+            <div className="group/title flex items-baseline gap-2">
+              <h2
+                id={anchorFor(title)}
+                tabIndex={-1}
+                className={PART_TITLE_CLASS}
+              >
+                <InlineText text={title} />
+              </h2>
+              {/* To send somebody this answer, a person copies the address of the link. */}
+              <a
+                href={`#${anchorFor(title)}`}
+                aria-label={`Link to ${plainText(title)}`}
+                className="pointer-coarse:hidden shrink-0 rounded-sm px-1 text-muted-foreground opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring group-hover/title:opacity-100"
+              >
+                #
+              </a>
             </div>
-          )}
-        </section>
-      ))}
+            {text && (
+              <p className="text-pretty text-base leading-7">
+                <InlineText text={text} />
+              </p>
+            )}
+            {steps && steps.length > 1 && <Steps steps={steps} />}
+            {/* One thing to do is no list. */}
+            {steps?.length === 1 && <StepText step={steps[0]!} />}
+            {terms && (
+              <dl className="space-y-4">
+                {terms.map(({ name, text: meaning }) => (
+                  <div key={name}>
+                    <dt className="font-medium leading-7">
+                      <InlineText text={name} />
+                    </dt>
+                    <dd className="text-pretty leading-6">
+                      <InlineText text={meaning} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {picture && (
+              <div className="pt-2">
+                <HelpPicture name={picture} />
+              </div>
+            )}
+            {worked && <Worked text={worked} />}
+          </section>
+        ),
+      )}
     </div>
   )
 }
@@ -345,23 +356,26 @@ function Worked({ text }: { text: string }) {
   )
 }
 
-/** The end of the steps: how it looks when it worked, and what to do when it did not. */
-function Signs({ article: { worked, stuck } }: { article: Article }) {
-  if (!worked && !stuck) return null
+/** The end of the steps: how it looks when it worked, and what helps when something else happened. */
+function Signs({ article: { worked, stuck = [] } }: { article: Article }) {
+  if (!worked && stuck.length === 0) return null
   return (
     <div className="space-y-3">
       {worked && <Worked text={worked} />}
-      {stuck && (
-        <p className="grid grid-cols-[2.25rem_minmax(0,1fr)] text-base leading-7">
+      {stuck.map(({ sign, text }) => (
+        <p
+          key={sign}
+          className="grid grid-cols-[2.25rem_minmax(0,1fr)] text-base leading-7"
+        >
           <CircleHelp aria-hidden="true" className="ml-0.5 mt-1 size-5" />
           <span className="text-pretty">
             <strong className="font-semibold">
-              {worked ? 'If not:' : 'Not here?'}
+              <InlineText text={sign} />
             </strong>{' '}
-            <InlineText text={stuck} />
+            <InlineText text={text} />
           </span>
         </p>
-      )}
+      ))}
     </div>
   )
 }

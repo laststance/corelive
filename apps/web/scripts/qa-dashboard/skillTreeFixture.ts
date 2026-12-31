@@ -59,6 +59,10 @@ export function createSkillTreeFixture(
     ),
   ])
   const places = placeGroups(groups.map((group) => group.length))
+  /** The category that each skill started from; a new name does not change it. */
+  const startedAs = new Map(
+    [...categories.values()].map(({ id, name }) => [id, name]),
+  )
   let nodes: SkillNode[] =
     mode === 'none'
       ? []
@@ -240,7 +244,9 @@ export function createSkillTreeFixture(
       const assignmentIds: number[] = []
       const filled = new Set<number>()
       for (const line of lines) {
-        const node = nodes.find(({ name }) => name === line.categoryName)
+        const node =
+          nodes.find(({ name }) => name === line.categoryName) ??
+          nodes.find(({ id }) => startedAs.get(id) === line.categoryName)
         if (!node) continue
         assignmentIds.push(sortLine(line, node.id).id)
         filled.add(node.id)
@@ -340,6 +346,10 @@ export function createSkillTreeFixture(
     restoreSkill: os.input(RestoreSkillInputSchema).handler(({ input }) => {
       refuseTakenName(input.name)
       const id = takeId()
+      const origin = [...categories.values()].find(
+        (category) => category.id === input.categoryId,
+      )
+      if (origin) startedAs.set(id, origin.name)
       const link = (fromNodeId: number, toNodeId: number) => ({
         id: takeId(),
         skillTreeId: 1,
@@ -440,6 +450,9 @@ export function createSkillTreeFixture(
           ({ completedId }) => completedId ?? [],
         ),
         todoIds: node.assignments.flatMap(({ todoId }) => todoId ?? []),
+        categoryId: [...categories.values()].find(
+          ({ name }) => name === startedAs.get(node.id),
+        )?.id,
       }
       if (input.takeOutLines) takeOut(node.assignments.map(({ id }) => id))
       if (findNode(node.id).assignments.length > 0)

@@ -24,7 +24,7 @@ test('every picture has a rule for the width from which it needs no link to its 
     .filter((file) => file.endsWith('.webp'))
     .map((file) => ({ file, width: widthOf(file) / 2 }))
   expect(widths.length).toBeGreaterThan(60)
-  expect(widths).toContainEqual({ file: 'dashboard-light.webp', width: 820 })
+  expect(widths).toContainEqual({ file: 'dashboard-light.webp', width: 872 })
 
   for (const { file, width } of widths)
     // Act / Assert

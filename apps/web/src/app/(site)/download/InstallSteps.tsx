@@ -112,11 +112,9 @@ function OpenPicture({ isInWindow }: { isInWindow: boolean }) {
       {isInWindow && (
         <>
           {/* It is in the window too, but nobody needs it for this step. */}
-          <div className="text-muted-foreground opacity-50">
-            <FinderIcon name="Applications">
-              <Folder className="size-12 stroke-1" />
-            </FinderIcon>
-          </div>
+          <FinderIcon name="Applications">
+            <Folder className="size-12 stroke-1 text-muted-foreground opacity-60" />
+          </FinderIcon>
         </>
       )}
     </StepFrame>
@@ -162,7 +160,7 @@ export function InstallSteps({ release }: { release: MacRelease | null }) {
       ) : (
         <InstallStep
           title="1. Open the file"
-          text="Click it in the list of downloads. A window with CoreLive opens."
+          text="Click it in the list of downloads, at the top right of your browser. A window with CoreLive opens."
           picture={<FilePicture release={release} />}
         />
       )}
@@ -170,7 +168,7 @@ export function InstallSteps({ release }: { release: MacRelease | null }) {
         title="2. Open CoreLive"
         text={
           isInSafari
-            ? `Click Downloads in the Dock, and then CoreLive. ${macQuestion}`
+            ? `Click Downloads in the Dock, and then CoreLive. It works at once, and later it moves to Applications with one press. ${macQuestion}`
             : `Double-click CoreLive in that window. It works at once, and later it moves to Applications with one press. ${macQuestion}`
         }
         picture={<OpenPicture isInWindow={!isInSafari} />}

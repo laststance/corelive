@@ -374,9 +374,9 @@ function PreparedEditor({
       if (feedback?.expiresAt !== undefined) setFeedback(null)
       store.edit(text, range)
     },
-    onStep: (text) => {
+    onStep: (text, by) => {
       if (feedback?.expiresAt !== undefined) setFeedback(null)
-      store.editBack(text)
+      store.editBack(text, by)
     },
     onKeep: (field, caret) => {
       if (state.exitPending) return

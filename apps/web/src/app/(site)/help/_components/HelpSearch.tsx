@@ -22,7 +22,12 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
-import { findHelp, reasonFor, type SearchResult } from '../_content/findHelp'
+import {
+  addressFor,
+  findHelp,
+  reasonFor,
+  type SearchResult,
+} from '../_content/findHelp'
 import type { SearchEntry } from '../_content/searchHelp'
 
 import { Keys } from './Keys'
@@ -351,44 +356,47 @@ export function HelpSearch({ className }: { className?: string }) {
                   heading={group}
                   className="**:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2 p-0 pb-2"
                 >
-                  {entries.map(({ href, title, ...entry }) => (
-                    <CommandItem
-                      key={href}
-                      value={href}
-                      onSelect={() => {
-                        if (!isForNewTab.current) leaveFor(href)
-                        isForNewTab.current = false
-                      }}
-                      className="group/result flex-col items-start gap-0.5 px-3 py-2"
-                      asChild
-                    >
-                      {/* A real link, so that ⌘ and a click open it in a new tab. */}
-                      <a
-                        href={href}
-                        tabIndex={-1}
-                        onClick={(event) => {
-                          isForNewTab.current = isForAnotherTab(event)
-                          if (!isForNewTab.current) event.preventDefault()
+                  {entries.map((entry) => {
+                    const target = addressFor(entry, words)
+                    return (
+                      <CommandItem
+                        key={entry.href}
+                        value={entry.href}
+                        onSelect={() => {
+                          if (!isForNewTab.current) leaveFor(target)
+                          isForNewTab.current = false
                         }}
+                        className="group/result flex-col items-start gap-0.5 px-3 py-2"
+                        asChild
                       >
-                        <span className="type-body text-foreground">
-                          <Marked text={title} words={words} />
-                          {entry.place && (
-                            <span className="text-muted-foreground group-data-[selected=true]/result:text-foreground">
-                              {' · '}
-                              {entry.place}
-                            </span>
-                          )}
-                        </span>
-                        <span className="type-small line-clamp-2 text-muted-foreground group-data-[selected=true]/result:text-foreground">
-                          <Marked
-                            text={reasonFor({ href, title, ...entry }, words)}
-                            words={words}
-                          />
-                        </span>
-                      </a>
-                    </CommandItem>
-                  ))}
+                        {/* A real link, so that ⌘ and a click open it in a new tab. */}
+                        <a
+                          href={target}
+                          tabIndex={-1}
+                          onClick={(event) => {
+                            isForNewTab.current = isForAnotherTab(event)
+                            if (!isForNewTab.current) event.preventDefault()
+                          }}
+                        >
+                          <span className="type-body text-foreground">
+                            <Marked text={entry.title} words={words} />
+                            {entry.place && (
+                              <span className="text-muted-foreground group-data-[selected=true]/result:text-foreground">
+                                {' · '}
+                                {entry.place}
+                              </span>
+                            )}
+                          </span>
+                          <span className="type-small line-clamp-2 text-muted-foreground group-data-[selected=true]/result:text-foreground">
+                            <Marked
+                              text={reasonFor(entry, words)}
+                              words={words}
+                            />
+                          </span>
+                        </a>
+                      </CommandItem>
+                    )
+                  })}
                 </CommandGroup>
               ))}
             </CommandList>

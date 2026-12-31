@@ -128,9 +128,7 @@ export function OneDay() {
         >
           In Chrome, <Key sign="⌥">option</Key> <Key sign="⇧">shift</Key>{' '}
           <Key>K</Key> opens a small window with the page, and Enter adds it to
-          your finished lines. You set the extension up once: a switch in
-          CoreLive, the Developer mode of Chrome, and a folder that you drop
-          into it.{' '}
+          your finished lines. You set the extension up once, in a few steps.{' '}
           <Link href="/help/chrome" className={TEXT_LINK_CLASS}>
             Set up the extension
           </Link>
@@ -163,7 +161,7 @@ export function OneDay() {
               light={yearLight}
               dark={yearDark}
               width={480}
-              height={590}
+              height={530}
               alt="Your year in CoreLive for Mac: a square for each of the last 365 days, warmer with more finished lines, and below it today with its lines"
             />
           }

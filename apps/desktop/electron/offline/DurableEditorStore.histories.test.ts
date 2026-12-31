@@ -263,7 +263,9 @@ class Expected {
     const { past, isExact } = this
     if (past.length > 0) this.typedOver = { note, text: before, past, isExact }
     const isBack =
-      this.typedOver?.note === note && this.typedOver.text === after
+      this.typed.length === 0 &&
+      this.typedOver?.note === note &&
+      this.typedOver.text === after
     this.past = isBack ? this.typedOver!.past : []
     this.isExact = isBack ? this.typedOver!.isExact : true
     this.future = []
@@ -363,7 +365,8 @@ test.each(HISTORIES)(
           : expected.forward(note, before)
       const isForLine = await mac[key]()
       // The browser writes the text of the typing.
-      if (!isForLine && step?.finished === 0) mac.store.editBack(step.text!)
+      if (!isForLine && step?.finished === 0)
+        mac.store.editBack(step.text!, key === 'undo' ? -1 : 1)
       expect(isForLine).toBe(step !== null && step.finished !== 0)
       finishedCount += step?.finished ?? 0
       const text = step?.text ?? null

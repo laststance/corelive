@@ -35,7 +35,7 @@ test('a visitor learns what an account holds, who can read it and how to delete 
   const answer = screen.getByText('How do I delete my account?').nextSibling
   expect(answer).toBeVisible()
   expect(answer?.textContent).toBe(
-    'To keep a copy of your finished lines, press Download as text first, in the settings of CoreLive Dashboard. Then press Delete account there. Nobody can undo that. The notes and finished lines on your Macs stay. Some older lines say “The text of this line is on CoreLive Dashboard”. Their words are only in the account, and then they are gone. Every step',
+    'In the settings of CoreLive Dashboard:Press Download as text, to keep a copy of your finished lines.Press Delete account. Nobody can undo that. If the last step does not work, the page says so, and you press it again.The notes and finished lines on your Macs stay. Some older lines say “The text of this line is on CoreLive Dashboard”. Their words are only in the account, and then they are gone.Every step',
   )
   expect(screen.getByRole('link', { name: 'Every step' })).toHaveAttribute(
     'href',
@@ -73,7 +73,7 @@ test('a visitor learns what the Chrome extension reads, and where the folder is'
   // Assert
   expect(
     screen.getByText(
-      'Nothing, until you press its button. Then it reads the title and the address of the page that you look at, and Add to finished makes a finished line of both. A name and a password in front of the address, the part behind #, and a few codes that only say where you came from are left out. The rest stays as the site wrote it. Like every finished line, it goes to your account when you connect one.',
+      'Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one.',
     ),
   ).toBeVisible()
   const folder = container.querySelector('#folder')
@@ -81,4 +81,19 @@ test('a visitor learns what the Chrome extension reads, and where the folder is'
   expect(
     screen.getByRole('link', { name: 'the folder of CoreLive' }),
   ).toHaveAttribute('href', '#folder')
+})
+
+test('each question is a heading with an address of its own', () => {
+  // Arrange / Act
+  const { container } = render(<PrivacyPage />)
+
+  // Assert
+  const questions = screen.getAllByRole('heading', { level: 3 })
+  expect(questions.length).toBeGreaterThan(10)
+  const addresses = questions.map((question) => question.parentElement?.id)
+  expect(addresses).not.toContain('')
+  expect(new Set(addresses).size).toBe(addresses.length)
+  expect(
+    container.querySelector('#who-can-read-my-finished-lines h3'),
+  ).toHaveTextContent('Who can read my finished lines?')
 })

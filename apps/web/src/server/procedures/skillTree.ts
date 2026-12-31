@@ -31,6 +31,11 @@ import {
 import { runTransaction } from '@/db/transaction'
 import { createModuleLogger } from '@/lib/logger'
 import { normalizeSkillName } from '@/server/normalizeSkillName'
+import {
+  matchSkills,
+  readSkillCategories,
+  rememberCategories,
+} from '@/server/skillCategories'
 import { findFreePlace, SKILL_LIMIT } from '@/server/skillPlaces'
 import {
   convertTemplateTree,
@@ -814,6 +819,19 @@ export const restoreSkill = authMiddleware
   .handler(async ({ input, context }) =>
     changeSkills('restoreSkill', context.user.id, async (tx, tree) => {
       const skillId = await insertSkill(tx, tree, input.name)
+      // The category can be gone by now or have another skill, and another person's is none of ours.
+      const { categories, skills } = await readSkillCategories(
+        tx,
+        tree.id,
+        context.user.id,
+      )
+      const ownCategory = categories.find(({ id }) => id === input.categoryId)
+      if (ownCategory)
+        await rememberCategories(
+          tx,
+          skills,
+          new Map([[skillId, ownCategory.id]]),
+        )
       const edges = await tx
         .select({
           fromNodeId: nodeEdgeTable.fromNodeId,
@@ -907,6 +925,21 @@ export const renameSkill = authMiddleware
           refuseLateUndo((await readParentId(tx, nodeId)) === expected.parentId)
         if (name !== undefined) {
           refuseTakenName(tree, name, nodeId)
+          // With its old name gone, nothing else would tell which lines belong here. An undo takes back a name that
+          // the skill had for a moment only, so that one is not remembered.
+          if (expected?.name === undefined) {
+            const before = await readSkillCategories(
+              tx,
+              tree.id,
+              context.user.id,
+            )
+            await rememberCategories(
+              tx,
+              before.skills,
+              matchSkills(before).ownCategories,
+              nodeId,
+            )
+          }
           await tx
             .update(skillNodeTable)
             .set({ name })
@@ -966,6 +999,14 @@ export const removeSkill = authMiddleware
             .where(eq(skillNodeTable.id, nodeId))
             .for('update')
           const name = tree.skills.find(({ id }) => id === nodeId)?.name ?? ''
+          const { skills: known, ...others } = await readSkillCategories(
+            tx,
+            tree.id,
+            context.user.id,
+          )
+          const categoryId =
+            known.find(({ id }) => id === nodeId)?.categoryId ??
+            matchSkills({ skills: known, ...others }).ownCategories.get(nodeId)
           const parentId = await readParentId(tx, nodeId)
           const inside = await tx
             .select({ id: nodeEdgeTable.toNodeId })
@@ -1010,6 +1051,7 @@ export const removeSkill = authMiddleware
           removed = {
             name,
             parentId,
+            ...(categoryId === undefined ? {} : { categoryId }),
             insideIds: inside.map(({ id }) => id),
             completedIds: takenOut
               .map(({ completedId }) => completedId)

@@ -54,6 +54,8 @@ type Buffer = {
   gone: Map<string, string>
   /** The rows of each text since it last changed by itself, for the steps of the browser. */
   trail: (readonly DraftRow[])[]
+  /** Which of them the note has now. */
+  trailPlace: number
   acknowledged: number
   edits: DraftEdit[]
   selection: EditorSelection
@@ -445,29 +447,36 @@ export class DurableEditorStore {
   /** Applies a step that the browser took back or did again.
    *
    * It always leads to a text that the note has had, so the rows of that text say which finished line came back. Two
-   * lines with the same words, or with the same beginning, look alike in the text alone.
-   * @example store.editBack(field.value)
+   * lines with the same words, or with the same beginning, look alike in the text alone. The note can have had the same
+   * text more than once, so the next one before or after the place of the note counts.
+   * @param by - 1 for a step that the browser does again.
+   * @example store.editBack(field.value, -1)
    */
-  editBack(text: string): void {
-    const buffer = this.current
-    const trail = [...(buffer?.trail ?? [])].reverse()
-    const known = trail.find((rows) => rowsText(rows) === text)
-    this.edit(text, undefined, known ?? [])
+  editBack(text: string, by: -1 | 1): void {
+    const { trail, trailPlace } = this.current ?? { trail: [], trailPlace: 0 }
+    let place = trailPlace + by
+    while (trail[place] && rowsText(trail[place]!) !== text) place += by
+    this.edit(text, undefined, { place, rows: trail[place] ?? [] })
   }
 
   /** Applies a browser edit immediately and schedules the existing 400ms autosave delay.
-   * @param known - The rows of this text, when the browser goes back to it. They are none when nobody remembers them.
+   * @param known - The place of this text among the ones that the note has had, when the browser goes back to it, and
+   * its rows. They are none when nobody remembers them.
    * @example store.edit(nextText, capturedSelection)
    */
-  edit(text: string, range?: TextEditRange, known?: readonly DraftRow[]): void {
+  edit(
+    text: string,
+    range?: TextEditRange,
+    known?: { place: number; rows: readonly DraftRow[] },
+  ): void {
     const buffer = this.current
     if (!buffer || this.main.phase !== 'ready') return
     const before = rowsText(buffer.rows)
     if (text === before) return
     const previous = buffer.rows
     const version = ++buffer.version
-    const { rows, edit } = known?.length
-      ? returnToRows(previous, known, version, buffer.gone)
+    const { rows, edit } = known?.rows.length
+      ? returnToRows(previous, known.rows, version, buffer.gone)
       : editDraftRows(
           previous,
           text,
@@ -480,7 +489,8 @@ export class DurableEditorStore {
             : undefined,
         )
     buffer.rows = rows
-    this.remember(buffer, previous)
+    if (known?.rows.length) buffer.trailPlace = known.place
+    else this.remember(buffer, previous)
     buffer.edits.push(edit)
     buffer.editedRowId = edit.inserted.at(-1)?.id ?? null
     // A line that only comes back has its words already, and a hundred of them would keep the window waiting.
@@ -505,12 +515,16 @@ export class DurableEditorStore {
   private remember(buffer: Buffer, previous: readonly DraftRow[]): void {
     const { trail } = buffer
     if (trail.length === 0) trail.push(previous)
+    // The browser does nothing again after something new.
+    else trail.splice(buffer.trailPlace + 1)
     trail.push(buffer.rows)
     const most = Math.max(
       2,
       Math.floor(MOST_REMEMBERED_ROWS / buffer.rows.length),
     )
-    if (trail.length > most) trail.splice(0, trail.length - most)
+    // The first one stays, because Command+Z goes on with the line there, see leaveSteps.
+    if (trail.length > most) trail.splice(1, trail.length - most)
+    buffer.trailPlace = trail.length - 1
   }
 
   /** Gives Command+Z to the typing, or back to the last line when the browser has taken all typing back.
@@ -529,8 +543,8 @@ export class DurableEditorStore {
     this.future = []
     this.hasTyped = true
     const { typedOver } = this
-    // Whoever types the same words again has done something new.
-    if (!isStep || typedOver?.noteId !== noteId) return
+    // Whoever types the same words again has done something new, and the typing before it comes first.
+    if (!isStep || buffer.trailPlace > 0 || typedOver?.noteId !== noteId) return
     if (rowsText(typedOver.rows) !== rowsText(rows)) return
     this.past = typedOver.past
     // The same text has the same rows, but the ones that were typed in have new names.
@@ -1846,6 +1860,7 @@ export class DurableEditorStore {
         corrected: new Set(),
         gone: new Map(),
         trail: [],
+        trailPlace: 0,
         acknowledged: 0,
         edits: [],
         selection: { start, end, direction: 'none' },

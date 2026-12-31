@@ -14,6 +14,7 @@ import { describeDayCount } from '@/app/(account)/(main)/home/_components/descri
 import { MacDownloadLink } from '@/components/MacDownloadLink'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { skillTreeSensors } from '@/lib/dnd-kit-sensors'
+import { isServerFailure } from '@/lib/orpc/isServerFailure'
 
 import { DragOverlayCard } from './components/DragOverlayCard'
 import { NoSkills } from './components/NoSkills'
@@ -88,7 +89,8 @@ export const SkillTreeView = function SkillTreeView() {
   const [activeDragId, setActiveDragId] = useState<TodoId | null>(null)
   const [openNodeId, setOpenNodeId] = useState<SkillNodeId | null>(null)
 
-  const { tree, pool, isLoading, isError, refetch } = useSkillTreeQueries()
+  const { tree, pool, isLoading, isError, error, refetch } =
+    useSkillTreeQueries()
   const { lines, items, search } = useLineSearch(searchText, { tree, pool })
 
   const baseState = getInitialAssignmentState(
@@ -249,6 +251,7 @@ export const SkillTreeView = function SkillTreeView() {
     return (
       <SkillTreeFrame>
         <SkillTreeFailure
+          isServerError={isServerFailure(isError ? error : lines.error)}
           onRetry={async () => Promise.all([refetch(), lines.refetch()])}
         />
       </SkillTreeFrame>
@@ -350,13 +353,15 @@ export const SkillTreeView = function SkillTreeView() {
             notice={isPanelOpen ? null : pageNotice}
             addedAll={isPanelOpen ? null : earlierUndo}
           >
-            <p>
-              Skills start as your categories. Rename them to what you got
-              better at.
-              {unsortedCount > 0 && canvasNodes.length > 0
-                ? ' Add all by category puts each line into the skill with the name of its category.'
-                : null}
-            </p>
+            {canvasNodes.length > 0 ? (
+              <p>
+                Skills start as your categories. Rename them to what you got
+                better at.
+                {unsortedCount > 0
+                  ? ' Add all by category puts each line into the skill of its category, also after a new name.'
+                  : null}
+              </p>
+            ) : null}
           </SkillNotice>
           <SkillTreeActions
             unsortedCount={unsortedCount}
@@ -365,9 +370,9 @@ export const SkillTreeView = function SkillTreeView() {
             onAddAll={() => void sortAll()}
             onNothingToAdd={() =>
               setNotice((current) => ({
-                text: 'Every finished line has a skill already.',
-                // The news about the same button keep their undo.
+                // The news about the same button keep their undo, and get the new words.
                 ...(current?.isAboutAll ? current : null),
+                text: 'Every finished line has a skill already.',
               }))
             }
             panelId={isPanelOpen ? panelId : null}

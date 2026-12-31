@@ -6,6 +6,7 @@ import {
   ReferenceFrame,
   ReferenceRow,
   ReferenceRows,
+  RowNote,
 } from '../../../_components/ReferenceFrame'
 import { AGENT_TOOL_LIST } from '../../../_content'
 import { AGENT_TOOLS } from '../../../_content/reference/agentTools'
@@ -36,22 +37,20 @@ export default function AgentToolsPage() {
         count: tools.length,
       }))}
     >
-      {AGENT_TOOLS.map(({ title, text, tools }) => (
-        <ReferenceRows key={title} title={title} text={text}>
+      {AGENT_TOOLS.map(({ title, text, isRare, tools }) => (
+        <ReferenceRows
+          key={title}
+          title={title}
+          text={text}
+          folded={isRare ? `Show these ${tools.length} tools` : undefined}
+        >
           {tools.map(
             ({ name, title: action, text: explanation, ask, ...tool }) => (
               <ReferenceRow
                 key={name}
                 id={name}
                 find={name.replaceAll('_', ' ')}
-                name={
-                  <>
-                    {action}
-                    <code className="wrap-anywhere mt-0.5 block font-mono text-xs font-normal text-muted-foreground group-target/row:text-foreground">
-                      {name}
-                    </code>
-                  </>
-                }
+                name={action}
               >
                 <p>
                   <InlineText text={explanation} />
@@ -77,6 +76,11 @@ export default function AgentToolsPage() {
                     Only reads
                   </p>
                 )}
+                <RowNote term="The agent calls it">
+                  <code className="wrap-anywhere font-mono text-xs">
+                    {name}
+                  </code>
+                </RowNote>
               </ReferenceRow>
             ),
           )}

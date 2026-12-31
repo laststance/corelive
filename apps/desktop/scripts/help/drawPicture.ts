@@ -5,7 +5,13 @@
  *
  * @module drawPicture
  */
-import type { Browser, Locator, Page } from 'playwright-core'
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  Locator,
+  Page,
+} from 'playwright-core'
 
 import { installChromeStandIn } from '../chromeStandIn.mjs'
 
@@ -38,7 +44,8 @@ export interface Scene {
   steps: readonly WindowStep[]
   /**
    * The number of each step of the article, with the name of what it is about. `field:` and
-   * `section:` tell a field from the section of Settings that has the same name.
+   * `section:` tell a field from the section of Settings that has the same name, `title:` is a text
+   * and no control, `text:` is the beginning of a text that goes on, and `line:` a line of the note.
    */
   marks: Readonly<Record<number, string>>
 }
@@ -51,7 +58,17 @@ const READ_PAGE = {
 
 /** Every control that has a name, whatever it is. */
 const named = (page: Page, name: string, exact = false): Locator =>
-  (['combobox', 'option', 'textbox', 'switch', 'checkbox', 'slider'] as const)
+  (
+    [
+      'combobox',
+      'option',
+      'textbox',
+      'searchbox',
+      'switch',
+      'checkbox',
+      'slider',
+    ] as const
+  )
     .map((role) => page.getByRole(role, { name, exact }))
     .reduce(
       (all, each) => all.or(each),
@@ -62,9 +79,15 @@ const named = (page: Page, name: string, exact = false): Locator =>
 async function firstSeen(matches: Locator): Promise<Locator | null> {
   for (const match of await matches.all()) {
     const isSeen = await match.evaluate((element) => {
-      const { x, y, width, height } = element.getBoundingClientRect()
-      const top = document.elementFromPoint(x + width / 2, y + height / 2)
-      return top !== null && (element.contains(top) || top.contains(element))
+      const box = element.getBoundingClientRect()
+      // The page of Chrome keeps its controls in trees of their own, and each one knows only its own.
+      const inFront = (
+        element.getRootNode() as Document | ShadowRoot
+      ).elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return (
+        inFront !== null &&
+        (inFront.contains(element) || element.contains(inFront))
+      )
     })
     if (isSeen) return match
   }
@@ -141,6 +164,35 @@ async function perform(
   }
 }
 
+/** Finds a line of the note, which is one large field, so a line has no element of its own.
+ * @throws When the note does not have the line.
+ */
+async function findLine(page: Page, line: string): Promise<Badge['box']> {
+  const box = await page
+    .getByRole('textbox', { name: 'Write one thing' })
+    .evaluate((element, wanted) => {
+      const field = element as HTMLTextAreaElement
+      const row = field.value
+        .split('\n')
+        .findIndex((each) => each.endsWith(wanted))
+      if (row < 0) return null
+      const { lineHeight, paddingTop, paddingLeft, font } =
+        getComputedStyle(field)
+      const { x, y } = field.getBoundingClientRect()
+      const pen = document.createElement('canvas').getContext('2d')!
+      pen.font = font
+      const height = Number.parseFloat(lineHeight)
+      return {
+        x: x + Number.parseFloat(paddingLeft) - 6,
+        y: y + Number.parseFloat(paddingTop) + row * height - field.scrollTop,
+        width: pen.measureText(field.value.split('\n')[row]!).width + 12,
+        height,
+      }
+    }, line)
+  if (!box) throw new Error(`The note has no line ${line}.`)
+  return box
+}
+
 /** Finds what each number is about.
  * @throws When the window does not show it.
  */
@@ -148,15 +200,25 @@ async function findBadges(page: Page, marks: Scene['marks']): Promise<Badge[]> {
   const badges: Badge[] = []
   for (const [number, name] of Object.entries(marks)) {
     // A section on the left can have the same name as the field in it.
-    const [, kind, own] = /^(field|section):(.+)$/.exec(name) ?? []
+    const [, kind, own] =
+      /^(field|section|title|text|line):(.+)$/.exec(name) ?? []
     // "Undo" is also in the name of another button, so the whole name comes first.
-    const control =
-      (own
-        ? page.getByRole(kind === 'field' ? 'textbox' : 'button', { name: own })
-        : null) ??
-      (await firstSeen(named(page, name, true))) ??
-      (await firstSeen(named(page, name)))
-    const target = control ?? page.getByText(name, { exact: true }).first()
+    if (kind === 'line') {
+      badges.push({ number, box: await findLine(page, own!) })
+      continue
+    }
+    const isText = kind === 'text' || kind === 'title'
+    const control = isText
+      ? null
+      : ((own
+          ? page.getByRole(kind === 'field' ? 'textbox' : 'button', {
+              name: own,
+            })
+          : null) ??
+        (await firstSeen(named(page, name, true))) ??
+        (await firstSeen(named(page, name))))
+    const target =
+      control ?? page.getByText(own ?? name, { exact: kind !== 'text' }).first()
     const found = await target.boundingBox()
     if (!found) throw new Error(`Nothing to mark for ${name}.`)
     // A title has no edge of its own, so the line ends a little before its first letter.
@@ -219,6 +281,7 @@ async function endBetweenRows(
  * @param browser - A headless browser; every picture gets a context of its own.
  * @param scene - The window and what happens in it.
  * @param colorScheme - The mode of the system.
+ * @param openChrome - Opens Chrome itself, for a picture of one of its own pages.
  * @returns The picture as PNG, at two pixels for each point.
  * @throws When a step or a number has nothing to go to.
  * @example const png = await drawPicture(browser, scene, 'dark')
@@ -227,23 +290,29 @@ export async function drawPicture(
   browser: Browser,
   { url, width, height, steps, marks }: Scene,
   colorScheme: 'light' | 'dark',
+  openChrome?: (options: BrowserContextOptions) => Promise<BrowserContext>,
 ): Promise<Buffer> {
-  const context = await browser.newContext({
+  const options: BrowserContextOptions = {
     deviceScaleFactor: 2,
     colorScheme,
     reducedMotion: 'reduce',
     viewport: { width, height },
-  })
+  }
+  const context = openChrome
+    ? await openChrome(options)
+    : await browser.newContext(options)
   try {
+    if (!openChrome) {
+      // The window of the extension asks Chrome for the open page and CoreLive for the categories.
+      await context.addInitScript(installChromeStandIn, {
+        page: READ_PAGE,
+        category: 'Garden',
+      })
+      // The clock goes on, because messages go away after some seconds.
+      await context.clock.install({ time: pictureTime() })
+    }
     // tsx wraps named functions in this helper, which the page does not have.
     await context.addInitScript('globalThis.__name = (named) => named')
-    // The window of the extension asks Chrome for the open page and CoreLive for the categories.
-    await context.addInitScript(installChromeStandIn, {
-      page: READ_PAGE,
-      category: 'Garden',
-    })
-    // The clock goes on, because messages go away after some seconds.
-    await context.clock.install({ time: pictureTime() })
     const page = await context.newPage()
     await page.goto(url)
     await page

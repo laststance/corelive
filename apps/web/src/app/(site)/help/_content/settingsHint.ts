@@ -43,7 +43,14 @@ function hintInWay(way: Way): Way {
  * @example withSettingsHint(updates).steps?.[0] // => 'Press **Check for updates** in **Settings ▸ Updates**. …\nTo open Settings, press [[⌘,]] in CoreLive.'
  */
 export function withSettingsHint(article: Article): Article {
-  const { answer, before, steps = [], ways = [], notes = [] } = article
+  const {
+    answer,
+    before,
+    steps = [],
+    ways = [],
+    stuck = [],
+    notes = [],
+  } = article
   if (JSON.stringify(article).includes(SETTINGS_KEYS)) return article
   if (!isAboutSettings({ ...article, related: [], words: '' })) return article
   const parts = ways.filter(isAboutSettings)
@@ -57,6 +64,14 @@ export function withSettingsHint(article: Article): Article {
     return {
       ...article,
       ways: ways.map((way) => (way === parts[0] ? hintInWay(way) : way)),
+    }
+  const trouble = stuck.find(isAboutSettings)
+  if (trouble)
+    return {
+      ...article,
+      stuck: stuck.map((each) =>
+        each === trouble ? { ...each, text: withHint(each.text) } : each,
+      ),
     }
   const first = notes.findIndex(isAboutSettings)
   return first < 0

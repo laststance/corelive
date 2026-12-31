@@ -65,7 +65,7 @@ export function useEditorInput(options: {
   value: string
   onChange: (text: string, editRange?: TextEditRange) => void
   /** The browser took typing back, or did it again. The note has had this text before. */
-  onStep?: (text: string) => void
+  onStep?: (text: string, by: -1 | 1) => void
   /** @param caret - A place in the line that is meant; it can be another one than that of the caret. */
   onKeep: (textarea: HTMLTextAreaElement, caret: number) => void
   /** Command+Z was pressed. Answers whether it took back a finish; else the browser undoes typing. */
@@ -330,12 +330,13 @@ export function useEditorInput(options: {
       onClick: selection,
       onChange: (event: ChangeEvent<HTMLTextAreaElement>): void => {
         const { inputType = '' } = event.nativeEvent as globalThis.InputEvent
-        const isStep = inputType.startsWith('history')
+        const { value } = event.currentTarget
         const editRange = pendingEdit.current ?? undefined
         pendingEdit.current = null
         // The browser takes a step back where it was made, and not at the caret.
-        if (isStep) options.onStep?.(event.currentTarget.value)
-        else options.onChange(event.currentTarget.value, editRange)
+        if (inputType === 'historyUndo') options.onStep?.(value, -1)
+        else if (inputType === 'historyRedo') options.onStep?.(value, 1)
+        else options.onChange(value, editRange)
         selection(event)
       },
       onSelect: selection,

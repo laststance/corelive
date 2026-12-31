@@ -1979,7 +1979,7 @@ test('a finished line that was split with Return keeps its record when the brows
   store.edit('- [x] Water\n the plants\nLater', { start: 11, end: 11 })
 
   // Act
-  store.editBack('- [x] Water the plants\nLater')
+  store.editBack('- [x] Water the plants\nLater', -1)
   await store.settleCorrections()
 
   // Assert
@@ -2040,7 +2040,7 @@ test('a finished line that the browser brings back above another one leaves the 
   await store.flush()
 
   // Act
-  store.editBack('- [x] Tea\n- [x] Milk')
+  store.editBack('- [x] Tea\n- [x] Milk', -1)
   await store.settleCorrections()
   await store.flush()
 
@@ -2178,7 +2178,7 @@ test('Command+Z goes on with the finished line when the typing after it is gone'
   expect(await pressUndo(store)).toBe(false)
 
   // Act: the browser takes the typing back.
-  store.editBack('- [x] Tea')
+  store.editBack('- [x] Tea', -1)
   await pressUndo(store)
 
   // Assert
@@ -2208,7 +2208,7 @@ test.each([
     await store.settleCorrections()
 
     // Act
-    store.editBack(before)
+    store.editBack(before, -1)
     await store.flush()
     await store.settleCorrections()
 
@@ -2294,4 +2294,62 @@ test('a line that is pasted into one that is being finished stays open', async (
   // Assert
   expect(store.getSnapshot().text).toBe('Coffee\n- [x] Hot Tea')
   expect(await finishedTitles(worker)).toEqual(['Hot Tea'])
+})
+
+// Value: protects=the record of each line; fails_when=the note has had the same text twice, and a step back takes the rows of the wrong one; no_claim=the steps of the browser itself.
+test('a step back to a text that the note had twice takes the rows from before', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Tea\nLater')
+  await store.completeAt(0)
+  const record = store.completionAt(0)
+  const copied = '- [x] Tea\nLater!'
+  store.edit(copied, { start: 15, end: 15 })
+  store.edit('- [x] Milk\nLater!', { start: 6, end: 9 })
+  store.setSelection({ start: 12, end: 12, direction: 'none' })
+  await store.settleCorrections()
+  store.edit(copied, { start: 0, end: 17 })
+  await store.flush()
+
+  // Act
+  store.editBack('- [x] Milk\nLater!', -1)
+  store.editBack(copied, -1)
+  await store.settleCorrections()
+
+  // Assert
+  expect(store.completionAt(0)).toBe(record)
+  expect(await finishedTitles(worker)).toEqual(['Tea'])
+})
+
+// Value: protects=the record of a deleted line; fails_when=it takes the words of the line below, so that Details lists those twice and the deleted ones not at all; no_claim=the hidden marks, see line-marks.test.ts.
+test('deleting a finished line up to the words of the next one leaves the record of each', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Tea\nMilk\nLater')
+  await store.completeLines(0, 8)
+  const milk = store.completionAt(10)
+
+  // Act
+  store.edit('- [x] Milk\nLater', { start: 6, end: 16 })
+  await store.settleCorrections()
+  await store.flush()
+
+  // Assert
+  expect(store.completionAt(0)).toBe(milk)
+  expect(await finishedTitles(worker)).toEqual(['Milk', 'Tea'])
+})
+
+test('Command+Z takes all typing back before it opens the line', async () => {
+  // Arrange
+  const { store } = await createFixture('Tea\nMilk')
+  await store.completeAt(0)
+  store.edit('- [x] Tea\nOat', { start: 10, end: 14 })
+  store.edit('- [x] Tea\nMilk', { start: 10, end: 13 })
+  store.edit('- [x] Tea\nMilk!', { start: 14, end: 14 })
+
+  // Act / Assert
+  store.editBack('- [x] Tea\nMilk', -1)
+  expect(store.hasLineStep()).toBe(false)
+  store.editBack('- [x] Tea\nOat', -1)
+  expect(store.hasLineStep()).toBe(false)
+  store.editBack('- [x] Tea\nMilk', -1)
+  expect(store.hasLineStep()).toBe(true)
 })

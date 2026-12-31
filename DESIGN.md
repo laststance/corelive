@@ -286,7 +286,9 @@ Details and Your year stand in the quiet color until a line is finished, because
 
 A finished line is closed. A letter behind its words begins a new line where the caret stands since the finish, Undo, Redo or the opening of the note, and behind the last line of the note. Anywhere else in a finished line it corrects the words, and the record takes the new ones when the caret leaves. A line keeps its record through every edit around it, and when it goes away and comes back. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
 
-Command+Z right after a finish opens the line again, and after a press on a check mark it finishes the line again; Shift+Command+Z does the opposite. Whoever has typed since then means the typing, which belongs to the browser as in every text field. The browser never takes back what was typed before the text changed by itself.
+Command+Z right after a finish opens the line again, and after a press on a check mark it finishes the line again; Shift+Command+Z does the opposite. Whoever has typed since then means the typing, which belongs to the browser as in every text field; when that is gone, the line comes next. The browser never takes back what was typed before the text changed by itself.
+
+Text that comes without a key, such as dictated words, a composed word or a paste, follows the same rule as a letter: right after a finish it stands whole on the next line, and the caret behind it. A double click on a button is one press, because another button can come to its place.
 
 ### Details
 
@@ -317,6 +319,16 @@ An article with four parts or more has a list of them, and so has a shorter one 
 In the list of all pages, each topic opens and closes, and only the topic of the open page is open at first.
 
 The first text that names a place in Settings has a quiet line below it that says how Settings opens (`settingsHint.ts` adds it). **Open it in full size** is only below a picture that is drawn smaller than it is.
+
+### Steps, pictures and troubles in the help
+
+A number on a picture is the number of the step that names this control, and every control that a step names and the picture shows has its number. A step that asks for another window has a small picture of its own below its text. Windows of CoreLive, CoreLive Dashboard and Chrome are real. Windows of Finder, Safari and macOS are drawn (`drawings.ts`), because a real one would show somebody's Mac, and the line below says "A drawing."
+
+After the steps stands one line with a check mark, **It worked when:**, and below it one line for each thing that can go wrong. It starts in bold with what a person sees, as a question, and goes on with what helps. There is no "If not".
+
+On a page that lists names, the filter stands above the picture, and the picture goes away while somebody filters. Rows that few people look for are folded below the title of their part. A word of the filter and a link to such a row open them.
+
+A link to another website has an arrow and opens a new tab, so that the steps stay open.
 
 ### Text to take along
 

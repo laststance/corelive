@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { findHelp, reasonFor } from './findHelp'
+import { addressFor, findHelp, reasonFor } from './findHelp'
 import { listSearchEntries, type SearchEntry } from './searchHelp'
 
 const entry = (
@@ -84,6 +84,11 @@ test.each([
   ['change time of finished line', 'Can I change a finished line or its time?'],
   ['add line for yesterday', 'Can I change a finished line or its time?'],
   ['line disappeared', 'Where did my line go?'],
+  ['sign in', 'Do I need an account?'],
+  ['log in', 'Do I need an account?'],
+  ['cannot sign in', 'Do I need an account?'],
+  ['sign out', 'What happens when I sign out?'],
+  ['remove account', 'How do I delete my account?'],
   ['search my notes', 'How do I find an old line?'],
   ['security', 'Where is my writing?'],
   ['midnight', 'How do I get the same lines every day?'],
@@ -246,4 +251,35 @@ test('a result says why it is there, with the sentence that has the word', () =>
   // Act / Assert
   expect(reasonFor(result, ['midnight'])).toBe('The lines come at midnight.')
   expect(reasonFor(result, ['lines'])).toBe('Write them into Settings.')
+})
+
+// Value: protects=a person who searches for something that is one part of a page; fails_when=the result opens the page at its
+// top, or a word of the title already leads into a part; no_claim=where the browser scrolls to.
+test.each([
+  ['delete category', 'categories', '#delete-a-category'],
+  ['airdrop', 'new-mac', '#on-the-old-mac'],
+  [
+    'you found a security problem',
+    'report-a-problem',
+    '#you-found-a-security-problem',
+  ],
+  ['undo', 'undo', ''],
+  // One of its parts is about restoring, but not about a backup.
+  ['restore backup', 'bring-writing-back', ''],
+  // The steps for the app stand above the part that deletes all writing, and so does the warning.
+  ['Finder Trash', 'remove', ''],
+  // "Connected" and "Not connected" both have the word.
+  ['agent not connected', 'agent-does-not-connect', ''],
+])('%s leads to the right place of %s', (query, slug, part) => {
+  // Arrange
+  const entries = listSearchEntries()
+  const { groups, words } = findHelp(entries, query)
+
+  // Act
+  const entry = groups
+    .flatMap((group) => group.entries)
+    .find(({ href }) => href === `/help/${slug}`)!
+
+  // Assert
+  expect(addressFor(entry, words)).toBe(`/help/${slug}${part}`)
 })

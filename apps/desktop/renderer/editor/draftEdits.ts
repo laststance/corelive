@@ -207,14 +207,20 @@ function keepRecords(
   }
   const isOneRow = removed.length === 1 && to - from === 1
   const mark = readLineMark(first.text, rowStart)
-  // An edit that goes on into other rows, such as Return, leaves the first part of the line where it was.
-  if (mark?.isFinished && (range ? range.start >= mark.end : isOneRow))
-    give(from, first)
-  if (!range) return
   const lastStart =
     rowStart +
     removed.slice(0, -1).reduce((sum, row) => sum + row.text.length + 1, 0)
   const lastMark = readLineMark(last.text, lastStart)
+  // Of two lines that became one, only the words of the last one are left, behind the mark of the first one.
+  if (range && first !== last && to - from === 1 && mark && lastMark) {
+    const isFirstGone = range.start <= mark.end
+    const left = last.text.slice(Math.max(lastMark.end, range.end) - lastStart)
+    if (isFirstGone && left.trim() !== '') give(from, last)
+  }
+  // An edit that goes on into other rows, such as Return, leaves the first part of the line where it was.
+  if (mark?.isFinished && (range ? range.start >= mark.end : isOneRow))
+    give(from, first)
+  if (!range) return
   // Only the spaces before it changed, or other lines were pasted between them.
   if (
     lastMark?.isFinished &&

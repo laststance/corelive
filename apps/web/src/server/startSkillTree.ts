@@ -22,6 +22,8 @@ type Transaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
 interface StartSkill {
   id?: number
   name: string
+  /** The category that a new one stands for. */
+  categoryId?: number
 }
 
 /** Skills that stand together: a category and its children, or one kept skill. */
@@ -55,6 +57,8 @@ export async function startSkillNodes(
     .from(categoryTable)
     .where(eq(categoryTable.userId, tree.userId))
     .orderBy(asc(categoryTable.createdAt), asc(categoryTable.id))
+    // The skills point to them, so none may go before this is done.
+    .for('key share')
   const groups = groupSkills(categories, keptSkills)
   const places = placeGroups(groups.map(({ skills }) => skills.length))
   const placedSkills = groups
@@ -67,8 +71,9 @@ export async function startSkillNodes(
       ? await tx
           .insert(skillNodeTable)
           .values(
-            newSkills.map(({ name, x, y }) => ({
+            newSkills.map(({ name, categoryId, x, y }) => ({
               skillTreeId: tree.id,
+              categoryId,
               name,
               x,
               y,
@@ -114,8 +119,8 @@ function groupSkills(
   const seen = new Set<string>()
   let room = SKILL_LIMIT - keptSkills.length
   /** Returns the skill for a category, or nothing when its name or the room is used up. */
-  const take = (categoryName: string): StartSkill[] => {
-    const name = normalizeSkillName(categoryName)
+  const take = (category: { id: number; name: string }): StartSkill[] => {
+    const name = normalizeSkillName(category.name)
     if (seen.has(name)) return []
     const keptSkill = keptSkills.find(
       (skill) => normalizeSkillName(skill.name) === name,
@@ -125,19 +130,19 @@ function groupSkills(
     seen.add(name)
     if (keptSkill) return [keptSkill]
     room--
-    return [{ name: categoryName }]
+    return [{ name: category.name, categoryId: category.id }]
   }
 
   // Before any child: "Work" itself matters more than a "Work" inside "Home".
   const groups = categories
     .filter(({ parentId }) => parentId === null)
-    .map((root) => ({ root, parent: take(root.name) }))
+    .map((root) => ({ root, parent: take(root) }))
     .map(({ root, parent }) => ({
       skills: [
         ...parent,
         ...categories
           .filter(({ parentId }) => parentId === root.id)
-          .flatMap(({ name }) => take(name)),
+          .flatMap(take),
       ],
       hasParent: parent.length > 0,
     }))

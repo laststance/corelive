@@ -424,6 +424,7 @@ export const MAC_SETTINGS: ReferencePage = {
     },
     {
       title: 'In every section',
+      isRare: true,
       entries: [
         {
           name: 'Search settings',

@@ -31,7 +31,7 @@ export function textsOf({
   steps = [],
   ways = [],
   worked,
-  stuck,
+  stuck = [],
   notes = [],
 }: Article): string[] {
   const inSteps = (list: readonly Step[]): string[] =>
@@ -50,7 +50,7 @@ export function textsOf({
       ],
     ),
     ...(worked ? [worked] : []),
-    ...(stuck ? [stuck] : []),
+    ...stuck.flatMap(({ sign, text }) => [sign, text]),
     ...notes,
   ]
 }
