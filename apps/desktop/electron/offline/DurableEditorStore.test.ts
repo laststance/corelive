@@ -1979,7 +1979,7 @@ test('a finished line that was split with Return keeps its record when the brows
   store.edit('- [x] Water\n the plants\nLater', { start: 11, end: 11 })
 
   // Act
-  store.edit('- [x] Water the plants\nLater')
+  store.editBack('- [x] Water the plants\nLater')
   await store.settleCorrections()
 
   // Assert
@@ -2040,7 +2040,7 @@ test('a finished line that the browser brings back above another one leaves the 
   await store.flush()
 
   // Act
-  store.edit('- [x] Tea\n- [x] Milk')
+  store.editBack('- [x] Tea\n- [x] Milk')
   await store.settleCorrections()
   await store.flush()
 
@@ -2178,9 +2178,120 @@ test('Command+Z goes on with the finished line when the typing after it is gone'
   expect(await pressUndo(store)).toBe(false)
 
   // Act: the browser takes the typing back.
-  store.edit('- [x] Tea')
+  store.editBack('- [x] Tea')
   await pressUndo(store)
 
   // Assert
   expect(store.getSnapshot().text).toBe('Tea')
+})
+
+// Value: protects=the record of each line; fails_when=the browser goes back to a text, and a record comes to another line because both look alike in the text; no_claim=the keys, see line-marks.test.ts.
+test.each([
+  [
+    'a paste of the same lines in another order',
+    'Tea\nMilk',
+    '- [x] Milk\n- [x] Tea',
+    0,
+    20,
+  ],
+  ['deleting the first of two equal lines', 'Tea\nTea', '- [x] Tea', 0, 10],
+])(
+  'after %s, a step back gives each line its own record',
+  async (_how, note, text, start, end) => {
+    // Arrange
+    const { store, worker } = await createFixture(note)
+    await store.completeLines(0, note.length)
+    const before = store.getSnapshot().text
+    const records = [store.completionAt(0), store.completionAt(10)]
+    store.edit(text, { start, end })
+    await store.flush()
+    await store.settleCorrections()
+
+    // Act
+    store.editBack(before)
+    await store.flush()
+    await store.settleCorrections()
+
+    // Assert
+    expect([store.completionAt(0), store.completionAt(10)]).toEqual(records)
+    expect(await finishedTitles(worker)).toEqual(note.split('\n').sort())
+  },
+)
+
+// Value: protects=whole words; fails_when=the caret stays where it was while a finish moves the words, so that the next letter lands in another one; no_claim=a caret in another line.
+test('the caret keeps its place in the words when a line with a space at its end is finished', async () => {
+  // Arrange
+  const { store } = await createFixture('Water plants ')
+
+  // Act
+  const finishing = store.completeAt(0)
+  store.edit('Water plXants ', { start: 8, end: 8 })
+  store.setSelection({ start: 9, end: 9, direction: 'none' })
+  await finishing
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('- [x] Water plXants ')
+  expect(store.getSelection()).toMatchObject({ start: 15, end: 15 })
+})
+
+// Value: protects=the last letters of a full note; fails_when=the mark of a finish takes the room that a letter was promised, and nothing can be saved any more; no_claim=a note that was too long before.
+test('a letter that fits into a full note while a line is being finished is saved', async () => {
+  // Arrange
+  const rest = 'x'.repeat(50_994)
+  const { store } = await createFixture(`Tea\n${rest}`)
+
+  // Act
+  const finishing = store.completeAt(0)
+  store.edit(`Tesa\n${rest}`, { start: 2, end: 2 })
+  await finishing
+
+  // Assert
+  expect(await store.flush()).toBe(true)
+  expect(store.getSnapshot().text).toBe(`- [x] Tesa\n${rest}`)
+})
+
+test('finishing a line again does not take the caret of another finished line with it', async () => {
+  // Arrange
+  const { store } = await createFixture('Tea\nMilk')
+  await store.completeLines(0, 8)
+  await pressUndo(store)
+  store.setSelection({ start: 7, end: 7, direction: 'none' })
+
+  // Act
+  expect(store.redoStep()).toBe(true)
+  await store.inTurn(async () => undefined)
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('- [x] Tea\n- [x] Milk')
+  expect(store.isJustFinished()).toBe(false)
+})
+
+test('the same words typed once more do not make Command+Z open a line', async () => {
+  // Arrange
+  const { store } = await createFixture('Tea\nMilk')
+  await store.completeAt(0)
+  store.edit('- [x] Tea\nOat', { start: 10, end: 14 })
+
+  // Act
+  store.edit('- [x] Tea\nMilk', { start: 10, end: 13 })
+
+  // Assert
+  expect(await pressUndo(store)).toBe(false)
+})
+
+// Value: protects=writing that nobody finished; fails_when=a pasted line gets the record of the line that it was pasted into; no_claim=none beyond protects.
+test('a line that is pasted into one that is being finished stays open', async () => {
+  // Arrange
+  const { store, worker } = await createFixture('Cold Tea')
+
+  // Act
+  const finishing = store.completeAt(0)
+  store.edit('Coffee\nHot Tea', { start: 0, end: 4 })
+  await finishing
+  await store.flush()
+  await store.settleCorrections()
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Coffee\n- [x] Hot Tea')
+  expect(await finishedTitles(worker)).toEqual(['Hot Tea'])
 })

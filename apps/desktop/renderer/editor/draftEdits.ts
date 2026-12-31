@@ -119,6 +119,46 @@ export function editDraftRows(
   return { rows, edit }
 }
 
+/** Gives a note the rows back that it had with the same text, with their names and records.
+ * The rows that stayed all the time have the same name in both.
+ * @param known - The rows as they were with that text.
+ * @param gone - See {@link editDraftRows}.
+ * @example const { rows, edit } = returnToRows(buffer.rows, known, version, buffer.gone)
+ */
+export function returnToRows(
+  previous: readonly DraftRow[],
+  known: readonly DraftRow[],
+  version: number,
+  gone: Map<string, string>,
+): { rows: DraftRow[]; edit: DraftEdit } {
+  const most = Math.min(previous.length, known.length)
+  let above = 0
+  while (above < most && previous[above]!.id === known[above]!.id) above++
+  let below = 0
+  while (
+    below < most - above &&
+    previous.at(-1 - below)!.id === known.at(-1 - below)!.id
+  )
+    below++
+  const removed = previous.slice(above, previous.length - below)
+  const inserted = known.slice(above, known.length - below)
+  for (const { completionId, text } of removed)
+    if (completionId) gone.set(completionId, text)
+  for (const { completionId } of inserted)
+    if (completionId) gone.delete(completionId)
+  return {
+    rows: [...known],
+    edit: {
+      version,
+      removedIds: removed.map(({ id }) => id),
+      inserted,
+      beforeId: previous[above - 1]?.id ?? null,
+      afterId: previous[previous.length - below]?.id ?? null,
+      index: above,
+    },
+  }
+}
+
 /** Tells whether an edit takes all words of a row away, whatever spaces around them it leaves.
  * @param rowStart - Where the row starts in the note.
  * @example hasAllWords('  - [ ] Tea ', 0, { start: 8, end: 11 }) // => true
@@ -288,6 +328,20 @@ export function remapEditorSelection(
     if (found < 0 || !old) return rowStart
     const current = next[found]!.text
     const column = Math.min(Math.max(0, value - start), old.text.length)
+    if (current === old.text) return rowStart + column
+    // A finish and its opposite only change what stands around the words, and the mark comes before them.
+    const words = [old.text, current, old.text.trim(), current.trim()].find(
+      (each) =>
+        each.trim() !== '' && old.text.includes(each) && current.includes(each),
+    )
+    if (words !== undefined) {
+      const place = column - old.text.lastIndexOf(words)
+      return (
+        rowStart +
+        current.lastIndexOf(words) +
+        Math.min(Math.max(0, place), words.length)
+      )
+    }
     let suffix = 0
     while (
       suffix < old.text.length &&

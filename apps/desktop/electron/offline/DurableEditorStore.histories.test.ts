@@ -252,14 +252,14 @@ class Expected {
   /** Opening and an agent can leave other spaces or lines behind than the ones that were there. */
   private isExact = true
 
-  /** @param after - Typing can also bring back the text from before it, and Command+Z then goes on with the line. */
-  type(note: number, before: string, after: string): void {
+  type(note: number, before: string): void {
     this.typed.push(before)
     this.untyped = []
-    this.leaveLines(note, before, after)
+    this.leaveLines(note, before, null)
   }
 
-  private leaveLines(note: number, before: string, after: string): void {
+  /** @param after - The text of a step of the browser. Without typing, Command+Z goes on with the line. */
+  private leaveLines(note: number, before: string, after: string | null): void {
     const { past, isExact } = this
     if (past.length > 0) this.typedOver = { note, text: before, past, isExact }
     const isBack =
@@ -363,7 +363,7 @@ test.each(HISTORIES)(
           : expected.forward(note, before)
       const isForLine = await mac[key]()
       // The browser writes the text of the typing.
-      if (!isForLine && step?.finished === 0) mac.store.edit(step.text!)
+      if (!isForLine && step?.finished === 0) mac.store.editBack(step.text!)
       expect(isForLine).toBe(step !== null && step.finished !== 0)
       finishedCount += step?.finished ?? 0
       const text = step?.text ?? null
@@ -389,7 +389,7 @@ test.each(HISTORIES)(
         const after = before.slice(0, place) + piece + before.slice(place)
         store.edit(after, caret)
         expect(mac.text()).toBe(after)
-        expected.type(note, before, after)
+        expected.type(note, before)
       } else if (kind === 3) {
         const to = Math.min(before.length, place + 1 + random(12))
         store.setSelection(caret)
@@ -398,7 +398,7 @@ test.each(HISTORIES)(
         const after = before.slice(0, start) + before.slice(end)
         store.edit(after, { start, end })
         expect(mac.text()).toBe(after)
-        if (after !== before) expected.type(note, before, after)
+        if (after !== before) expected.type(note, before)
       } else if (kind <= 5) {
         store.setSelection(caret)
         // Sometimes the account gets lines in the same moment, or the person writes on below.
@@ -410,7 +410,7 @@ test.each(HISTORIES)(
         if (isWritingOn) {
           const { length } = before
           store.edit(written, { start: length, end: length })
-          expected.type(note, before, written)
+          expected.type(note, before)
         }
         const isFinished = await finishing
         await sending

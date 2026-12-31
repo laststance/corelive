@@ -374,6 +374,10 @@ function PreparedEditor({
       if (feedback?.expiresAt !== undefined) setFeedback(null)
       store.edit(text, range)
     },
+    onStep: (text) => {
+      if (feedback?.expiresAt !== undefined) setFeedback(null)
+      store.editBack(text)
+    },
     onKeep: (field, caret) => {
       if (state.exitPending) return
       const { value, selectionStart, selectionEnd } = field

@@ -26,6 +26,7 @@ import {
   diffDraftRows,
   editDraftRows,
   remapEditorSelection,
+  returnToRows,
   type DraftEdit,
 } from './draftEdits'
 import type { EditorSelection } from './editorInput'
@@ -51,6 +52,8 @@ type Buffer = {
   corrected: Set<string>
   /** The text of finished lines that went away from the note, by their completion; see {@link editDraftRows}. */
   gone: Map<string, string>
+  /** The rows of each text since it last changed by itself, for the steps of the browser. */
+  trail: (readonly DraftRow[])[]
   acknowledged: number
   edits: DraftEdit[]
   selection: EditorSelection
@@ -111,6 +114,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   'revision-conflict':
     'This record changed. Close the dialog and review its latest details.',
 }
+/** How many rows the texts have together that a note remembers for the steps of the browser. */
+const MOST_REMEMBERED_ROWS = 500_000
 const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
 const rowsText = (rows: readonly DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
@@ -191,6 +196,32 @@ function openPendingRow(
   }))
 }
 
+/** Finds the row that has more letters of a line, after it was split or another text was pasted into it.
+ * An edit is one piece, so what is left of the line stands at the start of the first row and at the end of the last one.
+ * @example findMostOf('Cold Tea', rowsOf('Coffee\nHot Tea')) // => the row "Hot Tea"
+ */
+function findMostOf(
+  text: string,
+  inserted: readonly DraftRow[],
+): DraftRow | undefined {
+  const written = inserted.filter((row) => row.text.trim() !== '')
+  const [first] = inserted
+  const last = inserted.at(-1)
+  if (!first || !last || written.length < 2) return written[0]
+  let start = 0
+  while (start < text.length && text[start] === first.text[start]) start++
+  let end = 0
+  while (
+    end < text.length - start &&
+    text.at(-1 - end) === last.text.at(-1 - end)
+  )
+    end++
+  const isLast =
+    text.slice(text.length - end).trim().length >
+    text.slice(0, start).trim().length
+  return isLast ? last : first
+}
+
 /** Lets letters that somebody typed into a line while main finished it stay in the finished line.
  * They made a new row out of it, which knows nothing of the record. When the line was split, its first words go on.
  * Words that replaced the whole line are a new line.
@@ -203,30 +234,19 @@ function finishPendingRow(
   { draft }: OfflineDraftRecord,
 ): void {
   if (!draft.rows.some((row) => row.completionId === completionId)) return
-  const line = buffer.base.rows.find(({ id }) => id === rowId)
-  const title = getKeepLineIntent(line?.text ?? '', 0)?.title.trim()
-  let current = line
+  let current = buffer.base.rows.find(({ id }) => id === rowId)
   buffer.edits = buffer.edits.map((edit) => {
-    if (!line || !current || edit.removedIds[0] !== current.id) return edit
+    if (!current || edit.removedIds[0] !== current.id) return edit
     const { inserted } = edit
-    const last = inserted.at(-1)
-    // A break before its first word moves the whole line down.
-    const isMoved = title && last?.text.trimEnd().endsWith(title)
-    const words = isMoved
-      ? last
-      : inserted.find(({ text }) => text.trim() !== '')
-    current = edit.isRewritten ? undefined : (words ?? inserted[0])
-    if (!words || edit.isRewritten) return edit
+    const line = findMostOf(current.text, inserted)
+    current = edit.isRewritten ? undefined : (line ?? inserted[0])
+    if (!line || edit.isRewritten) return edit
     buffer.corrected.add(completionId)
     return {
       ...edit,
       inserted: inserted.map((row) =>
-        row === words
-          ? {
-              id: row.id,
-              text: checkedLater(line.text, row.text),
-              completionId,
-            }
+        row === line
+          ? { id: row.id, text: checkedLater(row.text), completionId }
           : row,
       ),
     }
@@ -422,27 +442,45 @@ export class DurableEditorStore {
     this.cancelAutosave()
   }
 
+  /** Applies a step that the browser took back or did again.
+   *
+   * It always leads to a text that the note has had, so the rows of that text say which finished line came back. Two
+   * lines with the same words, or with the same beginning, look alike in the text alone.
+   * @example store.editBack(field.value)
+   */
+  editBack(text: string): void {
+    const buffer = this.current
+    const trail = [...(buffer?.trail ?? [])].reverse()
+    const known = trail.find((rows) => rowsText(rows) === text)
+    this.edit(text, undefined, known ?? [])
+  }
+
   /** Applies a browser edit immediately and schedules the existing 400ms autosave delay.
+   * @param known - The rows of this text, when the browser goes back to it. They are none when nobody remembers them.
    * @example store.edit(nextText, capturedSelection)
    */
-  edit(text: string, range?: TextEditRange): void {
+  edit(text: string, range?: TextEditRange, known?: readonly DraftRow[]): void {
     const buffer = this.current
     if (!buffer || this.main.phase !== 'ready') return
     const before = rowsText(buffer.rows)
     if (text === before) return
     const previous = buffer.rows
-    const { rows, edit } = editDraftRows(
-      previous,
-      text,
-      range ?? findRange(before, text),
-      ++buffer.version,
-      undefined,
-      // In a category for notes, a checked line is only text.
-      this.isKeepMode() && !this.isForNotes(buffer.categoryId)
-        ? buffer.gone
-        : undefined,
-    )
+    const version = ++buffer.version
+    const { rows, edit } = known?.length
+      ? returnToRows(previous, known, version, buffer.gone)
+      : editDraftRows(
+          previous,
+          text,
+          range ?? findRange(before, text),
+          version,
+          undefined,
+          // In a category for notes, a checked line is only text.
+          this.isKeepMode() && !this.isForNotes(buffer.categoryId)
+            ? buffer.gone
+            : undefined,
+        )
     buffer.rows = rows
+    this.remember(buffer, previous)
     buffer.edits.push(edit)
     buffer.editedRowId = edit.inserted.at(-1)?.id ?? null
     // A line that only comes back has its words already, and a hundred of them would keep the window waiting.
@@ -455,19 +493,34 @@ export class DurableEditorStore {
       if (completionId && (old.get(completionId) ?? words) !== words)
         buffer.corrected.add(completionId)
     this.coalesce(buffer)
-    this.leaveSteps(buffer, previous, text)
+    this.leaveSteps(buffer, previous, known !== undefined)
     this.publish()
     this.scheduleAutosave()
   }
 
+  /** Keeps the rows that the browser can come back to, since the text last changed by itself.
+   * @param previous - The rows before this edit.
+   * @example this.remember(buffer, previous)
+   */
+  private remember(buffer: Buffer, previous: readonly DraftRow[]): void {
+    const { trail } = buffer
+    if (trail.length === 0) trail.push(previous)
+    trail.push(buffer.rows)
+    const most = Math.max(
+      2,
+      Math.floor(MOST_REMEMBERED_ROWS / buffer.rows.length),
+    )
+    if (trail.length > most) trail.splice(0, trail.length - most)
+  }
+
   /** Gives Command+Z to the typing, or back to the last line when the browser has taken all typing back.
    * @param previous - The rows before this edit.
-   * @example this.leaveSteps(buffer, previous, text)
+   * @example this.leaveSteps(buffer, previous, isStep)
    */
   private leaveSteps(
     buffer: Buffer,
     previous: readonly DraftRow[],
-    text: string,
+    isStep: boolean,
   ): void {
     const { categoryId: noteId, rows } = buffer
     if (this.past.length > 0)
@@ -476,8 +529,9 @@ export class DurableEditorStore {
     this.future = []
     this.hasTyped = true
     const { typedOver } = this
-    if (typedOver?.noteId !== noteId || rowsText(typedOver.rows) !== text)
-      return
+    // Whoever types the same words again has done something new.
+    if (!isStep || typedOver?.noteId !== noteId) return
+    if (rowsText(typedOver.rows) !== rowsText(rows)) return
     this.past = typedOver.past
     // The same text has the same rows, but the ones that were typed in have new names.
     for (const step of this.past) {
@@ -697,7 +751,9 @@ export class DurableEditorStore {
     }
     this.completing.add(row.id)
     this.hasTyped = false
-    buffer.finishedCaret = buffer.selection.end
+    // Only the caret in this line goes on below it.
+    const isInLine = this.rowAt(buffer.selection.end) === row
+    buffer.finishedCaret = isInLine ? buffer.selection.end : null
     this.cancelAutosave()
     try {
       return await this.enqueue(async () => {
@@ -1789,6 +1845,7 @@ export class DurableEditorStore {
         editedRowId: null,
         corrected: new Set(),
         gone: new Map(),
+        trail: [],
         acknowledged: 0,
         edits: [],
         selection: { start, end, direction: 'none' },
@@ -1845,6 +1902,8 @@ export class DurableEditorStore {
     buffer.edits = buffer.edits.filter((edit) => edit.version > acknowledged)
     buffer.rows = applyDraftEdits(record.draft.rows, buffer.edits)
     if (rowsText(previous) === rowsText(buffer.rows)) return
+    // From here on, the browser goes back to no text from before.
+    buffer.trail = []
     buffer.selection = remapEditorSelection(
       previous,
       buffer.rows,

@@ -287,6 +287,9 @@ function freeCategoryName(state: OfflineWorkspace, fileName: string): string {
   }
 }
 
+/** The characters of "- [x] ", which finishing a line adds to its note. */
+const CHECK_MARK_LENGTH = 6
+
 /**
  * Commits editor commands, captured Undo and outgoing completion identities together.
  * The storage worker owns one instance for the device workspace. Renderer commands
@@ -420,7 +423,8 @@ export class WorkspaceService {
           stored?.retiredCompletions[completionId] ??
           stored?.completions[completionId]
         if (!record?.rawText || record.cancelled) continue
-        if (hasWordsOf(text, record.rawText, record.title ?? null)) continue
+        // The name can come from CoreLive Dashboard, so it says nothing about a box here.
+        if (hasWordsOf(text, record.rawText)) continue
         await this.execute({
           type: 'correctWords',
           commandId: this.nextId(),
@@ -1795,9 +1799,13 @@ export class WorkspaceService {
       Math.max(0, command.rows.length - 1),
     )
 
+    // Letters that came during a finish fitted into the note without the mark of that finish.
+    const marks = command.rows.filter(({ completionId }) => completionId)
+    const allowed = getDraftInputLimit(draft) + marks.length * CHECK_MARK_LENGTH
+
     if (
       unique.size !== command.rows.length ||
-      length > getDraftInputLimit(draft) ||
+      length > allowed ||
       command.rows.some((row) => row.text.includes('\n'))
     )
       throw new WorkspaceCommandError('invalid-row')
