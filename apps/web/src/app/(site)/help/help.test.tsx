@@ -287,7 +287,7 @@ test('a small picture opens at its own size over the page, and Escape goes back'
 
   // Assert
   expect(screen.queryByRole('dialog')).toBeNull()
-  expect(screen.getByRole('heading', { level: 1 })).toBeVisible()
+  await waitFor(() => expect(link).toHaveFocus())
 })
 
 test('an article leads to the ones before and after it, but a problem does not', async () => {

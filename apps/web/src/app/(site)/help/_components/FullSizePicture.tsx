@@ -1,7 +1,7 @@
 'use client'
 
 import type { StaticImageData } from 'next/image'
-import { useState, type MouseEvent } from 'react'
+import { useRef, useState, type MouseEvent } from 'react'
 
 import {
   Dialog,
@@ -39,10 +39,13 @@ export function FullSizePicture({
   height: number
 }) {
   const [isOpen, setIsOpen] = useState(false)
-  const open = (event: MouseEvent): void => {
+  /** The pressed link, which gets the focus back. */
+  const opener = useRef<HTMLAnchorElement>(null)
+  const open = (event: MouseEvent<HTMLAnchorElement>): void => {
     // The browser opens a new tab itself.
     if (event.metaKey || event.ctrlKey || event.shiftKey) return
     event.preventDefault()
+    opener.current = event.currentTarget
     setIsOpen(true)
   }
   const linkClass = cn(TEXT_LINK_CLASS, 'pointer-coarse:py-3')
@@ -63,7 +66,13 @@ export function FullSizePicture({
         Open it in full size
       </a>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] sm:w-fit sm:max-w-[calc(100%-2rem)]">
+        <DialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            opener.current?.focus()
+          }}
+          className="max-h-[calc(100dvh-2rem)] grid-cols-[minmax(0,1fr)] sm:w-fit sm:max-w-[calc(100%-2rem)]"
+        >
           <DialogTitle className="type-body pr-8 font-medium">
             {title}
           </DialogTitle>
