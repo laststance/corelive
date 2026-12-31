@@ -134,7 +134,7 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Show on all desktops',
           words: 'spaces fullscreen follow',
-          text: 'Shows LiveEditor on every desktop of your Mac, also beside an app that fills the screen. The switch in the ⋯ menu of LiveEditor is the same setting.',
+          text: 'Shows LiveEditor on every desktop of your Mac. The switch in the ⋯ menu of LiveEditor is the same setting.',
           starts: 'Off',
         },
         {
@@ -160,7 +160,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Reset',
-          text: 'Appears beside the value of a slider. It brings back the first value. For **Window opacity**, it sets 100%.',
+          text: 'Appears beside the value of a slider. For **Window opacity**, it sets 100%. For **Clear delay** and **Show Undo for**, it brings back the first value, after you changed it.',
         },
       ],
     },

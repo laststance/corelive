@@ -46,7 +46,7 @@ export const TOPICS: readonly Topic[] = [
         notes: [
           '**Start at login**, updates, the Chrome extension and AI agents need CoreLive in the Applications folder. When you look for an update before the move, CoreLive offers it too. With **Not Now**, everything stays as it is.',
           'You can also drag CoreLive to the Applications folder first.',
-          'macOS can ask for the password of your Mac, because the folder belongs to all people who use it.',
+          'macOS can ask for the name and password of an administrator, when your account may not change that folder.',
         ],
         picture: 'move-to-applications',
         explains: [
@@ -292,7 +292,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'It is open, but it does not react',
-            text: 'Open the Apple menu, and choose __Force Quit…__ there. Choose CoreLive, and press __Force Quit__. Then open it again. What CoreLive saved is still there.',
+            text: 'Open the Apple menu, and choose __Force Quit…__ there. Choose CoreLive, and press __Force Quit__. Then open it again. When it is not in that list, restart your Mac. What CoreLive saved is still there.',
           },
           {
             title:
@@ -388,7 +388,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title:
               'You opened a file again, and its text took the place of yours',
-            text: 'Press **Details**, and look under “Recovery copies”. CoreLive keeps your text there, and **Restore writing** puts it back into the note.',
+            text: 'Press **Details**, and look under “Recovery copies”. CoreLive keeps your text there. **Restore writing** adds it to the end of a note, below the text of the file.',
           },
         ],
         worked:
@@ -406,7 +406,7 @@ export const TOPICS: readonly Topic[] = [
         steps: [
           'If it still does nothing, press [[⌘,]] in CoreLive, and choose **Shortcuts & sound** on the left.',
           'Click the button beside **Shortcut**. When it says “Click to set”, the shortcut was off.',
-          'Press other keys, for example [[⌃]], [[⌥]] and [[Space]] together.',
+          'Press other keys, for example [[⇧]], [[⌥]] and [[Space]] together.',
         ],
         ways: [
           {
@@ -445,6 +445,7 @@ export const TOPICS: readonly Topic[] = [
               'Open the menu at the top left, and choose **Manage categories…** there.',
               'Click the category, and turn off **For notes**.',
               'Press **Save**, and close the menu with [[esc]].',
+              'Click in the line, and press [[⌘ Enter]].',
             ],
           },
         ],
@@ -526,11 +527,11 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'You signed in with another account',
-            text: 'A Mac stays with the first account that you connect it with, and sends nothing to another one. Sign in with the first one.',
+            text: 'A Mac stays with the first account that you connect it with, and sends nothing to another one. Press **Sign out** in **Settings ▸ Account**, and log out of CoreLive Dashboard in your browser too. Then sign in with the first one.',
           },
           {
             title: 'Settings ▸ Account says “1 change needs a look”',
-            text: 'You changed a category here and in CoreLive Dashboard at the same time. Press it, and choose which one to keep.',
+            text: 'A change of a category did not reach your account, and lines in a new category wait for it. Press it. The page says what happened, and has a button when you can decide.',
           },
           {
             title: 'Settings ▸ Account says that lines wait',
@@ -703,7 +704,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When the old name is still there, open the menu again, and choose your new category in the list.',
         notes: [
-          'To move a finished line, press **Details**, and **Change category** beside it. To move an open line, cut it, open the other note, and paste it there.',
+          'To give a finished line another category, press **Details**, and **Change category** beside it. Its words stay in the old note. To move an open line, cut it, open the other note, and paste it there.',
           'With **Inside**, a category belongs to another one, such as Garden to Home. There are two levels.',
           'To rename or delete a category, choose **Manage categories…** and click it. When you delete one, you choose which category gets its writing.',
           'General keeps its name, and it cannot be deleted.',
@@ -736,7 +737,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Headings, bold words and links',
-            text: 'Write `# Title` for a heading, `**bold**` for bold words, and `[name](address)` for a link. These signs are called Markdown. CoreLive draws the words bigger or bold, and your signs stay in the text.',
+            text: 'Write `# Title` for a heading, `**bold**` for bold words, and `[name](address)` for a link. These signs are called Markdown. CoreLive draws headings and bold words heavier, and underlines links. Your signs stay in the text.',
             picture: 'notes',
           },
         ],
@@ -828,7 +829,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'On every desktop',
-            text: 'Turn on **Show on all desktops** in the ⋯ menu at the top right of the window. CoreLive is then also beside an app that fills the screen.',
+            text: 'Turn on **Show on all desktops** in the ⋯ menu at the top right of the window.',
           },
           {
             title: 'Gone when you click another app',
@@ -906,7 +907,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Light or dark',
-            text: 'Choose **Light**, **Dark** or **System** under **Mode**. System follows your Mac. It is there with the palette **Default**.',
+            text: 'Choose **Light**, **Dark** or **System** under **Mode**. System follows your Mac. You can choose it only with the palette **Default**.',
           },
           {
             title: 'Other colors for all windows',
@@ -1365,12 +1366,12 @@ export const TOPICS: readonly Topic[] = [
           'Open [CoreLive Dashboard](/home). In CoreLive it is in the menu of the icon at the top right: **Open Dashboard in browser ↗**.',
           'Click a day to see what you finished.',
         ],
-        worked: 'You see your newest lines, and your year below them.',
+        worked: 'You see today at the top, and your year below it.',
         stuck:
           'When you see a sign-in page, sign in with the same account as in CoreLive. When a line is missing, [look here](/help/missing-in-dashboard).',
         notes: [
           'To save a day as a picture, click the day, and press **Save as image**.',
-          'Each cell of the year is one day. When you have older lines, **Earlier year** shows the 365 days before. [Your year in CoreLive for Mac](/help/your-year) shows the same without an account.',
+          'Each cell of the year is one day. When you have older lines, the arrow to the left above the year (**Earlier year**) shows the 365 days before. [Your year in CoreLive for Mac](/help/your-year) shows the same without an account.',
           'The **Journal** lists all finished lines. You can search it, or choose a period and a category.',
           '**Download as text** in its Settings saves all of your finished lines in one file.',
           '**Skill Tree** holds only tasks from the old web to-do list. Lines from CoreLive for Mac are in the journal.',

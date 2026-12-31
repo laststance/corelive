@@ -118,7 +118,7 @@ const PICTURES: Readonly<
   'settings-chrome': {
     light: settingsChromeLight,
     dark: settingsChromeDark,
-    alt: 'Application in Settings. How to add it to Chrome is open and shows three steps, with the button Show extension folder. The switch Chrome extension is above it.',
+    alt: 'Application in Settings. How to add it to Chrome is open and shows the first step, with the button Show extension folder. The switch Chrome extension is above it.',
     says: 'The steps are also in Settings.',
   },
   'category-form': {
@@ -184,7 +184,7 @@ const PICTURES: Readonly<
   notes: {
     light: notesLight,
     dark: notesDark,
-    alt: 'A note with a heading in bold, two bold words and one word marked as code.',
+    alt: 'A note with a heading, two words in bold, and a link that is underlined.',
     says: 'Markdown stands out, and the text stays as you typed it.',
   },
   recovery: {

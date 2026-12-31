@@ -465,7 +465,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       },
       {
         name: 'restore_recovery_copy',
-        title: 'Restore preserved writing',
+        title: 'Restore a recovery copy',
         text: 'Adds the copy to the end of a note. What is in the note stays.',
         ask: 'Put the kept copy of my Work note into General.',
       },
