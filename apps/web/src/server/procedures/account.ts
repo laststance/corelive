@@ -1,7 +1,13 @@
 import { clerkClient } from '@clerk/nextjs/server'
 import { AccountWhoamiOutputSchema } from '@corelive/desktop-contract/offline-sync'
 
-import { authMiddleware } from '@/server/middleware/auth'
+import { deleteAccountData } from '@/server/deletedAccount/deleteAccountData'
+import { deleteSignIn } from '@/server/deletedAccount/deleteSignIn'
+import { authMiddleware, signInMiddleware } from '@/server/middleware/auth'
+import {
+  DeleteAccountInputSchema,
+  DeleteAccountOutputSchema,
+} from '@/server/schemas/account'
 
 /**
  * Reads the primary email of a Clerk user server-side, whenever `User.email` is still null (EA2).
@@ -41,3 +47,19 @@ export const whoami = authMiddleware
     email:
       context.user.email ?? (await readClerkPrimaryEmail(context.user.clerkId)),
   }))
+
+/**
+ * Deletes the account of the caller for good, when Settings ▸ Delete account is confirmed.
+ *
+ * The data goes first. If Clerk fails after that, the person can still sign in and press again; the
+ * other order could leave data that nobody can reach. Every step can be repeated.
+ * @returns `isSignInDeleted`: false when the data is gone and the sign-in is not.
+ * @example await orpc.account.delete.call({ confirmation: 'delete' }) // => { isSignInDeleted: true }
+ */
+export const deleteAccount = signInMiddleware
+  .input(DeleteAccountInputSchema)
+  .output(DeleteAccountOutputSchema)
+  .handler(async ({ context }) => {
+    await deleteAccountData(context.clerkId)
+    return { isSignInDeleted: await deleteSignIn(context.clerkId) }
+  })

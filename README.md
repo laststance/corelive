@@ -68,6 +68,8 @@ Your writing is on your Mac, in `~/Library/Application Support/CoreLive/offline/
 
 [CoreLive Dashboard](https://corelive.app/home) is optional. When you sign in and connect a Mac, your finished lines go to your account with their times, also the earlier ones, and so do the names and colors of your categories. A file that you opened is a category with the name of the file. The text of your notes and files stays on the Mac.
 
+To delete the account and everything in it, open **Settings ▸ Delete account** on the website. The [privacy page](https://corelive.app/privacy) says what CoreLive keeps, where, and who can see it.
+
 ## Develop
 
 The repository holds four packages:

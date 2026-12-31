@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next'
 
 /** Every page that a visitor can read without an account. */
-const PUBLIC_PATHS = ['/', '/download'] as const
+const PUBLIC_PATHS = ['/', '/download', '/privacy'] as const
 
 /** Lists the public pages for search engines. */
 export default function sitemap(): MetadataRoute.Sitemap {

@@ -2,13 +2,13 @@
 import { randomUUID } from 'node:crypto'
 
 import { call } from '@orpc/server'
-import { DrizzleQueryError, eq, or } from 'drizzle-orm'
+import { DrizzleQueryError, eq, inArray, or } from 'drizzle-orm'
 import type { PoolClient } from 'pg'
 import { Webhook } from 'svix'
 import { afterEach, expect, test, vi, type MockInstance } from 'vitest'
 
 import { db } from '@/db'
-import { categoryTable, userTable } from '@/db/schema'
+import { categoryTable, deletedAccountTable, userTable } from '@/db/schema'
 import type * as LoggerModule from '@/lib/logger'
 import { listCategories } from '@/server/procedures/category'
 import { describeIfDb } from '@/server/procedures/describeIfDb'
@@ -129,8 +129,24 @@ afterEach(async () => {
     await db.delete(categoryTable).where(eq(categoryTable.userId, user.id))
     await db.delete(userTable).where(eq(userTable.id, user.id))
   }
+  if (createdClerkIds.size > 0) {
+    await db
+      .delete(deletedAccountTable)
+      .where(inArray(deletedAccountTable.clerkId, [...createdClerkIds]))
+  }
   createdClerkIds.clear()
 })
+
+/** Builds a signed `user.deleted` request, as Clerk sends it after an account was deleted there. @example userDeletedRequest('msg_1', 'test_webhook_delivery_…') */
+function userDeletedRequest(messageId: string, clerkId: string): Request {
+  return signedWebhookRequest(
+    messageId,
+    JSON.stringify({
+      type: 'user.deleted',
+      data: { id: clerkId, object: 'user', deleted: true },
+    }),
+  )
+}
 
 /**
  * Builds a signed `user.created` request for one account.
@@ -175,6 +191,46 @@ async function createAccountThroughMiddleware(clerkId: string): Promise<void> {
 }
 
 describeIfDb('Clerk webhook deliveries against an existing database', () => {
+  test('an account that was deleted in Clerk leaves nothing behind, and a repeated event changes nothing', async () => {
+    // Arrange
+    const clerkId = freshClerkId()
+    await createAccountThroughMiddleware(clerkId)
+
+    // Act
+    const first = await POST(userDeletedRequest('msg_deleted', clerkId))
+    const repeated = await POST(userDeletedRequest('msg_deleted', clerkId))
+
+    // Assert
+    expect([first.status, repeated.status]).toEqual([201, 201])
+    expect(await readAccountRows(clerkId)).toEqual({
+      userCount: 0,
+      categoryNames: [],
+    })
+  })
+
+  test('a user.created that arrives after the deletion does not bring the account back', async () => {
+    // Arrange
+    const clerkId = freshClerkId()
+    await POST(userDeletedRequest('msg_deleted_first', clerkId))
+
+    // Act
+    const late = await POST(
+      userCreatedRequest(
+        'msg_created_late',
+        clerkId,
+        `${clerkId}@example.com`,
+        'ada',
+      ),
+    )
+
+    // Assert
+    expect(late.status).toBe(201)
+    expect(await readAccountRows(clerkId)).toEqual({
+      userCount: 0,
+      categoryNames: [],
+    })
+  })
+
   test('completes a late user.created for an account the app already created, filling its name and email and keeping one "General"', async () => {
     // Arrange — the first authenticated request created the account before the webhook arrived.
     const clerkId = freshClerkId()

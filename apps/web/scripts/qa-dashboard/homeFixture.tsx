@@ -2,10 +2,10 @@ import { ORPCError, os } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { z } from 'zod'
 
-import { DashboardContent } from '@/app/(main)/home/_components/DashboardContent'
-import MainLayout from '@/app/(main)/layout'
-import SettingsPage from '@/app/(main)/settings/page'
-import { SkillTreeView } from '@/app/(main)/skill-tree/SkillTreeView'
+import { DashboardContent } from '@/app/(account)/(main)/home/_components/DashboardContent'
+import MainLayout from '@/app/(account)/(main)/layout'
+import SettingsPage from '@/app/(account)/(main)/settings/page'
+import { SkillTreeView } from '@/app/(account)/(main)/skill-tree/SkillTreeView'
 import {
   CATEGORY_DELETE_NOT_FOUND_REASON,
   type CategoryWithCount,

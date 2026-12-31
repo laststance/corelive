@@ -7,6 +7,8 @@ import { isPgError } from '@/db/isPgError'
 import { requireRow } from '@/db/requireRow'
 import { categoryTable, type User, userTable } from '@/db/schema'
 import { runTransaction } from '@/db/transaction'
+import { deleteSignIn } from '@/server/deletedAccount/deleteSignIn'
+import { isAccountDeleted } from '@/server/deletedAccount/isAccountDeleted'
 import { DEFAULT_CATEGORY_SEED } from '@/server/schemas/category'
 import { ServerTiming } from '@/server/timing/ServerTiming'
 
@@ -39,8 +41,8 @@ async function findUserByClerkId(
   return existingUser
 }
 
-/** Resolves webhook-synced users without writes and creates only a genuinely missing row when auth middleware first sees it. @param clerkUserId - Authenticated Clerk user identifier. @returns The existing, newly-created, or concurrent winning user row. @example `await resolveUser('user_123') // => { clerkId: 'user_123', ... }` */
-async function resolveUser(clerkUserId: string): Promise<User> {
+/** Resolves webhook-synced users without writes and creates only a genuinely missing row when auth middleware first sees it. @param clerkUserId - Authenticated Clerk user identifier. @returns The existing, newly-created, or concurrent winning user row, or null when the account was deleted. @example `await resolveUser('user_123') // => { clerkId: 'user_123', ... }` */
+async function resolveUser(clerkUserId: string): Promise<User | null> {
   const existingUser = await findUserByClerkId(clerkUserId)
   if (existingUser) return existingUser
 
@@ -49,6 +51,7 @@ async function resolveUser(clerkUserId: string): Promise<User> {
     // together, so a webhook-less user never reaches a procedure with zero
     // categories. `listCategories` keeps its own seed for accounts created before this.
     return await runTransaction(async (tx) => {
+      if (await isAccountDeleted(tx, clerkUserId)) return null
       const createdUser = requireRow(
         await tx
           .insert(userTable)
@@ -78,6 +81,24 @@ async function resolveUser(clerkUserId: string): Promise<User> {
   }
 }
 
+/**
+ * Reads who is calling and touches no user row.
+ *
+ * Only `account.delete` uses it: {@link authMiddleware} refuses a deleted account, but somebody whose
+ * sign-in could not be removed has to be able to try again.
+ */
+export const signInMiddleware = os
+  .$context<AuthInitialContext>()
+  .use(async ({ context, next }) => {
+    const clerkId = getClerkUserId(context.headers)
+    if (!clerkId) {
+      throw new ORPCError('UNAUTHORIZED', {
+        message: 'Authentication required',
+      })
+    }
+    return next({ context: { clerkId } })
+  })
+
 export const authMiddleware = os
   .$context<AuthInitialContext>()
   .use(async ({ context, next }) => {
@@ -106,6 +127,13 @@ export const authMiddleware = os
     const user = await serverTiming.measure('user', async () =>
       resolveUser(clerkUserId),
     )
+    if (user === null) {
+      // The server may have stopped between the two steps of the deletion, so this finishes it.
+      await deleteSignIn(clerkUserId)
+      throw new ORPCError('UNAUTHORIZED', {
+        message: 'This account was deleted',
+      })
+    }
 
     return next({ context: { user, serverTiming } })
   })
