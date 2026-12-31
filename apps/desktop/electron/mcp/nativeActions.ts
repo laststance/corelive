@@ -306,7 +306,7 @@ export async function runNativeAction(
         'settings:setStartAtLogin',
         args.enabled,
       )
-      if (!isSaved && deps.needsMove())
+      if (args.enabled && !isSaved && deps.needsMove())
         throw new McpActionError(
           'operation-refused',
           'CoreLive starts at login only from the Applications folder. Ask the user to press Move to Applications in its Settings.',

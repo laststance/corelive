@@ -310,9 +310,11 @@ export class OfflineEditorIPC {
   }
 
   /** Releases a specific flush barrier, or restores input after an ordinary reveal.
+   * A window that is shown again while CoreLive quits stays closed for typing, because its notes are closed too.
    * @example ipc.shown()
    */
   shown(requestId?: string): void {
+    if (requestId === undefined && this.controller.isShuttingDown) return
     const editor = this.liveEditorContents()
     if (editor) typedSend(editor, 'offline-editor-shown', requestId)
   }

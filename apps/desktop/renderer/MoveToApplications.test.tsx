@@ -11,10 +11,7 @@ import { MoveToApplicationsLine } from './MoveToApplications'
 import { ElectronSettingsPage } from './settings/ElectronSettingsPage'
 import { renderWithSettings } from './settings/settingsTestkit'
 
-afterEach(() => {
-  cleanup()
-  vi.useRealTimers()
-})
+afterEach(cleanup)
 
 const FROM_THE_DMG: AppPlace = {
   needsMove: true,
@@ -156,11 +153,10 @@ test('the button asks once, keeps the focus during the move, and works again aft
   expect(api.move).toHaveBeenCalledTimes(2)
 })
 
-// Value: protects=a quiet window after the move; fails_when=the answer is missing, has a button, or stays for days; no_claim=none beyond protects.
-test('after the move, one sentence says that CoreLive arrived and goes away after 20 seconds', async () => {
-  // Arrange
-  vi.useFakeTimers()
-  await mountLine({
+// Value: protects=the answer after the move; fails_when=it is missing, has a button, or stays when main takes it back; no_claim=when main does that.
+test('after the move, one sentence says that CoreLive arrived, without a button', async () => {
+  // Arrange / Act
+  const { setPlace } = await mountLine({
     place: {
       needsMove: false,
       isMoving: false,
@@ -175,7 +171,7 @@ test('after the move, one sentence says that CoreLive arrived and goes away afte
   expect(moveButton()).not.toBeInTheDocument()
 
   // Act
-  await act(async () => vi.advanceTimersByTime(20_000))
+  await setPlace({ needsMove: false, isMoving: false, message: null })
 
   // Assert
   expect(screen.getByRole('status')).toBeEmptyDOMElement()

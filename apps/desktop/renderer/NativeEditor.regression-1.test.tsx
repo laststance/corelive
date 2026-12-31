@@ -3,6 +3,7 @@
 // Found by /qa on 2026-10-22
 // Report: .gstack/qa-reports/run-20261021T164545Z-offline-editor/scope.md
 import '@testing-library/jest-dom/vitest'
+import type { AppPlace } from '@corelive/desktop-contract/app-place'
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import type {
@@ -55,6 +56,7 @@ function mountEditor(
   syncStatus: OfflineSyncStatus = LOCAL_ONLY_SYNC,
   placeholderName?: string,
   selectPlaceholder = false,
+  place: AppPlace = { needsMove: false, isMoving: false, message: null },
 ) {
   const shown = new Set<Parameters<OfflineEditorAPI['onShown']>[0]>()
   const fileOpened = new Set<() => void>()
@@ -193,7 +195,7 @@ function mountEditor(
   const api: LiveEditorAPI = {
     workspace: host,
     place: {
-      read: async () => ({ needsMove: false, isMoving: false, message: null }),
+      read: async () => place,
       move: async () => undefined,
       onChanged: () => () => undefined,
     },
@@ -1687,26 +1689,69 @@ test('a refusal goes away with its dialog when a file is opened', async () => {
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
 })
 
-// Value: protects=seeing where the next letter goes in a long note; fails_when=a start shows its beginning while the caret waits at the end; no_claim=the real height, which only a browser has.
-test('a long note opens at its end, where the caret is', async () => {
+// Value: protects=seeing where the next letter goes in a long note; fails_when=a start shows its beginning, or a line below the note hides the caret; no_claim=the real height, which only a browser has.
+test('a long note opens at its end, where the caret is, and stays there when it gets lower', async () => {
   // Arrange
-  vi.spyOn(
-    HTMLTextAreaElement.prototype,
-    'scrollHeight',
-    'get',
-  ).mockReturnValue(900)
+  /** What each element runs when its size changes. */
+  const measures = new Map<Element, () => void>()
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly callback: () => void) {}
+      observe(element: Element): void {
+        measures.set(element, this.callback)
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  )
+  const height = vi
+    .spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get')
+    .mockReturnValue(900)
   onTestFinished((): void => {
-    vi.restoreAllMocks()
+    height.mockRestore()
+    vi.unstubAllGlobals()
   })
-
-  // Act
   mountEditor()
-
-  // Assert
   const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
     name: 'Write one thing',
   })
+
+  // Act
+  measures.get(field)?.()
+
+  // Assert
   expect(field).toHaveFocus()
   expect(field.selectionStart).toBe(13)
   expect(field.scrollTop).toBe(900)
+})
+
+// Value: protects=the offer in the real window; fails_when=LiveEditor does not show the line, or the caret leaves the note for it; no_claim=what the line says in each case, which its own test covers.
+test('LiveEditor offers the move below the note when it runs outside Applications', async () => {
+  // Arrange
+  const { host } = mountEditor(
+    'ready',
+    false,
+    false,
+    true,
+    'light',
+    LOCAL_ONLY_SYNC,
+    undefined,
+    false,
+    {
+      needsMove: true,
+      isMoving: false,
+      message: 'CoreLive is not in your Applications folder yet.',
+    },
+  )
+  host.undoHistory = async () => ({ total: 1, completions: [] })
+
+  // Act / Assert
+  expect(
+    await screen.findByRole('button', { name: 'Move to Applications' }),
+  ).toBeVisible()
+  expect(
+    screen.getByText('CoreLive is not in your Applications folder yet.'),
+  ).toBeVisible()
+  expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
 })

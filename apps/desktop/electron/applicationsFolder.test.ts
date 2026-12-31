@@ -1,3 +1,4 @@
+import type * as ChildProcess from 'node:child_process'
 import {
   chmodSync,
   cpSync,
@@ -14,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import type { AppPlace } from '@corelive/desktop-contract/app-place'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import {
   createApplicationsFolder,
@@ -27,14 +28,19 @@ const electron = vi.hoisted(() => ({
     getVersion: vi.fn(() => '0.34.0'),
     isInApplicationsFolder: vi.fn(() => false),
     getPath: vi.fn(() => ''),
+    once: vi.fn(),
     quit: vi.fn(),
   },
-  dialog: { showMessageBox: vi.fn(async () => ({ response: 1 })) },
+  dialog: {
+    showMessageBox: vi.fn(async (_options: unknown) => ({ response: 1 })),
+  },
   shell: { trashItem: vi.fn() },
 }))
 const processes = vi.hoisted(() => ({ spawn: vi.fn(), execFile: vi.fn() }))
 /** What the two windows can ask main, by channel. */
-const handlers = vi.hoisted(() => new Map<string, () => unknown>())
+const handlers = vi.hoisted(
+  () => new Map<string, (event?: { sender: unknown }) => unknown>(),
+)
 /** Every place that main sent to a window, oldest first. */
 const sent = vi.hoisted(() => [] as { window: unknown; place: unknown }[])
 
@@ -42,8 +48,10 @@ vi.mock('electron', () => electron)
 vi.mock('node:child_process', () => processes)
 vi.mock('./logger', () => ({ log: { error: vi.fn() } }))
 vi.mock('./ipc/typedHandle', () => ({
-  typedHandle: (channel: string, handler: () => unknown) =>
-    handlers.set(channel, handler),
+  typedHandle: (
+    channel: string,
+    handler: (event?: { sender: unknown }) => unknown,
+  ) => handlers.set(channel, handler),
 }))
 vi.mock('./ipc/typedSend', () => ({
   typedSend: (window: unknown, _channel: string, place: unknown) =>
@@ -84,9 +92,15 @@ afterEach(() => {
 
 type Done = (error: Error | null) => void
 /** The tools of macOS with what the tests need of them, because CI runs on Linux. */
-function runTool(tool: string, args: string[], done: Done): void {
+function runTool(
+  tool: string,
+  args: string[],
+  _options: unknown,
+  done: Done,
+): void {
   if (tool === '/usr/bin/ditto') cpSync(args[1]!, args[2]!, { recursive: true })
   if (tool === '/bin/rm') rmSync(args[1]!, { recursive: true, force: true })
+  if (tool === '/bin/mv') renameSync(args[0]!, args[1]!)
   // The person gives the password, and the finished copy takes its place.
   if (tool === '/usr/bin/osascript') {
     chmodSync(applications, 0o755)
@@ -164,7 +178,8 @@ function start({
     folder,
     settings,
     /** Presses "Move to Applications" in a window. */
-    move: async () => handlers.get('app-move')!(),
+    move: async (window = 'LiveEditor') =>
+      handlers.get('app-move')!({ sender: window }),
   }
 }
 
@@ -282,14 +297,17 @@ test('the move waits until the writing is saved, and both windows show that it r
   ])
   expect(installedVersion()).toBeNull()
 
-  // Act
+  // Act: the second save, before the quit, has nothing to wait for.
   finishSaving(true)
+  await vi.waitFor(() => expect(installedVersion()).toBe('0.34.0'))
+  await vi.waitFor(() => {
+    finishSaving(true)
+    expect(electron.app.quit).toHaveBeenCalledTimes(1)
+  })
   await moving
 
   // Assert
-  expect(installedVersion()).toBe('0.34.0')
   expect(openedAfterQuit()).toBe(join(applications, 'CoreLive.app'))
-  expect(electron.app.quit).toHaveBeenCalledTimes(1)
 })
 
 // Value: protects=one move at a time; fails_when=a second press starts a second copy; no_claim=none beyond protects.
@@ -317,7 +335,8 @@ test('CoreLive stays where it is when the writing cannot be saved', async () => 
   expect(folder.place()).toEqual({
     needsMove: true,
     isMoving: false,
-    message: 'Your writing is not saved yet, so CoreLive stays where it is.',
+    message:
+      'CoreLive was not moved, because your writing was not saved. Please try again.',
   })
 })
 
@@ -333,7 +352,59 @@ test('CoreLive says so when it has to stay open after the copy', async () => {
   expect(folder.place()).toEqual({
     needsMove: true,
     isMoving: false,
-    message: 'Your writing is not saved yet, so CoreLive stays where it is.',
+    message:
+      'CoreLive is in your Applications folder. Quit this one, then open it there.',
+  })
+})
+
+// Value: protects=the last letters before the quit, also in the middle of a word in Japanese; fails_when=CoreLive asks the note to quit without waiting for that word; no_claim=the wait itself, which LiveEditor does.
+test('after the copy, CoreLive waits for the writing again and then quits', async () => {
+  // Arrange
+  const steps: string[] = []
+  const { move } = start({
+    saveWriting: async () => {
+      steps.push(`save, ${installedVersion() ?? 'nothing'} in Applications`)
+      return true
+    },
+    prepareQuit: async () => {
+      steps.push('quit')
+      return true
+    },
+  })
+
+  // Act
+  await move()
+
+  // Assert
+  expect(steps).toEqual([
+    'save, nothing in Applications',
+    'save, 0.34.0 in Applications',
+    'quit',
+  ])
+})
+
+// Value: protects=a quiet window after the move; fails_when=the sentence stays for days, or comes back when a window opens again; no_claim=none beyond protects.
+test('the sentence of the new start goes away after 30 seconds', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  onTestFinished((): void => {
+    vi.useRealTimers()
+  })
+  const settings = new Map<string, unknown>([
+    ['applicationsNotice', 'CoreLive is in your Applications folder now.'],
+  ])
+  const { folder } = startInApplications(settings)
+
+  // Act
+  const before = folder.place().message
+  vi.advanceTimersByTime(30_000)
+
+  // Assert
+  expect(before).toBe('CoreLive is in your Applications folder now.')
+  expect(folder.place().message).toBeNull()
+  expect(sent.at(-1)).toEqual({
+    window: 'Settings',
+    place: { needsMove: false, isMoving: false, message: null },
   })
 })
 
@@ -412,21 +483,26 @@ test('CoreLive does not leave to a newer one while the writing is not saved', as
   expect(electron.app.quit).not.toHaveBeenCalled()
   expect(openedAfterQuit()).toBeNull()
   expect(folder.place().message).toBe(
-    'Your writing is not saved yet, so CoreLive stays where it is.',
+    'CoreLive is in your Applications folder. Quit this one, then open it there.',
   )
 })
 
-// Value: protects=the app of someone else with the same name; fails_when=it goes to the Trash; no_claim=none beyond protects.
-test('another app with the name CoreLive.app is not replaced', async () => {
+// Value: protects=an app that is not an older CoreLive for sure; fails_when=it goes to the Trash; no_claim=none beyond protects.
+test.each([
+  ['another app with the name CoreLive.app', 'com.example.radio', 0o644],
+  ['a CoreLive.app that this person may not read', 'com.corelive.app', 0o000],
+])('%s is not replaced', async (_name, id, mode) => {
   // Arrange
-  installApp('CoreLive.app', '1.0.0', { id: 'com.example.radio' })
+  const other = installApp('CoreLive.app', '0.1.0', { id })
+  chmodSync(join(other, 'Contents/Info.plist'), mode)
   const { folder, move } = start()
 
   // Act
   await move()
 
   // Assert
-  expect(installedVersion()).toBe('1.0.0')
+  chmodSync(join(other, 'Contents/Info.plist'), 0o644)
+  expect(installedVersion()).toBe('0.1.0')
   expect(folder.place()).toEqual({
     needsMove: true,
     isMoving: false,
@@ -450,8 +526,8 @@ test.each([
     installApp('CoreLive.app', '0.33.0')
     chmodSync(applications, 0o555)
     const { folder, move, settings } = start()
-    processes.execFile.mockImplementation((tool, args, done) => {
-      if (tool !== failingTool) return runTool(tool, args, done)
+    processes.execFile.mockImplementation((tool, args, options, done) => {
+      if (tool !== failingTool) return runTool(tool, args, options, done)
       if (tool === '/usr/bin/ditto') mkdirSync(args[2])
       done(new Error(reason))
     })
@@ -478,6 +554,34 @@ test.each([
     // Assert
     expect(installedVersion()).toBe('0.34.0')
     expect(electron.app.quit).toHaveBeenCalledTimes(1)
+  },
+)
+
+// Value: protects=the move with a password, which no other test runs for real; fails_when=AppleScript cannot read the script; no_claim=what the script does, which only a Mac with an administrator shows.
+test.runIf(process.platform === 'darwin')(
+  'macOS can read the script that asks for the password',
+  async () => {
+    // Arrange
+    const { execFileSync } =
+      await vi.importActual<typeof ChildProcess>('node:child_process')
+    chmodSync(applications, 0o555)
+    const { move } = start()
+    await move()
+    const script = processes.execFile.mock.calls.find(
+      ([tool]) => tool === '/usr/bin/osascript',
+    )![1][1]
+
+    // Act
+    const compile = () =>
+      execFileSync('/usr/bin/osacompile', [
+        '-o',
+        join(temp, 'script.scpt'),
+        '-e',
+        script,
+      ])
+
+    // Assert
+    expect(compile).not.toThrow()
   },
 )
 
@@ -547,6 +651,45 @@ test('the CoreLive from the DMG makes room when the one in Applications is opene
   )
 })
 
+// Value: protects=the newest CoreLive that the person has; fails_when=an older one takes over and says that everything is fine; no_claim=none beyond protects.
+test('a CoreLive from the DMG does not make room for an older one in Applications', async () => {
+  // Arrange
+  const { folder } = start()
+
+  // Act
+  await folder.opened([], {
+    bundle: '/Applications/CoreLive.app',
+    version: '0.33.0',
+    isInApplications: true,
+  })
+
+  // Assert
+  expect(electron.app.quit).not.toHaveBeenCalled()
+  expect(folder.place()).toEqual({
+    needsMove: true,
+    isMoving: false,
+    message: 'This CoreLive is newer than the one in your Applications folder.',
+  })
+})
+
+// Value: protects=knowing which of two downloads runs; fails_when=opening the newer one only shows the older one, and the move installs that; no_claim=none beyond protects.
+test('opening a newer DMG while an older CoreLive runs from Downloads says how to get the newer one', async () => {
+  // Arrange
+  const { folder } = start()
+
+  // Act
+  await folder.opened([], {
+    bundle: '/Volumes/CoreLive 0.35.0/CoreLive.app',
+    version: '0.35.0',
+    isInApplications: false,
+  })
+
+  // Assert
+  expect(folder.place().message).toBe(
+    'CoreLive was already open. Quit it, then open version 0.35.0.',
+  )
+})
+
 // Value: protects=writing while an agent works; fails_when=its helper makes CoreLive quit, or an old version without data does; no_claim=none beyond protects.
 test.each([
   [
@@ -600,7 +743,7 @@ test('a move that fails after "Check for Updates" says why in a dialog', async (
   // Arrange
   const { folder } = start()
   electron.dialog.showMessageBox.mockResolvedValue({ response: 0 })
-  processes.execFile.mockImplementation((_tool, _args, done: Done) =>
+  processes.execFile.mockImplementation((_tool, _args, _options, done: Done) =>
     done(new Error('No space left on device')),
   )
 
@@ -616,6 +759,23 @@ test('a move that fails after "Check for Updates" says why in a dialog', async (
       buttons: ['OK'],
     }),
   )
+})
+
+// Value: protects=a person who pressed the button in Settings; fails_when=Settings went away for the password and nothing says that the move failed; no_claim=none beyond protects.
+test('a move that fails after a press in Settings says why in a dialog', async () => {
+  // Arrange
+  const { move } = start({ saveWriting: async () => false })
+
+  // Act
+  await move('Settings')
+
+  // Assert
+  expect(electron.dialog.showMessageBox).toHaveBeenCalledExactlyOnceWith({
+    type: 'warning',
+    message:
+      'CoreLive was not moved, because your writing was not saved. Please try again.',
+    buttons: ['OK'],
+  })
 })
 
 // Value: protects=a person who says "Not Now"; fails_when=the app moves anyway; no_claim=none beyond protects.

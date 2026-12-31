@@ -10,9 +10,6 @@ import { useState, type ReactNode } from 'react'
 
 import type { DurableEditorStore } from './editor/DurableEditorStore'
 
-/** A sentence that asks for nothing, such as the one after the move, stays this long. */
-const NOTICE_MS = 20_000
-
 /** Reads where the app runs, and follows what main sends while it moves.
  * @returns The place, or null until main has answered.
  * @example const place = useAppPlace(api)
@@ -103,17 +100,9 @@ export function MoveToApplicationsLine({
   ...editor
 }: { api: AppPlaceAPI } & EditorProps) {
   const place = useAppPlace(api)
-  const [shownNotice, setShownNotice] = useState<AppPlace | null>(null)
-  useCycleEffect(() => {
-    if (!place?.message || place.needsMove) return
-    const timer = setTimeout(() => setShownNotice(place), NOTICE_MS)
-    return (): void => clearTimeout(timer)
-  }, [place])
   if (place?.needsMove)
     return <OfferAfterFirstLine api={api} place={place} {...editor} />
-  return (
-    <Line message={place === shownNotice ? null : (place?.message ?? null)} />
-  )
+  return <Line message={place?.message ?? null} />
 }
 
 /** Holds the offer back until a line was finished, so nothing stands before the first one.

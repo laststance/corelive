@@ -874,3 +874,26 @@ test('a start of LiveEditor that was called off does not open the year at the ne
     ['offline-editor-revealed'],
   ])
 })
+
+// Value: protects=letters typed while CoreLive quits; fails_when=opening the app again in that moment opens the note for typing, although nothing saves it any more; no_claim=how long a quit takes.
+test('a window that is shown again while CoreLive quits stays closed for typing', () => {
+  // Arrange
+  const { ipc, controller, editor } = createFixture()
+  Object.assign(controller, { isShuttingDown: true })
+
+  // Act
+  ipc.shown()
+
+  // Assert
+  expect(editor.webContents.send).not.toHaveBeenCalled()
+
+  // Act: the quit was refused.
+  Object.assign(controller, { isShuttingDown: false })
+  ipc.shown()
+
+  // Assert
+  expect(editor.webContents.send).toHaveBeenCalledExactlyOnceWith(
+    'offline-editor-shown',
+    undefined,
+  )
+})

@@ -91,6 +91,14 @@ const REFUSALS: Readonly<Record<string, string>> = {
     'This record changed. Close the dialog and review its latest details.',
 }
 const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
+
+/** Puts the caret of a note that opens anew at its end, so typing after a start never lands in the first line.
+ * @example endOf([{ id, text: 'Call Ada' }]) // => { start: 8, end: 8, direction: 'none' }
+ */
+function endOf(rows: Parameters<typeof rowsText>[0]): EditorSelection {
+  const end = rowsText(rows).length
+  return { start: end, end, direction: 'none' }
+}
 const rowsText = (rows: DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
 
@@ -991,8 +999,6 @@ export class DurableEditorStore {
         item.categoryId === workspace.selectedCategoryId,
     )
     if (!buffer) {
-      // A note that opens anew goes on at its end, so typing after a start never lands in the first line.
-      const end = rowsText(workspace.draft.rows).length
       buffer = {
         ownerId: workspace.ownerId,
         generation,
@@ -1002,7 +1008,7 @@ export class DurableEditorStore {
         version: 0,
         acknowledged: 0,
         edits: [],
-        selection: { ...EMPTY_SELECTION, start: end, end },
+        selection: endOf(workspace.draft.rows),
         selectionInputVersion: 0,
         composing: false,
         error: null,
@@ -1034,6 +1040,7 @@ export class DurableEditorStore {
           ++buffer.version,
         )
         buffer.rows = applyDraftEdits(buffer.base.rows, buffer.edits)
+        buffer.selection = endOf(buffer.rows)
         buffer.error = 'Writing is not saved on this Mac.'
         buffer.saveFailed = true
       }

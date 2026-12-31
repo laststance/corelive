@@ -10,7 +10,7 @@
 import { execFile, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
-import { access, readFile, rename } from 'node:fs/promises'
+import { access, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -26,20 +26,30 @@ import { MCP_BACKGROUND_SWITCH } from './mcp/protocol'
 import { compareVersions } from './utils/compareVersions'
 import type { WindowManager } from './WindowManager'
 
-const run = promisify(execFile)
+/** Stops a copy or a question for the password when the person quits CoreLive meanwhile. */
+const quitting = new AbortController()
+/** Runs a tool of macOS until it is done.
+ * @example await run('/usr/bin/ditto', [from, to])
+ */
+const run = async (tool: string, args: string[]) =>
+  promisify(execFile)(tool, args, { signal: quitting.signal })
 
 const BUNDLE_NAME = 'CoreLive.app'
 const BUNDLE_ID = 'com.corelive.app'
 /** config.json carries one sentence from the CoreLive that quits to the one that starts. */
 const NOTICE_PATH = 'applicationsNotice'
 const MOVED = 'CoreLive is in your Applications folder now'
+/** A sentence that asks for nothing, such as {@link MOVED}, stays this long. */
+const NOTICE_MS = 30_000
 
 /** Puts the finished copy in its place for a person who may not change the folder; macOS asks for a password.
+ * The app belongs to the Mac then, so that no other account runs something this person can change.
  * `app.moveToApplicationsFolder` is no way here: with a password, Electron 45 on macOS 26 deletes
  * the app that is there and then fails to copy.
  */
-const PLACE_AS_ADMINISTRATOR = `on run {copy, destination}
-  do shell script "/bin/rm -rf " & quoted form of destination & " && /bin/mv " & quoted form of copy & " " & quoted form of destination with prompt "CoreLive wants to move to the Applications folder." with administrator privileges
+const PLACE_AS_ADMINISTRATOR = `on run {newApp, oldApp}
+  set {a, b} to {quoted form of newApp, quoted form of oldApp}
+  do shell script "/usr/sbin/chown -R root:admin " & a & " && /bin/rm -rf " & b & " && /bin/mv " & a & " " & b with prompt "CoreLive wants to move to the Applications folder." with administrator privileges
 end run`
 
 /** What a second start tells the running CoreLive through `app.requestSingleInstanceLock`. */
@@ -63,18 +73,18 @@ export function describeThisCopy(bundle: string): OpenedCopy {
 
 /** Reads which app a bundle is, from the Info.plist that electron-builder writes as XML.
  * @returns
- * - An app with a readable Info.plist: its id and version, each empty when it has none
- * - No app, or the rest of a copy that broke off: null
+ * - An app: its id and version, each empty when they cannot be read, as in an app for iPad
+ * - Nothing at that path: null
  * @example await readBundle('/Applications/CoreLive.app') // => { id: 'com.corelive.app', version: '0.33.0' }
  */
 async function readBundle(
   bundle: string,
 ): Promise<{ id: string; version: string } | null> {
+  if (!(await mayUse(bundle, constants.F_OK))) return null
   const plist = await readFile(
     join(bundle, 'Contents/Info.plist'),
     'utf8',
-  ).catch(() => null)
-  if (plist === null) return null
+  ).catch(() => '')
   const value = (key: string): string =>
     plist.match(
       new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`),
@@ -153,18 +163,14 @@ export function createApplicationsFolder({
   const { version, isInApplications } = describeThisCopy(bundle)
   const needsMove = app.isPackaged && !isInApplications && !hasOwnDataFolder
 
-  /** The sentence of the last start is for this one only. */
-  const saved = config.get(NOTICE_PATH, null)
-  const notice = typeof saved === 'string' ? saved : null
-  if (saved !== null) config.set(NOTICE_PATH, null)
+  /** What is wrong with this place, as long as the person did not press anything. */
+  let offer = 'CoreLive is not in your Applications folder yet.'
   let current: AppPlace = {
     needsMove,
     isMoving: false,
-    message: needsMove
-      ? 'CoreLive is not in your Applications folder yet.'
-      : notice,
+    message: needsMove ? offer : null,
   }
-  const show = (message: string, isMoving = false): void => {
+  const show = (message: string | null, isMoving = false): void => {
     current = { needsMove, isMoving, message }
     for (const window of [
       windows.getLiveEditorWindow(),
@@ -173,20 +179,43 @@ export function createApplicationsFolder({
       if (window && !window.isDestroyed())
         typedSend(window.webContents, 'app-place-changed', current)
   }
-  if (needsMove)
-    void readBundle(destination).then((installed) => {
-      if (installed?.id === BUNDLE_ID && !current.isMoving)
-        show('This is not the CoreLive in your Applications folder.')
-    })
-
-  const stayUnsaved = (): boolean => {
-    show('Your writing is not saved yet, so CoreLive stays where it is.')
-    return false
+  /** Says something that nobody has to act on, and takes it back. */
+  const showForAMoment = (message: string): void => {
+    show(message)
+    const shown = current
+    setTimeout(() => {
+      if (current === shown) show(null)
+    }, NOTICE_MS).unref()
   }
 
-  /** Quits for the CoreLive in another place, which then says why it opened. */
+  // The sentence of the last start is for this one only.
+  const notice = config.get(NOTICE_PATH, null)
+  if (notice !== null) config.set(NOTICE_PATH, null)
+  if (!needsMove && typeof notice === 'string') showForAMoment(notice)
+  if (needsMove)
+    void readBundle(destination).then((installed) => {
+      if (installed?.id !== BUNDLE_ID) return
+      const before = offer
+      offer = 'This is not the CoreLive in your Applications folder.'
+      // A quick press may have its own answer by now.
+      if (current.message === before) show(offer)
+    })
+  app.once('will-quit', () => quitting.abort())
+
+  /** Quits for the CoreLive in Applications, which then says why it opened.
+   * @returns False when CoreLive has to stay open, because the writing is not saved.
+   */
   const leaveTo = async (other: string, reason: string): Promise<boolean> => {
-    if (!(await prepareQuit().catch(() => false))) return stayUnsaved()
+    // The first one waits for the end of a word in Japanese, which the quit would refuse.
+    const isSaved =
+      (await saveWriting().catch(() => false)) &&
+      (await prepareQuit().catch(() => false))
+    if (!isSaved) {
+      show(
+        'CoreLive is in your Applications folder. Quit this one, then open it there.',
+      )
+      return false
+    }
     config.set(NOTICE_PATH, reason)
     openAfterQuit(other)
     app.quit()
@@ -194,7 +223,7 @@ export function createApplicationsFolder({
   }
 
   /** Puts a copy of this app in the folder, under its real name also when it is `CoreLive 2.app`.
-   * The old app goes only when the copy is whole, so a full disk or a refused password changes nothing.
+   * The old app goes only when the copy is whole, so a full disk or a refused password leaves it alone.
    * @throws When macOS does not let it, or the person refuses the password.
    */
   const install = async (): Promise<void> => {
@@ -212,7 +241,7 @@ export function createApplicationsFolder({
         return
       }
       if (isTaken) await shell.trashItem(destination)
-      await rename(copy, destination)
+      await run('/bin/mv', [copy, destination])
     } finally {
       // `rm` of Node.js stops at app.asar, which Electron shows as a folder.
       await run('/bin/rm', ['-rf', copy])
@@ -224,7 +253,12 @@ export function createApplicationsFolder({
     if (!needsMove || current.isMoving) return false
     show('Moving CoreLive to your Applications folder…', true)
     try {
-      if (!(await saveWriting())) return stayUnsaved()
+      if (!(await saveWriting())) {
+        show(
+          'CoreLive was not moved, because your writing was not saved. Please try again.',
+        )
+        return false
+      }
       const installed = await readBundle(destination)
       if (installed && installed.id !== BUNDLE_ID)
         throw new Error(`Another app has the name ${BUNDLE_NAME}`)
@@ -253,33 +287,39 @@ export function createApplicationsFolder({
     }
   }
 
+  /** Says in a dialog why the move did not work, for someone who does not see LiveEditor.
+   * @example if (!(await move())) await warn()
+   */
+  const warn = async () =>
+    dialog.showMessageBox({
+      type: 'warning',
+      message: current.message ?? '',
+      buttons: ['OK'],
+    })
+
   const ask = async (): Promise<void> => {
     const { response } = await dialog.showMessageBox({
       type: 'info',
-      message: current.message ?? '',
+      message: offer,
       detail: 'CoreLive can update itself only there.',
       buttons: ['Move to Applications', 'Not Now'],
       defaultId: 0,
       cancelId: 1,
     })
-    if (response !== 0 || (await move())) return
-    // LiveEditor shows the reason too, but it may be hidden.
-    await dialog.showMessageBox({
-      type: 'warning',
-      message: current.message ?? '',
-      buttons: ['OK'],
-    })
+    if (response === 0 && !(await move())) await warn()
   }
 
   typedHandle('app-place', () => current)
-  typedHandle('app-move', async () => {
-    await move()
+  typedHandle('app-move', async (event) => {
+    if (current.isMoving || (await move())) return
+    // Settings goes away when macOS asks for the password.
+    if (event.sender === windows.getSettingsWindow()?.webContents) await warn()
   })
 
   return {
     place: (): AppPlace => current,
     offerMove: (): boolean => {
-      if (needsMove) void ask()
+      if (needsMove && !current.isMoving) void ask()
       return needsMove
     },
     opened: async (commandLine: string[], data: unknown): Promise<void> => {
@@ -289,15 +329,20 @@ export function createApplicationsFolder({
       const other = OpenedCopySchema.safeParse(data)
       // An older CoreLive sends nothing.
       if (!other.success) return
-      if (needsMove && other.data.isInApplications)
+      const difference = compareVersions(other.data.version, version)
+      if (needsMove && other.data.isInApplications) {
         // Someone dragged the app to Applications and opens it there while the first one still runs.
-        await leaveTo(other.data.bundle, `${MOVED}.`)
-      else if (isInApplications && !other.data.isInApplications)
+        if (difference >= 0) await leaveTo(other.data.bundle, `${MOVED}.`)
+        else
+          show(
+            'This CoreLive is newer than the one in your Applications folder.',
+          )
+      } else if (difference > 0)
         show(
-          compareVersions(other.data.version, version) > 0
-            ? `CoreLive was already open. Quit it, then open version ${other.data.version}.`
-            : 'CoreLive was already open.',
+          `CoreLive was already open. Quit it, then open version ${other.data.version}.`,
         )
+      else if (isInApplications && !other.data.isInApplications)
+        showForAMoment('CoreLive was already open.')
     },
   }
 }
