@@ -16,6 +16,15 @@ export function useForgetQueries(): () => void {
   const queryClient = useQueryClient()
   return (): void => {
     queryClient.clear()
-    openStorage()?.removeItem(PERSISTED_QUERY_STORAGE_KEY)
+    const storage = openStorage()
+    if (!storage) return
+    try {
+      // The other tabs forget their copy when this entry goes, and the browser tells them only of
+      // an entry that was there.
+      storage.setItem(PERSISTED_QUERY_STORAGE_KEY, '')
+    } catch {
+      // A full storage takes no copy from another tab either.
+    }
+    storage.removeItem(PERSISTED_QUERY_STORAGE_KEY)
   }
 }
