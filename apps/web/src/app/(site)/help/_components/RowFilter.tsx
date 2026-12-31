@@ -115,6 +115,9 @@ export function RowFilter({
   const { setCounts } = useShownRows()
   const field = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const status = useRef<HTMLParagraphElement>(null)
+  /** The person changed the word just now. An address with a word may lead to a row further down. */
+  const isTyped = useRef(false)
   /** The row that a link leads to while the filter still hides it. */
   const wanted = useRef<HTMLElement | null>(null)
 
@@ -152,6 +155,10 @@ export function RowFilter({
     wanted.current?.scrollIntoView()
     wanted.current?.focus({ preventScroll: true })
     wanted.current = null
+    // The field stays at the top of the window, and the first result can be far above it.
+    if (isTyped.current && status.current!.getBoundingClientRect().top < 0)
+      status.current!.scrollIntoView({ block: 'start' })
+    isTyped.current = false
   }, [query, setCounts])
 
   // The first draw is the one of the server, which knows no word. After that the address has it.
@@ -189,6 +196,7 @@ export function RowFilter({
   const toggleSuggestion = (word: string): void => {
     const last = suggestions.find((each) => query.endsWith(each.word))?.word
     const typed = last ? query.slice(0, -last.length).trim() : query.trim()
+    isTyped.current = true
     setQuery(last === word ? typed : `${typed} ${word}`.trim())
   }
 
@@ -211,7 +219,10 @@ export function RowFilter({
             aria-label={label}
             placeholder="Filter"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              isTyped.current = true
+              setQuery(event.target.value)
+            }}
             onKeyDown={(event) => {
               // Escape in an open conversion, for example of Japanese, belongs to the conversion.
               if (event.key === 'Escape' && !event.nativeEvent.isComposing)
@@ -250,7 +261,11 @@ export function RowFilter({
           ))}
         </p>
       )}
-      <p role="status" className="type-small mt-2 text-muted-foreground">
+      <p
+        ref={status}
+        role="status"
+        className="type-small mt-2 scroll-mt-[calc(var(--bar)+4.5rem)] text-muted-foreground"
+      >
         {count !== null && `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
       <div

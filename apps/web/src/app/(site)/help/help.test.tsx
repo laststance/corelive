@@ -953,6 +953,27 @@ test('a reference page opens in a browser without checkVisibility', async () => 
   expect(screen.getByRole('heading', { level: 1, name: 'Menus' })).toBeVisible()
 })
 
+// Value: protects=a person who filters in the middle of a long page; fails_when=the results stay above the window, so
+// the page looks as if it had none; no_claim=how far a real browser scrolls, which the check in a browser covers.
+test('a word in the filter brings the first results into view', async () => {
+  // Arrange: the person is far below the count of the results
+  const user = userEvent.setup()
+  show('/help/reference/menus', await visitReference('menus'))
+  const count = screen.getByRole('status')
+  const scroll = vi.fn()
+  count.scrollIntoView = scroll
+  vi.spyOn(count, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, -900, 300, 20),
+  )
+
+  // Act
+  await user.type(screen.getByRole('searchbox', { name: /^Filter/ }), 'z')
+
+  // Assert
+  expect(count).toHaveTextContent(/results?$/)
+  expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'start' })
+})
+
 test('a link to a row that the filter hides shows all rows again', async () => {
   // Arrange
   const user = userEvent.setup()

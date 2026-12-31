@@ -1245,12 +1245,12 @@ export const TOPICS: readonly Topic[] = [
             text: 'Do not press [[⌘S]] in CoreLive now, because that writes the note over the file.',
             steps: [
               'In Finder, open the file in a text editor, such as TextEdit.',
-              'Copy what you miss, and paste it into your note.',
+              'Copy what is missing, and paste it into your note.',
             ],
           },
           {
             title: 'You have Time Machine, or a copy of the folder `offline`',
-            text: 'You can look at the notes of an earlier day, copy what you miss, and go back to your newest notes. [These are the steps](/help/older-notes).',
+            text: 'You can look at the notes of an earlier day, copy what is missing, and go back to your newest notes. [These are the steps](/help/older-notes).',
           },
           {
             title: 'CoreLive says “Your writing needs recovery”',
@@ -1278,7 +1278,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'older-notes',
         question: 'How do I open my notes of an earlier day?',
         answer:
-          'Put an older copy of the folder named `offline` in its place, copy what you miss, and put the newest one back. No step deletes a folder.',
+          'Put an older copy of the folder named `offline` in its place, copy what is missing, and put the newest one back. No step deletes a folder.',
         before:
           'You need Time Machine, or [a copy of the folder](/help/copy-of-my-writing) that you made. If you connected an AI agent, end its sessions first, because it can open CoreLive while you work.',
         stepsTitle: 'Look at the older notes',
@@ -1296,7 +1296,7 @@ export const TOPICS: readonly Topic[] = [
           'Rename the folder `offline` to `newest notes`. It holds all that you have now. If a folder `newest notes` is there already, you did not finish the last time, so [go back to your newest notes](/help/older-notes#go-back-to-your-newest-notes) first.',
           'Open Time Machine while this window is in front. Go back to a day when your writing was there, click `offline`, and click __Restore__. If you have a copy of your own, hold [[⌥]] and drag it into this window instead.',
           'If you use an account, take your Mac off the internet, so that CoreLive sends nothing from the older notes.',
-          'Open CoreLive. Copy what you miss, and paste it into another app, such as TextEdit.',
+          'Open CoreLive. Copy what is missing, and paste it into another app, such as TextEdit.',
         ],
         worked:
           'You see the notes of that day. If you use **Daily lines**, the ones for today are there too.',
