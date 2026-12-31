@@ -13,6 +13,7 @@
     "./ui/button": "./src/ui/button.tsx",
     "./ui/card": "./src/ui/card.tsx",
     "./ui/CodeLine": "./src/ui/CodeLine.tsx",
+    "./ui/splitAtBreaks": "./src/ui/splitAtBreaks.ts",
     "./ui/progress": "./src/ui/progress.tsx",
     "./ui/select": "./src/ui/select.tsx",
     "./ui/label": "./src/ui/label.tsx",

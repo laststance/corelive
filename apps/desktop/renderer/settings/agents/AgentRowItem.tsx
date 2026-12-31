@@ -1,5 +1,6 @@
 import type { AgentChange, AgentRow } from '@corelive/desktop-contract/agents'
 import { Button } from '@corelive/live-editor/ui/button'
+import { splitAtBreaks } from '@corelive/live-editor/ui/splitAtBreaks'
 import { ArrowUpRight, Check } from 'lucide-react'
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react'
 
@@ -30,7 +31,7 @@ interface Press {
 
 /** Lets a long path break after a slash, so that no name in it is cut in two. */
 const breakable = (path: string): ReactNode =>
-  path.split(/(?<=\/)/).map((part, index) => (
+  splitAtBreaks(path).map((part, index) => (
     <Fragment key={index}>
       <wbr />
       {part}

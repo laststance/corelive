@@ -7,6 +7,7 @@ import { cn } from '../cn'
 import { useMounted } from '../hooks/use-mounted'
 
 import { Button } from './button'
+import { splitAtBreaks } from './splitAtBreaks'
 
 const copyInBrowser = async (text: string): Promise<void> =>
   navigator.clipboard.writeText(text)
@@ -15,7 +16,7 @@ const copyInBrowser = async (text: string): Promise<void> =>
  * A command or a folder that a person takes along, with a button that copies it.
  *
  * The public pages and Settings ▸ AI agents use it. It breaks after a space or a slash and never
- * inside a word, because a person may type it.
+ * inside a word, because a person may type it. Lines and spaces at their start stay as they are.
  * @param children - The text that the button copies, letter by letter.
  * @param label - What the button copies, for a screen reader: "Copy the command".
  * @param copy - How to copy where the clipboard of the browser is closed, as in the Mac app.
@@ -38,6 +39,8 @@ export function CodeLine({
 
   /** Copies the text, or says how to do it by hand when that is refused. */
   const press = async (): Promise<void> => {
+    // A screen reader says the same answer again only after it was gone.
+    setResult(null)
     try {
       await copy(children)
       setResult('copied')
@@ -50,10 +53,10 @@ export function CodeLine({
     <div className="mt-2">
       <div className="bg-muted/40 flex items-start gap-2 rounded-lg border p-1.5 pl-3 text-foreground">
         <code className="type-data min-w-0 flex-1 self-center py-1 leading-5">
-          {children.split(/(?<=[ /])(?!\/)/).map((part, index) => (
+          {splitAtBreaks(children).map((part, index) => (
             <Fragment key={index}>
               <wbr />
-              <span className="whitespace-nowrap">{part}</span>
+              <span className="whitespace-pre">{part}</span>
             </Fragment>
           ))}
         </code>
