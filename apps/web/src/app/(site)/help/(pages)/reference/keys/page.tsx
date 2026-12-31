@@ -28,7 +28,7 @@ export default function KeysPage() {
   return (
     <ReferenceFrame
       title={title}
-      text="Start with [[⌘ Enter]]. It is the only key you need."
+      text="Start with [[⌘ Enter]]. You need no other keys."
       count={count}
       sections={KEY_GROUPS.map((group) => ({
         title: group.title,

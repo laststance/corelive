@@ -12,7 +12,9 @@ const PRINTED: Readonly<Record<string, string>> = {
 
 /** The help writes the names of the menus, and the keyboard of a Mac has other words on it. */
 const WORDS: Readonly<Record<string, string>> = {
+  End: 'end',
   Enter: 'return',
+  Home: 'home',
   Space: 'space',
 }
 
