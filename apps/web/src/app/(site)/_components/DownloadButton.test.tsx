@@ -49,9 +49,9 @@ test.each([
     CHROME,
     'Version 0.33.0, 128 MB',
     '/download/mac?file=dmg',
-    /When it is there, open it, and open CoreLive in its window/,
-    'Choose the file that ends in .dmg',
-    'https://github.com/laststance/corelive/releases',
+    /The download starts now\. Open the file when it is there, and then CoreLive in its window/,
+    'Get the file from GitHub',
+    'https://github.com/laststance/corelive/releases/download/v0.33.0/CoreLive-0.33.0-arm64.dmg',
   ],
   [
     'Safari',
@@ -59,8 +59,8 @@ test.each([
     'Version 0.33.0, 123 MB',
     '/download/mac',
     /Press Allow\. Then click Downloads in the Dock, and CoreLive in it/,
-    'Choose the file that ends in .dmg',
-    'https://github.com/laststance/corelive/releases',
+    'Get the file from GitHub',
+    'https://github.com/laststance/corelive/releases/download/v0.33.0/CoreLive-0.33.0-arm64-mac.zip',
   ],
 ])(
   'one press asks for the file on a Mac, and the next step of %s stands where it was pressed',
@@ -84,8 +84,28 @@ test.each([
       'href',
       address,
     )
+    expect(
+      screen.getByRole('link', { name: 'See the three steps' }),
+    ).toHaveAttribute('href', '/download#steps')
   },
 )
+
+test('without the newest version, the way out leads to all versions', async () => {
+  // Arrange
+  visitWith(CHROME, 0)
+  const user = userEvent.setup()
+  render(<DownloadButton release={null} />)
+  const link = screen.getByRole('link', { name: 'Download for Mac' })
+  link.addEventListener('click', (event) => event.preventDefault())
+
+  // Act
+  await user.click(link)
+
+  // Assert
+  expect(
+    screen.getByRole('link', { name: 'Look at all versions' }),
+  ).toHaveAttribute('href', 'https://github.com/laststance/corelive/releases')
+})
 
 test.each([
   ['an iPhone', IPHONE, 5],
@@ -111,6 +131,10 @@ test.each([
       'https://corelive.app/download',
     )
     expect(screen.getByText('Copied. Paste it on your Mac.')).toBeVisible()
+    // Whoever carries the address to another device should know that an Intel Mac will not do.
+    expect(
+      screen.getByText(/Needs an M1 chip or later and macOS 13 or later/),
+    ).toBeVisible()
   },
 )
 

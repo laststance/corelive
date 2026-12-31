@@ -24,7 +24,7 @@ export const QUESTION_GROUPS: readonly {
       {
         question: 'What does CoreLive Dashboard add?',
         answer:
-          'Your year in the browser, with the lines of every Mac that you connect. There you also see how much you did in each category, and give your finished lines to skills.',
+          'Your year in the browser, with the lines of every Mac that you connect. There you also see how much you did in each category.',
       },
       {
         question: 'Does it run on Windows or on a phone?',
@@ -48,7 +48,7 @@ export const QUESTION_GROUPS: readonly {
       {
         question: 'How do I get my writing out?',
         answer:
-          'Save a note to a text file with ⌘S. Everything else is in one folder on your Mac that you can copy.',
+          'Save a note to a text file with ⌘S. Everything else on your Mac is in one folder that you can copy: ~/Library/Application Support/CoreLive.',
       },
     ],
   },
