@@ -83,6 +83,25 @@ function needsCommand(comparison: ts.Node): boolean {
   return false
 }
 
+/** Tells whether a key is only left alone, as in `if (!hasLetters && key === 'j') return`. */
+function isIgnored(comparison: ts.BinaryExpression): boolean {
+  if (comparison.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken)
+    return false
+  let condition: ts.Node = comparison
+  while (
+    ts.isBinaryExpression(condition.parent) ||
+    ts.isParenthesizedExpression(condition.parent)
+  )
+    condition = condition.parent
+  const statement = condition.parent
+  return (
+    ts.isIfStatement(statement) &&
+    statement.expression === condition &&
+    ts.isReturnStatement(statement.thenStatement) &&
+    !statement.thenStatement.expression
+  )
+}
+
 /** Tells whether the condition around a comparison does something else with ⇧. */
 function hasShiftVariant(comparison: ts.Node): boolean {
   let condition = comparison
@@ -153,7 +172,11 @@ export function readKeys(repository: string): Map<string, string[]> {
         }
       }
       const visit = (node: ts.Node): void => {
-        if (ts.isBinaryExpression(node) && isKeyOf(node.left))
+        if (
+          ts.isBinaryExpression(node) &&
+          isKeyOf(node.left) &&
+          !isIgnored(node)
+        )
           add(node.right, node)
         // `useSingleKey('?', openHelp)`
         if (

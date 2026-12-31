@@ -116,8 +116,8 @@ test.each([
   {
     title: 'a new setting',
     file: SETTINGS,
-    from: 'label="Start at Login"',
-    to: 'label="Start at Login" /><NativeSwitchRow id="scratch" label="Scratch setting"',
+    from: 'label="Start at login"',
+    to: 'label="Start at login" /><NativeSwitchRow id="scratch" label="Scratch setting"',
     problems: ['mac-settings: the help does not have “Scratch setting”.'],
   },
   {
@@ -161,8 +161,8 @@ test.each([
   {
     title: 'a new button in Details',
     file: 'apps/desktop/renderer/NativeDetails.tsx',
-    from: 'Export writing\n        </Button>',
-    to: 'Export writing\n        </Button>\n        <Button>Print writing</Button>',
+    from: 'Export writing\n      </Button>',
+    to: 'Export writing\n      </Button>\n      <Button>Print writing</Button>',
     problems: ['live-editor: the help does not have “Print writing”.'],
   },
   {
@@ -207,8 +207,8 @@ test.each([
   {
     title: 'another key in the Dashboard',
     file: 'apps/web/src/hooks/useKeyboardNav.ts',
-    from: "event.key === 'j'",
-    to: "event.key === 'x'",
+    from: "event.key === 'j' || event.key === 'ArrowRight'",
+    to: "event.key === 'x' || event.key === 'ArrowRight'",
     problems: [
       'keys: the help does not have X, which a window listens for.',
       'keys: no window listens for J any more.',
@@ -217,15 +217,15 @@ test.each([
   {
     title: 'a new key with a sign',
     file: 'apps/web/src/hooks/useKeyboardNav.ts',
-    from: "event.key === 'j'",
-    to: "event.key === '/' || event.key === 'j'",
-    problems: ['keys: the help does not have /, which a window listens for.'],
+    from: "event.key === 'j' || event.key === 'ArrowRight'",
+    to: "event.key === ';' || event.key === 'j' || event.key === 'ArrowRight'",
+    problems: ['keys: the help does not have ;, which a window listens for.'],
   },
   {
     title: 'a key in a list',
     file: 'apps/web/src/hooks/useKeyboardNav.ts',
-    from: "event.key === 'j'",
-    to: "['j', 'x'].includes(event.key)",
+    from: "event.key === 'j' || event.key === 'ArrowRight'",
+    to: "['j', 'x', 'ArrowRight'].includes(event.key)",
     problems: ['keys: the help does not have X, which a window listens for.'],
   },
   {
@@ -668,6 +668,9 @@ test('reads the keys of a window, with or without ⌘', () => {
         event.key.toLowerCase() === 'z' &&
         (event.shiftKey ? options.onRedo : options.onUndo)?.()
       return isUndo
+    }
+    function leaving(event) {
+      if (!hasLetters && (event.key === 'Q' || event.key === 'W')) return
     }
     useSingleKey('?', openHelp)
     export function isCommon(keys) {
