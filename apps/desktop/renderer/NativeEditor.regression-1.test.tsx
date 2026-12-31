@@ -510,6 +510,27 @@ test('after a message in Details is dismissed, Escape still closes Details', asy
   ).toBeVisible()
 })
 
+// Value: protects=where the keyboard starts in Details; fails_when=the result of an earlier Undo takes the focus from the title; no_claim=none beyond protects.
+test('opening Details again starts at its title, also with an earlier result below', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByText('Restored to Reading / Books.')
+  await user.keyboard('{Escape}')
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Assert
+  expect(screen.getByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'Completion details' }),
+  ).toHaveFocus()
+})
+
 // Value: protects=knowing that an Undo far down in the list failed; fails_when=the reason stands inside the lists, where scrolling hides it; no_claim=what is visible, because happy-dom has no layout.
 test('the reason for a failed Undo stands below the lists', async () => {
   // Arrange

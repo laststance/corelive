@@ -177,6 +177,8 @@ export function NativeDetails({
   const heading = useRef<HTMLHeadingElement>(null)
   const pane = useRef<HTMLDivElement>(null)
   const messageSlot = useRef<HTMLDivElement>(null)
+  /** A result that was there before Details opened has had its turn. */
+  const seenFeedback = useRef(feedback)
   const repairOpener = useRef<HTMLElement | null>(null)
   const [offsets, setOffsets] = useState({ details: 0, undo: 0, recovery: 0 })
   const [repair, setRepair] = useState<Repair | null>(null)
@@ -196,7 +198,8 @@ export function NativeDetails({
   }, [])
   useEffect(() => {
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- the message to focus exists only after this render
-    if (!feedback?.isUndo) return
+    if (!feedback?.isUndo || feedback === seenFeedback.current) return
+    seenFeedback.current = feedback
     const focused = document.activeElement
     // The pressed button goes away with its row. Someone who works outside of Details keeps their place.
     if (focused === document.body || pane.current?.contains(focused))
