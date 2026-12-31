@@ -67,9 +67,10 @@ export function CodeLine({
             const start = line.length - line.trimStart().length
             return (
               // A line that is too long goes on below its own start, and not at the left edge.
+              // Safari breaks at <wbr> only where text may wrap, so the row says pre-wrap and the parts say pre.
               <span
                 key={index}
-                className="block whitespace-pre"
+                className="block whitespace-pre-wrap"
                 style={{ paddingLeft: `${start}ch`, textIndent: `-${start}ch` }}
               >
                 {splitAtBreaks(line).map((part, partIndex) => (
