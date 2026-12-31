@@ -40,32 +40,32 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('state A offers the Dashboard sign-in as its only primary action', async () => {
+test('state A offers CoreLive Dashboard sign-in as its only primary action', async () => {
   // Arrange / Act
   await renderWithSettings(<Harness />)
 
   // Assert
   expect(
     screen.getByText(
-      'Your writing is saved on this Mac. Sign in to also see it on the Dashboard.',
+      'CoreLive works without an account. Sign in to see your finished lines on CoreLive Dashboard too. Your notes stay on this Mac.',
     ),
   ).toBeVisible()
   expect(primaryButtons()).toEqual(['Sign in'])
 })
 
-test('state B shows the email, an up-to-date line and Open Dashboard as the only primary action', async () => {
+test('state B shows the email, an up-to-date line and Open CoreLive Dashboard as the only primary action', async () => {
   // Arrange / Act
   await renderWithSettings(<Harness />, { account: ATTACHED })
 
   // Assert
   expect(screen.getByText('raphtalia@example.com')).toBeVisible()
   expect(screen.getByText('Up to date · checked 5 minutes ago')).toBeVisible()
-  expect(primaryButtons()).toEqual(['Open Dashboard'])
+  expect(primaryButtons()).toEqual(['Open CoreLive Dashboard'])
   expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
   expect(screen.queryByText(/changes? needs? a look/)).toBeNull()
 })
 
-test('state B never claims everything is on the Dashboard while keeps wait, and links changes that need a look', async () => {
+test('state B never claims everything is on CoreLive Dashboard while keeps wait, and links changes that need a look', async () => {
   // Arrange / Act
   await renderWithSettings(<Harness />, {
     account: { ...ATTACHED, waitingCount: 3, needsALookCount: 2 },
@@ -73,7 +73,9 @@ test('state B never claims everything is on the Dashboard while keeps wait, and 
 
   // Assert
   expect(
-    screen.getByText('3 keeps waiting to send · checked 5 minutes ago'),
+    screen.getByText(
+      '3 finished lines waiting to send · checked 5 minutes ago',
+    ),
   ).toBeVisible()
   expect(screen.queryByText(/Up to date/)).toBeNull()
   expect(
@@ -99,9 +101,9 @@ test('state C says this Mac syncs with the bound account and offers Sign in as i
 
   // Assert
   expect(
-    screen.getByText(/This Mac syncs with/).closest('p'),
+    screen.getByText(/You are signed out of/).closest('p'),
   ).toHaveTextContent(
-    'This Mac syncs with raphtalia@example.com. Your writing stays on this Mac.',
+    'You are signed out of raphtalia@example.com. Sign in to sync again. Your writing stays on this Mac.',
   )
   expect(primaryButtons()).toEqual(['Sign in'])
 })
@@ -154,7 +156,7 @@ test('Not now declines the pending connect and keeps state A', async () => {
   expect(
     screen.getByText(/Connect this Mac to/).closest('p'),
   ).toHaveTextContent(
-    'Connect this Mac to raphtalia@example.com? Your keeps and categories on this Mac will appear on the Dashboard. Your writing stays on this Mac.',
+    'Connect this Mac to raphtalia@example.com? Your finished lines and categories will appear on CoreLive Dashboard. Your notes stay on this Mac.',
   )
   expect(primaryButtons()).toEqual(['Connect this Mac'])
   fake.api.account.notNow.mockImplementation(async () => {
@@ -175,7 +177,7 @@ test('Not now declines the pending connect and keeps state A', async () => {
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeVisible()
 })
 
-test('Connect this Mac sends the connect request, then shows progress and the one-time completion with Open Dashboard', async () => {
+test('Connect this Mac sends the connect request, then shows progress and the one-time completion with Open CoreLive Dashboard', async () => {
   // Arrange
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   const { fake } = await renderWithSettings(<Harness />, {
@@ -203,7 +205,7 @@ test('Connect this Mac sends the connect request, then shows progress and the on
     '00000000-0000-4000-8000-000000000001',
   )
   expect(
-    await screen.findByText('Sending 12 keeps to your Dashboard…'),
+    await screen.findByText('Sending 12 finished lines to CoreLive Dashboard…'),
   ).toBeVisible()
 
   // Act: the first upload finishes
@@ -211,9 +213,9 @@ test('Connect this Mac sends the connect request, then shows progress and the on
 
   // Assert: completion once, then main is told it was shown
   expect(
-    await screen.findByText('12 keeps are on your Dashboard'),
+    await screen.findByText('12 finished lines are on CoreLive Dashboard'),
   ).toBeVisible()
-  expect(primaryButtons()).toEqual(['Open Dashboard'])
+  expect(primaryButtons()).toEqual(['Open CoreLive Dashboard'])
   await waitFor(() =>
     expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalled(),
   )
@@ -224,7 +226,9 @@ test('Connect this Mac sends the connect request, then shows progress and the on
     expect(fake.api.snapshot.mock.calls.length).toBeGreaterThan(reloadsBefore),
   )
   await act(async () => undefined)
-  expect(screen.getByText('12 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('12 finished lines are on CoreLive Dashboard'),
+  ).toBeVisible()
 })
 
 test('the first-upload notice lasts through section changes and disappears on the next Settings visit', async () => {
@@ -246,7 +250,9 @@ test('the first-upload notice lasts through section changes and disappears on th
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeVisible()
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 
   // Act
@@ -254,14 +260,18 @@ test('the first-upload notice lasts through section changes and disappears on th
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeVisible()
 
   // Act
   act(() => fake.hideWindow())
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.queryByText('7 keeps are on your Dashboard')).toBeNull()
+  expect(
+    screen.queryByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeNull()
   expect(screen.getByText('Up to date · checked 5 minutes ago')).toBeVisible()
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 })
@@ -280,7 +290,9 @@ test('an acknowledged upload stays dismissed when Settings reopens before the cl
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeVisible()
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 
   // Act
@@ -288,7 +300,9 @@ test('an acknowledged upload stays dismissed when Settings reopens before the cl
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.queryByText('7 keeps are on your Dashboard')).toBeNull()
+  expect(
+    screen.queryByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeNull()
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 })
 
@@ -322,7 +336,9 @@ test('Account retries a failed upload acknowledgement on its next visit without 
   await act(async () => failFirstAttempt())
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeVisible()
   expect(acknowledge).toHaveBeenCalledOnce()
 
   // Act
@@ -330,7 +346,9 @@ test('Account retries a failed upload acknowledgement on its next visit without 
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeVisible()
   expect(acknowledge).toHaveBeenCalledTimes(2)
 
   // Act
@@ -338,17 +356,21 @@ test('Account retries a failed upload acknowledgement on its next visit without 
   await user.selectOptions(menu, 'Account')
 
   // Assert
-  expect(screen.queryByText('7 keeps are on your Dashboard')).toBeNull()
+  expect(
+    screen.queryByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeNull()
   expect(acknowledge).toHaveBeenCalledTimes(2)
 })
 
-test('Open Dashboard asks main to open it without supplying an address', async () => {
+test('Open CoreLive Dashboard asks main to open it without supplying an address', async () => {
   // Arrange
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   const { fake } = await renderWithSettings(<Harness />, { account: ATTACHED })
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Open Dashboard' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Open CoreLive Dashboard' }),
+  )
 
   // Assert
   expect(fake.api.account.openDashboard).toHaveBeenCalledExactlyOnceWith()
@@ -432,8 +454,8 @@ test('signing out shows a disabled "Signing out…" while it runs, then state C 
     expect(screen.getByRole('button', { name: 'Sign in' })).toHaveFocus(),
   )
   expect(
-    screen.getByText(/This Mac syncs with/).closest('p'),
-  ).toHaveTextContent('This Mac syncs with raphtalia@example.com.')
+    screen.getByText(/You are signed out of/).closest('p'),
+  ).toHaveTextContent('You are signed out of raphtalia@example.com.')
 })
 
 test('returning to Account focuses Sign in when sign-out completed in another section', async () => {
@@ -527,7 +549,7 @@ test('a residual sign-in cookie shows the cleanup note instead of plain success,
   // Assert: residual copy, never the plain success line
   expect(
     await screen.findByText(
-      "Signed out. Some sign-in data couldn't be cleared from this Mac.",
+      'Signed out. Some sign-in data could not be cleared from this Mac.',
     ),
   ).toBeVisible()
   expect(
@@ -564,9 +586,13 @@ test('a failed disk flush keeps the account signed in and says the writing was n
 
   // Assert
   expect(
-    await screen.findByText('Not saved — retry or copy your writing'),
+    await screen.findByText(
+      'You are still signed in, because LiveEditor could not save your writing. Try again, or copy it in LiveEditor first.',
+    ),
   ).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Open Dashboard' })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Open CoreLive Dashboard' }),
+  ).toBeVisible()
   expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible()
 })
 
@@ -639,7 +665,7 @@ test('a sign-in that re-attaches the Mac after a residual sign-out removes the c
   )
   expect(
     screen.queryByText(
-      "Signed out. Some sign-in data couldn't be cleared from this Mac.",
+      'Signed out. Some sign-in data could not be cleared from this Mac.',
     ),
   ).toBeNull()
   expect(screen.queryByRole('button', { name: 'Clear again' })).toBeNull()
@@ -683,7 +709,7 @@ test('a cleanup note retired by a re-attach does not come back when the session 
   expect(screen.queryByRole('button', { name: 'Clear again' })).toBeNull()
   expect(
     screen.queryByText(
-      "Signed out. Some sign-in data couldn't be cleared from this Mac.",
+      'Signed out. Some sign-in data could not be cleared from this Mac.',
     ),
   ).toBeNull()
 })
@@ -811,7 +837,7 @@ test('an unreachable sign-in page says so and offers Try again as the only prima
   // Assert
   expect(
     screen.getByText(
-      "Couldn't reach the sign-in page. Your writing is saved on this Mac.",
+      'Could not reach the sign-in page. Your writing is saved on this Mac.',
     ),
   ).toBeVisible()
   expect(primaryButtons()).toEqual(['Try again'])

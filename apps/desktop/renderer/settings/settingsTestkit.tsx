@@ -57,6 +57,8 @@ export const GENERAL_CATEGORY: LocalCategory = {
 
 /** Options of {@link createFakeSettingsApi}. */
 export interface FakeSettingsOptions {
+  /** The section that main remembers from an earlier window. */
+  lastSection?: string
   settings?: Partial<OfflinePreferences['settings']>
   theme?: string
   categories?: LocalCategory[]
@@ -67,7 +69,7 @@ export interface FakeSettingsOptions {
   account?: Partial<AccountStatus>
   /** The Sync details payload main would return. */
   syncDetails?: OfflineSyncDetails
-  /** What main's login-item query reports for Start at Login. */
+  /** What main's login-item query reports for Start at login. */
   openAtLogin?: boolean
   /** The agents that main finds (default: none, in the installed app). */
   agents?: Partial<AgentList>
@@ -216,6 +218,11 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       getChromeExtension: vi.fn(async () => false),
       setChromeExtension: vi.fn(async () => true),
       showChromeExtensionFolder: vi.fn(async () => true),
+      openDocumentation: vi.fn(async () => undefined),
+      lastSection: vi.fn(
+        async (section: string | null) =>
+          section ?? options.lastSection ?? null,
+      ),
     },
     agents: {
       list: vi.fn(async (): Promise<AgentList> => ({

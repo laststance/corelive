@@ -20,6 +20,7 @@ import {
   dialog,
   type BrowserWindow,
   type IpcMainInvokeEvent,
+  shell,
 } from 'electron'
 
 import { typedHandle } from '../ipc/typedHandle'
@@ -162,12 +163,13 @@ export class OfflineEditorIPC {
     )
     typedHandle(
       'offline-editor-undo-history',
-      async (event, generation, offset, limit) => {
+      async (event, generation, offset, limit, search) => {
         this.assertEditor(event, generation)
         const page = await this.controller.undoHistory(
           generation,
           offset,
           limit,
+          search,
         )
         this.assertEditor(event, generation)
         return page
@@ -201,6 +203,14 @@ export class OfflineEditorIPC {
     typedHandle('offline-editor-sign-in', (event) => {
       this.assertEditor(event)
       this.windows.showLoginWindow()
+    })
+    typedHandle('offline-editor-open-settings', (event) => {
+      this.assertEditor(event)
+      this.windows.openSettings()
+    })
+    typedHandle('offline-editor-show-files', (event) => {
+      this.assertEditor(event)
+      shell.showItemInFolder(this.controller.filesFolder)
     })
     typedHandle('offline-editor-sync-details', async (event, generation) => {
       this.assertEditor(event, generation)

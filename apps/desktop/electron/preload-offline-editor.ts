@@ -19,8 +19,14 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       retry: async () => typedInvoke('offline-editor-retry'),
       details: async (generation, offset, limit) =>
         typedInvoke('offline-editor-details', generation, offset, limit),
-      undoHistory: async (generation, offset, limit) =>
-        typedInvoke('offline-editor-undo-history', generation, offset, limit),
+      undoHistory: async (generation, offset, limit, search) =>
+        typedInvoke(
+          'offline-editor-undo-history',
+          generation,
+          offset,
+          limit,
+          search,
+        ),
       recoveryCopies: async (generation, offset, limit) =>
         typedInvoke(
           'offline-editor-recovery-copies',
@@ -33,6 +39,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       yearDay: async (generation, query) =>
         typedInvoke('offline-editor-year-day', generation, query),
       signIn: async () => typedInvoke('offline-editor-sign-in'),
+      openSettings: async () => typedInvoke('offline-editor-open-settings'),
+      showFiles: async () => typedInvoke('offline-editor-show-files'),
       syncDetails: async (generation) =>
         typedInvoke('offline-editor-sync-details', generation),
       copyWriting: async (generation, text) =>
@@ -62,6 +70,7 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       setOpacity: async (value) => {
         await typedInvoke('live-editor-window-set-opacity', value)
       },
+      getShortcut: async () => typedInvoke('live-editor-config-get-shortcut'),
       getBounds: async () => typedInvoke('live-editor-window-get-bounds'),
       setBounds: async (bounds) => {
         await typedInvoke('live-editor-window-set-bounds', bounds)

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 
 import { MoveBeforeAgents } from '../../MoveToApplications'
 import { runNowAndOnWindowFocus } from '../lib/runNowAndOnWindowFocus'
+import { SettingsGroup } from '../SettingRow'
 import { useSettingsSectionVisible } from '../SettingsNavigation'
 import { useSettings } from '../SettingsProvider'
 import { SettingsSection } from '../SettingsSection'
@@ -85,50 +86,47 @@ export function AgentsSection() {
       'CoreLive could not look for agents. Come back to this window to try again.'
   return (
     <SettingsSection label="AI agents">
-      <div>
-        <div role="status" className="type-small leading-5">
-          {notice && <p className="mb-3">{notice}</p>}
+      <SettingsGroup title="Agents on this Mac">
+        <div role="status" className="type-small leading-5 empty:hidden">
+          {notice && <p>{notice}</p>}
         </div>
         {list?.place === 'outside-applications' && (
-          <div className="mb-3">
-            <MoveBeforeAgents api={api.place} />
-          </div>
+          <MoveBeforeAgents api={api.place} />
         )}
         {list && (
-          <ul className="divide-y divide-border">
-            {list.agents.map((agent) => (
-              <AgentRowItem
-                key={agent.id}
-                agent={agent}
-                canChange={list.place === 'ready'}
-                lender={list.agents.find(
-                  ({ id, connection }) =>
-                    id === agent.alsoReads && connection.state === 'on',
-                )}
-                onChange={change}
-              />
-            ))}
-          </ul>
+          <>
+            <p className="type-small leading-5 text-muted-foreground">
+              A connected agent can read and change your notes, finished lines,
+              categories and settings. CoreLive does not ask before each step.
+            </p>
+            <ul className="space-y-4">
+              {list.agents.map((agent) => (
+                <AgentRowItem
+                  key={agent.id}
+                  agent={agent}
+                  canChange={list.place === 'ready'}
+                  lender={list.agents.find(
+                    ({ id, connection }) =>
+                      id === agent.alsoReads && connection.state === 'on',
+                  )}
+                  onChange={change}
+                />
+              ))}
+            </ul>
+          </>
         )}
-      </div>
-      {list && (
-        <>
-          <p className="type-small leading-5 text-muted-foreground">
-            A connected agent can read and change your notes, finished lines,
-            categories and settings. CoreLive does not ask before each step.
-          </p>
-          {list.place === 'ready' && (
-            <div>
-              <h3 className="settings-label">Another agent</h3>
-              <p className="type-small leading-5 text-muted-foreground">
-                Register this command as an MCP server:
-              </p>
-              <CopyText label="Copy the command of CoreLive">
-                {list.helper}
-              </CopyText>
-            </div>
-          )}
-        </>
+      </SettingsGroup>
+      {list?.place === 'ready' && (
+        <SettingsGroup title="Another agent">
+          <div>
+            <p className="type-small leading-5 text-muted-foreground">
+              Register this command as an MCP server:
+            </p>
+            <CopyText label="Copy the command of CoreLive">
+              {list.helper}
+            </CopyText>
+          </div>
+        </SettingsGroup>
       )}
     </SettingsSection>
   )

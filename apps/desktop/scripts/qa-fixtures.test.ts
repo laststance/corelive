@@ -208,7 +208,10 @@ describe.skipIf(!existsSync(builtSettings))(
       )('playwright-core') as PlaywrightCore
       const server = await startSettingsFixture()
       const browser = await playwright.chromium.launch({ channel: 'chromium' })
-      const page = await browser.newPage()
+      // Narrow enough for the menu of the sections; a wide window has buttons instead.
+      const page = await browser.newPage({
+        viewport: { width: 360, height: 480 },
+      })
       const outside: string[] = []
       page.on('request', (request) => {
         if (!request.url().startsWith(server.first.url))
@@ -220,7 +223,7 @@ describe.skipIf(!existsSync(builtSettings))(
 
         // Assert
         await page
-          .getByRole('switch', { name: 'Hide App Icon' })
+          .getByRole('switch', { name: 'Hide app icon' })
           .waitFor({ state: 'visible', timeout: 10_000 })
         expect(
           await page
@@ -269,7 +272,9 @@ describe.skipIf(!existsSync(builtSettings))(
 interface PlaywrightCore {
   chromium: {
     launch: (options: { channel: string }) => Promise<{
-      newPage: () => Promise<PageLike>
+      newPage: (options: {
+        viewport: { width: number; height: number }
+      }) => Promise<PageLike>
       close: () => Promise<void>
     }>
   }
@@ -368,7 +373,7 @@ describe('--screenshots', () => {
     // Arrange
     const directory = join(scratch, 'shots-timeout')
     const browser = scriptedBrowser({
-      neverReady: ['Sign in to sync completions'],
+      neverReady: ['Your session ended. Sign in to sync.'],
     })
     const session = new ScreenshotSession({
       command: 'qa:offline-editor',
@@ -387,7 +392,7 @@ describe('--screenshots', () => {
     await session.capture({
       state: 'signed-out',
       url: 'u',
-      readyText: 'Sign in to sync completions',
+      readyText: 'Your session ended. Sign in to sync.',
     })
     const failure = await session.finish().catch((error: unknown) => error)
 
@@ -397,7 +402,7 @@ describe('--screenshots', () => {
       exitCode: 5,
     })
     expect(String(failure)).toContain(
-      '"signed-out" (needs "Sign in to sync completions")',
+      '"signed-out" (needs "Your session ended. Sign in to sync.")',
     )
     expect(
       JSON.parse(readFileSync(join(directory, 'manifest.json'), 'utf8'))

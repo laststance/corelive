@@ -5,6 +5,7 @@ import { CompletionRangeSchema } from '@corelive/desktop-contract/completion-his
 import {
   FinishedDayQuerySchema,
   FinishedYearQuerySchema,
+  type OfflineRecoveryPreview,
 } from '@corelive/desktop-contract/offline-editor-api'
 import {
   DEVICE_ARCHIVE_FILE_NAME,
@@ -28,6 +29,7 @@ import {
 } from './completionUpload'
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
+import { openRecoveryCopyCount } from './syncDetails'
 import {
   workspaceView,
   type WorkspaceView,
@@ -142,6 +144,10 @@ async function openWorkspace(): Promise<WorkspaceView> {
 const pageSchema = z.object({
   offset: z.number().int().nonnegative(),
   limit: z.number().int().min(1).max(100),
+})
+
+const undoPageSchema = pageSchema.extend({
+  search: z.string().max(255).optional(),
 })
 
 /** Narrows {@link WorkspaceWorkerRequest} to the requests of the given types. */
@@ -373,7 +379,7 @@ async function dispatchHistory(
       }
     }
     case 'undoHistory': {
-      return service.undoable(pageSchema.parse(request.input))
+      return service.undoable(undoPageSchema.parse(request.input))
     }
     case 'export':
       return exportWriting()
@@ -382,6 +388,9 @@ async function dispatchHistory(
       return {
         workspace: view(preview.workspace),
         savedAt: preview.savedAt,
+        notes: previewNotes(preview.workspace),
+        otherTextCount: countOtherTexts(preview.workspace),
+        finishedLines: previewFinishedLines(preview.workspace),
       }
     }
     case 'recover':
@@ -402,6 +411,61 @@ async function dispatchHistory(
         })),
       )
   }
+}
+
+/** Shows what a recovery copy holds, without sending all of it to the page.
+ * @example previewNotes(state) // => [{ categoryId, lineCount: 12, firstLines: ['Water the plants'] }]
+ */
+function previewNotes(
+  state: OfflineWorkspace,
+): OfflineRecoveryPreview['notes'] {
+  return state.categories
+    .filter(({ removed, historical }) => !removed && !historical)
+    .map(({ id }) => {
+      const lines = (state.drafts[id]?.rows ?? [])
+        .map(({ text }) => text)
+        .filter((text) => text.trim() !== '')
+      return {
+        categoryId: id,
+        lineCount: lines.length,
+        firstLines: lines.slice(0, 3),
+      }
+    })
+}
+
+/** Counts the texts of a recovery copy that {@link previewNotes} leaves out, so that no copy with writing looks empty.
+ * @example countOtherTexts(state) // => 1 with a note in a deleted category
+ */
+function countOtherTexts(state: OfflineWorkspace): number {
+  const listed = new Set(
+    state.categories
+      .filter(({ removed, historical }) => !removed && !historical)
+      .map(({ id }) => id),
+  )
+  const notes = Object.entries(state.drafts).filter(
+    ([id, { rows }]) =>
+      !listed.has(id) && rows.some(({ text }) => text.trim() !== ''),
+  )
+  return notes.length + openRecoveryCopyCount(state)
+}
+
+/** Counts the finished lines of a recovery copy and names the newest.
+ * @example previewFinishedLines(state) // => { count: 12, newest: 'Water the plants' }
+ */
+function previewFinishedLines(
+  state: OfflineWorkspace,
+): OfflineRecoveryPreview['finishedLines'] {
+  const finished = [
+    ...Object.values(state.completions).filter(({ restored }) => !restored),
+    // Lines that CoreLive Dashboard has already; some of them have no words here.
+    ...Object.values(state.retiredCompletions),
+  ].filter(({ cancelled }) => !cancelled)
+  const newest = finished.reduce<(typeof finished)[number] | null>(
+    (last, each) =>
+      last === null || each.completedAt > last.completedAt ? each : last,
+    null,
+  )
+  return { count: finished.length, newest: newest?.title ?? null }
 }
 
 /** An archive that has never been created is empty. A surviving backup only means its primary is missing.

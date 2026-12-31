@@ -164,7 +164,9 @@ describe('PanelToggle', () => {
 
     // Assert: the optimistic off-state reverts and an error surfaces.
     await waitFor(() => expect(pinSwitch).toBeChecked())
-    expect(screen.getByText('Failed to update setting')).toBeInTheDocument()
+    expect(
+      screen.getByText('Could not change this setting. Please try again.'),
+    ).toBeInTheDocument()
   })
 
   // Value: protects=noticing a save that failed; fails_when=the reason stands below the window's edge or is not announced, or a later render scrolls back to it; no_claim=real scrolling, which was measured in a browser because happy-dom has no layout.
@@ -191,7 +193,9 @@ describe('PanelToggle', () => {
 
     // Assert
     const reason = await screen.findByRole('alert')
-    expect(reason).toHaveTextContent('Failed to update setting')
+    expect(reason).toHaveTextContent(
+      'Could not change this setting. Please try again.',
+    )
     rerender(
       <PanelToggle
         setting={LIVE_EDITOR_PIN_SETTING}

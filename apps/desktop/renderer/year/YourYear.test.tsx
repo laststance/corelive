@@ -71,6 +71,7 @@ const finished = (
   id: `a0000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
   title,
   completedAt: Date.parse(at),
+  timezone: 'Asia/Tokyo',
   categoryId,
 })
 
@@ -189,6 +190,8 @@ function mountEditor(
     undoHistory: async () => ({ total: 0, completions: [] }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
     signIn: async () => undefined,
+    openSettings: async () => undefined,
+    showFiles: async () => undefined,
     syncDetails: async () => ({
       rows: [],
       history: [],
@@ -221,6 +224,7 @@ function mountEditor(
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
+      getShortcut: async () => 'Alt+Space',
       setOpacity: async () => undefined,
       getBounds: async () => null,
       setBounds: async () => undefined,
@@ -301,11 +305,12 @@ test('without an account, one finished line makes today warm and stands below wi
 
 test('without a finished line, the view says how to finish the first one and leads to the note', async () => {
   // Arrange
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Macintosh')
   mountEditor({})
   const user = await openYear()
   expect(
     await screen.findByText(
-      'Write a line and press ⌘ Enter. It shows up here.',
+      'Write a line and press ⌘ return. It shows up here.',
     ),
   ).toBeVisible()
   expect(screen.queryByText('0 finished lines')).toBeNull()
@@ -387,7 +392,7 @@ test('a line that is undone or gets another time leaves its day at once', async 
   ).toBeVisible()
 })
 
-test('the arrow keys open the days before and after, Enter goes to the lines and Escape to the button', async () => {
+test('the arrow keys open the days before and after, Enter goes to the lines and Escape to the note', async () => {
   // Arrange
   mountEditor({
     '2026-12-24': [finished(1, 'Wrapped the presents', '2026-12-24T03:00:00Z')],
@@ -412,7 +417,7 @@ test('the arrow keys open the days before and after, Enter goes to the lines and
   ).toHaveFocus()
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Your year' })).toHaveFocus()
+  expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
 })
 
 // Value: protects=a held arrow key does not fill the queue of the storage worker, where a kept line would wait;
@@ -705,7 +710,7 @@ test('LiveEditor that is asked for again with the year open comes back with the 
   // Assert
   const note = screen.getByRole('textbox', { name: 'Write one thing' })
   expect(note).toHaveFocus()
-  expect(note).toHaveValue('!Draft')
+  expect(note).toHaveValue('Draft!')
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
 })
 
@@ -741,9 +746,7 @@ test('Details and the year take turns over the note', async () => {
   await user.click(screen.getByRole('button', { name: 'Details' }))
 
   // Assert
-  expect(
-    screen.getByRole('heading', { name: 'Completion details' }),
-  ).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Details' })).toBeVisible()
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Your year' })).toHaveAttribute(
     'aria-expanded',
@@ -751,9 +754,9 @@ test('Details and the year take turns over the note', async () => {
   )
 })
 
-// Value: protects=the writer sees what Undo in the header did while the year is open, and Escape still works;
+// Value: protects=the writer sees what Undo below the note did while the year is open, and Escape still works;
 // fails_when=the result shows only in Details, or the focus is lost with the button; no_claim=the undo itself.
-test('Undo in the header shows its result below the year and keeps the keyboard there', async () => {
+test('Undo below the year shows its result below the year and keeps the keyboard there', async () => {
   // Arrange
   const { host, workspace } = mountEditor({})
   host.command.mockImplementation(async (_generation, command) => {
@@ -802,7 +805,7 @@ test('Undo in the header shows its result below the year and keeps the keyboard 
   )
   await user.keyboard('{Meta>}{Enter}{/Meta}')
   const undo = await screen.findByRole('button', {
-    name: 'Undo last completion',
+    name: 'Undo the last finished line',
   })
   await user.click(screen.getByRole('button', { name: 'Your year' }))
 
@@ -894,7 +897,7 @@ test('the menu leaves an open category form and its text alone', async () => {
   const { chooseYourYear } = mountEditor({})
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   await user.click(await screen.findByRole('combobox', { name: /category/i }))
-  await user.click(await screen.findByRole('option', { name: /create/i }))
+  await user.click(await screen.findByRole('option', { name: /new category/i }))
   await user.type(await screen.findByRole('textbox', { name: /name/i }), 'Gard')
 
   // Act
@@ -929,5 +932,32 @@ test('from a note where ⌘ Enter finishes nothing, "Write a line" leads to a ca
   expect(host.command).toHaveBeenCalledWith(
     1,
     expect.objectContaining({ type: 'select', categoryId: INVOICES }),
+  )
+})
+
+// Value: protects=correcting an older line from the day it stands on; fails_when=only Details can take a line back, page by page; no_claim=the undo itself, which the storage worker covers.
+test('a line of any day can be taken back from Your year', async () => {
+  // Arrange
+  const { host } = mountEditor({
+    '2026-12-24': [finished(7, 'Wrapped the presents', '2026-12-24T03:00:00Z')],
+  })
+  const user = await openYear()
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'December 24, 2026, 1 finished line',
+    }),
+  )
+  const line = (await screen.findByText('Wrapped the presents')).closest('li')
+
+  // Act
+  await user.click(within(line!).getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(host.command).toHaveBeenCalledWith(
+    1,
+    expect.objectContaining({
+      type: 'undo',
+      completionId: finished(7, '', '2026-12-24T03:00:00Z').id,
+    }),
   )
 })

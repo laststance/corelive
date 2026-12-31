@@ -127,8 +127,7 @@ components:
   note-field:
     textColor: '{colors.ink}'
     typography: '{typography.note}'
-    rounded: '{rounded.lg}'
-    padding: '12px'
+    padding: '16px 20px'
   heatmap-cell:
     backgroundColor: '{colors.day-0}'
     size: '12px to 32px'
@@ -217,13 +216,13 @@ There is one family for everything people read, and a second one for numbers tha
 
 ## Layout
 
-Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. LiveEditor has 12px around its content and 8px between its rows.
+Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 20px from the edge: the name of the category, the note, the lists, and the line below.
 
 The Dashboard has a sidebar and one column that is at most 1180px wide, with 16px on each side and 24px from `sm`. Titles, text, and lines share one left edge. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
 
 The Dashboard answers three questions from top to bottom: what I finished today, what my year looks like, and where a line from before is. Its sections are Today, Activity, the last 7 or 30 days, and the Journal. The list of lines comes before every chart, because the words of a person say more than a number.
 
-LiveEditor opens at 480 by 640px, and its screens have to work at 320px too.
+LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 640 by 560px with its sections at the left. Under 520px, a menu at the top takes their place.
 
 ### Named Rules
 
@@ -245,7 +244,7 @@ Surfaces are flat. A 1px border separates a card from the page, and dark mode ad
 
 ## Shapes
 
-Corners are gently rounded: 6px for small parts, 8px for buttons and inputs, 10px for the note field, and 14px for cards. A full circle is for switches, avatars, and slider handles. Borders are 1px in the line color. A colored border on one side of a box is not part of this system.
+Corners are gently rounded: 6px for small parts, 8px for buttons and inputs, 10px for the frame of a segmented control, and 14px for cards. A full circle is for switches, avatars, and slider handles. Borders are 1px in the line color. A colored border on one side of a box is not part of this system.
 
 ## Components
 
@@ -275,7 +274,17 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app. The caret is the focus sign, so the field has no ring and no border change when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it.
+
+One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window.
+
+One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back.
+
+A finished line is closed. Someone who goes on typing at its end gets a new line. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
+
+### Settings
+
+Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
 
 ### The note on the start page
 
@@ -283,7 +292,7 @@ A visitor can use it without an account. It has the text field and the strike of
 
 ### Keys
 
-A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". On a touch screen a button shows no keys.
+A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
 
 ### Answers on public pages
 
@@ -295,7 +304,7 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 ### Agents in Settings
 
-**Settings ▸ AI agents** has one line for each agent: its name, its state in words below the name, and one outlined button at the right. Thin lines separate the rows. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
+**Settings ▸ AI agents** has one line for each agent: its name, its state in words below the name, and one outlined button at the right, in the same row as every other setting. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
 
 ### The heatmap
 
@@ -344,9 +353,9 @@ Motion shows what changed and then stops. Today Ember, an optional cell above th
 
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
-- A line that is done is a "finished line", on every screen. The app never calls it a task, a win, or an entry.
+- A line that is done is a **finished line**, on every screen. The app never calls it a task, a keep, a win, or an entry.
 - The heatmap says "2 finished lines, good day". A day without one is a "rest day".
-- The first screen says "Write one thing. ⌘ Enter keeps it."
+- The first screen says "Write one thing. ⌘ return finishes it." In the app, a key has the name that is printed on it.
 - An error says what happened, what is safe, and what to press. It promises only what someone has checked.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.
 - Never write "productivity", "crush", "10x", or "you missed a day".

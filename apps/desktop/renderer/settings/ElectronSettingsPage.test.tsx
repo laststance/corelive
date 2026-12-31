@@ -29,8 +29,10 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
   ).toEqual([
     'Application',
     'LiveEditor',
+    'Finished lines',
+    'Daily lines',
     'Appearance',
-    'Shortcuts & Sound',
+    'Shortcuts & sound',
     'Categories',
     'AI agents',
     'Updates',
@@ -39,7 +41,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
   const application = screen.getByRole('region', { name: 'Application' })
   expect(application).toBeVisible()
   expect(within(application).getAllByRole('switch')[0]).toHaveAccessibleName(
-    'Hide App Icon',
+    'Hide app icon',
   )
   expect(screen.getAllByRole('region')).toEqual([application])
 })
@@ -75,23 +77,23 @@ test('shows the three native switches at the values main reports', async () => {
   const application = screen.getByRole('region', { name: 'Application' })
   await waitFor(() =>
     expect(
-      within(application).getByRole('switch', { name: 'Start at Login' }),
+      within(application).getByRole('switch', { name: 'Start at login' }),
     ).toBeChecked(),
   )
   expect(
-    within(application).getByRole('switch', { name: 'Hide App Icon' }),
+    within(application).getByRole('switch', { name: 'Hide app icon' }),
   ).not.toBeChecked()
   expect(
-    within(application).getByRole('switch', { name: 'Show in Menu Bar' }),
+    within(application).getByRole('switch', { name: 'Show in menu bar' }),
   ).toBeChecked()
 })
 
-test('keeps Start at Login at its previous value when main refuses the change', async () => {
+test('keeps Start at login at its previous value when main refuses the change', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   fake.api.settings.setStartAtLogin.mockResolvedValue(false)
-  const toggle = screen.getByRole('switch', { name: 'Start at Login' })
+  const toggle = screen.getByRole('switch', { name: 'Start at login' })
 
   // Act
   await user.click(toggle)
@@ -102,7 +104,7 @@ test('keeps Start at Login at its previous value when main refuses the change', 
   )
   expect(toggle).not.toBeChecked()
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Could not change this setting.',
+    'Could not change this setting. Please try again.',
   )
 })
 
@@ -111,7 +113,7 @@ test('a switch that main cannot change says so, and the next press takes the mes
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   fake.api.settings.setHideAppIcon.mockRejectedValueOnce(new Error('EACCES'))
-  const toggle = screen.getByRole('switch', { name: 'Hide App Icon' })
+  const toggle = screen.getByRole('switch', { name: 'Hide app icon' })
   await user.click(toggle)
   expect(await screen.findByRole('alert')).toBeVisible()
 
@@ -133,7 +135,7 @@ test('a second press waits until the first one is saved', async () => {
     answer = resolve
   })
   fake.api.settings.setHideAppIcon.mockReturnValueOnce(promise)
-  const toggle = screen.getByRole('switch', { name: 'Hide App Icon' })
+  const toggle = screen.getByRole('switch', { name: 'Hide app icon' })
   await user.click(toggle)
 
   // Act
@@ -145,20 +147,20 @@ test('a second press waits until the first one is saved', async () => {
   expect(fake.api.settings.setHideAppIcon).toHaveBeenCalledExactlyOnceWith(true)
 })
 
-test('persists Show in Menu Bar through main so it survives a restart', async () => {
+test('persists Show in menu bar through main so it survives a restart', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
 
   // Act
-  await user.click(screen.getByRole('switch', { name: 'Show in Menu Bar' }))
+  await user.click(screen.getByRole('switch', { name: 'Show in menu bar' }))
 
   // Assert
   await waitFor(() =>
     expect(fake.api.settings.setShowInMenuBar).toHaveBeenCalledWith(false),
   )
   expect(
-    screen.getByRole('switch', { name: 'Show in Menu Bar' }),
+    screen.getByRole('switch', { name: 'Show in menu bar' }),
   ).not.toBeChecked()
 })
 
@@ -178,13 +180,13 @@ test('saves Show Today Ember to the device workspace', async () => {
   await waitFor(() => expect(fake.stored.settings.showTodayEmber).toBe(true))
 })
 
-test('calls resetPopoverSize through the preload when Restore default size is pressed', async () => {
+test('calls resetPopoverSize through the preload when Reset size is pressed', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Restore default size' }))
+  await user.click(screen.getByRole('button', { name: 'Reset size' }))
 
   // Assert
   await waitFor(() =>
@@ -220,7 +222,7 @@ test('opens Sync details from Account, hides the Settings sections behind it, an
   expect(account).not.toBeVisible()
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Back to Settings/ }))
+  await user.click(screen.getByRole('button', { name: /Back to Account/ }))
 
   // Assert
   expect(
@@ -231,7 +233,7 @@ test('opens Sync details from Account, hides the Settings sections behind it, an
   )
 })
 
-test('Back to Settings keeps focus on Sign in after sign-out completes in Sync details', async () => {
+test('Back to Account keeps focus on Sign in after sign-out completes in Sync details', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
@@ -262,7 +264,7 @@ test('Back to Settings keeps focus on Sign in after sign-out completes in Sync d
   })
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Back to Settings/ }))
+  await user.click(screen.getByRole('button', { name: /Back to Account/ }))
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
 
   // Assert
@@ -278,18 +280,18 @@ test('keeps the Dock switch value when returning from another section', async ()
   })
 
   // Act
-  await user.click(screen.getByRole('switch', { name: 'Hide App Icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
   await user.selectOptions(menu, 'Categories')
 
   // Assert
   expect(screen.getByRole('region', { name: 'Categories' })).toBeVisible()
-  expect(screen.queryByRole('switch', { name: 'Hide App Icon' })).toBeNull()
+  expect(screen.queryByRole('switch', { name: 'Hide app icon' })).toBeNull()
 
   // Act
   await user.selectOptions(menu, 'Application')
 
   // Assert
-  expect(screen.getByRole('switch', { name: 'Hide App Icon' })).toBeChecked()
+  expect(screen.getByRole('switch', { name: 'Hide app icon' })).toBeChecked()
 })
 
 test('acknowledges the first upload notice only after Account is opened', async () => {
@@ -307,7 +309,9 @@ test('acknowledges the first upload notice only after Account is opened', async 
   )
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeVisible()
   await waitFor(() =>
     expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce(),
   )
@@ -337,16 +341,18 @@ test('preserves an upload notice that arrives while Sync details covers Account'
   expect(fake.api.account.acknowledgeFirstUpload).not.toHaveBeenCalled()
 
   // Act
-  await user.click(screen.getByRole('button', { name: /Back to Settings/ }))
+  await user.click(screen.getByRole('button', { name: /Back to Account/ }))
 
   // Assert
-  expect(screen.getByText('7 keeps are on your Dashboard')).toBeVisible()
+  expect(
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
+  ).toBeVisible()
   await waitFor(() =>
     expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce(),
   )
 })
 
-test('reopens on Application after dismissing Sync details and preserves the Dock preference', async () => {
+test('reopens on Account after dismissing Sync details and preserves the Dock preference', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
@@ -355,7 +361,7 @@ test('reopens on Application after dismissing Sync details and preserves the Doc
   const menu = screen.getByRole('combobox', {
     name: 'Current settings section',
   })
-  await user.click(screen.getByRole('switch', { name: 'Hide App Icon' }))
+  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
   await user.selectOptions(menu, 'Account')
   await user.click(
     screen.getByRole('button', { name: '2 changes need a look' }),
@@ -369,8 +375,30 @@ test('reopens on Application after dismissing Sync details and preserves the Doc
 
   // Assert
   expect(menu).toBeVisible()
-  expect(menu).toHaveValue('Application')
-  expect(screen.getByRole('switch', { name: 'Hide App Icon' })).toBeChecked()
+  expect(menu).toHaveValue('Account')
+  await user.selectOptions(menu, 'Application')
+  expect(screen.getByRole('switch', { name: 'Hide app icon' })).toBeChecked()
+})
+
+// Value: protects=going on where you were, because Settings hides at every click into another window;
+// fails_when=Settings starts at Application again; no_claim=the scroll position, which happy-dom has not.
+test('opens again at the section that was open when it was hidden', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  const menu = screen.getByRole('combobox', {
+    name: 'Current settings section',
+  })
+  await user.selectOptions(menu, 'Shortcuts & sound')
+
+  // Act
+  act(() => fake.hideWindow())
+
+  // Assert
+  expect(menu).toHaveValue('Shortcuts & sound')
+  expect(
+    screen.getByRole('region', { name: 'Shortcuts & sound' }),
+  ).toBeVisible()
 })
 
 test('keeps an upload pending until Account is visible after the Settings window reopens', async () => {
@@ -379,27 +407,41 @@ test('keeps an upload pending until Account is visible after the Settings window
   const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
     account: { state: 'attached' },
   })
-  const menu = screen.getByRole('combobox', {
-    name: 'Current settings section',
-  })
-  await user.selectOptions(menu, 'Account')
-
-  // Act
-  act(() => fake.hideWindow())
-  await act(async () =>
-    fake.setAccount({ firstUpload: { state: 'done', count: 3 } }),
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Current settings section' }),
+    'Account',
   )
+  // A hidden window reports a hidden document.
+  const visibility = vi.spyOn(document, 'visibilityState', 'get')
+  const show = (state: DocumentVisibilityState): void => {
+    visibility.mockReturnValue(state)
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+  }
 
-  // Assert
-  expect(menu).toHaveValue('Application')
-  expect(fake.api.account.acknowledgeFirstUpload).not.toHaveBeenCalled()
+  try {
+    // Act
+    show('hidden')
+    act(() => fake.hideWindow())
+    await act(async () =>
+      fake.setAccount({ firstUpload: { state: 'done', count: 3 } }),
+    )
 
-  // Act
-  await user.selectOptions(menu, 'Account')
+    // Assert
+    expect(fake.api.account.acknowledgeFirstUpload).not.toHaveBeenCalled()
 
-  // Assert
-  expect(screen.getByText('3 keeps are on your Dashboard')).toBeVisible()
-  expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
+    // Act
+    show('visible')
+
+    // Assert
+    expect(
+      screen.getByText('3 finished lines are on CoreLive Dashboard'),
+    ).toBeVisible()
+    expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
+  } finally {
+    visibility.mockRestore()
+  }
 })
 
 test('resumes the Account notice on uncovering Settings without changing its selected section', async () => {
@@ -435,7 +477,9 @@ test('resumes the Account notice on uncovering Settings without changing its sel
 
     // Assert
     expect(menu).toHaveValue('Account')
-    expect(screen.getByText('3 keeps are on your Dashboard')).toBeVisible()
+    expect(
+      screen.getByText('3 finished lines are on CoreLive Dashboard'),
+    ).toBeVisible()
     expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
   } finally {
     visibility.mockRestore()
@@ -460,10 +504,274 @@ test('the Chrome extension switch follows what main saved, and its button shows 
   // Act
   await user.click(toggle)
   await user.click(
-    screen.getByRole('button', { name: 'Show Extension Folder' }),
+    screen.getByRole('button', { name: 'Show extension folder' }),
   )
 
   // Assert
   await waitFor(() => expect(toggle).toBeChecked())
   expect(settings.showChromeExtensionFolder).toHaveBeenCalledOnce()
+})
+
+// Value: protects=moving through Settings in a wide window, where the sections stand at the left; fails_when=a button
+// opens nothing, or the menu of the narrow window shows another section; no_claim=which of the two is visible, because happy-dom has no media queries.
+test('a section button opens its section, and the menu for a narrow window follows', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  const button = screen.getByRole('button', { name: 'Categories' })
+
+  // Act
+  await user.click(button)
+
+  // Assert
+  expect(button).toHaveAttribute('aria-current', 'page')
+  expect(
+    screen.getByRole('button', { name: 'Application' }),
+  ).not.toHaveAttribute('aria-current')
+  expect(screen.getByRole('region', { name: 'Categories' })).toBeVisible()
+  expect(
+    screen.getByRole('combobox', { name: 'Current settings section' }),
+  ).toHaveValue('Categories')
+})
+
+// Value: protects=finding CoreLive again without an icon; fails_when=both icons go away without a word; no_claim=that macOS opens it from the Applications folder.
+test('without an icon in the Dock and the menu bar, Settings says how to open CoreLive', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  fake.api.liveEditor.getShortcut.mockResolvedValue('Alt+Space')
+  await act(async () => window.dispatchEvent(new Event('focus')))
+  const words =
+    'CoreLive has no icon on the screen now. Use its shortcut, or open CoreLive from the Applications folder.'
+  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
+  expect(screen.queryByText(words)).toBeNull()
+
+  // Act
+  await user.click(screen.getByRole('switch', { name: 'Show in menu bar' }))
+
+  // Assert
+  expect(await screen.findByText(words)).toBeVisible()
+})
+
+// Value: protects=finding each window setting of LiveEditor in one place; fails_when="Show on all desktops" stays in Application or goes away; no_claim=what the switches do, see PanelToggle.test.tsx.
+test('the group "Window" of LiveEditor has all four settings of its window', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'LiveEditor' }))
+
+  // Assert
+  const group = screen.getByRole('group', { name: 'Window' })
+  expect(
+    within(group).getByRole('slider', { name: 'LiveEditor window opacity' }),
+  ).toBeVisible()
+  for (const name of [
+    'Show on all desktops',
+    'Keep on top',
+    'Hide when switching apps',
+  ])
+    expect(within(group).getByRole('switch', { name })).toBeVisible()
+  expect(within(group).getAllByRole('switch')).toHaveLength(3)
+})
+
+// Value: protects=leaving Sync details with the keyboard; fails_when=its opening leaves the focus on the page, where Escape does nothing; no_claim=Escape inside an open form of a row.
+test('Sync details takes the focus, and Escape goes back to Account', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Account' }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Sync details' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Sync details' }),
+  ).toHaveFocus()
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.getByRole('region', { name: 'Account' })).toBeVisible()
+  expect(screen.queryByRole('heading', { name: 'Sync details' })).toBeNull()
+})
+
+// Value: protects=knowing that step 1 for Chrome did not work; fails_when=the button stays silent; no_claim=why the folder is missing.
+test('"Show extension folder" says so when the folder does not open', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  fake.api.settings.showChromeExtensionFolder.mockResolvedValueOnce(false)
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Show extension folder' }),
+  )
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Could not open the folder. Install CoreLive again from its download page.',
+  )
+})
+
+// Value: protects=the way back into the app; fails_when=Settings tells somebody to use a shortcut that does not exist, or says nothing after the last one is gone; no_claim=that the icons work.
+test('without a shortcut, Settings names the icon that is left, and then the Applications folder', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  const show = async (name: string): Promise<void> =>
+    user.click(screen.getByRole('button', { name }))
+
+  // Act / Assert
+  await show('Shortcuts & sound')
+  expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
+    'No shortcut is set. Open LiveEditor from the Dock.',
+  )
+
+  // Act / Assert
+  await show('Application')
+  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
+  await show('Shortcuts & sound')
+  expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
+    'No shortcut is set. Open LiveEditor from its icon in the menu bar.',
+  )
+
+  // Act / Assert
+  await show('Application')
+  await user.click(screen.getByRole('switch', { name: 'Show in menu bar' }))
+  expect(
+    await screen.findByText(
+      'CoreLive has no icon and no shortcut now. Open it from the Applications folder.',
+    ),
+  ).toBeVisible()
+})
+
+// Value: protects=the one setting that waits for Save; fails_when=somebody leaves the section and nothing says that the lines are not saved, or the mark stays after Save; no_claim=closing the window, which keeps the text.
+test('Daily lines that wait for Save are marked in the list of sections until they are saved', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Daily lines' }))
+
+  // Act
+  await user.type(
+    screen.getByRole('textbox', { name: 'Daily lines' }),
+    'Take the vitamins',
+  )
+  await user.click(screen.getByRole('button', { name: 'Updates' }))
+
+  // Assert
+  const marked = screen.getByRole('button', { name: 'Daily lines Not saved' })
+  expect(marked).toBeVisible()
+
+  // Act
+  await user.click(marked)
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('button', { name: 'Daily lines' }),
+  ).toBeVisible()
+})
+
+// Value: protects=getting past the list of sections with the keyboard; fails_when=Tab stops at each of the nine sections, or the arrow keys do nothing; no_claim=the menu of a narrow window, whose keys are the Mac's own.
+test('the sections are one stop for Tab, and the arrow keys move between them', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  screen.getByRole('button', { name: 'Application' }).focus()
+
+  // Act
+  await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}')
+
+  // Assert
+  const liveEditor = screen.getByRole('button', { name: 'LiveEditor' })
+  expect(liveEditor).toHaveFocus()
+  expect(liveEditor).toHaveAttribute('aria-current', 'page')
+  expect(
+    screen
+      .getAllByRole('button')
+      .filter((each) => each.closest('nav') && each.tabIndex === 0),
+  ).toEqual([liveEditor])
+})
+
+// Value: protects=finding help from the app; fails_when=the button does nothing; no_claim=the page it leads to.
+test('Settings leads to the documentation', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Open documentation' }))
+
+  // Assert
+  expect(fake.api.settings.openDocumentation).toHaveBeenCalledOnce()
+})
+
+// Value: protects=knowing where you are in Sync details; fails_when=the sections go away with it, or another section cannot be opened from there; no_claim=a narrow window, which has only the way back.
+test('Sync details keeps the list of sections with Account marked, and another section opens from there', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Account' }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Sync details' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('heading', { name: 'Sync details' }),
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Account' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Updates' }))
+
+  // Assert
+  expect(screen.queryByRole('heading', { name: 'Sync details' })).toBeNull()
+  expect(screen.getByRole('region', { name: 'Updates' })).toBeVisible()
+})
+
+// Value: protects=knowing that a choice did not hold; fails_when=the words stand only in one section while the changed control is in another; no_claim=what makes the disk fail.
+test('a setting that could not be saved says so in the open section', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  fake.api.preferences.patch.mockRejectedValue(new Error('EACCES'))
+  await user.click(screen.getByRole('button', { name: 'Finished lines' }))
+
+  // Act
+  await user.click(screen.getByRole('switch', { name: 'Clear finished lines' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Your settings could not be saved on this Mac. Your last saved choices are kept. Please try again.',
+    ),
+  ).toBeVisible()
+})
+
+// Value: protects=coming back to an agent that was just connected; fails_when=a new Settings window starts with Application again; no_claim=how long main remembers: until CoreLive quits.
+test('a new Settings window starts in the section that was open last', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake, unmount } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'AI agents' }))
+  expect(fake.api.settings.lastSection).toHaveBeenLastCalledWith('AI agents')
+  unmount()
+
+  // Act
+  await renderWithSettings(<ElectronSettingsPage />, {
+    lastSection: 'AI agents',
+  })
+
+  // Assert
+  expect(await screen.findByRole('region', { name: 'AI agents' })).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'Application' })).toBeNull()
 })

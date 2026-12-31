@@ -83,9 +83,11 @@ describe('KeybindingCaptureInput', () => {
     fireEvent.keyDown(button, { code: 'Space' })
 
     // Assert: a modifier-less key is not bindable, so nothing commits and the
-    // box stays in recording mode waiting for a real chord.
+    // box says what is missing and waits for a real chord.
     expect(onChange).not.toHaveBeenCalled()
-    expect(button).toHaveTextContent('Press keys…')
+    expect(button).toHaveTextContent('Add ⌘, ⌥ or ⌃')
+    fireEvent.keyDown(button, { code: 'Space', altKey: true })
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('Alt+Space')
   })
 
   test('does not capture the activation keypress that precedes recording', () => {
@@ -116,7 +118,7 @@ describe('KeybindingCaptureInput', () => {
     // Escape ends recording without changing the binding.
     fireEvent.keyDown(button, { code: 'Escape' })
     expect(onChange).not.toHaveBeenCalled()
-    expect(button).toHaveTextContent('⌥Space')
+    expect(button).toHaveTextContent('⌥ space')
 
     // After Escape, Tab is no longer trapped — the user can leave by keyboard.
     const tabAfterEscape = createEvent.keyDown(button, { code: 'Tab' })

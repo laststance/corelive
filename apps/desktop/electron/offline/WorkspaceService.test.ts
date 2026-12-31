@@ -417,6 +417,94 @@ describe('offline writing and completion transactions', () => {
     ).toEqual(state.drafts[category1])
   })
 
+  // Value: protects=the order of a list that was finished from the bottom; fails_when=the last line comes back above the one before it; no_claim=none beyond protects.
+  test('lines that were finished from the bottom come back in their order', async () => {
+    // Arrange
+    const fixture = await createWorkspace('P\nA\nB', true)
+    const last = randomUUID()
+    await fixture.service.execute(
+      completionCommand(await fixture.file.read(), last, 2),
+    )
+    await fixture.service.clearDue()
+    await fixture.service.execute(
+      completionCommand(await fixture.file.read(), completionA, 1),
+    )
+    let state = await fixture.service.clearDue()
+
+    // Act
+    for (const completionId of [completionA, last])
+      state = await fixture.service.execute({
+        type: 'undo',
+        commandId: randomUUID(),
+        completionId,
+      })
+
+    // Assert
+    expect(state.drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      'P',
+      'A',
+      'B',
+    ])
+  })
+
+  // Value: protects=a note without gaps; fails_when=a line that comes back into an empty note stands below an empty row; no_claim=a note with other rows, whose order the tests around cover.
+  test('Undo puts a line back as the first row of a note that is empty', async () => {
+    // Arrange
+    const fixture = await createWorkspace('Task', true)
+    await fixture.service.execute(completionCommand(await fixture.file.read()))
+    const cleared = await fixture.service.clearDue()
+    await fixture.service.execute({
+      type: 'save',
+      commandId: randomUUID(),
+      categoryId: category1,
+      baseRevision: cleared.drafts[category1]!.revision,
+      rows: [{ id: randomUUID(), text: '' }],
+    })
+
+    // Act
+    const state = await fixture.service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(state.drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      'Task',
+    ])
+  })
+
+  // Value: protects=the order of a list; fails_when=lines that come back one after another stand in reverse; no_claim=lines that were moved between their finish and Undo.
+  test.each([
+    ['above an open line', 'A\nB\nC\nD', ['A', 'B', 'C', 'D']],
+    ['in a note that they leave empty', 'A\nB\nC', ['A', 'B', 'C']],
+  ])(
+    'lines that cleared away %s come back in their order, from the last to the first',
+    async (_place, text, order) => {
+      // Arrange
+      const fixture = await createWorkspace(text, true)
+      const ids = [completionA, randomUUID(), randomUUID()]
+      for (const id of ids)
+        await fixture.service.execute(
+          completionCommand(await fixture.file.read(), id),
+        )
+      let state = await fixture.service.clearDue()
+
+      // Act
+      for (const id of [...ids].reverse())
+        state = await fixture.service.execute({
+          type: 'undo',
+          commandId: randomUUID(),
+          completionId: id,
+        })
+
+      // Assert
+      expect(state.drafts[category1]!.rows.map((row) => row.text)).toEqual(
+        order,
+      )
+    },
+  )
+
   test('Undo restores captured writing beside a full draft without making subsequent edits unsavable', async () => {
     // Arrange
     const fixture = await createWorkspace('Task\nLater', true)

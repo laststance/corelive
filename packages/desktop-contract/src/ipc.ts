@@ -405,7 +405,7 @@ export interface IPCChannels extends OfflineIPCChannels {
     response: { openAtLogin: boolean }
   }
   /**
-   * Reset the Settings popover window to its default size (360×380) and
+   * Reset the Settings popover window to its default size (640×560) and
    * re-anchor it to the tray icon. Called from the "Restore default size"
    * button in ElectronSettingsPage. Takes no arguments; returns true on success.
    */
@@ -414,6 +414,10 @@ export interface IPCChannels extends OfflineIPCChannels {
     response: boolean
   }
   /** Whether Chrome may start CoreLive's helper for the CoreLive extension. */
+  /** Keeps the open section of Settings in memory; null only asks for it. */
+  'settings:lastSection': { request: string | null; response: string | null }
+  /** Opens the documentation in the default browser. */
+  'settings:openDocumentation': { request: void; response: void }
   'settings:getChromeExtension': {
     request: void
     response: boolean

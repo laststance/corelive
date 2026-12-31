@@ -187,11 +187,49 @@ describe('createSettingsWindow — resize options', () => {
     expect(captured.options.width).toBe(500)
     expect(captured.options.height).toBe(600)
     // ConfigManager.get was called for both dimensions
-    expect(get).toHaveBeenCalledWith('settingsPopover.width', 360)
-    expect(get).toHaveBeenCalledWith('settingsPopover.height', 380)
+    expect(get).toHaveBeenCalledWith('settingsPopover.width', 640)
+    expect(get).toHaveBeenCalledWith('settingsPopover.height', 560)
   })
 
-  test('uses default size (360×380) when configManager is absent', () => {
+  // Value: protects=people who never resized Settings get room for the sections; fails_when=the size of the old default stays in their file; no_claim=a size that somebody dragged to exactly 360×380.
+  test('opens at the new default size when the file still holds the old default', () => {
+    // Arrange
+    const { configManager } = createConfigStub({
+      'settingsPopover.width': 360,
+      'settingsPopover.height': 380,
+    })
+    const windowManager = new WindowManager(SERVER_URL, configManager)
+
+    // Act
+    windowManager.createSettingsWindow()
+
+    // Assert
+    expect(capturedWindows[0]?.options).toMatchObject({
+      width: 640,
+      height: 560,
+    })
+  })
+
+  // Value: protects=a size that somebody chose; fails_when=one side that equals the old default resets both; no_claim=none beyond protects.
+  test('keeps a chosen height beside the old default width', () => {
+    // Arrange
+    const { configManager } = createConfigStub({
+      'settingsPopover.width': 360,
+      'settingsPopover.height': 700,
+    })
+    const windowManager = new WindowManager(SERVER_URL, configManager)
+
+    // Act
+    windowManager.createSettingsWindow()
+
+    // Assert
+    expect(capturedWindows[0]?.options).toMatchObject({
+      width: 360,
+      height: 700,
+    })
+  })
+
+  test('uses default size (640×560) when configManager is absent', () => {
     // Arrange
     const windowManager = new WindowManager(SERVER_URL)
 
@@ -201,8 +239,8 @@ describe('createSettingsWindow — resize options', () => {
     if (!captured) throw new Error('Expected a settings window to be created')
 
     // Assert
-    expect(captured.options.width).toBe(360)
-    expect(captured.options.height).toBe(380)
+    expect(captured.options.width).toBe(640)
+    expect(captured.options.height).toBe(560)
   })
 
   test('clamps an oversized persisted width to MAX (800)', () => {
@@ -222,7 +260,7 @@ describe('createSettingsWindow — resize options', () => {
     expect(captured.options.width).toBe(800)
   })
 
-  test('resets NaN persisted width to default (360)', () => {
+  test('resets NaN persisted width to default (640)', () => {
     // Arrange
     const { configManager } = createConfigStub({
       'settingsPopover.width': NaN,
@@ -236,10 +274,10 @@ describe('createSettingsWindow — resize options', () => {
     if (!captured) throw new Error('Expected a settings window to be created')
 
     // Assert
-    expect(captured.options.width).toBe(360)
+    expect(captured.options.width).toBe(640)
   })
 
-  test('resets zero persisted width to default (360)', () => {
+  test('resets zero persisted width to default (640)', () => {
     // Arrange
     const { configManager } = createConfigStub({
       'settingsPopover.width': 0,
@@ -253,7 +291,7 @@ describe('createSettingsWindow — resize options', () => {
     if (!captured) throw new Error('Expected a settings window to be created')
 
     // Assert
-    expect(captured.options.width).toBe(360)
+    expect(captured.options.width).toBe(640)
   })
 
   test('clamps an oversized persisted height to MAX (900)', () => {
@@ -273,7 +311,7 @@ describe('createSettingsWindow — resize options', () => {
     expect(captured.options.height).toBe(900)
   })
 
-  test('resets negative persisted height to default (380)', () => {
+  test('resets negative persisted height to default (560)', () => {
     // Arrange
     const { configManager } = createConfigStub({
       'settingsPopover.width': 360,
@@ -287,7 +325,7 @@ describe('createSettingsWindow — resize options', () => {
     if (!captured) throw new Error('Expected a settings window to be created')
 
     // Assert
-    expect(captured.options.height).toBe(380)
+    expect(captured.options.height).toBe(560)
   })
 })
 
@@ -481,6 +519,29 @@ describe('createSettingsWindow — closed event cleanup', () => {
   })
 })
 
+// Value: protects=reading the steps for Chrome while doing them there; fails_when=Settings hides at the first click in another app, or never again; no_claim=what macOS does with the windows.
+test('Settings stays while the writer follows steps in another app, and hides again after they came back', () => {
+  // Arrange
+  const windowManager = new WindowManager(SERVER_URL)
+  windowManager.createSettingsWindow()
+  const captured = capturedWindows[0]
+  if (!captured) throw new Error('Expected a settings window to be created')
+
+  // Act
+  windowManager.keepSettingsOpen()
+  fireEvent(captured, 'blur')
+
+  // Assert
+  expect(captured.win.hide).not.toHaveBeenCalled()
+
+  // Act
+  fireEvent(captured, 'focus')
+  fireEvent(captured, 'blur')
+
+  // Assert
+  expect(captured.win.hide).toHaveBeenCalledTimes(1)
+})
+
 describe('resetSettingsPopoverSize', () => {
   test('writes default dimensions to config', () => {
     // Arrange
@@ -494,16 +555,16 @@ describe('resetSettingsPopoverSize', () => {
     // Act
     windowManager.resetSettingsPopoverSize()
 
-    // Assert — config is reset to 360×380
+    // Assert — config is reset to 640×560
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({
-        'settingsPopover.width': 360,
-        'settingsPopover.height': 380,
+        'settingsPopover.width': 640,
+        'settingsPopover.height': 560,
       }),
     )
   })
 
-  test('repositions and resizes the window to 360×380 at the tray position', () => {
+  test('repositions and resizes the window to 640×560 at the tray position', () => {
     // Arrange
     const windowManager = new WindowManager(SERVER_URL)
     windowManager.createSettingsWindow()
@@ -513,9 +574,9 @@ describe('resetSettingsPopoverSize', () => {
     // Act
     windowManager.resetSettingsPopoverSize()
 
-    // Assert — setBounds called with default 360×380 (x/y may vary by tray position)
+    // Assert — setBounds called with default 640×560 (x/y may vary by tray position)
     expect(captured.win.setBounds).toHaveBeenCalledWith(
-      expect.objectContaining({ width: 360, height: 380 }),
+      expect.objectContaining({ width: 640, height: 560 }),
     )
   })
 

@@ -10,16 +10,18 @@ import { cn } from '@corelive/live-editor/cn'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { useMounted } from '@corelive/live-editor/hooks/use-mounted'
 import { Button } from '@corelive/live-editor/ui/button'
-import { Label } from '@corelive/live-editor/ui/label'
-import { Slider } from '@corelive/live-editor/ui/slider'
-import { Brain, Eye, Keyboard } from 'lucide-react'
+import { Brain } from 'lucide-react'
 import type React from 'react'
 import { useId, useRef, useState } from 'react'
+
+import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
+import { isCommonAppShortcut } from '../keybinding'
 
 import { useShortcutCapture } from './hooks/useShortcutCapture'
 import { KeybindingCaptureInput } from './KeybindingCaptureInput'
 import { log } from './lib/log'
 import { runNowAndOnWindowFocus } from './lib/runNowAndOnWindowFocus'
+import { SettingRow, SliderRow } from './SettingRow'
 import { SettingsStateCard } from './SettingsStateCard'
 
 /**
@@ -43,7 +45,22 @@ interface LiveEditorSettingsProps {
     opacity: React.ReactNode
     shortcuts: React.ReactNode
     config: React.ReactNode
+    /** False while both slots are empty, so that nobody is told to use a shortcut. */
+    hasShortcut: boolean
   }) => React.ReactElement
+}
+
+/** Refuses keys that would do harm as a shortcut of LiveEditor, with the reason.
+ * @param other - The accelerator of the other slot, or an empty string.
+ * @example refuseShortcut('CommandOrControl+C', '') // => 'Every app needs ⌘C for itself. Choose other keys.'
+ */
+function refuseShortcut(accelerator: string, other: string): string | null {
+  if (accelerator === '') return null
+  if (accelerator === other)
+    return 'The other shortcut has these keys already. Choose other keys.'
+  return isCommonAppShortcut(accelerator)
+    ? `Every app needs ${formatAcceleratorForDisplay(accelerator, 'darwin')} for itself. Choose other keys.`
+    : null
 }
 
 /**
@@ -76,6 +93,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
   const opacityId = useId()
   const shortcutId = useId()
   const secondaryShortcutId = useId()
+  const configId = useId()
 
   const [isReady, setIsReady] = useState(false)
   // True after the first client-side render. Until then we render the same
@@ -86,8 +104,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
   const hasMounted = useMounted()
   const [opacity, setOpacity] = useState<LiveEditorOpacity>(1.0)
   const [errors, setErrors] = useState<
-    Record<'opacity' | 'shortcuts' | 'config', string | null>
-  >({ opacity: null, shortcuts: null, config: null })
+    Record<'opacity' | 'shortcuts' | 'secondShortcut' | 'config', string | null>
+  >({ opacity: null, shortcuts: null, secondShortcut: null, config: null })
   const setError = (source: keyof typeof errors, text: string | null): void => {
     setErrors((current) => ({ ...current, [source]: text }))
   }
@@ -115,6 +133,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
         shortcutSavesInFlightRef.current -= 1
       }
     },
+    refuse: (accelerator) => refuseShortcut(accelerator, secondaryShortcut),
     onError: (text) => setError('shortcuts', text),
   })
   // Second, equally-live key for the same toggle. `setShortcutSecondary` is
@@ -136,7 +155,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
         shortcutSavesInFlightRef.current -= 1
       }
     },
-    onError: (text) => setError('shortcuts', text),
+    refuse: (accelerator) => refuseShortcut(accelerator, shortcut),
+    onError: (text) => setError('secondShortcut', text),
   })
 
   // Reload native values on mount and whenever this window regains focus (the
@@ -171,7 +191,11 @@ export const LiveEditorSettings = function LiveEditorSettings({
           })
           .catch((loadError: unknown) => {
             log.error('Failed to load LiveEditor opacity:', loadError)
-            if (!isStale()) setError('opacity', 'Failed to load window opacity')
+            if (!isStale())
+              setError(
+                'opacity',
+                'Could not read the opacity. Close Settings and open it again.',
+              )
           }),
         Promise.all([
           api.getShortcut(),
@@ -183,11 +207,15 @@ export const LiveEditorSettings = function LiveEditorSettings({
             setLoadedShortcut(sc)
             setLoadedSecondaryShortcut(secondarySc)
             setError('shortcuts', null)
+            setError('secondShortcut', null)
           })
           .catch((loadError: unknown) => {
             log.error('Failed to load LiveEditor shortcuts:', loadError)
             if (!isStale())
-              setError('shortcuts', 'Failed to load toggle shortcuts')
+              setError(
+                'shortcuts',
+                'Could not read the shortcuts. Close Settings and open it again.',
+              )
           }),
       ]).finally(() => {
         if (!isStale()) setIsReady(true)
@@ -198,15 +226,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
     })
   }, [])
 
-  const handleOpacityChange = (values: number[]): void => {
-    const next = values[0]
-    if (next === undefined) return
-    setOpacity(next)
-  }
-
-  const handleOpacityCommit = async (values: number[]): Promise<void> => {
-    const next = values[0]
-    if (next === undefined) return
+  const handleOpacityCommit = async (next: number): Promise<void> => {
     setError('opacity', null)
     opacitySavesInFlightRef.current += 1
     try {
@@ -219,7 +239,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
       // Roll back to the last value the main process confirmed, not the
       // in-flight optimistic value held in `opacity` state.
       setOpacity(lastGoodOpacityRef.current)
-      setError('opacity', 'Failed to update opacity')
+      setError('opacity', 'Could not change the opacity. Please try again.')
     } finally {
       opacitySavesInFlightRef.current -= 1
     }
@@ -230,19 +250,22 @@ export const LiveEditorSettings = function LiveEditorSettings({
     try {
       const opened = await window.settingsAPI?.config?.open()
       if (!opened) {
-        setError('config', 'Failed to open config file')
+        setError('config', 'Could not open the file. Please try again.')
       }
     } catch (err) {
       log.error('Failed to open config file:', err)
-      setError('config', 'Failed to open config file')
+      setError('config', 'Could not open the file. Please try again.')
     }
   }
 
-  const opacityValue = [opacity]
-
   const renderUnavailable = (message: React.ReactNode): React.ReactElement =>
     children ? (
-      children({ opacity: message, shortcuts: null, config: null })
+      children({
+        opacity: message,
+        shortcuts: null,
+        config: null,
+        hasShortcut: true,
+      })
     ) : (
       <>{message}</>
     )
@@ -289,7 +312,6 @@ export const LiveEditorSettings = function LiveEditorSettings({
     )
   }
 
-  const opacityPercent = Math.round(opacity * 100)
   // Second-slot support arrived after the first three getters, so an installed
   // app running an older preload gets the single box it can actually persist.
   const canBindSecondShortcut =
@@ -302,115 +324,88 @@ export const LiveEditorSettings = function LiveEditorSettings({
     )
 
   const controls = {
+    hasShortcut: shortcut !== '' || secondaryShortcut !== '',
     opacity: (
-      <div className="space-y-6">
+      <>
+        <SliderRow
+          id={opacityId}
+          label="Window opacity"
+          name="LiveEditor window opacity"
+          value={opacity}
+          standard={LIVE_EDITOR_OPACITY_MAX}
+          valueText={`${Math.round(opacity * 100)}%`}
+          description={`Below 100% you can see through LiveEditor. ${Math.round(LIVE_EDITOR_OPACITY_MIN * 100)}% is the lowest, so that you still find it.`}
+          min={LIVE_EDITOR_OPACITY_MIN}
+          max={LIVE_EDITOR_OPACITY_MAX}
+          step={LIVE_EDITOR_OPACITY_STEP}
+          onChange={setOpacity}
+          onCommit={(next) => void handleOpacityCommit(next)}
+        />
         {errorFor('opacity')}
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-4">
-            <Label
-              htmlFor={opacityId}
-              className="settings-label flex items-center gap-2"
-            >
-              <Eye className="h-4 w-4" />
-              Window opacity
-            </Label>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {opacityPercent}%
-            </span>
-          </div>
-          <Slider
-            id={opacityId}
-            min={LIVE_EDITOR_OPACITY_MIN}
-            max={LIVE_EDITOR_OPACITY_MAX}
-            step={LIVE_EDITOR_OPACITY_STEP}
-            value={opacityValue}
-            onValueChange={handleOpacityChange}
-            onValueCommit={handleOpacityCommit}
-            aria-label="LiveEditor window opacity"
-            aria-describedby={`${opacityId}-description`}
-          />
-
-          <p
-            id={`${opacityId}-description`}
-            className="type-small leading-5 text-muted-foreground"
-          >
-            {Math.round(LIVE_EDITOR_OPACITY_MIN * 100)}% is the minimum so the
-            window stays discoverable.
-          </p>
-        </div>
-      </div>
+      </>
     ),
     shortcuts: (
-      <div className="space-y-6">
-        {errorFor('shortcuts')}
-        <div className="space-y-2">
-          <Label
-            htmlFor={shortcutId}
-            className="settings-label flex items-center gap-2"
-          >
-            <Keyboard className="h-4 w-4" />
-            Toggle shortcut
-          </Label>
+      <>
+        <SettingRow
+          id={shortcutId}
+          label="Shortcut"
+          description="Works in every app."
+          note={errorFor('shortcuts')}
+        >
           <KeybindingCaptureInput
             id={shortcutId}
             value={shortcut}
-            ariaLabel="Toggle shortcut"
+            ariaLabel="Shortcut"
             ariaDescribedBy={`${shortcutId}-description`}
-            onChange={handleShortcutCapture}
+            onChange={async (accelerator) => {
+              // Its reason can be gone with this change.
+              setError('secondShortcut', null)
+              return handleShortcutCapture(accelerator)
+            }}
           />
-
-          <p
-            id={`${shortcutId}-description`}
-            className="type-small leading-5 text-muted-foreground"
-          >
-            Click, then press the keys you want. Esc cancels; Backspace clears
-            it to disable the global shortcut.
-          </p>
-        </div>
-
+        </SettingRow>
         {canBindSecondShortcut && (
-          <div className="space-y-2">
-            <Label
-              htmlFor={secondaryShortcutId}
-              className="settings-label flex items-center gap-2"
-            >
-              <Keyboard className="h-4 w-4" />
-              Second toggle shortcut
-            </Label>
+          <SettingRow
+            id={secondaryShortcutId}
+            label="Second shortcut"
+            description="Another key for the same window, if you want one."
+            note={errorFor('secondShortcut')}
+          >
             <KeybindingCaptureInput
               id={secondaryShortcutId}
               value={secondaryShortcut}
-              ariaLabel="Second toggle shortcut"
+              ariaLabel="Second shortcut"
               ariaDescribedBy={`${secondaryShortcutId}-description`}
-              onChange={handleSecondaryShortcutCapture}
+              onChange={async (accelerator) => {
+                setError('shortcuts', null)
+                return handleSecondaryShortcutCapture(accelerator)
+              }}
             />
-
-            <p
-              id={`${secondaryShortcutId}-description`}
-              className="type-small leading-5 text-muted-foreground"
-            >
-              Optional — another key that opens the same LiveEditor. It has to
-              differ from the one above.
-            </p>
-          </div>
+          </SettingRow>
         )}
-      </div>
+        <p className="type-small leading-5 text-muted-foreground">
+          Click a button, then press the keys. Backspace removes the shortcut,
+          and Esc leaves it as it is.
+        </p>
+      </>
     ),
     config: (
-      <div className="space-y-2">
-        {errorFor('config')}
-        <div className="settings-action-row flex items-center justify-between gap-4">
-          <div className="min-w-0 space-y-1">
-            <p className="settings-label">Open config file</p>
-            <p className="type-small leading-5 text-muted-foreground">
-              Open native window and shortcut preferences on this Mac.
-            </p>
-          </div>
-          <Button variant="outline" size="sm" onClick={handleOpenConfigFile}>
-            Open config.json
-          </Button>
-        </div>
-      </div>
+      <SettingRow
+        id={configId}
+        label="Settings file"
+        description="Holds the settings of the windows and shortcuts, for changes by hand."
+        note={errorFor('config')}
+      >
+        <Button
+          id={configId}
+          variant="outline"
+          size="sm"
+          aria-label="Open config.json"
+          onClick={handleOpenConfigFile}
+        >
+          Open config.json
+        </Button>
+      </SettingRow>
     ),
   }
   return children ? (

@@ -7,6 +7,7 @@
  * marked; no_claim=that main saves the commands, which categorySync.test.ts covers.
  */
 import '@testing-library/jest-dom/vitest'
+import type { CategoryColor } from '@corelive/desktop-contract/category'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -27,7 +28,7 @@ afterEach(() => {
 const GENERAL = {
   id: '00000000-0000-4000-8000-0000000000a1',
   name: 'General',
-  color: 'blue',
+  color: 'blue' as const,
   isDefault: true,
   notesOnly: false,
   parentId: null,
@@ -84,7 +85,10 @@ function openForm(
 ) {
   const sent: WorkspaceCommand[] = []
   const done = vi.fn()
-  type Listed = Omit<typeof GENERAL, 'parentId'> & { parentId: string | null }
+  type Listed = Omit<typeof GENERAL, 'parentId' | 'color'> & {
+    parentId: string | null
+    color: CategoryColor
+  }
   let update: Dispatch<SetStateAction<Listed[]>>
   /** Holds the category list the way the workspace snapshot does. */
   function Host() {

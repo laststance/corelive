@@ -3,21 +3,26 @@
 import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
+import { pickUnusedCategoryColor } from '@corelive/live-editor/pickUnusedCategoryColor'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useId, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
+
+import { SelectField } from '../SelectField'
 
 import {
   DEFAULT_CATEGORY_DESCRIPTION,
   categoryRefusalCopy,
   type CategoryCommandOutcome,
 } from './categoryCopy'
-import { isApplePlatform } from './isApplePlatform'
+import { ColorDot } from './ColorDot'
+import { focusOnMount } from './focusOnMount'
+import { finishKeys } from './isApplePlatform'
 
 /** The slice of a category the form needs. */
 interface ManagedCategory {
   id: string
   name: string
-  color: string
+  color: CategoryColor
   isDefault: boolean
   notesOnly: boolean
   parentId: string | null
@@ -74,8 +79,12 @@ interface CategoryManagementPanelProps {
   categories: ManagedCategory[]
   /** Sends one command through main; resolves with the outcome, never throws for a refusal. */
   onCommand: (command: WorkspaceCommand) => Promise<CategoryCommandOutcome>
-  /** Closes the form (also after a successful save). */
+  /** Closes the form, also after a successful save when there is no {@link onSaved}. */
   onDone: () => void
+  /** The last change was saved.
+   * @param message - What became of a deleted category, which nobody can see in the list.
+   */
+  onSaved?: (message?: string) => void
 }
 
 /**
@@ -94,6 +103,7 @@ export function CategoryManagementPanel({
   categories,
   onCommand,
   onDone,
+  onSaved = (): void => onDone(),
 }: CategoryManagementPanelProps) {
   /** The id of the category that Create makes, the same one for every try. */
   const [newId] = useState(() => crypto.randomUUID())
@@ -110,7 +120,9 @@ export function CategoryManagementPanel({
       ? mode.initialName.slice(0, NAME_LIMIT)
       : (target?.name ?? ''),
   )
-  const [color, setColor] = useState(target?.color ?? 'blue')
+  const [color, setColor] = useState(
+    () => target?.color ?? pickUnusedCategoryColor(categories),
+  )
   const [parentId, setParentId] = useState<string | null>(
     target?.parentId ?? null,
   )
@@ -118,12 +130,15 @@ export function CategoryManagementPanel({
   /** What the form showed when it opened, or what it saved since. A field that differs is the writer's change. */
   const [shown, setShown] = useState<CategoryFields>({
     name,
-    color: color as CategoryColor,
+    color: color,
     parentId,
     notesOnly,
   })
   const [destinationId, setDestinationId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ text: string; isName: boolean } | null>(
+    null,
+  )
+  const nameField = useRef<HTMLInputElement>(null)
   /**
    * Kinds of change without an answer. The store may still deliver such a command later, so the
    * next save sends that field again, even when the writer went back to the old value.
@@ -132,6 +147,11 @@ export function CategoryManagementPanel({
     ReadonlySet<WorkspaceCommand['type']>
   >(new Set())
   const [busy, setBusy] = useState(false)
+  /** The form replaces the button that opened it, so it takes the focus once. */
+  const openWithFocus = useCallback((field: HTMLInputElement | null) => {
+    nameField.current = field
+    focusOnMount(field)
+  }, [])
   const live = categories.filter((category) => !category.removed)
   const roots = live.filter(
     (category) => category.parentId === null && category.id !== target?.id,
@@ -155,13 +175,21 @@ export function CategoryManagementPanel({
     { reason, detail }: { reason: string; detail?: string },
   ): void => {
     const typedName = ('name' in command && command.name) || name
-    setError(categoryRefusalCopy(reason, typedName, detail))
+    // A detail names another category, so then the typed name is not the one to change.
+    const isName =
+      detail === undefined &&
+      (reason === 'name-taken-local' || reason === 'invalid-name')
+    setError({ text: categoryRefusalCopy(reason, typedName, detail), isName })
+    if (isName) nameField.current?.focus()
   }
 
   /** Sends commands one after another and closes the form after the last one.
    * @example await send(editsSince(target.id, shown))
    */
-  const send = async (commands: WorkspaceCommand[]): Promise<void> => {
+  const send = async (
+    commands: WorkspaceCommand[],
+    message?: string,
+  ): Promise<void> => {
     setBusy(true)
     setError(null)
     try {
@@ -185,7 +213,7 @@ export function CategoryManagementPanel({
         if (command.type === 'categoryCreate') setIsCreated(true)
         setShown((current) => ({ ...current, ...fieldsOf(command) }))
       }
-      onDone()
+      onSaved(message)
     } finally {
       setBusy(false)
     }
@@ -211,7 +239,7 @@ export function CategoryManagementPanel({
       commands.push({
         type: 'categoryRecolor',
         ...identity(),
-        color: color as CategoryColor,
+        color: color,
       })
     if (
       !isDefault &&
@@ -238,7 +266,7 @@ export function CategoryManagementPanel({
       commandId: crypto.randomUUID(),
       categoryId: newId,
       name,
-      color: color as CategoryColor,
+      color: color,
       parentId: chosenParentId,
       notesOnly,
     }
@@ -278,14 +306,17 @@ export function CategoryManagementPanel({
 
   const remove = (): void => {
     if (!target || !destination) return
-    void send([
-      {
-        type: 'categoryDelete',
-        commandId: crypto.randomUUID(),
-        categoryId: target.id,
-        destinationId: destination.id,
-      },
-    ])
+    void send(
+      [
+        {
+          type: 'categoryDelete',
+          commandId: crypto.randomUUID(),
+          categoryId: target.id,
+          destinationId: destination.id,
+        },
+      ],
+      `“${target.name}” was deleted. Its writing is in ${paths.get(destination.id) ?? destination.name}.`,
+    )
   }
 
   // Deleted in another window, by an agent, or by a press here whose answer was lost.
@@ -301,13 +332,16 @@ export function CategoryManagementPanel({
 
   return (
     <form
-      aria-label={mode.kind === 'create' ? 'Create category' : 'Edit category'}
+      aria-label={mode.kind === 'create' ? 'New category' : 'Edit category'}
       className="flex flex-col gap-2 p-3 text-sm"
       onSubmit={(event) => {
         event.preventDefault()
         submit()
       }}
     >
+      <h2 className="wrap-anywhere text-[15px] font-medium">
+        {mode.kind === 'create' ? 'New category' : `Edit ${target?.name}`}
+      </h2>
       {isDefault ? (
         <p id={`${formId}-default`} className="text-muted-foreground">
           {DEFAULT_CATEGORY_DESCRIPTION}
@@ -316,36 +350,54 @@ export function CategoryManagementPanel({
         <>
           <label htmlFor={`${formId}-name`}>Name</label>
           <input
+            ref={openWithFocus}
             id={`${formId}-name`}
             value={name}
             maxLength={NAME_LIMIT}
             onChange={(event) => setName(event.target.value)}
-            aria-invalid={error !== null}
-            className="border-control-border h-8 rounded-md border bg-background px-2"
+            aria-invalid={error?.isName === true}
+            aria-describedby={
+              error?.isName ? `${formId}-name-error` : undefined
+            }
+            className="border-control-border aria-invalid:border-destructive h-9 rounded-md border bg-background px-2"
           />
+          {error?.isName && (
+            <p
+              id={`${formId}-name-error`}
+              role="alert"
+              className="text-destructive"
+            >
+              {error.text}
+            </p>
+          )}
         </>
       )}
       <label htmlFor={`${formId}-color`}>Color</label>
-      <select
+      <SelectField
         id={`${formId}-color`}
         value={color}
-        onChange={(event) => setColor(event.target.value)}
-        className="border-control-border h-8 rounded-md border bg-background px-2"
+        start={<ColorDot color={color} />}
+        className="pl-8"
+        onChange={(event) => {
+          const chosen = CATEGORY_COLORS.find(
+            (option) => option === event.target.value,
+          )
+          if (chosen) setColor(chosen)
+        }}
       >
         {CATEGORY_COLORS.map((option) => (
           <option key={option} value={option}>
-            {option}
+            {`${option[0]?.toUpperCase()}${option.slice(1)}`}
           </option>
         ))}
-      </select>
+      </SelectField>
       {!isDefault && !hasChildren && (
         <>
           <label htmlFor={`${formId}-parent`}>Inside</label>
-          <select
+          <SelectField
             id={`${formId}-parent`}
             value={chosenParentId ?? ''}
             onChange={(event) => setParentId(event.target.value || null)}
-            className="border-control-border h-8 rounded-md border bg-background px-2"
           >
             <option value="">Top level</option>
             {roots.map((category) => (
@@ -353,7 +405,7 @@ export function CategoryManagementPanel({
                 {category.name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </>
       )}
       <label className="flex items-start gap-2 py-1">
@@ -370,14 +422,13 @@ export function CategoryManagementPanel({
             id={`${formId}-notes`}
             className="block text-xs text-muted-foreground"
           >
-            {isApplePlatform() ? '⌘' : 'Ctrl'} Enter starts a new line here.
-            Nothing is completed.
+            {finishKeys()} starts a new line here. No line is finished.
           </span>
         </span>
       </label>
-      {error && (
+      {error && !(error.isName && !isDefault) && (
         <p role="alert" className="text-destructive">
-          {error}
+          {error.text}
         </p>
       )}
       <div className="flex gap-2">
@@ -393,11 +444,10 @@ export function CategoryManagementPanel({
           <label htmlFor={`${formId}-destination`}>
             Move its writing to, then delete
           </label>
-          <select
+          <SelectField
             id={`${formId}-destination`}
             value={destination?.id ?? ''}
             onChange={(event) => setDestinationId(event.target.value || null)}
-            className="border-control-border h-8 rounded-md border bg-background px-2"
           >
             <option value="">Choose a category</option>
             {destinations.map((category) => (
@@ -405,11 +455,12 @@ export function CategoryManagementPanel({
                 {paths.get(category.id)}
               </option>
             ))}
-          </select>
+          </SelectField>
           <Button
             type="button"
             size="sm"
             variant="outline"
+            className="text-destructive hover:text-destructive"
             disabled={busy || !destination}
             onClick={remove}
           >
