@@ -27,7 +27,10 @@ function readToday(): string[] {
 
 /** The event of a typed letter, before the field has it. React hears this older name of it. */
 function typedLetter(data: string): Event {
-  return Object.assign(new Event('textInput', { bubbles: true }), { data })
+  return Object.assign(
+    new Event('textInput', { bubbles: true, cancelable: true }),
+    { data },
+  )
 }
 
 beforeEach(() => {
@@ -510,6 +513,8 @@ test('a click behind another finished line corrects that line, also right after 
   fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
   const end = '- [x] Water the plants'.length
   field.setSelectionRange(end, end)
+  fireEvent.select(field)
+  fireEvent.click(field)
 
   // Act
   fireEvent(field, typedLetter('!'))
@@ -578,6 +583,94 @@ test.each([
       false,
       '\n',
     )
+    Reflect.deleteProperty(document, 'execCommand')
+  },
+)
+
+// Value: protects=a click behind a line above corrects it, even when that line was finished last; fails_when=the place of the last finish outlives the click; no_claim=where a real click lands
+test('a click behind the line that was finished last corrects it when another line stands below', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(field, { target: { value: 'Call Ada\n- [x] Run 5 km' } })
+  field.setSelectionRange(8, 8)
+  fireEvent.select(field)
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  expect(field).toHaveValue('- [x] Call Ada\n- [x] Run 5 km')
+
+  // Act
+  fireEvent.click(field)
+  fireEvent(field, typedLetter('!'))
+
+  // Assert
+  expect(field.selectionStart).toBe('- [x] Call Ada'.length)
+  expect(insertText).not.toHaveBeenCalled()
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test('a letter that does not fit behind the last line leaves no empty row and says why', () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  const almostFull = `- [x] ${'a'.repeat(493)}`
+  fireEvent.change(field, { target: { value: almostFull } })
+  field.setSelectionRange(499, 499)
+  fireEvent.select(field)
+  fireEvent.click(field)
+
+  // Act
+  const letter = typedLetter('C')
+  fireEvent(field, letter)
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  expect(letter.defaultPrevented).toBe(true)
+  expect(field).toHaveValue(almostFull)
+  expect(
+    screen.getByText(
+      'This note is full at 500 characters. Delete a line to go on.',
+    ),
+  ).toBeVisible()
+  Reflect.deleteProperty(document, 'execCommand')
+})
+
+test.each([
+  ['a space, which the line break stands for', 1],
+  ['the first key of a Japanese word, which would find no room', 0],
+])(
+  'with room for one more character, %s goes in as far as it fits',
+  (what, lineBreaks) => {
+    // Arrange
+    const insertText = vi.fn()
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: insertText,
+    })
+    render(<TryNote />)
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+    fireEvent.change(field, {
+      target: { value: `- [x] ${'a'.repeat(493)}` },
+    })
+    field.setSelectionRange(499, 499)
+    fireEvent.select(field)
+    fireEvent.click(field)
+
+    // Act
+    if (what.startsWith('a space')) fireEvent(field, typedLetter(' '))
+    else fireEvent.keyDown(field, { key: 'Process', keyCode: 229 })
+
+    // Assert
+    expect(insertText).toHaveBeenCalledTimes(lineBreaks)
     Reflect.deleteProperty(document, 'execCommand')
   },
 )

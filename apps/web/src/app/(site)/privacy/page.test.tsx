@@ -32,7 +32,7 @@ test('a visitor learns what an account holds, who can read it and how to delete 
   ).toBeVisible()
   expect(
     screen.getByText(
-      /press Delete account\. Nobody can undo that\. The notes and finished lines on your Macs stay there\. To keep a copy of your finished lines, press Download as text first\./,
+      /press Delete account\. Nobody can undo that\. The notes and finished lines on your Macs stay there\. Only a line that says its text is on CoreLive Dashboard loses its words\. To keep a copy of your finished lines, press Download as text first\./,
     ),
   ).toBeVisible()
   expect(screen.getByRole('link', { name: 'Every step' })).toHaveAttribute(

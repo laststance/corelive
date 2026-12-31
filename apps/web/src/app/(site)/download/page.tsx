@@ -84,9 +84,12 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           question: 'What stays when I remove the app?',
           answer: (
             <>
-              If you use the Chrome extension, turn it off in the settings
-              first. Then drag CoreLive from Applications to the Trash. Your
-              writing stays in this folder until you delete it.
+              First turn off what works with it, such as the Chrome extension or
+              an AI agent:{' '}
+              <Link href="/help/remove" className={TEXT_LINK_CLASS}>
+                how to remove CoreLive
+              </Link>
+              . Your writing stays in this folder until you delete it.
               <CodeLine label="Copy the folder">
                 ~/Library/Application Support/CoreLive
               </CodeLine>

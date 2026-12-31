@@ -164,7 +164,8 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
               In the settings of CoreLive Dashboard
             </Link>
             , press Delete account. Nobody can undo that. The notes and finished
-            lines on your Macs stay there. To keep a copy of your finished
+            lines on your Macs stay there. Only a line that says its text is on
+            CoreLive Dashboard loses its words. To keep a copy of your finished
             lines, press Download as text first.{' '}
             <Link href="/help/delete-account" className={TEXT_LINK_CLASS}>
               Every step
@@ -186,9 +187,11 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         question: 'How do I delete what is on my Mac?',
         answer: (
           <>
-            If you use the Chrome extension, turn it off in the settings first.
-            Then quit CoreLive, drag it from Applications to the Trash, and
-            delete this folder. Files that you saved elsewhere stay.
+            First{' '}
+            <Link href="/help/remove" className={TEXT_LINK_CLASS}>
+              remove CoreLive
+            </Link>
+            , and then delete this folder. Files that you saved elsewhere stay.
             <CodeLine label="Copy the folder to delete">
               ~/Library/Application Support/CoreLive
             </CodeLine>
