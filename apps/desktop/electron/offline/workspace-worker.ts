@@ -157,7 +157,7 @@ type RequestOf<Type extends WorkspaceWorkerRequest['type']> = Extract<
 >
 
 type CategorySyncType =
-  | 'rebind'
+  | 'forgetAccount'
   | 'reconcile'
   | 'categoryPending'
   | 'markCategorySent'
@@ -252,8 +252,8 @@ async function dispatchCategorySync(
   request: RequestOf<CategorySyncType | ReadType | HistoryType>,
 ): Promise<unknown> {
   switch (request.type) {
-    case 'rebind':
-      return view(await service.rebind(request.input))
+    case 'forgetAccount':
+      return view(await service.forgetAccount(request.input.accountId))
     case 'reconcile':
       return view(await service.reconcileCategories(request.input))
     case 'categoryPending':

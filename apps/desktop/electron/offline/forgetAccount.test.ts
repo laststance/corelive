@@ -104,7 +104,7 @@ function shortened(overrides: Partial<RetiredCompletion>): RetiredCompletion {
 async function createMac(
   seed: (workspace: OfflineWorkspace, archive: WorkspaceArchive) => void,
 ) {
-  const directory = await mkdtemp(join(tmpdir(), 'corelive-rebind-'))
+  const directory = await mkdtemp(join(tmpdir(), 'corelive-forget-'))
   directories.push(directory)
   const file = new AtomicWorkspaceFile({
     directory,
@@ -138,12 +138,6 @@ async function createMac(
     archive,
     service: new WorkspaceService(file, () => now, randomUUID, archive),
   }
-}
-
-const NEW_ACCOUNT = {
-  from: 'user_deleted',
-  to: 'user_new',
-  displayEmail: 'new@example.com',
 }
 
 /** Runs the usual upload to the new account until nothing is left, and returns everything that was sent. */
@@ -228,7 +222,7 @@ test('every finished line goes to the new account once, wherever the Mac keeps i
   })
 
   // Act
-  await service.rebind(NEW_ACCOUNT)
+  await service.forgetAccount('user_deleted')
   const waiting = await service.pendingTotal()
   const operations = await upload(service)
 
@@ -286,7 +280,7 @@ test('an undone line, a removed line and a line without words stay on the Mac', 
   const before = await year()
 
   // Act
-  await service.rebind(NEW_ACCOUNT)
+  await service.forgetAccount('user_deleted')
   const operations = await upload(service)
 
   // Assert
@@ -306,7 +300,7 @@ test('the notes are the same to the last character', async () => {
   const before = await file.read()
 
   // Act
-  await service.rebind(NEW_ACCOUNT)
+  await service.forgetAccount('user_deleted')
   await upload(service)
 
   // Assert
@@ -351,7 +345,7 @@ test('the other text of an open decision goes to the recovery copies, and the li
   })
 
   // Act
-  await service.rebind(NEW_ACCOUNT)
+  await service.forgetAccount('user_deleted')
   const operations = await upload(service)
 
   // Assert
@@ -366,7 +360,7 @@ test('the other text of an open decision goes to the recovery copies, and the li
   ).toEqual([['Call Anna', GENERAL]])
 })
 
-// Value: protects=writing in a category that the deleted account had removed; fails_when=its note or the suggestion where to move it is gone, or its confirmed line stays behind; no_claim=none beyond protects.
+// Value: protects=writing in a category that the deleted account had removed; fails_when=its note is gone, or its confirmed line stays behind; no_claim=none beyond protects.
 test('a category that was deleted in CoreLive Dashboard keeps its note, and its line goes where the category went', async () => {
   // Arrange
   const sent = sentLine({ title: 'From the old category', categoryId: WORK })
@@ -379,15 +373,14 @@ test('a category that was deleted in CoreLive Dashboard keeps its note, and its 
   })
 
   // Act
-  await service.rebind(NEW_ACCOUNT)
+  await service.forgetAccount('user_deleted')
   const operations = await upload(service)
 
   // Assert
   expect(
     operations.map(({ title, categoryId }) => [title, categoryId]),
   ).toEqual([['From the old category', 71]])
-  const { binding, drafts } = await file.read()
-  expect(binding?.deletionReceipts).toEqual({ [WORK]: GENERAL })
+  const { drafts } = await file.read()
   expect(drafts[WORK]?.rows.map(({ text }) => text)).toEqual(['Räume & 日本'])
 })
 
@@ -412,12 +405,17 @@ test('a crash after the first write is repaired by the next press', async () => 
     }, options)
 
   // Act
-  const first = await service.rebind(NEW_ACCOUNT).catch((error: Error) => error)
+  const first = await service
+    .forgetAccount('user_deleted')
+    .catch((error: Error) => error)
   const between = await file.read()
   file.update = update
-  await new WorkspaceService(file, () => now, randomUUID, archive).rebind(
-    NEW_ACCOUNT,
-  )
+  await new WorkspaceService(
+    file,
+    () => now,
+    randomUUID,
+    archive,
+  ).forgetAccount('user_deleted')
   const operations = await upload(service)
 
   // Assert
@@ -429,8 +427,8 @@ test('a crash after the first write is repaired by the next press', async () => 
   ])
 })
 
-// Value: protects=an account that was not deleted, and a second press; fails_when=another binding is replaced, or the second call empties what the first upload has reached; no_claim=who may call it, which the controller decides.
-test('only the named account is replaced, and a second call changes nothing', async () => {
+// Value: protects=an account that was not deleted, and a second press; fails_when=another account is forgotten, or a second call changes something; no_claim=who may call it, which the controller decides.
+test('only the named account is forgotten, and a second call changes nothing', async () => {
   // Arrange
   const sent = sentLine({ title: 'Sent' })
   const { service, file } = await createMac((workspace) => {
@@ -439,18 +437,23 @@ test('only the named account is replaced, and a second call changes nothing', as
 
   // Act
   const wrong = await service
-    .rebind({ ...NEW_ACCOUNT, from: 'user_somebody_else' })
+    .forgetAccount('user_somebody_else')
     .catch((error: Error) => error)
   const untouched = await file.read()
-  await service.rebind(NEW_ACCOUNT)
-  await upload(service)
+  await service.forgetAccount('user_deleted')
   const after = await file.read()
-  await service.rebind(NEW_ACCOUNT)
+  await service.forgetAccount('user_deleted')
+  const late = await (async () => {
+    await upload(service)
+    return service.forgetAccount('user_deleted')
+  })().catch((error: Error) => error)
 
   // Assert
   expect(wrong).toMatchObject({ reason: 'command-conflict' })
   expect(untouched.binding?.accountId).toBe('user_deleted')
-  expect(await file.read()).toEqual(after)
+  expect(after.binding).toBeNull()
+  expect(late).toMatchObject({ reason: 'command-conflict' })
+  expect((await file.read()).binding?.accountId).toBe('user_new')
 })
 
 // Value: protects=Undo of an old line after the change; fails_when=the new account is asked to change a line that it never had, or keeps a line that was undone; no_claim=none beyond protects.
@@ -466,7 +469,7 @@ test('Undo works on an old line before and after it went to the new account', as
   })
   const undo = async (completionId: string) =>
     service.execute({ type: 'undo', commandId: randomUUID(), completionId })
-  await service.rebind(NEW_ACCOUNT)
+  await service.forgetAccount('user_deleted')
 
   // Act
   await undo(undoneBefore)

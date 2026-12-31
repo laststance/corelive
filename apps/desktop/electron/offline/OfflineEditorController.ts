@@ -686,7 +686,7 @@ export class OfflineEditorController {
   /**
    * Attaches the pending account after the user pressed Connect this Mac (DA4, EA2b). The binding
    * is written by the first sync pass; nothing was sent before this. A Mac that belonged to a deleted
-   * account is handed over first, which makes its finished lines count as never sent.
+   * account forgets that one first, so all of its finished lines count as never sent.
    * @param promptId - The prompt shown by {@link accountStatus}.
    * @returns Whether that prompt was accepted.
    * @example if (await controller.connect(promptId)) showUploading()
@@ -697,8 +697,10 @@ export class OfflineEditorController {
     if (!pending || !context || this.sessionEnding) return false
     const epoch = this.signOutEpoch
     const bound = await context.worker.call('binding', null)
-    const isHandover = bound !== null && bound.accountId !== pending.accountId
-    if (isHandover && !this.isDeleted(bound.accountId)) return false
+    const deletedId =
+      bound && this.isDeleted(bound.accountId) ? bound.accountId : null
+    if (bound && !deletedId && bound.accountId !== pending.accountId)
+      return false
     // DA4: the progress count is every unsent keep, archived history included.
     let total = await context.worker.call('pendingTotal', null)
     // Commits under the session lock: a session end that began meanwhile wins, and a newer sign-in
@@ -711,19 +713,16 @@ export class OfflineEditorController {
         !this.matchingConnectPrompt(promptId)
       )
         return false
-      const displayEmail = pending.displayEmail || null
-      if (isHandover) {
-        const view = await context.worker.call('rebind', {
-          from: bound.accountId,
-          to: pending.accountId,
-          displayEmail,
+      if (deletedId) {
+        const view = await context.worker.call('forgetAccount', {
+          accountId: deletedId,
         })
         this.publishView(view, context.generation)
         // The lines that the deleted account had count as never sent now.
         total = await context.worker.call('pendingTotal', null)
       }
       this.firstUpload = total > 0 ? { state: 'uploading', count: total } : null
-      this.pendingEmail = displayEmail
+      this.pendingEmail = pending.displayEmail || null
       this.registryState = await this.registry.update({
         attachedAccountId: pending.accountId,
         deletedAccountId: null,

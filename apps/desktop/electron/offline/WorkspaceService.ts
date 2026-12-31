@@ -64,8 +64,8 @@ import {
   openCategory,
   settledCategory,
 } from './effectiveCategory'
+import { forgetInArchive, forgetInWorkspace } from './forgetAccount'
 import { keepRows } from './keepRows'
-import { rebindArchive, rebindWorkspace } from './rebindAccount'
 import { fromRetired, isUndoable, toRetired } from './retiredCompletion'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
@@ -488,7 +488,7 @@ export class WorkspaceService {
    * @example const moved = await service.archiveSettled()
    */
   async archiveSettled(): Promise<number> {
-    // Not between the two writes of `rebind`, where a record could slip past both.
+    // Not between the two writes of `forgetAccount`, where a record could slip past both.
     const roll = this.archiving.then(async () => this.moveSettled())
     this.archiving = roll.catch(() => undefined)
     return roll
@@ -594,35 +594,32 @@ export class WorkspaceService {
   }
 
   /**
-   * Hands this Mac over from a deleted account to another one, when a person pressed Connect.
+   * Forgets a deleted account, when a person pressed Connect for another one.
    *
-   * Every finished line with its words counts as never sent afterwards, so the usual upload takes it
-   * once. The archive is written first: after a crash in between, the workspace still names the old
-   * account, and the next press does the rest.
-   * @param accounts - `from` has to be the account in the binding. The controller knows that it is deleted.
-   * @returns The workspace, bound to `to`. A Mac that is bound to `to` already stays as it is.
-   * @throws {@link WorkspaceCommandError} `command-conflict` when the Mac belongs to a third account.
+   * The Mac is like one that never had an account afterwards. Every finished line with its words
+   * counts as never sent, so the usual first upload takes it once. The archive is written first:
+   * after a crash in between, the workspace still names the old account, and the next press does the rest.
+   * @param accountId - The account in the binding. The controller knows that it is deleted.
+   * @returns The workspace without a binding. A Mac without one stays as it is.
+   * @throws {@link WorkspaceCommandError} `command-conflict` when the Mac belongs to another account.
    * @throws {@link WorkspaceFileError} when the archive cannot be read; then nothing is changed.
-   * @example await service.rebind({ from: 'user_123', to: 'user_456', displayEmail: 'ann@example.com' })
+   * @example await service.forgetAccount('user_123')
    */
-  async rebind(
-    accounts: WorkspaceWorkerCalls['rebind']['input'],
-  ): Promise<OfflineWorkspace> {
+  async forgetAccount(accountId: string): Promise<OfflineWorkspace> {
     const run = this.archiving.then(async () => {
       const before = await this.file.update((current) => current, {
         shared: true,
       })
-      const accountId = before.binding?.accountId
-      if (accountId === accounts.to) return before
-      if (accountId !== accounts.from)
+      if (!before.binding) return before
+      if (before.binding.accountId !== accountId)
         throw new WorkspaceCommandError('command-conflict')
       if (await this.readArchive())
         await this.archive?.update((archive) =>
-          rebindArchive(archive, before, this.nextId),
+          forgetInArchive(archive, before, this.nextId),
         )
       this.archivedUnsent = null
       return this.file.update((current) =>
-        rebindWorkspace(current, accounts, {
+        forgetInWorkspace(current, {
           now: this.now(),
           nextId: this.nextId,
         }),

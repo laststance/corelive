@@ -1,10 +1,10 @@
 /**
- * Prepares the finished lines of this Mac for another account, after the one it belonged to was deleted.
+ * Turns a Mac that belonged to a deleted account back into one that never had an account.
  *
- * Only `WorkspaceService.rebind` calls it. What the Mac shows is what goes: the deleted account can
- * neither confirm nor refuse anything any more, so nothing it once said about a line counts.
+ * Only `WorkspaceService.forgetAccount` calls it. What the Mac shows is what counts: the deleted
+ * account can neither confirm nor refuse anything any more, so nothing it once said about a line stays.
  *
- * @module rebindAccount
+ * @module forgetAccount
  */
 import type {
   OfflineCompletion,
@@ -15,7 +15,6 @@ import type {
 import type { CategoryContext } from './categoryState'
 import { openCategory, settledCategory } from './effectiveCategory'
 import { fromRetired } from './retiredCompletion'
-import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
 
 type Lines = Pick<WorkspaceArchive, 'completions' | 'retiredCompletions'>
 
@@ -25,9 +24,9 @@ type Lines = Pick<WorkspaceArchive, 'completions' | 'retiredCompletions'>
  * @param state - The workspace, still with the binding that knows where the deleted account moved a line.
  * @param nextId - Gives an ID to a line that no note shows any more.
  * @returns The same lines. Shortened ones are whole again, except the ones that cannot be sent.
- * @example const { completions } = forgetAccount(archive, state, randomUUID)
+ * @example const { completions } = asNeverSent(archive, state, randomUUID)
  */
-function forgetAccount(
+function asNeverSent(
   lines: Lines,
   state: OfflineWorkspace,
   nextId: () => string,
@@ -69,30 +68,29 @@ function forgetAccount(
 }
 
 /**
- * Prepares the lines of the archive. It comes before {@link rebindWorkspace}, whose binding it needs.
+ * Forgets the account in the archive. It comes before {@link forgetInWorkspace}, whose binding it needs.
  * @returns A new archive.
- * @example await archive.update((current) => rebindArchive(current, state, randomUUID))
+ * @example await archive.update((current) => forgetInArchive(current, state, randomUUID))
  */
-export function rebindArchive(
+export function forgetInArchive(
   archive: WorkspaceArchive,
   state: OfflineWorkspace,
   nextId: () => string,
 ): WorkspaceArchive {
-  return { ...archive, ...forgetAccount(archive, state, nextId) }
+  return { ...archive, ...asNeverSent(archive, state, nextId) }
 }
 
 /**
- * Gives the workspace to another account and drops everything that only the old one could answer.
+ * Forgets the account in the workspace, with everything that only the account could answer.
  *
- * The notes, the categories and the settings stay as they are. The next sync pairs the categories
- * with the ones of the new account, as in a first connection.
+ * The notes, the categories and the settings stay as they are. The next connection pairs the
+ * categories with the ones of the new account, like the first one did.
  * @param current - The workspace with the binding of the deleted account; not changed.
- * @returns The workspace that belongs to `to`.
- * @example await file.update((state) => rebindWorkspace(state, accounts, { now, nextId }))
+ * @returns The workspace without a binding.
+ * @example await file.update((state) => forgetInWorkspace(state, { now, nextId }))
  */
-export function rebindWorkspace(
+export function forgetInWorkspace(
   current: OfflineWorkspace,
-  { to, displayEmail }: WorkspaceWorkerCalls['rebind']['input'],
   { now, nextId }: Pick<CategoryContext, 'now' | 'nextId'>,
 ): OfflineWorkspace {
   // Only the deleted account had these words, and nobody has decided about them yet.
@@ -112,21 +110,12 @@ export function rebindWorkspace(
   )
   return {
     ...current,
-    ...forgetAccount(current, current, nextId),
+    ...asNeverSent(current, current, nextId),
     revision: current.revision + 1,
     recoveryCopies: [...current.recoveryCopies, ...alternatives],
     outbox: {},
     categoryOutbox: {},
     checkpoint: null,
-    binding: {
-      accountId: to,
-      displayEmail,
-      serverCategoryIds: {},
-      base: {},
-      declined: {},
-      // A category that was deleted there and still has writing here needs its suggestion.
-      deletionReceipts: current.binding?.deletionReceipts ?? {},
-      lastSyncedAt: null,
-    },
+    binding: null,
   }
 }

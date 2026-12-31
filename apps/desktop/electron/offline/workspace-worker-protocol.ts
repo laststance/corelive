@@ -143,11 +143,8 @@ export interface WorkspaceWorkerCalls {
     output: WorkspaceView
   }
   binding: { input: null; output: BindingInfo | null }
-  /** Hands the Mac over from a deleted account to the one that a person connects. */
-  rebind: {
-    input: { from: string; to: string; displayEmail: string | null }
-    output: WorkspaceView
-  }
+  /** Makes a Mac that belonged to a deleted account like one that never had an account. */
+  forgetAccount: { input: { accountId: string }; output: WorkspaceView }
   localCategory: { input: { serverId: number }; output: string | null }
   recoveryCopies: {
     input: { offset: number; limit: number }

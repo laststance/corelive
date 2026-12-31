@@ -1652,7 +1652,7 @@ describe('a Mac whose account was deleted', () => {
     )
   })
 
-  // Value: protects=going on with another account; fails_when=Connect is refused, a line stays behind or goes twice, or the old address stays; no_claim=each kind of line, which rebindAccount.test.ts covers.
+  // Value: protects=going on with another account; fails_when=Connect is refused, a line stays behind or goes twice, or the old address stays; no_claim=each kind of line, which forgetAccount.test.ts covers.
   test('Connect hands the Mac over and sends its finished lines once', async () => {
     // Arrange: account-b signs in over the connection that nobody has ended
     const fixture = await createOrphan(true)
@@ -1689,7 +1689,7 @@ describe('a Mac whose account was deleted', () => {
     })
   })
 
-  // Value: protects=a second try after a full disk; fails_when=the question is gone, or the Mac says connected although nothing was written; no_claim=which file failed, which rebindAccount.test.ts covers.
+  // Value: protects=a second try after a full disk; fails_when=the question is gone, or the Mac says connected although nothing was written; no_claim=which file failed, which forgetAccount.test.ts covers.
   test('a Connect that cannot be written keeps the question and sends nothing', async () => {
     // Arrange
     const fixture = await createOrphan()
@@ -1705,6 +1705,7 @@ describe('a Mac whose account was deleted', () => {
       .catch((error: Error) => error)
     const between = fixture.controller.accountStatus()
     const sentBefore = syncCalls(fixture.transport)
+    const bindingBetween = (await readDevice(fixture.workspaces)).binding
     update.mockRestore()
     const second = await fixture.controller.connect(
       pendingPromptId(fixture.controller),
@@ -1716,6 +1717,8 @@ describe('a Mac whose account was deleted', () => {
       displayEmail: 'b@example.com',
     })
     expect(sentBefore).toBe(0)
+    // Whoever changes their mind now is bound to neither account.
+    expect(bindingBetween).toBeNull()
     expect(second).toBe(true)
   })
 
@@ -1734,7 +1737,7 @@ describe('a Mac whose account was deleted', () => {
       state: 'other-account',
       pendingConnect: null,
     })
-    expect((await fixture.registry.read()).deletedAccountId).toBeNull()
+    expect((await fixture.registry.read()).deletedAccountId).toBeUndefined()
   })
 
   // Value: protects=a sign-out that a person asked for while the question was open; fails_when=the late answer signs the Mac in or out again, or is forgotten; no_claim=none beyond protects.

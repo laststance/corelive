@@ -476,7 +476,7 @@ export const DeviceRegistrySchema = z.object({
   deviceId: identity,
   attachedAccountId: z.string().nullable(),
   /** The server said that this account was deleted, so a Mac that belongs to it may connect another one. */
-  deletedAccountId: z.string().nullable().default(null),
+  deletedAccountId: z.string().nullish(),
   signOutPending: z.boolean(),
   pendingConnect: z
     .object({ accountId: z.string().min(1), displayEmail: z.string() })
