@@ -2397,4 +2397,70 @@ describe('A finished task can move to another category', () => {
       'The very end',
     ])
   })
+
+  // Value: protects=a line that the writer opened again by hand; fails_when=Undo adds it a second time; no_claim=none beyond protects.
+  test('an Undo of a line that is open again already adds no second one', async () => {
+    // Arrange
+    const lineId = randomUUID()
+    const { file, service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({
+        id,
+        lineId,
+        rawText: '- [ ] Run',
+      })
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        { id: lineId, text: '- [ ] Run' },
+      ]
+    })
+
+    // Act
+    await service.execute(undo())
+
+    // Assert
+    const workspace = await file.read()
+    expect(noteText(workspace)).toEqual(['- [ ] Run'])
+    expect(workspace.completions[id]!.cancelled).toBe(true)
+  })
+
+  // Value: protects=the line of a task that counts again after a choice; fails_when=it stays open in the note it was written in, or cannot be cleared; no_claim=how the conflict arose.
+  test('the line of an undone task is finished again when the dashboard\u2019s version is kept, also in another note', async () => {
+    // Arrange \u2014 written in "General", moved to "Work", undone, and meanwhile changed on the dashboard.
+    const lineId = randomUUID()
+    const { file, service } = await createFixture((workspace) => {
+      inConflict(workspace)
+      Object.assign(workspace.completions[id]!, {
+        lineId,
+        categoryId: categoryUuid(2),
+        rawText: '- [ ] Send the invoice',
+        cancelled: true,
+        restored: true,
+        cleared: true,
+      })
+      workspace.completions[id]!.remote!.categoryId = categoryUuid(2)
+      workspace.drafts[categoryUuid(1)]!.rows = [
+        { id: randomUUID(), text: 'Buy milk' },
+        { id: lineId, text: '- [ ] Send the invoice' },
+      ]
+    })
+
+    // Act
+    await service.execute({
+      type: 'resolveConflict',
+      commandId: randomUUID(),
+      completionId: id,
+      choice: 'server',
+      expectedLocalRevision: 2,
+      expectedRemoteRevision: 3,
+    })
+    const chosen = noteText(await file.read())
+    await service.execute({
+      type: 'clear',
+      commandId: randomUUID(),
+      completionId: id,
+    })
+
+    // Assert
+    expect(chosen).toEqual(['Buy milk', '- [x] Send the invoice'])
+    expect(noteText(await file.read())).toEqual(['Buy milk'])
+  })
 })

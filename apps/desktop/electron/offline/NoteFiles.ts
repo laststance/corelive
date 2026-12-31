@@ -168,6 +168,14 @@ function isMissing(error: unknown): boolean {
   )
 }
 
+/** Says that nothing is there; a file that cannot be read stays an error.
+ * @example await hashOnDisk(path).catch(nullIfMissing)
+ */
+function nullIfMissing(error: unknown): null {
+  if (isMissing(error)) return null
+  throw error
+}
+
 /** Opens and saves the files that notes are linked to, one request at a time. */
 export class NoteFiles {
   /** A second Command+S while a dialog is open must not start another one. */
@@ -451,7 +459,7 @@ export class NoteFiles {
       bytes,
       async () =>
         compared === undefined ||
-        (await hashOnDisk(path).catch(() => null)) === compared,
+        (await hashOnDisk(path).catch(nullIfMissing)) === compared,
     )
     if (!isReplaced) return 'changed'
     const result = await this.deps.controller.command(note.generation, {

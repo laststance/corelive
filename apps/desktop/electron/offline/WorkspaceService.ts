@@ -63,6 +63,7 @@ import {
   effectiveCategory,
   settledCategory,
 } from './effectiveCategory'
+import { keepRows } from './keepRows'
 import { applySyncDetailAction, buildSyncDetails } from './syncDetails'
 import type { WorkspaceWorkerCalls } from './workspace-worker-protocol'
 import { WorkspaceCommandError } from './WorkspaceCommandError'
@@ -1494,7 +1495,7 @@ export class WorkspaceService {
           reason: 'Replaced by the text of its file',
           createdAt: this.now(),
         })
-      draft.rows = this.rowsLike(draft.rows, command.text)
+      draft.rows = keepRows(draft.rows, this.rows(command.text))
       draft.revision++
     }
     category.file = { ...command.file, savedRevision: draft.revision }
@@ -1932,7 +1933,12 @@ export class WorkspaceService {
     ) {
       row.text = completion.rawText
       delete row.completionId
-    } else {
+    } else if (
+      // The writer opened it again already, so nothing is missing.
+      row === undefined ||
+      row.completionId !== undefined ||
+      row.text !== completion.rawText
+    ) {
       const next = draft.rows.findIndex(
         (item) => item.id === completion.nextRowId,
       )
@@ -2424,12 +2430,15 @@ export class WorkspaceService {
     completion: OfflineCompletion,
   ): void {
     completion.restored = false
-    const draft = this.noteOf(state, completion)
-    const row = draft.rows.find((item) => item.id === completion.lineId)
-    if (!row || row.completionId || row.text !== completion.rawText) return
-    row.text = checkedText(completion.rawText)
-    row.completionId = completion.id
-    draft.revision++
+    // A move leaves the line in the note it was written in.
+    for (const draft of Object.values(state.drafts)) {
+      const row = draft.rows.find((item) => item.id === completion.lineId)
+      if (!row || row.completionId || row.text !== completion.rawText) continue
+      row.text = checkedText(completion.rawText)
+      row.completionId = completion.id
+      completion.cleared = false
+      draft.revision++
+    }
   }
 
   /** Keeps the text of the version that was not chosen under Preserved writing.
@@ -2591,36 +2600,6 @@ export class WorkspaceService {
    */
   private rows(text: string): DraftRow[] {
     return text.split('\n').map((line) => ({ id: this.nextId(), text: line }))
-  }
-
-  /** Makes the rows of a new text and keeps the lines that did not change, with their tasks.
-   * A finished line that lost its task could not be undone in place.
-   * @param before - The rows so far; each is used once.
-   * @example const rows = this.rowsLike(draft.rows, '- [x] Run\nA new line')
-   */
-  private rowsLike(before: DraftRow[], text: string): DraftRow[] {
-    const rows = this.rows(text)
-    const used = new Set<DraftRow>()
-    // Of two equal lines, the one under the same line as before is the same; then lines that moved.
-    for (const isUnderSameLine of [true, false]) {
-      const nameOf = (list: DraftRow[], index: number): string =>
-        `${isUnderSameLine ? (list[index - 1]?.text ?? '') : ''}\n${list[index]!.text}`
-      const above = rows.map((_, index) => nameOf(rows, index))
-      const places = new Map<string, DraftRow[]>()
-      for (let index = before.length - 1; index >= 0; index--) {
-        if (used.has(before[index]!)) continue
-        const same = places.get(nameOf(before, index))
-        if (same) same.push(before[index]!)
-        else places.set(nameOf(before, index), [before[index]!])
-      }
-      for (const [index, name] of above.entries()) {
-        const row = used.has(rows[index]!) ? null : places.get(name)?.pop()
-        if (!row) continue
-        rows[index] = row
-        used.add(row)
-      }
-    }
-    return rows
   }
 }
 
