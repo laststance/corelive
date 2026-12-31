@@ -4,6 +4,8 @@ import { Label } from '@corelive/live-editor/ui/label'
 import { ThemeSelector } from '@corelive/live-editor/ui/ThemeSelector'
 import { useRef, useState, useTransition } from 'react'
 
+import { InApplicationsFolder } from '../MoveToApplications'
+
 import { AccountSection } from './account/AccountSection'
 import { SyncDetailsPage } from './account/SyncDetailsPage'
 import { AgentsSection } from './agents/AgentsSection'
@@ -147,37 +149,39 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   load={loadShowInMenuBar}
                   save={saveShowInMenuBar}
                 />
-                <NativeSwitchRow
-                  id="start-at-login"
-                  label="Start at Login"
-                  description="Automatically launch CoreLive when you log in"
-                  defaultValue={false}
-                  load={loadStartAtLogin}
-                  save={saveStartAtLogin}
-                />
-                <NativeSwitchRow
-                  id="chrome-extension"
-                  label="Chrome extension"
-                  description="Let the CoreLive extension add the page you read to your finished tasks"
-                  defaultValue={false}
-                  load={loadChromeExtension}
-                  save={saveChromeExtension}
-                />
-                <div className="settings-action-row flex items-center justify-between gap-4">
-                  <p className="type-small min-w-0 leading-5 text-muted-foreground">
-                    Drop the folder on the Extensions page in Chrome, with
-                    Developer mode on.
-                  </p>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      void window.settingsAPI?.settings.showChromeExtensionFolder()
-                    }
-                  >
-                    Show Extension Folder
-                  </Button>
-                </div>
+                <InApplicationsFolder api={api.place}>
+                  <NativeSwitchRow
+                    id="start-at-login"
+                    label="Start at Login"
+                    description="Automatically launch CoreLive when you log in"
+                    defaultValue={false}
+                    load={loadStartAtLogin}
+                    save={saveStartAtLogin}
+                  />
+                  <NativeSwitchRow
+                    id="chrome-extension"
+                    label="Chrome extension"
+                    description="Let the CoreLive extension add the page you read to your finished tasks"
+                    defaultValue={false}
+                    load={loadChromeExtension}
+                    save={saveChromeExtension}
+                  />
+                  <div className="settings-action-row flex items-center justify-between gap-4">
+                    <p className="type-small min-w-0 leading-5 text-muted-foreground">
+                      Drop the folder on the Extensions page in Chrome, with
+                      Developer mode on.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        void window.settingsAPI?.settings.showChromeExtensionFolder()
+                      }
+                    >
+                      Show Extension Folder
+                    </Button>
+                  </div>
+                </InApplicationsFolder>
                 <PanelToggle
                   setting={VISIBLE_ON_ALL_WORKSPACES_SETTING}
                   label="Show on all desktops"

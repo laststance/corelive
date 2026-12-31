@@ -9,8 +9,10 @@ You need no account and no connection. **Your year** shows the lines you finishe
 You need a Mac with Apple silicon and macOS 13 or later.
 
 1. Download `CoreLive-<version>-arm64.dmg` from the [latest release](https://github.com/laststance/corelive/releases/latest).
-2. Open the file, and drag CoreLive to **Applications**.
-3. Open CoreLive, and write your first line.
+2. Open the file. In its window, open CoreLive, and write your first line.
+3. When a line is finished, press **Move to Applications** below the note. CoreLive opens again with the same text.
+
+You can also drag CoreLive to **Applications** first. **Start at Login**, updates, the Chrome extension, and AI agents need it there.
 
 Releases are signed and notarized by Apple. CoreLive looks for updates and asks before it installs one.
 
@@ -103,6 +105,8 @@ These commands draw the real screens with test data in a headless browser. They 
 Run `pnpm build:assets && pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
 
 The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`.
+
+`pnpm dmg:picture` draws the picture in the window of the DMG. Run it after a change of the places of the icons in `apps/desktop/electron-builder.json`.
 
 ### Release the Mac app
 

@@ -4,6 +4,7 @@ import { contextBridge } from 'electron'
 import { subscribeToMain, subscribeWithEarlyEvent } from './ipc/subscribeToMain'
 import { typedInvoke } from './ipc/typedInvoke'
 import { isLocalEditorDocument } from './offline/localEditorOrigin'
+import { createAppPlaceBridge } from './preload-shared/app-place-bridge'
 
 // The dedicated sandbox preload exposes no remote networking, tokens, config, or filesystem.
 if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
@@ -54,6 +55,7 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       replyFlush: async (request, saved) =>
         typedInvoke('offline-editor-flush-result', request, saved),
     },
+    place: createAppPlaceBridge(),
     window: {
       close: async () => typedInvoke('live-editor-window-hide'),
       getOpacity: async () => typedInvoke('live-editor-window-get-opacity'),

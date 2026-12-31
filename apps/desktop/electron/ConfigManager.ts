@@ -29,6 +29,7 @@ import {
 import { app } from 'electron'
 
 import { log } from './logger'
+import { compareVersions } from './utils/compareVersions'
 import { isPlainObject } from './utils/isPlainObject'
 
 // ============================================================================
@@ -676,7 +677,7 @@ export class ConfigManager {
       return config
     }
 
-    if (this.compareVersions(currentVersion, '1.0.0') < 0) {
+    if (compareVersions(currentVersion, '1.0.0') < 0) {
       config = this.migrateToV1(config)
     }
 
@@ -706,24 +707,6 @@ export class ConfigManager {
     }
 
     return config
-  }
-
-  /**
-   * Compare version strings.
-   */
-  private compareVersions(version1: string, version2: string): number {
-    const v1parts = version1.split('.').map(Number)
-    const v2parts = version2.split('.').map(Number)
-
-    for (let i = 0; i < Math.max(v1parts.length, v2parts.length); i++) {
-      const v1part = v1parts[i] ?? 0
-      const v2part = v2parts[i] ?? 0
-
-      if (v1part < v2part) return -1
-      if (v1part > v2part) return 1
-    }
-
-    return 0
   }
 
   /**

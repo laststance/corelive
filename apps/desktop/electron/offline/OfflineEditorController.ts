@@ -1164,10 +1164,28 @@ export class OfflineEditorController {
     }
   }
 
+  /** True from the start of a quit until it is done or refused; {@link OfflineEditorIPC.shown} reads it. */
+  isShuttingDown = false
+
   /** Flushes before ordinary quit; a storage error keeps the editor open for Retry/Copy writing.
    * @example if (await controller.shutdown()) app.quit()
    */
   async shutdown(): Promise<boolean> {
+    let isClosed = false
+    this.isShuttingDown = true
+    try {
+      isClosed = await this.closeForQuit()
+      return isClosed
+    } finally {
+      this.isShuttingDown = isClosed
+    }
+  }
+
+  /** Does the work of {@link shutdown}.
+   * @returns False when the writing could not be saved, so everything stays open.
+   * @example const isClosed = await this.closeForQuit()
+   */
+  private async closeForQuit(): Promise<boolean> {
     // A sign-out or Clear again in flight finishes first, so quitting never strands it before its
     // journal (or detach) reaches disk.
     await this.signOutRun?.catch(() => undefined)

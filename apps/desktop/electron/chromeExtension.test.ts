@@ -276,3 +276,31 @@ test('a file with the right place but without the extension is repaired at the s
     allowed_origins: ['chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'],
   })
 })
+
+// Value: protects=Chrome's connection with the app that stays; fails_when=a start from the DMG or from Downloads points Chrome at a path that goes away; no_claim=that main knows where it runs.
+test('a CoreLive outside Applications does not change where Chrome looks', async () => {
+  // Arrange
+  const {
+    chrome: installed,
+    file,
+    home,
+  } = await connect('/Applications/CoreLive.app')
+  await installed.set(true)
+  const fromTheDmg = createChromeExtension({
+    resources: '/Volumes/CoreLive 0.34.0/CoreLive.app/Contents/Resources',
+    home,
+    isPackaged: true,
+    isInApplications: false,
+    reveal: vi.fn(),
+  })
+
+  // Act
+  await fromTheDmg.repair()
+  const isSaved = await fromTheDmg.set(true)
+
+  // Assert
+  expect(isSaved).toBe(false)
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
+    path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+  })
+})

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { AgentChange, AgentList } from './agents'
+import type { AppPlaceAPI } from './app-place'
 import type { SyncDetailRow } from './category-sync'
 import type {
   ElectronConfigAPI,
@@ -214,6 +215,7 @@ export interface SettingsWindowAPI {
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
   config: Pick<ElectronConfigAPI, 'get' | 'set' | 'open'>
   app: { getVersion: () => Promise<string> }
+  place: AppPlaceAPI
   updater: ElectronUpdaterAPI
   settings: ElectronSettingsAPI
   /** Settings ▸ AI agents. The page names an agent by its id, and never a path or a command. */

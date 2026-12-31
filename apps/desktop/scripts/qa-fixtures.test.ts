@@ -89,7 +89,7 @@ describe('qa:offline-editor CLI contract', () => {
     expect(result.status).toBe(2)
     expect(result.stdout).toBe('')
     expect(result.stderr).toBe(
-      'qa:offline-editor: unknown fixture "bogus" (FIXTURE_UNKNOWN). Valid: local-only, signed-out, session-expired, attached, year, recovery. Fix: pnpm qa:offline-editor --fixture local-only\n',
+      'qa:offline-editor: unknown fixture "bogus" (FIXTURE_UNKNOWN). Valid: local-only, signed-out, session-expired, attached, year, outside-applications, recovery. Fix: pnpm qa:offline-editor --fixture local-only\n',
     )
     expect(fixtureTempDirectories()).toBe(before)
   })
@@ -122,7 +122,7 @@ describe('qa:settings CLI contract', () => {
 
     // Assert
     expect(result.status).toBe(0)
-    expect(SETTINGS_FIXTURE_STATES).toHaveLength(20)
+    expect(SETTINGS_FIXTURE_STATES).toHaveLength(21)
     for (const state of SETTINGS_FIXTURE_STATES)
       expect(result.stdout).toContain(state.name)
   })
@@ -229,7 +229,7 @@ describe.skipIf(!existsSync(builtSettings))(
         ).toBe('Application')
 
         // Act + Assert: each state shows its ready text
-        expect(server.first.states).toHaveLength(20)
+        expect(server.first.states).toHaveLength(21)
         for (const state of SETTINGS_FIXTURE_STATES) {
           await page.goto(`${server.first.url}?state=${state.name}`)
           await page

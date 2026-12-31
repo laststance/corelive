@@ -2,6 +2,7 @@ import type { AgentChange, AgentList } from '@corelive/desktop-contract/agents'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { useRef, useState } from 'react'
 
+import { MoveBeforeAgents } from '../../MoveToApplications'
 import { runNowAndOnWindowFocus } from '../lib/runNowAndOnWindowFocus'
 import { useSettingsSectionVisible } from '../SettingsNavigation'
 import { useSettings } from '../SettingsProvider'
@@ -13,8 +14,8 @@ import { CopyText } from './CopyText'
 /** What stands above the list where agents cannot be connected. */
 const PLACE_NOTICES: Record<AgentList['place'], string | null> = {
   ready: null,
-  'outside-applications':
-    'CoreLive is not in your Applications folder yet, and an agent would lose it here. Quit CoreLive, drag it to Applications in the Finder, and open it there. Then connect your agents.',
+  // {@link MoveBeforeAgents} says it, with its button.
+  'outside-applications': null,
   'test-build': 'This test build shows the agents and changes none of them.',
 }
 
@@ -88,6 +89,11 @@ export function AgentsSection() {
         <div role="status" className="type-small leading-5">
           {notice && <p className="mb-3">{notice}</p>}
         </div>
+        {list?.place === 'outside-applications' && (
+          <div className="mb-3">
+            <MoveBeforeAgents api={api.place} />
+          </div>
+        )}
         {list && (
           <ul className="divide-y divide-border">
             {list.agents.map((agent) => (

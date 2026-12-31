@@ -17,16 +17,19 @@ import { createAgentConnections } from './agentConnections'
  *
  * These channels start programs of the person, so only the Settings window may use them.
  * @param settingsWindow - Finds the open Settings window.
- * @example registerAgentHandlers(() => windowManager.getSettingsWindow())
+ * @param isInApplicationsFolder - The rule of `applicationsFolder.ts`, so that the section asks for
+ *   the move exactly when CoreLive offers it.
+ * @example registerAgentHandlers(() => windowManager.getSettingsWindow(), () => !folder.place().needsMove)
  */
 export function registerAgentHandlers(
   settingsWindow: () => BrowserWindow | null,
+  isInApplicationsFolder: () => boolean,
 ): void {
   const { shell: loginShell, homedir: accountHome } = userInfo()
   const agents = createAgentConnections({
     resources: process.resourcesPath,
     isPackaged: app.isPackaged,
-    isInApplicationsFolder: () => app.isInApplicationsFolder(),
+    isInApplicationsFolder,
     dataFolder: app.commandLine.hasSwitch('user-data-dir')
       ? app.getPath('userData')
       : null,
