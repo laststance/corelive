@@ -1,0 +1,94 @@
+import { expect, test } from 'vitest'
+
+import {
+  EXAMPLE_NOTE,
+  findOpenLine,
+  finishLine,
+  followText,
+  type DemoNote,
+} from './demoNote'
+
+const NOON = new Date(2026, 11, 31, 12, 0).getTime()
+const LATER = new Date(2026, 11, 31, 12, 30).getTime()
+
+/** A note whose only finished line was finished at noon. */
+const RUN_AT_NOON: DemoNote = {
+  text: '- [x] Run',
+  finished: [{ title: 'Run', finishedAt: NOON }],
+}
+
+test('the open line of the example is finished, and gets its row and its time', () => {
+  // Arrange
+  const caret = findOpenLine(EXAMPLE_NOTE.text)
+
+  // Act
+  const result = finishLine(EXAMPLE_NOTE, caret ?? -1, NOON)
+
+  // Assert
+  expect(result?.note).toEqual({
+    text: '- [x] Water the plants\n- [x] Reply to the landlord\n- [x] Fix the login test\n- [x] Book the dentist',
+    finished: [
+      { title: 'Water the plants', finishedAt: null },
+      { title: 'Reply to the landlord', finishedAt: null },
+      { title: 'Fix the login test', finishedAt: null },
+      { title: 'Book the dentist', finishedAt: NOON },
+    ],
+  })
+  expect(result?.caret).toBe(result?.note.text.length)
+})
+
+test.each([
+  ['a plain line', 'Run', '- [x] Run'],
+  ['an open checkbox', '- [ ] Run', '- [x] Run'],
+  ['an indented checkbox', '  - [ ] Run', '  - [x] Run'],
+])('%s is finished as in the Mac app', (_name, line, finished) => {
+  expect(
+    finishLine({ text: line, finished: [] }, line.length, NOON)?.note.text,
+  ).toBe(finished)
+})
+
+test.each([
+  ['a finished line', '- [x] Run'],
+  ['an empty line', ''],
+  ['an empty checkbox', '- [ ] '],
+])('%s is never counted when the keys are pressed on it', (_name, line) => {
+  expect(finishLine({ text: line, finished: [] }, line.length, NOON)).toBeNull()
+  expect(findOpenLine(line)).toBeNull()
+})
+
+test('a deleted line and a line set back to open leave the list', () => {
+  expect(followText(RUN_AT_NOON, '', LATER).finished).toEqual([])
+  expect(followText(RUN_AT_NOON, '- [ ] Run', LATER).finished).toEqual([])
+})
+
+test('a corrected title keeps the time at which the line was finished', () => {
+  expect(followText(RUN_AT_NOON, '- [x] Run 5 km', LATER).finished).toEqual([
+    { title: 'Run 5 km', finishedAt: NOON },
+  ])
+})
+
+test('the same thing done twice is two rows with their own times', () => {
+  expect(
+    followText(RUN_AT_NOON, '- [x] Run\n- [x] Run', LATER).finished,
+  ).toEqual([
+    { title: 'Run', finishedAt: NOON },
+    { title: 'Run', finishedAt: LATER },
+  ])
+})
+
+test('a line that moves inside the note keeps its time', () => {
+  // Arrange
+  const note: DemoNote = {
+    text: '- [x] Run\n- [x] Read',
+    finished: [
+      { title: 'Run', finishedAt: NOON },
+      { title: 'Read', finishedAt: LATER },
+    ],
+  }
+
+  // Act / Assert
+  expect(followText(note, '- [x] Read\n- [x] Run', LATER).finished).toEqual([
+    { title: 'Read', finishedAt: LATER },
+    { title: 'Run', finishedAt: NOON },
+  ])
+})

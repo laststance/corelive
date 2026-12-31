@@ -34,7 +34,8 @@
     "./field-mirror": "./src/editor/FieldMirror.tsx",
     "./finished-line-strikes": "./src/editor/FinishedLineStrikes.tsx",
     "./checkbox-lines": "./src/editor/liveEditorUtils.ts",
-    "./markdown-runs": "./src/editor/markdownRuns.ts"
+    "./markdown-runs": "./src/editor/markdownRuns.ts",
+    "./keep-line": "./src/editor/keepLine.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

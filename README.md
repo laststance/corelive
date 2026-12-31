@@ -91,7 +91,7 @@ You need [Docker](https://docs.docker.com/get-docker/), [pnpm](https://pnpm.io/)
 4. Run `pnpm db:migrate`.
 5. Run `pnpm dev`, and open `http://localhost:4991`.
 
-`pnpm electron:dev` starts the Mac app together with the web app. `pnpm electron:build:ts && pnpm electron` starts it alone.
+`pnpm electron:dev` starts the Mac app together with the web app. `pnpm build:assets && pnpm electron:build:ts && pnpm electron` starts it alone.
 
 Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, the theme check, and Fallow. Tests that need a real database run with `pnpm test:db`.
 
@@ -106,7 +106,9 @@ These commands draw the real screens with test data in a headless browser. They 
 | `pnpm qa:dashboard`                                             | CoreLive Dashboard                                 |
 | `pnpm qa:browser open <url>`, then `pnpm qa:browser screenshot` | Any page                                           |
 
-Run `pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
+Run `pnpm build:assets && pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
+
+The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`.
 
 ### Release the Mac app
 

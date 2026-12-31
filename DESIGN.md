@@ -41,6 +41,8 @@ typography:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
     fontSize: '36px'
     fontWeight: 600
+    lineHeight: 1.15
+    letterSpacing: '-0.02em'
   h2:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
     fontSize: '24px'
@@ -268,6 +270,10 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 ### The note field
 
 This is the center of the app. The caret is the focus sign, so the field has no ring and no border change when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter.
+
+### The note on the start page
+
+A visitor can use it without an account. It has the text field and the strike of the app, at 24px and with a 2px strike, in one frame (14px corners, 1px border) with the list of today beside it. The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and nothing else on the page moves. The headline above it is never struck, because a struck headline reads as deleted text.
 
 ### The heatmap
 

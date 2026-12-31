@@ -13,6 +13,7 @@ import {
   lineStartOffset,
   normalizeCompletedTitle,
 } from '@corelive/live-editor/checkbox-lines'
+import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
 
 import type { CategoryCommandOutcome } from './categoryCopy'
 import {
@@ -22,7 +23,7 @@ import {
   remapEditorSelection,
   type DraftEdit,
 } from './draftEdits'
-import { getKeepLineIntent, type EditorSelection } from './editorInput'
+import type { EditorSelection } from './editorInput'
 import { isRefusedBySchema } from './isRefusedBySchema'
 import type { TextEditRange } from './rowIdentity'
 
