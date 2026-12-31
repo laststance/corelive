@@ -185,6 +185,13 @@ export function RowFilter({
     }
   }, [])
 
+  /** Puts the word of a button behind what a person typed, in place of the one of another button. */
+  const toggleSuggestion = (word: string): void => {
+    const last = suggestions.find((each) => query.endsWith(each.word))?.word
+    const typed = last ? query.slice(0, -last.length).trim() : query.trim()
+    setQuery(last === word ? typed : `${typed} ${word}`.trim())
+  }
+
   const clear = (): void => {
     setQuery('')
     field.current?.focus()
@@ -236,22 +243,7 @@ export function RowFilter({
               size="sm"
               aria-pressed={query.endsWith(word)}
               className="aria-pressed:bg-muted"
-              onClick={() =>
-                // The word that a person typed stays, and another button takes the place of this one.
-                setQuery(
-                  [
-                    suggestions
-                      .reduce(
-                        (rest, each) => rest.replace(each.word, ''),
-                        query,
-                      )
-                      .trim(),
-                    query.endsWith(word) ? '' : word,
-                  ]
-                    .filter(Boolean)
-                    .join(' '),
-                )
-              }
+              onClick={() => toggleSuggestion(word)}
             >
               {name}
             </Button>

@@ -909,21 +909,21 @@ test('a button of the filter keeps the word that a person typed', async () => {
   onTestFinished(() => window.history.replaceState(null, '', '/'))
   show('/help/reference/agent-tools', AgentToolsPage())
   const field = screen.getByRole('searchbox')
-  await user.type(field, 'note')
+  await user.type(field, 'Careful note')
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Tools that only read' }))
 
   // Assert
-  expect(field).toHaveValue('note Only reads')
+  expect(field).toHaveValue('Careful note Only reads')
 
   // Act: the other button takes its place, and a second press takes it away
   await user.click(screen.getByRole('button', { name: 'Tools with a warning' }))
-  expect(field).toHaveValue('note Careful')
+  expect(field).toHaveValue('Careful note Careful')
   await user.click(screen.getByRole('button', { name: 'Tools with a warning' }))
 
   // Assert
-  expect(field).toHaveValue('note')
+  expect(field).toHaveValue('Careful note')
 })
 
 test('a word in a row counts before the title of its part', async () => {
