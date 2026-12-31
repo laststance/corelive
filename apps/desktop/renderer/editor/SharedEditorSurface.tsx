@@ -11,8 +11,9 @@ import { FinishedLineStrikes } from '@corelive/live-editor/finished-line-strikes
 import { Button } from '@corelive/live-editor/ui/button'
 import { X } from 'lucide-react'
 import type * as React from 'react'
-import { useId } from 'react'
+import { useId, useLayoutEffect } from 'react'
 
+import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from './dragRegion'
 import { FinishedLineChecks } from './FinishedLineChecks'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
 import { finishKeys } from './isApplePlatform'
@@ -20,15 +21,6 @@ import { MarkdownHighlights } from './MarkdownHighlights'
 
 const NOTE_MAX_LENGTH =
   COMPLETED_TITLE_MAX_LENGTH * LIVE_EDITOR_NOTE_LINES_PER_CAP
-
-// `WebkitAppRegion` is an Electron-only CSS property not declared on the
-// React/TS DOM types — cast through Record so the cast lives in one place.
-const DRAG_REGION_STYLE = {
-  WebkitAppRegion: 'drag',
-} as React.CSSProperties
-const NO_DRAG_REGION_STYLE = {
-  WebkitAppRegion: 'no-drag',
-} as React.CSSProperties
 
 /** Accessible name of the note field; the placeholder changes with platform and pointer, this does not. */
 const NOTE_FIELD_LABEL = 'Write one thing'
@@ -234,6 +226,25 @@ function EditorHeader({
 }
 
 /**
+ * Writes the text into the note when it did not come from the keyboard, such as a finished line.
+ *
+ * While somebody types, the text belongs to the browser, so Command+Z takes back whole words as in
+ * every field of a Mac. A textarea with a `value` or a `defaultValue` cannot do that: React writes
+ * it into the element after each letter, and then the browser takes back single letters.
+ * It stands between the field and the layers over it, because React runs their effects in this
+ * order, and the layers measure the field with its new text.
+ * @example <FieldText fieldId={id} text={state.text} />
+ */
+function FieldText({ fieldId, text }: { fieldId: string; text: string }): null {
+  useLayoutEffect(() => {
+    const field = document.getElementById(fieldId)
+    if (field instanceof HTMLTextAreaElement && field.value !== text)
+      field.value = text
+  })
+  return null
+}
+
+/**
  * The writing field plus its strike and Markdown layers, sharing one set of text metrics.
  * Split from {@link SharedEditorSurface} so the layers can never drift from the field's
  * padding, font and line height. The wrapper hides with Details while the field stays mounted.
@@ -273,8 +284,10 @@ function EditorNoteField({
     fontSize: `${liveEditorFontSize}px`,
     lineHeight: LIVE_EDITOR_LINE_HEIGHT,
   }
+  const { value, ...fieldProps } = textareaProps
+  const text = typeof value === 'string' ? value : ''
   const layerProps = {
-    text: typeof textareaProps.value === 'string' ? textareaProps.value : '',
+    text,
     paddingClassName: noteFieldPaddingClass,
     fontClassName: noteFieldFontClass,
     fontStyle: noteFieldFontStyle,
@@ -289,7 +302,7 @@ function EditorNoteField({
       className="relative flex min-h-16 min-w-0 flex-1 flex-col has-[textarea:disabled]:opacity-50 has-[textarea:disabled]:transition-opacity has-[textarea:disabled]:delay-300"
     >
       <textarea
-        {...textareaProps}
+        {...fieldProps}
         id={noteInputId}
         aria-label={NOTE_FIELD_LABEL}
         placeholder={placeholder}
@@ -321,6 +334,7 @@ function EditorNoteField({
           color: liveEditorTextColor,
         }}
       />
+      <FieldText fieldId={noteInputId} text={text} />
       {highlightMarkdown && (
         <MarkdownHighlights {...layerProps} color={liveEditorTextColor} />
       )}

@@ -101,7 +101,7 @@ test('a conflict row shows both values and Use / Keep actions', async () => {
   const row = (await screen.findByText('Work')).closest('li')!
   expect(within(row).getByText('Color')).toBeVisible()
   expect(row).toHaveTextContent('On this Mac: red')
-  expect(row).toHaveTextContent('On the Dashboard: blue')
+  expect(row).toHaveTextContent('On CoreLive Dashboard: blue')
   expect(within(row).getByRole('button', { name: 'Use "red"' })).toBeVisible()
   expect(within(row).getByRole('button', { name: 'Keep "blue"' })).toBeVisible()
 })
@@ -272,7 +272,9 @@ test('a blocked category deletion lets the user rename the remaining child', asy
 
   // Assert
   expect(
-    await screen.findByText(`Could not remove "Archive" on the Dashboard.`),
+    await screen.findByText(
+      `Could not remove "Archive" on CoreLive Dashboard.`,
+    ),
   ).toBeVisible()
 
   // Act
@@ -293,7 +295,7 @@ test('a blocked category deletion lets the user rename the remaining child', asy
   )
 })
 
-test('requests to keep the category on the Dashboard after a blocked deletion', async () => {
+test('requests to keep the category on CoreLive Dashboard after a blocked deletion', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(
@@ -303,7 +305,9 @@ test('requests to keep the category on the Dashboard after a blocked deletion', 
 
   // Act
   await user.click(
-    await screen.findByRole('button', { name: 'Keep it on the Dashboard' }),
+    await screen.findByRole('button', {
+      name: 'Keep it on CoreLive Dashboard',
+    }),
   )
 
   // Assert
@@ -316,7 +320,7 @@ test('requests to keep the category on the Dashboard after a blocked deletion', 
   )
 })
 
-test('a waiting row says the Dashboard has not confirmed yet and offers no action', async () => {
+test('a waiting row says CoreLive Dashboard has not confirmed yet and offers no action', async () => {
   // Arrange / Act
   await renderWithSettings(<SyncDetailsPage onBack={vi.fn()} />, {
     syncDetails: withRows([WAITING]),
@@ -325,12 +329,12 @@ test('a waiting row says the Dashboard has not confirmed yet and offers no actio
   // Assert
   const row = (await screen.findByText('Reading')).closest('li')!
   expect(
-    within(row).getByText('Waiting for the Dashboard to confirm a change'),
+    within(row).getByText('Waiting for CoreLive Dashboard to confirm a change'),
   ).toBeVisible()
   expect(within(row).queryAllByRole('button')).toHaveLength(0)
 })
 
-test('an informational row says it was changed back to match the Dashboard', async () => {
+test('an informational row says it was changed back to match CoreLive Dashboard', async () => {
   // Arrange / Act
   await renderWithSettings(<SyncDetailsPage onBack={vi.fn()} />, {
     syncDetails: withRows([
@@ -348,7 +352,7 @@ test('an informational row says it was changed back to match the Dashboard', asy
 
   // Assert
   expect(
-    await screen.findByText('Changed back to match the Dashboard.'),
+    await screen.findByText('Changed back to match CoreLive Dashboard.'),
   ).toBeVisible()
 })
 
@@ -488,7 +492,7 @@ test('History lists the migration summary with Open recovery copies, preserved b
     '4 drafts, 120 finished lines, 2 recovery copies',
   )
   expect(history).toHaveTextContent('Kept as a backup: old-workspace.json')
-  expect(history).toHaveTextContent('Changed back to match the Dashboard.')
+  expect(history).toHaveTextContent('Changed back to match CoreLive Dashboard.')
   expect(fake.api.liveEditor.show).toHaveBeenCalledOnce()
 })
 
@@ -685,7 +689,7 @@ test('a fresh install with preserved backups lists them in History without "Noth
   ).toBeNull()
 })
 
-// Regression: /ship pre-landing review on 2026-11-03 — after the zero-count summary was hidden, History said "Nothing here yet." right under "Kept on the Dashboard only"
+// Regression: /ship pre-landing review on 2026-11-03 — after the zero-count summary was hidden, History said "Nothing here yet." right under "Kept on CoreLive Dashboard only"
 test('History with dashboard-only writing does not also say "Nothing here yet"', async () => {
   // Arrange
   const syncDetails = withRows([], {
@@ -710,7 +714,7 @@ test('History with dashboard-only writing does not also say "Nothing here yet"',
     await screen.findByRole('heading', { name: 'History' })
   ).closest('section')!
   expect(
-    within(history).getByText('Kept on the Dashboard only: 3'),
+    within(history).getByText('Kept on CoreLive Dashboard only: 3'),
   ).toBeVisible()
   expect(within(history).queryByText('Nothing here yet.')).toBeNull()
 })

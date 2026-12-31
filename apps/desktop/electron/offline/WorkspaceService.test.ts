@@ -417,6 +417,33 @@ describe('offline writing and completion transactions', () => {
     ).toEqual(state.drafts[category1])
   })
 
+  // Value: protects=a note without gaps; fails_when=a line that comes back into an empty note stands below an empty row; no_claim=a note with other rows, whose order the tests around cover.
+  test('Undo puts a line back as the first row of a note that is empty', async () => {
+    // Arrange
+    const fixture = await createWorkspace('Task', true)
+    await fixture.service.execute(completionCommand(await fixture.file.read()))
+    const cleared = await fixture.service.clearDue()
+    await fixture.service.execute({
+      type: 'save',
+      commandId: randomUUID(),
+      categoryId: category1,
+      baseRevision: cleared.drafts[category1]!.revision,
+      rows: [{ id: randomUUID(), text: '' }],
+    })
+
+    // Act
+    const state = await fixture.service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(state.drafts[category1]!.rows.map(({ text }) => text)).toEqual([
+      'Task',
+    ])
+  })
+
   test('Undo restores captured writing beside a full draft without making subsequent edits unsavable', async () => {
     // Arrange
     const fixture = await createWorkspace('Task\nLater', true)

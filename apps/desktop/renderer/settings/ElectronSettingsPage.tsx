@@ -1,6 +1,7 @@
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
 import { ThemeSelector } from '@corelive/live-editor/ui/ThemeSelector'
+import { ChevronDown } from 'lucide-react'
 import { useRef, useState, useTransition, type ReactNode } from 'react'
 
 import { AccountSection } from './account/AccountSection'
@@ -77,7 +78,7 @@ const saveChromeExtension = async (enabled: boolean): Promise<boolean> =>
  */
 function Step({ number, children }: { number: number; children: ReactNode }) {
   return (
-    <li className="flex gap-2.5">
+    <li className="flex gap-2">
       <span aria-hidden="true" className="tabular-nums text-muted-foreground">
         {number}.
       </span>
@@ -111,6 +112,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
   const [isInMenuBar, setIsInMenuBar] = useState(true)
   const [sizeAnswer, setSizeAnswer] = useState<string | null>(null)
   const [isFolderMissing, setIsFolderMissing] = useState(false)
+  const [isDailyLinesChanged, setIsDailyLinesChanged] = useState(false)
 
   useCycleEffect(
     () =>
@@ -162,9 +164,10 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
       <SettingsNavigation
         section={view === 'sync-details' ? null : view}
         onSelect={setView}
+        unsaved={isDailyLinesChanged ? 'Daily lines' : null}
       >
         <LiveEditorSettings>
-          {({ opacity, shortcuts, config }) => (
+          {({ opacity, shortcuts, config, hasShortcut }) => (
             <>
               <SettingsSection label="Application">
                 <SettingsGroup title="Icons and start">
@@ -188,8 +191,9 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   />
                   {isDockIconHidden && !isInMenuBar && (
                     <p role="status" className="type-small leading-5">
-                      CoreLive has no icon on the screen now. Use its shortcut,
-                      or open CoreLive from the Applications folder.
+                      {hasShortcut
+                        ? 'CoreLive has no icon on the screen now. Use its shortcut, or open CoreLive from the Applications folder.'
+                        : 'CoreLive has no icon and no shortcut now. Open it from the Applications folder.'}
                     </p>
                   )}
                   <NativeSwitchRow
@@ -201,48 +205,54 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                     save={saveStartAtLogin}
                   />
                 </SettingsGroup>
-                <SettingsGroup title="Chrome extension">
-                  <p className="type-small leading-5 text-muted-foreground">
-                    Adds the page you read in Chrome to your finished lines.
-                  </p>
-                  <ol className="space-y-4">
-                    <Step number={1}>
-                      <div className="settings-action-row flex items-center justify-between gap-4">
-                        <span>Open the folder of the extension.</span>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void showExtensionFolder()}
-                        >
-                          Show extension folder
-                        </Button>
-                      </div>
-                      {isFolderMissing && (
-                        <p role="alert" className="text-xs text-destructive">
-                          Could not open the folder. Install CoreLive again from
-                          its download page.
-                        </p>
-                      )}
-                    </Step>
-                    <Step number={2}>
-                      In Chrome, open the page{' '}
-                      <span className="select-all font-medium">
-                        chrome://extensions
-                      </span>
-                      , turn on Developer mode, and drop the folder there. This
-                      window waits for you.
-                    </Step>
-                    <Step number={3}>
-                      <NativeSwitchRow
-                        id="chrome-extension"
-                        label="Chrome extension"
-                        description="Turn it on here too. Until then, CoreLive takes nothing from Chrome."
-                        defaultValue={false}
-                        load={loadChromeExtension}
-                        save={saveChromeExtension}
+                <SettingsGroup title="Chrome">
+                  <NativeSwitchRow
+                    id="chrome-extension"
+                    label="Chrome extension"
+                    description="Adds the page you read in Chrome to your finished lines. While this is off, CoreLive takes nothing from Chrome."
+                    defaultValue={false}
+                    load={loadChromeExtension}
+                    save={saveChromeExtension}
+                  />
+                  {/* Needed once, so it does not stand between the settings of every day. */}
+                  <details className="group/steps">
+                    <summary className="type-small -mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+                      How to add it to Chrome
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 text-muted-foreground group-open/steps:rotate-180"
                       />
-                    </Step>
-                  </ol>
+                    </summary>
+                    <ol className="space-y-4 pt-3">
+                      <Step number={1}>
+                        <div className="settings-action-row flex items-center justify-between gap-4">
+                          <span>Open the folder of the extension.</span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void showExtensionFolder()}
+                          >
+                            Show extension folder
+                          </Button>
+                        </div>
+                        {isFolderMissing && (
+                          <p role="alert" className="text-xs text-destructive">
+                            Could not open the folder. Install CoreLive again
+                            from its download page.
+                          </p>
+                        )}
+                      </Step>
+                      <Step number={2}>
+                        In Chrome, open the page{' '}
+                        <span className="select-all font-medium">
+                          chrome://extensions
+                        </span>
+                        , turn on Developer mode, and drop the folder there.
+                        This window waits for you.
+                      </Step>
+                      <Step number={3}>Turn on the switch above.</Step>
+                    </ol>
+                  </details>
                 </SettingsGroup>
                 <SettingsGroup title="This Settings window">
                   <SettingRow
@@ -268,16 +278,15 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                       Restore default size
                     </Button>
                   </SettingRow>
-                  {config}
                 </SettingsGroup>
+                {config && (
+                  <SettingsGroup title="For developers">{config}</SettingsGroup>
+                )}
               </SettingsSection>
 
               <SettingsSection label="LiveEditor">
                 <SettingsGroup title="Text">
                   <EditorTextSettings />
-                </SettingsGroup>
-                <SettingsGroup title="Finished lines">
-                  <FinishedLineSettings />
                 </SettingsGroup>
                 <SettingsGroup title="Window">
                   {opacity}
@@ -302,7 +311,11 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   <PanelToggle
                     setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
                     label="Hide when switching apps"
-                    description="LiveEditor goes away when you click another app. Your writing is saved, and its shortcut brings it back."
+                    description={
+                      hasShortcut
+                        ? 'LiveEditor goes away when you click another app. Your writing is saved, and its shortcut brings it back.'
+                        : 'LiveEditor goes away when you click another app. Your writing is saved. No shortcut is set, so its icon has to bring it back.'
+                    }
                   />
                 </SettingsGroup>
                 <SettingsGroup title="Around the note">
@@ -310,15 +323,32 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   <TodayEmberSetting />
                 </SettingsGroup>
               </SettingsSection>
+              <SettingsSection label="Finished lines">
+                <FinishedLineSettings />
+              </SettingsSection>
               <SettingsSection label="Daily lines">
-                <DailyLinesSetting />
+                <DailyLinesSetting onChanged={setIsDailyLinesChanged} />
               </SettingsSection>
               <SettingsSection label="Appearance">
-                <ThemeSelector persistence={themePersistence} />
+                <ThemeSelector
+                  persistence={themePersistence}
+                  device="this Mac"
+                />
               </SettingsSection>
               <SettingsSection label="Shortcuts & Sound">
                 <SettingsGroup title="Show and hide LiveEditor">
                   {shortcuts}
+                  {!hasShortcut && (
+                    <p role="status" className="type-small leading-5">
+                      No shortcut is set. Open LiveEditor from{' '}
+                      {isDockIconHidden
+                        ? isInMenuBar
+                          ? 'its icon in the menu bar'
+                          : 'the Applications folder'
+                        : 'the Dock'}
+                      .
+                    </p>
+                  )}
                 </SettingsGroup>
                 <SettingsGroup title="Sound">
                   <ShortcutOpeningSoundSetting />

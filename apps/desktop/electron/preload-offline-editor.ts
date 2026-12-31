@@ -18,8 +18,14 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
       retry: async () => typedInvoke('offline-editor-retry'),
       details: async (generation, offset, limit) =>
         typedInvoke('offline-editor-details', generation, offset, limit),
-      undoHistory: async (generation, offset, limit) =>
-        typedInvoke('offline-editor-undo-history', generation, offset, limit),
+      undoHistory: async (generation, offset, limit, search) =>
+        typedInvoke(
+          'offline-editor-undo-history',
+          generation,
+          offset,
+          limit,
+          search,
+        ),
       recoveryCopies: async (generation, offset, limit) =>
         typedInvoke(
           'offline-editor-recovery-copies',

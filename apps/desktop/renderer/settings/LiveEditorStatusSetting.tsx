@@ -27,7 +27,7 @@ export function LiveEditorStatusSetting() {
             role="status"
           >
             Your settings could not be saved on this Mac. Your last saved
-            choices are kept.
+            choices are kept. Please try again.
           </p>
         )
       }

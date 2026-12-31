@@ -1,3 +1,4 @@
+import { Button } from '@corelive/live-editor/ui/button'
 import { Label } from '@corelive/live-editor/ui/label'
 import { Slider } from '@corelive/live-editor/ui/slider'
 import { useId, type ReactNode } from 'react'
@@ -83,6 +84,7 @@ export function SettingsGroup({
  * The font size, the two times of a finished line and the opacity of LiveEditor use it.
  * @param valueText - The value in words, such as "0.5 seconds".
  * @param name - The name for a screen reader when the visible one needs its group to be clear.
+ * @param standard - The value of a new person. Another value gets a button that goes back to it.
  * @param onCommit - Gets the last value when the thumb is released, for a value that main applies.
  * @example <SliderRow id="font-size" label="Font size" value={16} valueText="16px" min={12} max={24} step={1} onChange={setSize} />
  */
@@ -95,6 +97,7 @@ export function SliderRow({
   valueText,
   onChange,
   onCommit,
+  standard,
   ...scale
 }: {
   id: string
@@ -105,6 +108,7 @@ export function SliderRow({
   valueText: string
   onChange: (value: number) => void
   onCommit?: (value: number) => void
+  standard?: number
   min: number
   max: number
   step: number
@@ -122,7 +126,21 @@ export function SliderRow({
         <Label htmlFor={id} className="settings-label">
           {label}
         </Label>
-        <span className="type-small tabular-nums text-muted-foreground">
+        <span className="type-small flex items-center gap-2 tabular-nums text-muted-foreground">
+          {standard !== undefined && value !== standard && !scale.disabled && (
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0"
+              aria-label={`Reset ${label}`}
+              onClick={() => {
+                onChange(standard)
+                onCommit?.(standard)
+              }}
+            >
+              Reset
+            </Button>
+          )}
           {valueText}
         </span>
       </div>

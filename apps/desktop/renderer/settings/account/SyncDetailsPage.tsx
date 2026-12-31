@@ -25,11 +25,11 @@ function historyMessage(item: SyncHistoryItem): string {
     case 'resolved':
       return 'Resolved'
     case 'reverted':
-      return 'Changed back to match the Dashboard.'
+      return 'Changed back to match CoreLive Dashboard.'
     case 'applied-elsewhere':
-      return 'Changed on the Dashboard.'
+      return 'Changed on CoreLive Dashboard.'
     default:
-      return 'Removed on the Dashboard. Its writing moved to your default category.'
+      return 'Removed on CoreLive Dashboard. Its writing moved to your default category.'
   }
 }
 
@@ -228,7 +228,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
         ))}
         {dashboardOnlyCount > 0 && (
           <p className="type-small border-b pb-3 text-muted-foreground">
-            Kept on the Dashboard only: {dashboardOnlyCount}
+            Kept on CoreLive Dashboard only: {dashboardOnlyCount}
           </p>
         )}
         {/* Empty only when no entry, summary, recovery copy, backup or dashboard-only line is shown. */}

@@ -122,7 +122,11 @@ const FINISHED = '- [x] Water the plants'
 // Value: protects=the next thing after a finish; fails_when=its letters become a part of the struck line, where nothing can finish them; no_claim=the browser's own insert, which was tried in Chromium.
 test.each([
   ['a letter', (field: HTMLElement) => fireEvent(field, typed('C'))],
-  ['a pasted text', (field: HTMLElement) => fireEvent.paste(field)],
+  [
+    'a pasted text',
+    (field: HTMLElement) =>
+      fireEvent.paste(field, { clipboardData: { getData: () => 'Eggs' } }),
+  ],
   [
     'an input method',
     (field: HTMLElement) => fireEvent.keyDown(field, { keyCode: 229 }),
@@ -172,4 +176,35 @@ test('a click on the check mark puts the caret at the first word', () => {
 
   // Assert
   expect([field.selectionStart, field.selectionEnd]).toEqual([6, 6])
+})
+
+// Value: protects=a finished line that nobody changed; fails_when=a picture on the clipboard adds an empty line; no_claim=what the browser does with the picture.
+test('a paste without text leaves the note alone', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  fireEvent.paste(field, { clipboardData: { getData: () => '' } })
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+})
+
+// Value: protects=words of a finished line from a space that belongs to the next thing; fails_when=the space is added to either line; no_claim=none beyond protects.
+test('a space at the end of a finished line only starts the new line', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+  const space = Object.assign(
+    new Event('textInput', { bubbles: true, cancelable: true }),
+    { data: ' ' },
+  )
+
+  // Act
+  fireEvent(field, space)
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+  expect(space.defaultPrevented).toBe(true)
 })

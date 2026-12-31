@@ -137,10 +137,10 @@ export class DurableEditorStore {
   private initializing = false
   private selectionRevision = 0
   private notice: CompletionNotice | null = null
-  /** The completion that was the last thing the writer did here; the next letter forgets it. */
-  private lastFinishedId: string | null = null
-  /** The row whose finish was just taken back with Command+Z, for Shift+Command+Z. */
-  private lastReopenedRowId: string | null = null
+  /** The completions since the writer last typed, the newest at the end; Command+Z takes them back one by one. */
+  private finishedSinceTyping: string[] = []
+  /** The rows that Command+Z opened again, for Shift+Command+Z. */
+  private reopenedRows: string[] = []
   private exitRequestId: string | null = null
   /** The note that the last accepted command wrote; {@link undo} reads it. */
   private writtenCategoryId: string | null = null
@@ -246,8 +246,8 @@ export class DurableEditorStore {
       rowsText(buffer.rows) === text
     )
       return
-    this.lastFinishedId = null
-    this.lastReopenedRowId = null
+    this.finishedSinceTyping = []
+    this.reopenedRows = []
     const change = editDraftRows(buffer.rows, text, range, ++buffer.version)
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
@@ -447,10 +447,6 @@ export class DurableEditorStore {
             timezone,
           },
         })
-        // Letters typed while the answer was on its way are what Command+Z has to take back first.
-        if (result && this.current === buffer && version === buffer.version)
-          this.lastFinishedId = completionId
-        this.lastReopenedRowId = null
         if (
           result &&
           this.current === buffer &&
@@ -482,19 +478,51 @@ export class DurableEditorStore {
     }
   }
 
-  /** Finds the line that Command+Z takes back, or null when the writer has done something else since.
+  /** Finishes every open line that a selection touches, from the top.
+   * Each line is saved by itself, so a failure in between keeps the ones before it.
+   * @returns How many lines there were to finish.
+   * @example await store.completeLines(field.selectionStart, field.selectionEnd)
+   */
+  async completeLines(start: number, end: number): Promise<number> {
+    const buffer = this.current
+    if (!buffer) return 0
+    let offset = 0
+    const open = buffer.rows.filter(({ text }) => {
+      const rowStart = offset
+      offset += text.length + 1
+      const isTouched = rowStart < end && rowStart + text.length > start
+      return isTouched && getKeepLineIntent(text, 0)?.kind !== 'checked'
+    })
+    for (const { id } of open) {
+      // An earlier line can clear itself away meanwhile, which moves the ones below it.
+      const index = buffer.rows.findIndex((row) => row.id === id)
+      if (this.current === buffer && index >= 0)
+        await this.completeAt(lineStartOffset(rowsText(buffer.rows), index))
+    }
+    return open.length
+  }
+
+  /** Whether finishing this line is still the last thing the writer did, or they have typed since.
+   * @example if (store.isLastFinish(completion.id)) return undoButton
+   */
+  isLastFinish(completionId: string): boolean {
+    return this.finishedSinceTyping.at(-1) === completionId
+  }
+
+  /** Finds the line that Command+Z takes back, or null when the writer has typed since.
    * It works longer than the Undo button is shown, and only in the note that holds the line.
    * @example const completion = store.takeLastFinish()
    */
   takeLastFinish(): OfflineCompletion | null {
-    if (this.main.phase !== 'ready' || !this.lastFinishedId) return null
+    if (this.main.phase !== 'ready') return null
+    const lastId = this.finishedSinceTyping.at(-1)
     const completion = this.main.workspace.recentUndo.find(
       ({ id, categoryId }) =>
-        id === this.lastFinishedId && categoryId === this.current?.categoryId,
+        id === lastId && categoryId === this.current?.categoryId,
     )
     if (!completion) return null
-    this.lastFinishedId = null
-    this.lastReopenedRowId = completion.lineId
+    this.finishedSinceTyping.pop()
+    this.reopenedRows.push(completion.lineId)
     return completion
   }
 
@@ -504,7 +532,8 @@ export class DurableEditorStore {
    */
   finishAgain(): boolean {
     const rows = this.current?.rows ?? []
-    const index = rows.findIndex(({ id }) => id === this.lastReopenedRowId)
+    const lastId = this.reopenedRows.at(-1)
+    const index = rows.findIndex(({ id }) => id === lastId)
     if (index < 0) return false
     void this.completeAt(lineStartOffset(rowsText(rows), index))
     return true
@@ -752,6 +781,7 @@ export class DurableEditorStore {
       if (written) this.acceptWrittenDraft(pending, written)
       if (result.workspace) this.acceptView(pending, result.workspace)
       this.acceptNotice(pending)
+      this.acceptFinish(pending)
       buffer.error = null
       buffer.saveFailed = false
       return true
@@ -924,6 +954,17 @@ export class DurableEditorStore {
     }
     if (command.type === 'undo' && this.notice?.id === command.completionId)
       this.notice = null
+  }
+
+  /** Remembers a saved finish for Command+Z, also when only a Retry got the answer.
+   * Letters typed while the answer was on its way are what Command+Z has to take back first.
+   * @example this.acceptFinish(pending)
+   */
+  private acceptFinish({ buffer, command }: PendingCommand): void {
+    if (command.type !== 'complete') return
+    if (this.current === buffer && buffer.acknowledged === buffer.version)
+      this.finishedSinceTyping.push(command.completionId)
+    this.reopenedRows = this.reopenedRows.filter((id) => id !== command.rowId)
   }
 
   /** Uses a bounded acknowledgement wait; timing out never implies that the command was not committed.

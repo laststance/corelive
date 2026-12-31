@@ -6,6 +6,7 @@ import {
   CircleUserRound,
   Download,
   Folder,
+  ListChecks,
   ListPlus,
   NotebookPen,
   Palette,
@@ -14,12 +15,14 @@ import {
   createContext,
   useContext,
   useSyncExternalStore,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react'
 
 const sections = [
   { name: 'Application', icon: AppWindow },
   { name: 'LiveEditor', icon: NotebookPen },
+  { name: 'Finished lines', icon: ListChecks },
   { name: 'Daily lines', icon: ListPlus },
   { name: 'Appearance', icon: Palette },
   { name: 'Shortcuts & Sound', icon: BellRing },
@@ -81,16 +84,37 @@ export function SettingsNavigation({
   children,
   section,
   onSelect,
+  unsaved = null,
 }: {
   children: ReactNode
   section: SettingsSectionName | null
   onSelect: (section: SettingsSectionName) => void
+  /** A section whose changes still wait for Save. */
+  unsaved?: SettingsSectionName | null
 }) {
   const selected = sections.find(({ name }) => name === section) ?? sections[0]
   const Icon = selected.icon
   const select = (name: SettingsSectionName): void => {
     onSelect(name)
     window.scrollTo(0, 0)
+  }
+  /** The sections are one stop of the Tab key; the arrow keys go through them.
+   * @example <nav onKeyDown={moveWithArrows} />
+   */
+  const moveWithArrows = (event: KeyboardEvent<HTMLElement>): void => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    // The menu of a narrow window has its own arrow keys.
+    if (step === undefined || !(event.target instanceof HTMLButtonElement))
+      return
+    event.preventDefault()
+    const next = sections[sections.indexOf(selected) + step]
+    const button =
+      step === 1
+        ? event.target.nextElementSibling
+        : event.target.previousElementSibling
+    if (!next || !(button instanceof HTMLButtonElement)) return
+    select(next.name)
+    button.focus()
   }
   return (
     <CurrentSection value={section}>
@@ -100,6 +124,7 @@ export function SettingsNavigation({
       >
         <nav
           aria-label="Settings sections"
+          onKeyDown={moveWithArrows}
           className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background px-4 py-2 text-sm font-medium min-[520px]:h-dvh min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-b-0 min-[520px]:border-r min-[520px]:p-2"
         >
           <h1 className="font-semibold min-[520px]:px-2.5 min-[520px]:py-2">
@@ -110,7 +135,8 @@ export function SettingsNavigation({
               key={name}
               variant="ghost"
               aria-current={name === section ? 'page' : undefined}
-              className="justify-start gap-2.5 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
+              tabIndex={name === section ? 0 : -1}
+              className="justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden"
               onClick={() => select(name)}
             >
               <SectionIcon
@@ -118,6 +144,11 @@ export function SettingsNavigation({
                 className="text-muted-foreground"
               />
               {name}
+              {name === unsaved && (
+                <span className="ml-auto text-xs font-normal text-muted-foreground">
+                  Not saved
+                </span>
+              )}
             </Button>
           ))}
           <label className="relative inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden">
@@ -135,7 +166,9 @@ export function SettingsNavigation({
               }}
             >
               {sections.map(({ name }) => (
-                <option key={name}>{name}</option>
+                <option key={name} value={name}>
+                  {name === unsaved ? `${name} (not saved)` : name}
+                </option>
               ))}
             </select>
             <ChevronsUpDown

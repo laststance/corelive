@@ -117,9 +117,7 @@ describe('ShortcutOpeningSoundSetting', () => {
 
     // Act
     await user.click(openingSoundSelect)
-    await user.click(
-      screen.getByRole('option', { name: 'Velvet capacitive key' }),
-    )
+    await user.click(screen.getByRole('option', { name: 'Quiet' }))
 
     // Assert
     await waitFor(() => {
@@ -128,7 +126,7 @@ describe('ShortcutOpeningSoundSetting', () => {
         'velvet-capacitive-key',
       )
     })
-    expect(openingSoundSelect).toHaveTextContent('Velvet capacitive key')
+    expect(openingSoundSelect).toHaveTextContent('Quiet')
   })
 
   test('previews the saved shortcut opening sound without changing the enabled switch', async () => {

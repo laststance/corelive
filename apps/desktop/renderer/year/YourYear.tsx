@@ -90,6 +90,8 @@ export function YourYear({
   const { today, timezone } = useLocalDay()
   /** The line that gets another category. */
   const [moving, setMoving] = useState<DayLine | null>(null)
+  /** The button that opened the dialog; its row can be gone when the dialog closes. */
+  const moveButton = useRef<Element | null>(null)
   /** Null follows today, also over midnight. */
   const [chosenDay, setChosenDay] = useState<string | null>(null)
   const firstDay = firstDayOfYear(today)
@@ -184,7 +186,8 @@ export function YourYear({
       >
         <div ref={content} className="space-y-3">
           <div className="flex items-start justify-between gap-2">
-            <div className="space-y-0.5">
+            {/* The title stands as high as that of Details, whose row is as high as this button. */}
+            <div className="space-y-0.5 pt-1">
               <h2
                 id="your-year-title"
                 ref={title}
@@ -215,7 +218,7 @@ export function YourYear({
               </p>
             </div>
             <Button
-              className="-mr-2.5 -mt-1.5"
+              className="-mr-2.5"
               variant="ghost"
               size="sm"
               onClick={onClose}
@@ -289,7 +292,10 @@ export function YourYear({
                     categories={main.workspace.categories}
                     busy={busy}
                     onUndo={onUndo}
-                    onMove={setMoving}
+                    onMove={(line) => {
+                      moveButton.current = document.activeElement
+                      setMoving(line)
+                    }}
                     emptyText={
                       day.value.isArchiveUnreadable
                         ? 'No lines could be read for this day.'
@@ -322,7 +328,16 @@ export function YourYear({
           main={main}
           store={store}
           onClose={() => setMoving(null)}
-          restoreFocus={() => (dayTitle.current ?? title.current)?.focus()}
+          restoreFocus={() => {
+            const opener = moveButton.current
+            if (
+              opener instanceof HTMLButtonElement &&
+              opener.isConnected &&
+              !opener.disabled
+            )
+              opener.focus()
+            else (dayTitle.current ?? title.current)?.focus()
+          }}
           onFeedback={onFeedback}
         />
       )}

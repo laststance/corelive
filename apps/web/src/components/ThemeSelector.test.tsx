@@ -62,14 +62,14 @@ describe('ThemeSelector', () => {
       // Arrange / Act
       await renderWithStoredTheme(stored)
 
-      // Assert: helper line visible, described-by points at it, and System is not offered.
+      // Assert: helper line visible, described-by points at it, and System is off.
       const hint = screen.getByText(HINT)
       expect(hint).toBeVisible()
       expect(hint).toHaveClass('type-small', 'text-muted-foreground')
       expect(
         screen.getByRole('radiogroup', { name: 'Theme mode' }),
       ).toHaveAttribute('aria-describedby', hint.id)
-      expect(screen.queryByTestId('theme-mode-system')).not.toBeInTheDocument()
+      expect(screen.getByTestId('theme-mode-system')).toBeDisabled()
     },
   )
 
@@ -83,6 +83,8 @@ describe('ThemeSelector', () => {
     await waitFor(() =>
       expect(window.localStorage.getItem(STORAGE_KEY)).toMatch(/^harbor-/),
     )
+    // Pressing the mode that is on already changes nothing.
+    fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
     fireEvent.click(screen.getByRole('radio', { name: 'Default' }))
 
     // Assert

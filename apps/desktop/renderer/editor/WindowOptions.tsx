@@ -37,7 +37,7 @@ interface EditorWindowSettings {
  * @param windowSettings - The values that main confirmed, and their change handlers.
  * @param error - Why the last change did not hold; it stands under the controls.
  * @param shortcut - The accelerator that brings LiveEditor back, or an empty string.
- * @param onOpenSettings - Shows the Settings window.
+ * @param onOpenSettings - Shows the Settings window; false when it did not open.
  * @example <WindowOptions windowSettings={windowSettings} error={null} shortcut="Alt+Space" onOpenSettings={openSettings} />
  */
 export function WindowOptions({
@@ -49,14 +49,15 @@ export function WindowOptions({
   windowSettings: EditorWindowSettings
   error: string | null
   shortcut: string
-  onOpenSettings: () => void
+  onOpenSettings: () => Promise<boolean>
 }) {
   const id = useId()
   const [isOpen, setIsOpen] = useState(false)
+  const [isSettingsRefused, setIsSettingsRefused] = useState(false)
   const { opacity } = windowSettings
   const keys = [
     ['Finish the line', finishKeys()],
-    ['Take it back', '⌘Z'],
+    ['Undo', '⌘Z'],
     ['Your year', '⌘Y'],
     ...(shortcut
       ? [
@@ -120,7 +121,7 @@ export function WindowOptions({
         )}
         <dl
           aria-label="Keys"
-          className="grid grid-cols-[1fr_auto] gap-y-1.5 border-t border-border pt-3 text-xs text-muted-foreground"
+          className="grid grid-cols-[1fr_auto] gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground"
         >
           {keys.map(([what, key]) => (
             <Fragment key={what}>
@@ -134,15 +135,24 @@ export function WindowOptions({
             variant="ghost"
             className="w-full justify-between px-2"
             onClick={() => {
-              setIsOpen(false)
-              onOpenSettings()
+              setIsSettingsRefused(false)
+              void onOpenSettings().then((isShown) => {
+                // The reason stands beside the button, so this stays open with it.
+                if (isShown) setIsOpen(false)
+                else setIsSettingsRefused(true)
+              })
             }}
           >
             Settings…
-            <kbd className="font-sans text-xs font-normal text-muted-foreground">
+            <kbd className="pointer-coarse:hidden font-sans text-xs font-normal text-muted-foreground">
               ⌘,
             </kbd>
           </Button>
+          {isSettingsRefused && (
+            <p role="alert" className="px-2 pt-1 text-destructive">
+              Could not open Settings. Your writing is saved. Please try again.
+            </p>
+          )}
         </div>
       </PopoverContent>
     </Popover>

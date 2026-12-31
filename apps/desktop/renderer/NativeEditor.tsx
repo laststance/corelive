@@ -146,7 +146,8 @@ function PreparedEditor({
   const [windowVersion, setWindowVersion] = useState(0)
   const getHost = useMemo(() => () => api, [api])
   const reportWindowError = useCallback(
-    (message: string): void => setFeedback({ text: message, isProblem: true }),
+    (message: string): void =>
+      setFeedback({ text: message, isProblem: true, origin: 'note' }),
     [],
   )
   const refreshWindow = useCallback(
@@ -228,21 +229,27 @@ function PreparedEditor({
     onChange: (text, range) => store.edit(text, range),
     onKeep: (field) => {
       if (state.exitPending) return
-      const intent = getKeepLineIntent(field.value, field.selectionStart)
-      const isFinished =
-        intent?.kind === 'checked' && !settings.liveEditorClearOnComplete
-      // A key that does nothing without a word looks broken. The result of an earlier Undo goes away either way.
-      setFeedback(
-        intent && !isFinished
-          ? null
-          : {
-              text: isFinished
-                ? 'This line is finished already.'
-                : 'Write a line first.',
-              expiresAt: Date.now() + KEY_ANSWER_MS,
-            },
-      )
-      void store.completeAt(field.selectionStart)
+      const { value, selectionStart: start, selectionEnd: end } = field
+      // A key that does nothing without a word looks broken.
+      const answer = (text: string): void =>
+        setFeedback({
+          text,
+          origin: 'note',
+          expiresAt: Date.now() + KEY_ANSWER_MS,
+        })
+      // The result of an earlier Undo beside the new line would read as one result.
+      setFeedback(null)
+      if (start !== end) {
+        void store.completeLines(start, end).then((count) => {
+          if (count === 0) answer('There is no open line in the selection.')
+        })
+        return
+      }
+      const intent = getKeepLineIntent(value, start)
+      if (!intent) answer('Write a line first.')
+      else if (intent.kind === 'checked' && !settings.liveEditorClearOnComplete)
+        answer('This line is finished already.')
+      void store.completeAt(start)
     },
     onUndoFinish: () => {
       const completion = store.takeLastFinish()
@@ -310,11 +317,16 @@ function PreparedEditor({
       answered.phase === 'ready' ? answered.workspace : workspace
     const note = categories.find((entry) => entry.id === noteId)
     const isInNote = view === 'note'
+    const isHere = noteId === selectedCategoryId
     setFeedback({
-      text: `Restored to ${note ? getCategoryPath(note, categories) : 'its category'}.`,
-      ...(noteId !== selectedCategoryId ? { categoryId: noteId } : {}),
-      // The note shows the line again by itself, so its message only stays for a moment.
-      ...(isInNote && noteId === selectedCategoryId
+      text:
+        isInNote && isHere
+          ? 'The line is open again.'
+          : `Restored to ${note ? getCategoryPath(note, categories) : 'its category'}.`,
+      origin: view,
+      ...(isHere ? {} : { categoryId: noteId }),
+      // Beside the note, a message only stays for a moment: the save status has its place there.
+      ...(isInNote
         ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
         : {}),
       undoneBy: pressedButton,
@@ -344,12 +356,13 @@ function PreparedEditor({
       if (outcome && text !== undefined)
         setFeedback({
           text,
+          origin: view,
           ...(result !== false && outcome.durationMs !== undefined
             ? { expiresAt: Date.now() + outcome.durationMs }
             : {}),
         })
     } catch {
-      setFeedback({ text: failure })
+      setFeedback({ text: failure, origin: view })
     }
   }
   const retrySave = async (): Promise<void> => {
@@ -421,10 +434,11 @@ function PreparedEditor({
           windowSettings={windowSettings}
           error={feedback?.isProblem ? feedback.text : null}
           shortcut={windowSettings.shortcut}
-          onOpenSettings={() =>
-            void run(async () => store.host.openSettings(), {
-              failure: 'Could not open Settings. Please try again.',
-            })
+          onOpenSettings={async () =>
+            store.host.openSettings().then(
+              () => true,
+              () => false,
+            )
           }
         />
       }
@@ -441,6 +455,11 @@ function PreparedEditor({
           unlistedActiveCategoryName={selectedPlaceholderName}
           onCategoryValueChange={(value) => void select(value)}
           onCategoryCommand={async (command) => store.categoryCommand(command)}
+          onCreated={() => {
+            onView('note')
+            // The menu gives the focus back to its button first.
+            requestAnimationFrame(() => textarea.current?.focus())
+          }}
         />
       }
       ember={
@@ -466,7 +485,7 @@ function PreparedEditor({
             main={main}
             busy={state.busy}
             onUndo={undo}
-            onFeedback={(text) => setFeedback({ text })}
+            onFeedback={(text) => setFeedback({ text, origin: view })}
             onClose={() => toggleYear(isYearFromButton.current)}
             onWrite={writeLine}
             error={state.error}
@@ -487,7 +506,7 @@ function PreparedEditor({
             onClose={closeDetails}
             onUndo={undo}
             onSelect={select}
-            onFeedback={(text) => setFeedback({ text })}
+            onFeedback={(text) => setFeedback({ text, origin: view })}
           />
         ) : undefined
       }

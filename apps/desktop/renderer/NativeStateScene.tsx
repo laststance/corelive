@@ -3,10 +3,15 @@ import type {
   OfflineRecoveryPreview,
 } from '@corelive/desktop-contract/offline-editor-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
+import { toLocalDayKey } from '@corelive/live-editor/day'
+import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useState } from 'react'
 
+import { lineClock } from './clock'
+import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from './editor/dragRegion'
 import { nameCategory } from './RepairDialog'
+import { useLocalDay } from './year/useLocalDay'
 
 /** Explains startup and preserved-file recovery.
  * The opening phase is a neutral loading state; recovery previews come from main's validated capability.
@@ -50,11 +55,15 @@ export function NativeStateScene({
   const title = stateCopy[snapshot.phase].title
   return (
     <main className="flex h-dvh min-w-0 flex-col gap-4 overflow-y-auto px-5 py-3 font-sans text-sm">
-      <div className="flex items-center justify-between gap-2">
+      <div
+        className="flex items-center justify-between gap-2"
+        style={DRAG_REGION_STYLE}
+      >
         <span className="font-semibold">CoreLive</span>
         <Button
           variant="ghost"
           size="sm"
+          style={NO_DRAG_REGION_STYLE}
           aria-label="Close LiveEditor"
           onClick={() => void run(close)}
         >
@@ -151,6 +160,7 @@ function RecoveryPreview({
   run: (operation: () => Promise<unknown>, success?: string) => Promise<void>
   onCancel: () => void
 }) {
+  const { timezone } = useLocalDay()
   return (
     <section
       // It stands below the button that opened it, and a low window ends there.
@@ -162,17 +172,17 @@ function RecoveryPreview({
       <p>
         Written on{' '}
         <time dateTime={new Date(preview.savedAt).toISOString()}>
-          {new Date(preview.savedAt).toLocaleString('en-US', {
-            dateStyle: 'long',
-            timeStyle: 'short',
-            hourCycle: 'h23',
-          })}
+          {formatCalendarDay(
+            toLocalDayKey(new Date(preview.savedAt), timezone),
+            'long',
+          )}{' '}
+          at {lineClock(timezone).format(preview.savedAt)}
         </time>
         . Newer changes may be missing.
       </p>
       <ul className="max-h-52 divide-y overflow-y-auto rounded-md border border-border px-3">
         {preview.notes.map(({ categoryId, lineCount, firstLines }) => (
-          <li key={categoryId} className="space-y-0.5 py-2.5">
+          <li key={categoryId} className="space-y-0.5 py-3">
             <p className="flex justify-between gap-3 font-medium">
               <span className="wrap-anywhere">
                 {nameCategory(preview.workspace.categories, categoryId)}
@@ -190,10 +200,23 @@ function RecoveryPreview({
             ))}
           </li>
         ))}
+        <li className="space-y-0.5 py-3">
+          <p className="flex justify-between gap-3 font-medium">
+            Finished lines
+            <span className="type-small shrink-0 text-muted-foreground">
+              {preview.finishedLines.count}
+            </span>
+          </p>
+          {preview.finishedLines.newest !== null && (
+            <p className="truncate text-muted-foreground">
+              Newest: {preview.finishedLines.newest}
+            </p>
+          )}
+        </li>
       </ul>
       <p>
-        This copy brings back all of it. The files that did not open stay on
-        this Mac.
+        This copy brings back these notes and finished lines. The files that did
+        not open stay on this Mac.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button

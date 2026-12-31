@@ -42,6 +42,19 @@ export function OfflineCategoryManagement() {
   ])
   // One key per edited category (and one for create) remounts the form, so switching rows never keeps a stale draft.
   const panelKey = mode?.kind === 'edit' ? mode.categoryId : 'create'
+  const form = mode && (
+    <CategoryManagementPanel
+      key={panelKey}
+      mode={mode}
+      categories={live}
+      onCommand={sendCategoryCommand}
+      onDone={() => {
+        setMode(null)
+        // The form goes away with its button, and the button that opened it can be new.
+        requestAnimationFrame(() => list.current?.focus())
+      }}
+    />
+  )
   return (
     <div className="space-y-3">
       <ul
@@ -53,39 +66,37 @@ export function OfflineCategoryManagement() {
         {rows.map(({ category, depth }) => (
           <li
             key={category.id}
-            className="flex items-center justify-between gap-3 py-1"
+            className="py-1"
             style={{ paddingInlineStart: depth * 16 }}
           >
-            <span className="flex min-w-0 items-center gap-2.5">
-              <ColorDot color={category.color} />
-              <span className="truncate" title={category.name}>
-                {category.name}
+            <div className="flex items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2">
+                <ColorDot color={category.color} />
+                <span className="truncate" title={category.name}>
+                  {category.name}
+                </span>
+                <span className="sr-only">{category.color}</span>
               </span>
-              <span className="sr-only">{category.color}</span>
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={`Edit ${category.name}`}
-              onClick={() => setMode({ kind: 'edit', categoryId: category.id })}
-            >
-              Edit
-            </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label={`Edit ${category.name}`}
+                onClick={() =>
+                  setMode({ kind: 'edit', categoryId: category.id })
+                }
+              >
+                Edit
+              </Button>
+            </div>
+            {/* The form stands at the category it changes, also in a long list. */}
+            {mode?.kind === 'edit' && mode.categoryId === category.id && (
+              <div className="pb-3 pt-2">{form}</div>
+            )}
           </li>
         ))}
       </ul>
-      {mode ? (
-        <CategoryManagementPanel
-          key={panelKey}
-          mode={mode}
-          categories={live}
-          onCommand={sendCategoryCommand}
-          onDone={() => {
-            setMode(null)
-            // The form goes away with its button, and the button that opened it can be new.
-            requestAnimationFrame(() => list.current?.focus())
-          }}
-        />
+      {mode?.kind === 'create' ? (
+        form
       ) : (
         <Button
           variant="outline"

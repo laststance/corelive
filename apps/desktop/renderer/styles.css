@@ -28,6 +28,11 @@ body,
   color: var(--foreground);
   padding: 8px;
 }
+@media (pointer: coarse) {
+  .offline-field {
+    min-height: 44px;
+  }
+}
 .offline-field:focus-visible {
   @apply outline-2 outline-offset-2 outline-ring;
 }

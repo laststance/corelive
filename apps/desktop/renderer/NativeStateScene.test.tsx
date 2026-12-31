@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest'
-import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
+import type {
+  OfflineEditorAPI,
+  OfflineRecoveryPreview,
+} from '@corelive/desktop-contract/offline-editor-api'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test } from 'vitest'
@@ -80,4 +83,36 @@ test('Retry that does not help says so, and that the files are safe', async () =
   expect(await screen.findByRole('status')).toHaveTextContent(
     'Still could not open your writing. Your files are safe.',
   )
+})
+
+// Value: protects=choosing the recovery copy with open eyes; fails_when=the finished lines or the age of the copy are left out; no_claim=what main reads from the file.
+test('the preview of a recovery copy names its notes, its finished lines and its age', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const preview = {
+    savedAt: new Date(2026, 11, 30, 21, 5).getTime(),
+    workspace: { categories: [{ id: 'a', name: 'General', parentId: null }] },
+    notes: [{ categoryId: 'a', lineCount: 1, firstLines: ['Pay the rent'] }],
+    finishedLines: { count: 12, newest: 'Water the plants' },
+  } as unknown as OfflineRecoveryPreview
+  render(
+    <NativeStateScene
+      snapshot={{ phase: 'recovery', generation: 1, canRecover: true }}
+      host={{ ...host, previewRecovery: async () => preview }}
+      close={async () => undefined}
+    />,
+  )
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Preview recovery copy' }),
+  )
+
+  // Assert
+  const shown = await screen.findByRole('region', {
+    name: 'Recovery copy preview',
+  })
+  expect(shown).toHaveTextContent('Written on December 30, 2026 at 21:05')
+  expect(shown).toHaveTextContent('General1 linePay the rent')
+  expect(shown).toHaveTextContent('Finished lines12Newest: Water the plants')
 })

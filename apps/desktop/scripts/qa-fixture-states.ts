@@ -155,7 +155,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'connect-uploading',
     description: 'First upload progress after Connect this Mac',
-    readyText: 'to your Dashboard',
+    readyText: 'to CoreLive Dashboard',
     account: { ...ATTACHED, firstUpload: { state: 'uploading', count: 3 } },
   },
   {
@@ -210,7 +210,7 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   {
     name: 'sync-details-rows',
     description: 'Sync details with one row of every type',
-    readyText: 'Waiting for the Dashboard to confirm a change',
+    readyText: 'Waiting for CoreLive Dashboard to confirm a change',
     account: { ...ATTACHED, needsALookCount: 8 },
     rows: [
       {
@@ -285,7 +285,8 @@ export const SETTINGS_FIXTURE_STATES: readonly SettingsStateSpec[] = [
   },
   {
     name: 'category-refusal',
-    description: 'A category change the Dashboard refused, kept on this Mac',
+    description:
+      'A category change CoreLive Dashboard refused, kept on this Mac',
     readyText: 'Could not apply a change. It was kept on this Mac.',
     account: { ...ATTACHED, needsALookCount: 1 },
     rows: [

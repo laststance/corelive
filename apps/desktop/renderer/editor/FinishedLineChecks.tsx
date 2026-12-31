@@ -65,7 +65,7 @@ export function FinishedLineChecks(props: FieldTextProps) {
         {finished.prefix.slice(indent)}
         <svg
           viewBox="0 0 16 16"
-          className="absolute left-0 top-1/2 size-[1em] -translate-y-1/2 fill-none stroke-muted-foreground"
+          className="absolute right-[0.4em] top-1/2 size-[1em] -translate-y-1/2 fill-none stroke-muted-foreground"
           strokeWidth={1.75}
           strokeLinecap="round"
           strokeLinejoin="round"

@@ -52,7 +52,10 @@ export function useEditorWindowSettings(
         // Failures here keep the safe defaults seeded by useState; surface
         // a toast so the user knows their persisted settings didn't load.
         if (cancelled) return
-        onError('Could not read the settings of this window.', error)
+        onError(
+          'Could not read the settings of this window, so it shows the default ones. Close LiveEditor and open it again.',
+          error,
+        )
         setIsLiveEditorConfigReady(true)
       })
     return (): void => {
@@ -70,7 +73,10 @@ export function useEditorWindowSettings(
       await getHost().window.setOpacity(clamped)
       onChanged()
     } catch (error) {
-      onError('Could not change the window opacity. Please try again.', error)
+      onError(
+        'Could not change the window opacity. It stays as it was. Please try again.',
+        error,
+      )
       // Reload the last confirmed native value after a failed optimistic update.
       const restored = await getHost()
         .window.getOpacity()
@@ -109,7 +115,7 @@ export function useEditorWindowSettings(
     } catch (error) {
       setSpacesTrackingEnabled(previous)
       onError(
-        'Could not change “Show on all desktops”. Please try again.',
+        'Could not change “Show on all desktops”. It stays as it was. Please try again.',
         error,
       )
     } finally {

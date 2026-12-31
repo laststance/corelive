@@ -18,6 +18,8 @@ import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
 
 export type ActionFeedback = {
   text: string
+  /** Where it was asked for. The line below the note leaves out what a view over the note has shown. */
+  origin: EditorView
   categoryId?: string
   expiresAt?: number
   /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
@@ -131,7 +133,8 @@ function describeStatus(props: FooterProps): {
 } {
   const { state, main, store, view } = props
   // A view over the note shows its results by itself, below its list.
-  const feedback = view === 'note' ? props.feedback : null
+  const feedback =
+    view === 'note' && props.feedback?.origin === 'note' ? props.feedback : null
   if (state.save === 'failed' || props.retrying)
     return {
       text: props.retrying ? 'Saving on this Mac…' : 'Not saved on this Mac',
@@ -151,9 +154,17 @@ function describeStatus(props: FooterProps): {
     }
   // Details has Undo beside each line.
   const completion = view === 'details' ? undefined : justFinished(props)
-  if (completion)
+  const isFirstTime = countFinished(main) <= 1
+  // Somebody who types their second line needs the key again, and Command+Z still takes the first one back.
+  const needsKeyAgain =
+    isFirstTime &&
+    completion !== undefined &&
+    !store.isLastFinish(completion.id) &&
+    hasOpenLine(state.text)
+  if (completion && !needsKeyAgain)
     return {
       text: 'Finished. It stays with today.',
+      ...(isFirstTime ? { detail: 'Type the next one.' } : {}),
       actions: (
         <Button
           variant="ghost"
@@ -182,6 +193,15 @@ function describeStatus(props: FooterProps): {
   }
 }
 
+/** Counts the finished lines that this Mac knows about, to tell a new person from everybody else.
+ * Lines from before are in the archive; without an account, all of them count as pending.
+ * @example countFinished(main) // => 1
+ */
+function countFinished({ workspace }: FooterProps['main']): number {
+  const { eligibleUndoCount, pendingCount, today } = workspace
+  return Math.max(eligibleUndoCount, pendingCount, today.total)
+}
+
 /** Finds a line that Command+Enter could still finish.
  * @example hasOpenLine('- [x] Done\nCall the dentist') // => true
  */
@@ -193,8 +213,8 @@ function hasOpenLine(text: string): boolean {
 
 /** Offers what comes next in the note: to finish a line, by pointer or with the key it names.
  *
- * When nothing is open and only a few lines were ever finished, it says how to get this window back,
- * because the window has no icon of its own.
+ * After the first line it leads to Your year, and after the next two it says how to get this window
+ * back, because the window has no icon of its own.
  * @example <NextStep {...props} />
  */
 function NextStep({
@@ -204,9 +224,9 @@ function NextStep({
   isNotesOnly,
   shortcut,
   onFinishLine,
+  onYear,
 }: FooterProps) {
-  const { eligibleUndoCount, today } = main.workspace
-  const finished = Math.max(eligibleUndoCount, today.total)
+  const finished = countFinished(main)
   if (view !== 'note' || isNotesOnly) return null
   if (hasOpenLine(state.text))
     return (
@@ -217,7 +237,7 @@ function NextStep({
         disabled={state.exitPending}
         onClick={onFinishLine}
       >
-        Finish line
+        Finish the line
         <kbd
           className={cn(
             'font-sans font-normal text-muted-foreground',
@@ -229,13 +249,30 @@ function NextStep({
         </kbd>
       </Button>
     )
+  // Someone with an account has used CoreLive before.
+  if (main.sync.boundEmail !== null) return null
+  if (finished === 1)
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        className="shrink-0 text-xs"
+        onClick={onYear}
+      >
+        See it in Your year
+        <kbd className="font-sans font-normal text-muted-foreground max-[400px]:hidden">
+          ⌘Y
+        </kbd>
+      </Button>
+    )
   if (finished === 0 || finished > 3 || !shortcut) return null
   return (
-    <p className="min-w-0 pr-3 text-right leading-4 text-muted-foreground">
+    <p className="shrink-0 pr-3 text-right leading-4 text-muted-foreground">
       <kbd className="font-sans font-medium text-foreground">
         {formatAcceleratorForDisplay(shortcut, 'darwin')}
       </kbd>{' '}
-      shows and hides this window
+      shows and hides <span className="max-[400px]:hidden">this window</span>
+      <span className="min-[401px]:hidden">it</span>
     </p>
   )
 }
@@ -276,7 +313,7 @@ function describeAttention({
     return blockedCount === 1
       ? '1 line needs your decision.'
       : `${blockedCount} lines need your decision.`
-  if (main.sync.state === 'sign-in-to-sync') return 'You are signed out.'
+  if (main.sync.state === 'sign-in-to-sync') return 'Your session ended.'
   return state.error || feedback?.isProblem
     ? 'Something needs attention.'
     : undefined
@@ -334,11 +371,14 @@ export function NativeHeaderActions(props: FooterProps) {
             aria-hidden="true"
           />
         )}
-        {failed || props.retrying
-          ? state.busy || props.retrying
-            ? 'Saving'
-            : 'Not saved'
-          : 'Details'}
+        {/* In a narrow window the sign is enough: the line below the note has the words. */}
+        <span className={attention && 'max-[439px]:hidden'}>
+          {failed || props.retrying
+            ? state.busy || props.retrying
+              ? 'Saving'
+              : 'Not saved'
+            : 'Details'}
+        </span>
       </Button>
       <Button
         ref={yearButton}
@@ -378,7 +418,7 @@ export function NativeStatusActions(props: FooterProps) {
   if (state.save === 'failed' || retrying)
     return (
       <div className="space-y-2">
-        <p className="flex items-center gap-1.5 font-medium">
+        <p className="flex items-center gap-2 font-medium">
           <AlertCircle
             className="size-4 shrink-0 text-destructive"
             aria-hidden="true"
@@ -407,8 +447,8 @@ export function NativeStatusActions(props: FooterProps) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <p className="min-w-48 flex-1">
-          You are signed out. Your finished lines are safe on this Mac. Sign in
-          to see them on CoreLive Dashboard too.
+          Your session ended. Your finished lines are safe on this Mac. Sign in
+          again to see them on CoreLive Dashboard too.
         </p>
         <SignInButton {...props} />
       </div>

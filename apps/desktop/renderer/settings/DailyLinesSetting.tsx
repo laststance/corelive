@@ -8,6 +8,7 @@ import { Button } from '@corelive/live-editor/ui/button'
 import { useId, useState } from 'react'
 
 import { categoryRefusalCopy } from '../editor/categoryCopy'
+import { SelectField } from '../SelectField'
 
 import { useSettings } from './SettingsProvider'
 
@@ -17,9 +18,16 @@ import { useSettings } from './SettingsProvider'
  * Rendered in the LiveEditor section of {@link ElectronSettingsPage}. Saving sends one worker
  * command, which also brings today's note up to date. An empty list turns the feature off.
  *
- * @example <DailyLinesSetting />
+ * It is the one setting with a Save button: saving writes into the note, and a half typed line must not get there.
+ *
+ * @param onChanged - Gets whether changes wait for Save, for the mark in the list of sections.
+ * @example <DailyLinesSetting onChanged={setIsChanged} />
  */
-export function DailyLinesSetting() {
+export function DailyLinesSetting({
+  onChanged,
+}: {
+  onChanged?: (isChanged: boolean) => void
+}) {
   const { snapshot, sendCategoryCommand } = useSettings()
   const formId = useId()
   /** What the writer changed; null fields still follow the saved list. */
@@ -51,6 +59,16 @@ export function DailyLinesSetting() {
   const text = edited.text ?? savedText
   const categoryId = ifLive(edited.categoryId) ?? savedCategoryId
   const isChanged = text !== savedText || categoryId !== savedCategoryId
+
+  /** Takes over what the writer changed, and says whether it still differs from what is saved.
+   * @example edit({ text: 'Take the vitamins' })
+   */
+  const edit = (change: Partial<typeof edited>): void => {
+    const next = { text, categoryId, ...change }
+    setMessage(null)
+    setEdited((current) => ({ ...current, ...change }))
+    onChanged?.(next.text !== savedText || next.categoryId !== savedCategoryId)
+  }
 
   const save = async (): Promise<void> => {
     const lines = uniqueTaskLines(
@@ -90,6 +108,7 @@ export function DailyLinesSetting() {
       // Without the saved list to follow, the form keeps what was typed.
       if (!outcome.isUnread) setEdited({ text: null, categoryId: null })
       setMessage({ kind: 'saved', text: 'Saved.' })
+      onChanged?.(false)
     } finally {
       setIsSaving(false)
     }
@@ -108,8 +127,9 @@ export function DailyLinesSetting() {
         id={`${formId}-hint`}
         className="type-small leading-5 text-muted-foreground"
       >
-        CoreLive writes these lines into the note once a day. Put each one in a
-        row of its own. A line that is still open is not added twice.
+        CoreLive writes these lines into the note once a day, and for the first
+        time when you press Save. Put each one in a row of its own. A line that
+        is still open is not added twice.
       </p>
       <textarea
         aria-label="Daily lines"
@@ -119,10 +139,7 @@ export function DailyLinesSetting() {
         // Saving resets the form to the saved list, so nothing may be typed meanwhile.
         disabled={isSaving}
         spellCheck={false}
-        onChange={(event) => {
-          setMessage(null)
-          setEdited((current) => ({ ...current, text: event.target.value }))
-        }}
+        onChange={(event) => edit({ text: event.target.value })}
         className="border-control-border block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm"
       />
       {/* The list has a row of its own: a category shows with its parent, which needs the width. */}
@@ -130,25 +147,18 @@ export function DailyLinesSetting() {
         <label htmlFor={`${formId}-category`} className="block text-sm">
           Add to
         </label>
-        <select
+        <SelectField
           id={`${formId}-category`}
           value={categoryId}
           disabled={isSaving}
-          onChange={(event) => {
-            setMessage(null)
-            setEdited((current) => ({
-              ...current,
-              categoryId: event.target.value,
-            }))
-          }}
-          className="border-control-border pointer-coarse:h-11 h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
+          onChange={(event) => edit({ categoryId: event.target.value })}
         >
           {ordered.map((category) => (
             <option key={category.id} value={category.id}>
               {paths.get(category.id)}
             </option>
           ))}
-        </select>
+        </SelectField>
       </div>
       <div className="flex items-center gap-3">
         <Button type="submit" size="sm" disabled={!isChanged || isSaving}>

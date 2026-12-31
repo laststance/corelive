@@ -170,6 +170,7 @@ function mountEditor(
       workspace: snapshot.workspace,
       savedAt: 0,
       notes: [],
+      finishedLines: { count: 0, newest: null },
     }),
     recover: async () => false,
     subscribe: (listener) => {
@@ -818,7 +819,8 @@ test('"Choose category" for a task in a category that is still in use moves only
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
-  const [completion] = (await fixture.host.undoHistory(1, 0, 20)).completions
+  const [completion] = (await fixture.host.undoHistory(1, 0, 20, ''))
+    .completions
   fixture.host.details = async () => ({
     total: 1,
     records: [
@@ -910,7 +912,7 @@ test('after "Retry sync" the focus is back on its button, also when an error wen
   const fixture = mountEditor()
   await showTwoBooks(fixture)
   const { command, undoHistory } = fixture.host
-  const [completion] = (await undoHistory(1, 0, 20)).completions
+  const [completion] = (await undoHistory(1, 0, 20, '')).completions
   fixture.host.details = async () => ({
     total: 1,
     records: [
@@ -1156,7 +1158,7 @@ test('changing a Details page keeps keyboard focus in the panel so Escape return
 
   // Assert
   const heading = screen.getByRole('heading', {
-    name: '21 not on CoreLive Dashboard yet',
+    name: '21 finished lines are not on CoreLive Dashboard yet',
   })
   await waitFor(() => expect(heading).toHaveFocus())
   fireEvent.keyDown(heading, { key: 'Escape' })
@@ -1506,7 +1508,7 @@ test('a list that became shorter than its page shows the last page that has rows
   const user = userEvent.setup()
   const fixture = mountEditor()
   await showTwoBooks(fixture)
-  const [first] = (await fixture.host.undoHistory(1, 0, 20)).completions
+  const [first] = (await fixture.host.undoHistory(1, 0, 20, '')).completions
   let total = 21
   fixture.host.undoHistory = async (_generation, offset, limit) => ({
     total,
@@ -1643,7 +1645,7 @@ test('"Show on all desktops" that cannot be saved says so beside the switch and 
   expect(
     within(screen.getByRole('dialog')).getByRole('alert'),
   ).toHaveTextContent(
-    'Could not change “Show on all desktops”. Please try again.',
+    'Could not change “Show on all desktops”. It stays as it was. Please try again.',
   )
   await user.keyboard('{Escape}')
   await user.click(
@@ -1653,7 +1655,7 @@ test('"Show on all desktops" that cannot be saved says so beside the switch and 
   )
   expect(
     await screen.findByTitle(
-      'Could not change “Show on all desktops”. Please try again.',
+      'Could not change “Show on all desktops”. It stays as it was. Please try again.',
     ),
   ).toBeVisible()
 })

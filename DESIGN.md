@@ -272,13 +272,13 @@ This is the center of the app, and it is the window: no border and no box. The c
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window.
 
-One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first lines, it names the key that brings the window back.
+One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back.
 
 A finished line is closed. Someone who goes on typing at its end gets a new line.
 
 ### Settings
 
-Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row.
+Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
 
 ### The note on the start page
 
@@ -286,7 +286,7 @@ A visitor can use it without an account. It has the text field and the strike of
 
 ### Keys
 
-A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". On a touch screen a button shows no keys.
+A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
 
 ### Answers on public pages
 

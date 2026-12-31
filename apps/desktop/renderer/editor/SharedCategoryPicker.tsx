@@ -1,5 +1,6 @@
 'use client'
 
+import type { CategoryColor } from '@corelive/desktop-contract/category'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
 import {
   createCategoryHierarchy,
@@ -34,7 +35,7 @@ export interface PickerCategory {
   id: string
   name: string
   parentId?: string | null
-  color?: string
+  color?: CategoryColor
   isDefault?: boolean
   notesOnly?: boolean
   createdAt?: Date | string
@@ -55,6 +56,8 @@ interface SharedCategoryPickerProps {
   onCategoryCommand?: (
     command: WorkspaceCommand,
   ) => Promise<CategoryCommandOutcome>
+  /** A new category was made and is selected now, so the writer goes on in its note. */
+  onCreated?: () => void
   triggerRef?: React.RefObject<HTMLButtonElement | null>
   /**
    * Trigger name for an active category that `categories` leaves out on purpose (a migration
@@ -80,6 +83,7 @@ export function SharedCategoryPicker({
   isError = false,
   onRetry,
   onCategoryCommand,
+  onCreated,
   triggerRef: externalTriggerRef,
 }: SharedCategoryPickerProps) {
   const internalTriggerRef = useRef<HTMLButtonElement>(null)
@@ -141,11 +145,11 @@ export function SharedCategoryPicker({
             aria-expanded={state.open}
             aria-label={`Writing category: ${activePath}`}
             title={activePath}
-            className="min-w-0 max-w-full shrink gap-1.5 px-3 text-[15px] aria-expanded:bg-accent"
+            className="min-w-0 max-w-full shrink gap-2 px-3 text-[15px] aria-expanded:bg-accent"
           >
             <span className="flex min-w-0 items-center gap-1">
               {activeParent && (
-                <span className="max-w-16 truncate font-normal text-muted-foreground">
+                <span className="max-w-16 truncate font-normal text-muted-foreground max-[400px]:hidden">
                   {activeParent.name} /
                 </span>
               )}
@@ -210,7 +214,7 @@ export function SharedCategoryPicker({
                   <Button
                     key={category.id}
                     variant="ghost"
-                    className="h-auto min-h-9 w-full justify-start whitespace-normal text-left font-normal"
+                    className="pointer-coarse:min-h-11 h-auto min-h-9 w-full justify-start whitespace-normal text-left font-normal"
                     onClick={() =>
                       setState((current) => ({
                         ...current,
@@ -240,6 +244,14 @@ export function SharedCategoryPicker({
               }))}
               onCommand={onCategoryCommand}
               onDone={closePanel}
+              onSaved={
+                state.panel.kind === 'create'
+                  ? (): void => {
+                      setState({ open: false, query: '', panel: null })
+                      onCreated?.()
+                    }
+                  : closePanel
+              }
             />
           ) : (
             <Command
@@ -248,6 +260,8 @@ export function SharedCategoryPicker({
               className="h-auto max-h-[min(24rem,var(--radix-popover-content-available-height))] min-h-0"
             >
               <CommandInput
+                // Also after a form, whose button went away with it.
+                ref={focusOnMount}
                 placeholder="Search categories…"
                 aria-label="Search categories"
                 value={state.query}
@@ -295,7 +309,7 @@ export function SharedCategoryPicker({
                           : undefined
                       }
                       className={cn(
-                        'min-h-9 break-words',
+                        'pointer-coarse:min-h-11 min-h-9 break-words',
                         !state.query.trim() && category.parentId ? 'pl-6' : '',
                       )}
                       onSelect={() => {
@@ -305,7 +319,7 @@ export function SharedCategoryPicker({
                     >
                       <ColorDot color={category.color} />
                       <span className="min-w-0 flex-1 whitespace-normal">
-                        {state.query.trim() || category.id === activeCategoryId
+                        {state.query.trim()
                           ? hierarchy.paths.get(category.id)
                           : category.name}
                         {category.removed && ' (removed)'}
@@ -325,7 +339,7 @@ export function SharedCategoryPicker({
                   {onCategoryCommand && (
                     <CommandItem
                       value="action:create"
-                      className="min-h-9"
+                      className="pointer-coarse:min-h-11 min-h-9"
                       onSelect={() => openAction('create')}
                     >
                       <Plus className="size-4" />
@@ -335,7 +349,7 @@ export function SharedCategoryPicker({
                   {onCategoryCommand && (
                     <CommandItem
                       value="action:manage"
-                      className="min-h-9"
+                      className="pointer-coarse:min-h-11 min-h-9"
                       onSelect={() => openAction('manage')}
                     >
                       <Settings2 className="size-4" />

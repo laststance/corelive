@@ -50,17 +50,38 @@ function titleStartAt(text: string, caret: number): number | null {
  * its undo history and the store see it like a typed one.
  * @param field - The note, just before new letters arrive.
  * @param isNotesOnly - A category for notes has no finished lines.
+ * @returns Whether a new line was started.
  * @example leaveFinishedLine(textarea)
  */
 function leaveFinishedLine(
   field: HTMLTextAreaElement,
   isNotesOnly = false,
-): void {
+): boolean {
   const { value, selectionStart, selectionEnd } = field
-  if (isNotesOnly || selectionStart !== selectionEnd) return
+  if (isNotesOnly || selectionStart !== selectionEnd) return false
   const { row, start } = rowAt(value, selectionStart)
-  if (selectionStart === start + row.length && splitFinishedLine(row))
-    document.execCommand('insertText', false, '\n')
+  if (selectionStart !== start + row.length || !splitFinishedLine(row))
+    return false
+  document.execCommand('insertText', false, '\n')
+  return true
+}
+
+/** Finds the line that "Finish the line" means: the one with the caret, else the nearest open one above, else below.
+ * @returns A place inside that line, or null when no line is open.
+ * @example nearestOpenLine('Water the plants\n', 17) // => 16
+ */
+function nearestOpenLine(text: string, caret: number): number | null {
+  const isOpen = (row: string): boolean =>
+    row.trim() !== '' && splitFinishedLine(row) === null
+  const here = rowAt(text, caret)
+  if (isOpen(here.row)) return caret
+  let end = -1
+  const ends: number[] = []
+  for (const row of text.split('\n')) {
+    end += row.length + 1
+    if (isOpen(row)) ends.push(end)
+  }
+  return ends.filter((each) => each < here.start).at(-1) ?? ends[0] ?? null
 }
 
 /**
@@ -102,6 +123,10 @@ export function useEditorInput(options: {
   const handleKeepLineClick = (): void => {
     const textarea = options.ref.current
     if (!textarea) return
+    const caret = nearestOpenLine(textarea.value, textarea.selectionStart)
+    // The button says that a line can be finished, so it must not answer that there is none at the caret.
+    if (caret !== null && textarea.selectionStart === textarea.selectionEnd)
+      textarea.setSelectionRange(caret, caret)
     options.onKeep(textarea)
     textarea.focus()
   }
@@ -111,7 +136,9 @@ export function useEditorInput(options: {
       ref: options.ref,
       value: options.value,
       onPaste: (event: ClipboardEvent<HTMLTextAreaElement>): void => {
-        leaveFinishedLine(event.currentTarget, options.isNotesOnly)
+        // A picture on the clipboard writes nothing into the note.
+        if (event.clipboardData.getData('text/plain') !== '')
+          leaveFinishedLine(event.currentTarget, options.isNotesOnly)
         capture(event)
       },
       onCut: capture,
@@ -123,9 +150,12 @@ export function useEditorInput(options: {
         const isTyped =
           !isEditorComposing(event) &&
           typeof data === 'string' &&
-          data.trim() !== '' &&
+          data !== '' &&
           !data.startsWith('\n')
-        if (isTyped) leaveFinishedLine(event.currentTarget, options.isNotesOnly)
+        const isLeft =
+          isTyped && leaveFinishedLine(event.currentTarget, options.isNotesOnly)
+        // The new line stands for the space that somebody types between two things.
+        if (isLeft && data.trim() === '') event.preventDefault()
         capture(event)
       },
       onClick: (event: MouseEvent<HTMLTextAreaElement>): void => {

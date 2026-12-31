@@ -59,11 +59,11 @@ interface KeybindingCaptureInputProps {
  * @param platform - Glyph platform passed through to {@link formatAcceleratorForDisplay}.
  * @returns
  * - `'Press keys…'` while recording
- * - the glyph string (e.g. `'⌥Space'`) when a chord is bound
+ * - the glyph string (e.g. `'⌥ space'`) when a chord is bound
  * - `'Click to set'` when unbound
  * @example
  * getCaptureLabel(true, 'Alt+Space', 'darwin')  // 'Press keys…'
- * getCaptureLabel(false, 'Alt+Space', 'darwin') // '⌥Space'
+ * getCaptureLabel(false, 'Alt+Space', 'darwin') // '⌥ space'
  * getCaptureLabel(false, '', 'darwin')          // 'Click to set'
  */
 function getCaptureLabel(
@@ -85,7 +85,7 @@ function getCaptureLabel(
  * and reads `event.code` (physical key) so capture is keyboard-layout-independent.
  *
  * @param props - See {@link KeybindingCaptureInputProps}.
- * @returns A button showing the bound keys as glyphs (`⌥Space`), `Click to set`
+ * @returns A button showing the bound keys as glyphs (`⌥ space`), `Click to set`
  *   when unbound, or `Press keys…` while recording.
  * @example
  * <KeybindingCaptureInput value="Alt+Space" ariaLabel="Toggle LiveEditor" onChange={setAccel} />
@@ -217,7 +217,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
       onKeyUp={handleKeyUp}
       data-recording={isRecording || undefined}
       className={cn(
-        'w-36 font-mono font-medium tabular-nums',
+        'w-36 font-medium tabular-nums',
         // While it records it looks like a focused control.
         isRecording && 'border-ring ring-2 ring-ring',
         className,

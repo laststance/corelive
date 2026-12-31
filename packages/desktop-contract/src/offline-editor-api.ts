@@ -87,6 +87,11 @@ export interface OfflineRecoveryPreview {
     /** The first few of them. */
     firstLines: string[]
   }[]
+  finishedLines: {
+    count: number
+    /** The words of the last one, or null without any. */
+    newest: string | null
+  }
 }
 /** Everything the Sync details page renders (DA7, C34). */
 export interface OfflineSyncDetails {
@@ -123,10 +128,12 @@ export interface OfflineEditorAPI {
     offset: number,
     limit: number,
   ) => Promise<OfflineDetailsPage>
+  /** `search` leaves only the lines that contain it, in any case; an empty text leaves all. */
   undoHistory: (
     generation: number,
     offset: number,
     limit: number,
+    search: string,
   ) => Promise<OfflineUndoPage>
   recoveryCopies: (
     generation: number,
@@ -245,7 +252,7 @@ export interface OfflineIPCChannels {
     response: OfflineDetailsPage
   }
   'offline-editor-undo-history': {
-    request: [number, number, number]
+    request: [number, number, number, string]
     response: OfflineUndoPage
   }
   'offline-editor-recovery-copies': {
@@ -354,7 +361,12 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-command': z.tuple([generation, WorkspaceCommandSchema]),
   'offline-editor-retry': z.tuple([]),
   'offline-editor-details': pagination,
-  'offline-editor-undo-history': pagination,
+  'offline-editor-undo-history': z.tuple([
+    generation,
+    pageOffset,
+    pageLimit,
+    z.string().max(255),
+  ]),
   'offline-editor-recovery-copies': pagination,
   'offline-editor-year': z.tuple([generation, FinishedYearQuerySchema]),
   'offline-editor-year-day': z.tuple([generation, FinishedDayQuerySchema]),

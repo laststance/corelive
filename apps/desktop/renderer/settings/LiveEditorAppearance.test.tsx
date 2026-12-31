@@ -168,6 +168,25 @@ describe('LiveEditorAppearance — editor presentation', () => {
     ).toBeNull()
   })
 
+  // Value: protects=a way back after moving a slider; fails_when=the time stays, or the button is there with nothing to reset; no_claim=none beyond protects.
+  test('"Reset" beside a changed time brings back the time of a new person', async () => {
+    // Arrange
+    const { saved, user } = await renderLiveEditorAppearance({
+      liveEditorToastDurationMs: 8000,
+    })
+
+    // Act
+    await user.click(
+      screen.getByRole('button', { name: 'Reset Show Undo for' }),
+    )
+
+    // Assert
+    await waitFor(() => expect(saved().liveEditorToastDurationMs).toBe(5000))
+    expect(
+      screen.queryByRole('button', { name: 'Reset Show Undo for' }),
+    ).toBeNull()
+  })
+
   test('keeps finished LiveEditor lines in place by default — clear-on-complete starts off', async () => {
     // Arrange / Act — a fresh install keeps the on-concept behavior.
     await renderLiveEditorAppearance()

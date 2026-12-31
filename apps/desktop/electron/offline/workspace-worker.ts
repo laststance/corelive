@@ -145,6 +145,10 @@ const pageSchema = z.object({
   limit: z.number().int().min(1).max(100),
 })
 
+const undoPageSchema = pageSchema.extend({
+  search: z.string().max(255).optional(),
+})
+
 /** Narrows {@link WorkspaceWorkerRequest} to the requests of the given types. */
 type RequestOf<Type extends WorkspaceWorkerRequest['type']> = Extract<
   WorkspaceWorkerRequest,
@@ -374,7 +378,7 @@ async function dispatchHistory(
       }
     }
     case 'undoHistory': {
-      return service.undoable(pageSchema.parse(request.input))
+      return service.undoable(undoPageSchema.parse(request.input))
     }
     case 'export':
       return exportWriting()
@@ -384,6 +388,7 @@ async function dispatchHistory(
         workspace: view(preview.workspace),
         savedAt: preview.savedAt,
         notes: previewNotes(preview.workspace),
+        finishedLines: previewFinishedLines(preview.workspace),
       }
     }
     case 'recover':
@@ -424,6 +429,23 @@ function previewNotes(
         firstLines: lines.slice(0, 3),
       }
     })
+}
+
+/** Counts the finished lines of a recovery copy and names the newest.
+ * @example previewFinishedLines(state) // => { count: 12, newest: 'Water the plants' }
+ */
+function previewFinishedLines(
+  state: OfflineWorkspace,
+): OfflineRecoveryPreview['finishedLines'] {
+  const finished = Object.values(state.completions).filter(
+    ({ cancelled, restored }) => !cancelled && !restored,
+  )
+  const newest = finished.reduce<(typeof finished)[number] | null>(
+    (last, each) =>
+      last === null || each.completedAt > last.completedAt ? each : last,
+    null,
+  )
+  return { count: finished.length, newest: newest?.title ?? null }
 }
 
 /** An archive that has never been created is empty. A surviving backup only means its primary is missing.

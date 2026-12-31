@@ -162,12 +162,13 @@ export class OfflineEditorIPC {
     )
     typedHandle(
       'offline-editor-undo-history',
-      async (event, generation, offset, limit) => {
+      async (event, generation, offset, limit, search) => {
         this.assertEditor(event, generation)
         const page = await this.controller.undoHistory(
           generation,
           offset,
           limit,
+          search,
         )
         this.assertEditor(event, generation)
         return page

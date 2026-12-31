@@ -1,3 +1,5 @@
+import { useMemo, useSyncExternalStore } from 'react'
+
 /** Red, green and blue from 0 to 255. */
 type Rgb = readonly [number, number, number]
 
@@ -40,18 +42,67 @@ export function parseHex(color: string): Rgb | null {
   ) as unknown as Rgb
 }
 
-/**
- * Reads the color of the page in sRGB. LiveEditor has the same theme, so its note has it too.
- *
- * Themes write their colors in oklch, which only the browser can turn into sRGB; one painted pixel does it.
- * @returns The color, or null where nothing can be painted, as in unit tests.
- * @example readPageColor() // => [10, 10, 10]
+/** The largest step of one channel that nobody sees between two dots of color. */
+const SAME_COLOR_STEP = 30
+
+/** Tells whether two colors look alike in a small dot.
+ * @example isSameToTheEye([10, 10, 10], [23, 23, 23]) // => true
  */
-export function readPageColor(): Rgb | null {
+export function isSameToTheEye(one: Rgb, other: Rgb): boolean {
+  return one.every(
+    (value, channel) =>
+      Math.abs(value - (other[channel] ?? value)) < SAME_COLOR_STEP,
+  )
+}
+
+/** Turns a color of the theme into sRGB. Themes use oklch, which only the browser can convert; one painted pixel does it.
+ * @param token - The name of the CSS variable.
+ * @returns The color, or null where nothing can be painted, as in unit tests.
+ * @example readThemeColor('--background') // => [10, 10, 10]
+ */
+function readThemeColor(token: string): Rgb | null {
   const paper = document.createElement('canvas').getContext('2d')
   if (!paper) return null
-  paper.fillStyle = getComputedStyle(document.body).backgroundColor
+  paper.fillStyle = getComputedStyle(document.documentElement)
+    .getPropertyValue(token)
+    .trim()
   paper.fillRect(0, 0, 1, 1)
   const [red = 0, green = 0, blue = 0] = paper.getImageData(0, 0, 1, 1).data
   return [red, green, blue]
+}
+
+/** Tells when the theme on the page changes, also when the Mac changes between light and dark.
+ * @example const stop = subscribeToTheme(() => render())
+ */
+function subscribeToTheme(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'data-theme'],
+  })
+  return (): void => observer.disconnect()
+}
+const readThemeName = (): string =>
+  `${document.documentElement.className} ${document.documentElement.dataset.theme}`
+
+/**
+ * Reads the page, the plain text and the accent of the theme that is on the screen.
+ *
+ * {@link EditorTextSettings} compares them with the text color of the note, which has the same theme.
+ * @returns The colors, or null where nothing can be painted.
+ * @example const colors = usePageColors()
+ */
+export function usePageColors(): Record<
+  'page' | 'text' | 'accent',
+  Rgb
+> | null {
+  const theme = useSyncExternalStore(subscribeToTheme, readThemeName)
+  return useMemo(() => {
+    const page = readThemeColor('--background')
+    const text = readThemeColor('--foreground')
+    const accent = readThemeColor('--primary')
+    return page && text && accent ? { page, text, accent } : null
+    // The same tokens have other colors in another theme.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme])
 }

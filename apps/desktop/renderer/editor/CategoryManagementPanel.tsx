@@ -3,8 +3,11 @@
 import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
+import { pickUnusedCategoryColor } from '@corelive/live-editor/pickUnusedCategoryColor'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useCallback, useId, useRef, useState } from 'react'
+
+import { SelectField } from '../SelectField'
 
 import {
   DEFAULT_CATEGORY_DESCRIPTION,
@@ -19,7 +22,7 @@ import { finishKeys } from './isApplePlatform'
 interface ManagedCategory {
   id: string
   name: string
-  color: string
+  color: CategoryColor
   isDefault: boolean
   notesOnly: boolean
   parentId: string | null
@@ -76,8 +79,10 @@ interface CategoryManagementPanelProps {
   categories: ManagedCategory[]
   /** Sends one command through main; resolves with the outcome, never throws for a refusal. */
   onCommand: (command: WorkspaceCommand) => Promise<CategoryCommandOutcome>
-  /** Closes the form (also after a successful save). */
+  /** Closes the form, also after a successful save when there is no {@link onSaved}. */
   onDone: () => void
+  /** The last change was saved. */
+  onSaved?: () => void
 }
 
 /**
@@ -96,6 +101,7 @@ export function CategoryManagementPanel({
   categories,
   onCommand,
   onDone,
+  onSaved = onDone,
 }: CategoryManagementPanelProps) {
   /** The id of the category that Create makes, the same one for every try. */
   const [newId] = useState(() => crypto.randomUUID())
@@ -112,7 +118,9 @@ export function CategoryManagementPanel({
       ? mode.initialName.slice(0, NAME_LIMIT)
       : (target?.name ?? ''),
   )
-  const [color, setColor] = useState(target?.color ?? 'blue')
+  const [color, setColor] = useState(
+    () => target?.color ?? pickUnusedCategoryColor(categories),
+  )
   const [parentId, setParentId] = useState<string | null>(
     target?.parentId ?? null,
   )
@@ -120,7 +128,7 @@ export function CategoryManagementPanel({
   /** What the form showed when it opened, or what it saved since. A field that differs is the writer's change. */
   const [shown, setShown] = useState<CategoryFields>({
     name,
-    color: color as CategoryColor,
+    color: color,
     parentId,
     notesOnly,
   })
@@ -200,7 +208,7 @@ export function CategoryManagementPanel({
         if (command.type === 'categoryCreate') setIsCreated(true)
         setShown((current) => ({ ...current, ...fieldsOf(command) }))
       }
-      onDone()
+      onSaved()
     } finally {
       setBusy(false)
     }
@@ -226,7 +234,7 @@ export function CategoryManagementPanel({
       commands.push({
         type: 'categoryRecolor',
         ...identity(),
-        color: color as CategoryColor,
+        color: color,
       })
     if (
       !isDefault &&
@@ -253,7 +261,7 @@ export function CategoryManagementPanel({
       commandId: crypto.randomUUID(),
       categoryId: newId,
       name,
-      color: color as CategoryColor,
+      color: color,
       parentId: chosenParentId,
       notesOnly,
     }
@@ -323,6 +331,9 @@ export function CategoryManagementPanel({
         submit()
       }}
     >
+      <h2 className="wrap-anywhere text-[15px] font-medium">
+        {mode.kind === 'create' ? 'New category' : `Edit ${target?.name}`}
+      </h2>
       {isDefault ? (
         <p id={`${formId}-default`} className="text-muted-foreground">
           {DEFAULT_CATEGORY_DESCRIPTION}
@@ -354,31 +365,31 @@ export function CategoryManagementPanel({
         </>
       )}
       <label htmlFor={`${formId}-color`}>Color</label>
-      <div className="relative">
-        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2">
-          <ColorDot color={color} />
-        </span>
-        <select
-          id={`${formId}-color`}
-          value={color}
-          onChange={(event) => setColor(event.target.value)}
-          className="border-control-border h-9 w-full rounded-md border bg-background pl-6 pr-2"
-        >
-          {CATEGORY_COLORS.map((option) => (
-            <option key={option} value={option}>
-              {`${option[0]?.toUpperCase()}${option.slice(1)}`}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SelectField
+        id={`${formId}-color`}
+        value={color}
+        start={<ColorDot color={color} />}
+        className="pl-8"
+        onChange={(event) => {
+          const chosen = CATEGORY_COLORS.find(
+            (option) => option === event.target.value,
+          )
+          if (chosen) setColor(chosen)
+        }}
+      >
+        {CATEGORY_COLORS.map((option) => (
+          <option key={option} value={option}>
+            {`${option[0]?.toUpperCase()}${option.slice(1)}`}
+          </option>
+        ))}
+      </SelectField>
       {!isDefault && !hasChildren && (
         <>
           <label htmlFor={`${formId}-parent`}>Inside</label>
-          <select
+          <SelectField
             id={`${formId}-parent`}
             value={chosenParentId ?? ''}
             onChange={(event) => setParentId(event.target.value || null)}
-            className="border-control-border h-9 rounded-md border bg-background px-2"
           >
             <option value="">Top level</option>
             {roots.map((category) => (
@@ -386,7 +397,7 @@ export function CategoryManagementPanel({
                 {category.name}
               </option>
             ))}
-          </select>
+          </SelectField>
         </>
       )}
       <label className="flex items-start gap-2 py-1">
@@ -425,11 +436,10 @@ export function CategoryManagementPanel({
           <label htmlFor={`${formId}-destination`}>
             Move its writing to, then delete
           </label>
-          <select
+          <SelectField
             id={`${formId}-destination`}
             value={destination?.id ?? ''}
             onChange={(event) => setDestinationId(event.target.value || null)}
-            className="border-control-border h-9 rounded-md border bg-background px-2"
           >
             <option value="">Choose a category</option>
             {destinations.map((category) => (
@@ -437,7 +447,7 @@ export function CategoryManagementPanel({
                 {paths.get(category.id)}
               </option>
             ))}
-          </select>
+          </SelectField>
           <Button
             type="button"
             size="sm"

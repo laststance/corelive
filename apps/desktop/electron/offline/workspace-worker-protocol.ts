@@ -176,7 +176,7 @@ export interface WorkspaceWorkerCalls {
     }
   }
   undoHistory: {
-    input: { offset: number; limit: number }
+    input: { offset: number; limit: number; search?: string }
     output: { total: number; completions: OfflineCompletion[] }
   }
   export: { input: null; output: string }

@@ -1,0 +1,43 @@
+import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
+import { useState } from 'react'
+
+/** How long the typing has to rest before the lines are read, because each read goes over the whole history. */
+const SEARCH_REST_MS = 250
+
+/**
+ * The search field above the finished lines of Details.
+ *
+ * {@link NativeDetails} shows it once the lines fill more than one page.
+ * @param onSearch - Gets the text a moment after the last letter.
+ * @example <SearchLines onSearch={(text) => setSearch(text)} />
+ */
+export function SearchLines({
+  onSearch,
+}: {
+  onSearch: (text: string) => void
+}) {
+  const [text, setText] = useState('')
+  useCycleEffect(() => {
+    const timer = setTimeout(() => onSearch(text.trim()), SEARCH_REST_MS)
+    return (): void => clearTimeout(timer)
+  }, [text, onSearch])
+  return (
+    <input
+      type="search"
+      aria-label="Search finished lines"
+      placeholder="Search finished lines"
+      value={text}
+      maxLength={255}
+      spellCheck={false}
+      onChange={(event) => setText(event.target.value)}
+      onKeyDown={(event) => {
+        // The first Escape empties the field; only the next one closes Details.
+        if (event.key !== 'Escape' || text === '') return
+        event.preventDefault()
+        event.stopPropagation()
+        setText('')
+      }}
+      className="border-control-border pointer-coarse:h-11 block h-9 w-full rounded-md border bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring"
+    />
+  )
+}

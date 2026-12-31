@@ -246,7 +246,7 @@ export function AccountSection({
       data-primary="true"
       onClick={() => void api.account.openDashboard()}
     >
-      Open Dashboard
+      Open CoreLive Dashboard
     </Button>
   )
   const signOutButton = (primary: boolean) => (
@@ -293,9 +293,9 @@ export function AccountSection({
   const statusLine = ((): string => {
     const upload = account.firstUpload
     if (upload?.state === 'uploading' && upload.count > 0)
-      return `Sending ${keepsPhrase(upload.count)} to your Dashboard…`
+      return `Sending ${keepsPhrase(upload.count)} to CoreLive Dashboard…`
     if (uploadDone !== null && uploadDone > 0)
-      return `${keepsPhrase(uploadDone)} ${uploadDone === 1 ? 'is' : 'are'} on your Dashboard`
+      return `${keepsPhrase(uploadDone)} ${uploadDone === 1 ? 'is' : 'are'} on CoreLive Dashboard`
     const checked =
       account.lastSyncedAt === null
         ? null

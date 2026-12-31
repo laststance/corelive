@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { contrastRatio, parseHex } from './textContrast'
+import { contrastRatio, isSameToTheEye, parseHex } from './textContrast'
 
 // Value: protects=the warning about a color that is hard to read; fails_when=the numbers differ from those of WCAG; no_claim=the color of the page, which only a browser knows.
 test.each([
@@ -20,4 +20,11 @@ test.each([
 test("a color of a theme is not a color of one's own", () => {
   // Act / Assert
   expect(parseHex('var(--foreground)')).toBeNull()
+})
+
+// Value: protects=a list of colors without a choice that changes nothing; fails_when=two near blacks count as two colors, or an accent that differs is left out; no_claim=how the theme writes its colors.
+test('two near blacks look the same, and a colored accent does not', () => {
+  // Act / Assert
+  expect(isSameToTheEye([10, 10, 10], [23, 23, 23])).toBe(true)
+  expect(isSameToTheEye([20, 30, 40], [20, 90, 160])).toBe(false)
 })

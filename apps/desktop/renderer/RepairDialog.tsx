@@ -22,6 +22,7 @@ import { useState } from 'react'
 
 import { lineClock } from './clock'
 import type { DurableEditorStore } from './editor/DurableEditorStore'
+import { SelectField } from './SelectField'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
 export type RecoveryCopy = OfflineWorkspace['recoveryCopies'][number]
@@ -109,20 +110,24 @@ export function RepairDialog({
   // A category that was chosen can be deleted meanwhile. Only the writer chooses another one.
   const shownDestination =
     destinations.find((category) => category.id === destination)?.id ?? ''
-  const [time, setTime] = useState(() => {
-    if (repair.kind !== 'time') return ''
-    const date = new Date(Math.min(repair.completion.completedAt, Date.now()))
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 16)
+  /** The time that the field starts with. A field knows minutes only, and an hour can come twice in a year. */
+  const [original] = useState(() => {
+    if (repair.kind !== 'time') return { at: 0, text: '' }
+    const at = Math.min(repair.completion.completedAt, Date.now())
+    const offset = new Date(at).getTimezoneOffset() * 60000
+    return { at, text: new Date(at - offset).toISOString().slice(0, 16) }
   })
+  const [time, setTime] = useState(original.text)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   /** Whether the writing itself is not saved; a plain refusal puts nothing at risk. */
   const [isUnsaved, setIsUnsaved] = useState(false)
   const submit = async (choice?: 'server' | 'local'): Promise<void> => {
     if (pending) return
-    const command = repairCommand(repair, shownDestination, time, choice)
+    // A time that nobody changed is sent as it was recorded.
+    const completedAt =
+      time === original.text ? original.at : new Date(time).getTime()
+    const command = repairCommand(repair, shownDestination, completedAt, choice)
     if (!command) {
       setError('Choose a valid date and time that is not in the future.')
       return
@@ -233,12 +238,12 @@ export function RepairDialog({
 }
 
 /** Converts confirmed inputs into a typed command, rejecting invalid times before IPC.
- * @example const command = repairCommand(repair, destination, time, choice)
+ * @example const command = repairCommand(repair, destination, Date.now(), choice)
  */
 function repairCommand(
   repair: Repair,
   destination: string,
-  time: string,
+  completedAt: number,
   choice?: 'server' | 'local',
 ): WorkspaceCommand | null {
   const commandId = crypto.randomUUID()
@@ -274,7 +279,6 @@ function repairCommand(
       expectedRemoteCategoryId: repair.completion.remote?.categoryId,
     }
   else {
-    const completedAt = new Date(time).getTime()
     if (
       !Number.isFinite(completedAt) ||
       completedAt < 0 ||
@@ -323,8 +327,7 @@ function RepairFields({
           {/* Room for the list's focus ring, which stands 4 px outside. */}
           <span className="mb-1.5 block">Destination category</span>
           {destinations.length > 0 && (
-            <select
-              className="offline-field"
+            <SelectField
               value={destination}
               disabled={pending}
               onChange={(event) => setDestination(event.target.value)}
@@ -337,7 +340,7 @@ function RepairFields({
                   {categoryName(category.id)}
                 </option>
               ))}
-            </select>
+            </SelectField>
           )}
           {!destinations.length && (
             <span className="text-muted-foreground">

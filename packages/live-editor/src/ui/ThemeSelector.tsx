@@ -19,6 +19,8 @@ import { ToggleGroup, ToggleGroupItem } from './toggle-group'
 export interface ThemeSelectorProps {
   /** Host theme store: next-themes on the web, the preload preferences on the desktop. */
   persistence: ThemePersistence
+  /** The device as its owner calls it, for the sentence about its light or dark setting. */
+  device?: string
 }
 
 /** Label + icon for each mode-axis option (shared with the sidebar quick-switch). */
@@ -34,7 +36,7 @@ export const MODE_META: Record<
 /**
  * Two-axis theme picker for the Settings page: a mode toggle (Light / Dark /
  * System) plus a family grid whose cards preview each family's real tokens at the
- * current mode. System is offered only for the Default family (design Fork A —
+ * current mode. System is on only for the Default family (design Fork A —
  * every other family, Warm Cathedral included, is an explicit choice); while a
  * non-Default palette is active a helper line explains how to follow the device
  * setting. Picks flow through `useThemeAxis`, which maps the (family, mode) pair
@@ -47,6 +49,7 @@ export const MODE_META: Record<
  */
 export const ThemeSelector = function ThemeSelector({
   persistence,
+  device = 'your device',
 }: ThemeSelectorProps) {
   const {
     family,
@@ -64,6 +67,8 @@ export const ThemeSelector = function ThemeSelector({
   // Trying a palette must not cost the choice to follow the Mac: going back to Default restores it.
   const wasSystem = useRef(false)
   const chooseMode = (value: string): void => {
+    // A press on the mode that is on already sends an empty value, which changes nothing.
+    if (value === '') return
     wasSystem.current = false
     selectMode(value)
   }
@@ -107,12 +112,14 @@ export const ThemeSelector = function ThemeSelector({
               aria-label="Theme mode"
               aria-describedby={showSystemHint ? systemHintId : undefined}
             >
-              {availableModes.map((modeChoice) => {
+              {(['light', 'dark', 'system'] as const).map((modeChoice) => {
                 const { label, Icon } = MODE_META[modeChoice]
                 return (
                   <ToggleGroupItem
                     key={modeChoice}
                     value={modeChoice}
+                    // It stays in sight, so nobody has to search for it, and the sentence below says why it is off.
+                    disabled={!availableModes.includes(modeChoice)}
                     aria-label={label}
                     data-testid={`theme-mode-${modeChoice}`}
                     className="flex-1 gap-1.5"
@@ -127,7 +134,7 @@ export const ThemeSelector = function ThemeSelector({
                 picking Default alone keeps the current Light/Dark choice. */}
             {showSystemHint && (
               <p id={systemHintId} className="type-small text-muted-foreground">
-                To follow your device&apos;s light or dark setting, choose the
+                To follow {device}&apos;s light or dark setting, choose the
                 Default palette, then select System.
               </p>
             )}

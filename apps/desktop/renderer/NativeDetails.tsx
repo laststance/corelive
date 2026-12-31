@@ -13,7 +13,7 @@ import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import { shiftIsoDate } from '@corelive/live-editor/shiftIsoDate'
 import { Button } from '@corelive/live-editor/ui/button'
 import { ChevronDown } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { lineClock } from './clock'
 import type { DurableEditorStore } from './editor/DurableEditorStore'
@@ -27,6 +27,7 @@ import {
   type RecoveryCopy,
   type Repair,
 } from './RepairDialog'
+import { SearchLines } from './SearchLines'
 import { useLocalDay } from './year/useLocalDay'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
@@ -74,13 +75,15 @@ function lastPages(offsets: Offsets, pages: Pages): Offsets | null {
 
 /** Loads bounded local pages, keeping the previous rows visible during a refresh and rejecting obsolete replies.
  * No renderer network access or workspace-wide history copy is needed to open Details.
+ * @param search - Leaves only the finished lines that contain it.
  * @param onPastEnd - Gets the last pages that have rows when a list became shorter than its page.
- * @example useDetailPages(store, main, offsets, setOffsets)
+ * @example useDetailPages(store, main, offsets, 'invoice', setOffsets)
  */
 function useDetailPages(
   store: DurableEditorStore,
   main: ReadySnapshot,
   offsets: Offsets,
+  search: string,
   onPastEnd: (offsets: Offsets) => void,
 ) {
   const { details: detailsAt, undo: undoAt, recovery: recoveryAt } = offsets
@@ -98,12 +101,13 @@ function useDetailPages(
     undoAt,
     recoveryAt,
     retryVersion,
+    search,
   ].join(':')
   useEffect(() => {
     let stale = false
     void Promise.all([
       store.host.details(main.generation, detailsAt, PAGE_SIZE),
-      store.host.undoHistory(main.generation, undoAt, PAGE_SIZE),
+      store.host.undoHistory(main.generation, undoAt, PAGE_SIZE, search),
       store.host.recoveryCopies(main.generation, recoveryAt, PAGE_SIZE),
     ])
       .then(([details, undo, recovery]) => {
@@ -137,6 +141,7 @@ function useDetailPages(
     undoAt,
     recoveryAt,
     retryVersion,
+    search,
     requestKey,
     onPastEnd,
   ])
@@ -195,7 +200,12 @@ export function NativeDetails({
   })
   const [repair, setRepair] = useState<Repair | null>(null)
   const id = repair ? JSON.stringify(repair) : undefined
-  const data = useDetailPages(store, main, offsets, setOffsets)
+  const [search, setSearch] = useState('')
+  const data = useDetailPages(store, main, offsets, search, setOffsets)
+  const searchLines = useCallback((text: string): void => {
+    setSearch(text)
+    setOffsets((current) => ({ ...current, undo: 0 }))
+  }, [])
   const categories = main.workspace.categories
   const openRepair = (next: Repair): void => {
     // These dialogs open without a Radix Trigger, so retain their actual opener.
@@ -381,6 +391,8 @@ export function NativeDetails({
             busy={busy || data.loading}
             onUndo={onUndo}
             onMove={(completion) => openRepair({ kind: 'move', completion })}
+            search={search}
+            onSearch={searchLines}
             pagination={paginate('undo', data.pages.undo.total)}
           />
         )}
@@ -463,6 +475,8 @@ function FinishedLines({
   busy,
   onUndo,
   onMove,
+  search,
+  onSearch,
   pagination,
 }: {
   page: OfflineUndoPage
@@ -470,6 +484,9 @@ function FinishedLines({
   busy: boolean
   onUndo: (completion: { id: string }) => Promise<void>
   onMove: (completion: OfflineCompletion) => void
+  /** What the page was read for; empty for all lines. */
+  search: string
+  onSearch: (text: string) => void
 } & Pagination) {
   const { today, timezone } = useLocalDay()
   const clock = lineClock(timezone)
@@ -487,7 +504,16 @@ function FinishedLines({
       >
         Finished lines
       </h3>
-      {page.total === 0 ? (
+      {(search !== '' || page.total > PAGE_SIZE) && (
+        <SearchLines onSearch={onSearch} />
+      )}
+      {search !== '' ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {page.total === 0
+            ? `No finished line has “${search}” in it.`
+            : `${page.total} finished ${page.total === 1 ? 'line has' : 'lines have'} “${search}” in it.`}
+        </p>
+      ) : page.total === 0 ? (
         <p className="text-muted-foreground">
           Lines you finish show up here. Write a line and press {finishKeys()}.
         </p>
@@ -555,7 +581,7 @@ function WaitingLines({
     <section aria-labelledby="waiting-lines-title" aria-busy={loading}>
       {/* The lines that only wait stand in the list of finished lines already. */}
       <details open={hasDecision} className="group/waiting space-y-3">
-        <summary className="-mx-2 flex cursor-pointer list-none items-center gap-1.5 rounded px-2 py-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
+        <summary className="-mx-2 flex cursor-pointer list-none items-center gap-2 rounded px-2 py-1 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
           <h3
             id="waiting-lines-title"
             tabIndex={-1}
@@ -565,7 +591,9 @@ function WaitingLines({
               ? blockedCount === 1
                 ? '1 line needs your decision'
                 : `${blockedCount} lines need your decision`
-              : `${page.total} not on CoreLive Dashboard yet`}
+              : page.total === 1
+                ? '1 finished line is not on CoreLive Dashboard yet'
+                : `${page.total} finished lines are not on CoreLive Dashboard yet`}
           </h3>
           <ChevronDown
             className="size-4 text-muted-foreground transition-transform group-open/waiting:rotate-180"
@@ -576,7 +604,7 @@ function WaitingLines({
           {page.records.map(({ entry, completion }) => (
             <li
               key={completion.id}
-              className="space-y-1 border-t border-border py-2.5"
+              className="space-y-1 border-t border-border py-3"
             >
               <p className="wrap-anywhere whitespace-pre-wrap leading-5">
                 {completion.title}
@@ -677,7 +705,7 @@ function RecoveryCopies({
       </p>
       <ul>
         {page.copies.map((copy) => (
-          <li key={copy.id} className="space-y-2 border-t border-border py-2.5">
+          <li key={copy.id} className="space-y-2 border-t border-border py-3">
             <p className="wrap-anywhere text-xs text-muted-foreground">
               {nameCategory(main.workspace.categories, copy.categoryId)} ·{' '}
               {completionTime(copy.createdAt, timezone)}

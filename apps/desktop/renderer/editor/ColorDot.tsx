@@ -6,12 +6,12 @@ import { cn } from '@corelive/live-editor/cn'
  */
 export function ColorDot({ color }: { color: string | undefined }) {
   return (
+    // As wide as an icon, so that names below each other start at one edge.
     <span
       aria-hidden="true"
-      className={cn(
-        'block size-2 shrink-0 rounded-full',
-        getColorDotClass(color),
-      )}
-    />
+      className="grid size-4 shrink-0 place-items-center"
+    >
+      <span className={cn('size-2 rounded-full', getColorDotClass(color))} />
+    </span>
   )
 }

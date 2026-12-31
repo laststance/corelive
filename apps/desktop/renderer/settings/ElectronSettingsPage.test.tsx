@@ -29,6 +29,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
   ).toEqual([
     'Application',
     'LiveEditor',
+    'Finished lines',
     'Daily lines',
     'Appearance',
     'Shortcuts & Sound',
@@ -308,7 +309,7 @@ test('acknowledges the first upload notice only after Account is opened', async 
 
   // Assert
   expect(
-    screen.getByText('7 finished lines are on your Dashboard'),
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
   ).toBeVisible()
   await waitFor(() =>
     expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce(),
@@ -343,7 +344,7 @@ test('preserves an upload notice that arrives while Sync details covers Account'
 
   // Assert
   expect(
-    screen.getByText('7 finished lines are on your Dashboard'),
+    screen.getByText('7 finished lines are on CoreLive Dashboard'),
   ).toBeVisible()
   await waitFor(() =>
     expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce(),
@@ -434,7 +435,7 @@ test('keeps an upload pending until Account is visible after the Settings window
 
     // Assert
     expect(
-      screen.getByText('3 finished lines are on your Dashboard'),
+      screen.getByText('3 finished lines are on CoreLive Dashboard'),
     ).toBeVisible()
     expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
   } finally {
@@ -476,7 +477,7 @@ test('resumes the Account notice on uncovering Settings without changing its sel
     // Assert
     expect(menu).toHaveValue('Account')
     expect(
-      screen.getByText('3 finished lines are on your Dashboard'),
+      screen.getByText('3 finished lines are on CoreLive Dashboard'),
     ).toBeVisible()
     expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
   } finally {
@@ -536,7 +537,9 @@ test('a section button opens its section, and the menu for a narrow window follo
 test('without an icon in the Dock and the menu bar, Settings says how to open CoreLive', async () => {
   // Arrange
   const user = userEvent.setup()
-  await renderWithSettings(<ElectronSettingsPage />)
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  fake.api.liveEditor.getShortcut.mockResolvedValue('Alt+Space')
+  await act(async () => window.dispatchEvent(new Event('focus')))
   const words =
     'CoreLive has no icon on the screen now. Use its shortcut, or open CoreLive from the Applications folder.'
   await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
@@ -563,15 +566,13 @@ test('the group "Window" of LiveEditor has all four settings of its window', asy
   expect(
     within(group).getByRole('slider', { name: 'LiveEditor window opacity' }),
   ).toBeVisible()
-  expect(
-    within(group)
-      .getAllByRole('switch')
-      .map(
-        (each) =>
-          each.id &&
-          document.querySelector(`label[for="${each.id}"]`)?.textContent,
-      ),
-  ).toEqual(['Show on all desktops', 'Keep on top', 'Hide when switching apps'])
+  for (const name of [
+    'Show on all desktops',
+    'Keep on top',
+    'Hide when switching apps',
+  ])
+    expect(within(group).getByRole('switch', { name })).toBeVisible()
+  expect(within(group).getAllByRole('switch')).toHaveLength(3)
 })
 
 // Value: protects=leaving Sync details with the keyboard; fails_when=its opening leaves the focus on the page, where Escape does nothing; no_claim=Escape inside an open form of a row.
@@ -613,4 +614,85 @@ test('"Show extension folder" says so when the folder does not open', async () =
   expect(await screen.findByRole('alert')).toHaveTextContent(
     'Could not open the folder. Install CoreLive again from its download page.',
   )
+})
+
+// Value: protects=the way back into the app; fails_when=Settings tells somebody to use a shortcut that does not exist, or says nothing after the last one is gone; no_claim=that the icons work.
+test('without a shortcut, Settings names the icon that is left, and then the Applications folder', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  const show = async (name: string): Promise<void> =>
+    user.click(screen.getByRole('button', { name }))
+
+  // Act / Assert
+  await show('Shortcuts & Sound')
+  expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
+    'No shortcut is set. Open LiveEditor from the Dock.',
+  )
+
+  // Act / Assert
+  await show('Application')
+  await user.click(screen.getByRole('switch', { name: 'Hide app icon' }))
+  await show('Shortcuts & Sound')
+  expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
+    'No shortcut is set. Open LiveEditor from its icon in the menu bar.',
+  )
+
+  // Act / Assert
+  await show('Application')
+  await user.click(screen.getByRole('switch', { name: 'Show in menu bar' }))
+  expect(
+    await screen.findByText(
+      'CoreLive has no icon and no shortcut now. Open it from the Applications folder.',
+    ),
+  ).toBeVisible()
+})
+
+// Value: protects=the one setting that waits for Save; fails_when=somebody leaves the section and nothing says that the lines are not saved, or the mark stays after Save; no_claim=closing the window, which keeps the text.
+test('Daily lines that wait for Save are marked in the list of sections until they are saved', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: 'Daily lines' }))
+
+  // Act
+  await user.type(
+    screen.getByRole('textbox', { name: 'Daily lines' }),
+    'Take the vitamins',
+  )
+  await user.click(screen.getByRole('button', { name: 'Updates' }))
+
+  // Assert
+  const marked = screen.getByRole('button', { name: 'Daily lines Not saved' })
+  expect(marked).toBeVisible()
+
+  // Act
+  await user.click(marked)
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(
+    await screen.findByRole('button', { name: 'Daily lines' }),
+  ).toBeVisible()
+})
+
+// Value: protects=getting past the list of sections with the keyboard; fails_when=Tab stops at each of the nine sections, or the arrow keys do nothing; no_claim=the menu of a narrow window, whose keys are the Mac's own.
+test('the sections are one stop for Tab, and the arrow keys move between them', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+  screen.getByRole('button', { name: 'Application' }).focus()
+
+  // Act
+  await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}')
+
+  // Assert
+  const liveEditor = screen.getByRole('button', { name: 'LiveEditor' })
+  expect(liveEditor).toHaveFocus()
+  expect(liveEditor).toHaveAttribute('aria-current', 'page')
+  expect(
+    screen
+      .getAllByRole('button')
+      .filter((each) => each.closest('nav') && each.tabIndex === 0),
+  ).toEqual([liveEditor])
 })

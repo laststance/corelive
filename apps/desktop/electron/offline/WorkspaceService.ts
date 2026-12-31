@@ -814,7 +814,12 @@ export class WorkspaceService {
    * @returns The page, and how many there are in all.
    * @example const { total, completions } = await service.undoable({ offset: 0, limit: 20 })
    */
-  async undoable(page: { offset: number; limit: number }): Promise<{
+  async undoable(page: {
+    offset: number
+    limit: number
+    /** Leaves only the lines that contain this text, in any case. */
+    search?: string | undefined
+  }): Promise<{
     total: number
     completions: OfflineCompletion[]
   }> {
@@ -831,8 +836,13 @@ export class WorkspaceService {
     ])
       for (const [id, record] of Object.entries(source ?? {}))
         records.set(id, record)
+    const search = page.search?.trim().toLocaleLowerCase() ?? ''
     const undoable = [...records]
-      .filter(([, record]) => isUndoable(record))
+      .filter(
+        ([, record]) =>
+          isUndoable(record) &&
+          (record.title ?? '').toLocaleLowerCase().includes(search),
+      )
       .sort(
         ([leftId, left], [rightId, right]) =>
           right.completedAt - left.completedAt || (leftId < rightId ? -1 : 1),
@@ -1476,7 +1486,7 @@ export class WorkspaceService {
     }
   }
 
-  /** Replaces a note with the text of its file and selects it. The replaced text stays under Preserved writing.
+  /** Replaces a note with the text of its file and selects it. The replaced text stays under Recovery copies.
    * @example this.loadFile(state, command)
    */
   private loadFile(
@@ -1955,7 +1965,10 @@ export class WorkspaceService {
               ? previous + 1
               : draft.rows.length
       const restored = { id: this.nextId(), text: completion.rawText }
-      draft.rows.splice(index, 0, restored)
+      // An empty note is one empty row, which would stay above the line as a gap.
+      const isEmptyNote = draft.rows.length === 1 && draft.rows[0]?.text === ''
+      if (isEmptyNote) draft.rows = [restored]
+      else draft.rows.splice(index, 0, restored)
       // The old line can still be in another note with new text; the worker names the note with this one.
       completion.lineId = restored.id
     }
@@ -1976,7 +1989,7 @@ export class WorkspaceService {
     if (completion.cancelled)
       throw new WorkspaceCommandError('record-unavailable')
 
-    // Both versions are given up here, so the text that only the other one has stays under Preserved writing.
+    // Both versions are given up here, so the text that only the other one has stays under Recovery copies.
     if (
       completion.remote &&
       completion.remote.title !== completion.title &&

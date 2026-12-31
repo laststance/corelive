@@ -34,15 +34,16 @@ import {
   RadioGroupItem,
 } from '@corelive/live-editor/ui/radio-group'
 import { Switch } from '@corelive/live-editor/ui/switch'
-import { useMemo, useSyncExternalStore, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 
 import { SettingRow, SliderRow } from './SettingRow'
 import { useSettings } from './SettingsProvider'
 import {
   contrastRatio,
+  isSameToTheEye,
   parseHex,
   READABLE_CONTRAST,
-  readPageColor,
+  usePageColors,
 } from './textContrast'
 
 /** A 6-digit `#rrggbb` — the only shape a native `<input type="color">` accepts, so
@@ -55,25 +56,14 @@ const LIVE_EDITOR_CUSTOM_COLOR_FALLBACK = '#000000'
 const CUSTOM_COLOR_CHOICE = 'custom'
 /** The first color of one's own: a gray that can be read on a light and on a dark page. */
 const CUSTOM_COLOR_START = '#757575'
-const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
-  UserSettingsStateSchema.parse({})
-/** What a new person has, for "Restore default text". */
+/** What a new person has. */
+const DEFAULT_SETTINGS = UserSettingsStateSchema.parse({})
+/** The three settings that "Restore default text" brings back. */
 const DEFAULT_TEXT = {
-  liveEditorFontFamily,
-  liveEditorFontSize,
-  liveEditorTextColor,
+  liveEditorFontFamily: DEFAULT_SETTINGS.liveEditorFontFamily,
+  liveEditorFontSize: DEFAULT_SETTINGS.liveEditorFontSize,
+  liveEditorTextColor: DEFAULT_SETTINGS.liveEditorTextColor,
 }
-
-const DARK_MAC = '(prefers-color-scheme: dark)'
-/** Tells when the Mac changes between light and dark.
- * @example const stop = subscribeToMacMode(() => render())
- */
-function subscribeToMacMode(onChange: () => void): () => void {
-  const media = window.matchMedia(DARK_MAC)
-  media.addEventListener('change', onChange)
-  return (): void => media.removeEventListener('change', onChange)
-}
-const isMacDark = (): boolean => window.matchMedia(DARK_MAC).matches
 
 /**
  * Writes a duration of the workspace, which is kept in milliseconds, in seconds.
@@ -91,7 +81,7 @@ function formatSeconds(milliseconds: number): string {
  * @example <EditorTextSettings />
  */
 export function EditorTextSettings(): ReactElement {
-  const { settings, theme, updateSettings } = useSettings()
+  const { settings, updateSettings } = useSettings()
   const { liveEditorFontFamily, liveEditorFontSize, liveEditorTextColor } =
     settings
   // The active color is "custom" when it matches none of the themed presets —
@@ -123,17 +113,21 @@ export function EditorTextSettings(): ReactElement {
     })
   }
 
+  const colors = usePageColors()
+  const customColor = parseHex(liveEditorTextColor)
   // A preset follows the theme, so only a color of one's own can get too close to the page.
-  const isDarkMac = useSyncExternalStore(subscribeToMacMode, isMacDark)
-  const isHardToRead = useMemo(() => {
-    const color = parseHex(liveEditorTextColor)
-    const page = color && readPageColor()
-    return (
-      page !== null && contrastRatio(color ?? page, page) < READABLE_CONTRAST
-    )
-    // The theme and the mode of the Mac change the page behind the same color.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveEditorTextColor, theme, isDarkMac])
+  const isHardToRead =
+    colors !== null &&
+    customColor !== null &&
+    contrastRatio(customColor, colors.page) < READABLE_CONTRAST
+  // In the Default palette, "Accent" is the color of plain text, so the choice would change nothing.
+  const presets = LIVE_EDITOR_TEXT_COLOR_PRESETS.filter(
+    ({ id, cssValue }) =>
+      id !== 'accent' ||
+      cssValue === liveEditorTextColor ||
+      colors === null ||
+      !isSameToTheEye(colors.accent, colors.text),
+  )
   const isDefaultText =
     liveEditorFontFamily === DEFAULT_TEXT.liveEditorFontFamily &&
     liveEditorFontSize === DEFAULT_TEXT.liveEditorFontSize &&
@@ -193,7 +187,7 @@ export function EditorTextSettings(): ReactElement {
           onValueChange={handleLiveEditorTextColorPresetChange}
           className="settings-options gap-2"
         >
-          {LIVE_EDITOR_TEXT_COLOR_PRESETS.map((preset) => (
+          {presets.map((preset) => (
             <div key={preset.id} className="flex items-center gap-2">
               <RadioGroupItem
                 id={`live-editor-text-color-${preset.id}`}
@@ -295,6 +289,7 @@ export function FinishedLineSettings(): ReactElement {
         label="Clear delay"
         name="LiveEditor clear delay"
         value={liveEditorClearDelayMs}
+        standard={DEFAULT_SETTINGS.liveEditorClearDelayMs}
         valueText={
           liveEditorClearDelayMs === 0
             ? 'Instant'
@@ -315,6 +310,7 @@ export function FinishedLineSettings(): ReactElement {
         id="live-editor-toast-duration"
         label="Show Undo for"
         value={liveEditorToastDurationMs}
+        standard={DEFAULT_SETTINGS.liveEditorToastDurationMs}
         valueText={formatSeconds(liveEditorToastDurationMs)}
         description="How long Undo stands below the note. In Details you can undo at any time."
         min={LIVE_EDITOR_TOAST_DURATION_MIN_MS}

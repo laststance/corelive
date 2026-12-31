@@ -17,7 +17,7 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 ## Write and finish lines
 
 - `⌘ Enter` finishes the line with the caret. The line stays in the note with a strike. `⌘Z` or **Undo** below the note takes it back.
-- **Details** lists the lines you finished. **Undo** there has no time limit, and **Change category** moves a finished line. **Your year** has the same buttons for the lines of each day.
+- **Details** lists the lines you finished. **Undo** there has no time limit, and **Change category** moves a finished line. **Your year** has the same buttons for the lines of each day. A search field stands above more than 20 lines.
 - The category menu at the top left holds your categories. A category can have categories inside it, on two levels.
 - Mark a category **For notes** to write freely. `⌘ Enter` starts a new line there, and Markdown is highlighted.
 - **Settings ▸ Daily lines** adds the same lines to a note once a day.
@@ -31,7 +31,7 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 
 ## Add the page you read in Chrome
 
-1. In **Settings ▸ Application**, press **Show extension folder**.
+1. In **Settings ▸ Application**, open **How to add it to Chrome** and press **Show extension folder**.
 2. In Chrome, open `chrome://extensions`, and turn on **Developer mode**.
 3. Drop the folder on the page.
 4. Back in **Settings ▸ Application**, turn on **Chrome extension**.

@@ -45,6 +45,8 @@ interface LiveEditorSettingsProps {
     opacity: React.ReactNode
     shortcuts: React.ReactNode
     config: React.ReactNode
+    /** False while both slots are empty, so that nobody is told to use a shortcut. */
+    hasShortcut: boolean
   }) => React.ReactElement
 }
 
@@ -205,6 +207,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
             setLoadedShortcut(sc)
             setLoadedSecondaryShortcut(secondarySc)
             setError('shortcuts', null)
+            setError('secondShortcut', null)
           })
           .catch((loadError: unknown) => {
             log.error('Failed to load LiveEditor shortcuts:', loadError)
@@ -257,7 +260,12 @@ export const LiveEditorSettings = function LiveEditorSettings({
 
   const renderUnavailable = (message: React.ReactNode): React.ReactElement =>
     children ? (
-      children({ opacity: message, shortcuts: null, config: null })
+      children({
+        opacity: message,
+        shortcuts: null,
+        config: null,
+        hasShortcut: true,
+      })
     ) : (
       <>{message}</>
     )
@@ -316,6 +324,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
     )
 
   const controls = {
+    hasShortcut: shortcut !== '' || secondaryShortcut !== '',
     opacity: (
       <>
         <SliderRow
@@ -323,6 +332,7 @@ export const LiveEditorSettings = function LiveEditorSettings({
           label="Window opacity"
           name="LiveEditor window opacity"
           value={opacity}
+          standard={LIVE_EDITOR_OPACITY_MAX}
           valueText={`${Math.round(opacity * 100)}%`}
           description={`Below 100% you can see through LiveEditor. ${Math.round(LIVE_EDITOR_OPACITY_MIN * 100)}% is the lowest, so that you still find it.`}
           min={LIVE_EDITOR_OPACITY_MIN}
@@ -347,7 +357,11 @@ export const LiveEditorSettings = function LiveEditorSettings({
             value={shortcut}
             ariaLabel="Shortcut"
             ariaDescribedBy={`${shortcutId}-description`}
-            onChange={handleShortcutCapture}
+            onChange={async (accelerator) => {
+              // Its reason can be gone with this change.
+              setError('secondShortcut', null)
+              return handleShortcutCapture(accelerator)
+            }}
           />
         </SettingRow>
         {canBindSecondShortcut && (
@@ -362,7 +376,10 @@ export const LiveEditorSettings = function LiveEditorSettings({
               value={secondaryShortcut}
               ariaLabel="Second shortcut"
               ariaDescribedBy={`${secondaryShortcutId}-description`}
-              onChange={handleSecondaryShortcutCapture}
+              onChange={async (accelerator) => {
+                setError('shortcuts', null)
+                return handleSecondaryShortcutCapture(accelerator)
+              }}
             />
           </SettingRow>
         )}

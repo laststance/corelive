@@ -41,11 +41,13 @@ export function FinishedLineRow<
 }) {
   const textId = `line-${line.id}`
   const category = categories.find(({ id }) => id === line.categoryId)
-  const canMove =
-    categories.filter(({ removed, historical }) => !removed && !historical)
-      .length > 1
+  // A category that only holds old lines is no place to go to, but a line can leave it.
+  const canMove = categories.some(
+    ({ id, removed, historical }) =>
+      !removed && !historical && id !== line.categoryId,
+  )
   return (
-    <li className="border-t border-border pb-1 pt-2.5 first:border-t-0">
+    <li className="border-t border-border pb-1 pt-3 first:border-t-0">
       <p
         id={textId}
         className="wrap-anywhere data-missing:text-muted-foreground whitespace-pre-wrap leading-5"

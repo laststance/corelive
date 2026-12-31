@@ -311,6 +311,11 @@ async function createEditorFixture(
       reply(args[1] === true)
       return true
     }
+    if (method === 'openSettings') {
+      // The fixture has no second window; the event shows that the button asked for it.
+      events.push({ method })
+      return
+    }
     if (Number(args[0]) !== generation) throw new Error('account-changed')
     if (method === 'copyWriting') {
       clipboard = String(args[1])
@@ -343,6 +348,7 @@ async function createEditorFixture(
       return worker.call(method, {
         offset: Number(args[1]),
         limit: Number(args[2]),
+        ...(method === 'undoHistory' ? { search: String(args[3]) } : {}),
       })
     if (method === 'year')
       return worker.call('finishedYear', FinishedYearQuerySchema.parse(args[1]))
