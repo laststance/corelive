@@ -1642,7 +1642,7 @@ test('a mistake that was read and is being corrected is not followed by a second
   expect(screen.queryByText(/^No answer/)).toBeNull()
 })
 
-test('the words about a code that is not there yet go away when it was sent after all', async () => {
+test('a new code that takes long is called slow, and the words go away when it was sent', async () => {
   // Arrange
   const reportRequest = watchRequests()
   const Code = () => {
@@ -1663,7 +1663,7 @@ test('the words about a code that is not there yet go away when it was sent afte
   render(<Code />)
   fireEvent.click(screen.getByRole('button', { name: 'Send a new one' }))
   await act(async () => vi.advanceTimersByTimeAsync(5_100))
-  expect(screen.getByText('trouble: code')).toBeVisible()
+  expect(screen.getByText('trouble: slow')).toBeVisible()
 
   // Act
   reportRequest(200)

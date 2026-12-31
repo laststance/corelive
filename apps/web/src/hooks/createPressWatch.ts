@@ -231,7 +231,6 @@ export function createPressWatch(host: PressHost): PressWatch {
     // Without a request in sight nobody can say whether it is slow or lost, and then a new press helps more.
     say(
       match({ kind: current.kind, isLikelyLost: !knowsStatus && !isTurning })
-        .with({ kind: 'code' }, () => 'code' as const)
         .with({ isLikelyLost: true }, ({ kind }) => kind)
         .otherwise(() => 'slow' as const),
       current,
