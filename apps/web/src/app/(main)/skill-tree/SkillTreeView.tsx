@@ -76,6 +76,8 @@ export const SkillTreeView = function SkillTreeView() {
   const panelId = useId()
   const panelButtonRef = useRef<HTMLButtonElement>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
+  /** Skills whose removal has no answer yet. */
+  const removing = useRef(new Set<SkillNodeId>())
   /** The skill whose name is being typed: `null` for a new one, undefined while no dialog is open. */
   const [namedSkill, setNamedSkill] = useState<
     { id: SkillNodeId; name: SkillNodeName } | null | undefined
@@ -198,14 +200,16 @@ export const SkillTreeView = function SkillTreeView() {
    */
   const handleRemove = async (nodeId: SkillNodeId): Promise<void> => {
     // A second press would be told that the skill is gone.
-    if (removeMutation.isPending && removeMutation.variables.nodeId === nodeId)
-      return
+    if (removing.current.has(nodeId)) return
+    removing.current.add(nodeId)
     const pressedButton = document.activeElement
     try {
       await removeMutation.mutateAsync({ nodeId })
     } catch {
       // The mutation has already shown its error toast.
       return
+    } finally {
+      removing.current.delete(nodeId)
     }
     setOpenNodeId((current) => (current === nodeId ? null : current))
     // The skill's own circle is gone. Someone who went on meanwhile keeps their place.

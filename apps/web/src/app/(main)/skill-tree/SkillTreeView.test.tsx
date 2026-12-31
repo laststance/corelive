@@ -31,6 +31,8 @@ const { server, toastError } = vi.hoisted(() => ({
     failingTodoId: null as number | null,
     isTreeUnreachable: false,
     received: [] as number[],
+    /** Skills that the page asked to remove, in order. */
+    removals: [] as number[],
     beforePoolAnswer: Promise.resolve<void>(undefined),
     beforeSkillAnswer: Promise.resolve<void>(undefined),
     /** Holds an answer back that the server has made already. */
@@ -52,6 +54,8 @@ const { skillWrites } = vi.hoisted(() => {
     (options: object) => ({
       ...options,
       mutationFn: async (input: Input) => {
+        if (input && typeof input === 'object' && !('name' in input))
+          server.removals.push((input as { nodeId: number }).nodeId)
         await server.beforeSkillAnswer
         change(input)
         const made = answer()
@@ -173,6 +177,7 @@ beforeEach(() => {
   server.failingTodoId = null
   server.isTreeUnreachable = false
   server.received = []
+  server.removals = []
   server.beforePoolAnswer = Promise.resolve()
   server.beforeSkillAnswer = Promise.resolve()
   server.afterSkillAnswer = Promise.resolve()
@@ -195,10 +200,11 @@ function gatewayAnswer(status: number): MalformedResponseError {
   })
 }
 
+let client: QueryClient
 /** Renders the page and waits for its skills. */
 async function openPage() {
   const user = userEvent.setup()
-  const client = new QueryClient({
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   render(
@@ -675,6 +681,10 @@ test('another skill can be removed while one is still being removed', async () =
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: /^APIs,/ })).toBeNull(),
   )
+  // The first one is still being removed, so another press asks for nothing.
+  await user.click(screen.getByRole('button', { name: /^Git,/ }))
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+  expect(server.removals).toEqual([1, 2])
 })
 
 // Value: protects=knowing whether a change was saved; fails_when=a refusal sounds like a lost answer, or the other way round; no_claim=which server sends which answer.
@@ -794,11 +804,9 @@ test('an answer that arrives late does not bring back a skill that was removed s
 
   // Act
   answer()
-  await promise
-  await waitFor(() =>
-    expect(screen.queryByRole('button', { name: /^Git,/ })).toBeNull(),
-  )
+  await waitFor(() => expect(client.isMutating()).toBe(0))
 
   // Assert
+  expect(screen.queryByRole('button', { name: /^Git,/ })).toBeNull()
   expect(screen.queryByRole('button', { name: /^APIs,/ })).toBeNull()
 })

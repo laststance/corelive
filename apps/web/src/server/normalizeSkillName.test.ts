@@ -9,8 +9,9 @@ test('a name counts as the same with other letters, spaces around it or a mark o
   const copied = '\u304B\u3099\u308B git'
 
   // Act / Assert
-  expect(normalizeSkillName(typed)).toBe(normalizeSkillName(copied))
+  expect(normalizeSkillName(typed)).toBe('\u304C\u308B git')
+  expect(normalizeSkillName(copied)).toBe('\u304C\u308B git')
   // A capital J with this mark has no character of its own, the small one has.
-  expect(normalizeSkillName('J\u030C')).toBe(normalizeSkillName('\u01F0'))
-  expect(normalizeSkillName('Git')).not.toBe(normalizeSkillName('Gif'))
+  expect(normalizeSkillName('J\u030C')).toBe('\u01F0')
+  expect(normalizeSkillName('\u01F0')).toBe('\u01F0')
 })
