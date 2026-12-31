@@ -347,15 +347,21 @@ export function NativeDetails({
         aria-labelledby="completion-details-title"
         className="min-h-12 min-w-0 flex-1 space-y-6 overflow-y-auto px-6 py-4 text-sm"
       >
-        <div className="flex items-center justify-between gap-2">
-          <h2
-            id="completion-details-title"
-            ref={heading}
-            tabIndex={-1}
-            className="rounded text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Details
-          </h2>
+        <div className="flex items-start justify-between gap-2">
+          {/* The title stands as high as that of Your year. */}
+          <div className="space-y-0.5 pt-1">
+            <h2
+              id="completion-details-title"
+              ref={heading}
+              tabIndex={-1}
+              className="w-fit rounded text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Details
+            </h2>
+            <p className="type-small text-muted-foreground">
+              Every line you finished, from all categories.
+            </p>
+          </div>
           <div className="-mr-2.5 flex">
             {/* It stands above the list, whose end can be years away. */}
             <ExportWriting

@@ -195,6 +195,7 @@ export function NativeFooter(props: FooterProps) {
 const shortWords = (text: string): string =>
   text
     .replace(/^(Saved|Saving) on this Mac(…?)$/, '$1$2')
+    .replace(/^Your (?:writing|notes) stays? on/, 'Stays on')
     .replace(/ waits? to sync$/, ' to sync')
     .replace(/ Sign in to sync\.$/, '')
     .replace(/ your finished lines$/, '')
