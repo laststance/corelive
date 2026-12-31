@@ -119,7 +119,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         id: 'delete-account',
         question: 'How do I delete my account?',
         answer:
-          'In CoreLive Dashboard, open Settings and press Delete account. The finished lines and everything else in the account are deleted first, and then the sign-in. Only the random number of the account and the time of the deletion stay, so that an old sign-in cannot bring it back. The number also stays in a cookie of your browser, so that no open tab keeps your lines. Neon keeps older states of the database for a limited time, and the account goes away there too when that time ends.',
+          'In CoreLive Dashboard, open Settings and press Delete account. The finished lines and everything else in the account are deleted first, and then the sign-in. Only the random number of the account and the time of the deletion stay, so that an old sign-in cannot bring it back. A Mac that was connected asks with this number whether the account was deleted. The number also stays in a cookie of your browser, so that no open tab keeps your lines. Neon keeps older states of the database for a limited time, and the account goes away there too when that time ends.',
       },
       {
         question: 'How do I delete what is on my Mac?',
