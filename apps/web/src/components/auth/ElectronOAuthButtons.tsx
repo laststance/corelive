@@ -29,7 +29,8 @@ export type SignInStep = SignInState['name']
 
 type SignInState =
   | { name: 'idle' }
-  | { name: 'opening' }
+  /** `isAgain` while the sign-in waits already, so that the window keeps its words and the focus. */
+  | { name: 'opening'; isAgain: boolean }
   | { name: 'waiting' }
   | { name: 'failed'; reason: string }
 
@@ -54,10 +55,12 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
   const { user } = useUser()
   const stepName = user ? 'idle' : step.name
   const isStillOpen = step.name === 'failed' && step.reason === NOT_CANCELLED
+  /** The browser opens once more. The window goes on waiting, so its words and the focus stay. */
+  const isOpeningAgain = !user && step.name === 'opening' && step.isAgain
   useCycleEffect(() => {
     // A sign-in that is still open has not failed.
-    onStepChange?.(isStillOpen ? 'waiting' : stepName)
-  }, [stepName, isStillOpen])
+    onStepChange?.(isStillOpen || isOpeningAgain ? 'waiting' : stepName)
+  }, [stepName, isStillOpen, isOpeningAgain])
 
   useCycleEffect(() => {
     if (!isElectronEnvironment()) return
@@ -109,7 +112,10 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
     const fail = (reason: string): void => {
       if (attempt === attemptRef.current) setStep({ name: 'failed', reason })
     }
-    setStep({ name: 'opening' })
+    setStep((current) => ({
+      name: 'opening',
+      isAgain: current.name === 'waiting',
+    }))
     try {
       const result = await window.electronAPI?.oauth?.start('google')
       if (!result?.success) fail(result?.error ?? BROWSER_DID_NOT_OPEN)
@@ -135,15 +141,15 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
   }
   const handleEscape = useEffectEvent(() => void cancel())
   useCycleEffect(() => {
-    if (stepName !== 'waiting') return
+    if (stepName !== 'waiting' && !isOpeningAgain) return
     const cancelOnEscape = ({ key }: KeyboardEvent): void => {
       if (key === 'Escape') handleEscape()
     }
     window.addEventListener('keydown', cancelOnEscape)
     return (): void => window.removeEventListener('keydown', cancelOnEscape)
-  }, [stepName])
+  }, [stepName, isOpeningAgain])
 
-  if (stepName === 'waiting')
+  if (stepName === 'waiting' || isOpeningAgain)
     return (
       <div className="space-y-3">
         <p role="status" className="text-pretty text-sm">
@@ -157,9 +163,12 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
             type="button"
             variant="outline"
             className="flex-1 px-2"
-            onClick={() => void openBrowser()}
+            aria-disabled={isOpeningAgain}
+            onClick={() => {
+              if (!isOpeningAgain) void openBrowser()
+            }}
           >
-            Open browser again
+            {isOpeningAgain ? 'Opening browser…' : 'Open browser again'}
           </Button>
           <Button
             type="button"
@@ -218,8 +227,8 @@ export const ElectronOAuthButtons = function ElectronOAuthButtons({
         </div>
       ) : (
         <p className="type-small text-pretty text-muted-foreground">
-          It opens Google, for a new account too. To use a password, sign in at
-          corelive.app in your browser first.
+          It opens Google. You can make a new account there too. To use a
+          password, sign in at corelive.app in your browser first.
         </p>
       )}
     </div>
