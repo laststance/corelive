@@ -1,5 +1,7 @@
 import Link from 'next/link'
 
+import { cn } from '@/lib/utils'
+
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
 
 /**
@@ -17,7 +19,10 @@ export function ReportMissing({
       {isAboutProblem
         ? 'Does it still not work?'
         : 'Is something wrong or missing here?'}{' '}
-      <Link href="/help/report-a-problem" className={TEXT_LINK_CLASS}>
+      <Link
+        href="/help/report-a-problem"
+        className={cn(TEXT_LINK_CLASS, 'pointer-coarse:py-3 inline-block')}
+      >
         Tell us
       </Link>
       .
