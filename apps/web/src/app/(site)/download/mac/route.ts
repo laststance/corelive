@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 
-import { ALL_RELEASES_URL, getLatestMacRelease } from '../latestMacRelease'
+import { getLatestMacRelease } from '../latestMacRelease'
+import { ALL_RELEASES_URL } from '../releasesUrl'
 
 /**
  * Sends the browser to the newest DMG, or to the releases page when it is unknown.

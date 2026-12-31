@@ -5,7 +5,7 @@ import { useId, useState, useSyncExternalStore } from 'react'
 
 import { Button } from '@/components/ui/button'
 
-import { ALL_RELEASES_URL } from '../download/latestMacRelease'
+import { ALL_RELEASES_URL } from '../download/releasesUrl'
 
 import { TEXT_LINK_CLASS } from './textLink'
 
@@ -40,9 +40,26 @@ function OpenOnYourMac() {
     canShare,
     () => false,
   )
+  // The buttons need scripts. The address alone is enough without them.
+  const isScripted = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  )
   const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null)
   const addressId = useId()
   const url = `https://${DOWNLOAD_PAGE_ADDRESS}`
+
+  /** Opens the share sheet. Closing it is a choice and needs no message; every other failure does. */
+  const shareAddress = async (): Promise<void> => {
+    try {
+      await navigator.share({ title: 'CoreLive for Mac', url })
+    } catch (error) {
+      const isClosed =
+        error instanceof DOMException && error.name === 'AbortError'
+      if (!isClosed) setCopyResult('failed')
+    }
+  }
 
   /** Copies the address, or says how to do it by hand when the browser refuses. */
   const copyAddress = async (): Promise<void> => {
@@ -67,30 +84,24 @@ function OpenOnYourMac() {
         onFocus={(event) => event.currentTarget.select()}
         className="h-11 w-64 rounded-md border bg-transparent px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
-      <div className="flex flex-wrap gap-2">
-        {isShareable && (
+      {isScripted && (
+        <div className="flex flex-wrap gap-2">
+          {isShareable && (
+            <Button size="lg" onClick={shareAddress}>
+              <Share />
+              Share the link
+            </Button>
+          )}
           <Button
             size="lg"
-            onClick={() => {
-              // Closing the share sheet rejects too, and needs no message.
-              navigator
-                .share({ title: 'CoreLive for Mac', url })
-                .catch(() => {})
-            }}
+            variant={isShareable ? 'outline' : 'default'}
+            onClick={copyAddress}
           >
-            <Share />
-            Send to your Mac
+            {copyResult === 'copied' ? <Check /> : <Copy />}
+            Copy the link
           </Button>
-        )}
-        <Button
-          size="lg"
-          variant={isShareable ? 'outline' : 'default'}
-          onClick={copyAddress}
-        >
-          {copyResult === 'copied' ? <Check /> : <Copy />}
-          Copy the link
-        </Button>
-      </div>
+        </div>
+      )}
       <p role="status" className="type-small text-muted-foreground">
         {copyResult === 'copied' && 'Copied. Paste it on your Mac.'}
         {copyResult === 'failed' &&
@@ -143,7 +154,8 @@ export function DownloadButton({ details }: { details: string }) {
               <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
                 Choose the file yourself
               </a>
-              , it ends in -arm64.dmg.
+              , it ends in <span className="whitespace-nowrap">-arm64.dmg</span>
+              .
             </>
           )}
         </p>

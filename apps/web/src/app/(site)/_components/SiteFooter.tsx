@@ -2,7 +2,7 @@ import Link from 'next/link'
 
 import { cn } from '@/lib/utils'
 
-import { ALL_RELEASES_URL } from '../download/latestMacRelease'
+import { ALL_RELEASES_URL } from '../download/releasesUrl'
 
 import { SITE_WIDTH_CLASS } from './siteWidth'
 

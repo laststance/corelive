@@ -67,12 +67,12 @@ describe('RouteError (route-level error boundary)', () => {
     expect(reset).toHaveBeenCalledTimes(1)
   })
 
-  test('lets the browser navigate out of a failed route to the Dashboard landing page', async () => {
+  test('lets the browser navigate out of a failed route to the start page', async () => {
     // Arrange
     const user = userEvent.setup()
     const reset = vi.fn()
     render(<RouteError error={new Error('Failed route')} reset={reset} />)
-    const link = screen.getByRole('link', { name: 'Dashboard landing page' })
+    const link = screen.getByRole('link', { name: 'Start page' })
     let navigates = false
     document.addEventListener(
       'click',
