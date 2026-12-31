@@ -1,5 +1,5 @@
 {
-  "id": "3bbdd4fc-1a09-4af9-b0da-fe69faf501fe",
+  "id": "cdf89ce3-3aa8-4246-a409-7da477da83e0",
   "prevId": "bf48681f-e3af-4e7e-a1d9-b9f4cd3c2b89",
   "version": "7",
   "dialect": "postgresql",
@@ -586,6 +586,32 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.DeletedAccount": {
+      "name": "DeletedAccount",
+      "schema": "",
+      "columns": {
+        "clerkId": {
+          "name": "clerkId",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "deletedAt": {
+          "name": "deletedAt",
+          "type": "timestamp (3)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.NodeAssignment": {
       "name": "NodeAssignment",
       "schema": "",
@@ -604,12 +630,6 @@
         },
         "todoId": {
           "name": "todoId",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completedId": {
-          "name": "completedId",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -659,21 +679,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "NodeAssignment_completedId_key": {
-          "name": "NodeAssignment_completedId_key",
-          "columns": [
-            {
-              "expression": "completedId",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -694,26 +699,12 @@
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "cascade"
-        },
-        "NodeAssignment_completedId_fkey": {
-          "name": "NodeAssignment_completedId_fkey",
-          "tableFrom": "NodeAssignment",
-          "tableTo": "Completed",
-          "columnsFrom": ["completedId"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "cascade"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {
-        "NodeAssignment_one_source_check": {
-          "name": "NodeAssignment_one_source_check",
-          "value": "\"NodeAssignment\".\"todoId\" IS NULL OR \"NodeAssignment\".\"completedId\" IS NULL"
-        }
-      },
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.NodeEdge": {

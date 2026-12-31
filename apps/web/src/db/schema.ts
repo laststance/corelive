@@ -101,6 +101,20 @@ export const userTable = pgTable(
   ],
 )
 
+/**
+ * Accounts that were deleted, by their random Clerk ID and nothing else.
+ *
+ * A Mac or a tab can stay signed in for about a minute after the deletion, and the first request of an
+ * unknown account creates it. This table is what keeps such a request from bringing the account back.
+ */
+export const deletedAccountTable = pgTable('DeletedAccount', {
+  clerkId: text('clerkId').primaryKey(),
+  deletedAt: timestampColumn('deletedAt')
+    .default(sql`CURRENT_TIMESTAMP`)
+    .notNull()
+    .$defaultFn(() => new Date()),
+})
+
 /** One confirmed dashboard preference per authenticated owner; absence preserves a never-initialized account. */
 export const dashboardAppearanceTable = pgTable(
   'DashboardAppearance',

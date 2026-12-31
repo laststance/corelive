@@ -4,6 +4,7 @@ import { ThemeProvider as NextThemesProvider } from 'next-themes'
 import type { ThemeProviderProps as NextThemesProviderProps } from 'next-themes'
 import type React from 'react'
 
+import { THEME_STORAGE_KEY } from '@/lib/constants/theme'
 import {
   DEFAULT_THEME_PREFERENCE,
   THEME_IDS,
@@ -60,7 +61,7 @@ export const ThemeProvider = function ThemeProvider({
       enableColorScheme={false}
       disableTransitionOnChange={false}
       themes={themes}
-      storageKey="corelive-theme"
+      storageKey={THEME_STORAGE_KEY}
       {...props}
     >
       {/* Self-heals a stale/legacy/tampered persisted theme to its normalized

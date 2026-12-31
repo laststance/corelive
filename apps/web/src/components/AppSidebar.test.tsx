@@ -17,13 +17,13 @@ const navigation = vi.hoisted(() => ({
 vi.mock('next/navigation', () => navigation)
 // Sidebar tests inspect the rendered destinations without mounting a Next router.
 vi.mock('next/link', () => ({ default: 'a' }))
-vi.mock('@/app/(main)/home/_components/Category', () => ({
+vi.mock('@/app/(account)/(main)/home/_components/Category', () => ({
   Category: () => null,
 }))
-vi.mock('@/app/(main)/home/_components/CategoryManageDialog', () => ({
+vi.mock('@/app/(account)/(main)/home/_components/CategoryManageDialog', () => ({
   CategoryManageDialog: () => null,
 }))
-vi.mock('@/app/(main)/home/_components/LogoutButton', () => ({
+vi.mock('@/app/(account)/(main)/home/_components/LogoutButton', () => ({
   LogoutButton: () => null,
 }))
 vi.mock('@/components/ThemeSelectorMenuItem', () => ({
