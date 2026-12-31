@@ -64,7 +64,7 @@ const OpenedCopySchema = z.object({
   version: z.string(),
   isInApplications: z.boolean(),
 })
-export type OpenedCopy = z.infer<typeof OpenedCopySchema>
+type OpenedCopy = z.infer<typeof OpenedCopySchema>
 
 /** Describes this start for {@link OpenedCopySchema}; `main.ts` sends it with the lock request.
  * @example app.requestSingleInstanceLock(describeThisCopy(bundle))
