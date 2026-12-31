@@ -277,11 +277,15 @@ export const isWidePicture = (name: PictureName): boolean =>
 export function HelpPicture({ name }: { name: PictureName }) {
   const { light, dark, alt, says } = PICTURES[name]
   return (
-    <figure style={{ maxWidth: light.width / PIXELS_PER_POINT }}>
+    <figure
+      // A small picture leaves its line below it some room.
+      style={{ maxWidth: Math.max(240, light.width / PIXELS_PER_POINT) }}
+    >
       <AppPicture
         light={light}
         dark={dark}
         alt={alt}
+        isFramed={name === 'menu-bar-icon'}
         width={light.width / PIXELS_PER_POINT}
         height={light.height / PIXELS_PER_POINT}
       />

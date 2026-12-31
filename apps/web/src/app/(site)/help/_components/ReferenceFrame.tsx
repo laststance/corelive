@@ -38,7 +38,7 @@ export function ReferenceFrame({
   count: string
   sections: readonly Omit<Part, 'id'>[]
   intro?: ReactNode
-  suggestions?: readonly string[]
+  suggestions?: readonly { label: string; word: string }[]
   children: ReactNode
 }) {
   const parts = sections.map((section) => ({

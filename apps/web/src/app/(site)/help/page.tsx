@@ -15,7 +15,12 @@ import { HelpSearch } from './_components/HelpSearch'
 import { InlineText } from './_components/InlineText'
 import { ReportMissing } from './_components/ReportMissing'
 import { StepNumber } from './_components/Steps'
-import { LOOK_IT_UP, REFERENCE_SUMMARIES, TOPICS } from './_content'
+import {
+  LOOK_IT_UP,
+  PROBLEM_TOPIC,
+  REFERENCE_SUMMARIES,
+  TOPICS,
+} from './_content'
 import { anchorFor } from './_content/anchors'
 
 export const metadata: Metadata = {
@@ -37,7 +42,7 @@ const QUESTION_LINK_CLASS =
 
 /** A title that a link on this page led to gets the quiet fill of the rows in the reference. */
 const MARKED_TITLE_CLASS =
-  'scroll-mt-8 outline-none target:-mx-3 target:rounded-md target:bg-muted target:px-3 target:py-1'
+  'scroll-mt-20 outline-none lg:scroll-mt-8 target:-mx-3 target:rounded-md target:bg-muted target:px-3 target:py-1'
 
 const TOPIC_TITLE_CLASS = cn('type-h3', MARKED_TITLE_CLASS)
 
@@ -50,13 +55,26 @@ export default async function HelpPage() {
       <p className="type-lead mt-3 max-w-[36rem] text-pretty text-muted-foreground">
         {CORELIVE_SENTENCE}
       </p>
-      <div className="mt-6 max-w-xl">
+      {/* It stays in view on a phone, as on every other page of the help. */}
+      <div className="mt-6 max-w-xl bg-background max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:max-w-none max-lg:px-4 max-lg:py-2">
         <HelpSearch className="h-12 text-base" />
       </div>
+      <p className="mt-4">
+        Something does not work?{' '}
+        <a href={`#${anchorFor(PROBLEM_TOPIC)}`} className={TEXT_LINK_CLASS}>
+          {PROBLEM_TOPIC}
+        </a>
+      </p>
 
-      <nav aria-label="Topics" className="type-body mt-4">
+      <nav aria-label="Topics" className="type-body mt-2">
         <ul className="flex flex-wrap gap-x-6">
-          {[...TOPICS.map(({ title }) => title), LOOK_IT_UP].map((title) => (
+          {[
+            ...TOPICS.map(({ title }) => title).filter(
+              (title) => title !== PROBLEM_TOPIC,
+            ),
+            LOOK_IT_UP,
+            PROBLEM_TOPIC,
+          ].map((title) => (
             <li key={title}>
               <a href={`#${anchorFor(title)}`} className={QUESTION_LINK_CLASS}>
                 {title}

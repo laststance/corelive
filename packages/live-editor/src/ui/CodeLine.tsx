@@ -79,11 +79,14 @@ export function CodeLine({
           className={cn('shrink-0 px-2.5', !isScripted && 'invisible')}
         >
           {result === 'copied' ? <Check /> : <Copy />}
-          Copy
+          {/* Both words take the same room, so nothing moves. */}
+          <span className="min-w-[6ch] text-left">
+            {result === 'copied' ? 'Copied' : 'Copy'}
+          </span>
         </Button>
       </div>
       <p role="status" className="type-small text-muted-foreground">
-        {result === 'copied' && 'Copied.'}
+        {result === 'copied' && <span className="sr-only">Copied.</span>}
         {result === 'failed' && refusal}
       </p>
     </div>

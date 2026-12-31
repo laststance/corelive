@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useMounted } from '@/hooks/use-mounted'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
-import { wordsOf } from '../_content/findHelp'
+import { isAlmost, LETTERS_FOR_A_GUESS, wordsOf } from '../_content/findHelp'
 
 /**
  * Offers the page of the help whose address looks most like the one that is not there.
@@ -31,7 +31,12 @@ export function ClosestPage({
     .map((page) => {
       const right = page.href.split('/').at(-1)!.split('-')
       const known = right.filter((word) =>
-        wrong.some((typed) => typed.startsWith(word) || word.startsWith(typed)),
+        wrong.some(
+          (typed) =>
+            typed.startsWith(word) ||
+            word.startsWith(typed) ||
+            (typed.length >= LETTERS_FOR_A_GUESS && isAlmost(word, typed)),
+        ),
       )
       return {
         ...page,

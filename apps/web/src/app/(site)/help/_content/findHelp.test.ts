@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { findHelp } from './findHelp'
+import { findHelp, reasonFor } from './findHelp'
 import { listSearchEntries, type SearchEntry } from './searchHelp'
 
 const entry = (
@@ -73,6 +73,13 @@ test.each([
   ['line disappeared', 'Where did my line go?'],
   ['search my notes', 'How do I find an old line?'],
   ['security', 'Where is my writing?'],
+  ['midnight', 'How do I get the same lines every day?'],
+  ['usb', 'How do I move CoreLive to a new Mac?'],
+  ['airdrop', 'How do I move CoreLive to a new Mac?'],
+  ['pdf', 'How do I open and save text files?'],
+  ['m1', 'What do I need to run CoreLive?'],
+  ['input monitoring', 'Why does my shortcut do nothing?'],
+  ['strikethrough', 'How do I bring a finished line back?'],
 ])('a person who types "%s" sees "%s" first', (query, title) => {
   // Act
   const titles = titlesFor(query)
@@ -191,4 +198,16 @@ test('the beginning of a word in a text finds an entry, also when another one ha
       ...members.map(({ title }) => title),
     ]),
   ).toEqual([['Menus', 'Open File…', 'Settings...']])
+})
+
+test('a result says why it is there, with the sentence that has the word', () => {
+  // Arrange
+  const result = entry('How do I get the same lines every day?', 'Questions', {
+    detail: 'Write them into Settings.',
+    more: 'Press Save.\nThe lines come at midnight. When CoreLive is closed, they come later.',
+  })
+
+  // Act / Assert
+  expect(reasonFor(result, ['midnight'])).toBe('The lines come at midnight.')
+  expect(reasonFor(result, ['lines'])).toBe('Write them into Settings.')
 })

@@ -31,6 +31,7 @@ export function textsOf({
   steps = [],
   ways = [],
   worked,
+  stuck,
   notes = [],
 }: Article): string[] {
   const inSteps = (list: readonly Step[]): string[] =>
@@ -49,6 +50,7 @@ export function textsOf({
       ],
     ),
     ...(worked ? [worked] : []),
+    ...(stuck ? [stuck] : []),
     ...notes,
   ]
 }
@@ -74,6 +76,8 @@ export function stepsFor(
 interface ReferenceSummary {
   slug: string
   title: string
+  /** What a link among questions says, where the title alone would be too short. */
+  linkName: string
   /** What is on the page and how much of it, for example `102 tools`. */
   count: string
 }
@@ -92,16 +96,19 @@ export const REFERENCE_SUMMARIES: readonly ReferenceSummary[] = [
   ...REFERENCE_PAGES.map((page) => ({
     slug: page.slug,
     title: page.title,
+    linkName: `All ${page.unit[1]} of ${page.title}`,
     count: countOf(page),
   })),
   {
     slug: 'agent-tools',
     title: 'Tools for AI agents',
+    linkName: 'All tools for AI agents',
     count: `${AGENT_TOOL_LIST.length} tools`,
   },
   {
     slug: 'keys',
     title: 'All keys',
+    linkName: 'All keys',
     count: `${KEY_GROUPS.reduce((sum, { entries }) => sum + entries.length, 0)} keys`,
   },
 ]
@@ -120,7 +127,7 @@ export function nameOfPage(target: string): string {
     /^reference\/([^#]+)(?:#(.+))?$/.exec(target) ?? []
   const page = REFERENCE_SUMMARIES.find((candidate) => candidate.slug === slug)
   if (!page) throw new Error(`The help has no page ${target}.`)
-  if (anchor === undefined) return page.title
+  if (anchor === undefined) return page.linkName
   const row = [
     ...KEY_GROUPS.flatMap(({ title, entries }) =>
       entries.map(({ text }) => ({

@@ -175,10 +175,8 @@ export const PICTURE_SCENES: Readonly<
       { fill: 'Name', with: 'Recipes' },
       { choose: 'For notes' },
       { click: 'Create' },
-      // The button above the note has the name of the open category, so another one is open now.
-      ...makeCategory('Work'),
       { click: 'Manage categories…' },
-      { click: 'Recipes' },
+      { clickLast: 'Recipes' },
     ],
     marks: { 1: 'Writing category', 2: 'For notes', 3: 'Save' },
   },
@@ -233,14 +231,14 @@ export const PICTURE_SCENES: Readonly<
   },
   dashboard: {
     window: 'dashboard',
-    width: 1120,
+    width: 820,
     height: 620,
-    // In December, the year in review opens by itself.
+    // In December, the year in review opens by itself, and its button is there only in that month.
     steps: [{ press: 'Escape' }],
   },
   'dashboard-parts': {
     window: 'dashboard',
-    width: 1120,
+    width: 820,
     height: 620,
     steps: [{ press: 'Escape' }],
     marks: {
@@ -248,9 +246,8 @@ export const PICTURE_SCENES: Readonly<
       2: 'Toggle Sidebar',
       3: 'Add category',
       4: 'Manage categories',
-      5: 'Year in review',
-      6: 'July',
-      7: '7 days',
+      5: 'November',
+      6: '7 days',
     },
   },
   'settings-chrome': {

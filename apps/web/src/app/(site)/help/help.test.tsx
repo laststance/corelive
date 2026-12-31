@@ -97,7 +97,7 @@ test('the start page has a link to every question and to every list of names', a
   const pages = helpAddresses().filter(
     (address) => address !== '/help' && !address.includes('#'),
   )
-  expect(pages).toHaveLength(46)
+  expect(pages).toHaveLength(47)
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
@@ -186,7 +186,7 @@ test('the list of pages marks the page that is open, and the first link jumps pa
   // Assert
   const [beside] = screen.getAllByRole('navigation', { name: 'Help pages' })
   const current = within(beside!).getByRole('link', {
-    name: 'Bring a finished line back',
+    name: 'How do I bring a finished line back?',
   })
   expect(current).toHaveAttribute('aria-current', 'page')
   expect(beside!.querySelectorAll('[aria-current]')).toHaveLength(1)
@@ -196,6 +196,60 @@ test('the list of pages marks the page that is open, and the first link jumps pa
   )
 })
 
+// Value: protects=what a person wrote on the new Mac before; fails_when=the steps replace that folder again;
+// no_claim=whether CoreLive can bring both together, which it cannot.
+test('moving to a new Mac keeps the folder that is there already', async () => {
+  // Act
+  show('/help/new-mac', await visitArticle('new-mac'))
+
+  // Assert
+  const part = screen.getByRole('region', { name: 'On the new Mac' })
+  expect(
+    within(part)
+      .getAllByRole('listitem')
+      .map((step) => step.textContent)
+      .slice(2, 4),
+  ).toEqual([
+    '3Rename the folder offline there to offline-old. It keeps what you wrote on this Mac.',
+    '4Put the folder offline from the old Mac in.',
+  ])
+  expect(part).not.toHaveTextContent('Replace')
+})
+
+test('every article with steps says what to do when they do not work', async () => {
+  // Arrange
+  const withSteps = ARTICLES.filter(({ steps }) => steps)
+  expect(withSteps.length).toBeGreaterThan(20)
+
+  for (const { slug } of withSteps) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert
+    expect(
+      screen.queryByText('If not:') ??
+        screen.queryByText(/^Does it still not work\?/),
+      slug,
+    ).toBeVisible()
+    cleanup()
+  }
+})
+
+test('an article with many cases begins with links to them', async () => {
+  // Act
+  show('/help/does-not-open', await visitArticle('does-not-open'))
+
+  // Assert
+  const list = screen.getByRole('navigation', { name: 'What fits' })
+  const [first] = within(list).getAllByRole('link')
+  expect(first).toHaveTextContent(
+    'CoreLive is still in the window of the downloaded file',
+  )
+  expect(
+    document.querySelector(first!.getAttribute('href')!),
+  ).toHaveTextContent('CoreLive is still in the window of the downloaded file')
+})
+
 test('a warning stands before the steps that need it', async () => {
   // Act
   show('/help/new-mac', await visitArticle('new-mac'))
@@ -203,7 +257,7 @@ test('a warning stands before the steps that need it', async () => {
   // Assert
   const warning = screen.getByRole('region', { name: 'Before you start' })
   expect(warning).toHaveTextContent(
-    /Lines that you finished on the new Mac already are lost/,
+    /The folder from the old Mac takes the place of the one on the new Mac/,
   )
   expect(
     warning.compareDocumentPosition(
@@ -288,7 +342,11 @@ test('the tool page has an example request for each tool, and says which ones on
   show('/help/reference/agent-tools', AgentToolsPage())
 
   // Assert
-  expect(screen.getByText(/ 18 of them only read\.$/)).toBeVisible()
+  expect(
+    screen.getByText(
+      / 18 of them only read\. CoreLive does not ask before an agent uses one\.$/,
+    ),
+  ).toBeVisible()
   const read = document.getElementById('read_draft')!
   expect(read).toHaveTextContent('Only reads')
   expect(read).toHaveTextContent('“What is in my current note?”')
@@ -358,7 +416,7 @@ test('search engines get the question, the answer and one address for each page'
   expect(
     await describeReference({ params: Promise.resolve({ slug: 'nothing' }) }),
   ).toEqual({})
-  expect(listArticles()).toHaveLength(40)
+  expect(listArticles()).toHaveLength(41)
   expect(listReferences()).toEqual([
     { slug: 'mac-settings' },
     { slug: 'live-editor' },
@@ -378,8 +436,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 40 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
-  expect(entries).toHaveLength(391)
+  // 41 questions, 6 lists, 217 names of screens and menus, 102 tools and 21 keys.
+  expect(entries).toHaveLength(392)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

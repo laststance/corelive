@@ -101,7 +101,7 @@ export function wordsOf(text: string): string[] {
 }
 
 /** Tells whether two words are the same except for one letter: a wrong, a missing, an extra or two swapped ones. */
-function isAlmost(word: string, typed: string): boolean {
+export function isAlmost(word: string, typed: string): boolean {
   if (Math.abs(word.length - typed.length) > 1) return false
   let start = 0
   while (start < word.length && word[start] === typed[start]) start += 1
@@ -118,7 +118,7 @@ function isAlmost(word: string, typed: string): boolean {
 }
 
 /** Short words have too many neighbors for a guess. */
-const LETTERS_FOR_A_GUESS = 5
+export const LETTERS_FOR_A_GUESS = 5
 
 /** How well a word fits that is the same except for one letter. A page with the word itself is always better. */
 const GUESS = 0.1
@@ -144,6 +144,7 @@ interface Prepared {
   titleWords: string[]
   otherWords: string[]
   detailWords: string[]
+  moreWords: string[]
 }
 
 const prepared = new WeakMap<SearchEntry, Prepared>()
@@ -158,14 +159,18 @@ function prepare(entry: SearchEntry): Prepared {
     keys: comparable(keys),
     titleWords: wordsOf(title),
     otherWords: wordsOf(words),
-    detailWords: wordsOf(`${detail} ${more}`),
+    detailWords: wordsOf(detail),
+    moreWords: wordsOf(more),
   }
   prepared.set(entry, made)
   return made
 }
 
-/** How well a typed word fits an entry; 0 means that the entry does not have it. */
-function scoreOf(typed: string, entry: Prepared): number {
+/**
+ * How well a typed word fits an entry; 0 means that the entry does not have it.
+ * @param isDeep - Looks into all sentences of the page too.
+ */
+function scoreOf(typed: string, entry: Prepared, isDeep: boolean): number {
   if (entry.title === typed || entry.keys === typed) return 100
   const best = (words: string[]): number =>
     Math.max(0, ...words.map((word) => fitOf(word, typed)))
@@ -180,11 +185,28 @@ function scoreOf(typed: string, entry: Prepared): number {
     best(entry.titleWords) * 50,
     other,
     best(entry.detailWords) * 8,
+    isDeep ? best(entry.moreWords) * 7 : 0,
   )
 }
 
-/** Finds entries for one spelling of what a person typed. */
+/**
+ * Finds entries for one spelling of what a person typed.
+ *
+ * Titles, first lines and search words come first. Only when no entry has every word there, the
+ * sentences of the pages count too: a page that only mentions a word would push the right one down.
+ */
 function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
+  const found = findAt(entries, query, false)
+  if (found.total > 0 && !found.isClose) return found
+  const deep = findAt(entries, query, true)
+  return deep.total > 0 && !deep.isClose ? deep : found.total > 0 ? found : deep
+}
+
+function findAt(
+  entries: readonly SearchEntry[],
+  query: string,
+  isDeep: boolean,
+): SearchResult {
   const typed = wordsOf(query)
   const subject = typed.filter((word) => !SMALL_WORDS.has(word))
   // "how do I" alone is no subject, so every word counts then.
@@ -194,7 +216,7 @@ function findBy(entries: readonly SearchEntry[], query: string): SearchResult {
   const whole = comparable(query.trim())
   const scored = entries.map((entry) => {
     const ready = prepare(entry)
-    const scores = needed.map((word) => scoreOf(word, ready))
+    const scores = needed.map((word) => scoreOf(word, ready, isDeep))
     // Only these small words tell two questions apart, such as "where are my notes".
     const small = typed.filter(
       (word) =>
@@ -289,4 +311,34 @@ export function findHelp(
     if (byKey.groups.length > 0 && !byKey.isClose) return byKey
   }
   return findBy(entries, query)
+}
+
+/**
+ * Finds the sentence of a result that has the words, when neither its title nor its first line has them.
+ *
+ * The search shows it below the title, so that a person sees why the page is among the results.
+ * @param entry - The result.
+ * @param words - What {@link findHelp} looked for.
+ * @returns The usual line below the title when nothing else fits better.
+ * @example reasonFor(entry, ['midnight']) // => 'The lines come at midnight, at the end of the note.'
+ */
+export function reasonFor(
+  { title, detail, more = '' }: SearchEntry,
+  words: readonly string[],
+): string {
+  const fitting = (text: string): number => {
+    const inText = wordsOf(text)
+    return words.filter((word) =>
+      inText.some((each) => fitOf(each, word) > GUESS),
+    ).length
+  }
+  const known = fitting(`${title} ${detail}`)
+  const best = more
+    .split(/\n|(?<=[.?!]) (?=[A-Z])/)
+    .map((sentence) => ({ sentence, count: fitting(sentence) }))
+    .reduce((left, right) => (right.count > left.count ? right : left), {
+      sentence: detail,
+      count: known,
+    })
+  return best.sentence
 }

@@ -48,6 +48,12 @@ const nextConfig = {
         destination: '/login-shell',
         permanent: true,
       },
+      {
+        // The address above a reference page looks as if it had a page of its own.
+        source: '/help/reference',
+        destination: '/help#reference',
+        permanent: false,
+      },
     ]
   },
   // Stable in Next.js 16 — auto-memoizes components via babel-plugin-react-compiler.

@@ -9,11 +9,15 @@ import type { Browser, Locator, Page } from 'playwright-core'
 
 import { installChromeStandIn } from '../chromeStandIn.mjs'
 
+import { findLines, frameWindow, type Badge } from './frameWindow'
+
 /** One thing that a person does in the window. */
 export type WindowStep =
   | { type: string }
   | { press: string }
   | { click: string }
+  /** The last one with this name, when the button above the note has it too. */
+  | { clickLast: string }
   | { fill: string; with: string }
   | { choose: string }
   /** Scrolls until this text is at the top, with some space above it. */
@@ -31,12 +35,6 @@ export interface Scene {
   steps: readonly WindowStep[]
   /** The number of each step of the article, with the name of what it is about. */
   marks: Readonly<Record<number, string>>
-}
-
-/** A number and the control or text that it points at. */
-interface Badge {
-  number: string
-  box: { x: number; y: number; width: number; height: number }
 }
 
 /** The page that the extension adds, in place of the one that is open in Chrome. */
@@ -78,6 +76,7 @@ async function perform(
   if ('type' in step) await page.keyboard.type(step.type)
   else if ('press' in step) await page.keyboard.press(step.press)
   else if ('click' in step) await named(page, step.click).first().click()
+  else if ('clickLast' in step) await named(page, step.clickLast).last().click()
   else if ('fill' in step)
     await page.getByRole('textbox', { name: step.fill }).fill(step.with)
   else if ('choose' in step) {
@@ -140,130 +139,6 @@ async function findBadges(page: Page, marks: Scene['marks']): Promise<Badge[]> {
   return badges
 }
 
-/**
- * Draws the numbers on the window. Runs inside the browser.
- *
- * A number stands left of its control when there is room, else on its edge, below, above or behind
- * it. It takes the first place where it covers no text, no icon, no other control and no other number.
- */
-function drawBadges({
-  badges,
-  isDark,
-}: {
-  badges: Badge[]
-  isDark: boolean
-}): void {
-  // A wide window is shown smaller, so its numbers have to be larger.
-  const size = window.innerWidth > 600 ? 30 : 20
-  const ink = isDark ? '#fafafa' : '#0a0a0a'
-  const paper = isDark ? '#0a0a0a' : '#ffffff'
-
-  /** What is behind an open menu is no obstacle. */
-  const isShown = (element: Element): boolean => {
-    const { x, y, width, height } = element.getBoundingClientRect()
-    const top = document.elementFromPoint(x + width / 2, y + height / 2)
-    return (
-      element.checkVisibility() &&
-      top !== null &&
-      (element.contains(top) || top.contains(element))
-    )
-  }
-  /** Letters, icons and the thumbs of sliders, which no number may cover. */
-  const taken: DOMRect[] = []
-  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-  while (texts.nextNode()) {
-    const { currentNode: text } = texts
-    if (!text.textContent?.trim() || !text.parentElement) continue
-    if (!isShown(text.parentElement)) continue
-    const range = document.createRange()
-    range.selectNodeContents(text)
-    taken.push(...range.getClientRects())
-  }
-  for (const picture of document.querySelectorAll(
-    'svg, img, [role="slider"], [role="switch"], [type="checkbox"]',
-  ))
-    if (isShown(picture)) taken.push(picture.getBoundingClientRect())
-  /** Their borders are free only for their own number. */
-  const controls = [
-    ...document.querySelectorAll('button, input, select, textarea'),
-  ]
-    .filter(isShown)
-    .map((control) => control.getBoundingClientRect())
-
-  const overlap = (
-    left: number,
-    top: number,
-    {
-      x,
-      y,
-      width,
-      height,
-    }: { x: number; y: number; width: number; height: number },
-  ): number =>
-    Math.max(0, Math.min(left + size, x + width) - Math.max(left, x)) *
-    Math.max(0, Math.min(top + size, y + height) - Math.max(top, y))
-
-  for (const { number, box } of badges) {
-    const middle = box.y + box.height / 2 - size / 2
-    const behind = box.x + box.width
-    const places = [
-      [box.x - size - 3, middle],
-      [box.x - size / 2, middle],
-      [box.x - size / 2, box.y - size / 2],
-      [box.x - size - 3, box.y - 2],
-      [box.x + box.width / 2 - size / 2, box.y + box.height + 2],
-      [box.x + box.width / 2 - size / 2, box.y - size - 2],
-      [behind + 3, middle],
-      [behind - size / 2, middle],
-      [behind - size / 2, box.y - size / 2],
-    ] as const
-    const others = controls.filter(
-      (control) =>
-        // A control around the target, or the target itself, is where the number belongs.
-        !(
-          control.x <= box.x + 1 &&
-          control.y <= box.y + 1 &&
-          control.right >= box.x + box.width - 1 &&
-          control.bottom >= box.y + box.height - 1
-        ),
-    )
-    const covered = ([left, top]: readonly [number, number]): number => {
-      const isOutside =
-        left < 1 ||
-        top < 1 ||
-        left + size > window.innerWidth - 1 ||
-        top + size > window.innerHeight - 1
-      return [...taken, ...others].reduce(
-        (sum, other) => sum + overlap(left, top, other),
-        isOutside ? size * size : 0,
-      )
-    }
-    const [left, top] = places.reduce((best, place) =>
-      covered(place) < covered(best) ? place : best,
-    )
-    const badge = document.createElement('div')
-    badge.textContent = number
-    Object.assign(badge.style, {
-      position: 'fixed',
-      zIndex: '2147483647',
-      left: `${left}px`,
-      top: `${top}px`,
-      width: `${size}px`,
-      height: `${size}px`,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: '50%',
-      font: `600 ${size * 0.6}px/1 -apple-system, system-ui, sans-serif`,
-      color: paper,
-      background: ink,
-      boxShadow: `0 0 0 2px ${paper}`,
-    })
-    document.body.append(badge)
-    taken.push(badge.getBoundingClientRect())
-  }
-}
-
 /** Counts the rows that the lower edge of the window, or of a list in it, cuts in two. Runs inside the browser. */
 function countCutRows(): number {
   let cut = 0
@@ -305,7 +180,7 @@ async function endBetweenRows(
 }
 
 /**
- * Opens a window, does the steps, draws the numbers, and takes the picture.
+ * Opens a window, does the steps, takes the picture, and puts the numbers around it.
  * @param browser - A headless browser; every picture gets a context of its own.
  * @param scene - The window and what happens in it.
  * @param colorScheme - The mode of the system.
@@ -346,11 +221,14 @@ export async function drawPicture(
     await page.waitForTimeout(900)
     await endBetweenRows(page, { width, height })
     await page.waitForTimeout(200)
-    await page.evaluate(drawBadges, {
-      badges: await findBadges(page, marks),
-      isDark: colorScheme === 'dark',
-    })
-    return await page.screenshot({ caret: 'hide' })
+    const lines = await findLines(page, await findBadges(page, marks))
+    return await frameWindow(
+      browser,
+      page,
+      await page.screenshot({ caret: 'hide' }),
+      lines,
+      colorScheme,
+    )
   } finally {
     await context.close()
   }

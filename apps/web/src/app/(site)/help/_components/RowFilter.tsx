@@ -1,6 +1,6 @@
 'use client'
 
-import { ListFilter } from 'lucide-react'
+import { ListFilter, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -77,7 +77,7 @@ export function RowFilter({
 }: {
   label: string
   parts: readonly Part[]
-  suggestions?: readonly string[]
+  suggestions?: readonly { label: string; word: string }[]
   children: ReactNode
 }) {
   const [query, setQuery] = useState('')
@@ -182,7 +182,7 @@ export function RowFilter({
             ref={field}
             type="search"
             aria-label={label}
-            placeholder={label}
+            placeholder="Filter"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -190,24 +190,35 @@ export function RowFilter({
               if (event.key === 'Escape' && !event.nativeEvent.isComposing)
                 clear()
             }}
-            className="pointer-coarse:h-11 h-10 text-ellipsis pl-9"
+            className="pointer-coarse:h-11 h-10 pl-9 pr-10 [&::-webkit-search-cancel-button]:hidden"
           />
+          {query && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Clear the filter"
+              onClick={clear}
+              className="absolute right-1 top-1/2 size-8 -translate-y-1/2"
+            >
+              <X aria-hidden="true" />
+            </Button>
+          )}
         </div>
         <PartMenu parts={parts} />
       </div>
       {suggestions.length > 0 && (
         <p className="noscript:hidden type-small mt-3 flex flex-wrap items-center gap-2 text-muted-foreground">
           Show only:
-          {suggestions.map((suggestion) => (
+          {suggestions.map(({ label: name, word }) => (
             <Button
-              key={suggestion}
+              key={word}
               variant="outline"
               size="sm"
-              aria-pressed={query === suggestion}
+              aria-pressed={query === word}
               className="aria-pressed:bg-muted"
-              onClick={() => setQuery(query === suggestion ? '' : suggestion)}
+              onClick={() => setQuery(query === word ? '' : word)}
             >
-              {suggestion}
+              {name}
             </Button>
           ))}
         </p>
@@ -217,7 +228,7 @@ export function RowFilter({
       </p>
       <div
         ref={list}
-        className="mt-6 space-y-14 [&_::highlight(help-found)]:underline [&_::highlight(help-found)]:decoration-2 [&_::highlight(help-found)]:underline-offset-4"
+        className="[&_::highlight(help-found)]:bg-foreground/15 mt-6 space-y-14"
       >
         {children}
         {count === 0 && (

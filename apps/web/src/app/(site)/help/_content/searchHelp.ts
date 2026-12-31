@@ -4,7 +4,7 @@ import { REFERENCE_PAGES } from './reference'
 import { AGENT_TOOLS } from './reference/agentTools'
 import { KEY_GROUPS } from './reference/keys'
 
-import { LOOK_IT_UP, REFERENCE_SUMMARIES, TOPICS } from '.'
+import { LOOK_IT_UP, REFERENCE_SUMMARIES, textsOf, TOPICS } from '.'
 
 /** One thing that the search can find. */
 export interface SearchEntry {
@@ -42,11 +42,9 @@ export function listSearchEntries(): SearchEntry[] {
         title: article.question,
         detail: plainText(article.answer),
         group: ARTICLES_GROUP,
-        words: `${article.words} ${article.label}`,
-        // The messages of a window are what people copy into a search.
-        more: (article.ways ?? [])
-          .map(({ title }) => plainText(title))
-          .join(' '),
+        words: article.words,
+        // Every sentence, because people copy a message of a window into a search.
+        more: textsOf(article).slice(1).map(plainText).join('\n'),
       })),
     ),
     ...REFERENCE_SUMMARIES.map(({ slug, title, count }) => ({
@@ -71,7 +69,7 @@ export function listSearchEntries(): SearchEntry[] {
             ...(entry.covers ?? []),
             ...(entry.also ?? []),
           ].join(' '),
-          more: (entry.choices ?? []).join(' '),
+          more: (entry.choices ?? []).join(', '),
         })),
       ),
     ),

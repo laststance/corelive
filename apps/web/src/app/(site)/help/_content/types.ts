@@ -42,9 +42,7 @@ export interface Way {
 /** One article. It answers one question. */
 export interface Article {
   slug: string
-  /** What a person does, in a few words of the question. Lists of pages show it. */
-  label: string
-  /** The question, as a person would ask it. It is the title of the page. */
+  /** The question, as a person would ask it. It is the title of the page, and every list shows it. */
   question: string
   /** The answer in one sentence. */
   answer: string
@@ -57,6 +55,8 @@ export interface Article {
   ways?: readonly Way[]
   /** What a person sees when it worked. */
   worked?: string
+  /** What to do when it did not. */
+  stuck?: string
   /** What else is good to know, after the steps. */
   notes?: readonly string[]
   picture?: PictureName

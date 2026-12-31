@@ -21,7 +21,7 @@ import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
-import { findHelp, type SearchResult } from '../_content/findHelp'
+import { findHelp, reasonFor, type SearchResult } from '../_content/findHelp'
 import type { SearchEntry } from '../_content/searchHelp'
 
 import { Keys } from './Keys'
@@ -328,7 +328,7 @@ export function HelpSearch({ className }: { className?: string }) {
                   heading={group}
                   className="**:[[cmdk-group-heading]]:px-3 **:[[cmdk-group-heading]]:py-2 p-0 pb-2"
                 >
-                  {entries.map(({ href, title, detail }) => (
+                  {entries.map(({ href, title, ...entry }) => (
                     <CommandItem
                       key={href}
                       value={href}
@@ -352,7 +352,10 @@ export function HelpSearch({ className }: { className?: string }) {
                           <Marked text={title} words={words} />
                         </span>
                         <span className="type-small line-clamp-2 text-muted-foreground group-data-[selected=true]/result:text-foreground">
-                          <Marked text={detail} words={words} />
+                          <Marked
+                            text={reasonFor({ href, title, ...entry }, words)}
+                            words={words}
+                          />
                         </span>
                       </a>
                     </CommandItem>
@@ -424,7 +427,12 @@ export function HelpSearch({ className }: { className?: string }) {
               </div>
             )}
             <div className="type-small flex items-center gap-4 border-t px-4 py-3 text-muted-foreground">
-              <p className="pointer-coarse:hidden flex items-center gap-4">
+              <p
+                className={cn(
+                  'pointer-coarse:hidden flex items-center gap-4',
+                  count === 0 && 'invisible',
+                )}
+              >
                 <span>
                   <Keys>↑</Keys> <Keys>↓</Keys> choose
                 </span>

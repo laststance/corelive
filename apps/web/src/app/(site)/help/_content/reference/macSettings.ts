@@ -287,6 +287,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Copy',
+          also: ['Copied'],
           text: 'Copies the text beside it: the first question for a new agent, a command for Terminal, or the command below “Another agent”.',
         },
       ],

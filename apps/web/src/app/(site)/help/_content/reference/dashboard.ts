@@ -161,19 +161,18 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: 'Year in review',
-          mark: 5,
           text: 'Shows how many lines you finished this year, on how many days, and your largest categories. The button is there in December.',
         },
         {
           name: 'A day of the heatmap',
-          mark: 6,
+          mark: 5,
           covers: [],
           text: 'Opens the day with its finished lines. Point at it to see how many there are.',
           fromData: ['ContributionGraph.tsx: formatCalendarDay(dateKey)'],
         },
         {
           name: '7 days, 30 days',
-          mark: 7,
+          mark: 6,
           covers: ['Activity period'],
           text: 'How many days the chart below your year shows.',
           choices: ['7 days', '30 days'],

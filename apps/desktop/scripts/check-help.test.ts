@@ -843,7 +843,6 @@ test('an article without a question, without a related page or with a dead one f
     [
       {
         slug: 'undo',
-        label: '',
         question: 'Undo a line',
         answer: '',
         related: [],
@@ -851,7 +850,6 @@ test('an article without a question, without a related page or with a dead one f
       },
       {
         slug: 'redo',
-        label: '',
         question: 'How do I redo?',
         answer: '',
         related: ['gone'],
@@ -875,7 +873,6 @@ test('a number on a picture that belongs to another step or row fails the check'
   // Arrange
   const article = {
     slug: 'needs-recovery',
-    label: 'Recovery',
     question: 'What does it mean?',
     answer: 'It could not open.',
     steps: ['Press **Retry**.', 'Press **Export files**.'],
@@ -922,7 +919,6 @@ test('a number on a picture that belongs to another step or row fails the check'
 test('an article that explains a row that is gone, or one of another article, fails the check', () => {
   // Arrange
   const article = {
-    label: 'Undo',
     question: 'How do I undo?',
     answer: 'Press it.',
     related: ['undo'],

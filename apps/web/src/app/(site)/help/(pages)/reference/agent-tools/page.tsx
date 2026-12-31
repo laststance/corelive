@@ -25,9 +25,12 @@ export default function AgentToolsPage() {
   return (
     <ReferenceFrame
       title="Tools for AI agents"
-      text={`This is what an AI agent can do in CoreLive after you [connect it](/help/ai-agents). Say what you want in your own words, and the agent chooses the tool. ${READING_COUNT} of them only read.`}
+      text={`This is what an AI agent can do in CoreLive after you [connect it](/help/ai-agents). Say what you want in your own words, and the agent chooses the tool. ${READING_COUNT} of them only read. CoreLive does not ask before an agent uses one.`}
       count={`${AGENT_TOOL_LIST.length} tools`}
-      suggestions={['Only reads', 'Careful']}
+      suggestions={[
+        { label: 'Tools that only read', word: 'Only reads' },
+        { label: 'Tools with a warning', word: 'Careful' },
+      ]}
       sections={AGENT_TOOLS.map(({ title, tools }) => ({
         title,
         count: tools.length,
