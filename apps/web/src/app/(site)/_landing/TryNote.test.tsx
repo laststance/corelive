@@ -176,27 +176,120 @@ test.each([
   expect(EXAMPLE_TEXT).toHaveLength(92)
 })
 
+// Value: protects=a visitor never sees half of a "- [x]", on a phone and with an input method too; fails_when=one letter of the mark is deleted alone, or a letter of the words opens the line; no_claim=which key or button deletes it
 test.each([
-  ['right behind the check mark', '- [x] '.length, 0, '- [x] '.length],
-  ['inside the hidden letters', '- ['.length, 0, '- [x] '.length],
-  ['in the words', '- [x] Wat'.length, '- [x] Wat'.length, '- [x] Wat'.length],
-  ['at the start of the row', 0, 0, 0],
+  // what, first line after the browser's change, caret then, line that is shown, caret there
+  [
+    'deleting the space behind the check mark',
+    '- [x]Water the plants',
+    5,
+    'Water the plants',
+    0,
+  ],
+  [
+    'deleting a hidden letter',
+    '- x] Water the plants',
+    2,
+    'Water the plants',
+    0,
+  ],
+  [
+    'deleting from the middle of the mark to the start',
+    '] Water the plants',
+    0,
+    'Water the plants',
+    0,
+  ],
+  [
+    'deleting a part of the mark with a word',
+    '- [ the plants',
+    3,
+    ' the plants',
+    0,
+  ],
+  [
+    'deleting a letter of the words',
+    '- [x] ater the plants',
+    6,
+    '- [x] ater the plants',
+    6,
+  ],
+  [
+    'writing a word in place of the mark',
+    'Task Water the plants',
+    5,
+    'Task Water the plants',
+    5,
+  ],
 ])(
-  'Backspace %s never leaves half of a "- [x]" behind',
-  (_name, caret, start, end) => {
+  '%s leaves a line that reads well',
+  (_name, typed, caret, shown, caretAfter) => {
     // Arrange
+    const others = EXAMPLE_TEXT.slice(EXAMPLE_TEXT.indexOf('\n'))
     render(<TryNote />)
     const field = screen.getByRole<HTMLTextAreaElement>('textbox')
     field.focus()
-    field.setSelectionRange(caret, caret)
+    field.setSelectionRange(6, 6)
+    fireEvent.select(field)
 
     // Act
-    fireEvent.keyDown(field, { key: 'Backspace' })
+    fireEvent.change(field, {
+      target: {
+        value: typed + others,
+        selectionStart: caret,
+        selectionEnd: caret,
+      },
+    })
 
-    // Assert: the browser deletes the selection, or the letter before the caret
-    expect([field.selectionStart, field.selectionEnd]).toEqual([start, end])
+    // Assert
+    expect(field).toHaveValue(shown + others)
+    expect(field.selectionStart).toBe(caretAfter)
+
+    // Act / Assert: Undo puts the text and the caret back
+    fireEvent.keyDown(field, { key: 'z', metaKey: true })
+    expect(field).toHaveValue(EXAMPLE_TEXT)
+    expect(field.selectionStart).toBe(6)
   },
 )
+
+test('a letter in place of the mark stays, also when the mark begins with it', () => {
+  // Arrange
+  const others = EXAMPLE_TEXT.slice(EXAMPLE_TEXT.indexOf('\n'))
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+
+  // Act: the mark is selected, and "-" is typed. Only this event says that something was typed.
+  Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'value',
+  )!.set!.call(field, `-Water the plants${others}`)
+  field.setSelectionRange(1, 1)
+  fireEvent(
+    field,
+    new InputEvent('input', { bubbles: true, inputType: 'insertText' }),
+  )
+
+  // Assert
+  expect(field).toHaveValue(`-Water the plants${others}`)
+  expect(field.selectionStart).toBe(1)
+})
+
+test('one of two spaces before the words can go without the check mark', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  fireEvent.change(field, { target: { value: '- [x]  Ship it' } })
+
+  // Act
+  fireEvent.change(field, {
+    target: { value: '- [x] Ship it', selectionStart: 6, selectionEnd: 6 },
+  })
+
+  // Assert
+  expect(field).toHaveValue('- [x] Ship it')
+  expect(field.selectionStart).toBe(6)
+})
 
 test('the keys on another control belong to that control', () => {
   // Arrange

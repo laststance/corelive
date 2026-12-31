@@ -24,7 +24,6 @@ import {
   useState,
   useSyncExternalStore,
   type InputEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
@@ -96,22 +95,44 @@ const nextLineAt = (text: string, caret: number): number | null =>
 const finishAt = (note: DemoNote, caret: number, now: number) =>
   finishLine(note, lineAtCaret(note.text, caret), now)
 
-/**
- * Lets Backspace right behind the check mark take the whole mark away, so the line is open again.
- * One letter less would show the raw "- [x]" to somebody who has never seen it.
+/** Finds the hidden "- [x] " around a place in the note.
+ * @returns Its two ends, or null when the place is not between its letters.
+ * @example markAround('- [x] Ship it', 5) // => [0, 6]
  */
-const selectWholeMark = ({
-  key,
-  currentTarget: field,
-}: ReactKeyboardEvent<HTMLTextAreaElement>): void => {
-  const { value, selectionStart: caret } = field
-  if (key !== 'Backspace' || caret !== field.selectionEnd) return
-  const { row, start } = rowAt(value, caret)
-  const indent = row.length - row.trimStart().length
-  const markEnd = splitFinishedLine(row)?.prefix.length ?? 0
-  // At the very start of the row, Backspace joins two lines as everywhere.
-  if (caret > start + indent && caret <= start + markEnd)
-    field.setSelectionRange(start + indent, start + markEnd)
+const markAround = (text: string, place: number): [number, number] | null => {
+  const { row, start } = rowAt(text, place)
+  const markStart = start + row.length - row.trimStart().length
+  // More spaces than the one behind the bracket belong to the words.
+  const markEnd = splitFinishedLine(row) ? start + row.indexOf(']') + 2 : start
+  return place > markStart && place < markEnd ? [markStart, markEnd] : null
+}
+
+/**
+ * Takes a check mark away as a whole when a part of its hidden "- [x] " was deleted. The rest of the
+ * letters would mean nothing to a visitor, and without the mark the line is open again.
+ *
+ * It looks at the text and not at the keys, because a phone and an input method delete without Backspace.
+ * @param before - The note before the change.
+ * @param after - The note after it.
+ * @param caret - The caret after it.
+ * @returns The note without the mark, or null when nothing was only deleted, or no mark was cut.
+ * @example deleteWholeMarks('- [x] Ship it', '- [x]Ship it', 5) // => { text: 'Ship it', caret: 0 }
+ */
+const deleteWholeMarks = (
+  before: string,
+  after: string,
+  caret: number,
+): { text: string; caret: number } | null => {
+  const end = caret + before.length - after.length
+  if (end <= caret || after !== before.slice(0, caret) + before.slice(end))
+    return null
+  const from = markAround(before, caret)?.[0]
+  const to = markAround(before, end)?.[1]
+  if (from === undefined && to === undefined) return null
+  return {
+    text: before.slice(0, from ?? caret) + before.slice(to ?? end),
+    caret: from ?? caret,
+  }
 }
 
 /** How long a second click counts as part of the first one and not as a new wish. */
@@ -411,6 +432,18 @@ export function TryNote() {
                       nativeEvent instanceof window.InputEvent
                         ? nativeEvent.inputType
                         : ''
+                    // A letter in place of the mark can look like a deletion, when it is one of the mark's own.
+                    const opened = kind.startsWith('insert')
+                      ? null
+                      : deleteWholeMarks(note.text, text, caret)
+                    if (opened) {
+                      const next = {
+                        note: followText(note, opened.text, opened.caret, at),
+                        caret: opened.caret,
+                      }
+                      show(change(history, next, lastCaretRef.current, null))
+                      return
+                    }
                     const next = {
                       note: followText(note, text, caret, at),
                       caret,
@@ -484,13 +517,16 @@ export function TryNote() {
                     // Safari puts the caret at the start when somebody comes with the Tab key, and does it after this event.
                     if (!isPointerRef.current)
                       requestAnimationFrame(() => {
-                        if (field.selectionEnd > 0) return
+                        if (
+                          document.activeElement !== field ||
+                          field.selectionEnd > 0
+                        )
+                          return
                         field.setSelectionRange(kept, kept)
                         moveCaret(kept)
                       })
                   }}
                   onKeyDown={(event) => {
-                    selectWholeMark(event)
                     // An input method takes this key before any letter arrives, so its new line has to be there now.
                     // Without room for a letter behind it, it would stay behind as an empty row.
                     if (

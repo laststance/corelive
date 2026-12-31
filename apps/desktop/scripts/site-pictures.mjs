@@ -31,7 +31,9 @@ const READ_PAGE = {
 
 /** The place on earth where it is the afternoon now, so that the lines of today have times of a day. */
 const afternoon = (() => {
-  const offset = 16 - new Date().getUTCHours()
+  const hours = 16 - new Date().getUTCHours()
+  // No zone is more than 14 hours ahead, and the afternoon of yesterday serves as well.
+  const offset = hours > 14 ? hours - 24 : hours
   // The names of these zones count the other way round.
   return offset === 0
     ? 'Etc/GMT'

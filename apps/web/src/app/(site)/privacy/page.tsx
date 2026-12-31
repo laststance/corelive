@@ -176,15 +176,15 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What stays after that?',
         answer:
-          'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. Your browser keeps that number too, so that it does not show your lines again. CoreLive also deletes your sign-in at Clerk. Neon’s earlier states of the database hold the account for 30 days at most.',
+          'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. Your browser keeps that number too, so that it does not show your lines again. Your sign-in at Clerk goes last. If that does not work, the page says so, and you press Delete account again. Neon’s earlier states of the database hold the account for 30 days at most.',
       },
       {
         question: 'How do I get a copy of my data?',
         answer: (
           <>
             Download as text, in the settings of CoreLive Dashboard, gives you
-            every finished line in one file. On your Mac, everything is in this
-            folder.
+            every finished line in one file. On your Mac, this folder has
+            everything but the files that you saved elsewhere.
             <CodeLine label="Copy the folder with your data">
               ~/Library/Application Support/CoreLive
             </CodeLine>
