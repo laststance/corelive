@@ -20,3 +20,9 @@ jobs:
       - uses: ./.github/actions/prepare
       - name: Lint
         run: pnpm lint
+      # Fails when a setting, menu item, button or agent tool has no help on the website.
+      - name: Check that the help is complete
+        run: pnpm check:help
+      # The other tests of `pnpm test:tools` need a built app, so CI runs only this file.
+      - name: Test the help check
+        run: pnpm test:tools apps/desktop/scripts/check-help.test.ts

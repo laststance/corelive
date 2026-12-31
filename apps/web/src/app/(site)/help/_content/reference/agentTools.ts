@@ -20,7 +20,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'append_unfinished_task',
         title: 'Add a line',
         text: 'Adds one line that is not finished yet to the end of a note.',
-        ask: 'Add “Send the invoice” to my note.',
+        ask: 'Add ‘Send the invoice’ to my note.',
       },
       {
         name: 'get_task_addition_result',
@@ -75,7 +75,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'move_completion',
         title: 'Move a finished line to another category',
         text: 'The words and the time of the line stay as they are.',
-        ask: 'Move “Read chapter 3” to Reading.',
+        ask: 'Move ‘Read chapter 3’ to Reading.',
       },
       {
         name: 'correct_completion_time',
@@ -231,13 +231,13 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'assign_task_to_skill',
         title: 'Give a finished line a skill',
         text: 'Puts a finished line under one of your skills.',
-        ask: 'Put “Read chapter 3” under Reading in the Skill Tree.',
+        ask: 'Put ‘Read chapter 3’ under Reading in the Skill Tree.',
       },
       {
         name: 'remove_skill_assignment',
         title: 'Take a finished line out of a skill',
         text: 'The line stays finished and has no skill again.',
-        ask: 'Take “Fix the bike” out of Cooking.',
+        ask: 'Take ‘Fix the bike’ out of Cooking.',
       },
       {
         name: 'open_skill_tree',
@@ -425,13 +425,13 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         name: 'retry_completion_sync',
         title: 'Send one finished line again',
         text: 'Tries only that line.',
-        ask: 'Try to send “Buy bread” again.',
+        ask: 'Try to send ‘Buy bread’ again.',
       },
       {
         name: 'resolve_completion_conflict',
         title: 'Choose between two versions of a finished line',
         text: 'Keeps the version of this Mac or the one of your account.',
-        ask: 'For “Buy bread”, keep the version on this Mac.',
+        ask: 'For ‘Buy bread’, keep the version on this Mac.',
       },
       {
         name: 'resolve_sync_detail',

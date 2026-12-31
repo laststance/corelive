@@ -20,12 +20,13 @@ export const TOPICS: readonly Topic[] = [
     articles: [
       {
         slug: 'first-line',
+        label: 'Your first line',
         question: 'How do I write my first line?',
         answer:
           'Open CoreLive, write a line, and press [[⌘ Enter]]. The line is finished, and it stays in your note.',
         steps: [
           'Open CoreLive. The window opens with an empty note.',
-          'Write one thing, for example `Water the plants`.',
+          'Write one thing, for example: Water the plants.',
           'Press [[⌘ Enter]]. The words get a strike, and the line keeps its place.',
           'Press [[Enter]], and write the next one.',
         ],
@@ -39,6 +40,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'finish-a-line',
+        label: 'Finish a line',
         question: 'How do I finish a line?',
         answer: 'Put the caret in the line, and press [[⌘ Enter]].',
         steps: [
@@ -58,6 +60,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'undo',
+        label: 'Undo a finished line',
         question: 'How do I bring a finished line back?',
         answer:
           'Press **Details**, find the line, and press **Undo** below it. There is no time limit.',
@@ -81,6 +84,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'clear-finished-lines',
+        label: 'Clear finished lines',
         question: 'Can finished lines leave my note?',
         answer:
           'Yes. Turn on **Clear finished lines** in **Settings ▸ LiveEditor**.',
@@ -107,6 +111,7 @@ export const TOPICS: readonly Topic[] = [
     articles: [
       {
         slug: 'categories',
+        label: 'Categories',
         question: 'How do I sort lines into categories?',
         answer:
           'Every category has its own note. Choose one in the menu above your writing, and write there.',
@@ -129,6 +134,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'notes',
+        label: 'Notes',
         question: 'How do I write notes that are not tasks?',
         answer:
           'Mark a category **For notes**. There, [[⌘ Enter]] starts a new line, and nothing is finished.',
@@ -146,6 +152,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'daily-lines',
+        label: 'Daily lines',
         question: 'How do I get the same lines every day?',
         answer:
           'Write them into **Settings ▸ LiveEditor ▸ Daily lines**. CoreLive adds them to a note once a day.',
@@ -175,6 +182,7 @@ export const TOPICS: readonly Topic[] = [
     articles: [
       {
         slug: 'open-from-any-app',
+        label: 'Shortcut',
         question: 'How do I open CoreLive from any app?',
         answer: 'Press [[⌥ Space]]. Press it again, and the window is gone.',
         steps: [
@@ -193,6 +201,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'keep-the-window',
+        label: 'Window',
         question: 'How do I keep the window where I need it?',
         answer:
           'Settings has a switch for each way: on top of other apps, on every desktop, or gone when you leave.',
@@ -211,6 +220,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'dock-and-menu-bar',
+        label: 'Icons',
         question: 'How do I hide the CoreLive icon?',
         answer:
           'Turn on **Hide App Icon** for the Dock, or turn off **Show in Menu Bar**, in **Settings ▸ Application**.',
@@ -233,6 +243,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'theme-and-text',
+        label: 'Colors and text',
         question: 'How do I change the colors and the text?',
         answer:
           'Colors are in **Settings ▸ Appearance**, and the font and its size are in **Settings ▸ LiveEditor**.',
@@ -255,6 +266,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'sound',
+        label: 'Sound',
         question: 'How do I turn off the sound?',
         answer:
           'Turn off **Shortcut opening sound** in **Settings ▸ Shortcuts & Sound**.',
@@ -279,6 +291,7 @@ export const TOPICS: readonly Topic[] = [
     articles: [
       {
         slug: 'files',
+        label: 'Text files',
         question: 'How do I open and save text files?',
         answer:
           'Press [[⌘O]] to open a file as a note, and [[⌘S]] to write the note to its file.',
@@ -298,6 +311,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'where-is-my-writing',
+        label: 'Where your writing is',
         question: 'Where is my writing?',
         answer:
           'It is on your Mac, in the folder `~/Library/Application Support/CoreLive/offline/`.',
@@ -315,6 +329,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'copy-of-my-writing',
+        label: 'Copy of your writing',
         question: 'How do I make a copy of my writing?',
         answer:
           'Press **Details**, go to the end, and press **Export writing**. You get one file with everything.',
@@ -333,6 +348,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'new-mac',
+        label: 'A new Mac',
         question: 'How do I move CoreLive to a new Mac?',
         answer:
           'Copy the folder `~/Library/Application Support/CoreLive/offline/` to the same place on the new Mac.',
@@ -352,6 +368,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'updates',
+        label: 'Updates',
         question: 'How do I get the newest version?',
         answer:
           'CoreLive looks for a new version by itself, and asks before it installs one.',
@@ -377,6 +394,7 @@ export const TOPICS: readonly Topic[] = [
     articles: [
       {
         slug: 'chrome',
+        label: 'Chrome extension',
         question: 'How do I add a page from Chrome?',
         answer:
           'Add the CoreLive extension once. Then press its button on a page you read, and the page is a finished line.',
@@ -401,6 +419,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'ai-agents',
+        label: 'AI agents',
         question: 'How do I connect an AI agent?',
         answer:
           'Add the command of CoreLive to your agent. Then it can read and write your notes and finished lines through MCP.',
@@ -445,6 +464,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'account',
+        label: 'Account',
         question: 'Do I need an account?',
         answer:
           'No. You need one only for CoreLive Dashboard, which shows your year in the browser.',
@@ -464,6 +484,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'dashboard',
+        label: 'CoreLive Dashboard',
         question: 'How do I see my year?',
         answer:
           'Open CoreLive Dashboard in your browser. Each cell of its heatmap is one day of the last 365.',
@@ -484,6 +505,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'sign-out',
+        label: 'Sign out',
         question: 'What happens when I sign out?',
         answer:
           'Your writing stays on this Mac, and CoreLive sends nothing more to your account.',
@@ -505,6 +527,7 @@ export const TOPICS: readonly Topic[] = [
     articles: [
       {
         slug: 'window-is-gone',
+        label: 'The window is gone',
         question: 'Where did my window go?',
         answer:
           'It is hidden, and your writing is saved. Your shortcut brings it back. On a new Mac it is [[⌥ Space]].',
@@ -526,6 +549,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'shortcut-does-nothing',
+        label: 'The shortcut does nothing',
         question: 'Why does my shortcut do nothing?',
         answer:
           'Another app uses the same keys, the shortcut is off, or macOS does not let CoreLive notice the key.',
@@ -543,6 +567,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'enter-starts-a-new-line',
+        label: '⌘ Enter starts a new line',
         question: 'Why does ⌘ Enter only start a new line?',
         answer:
           'The category is marked **For notes**, and there nothing is finished.',
@@ -556,6 +581,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'not-saved',
+        label: 'Not saved',
         question: 'What does “Not saved” mean?',
         answer:
           'CoreLive could not write your text to this Mac. The text is still in the window, so do not quit yet.',
@@ -578,6 +604,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'needs-recovery',
+        label: 'Recovery',
         question: 'What does “Your writing needs recovery” mean?',
         answer:
           'CoreLive could not open its file safely. The original files are still on your Mac.',
@@ -595,6 +622,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'missing-in-dashboard',
+        label: 'Missing in the Dashboard',
         question: 'Why is a finished line missing in the Dashboard?',
         answer:
           'It is still waiting on your Mac, or this Mac is not connected with your account.',
@@ -610,6 +638,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'chrome-does-not-add',
+        label: 'Chrome cannot add a page',
         question: 'Why can’t Chrome add the page?',
         answer:
           'The small window of the extension says why. Here is what to do for each message.',
@@ -628,6 +657,7 @@ export const TOPICS: readonly Topic[] = [
       },
       {
         slug: 'agent-does-not-connect',
+        label: 'The agent finds no CoreLive',
         question: 'Why does my AI agent not find CoreLive?',
         answer:
           'Most often the path in the command is wrong, or the agent was not restarted.',

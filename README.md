@@ -14,63 +14,15 @@ You need a Mac with Apple silicon and macOS 13 or later.
 
 Releases are signed and notarized by Apple. CoreLive looks for updates and asks before it installs one.
 
-## Write and finish lines
+## Help
 
-- `⌘ Enter` finishes the line with the caret. The line stays in the note with a strike.
-- **Details** lists the lines you finished. **Undo** there has no time limit, and **Change category** moves a finished line.
-- The category menu above the note holds your categories. A category can have categories inside it, on two levels.
-- Mark a category **For notes** to write freely. `⌘ Enter` starts a new line there, and Markdown is highlighted.
-- **Settings ▸ LiveEditor ▸ Daily lines** adds the same lines to a note once a day.
-- **Settings ▸ Shortcuts & Sound** sets a key that opens LiveEditor from any app.
+[www.corelive.app/help](https://www.corelive.app/help) explains everything, from the first line to every setting, menu item, and key. In CoreLive, choose **Help ▸ Documentation**.
 
-## Open and save files
-
-**File ▸ Open File…** (`⌘O`) opens a text file as a note. **File ▸ Save to File** (`⌘S`) writes the note to its file. The note also stays in CoreLive. When another app has changed the file, CoreLive asks before it writes.
-
-## Add the page you read in Chrome
-
-1. In **Settings ▸ Application**, turn on **Chrome extension**.
-2. Press **Show Extension Folder**.
-3. In Chrome, open `chrome://extensions`, and turn on **Developer mode**.
-4. Drop the folder on the page.
-
-Press the CoreLive button in the toolbar, or `⌥⇧K`, to add the page to your finished lines.
-
-## Connect an AI agent
-
-An agent on the same Mac can read and write your notes and tasks through MCP. Register this command in your agent:
-
-```text
-/Applications/CoreLive.app/Contents/Helpers/corelive-mcp
-```
-
-For Claude Code and Codex, run one of these commands in Terminal:
-
-```sh
-claude mcp add --scope user --transport stdio corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"
-codex mcp add corelive -- "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp"
-```
-
-Agents with a settings file, such as Cursor, use this entry:
-
-```json
-{
-  "mcpServers": {
-    "corelive": {
-      "command": "/Applications/CoreLive.app/Contents/Helpers/corelive-mcp",
-      "args": []
-    }
-  }
-}
-```
-
-To check the connection, ask your agent: "Read my current note, add 'Send the invoice' as a task, and tell me what I finished today."
-
-## Where your writing is
-
-Your writing is on your Mac, in `~/Library/Application Support/CoreLive/offline/`. To move to a new Mac, copy that whole folder. Time Machine and Migration Assistant copy it too.
-
-[CoreLive Dashboard](https://corelive.app/home) is optional. When you sign in and connect a Mac, the text, times, and categories of finished lines go to your account. Your notes and files stay on the Mac.
+- [Finish a line](https://www.corelive.app/help/finish-a-line), and [bring it back](https://www.corelive.app/help/undo)
+- [Open and save text files](https://www.corelive.app/help/files)
+- [Add a page from Chrome](https://www.corelive.app/help/chrome)
+- [Connect an AI agent](https://www.corelive.app/help/ai-agents), and [what it can do](https://www.corelive.app/help/reference/agent-tools)
+- [Where your writing is](https://www.corelive.app/help/where-is-my-writing), and [what goes to an account](https://www.corelive.app/help/account)
 
 ## Develop
 
@@ -94,6 +46,8 @@ You need [Docker](https://docs.docker.com/get-docker/), [pnpm](https://pnpm.io/)
 `pnpm electron:dev` starts the Mac app together with the web app. `pnpm electron:build:ts && pnpm electron` starts it alone.
 
 Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, the theme check, and Fallow. Tests that need a real database run with `pnpm test:db`.
+
+`pnpm check:help` compares the help in `apps/web/src/app/(site)/help/_content` with the app. It fails when a setting, menu item, button, or agent tool has no help, or when the help names one that is gone. After a change of LiveEditor or Settings, `pnpm electron:build:ts && pnpm help:pictures` makes the pictures of the help again.
 
 ### Check a change without touching the desktop
 

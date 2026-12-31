@@ -22,7 +22,7 @@ const here = fileURLToPath(new URL('.', import.meta.url))
 const repository = resolve(here, '../../..')
 const PICTURES = join(repository, 'apps/web/src/app/(site)/help/_pictures')
 const TSX = join(repository, 'node_modules/tsx/dist/cli.mjs')
-/** The width of the Settings window on a new Mac; LiveEditor works at this width too. */
+/** The width of the Settings window on a new Mac. */
 const WIDTH = 360
 
 /** One thing that a person does in the window. The script in the browser reads these. */
@@ -42,6 +42,8 @@ interface Picture {
   window: 'local-only' | 'recovery' | 'settings'
   /** The state of Settings, as `qa-fixture-states.ts` names it. */
   state?: string
+  /** Without one, the width of the Settings window; LiveEditor works at that width too. */
+  width?: number
   height: number
   steps: Step[]
 }
@@ -63,6 +65,18 @@ const makeCategory = (name: string): Step[] => [
 const PICTURE_STEPS: Readonly<Record<PictureName, Picture>> = {
   'finished-line': {
     window: 'local-only',
+    height: 300,
+    steps: [
+      ...finish('Water the plants'),
+      { type: 'Call the dentist' },
+      { press: 'Enter' },
+      { type: 'Plan the weekend' },
+    ],
+  },
+  'first-line': {
+    window: 'local-only',
+    // The width of LiveEditor on a new Mac.
+    width: 480,
     height: 300,
     steps: [
       ...finish('Water the plants'),
@@ -243,7 +257,7 @@ function browser(...args: string[]): string {
 /** Makes one picture in both color schemes. Each scheme gets a fixture of its own, with an empty note. */
 async function makePicture(
   name: PictureName,
-  { window, state = 'application', height, steps }: Picture,
+  { window, state = 'application', width = WIDTH, height, steps }: Picture,
   folder: string,
 ): Promise<void> {
   const args =
@@ -261,7 +275,7 @@ async function makePicture(
     }
     const input = JSON.stringify({
       url: { light, dark },
-      width: WIDTH,
+      width,
       height,
       steps,
       files,

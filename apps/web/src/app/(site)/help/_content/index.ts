@@ -2,7 +2,10 @@ import { anchorFor } from './anchors'
 import { TOPICS } from './articles'
 import { REFERENCE_PAGES } from './reference'
 import { AGENT_TOOLS } from './reference/agentTools'
+import { KEY_GROUPS } from './reference/keys'
 import type { AgentTool, Article, ReferencePage } from './types'
+
+export { TOPICS }
 
 /** All articles in one list, in the order of the start page. */
 export const ARTICLES: readonly Article[] = TOPICS.flatMap(
@@ -10,7 +13,7 @@ export const ARTICLES: readonly Article[] = TOPICS.flatMap(
 )
 
 /** One reference page, as the lists of pages show it. */
-export interface ReferenceSummary {
+interface ReferenceSummary {
   slug: string
   title: string
   /** What is on the page and how much of it, for example `102 tools`. */
@@ -26,7 +29,7 @@ export const AGENT_TOOL_LIST: readonly AgentTool[] = AGENT_TOOLS.flatMap(
   ({ tools }) => tools,
 )
 
-/** Every key of the menus and of the reference, for the page with all keys. */
+/** The reference pages, in the order of the lists. */
 export const REFERENCE_SUMMARIES: readonly ReferenceSummary[] = [
   ...REFERENCE_PAGES.map((page) => ({
     slug: page.slug,
@@ -38,8 +41,35 @@ export const REFERENCE_SUMMARIES: readonly ReferenceSummary[] = [
     title: 'Tools for AI agents',
     count: `${AGENT_TOOL_LIST.length} tools`,
   },
-  { slug: 'keys', title: 'All keys', count: 'Keyboard' },
+  {
+    slug: 'keys',
+    title: 'All keys',
+    count: `${KEY_GROUPS.reduce((sum, { entries }) => sum + entries.length, 0)} keys`,
+  },
 ]
+
+/**
+ * Finds what to call a page in a link to it.
+ * @param target - The address behind `/help/`, with or without a row of a reference page.
+ * @returns The question of an article, the title of a reference page, or the name of the row.
+ * @throws When there is no such page. `pnpm check:help` finds that before a visitor does.
+ * @example nameOfPage('reference/mac-settings#appearance-palette') // => 'Palette, in Settings of the Mac app'
+ */
+export function nameOfPage(target: string): string {
+  const article = ARTICLES.find(({ slug }) => slug === target)
+  if (article) return article.question
+  const [slug, anchor] = target.replace('reference/', '').split('#')
+  const page = REFERENCE_SUMMARIES.find((candidate) => candidate.slug === slug)
+  if (!page) throw new Error(`The help has no page ${target}.`)
+  if (anchor === undefined) return page.title
+  const row = REFERENCE_PAGES.find((candidate) => candidate.slug === slug)
+    ?.groups.flatMap(({ title, entries }) =>
+      entries.map(({ name }) => ({ name, id: anchorFor(title, name) })),
+    )
+    .find(({ id }) => id === anchor)
+  if (!row) throw new Error(`The help has no row ${target}.`)
+  return `${row.name}, in ${page.title}`
+}
 
 /**
  * Lists every address of the help, with the anchors of the reference pages.

@@ -78,7 +78,7 @@ export interface Control {
 }
 
 /** The names of one window. */
-export interface WindowNames {
+interface WindowNames {
   controls: Control[]
   /** Parts that this script has no rule for, as `Name in file`. */
   unknownParts: string[]

@@ -42,16 +42,19 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Hide App Icon',
+          words: 'dock',
           text: 'Takes the CoreLive icon out of the Dock. CoreLive keeps running. Open it with your shortcut or with the icon in the menu bar.',
           starts: 'Off',
         },
         {
           name: 'Show in Menu Bar',
+          words: 'tray icon',
           text: 'Shows the CoreLive icon at the top right of the screen. Its menu opens LiveEditor, Settings and CoreLive Dashboard.',
           starts: 'On',
         },
         {
           name: 'Start at Login',
+          words: 'launch open automatically boot',
           text: 'Opens CoreLive when you log in to your Mac.',
           starts: 'Off',
         },
@@ -66,6 +69,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Show on all desktops',
+          words: 'spaces mission control',
           text: 'Shows LiveEditor on every desktop of your Mac, also beside an app that fills the screen. **Follow Spaces** in LiveEditor is the same setting.',
           starts: 'Off',
         },
@@ -94,12 +98,14 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Font',
+          words: 'typeface',
           text: 'The font of your writing.',
           choices: labelsOf(LIVE_EDITOR_FONT_FAMILIES),
           starts: 'Sans-serif',
         },
         {
           name: 'Font size',
+          words: 'bigger larger text',
           text: `The size of your writing, from ${LIVE_EDITOR_FONT_SIZE_MIN_PX} to ${LIVE_EDITOR_FONT_SIZE_MAX_PX} px.`,
           starts: `${DEFAULT_LIVE_EDITOR_FONT_SIZE_PX} px`,
         },
@@ -115,6 +121,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Clear finished lines',
+          words: 'remove hide delete completed done',
           text: 'Takes a finished line out of the note after a short time. The line is still in Details and in your year.',
           starts: 'Off',
         },
@@ -130,11 +137,13 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Window opacity',
+          words: 'transparent see through',
           text: `How solid the LiveEditor window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%. The slider in LiveEditor is the same setting.`,
           starts: '95%',
         },
         {
           name: 'Keep on top',
+          words: 'always pin float front',
           text: 'Keeps LiveEditor above the windows of other apps.',
           starts: 'Off',
         },
@@ -145,6 +154,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Daily lines',
+          words: 'recurring repeat habit routine every day',
           text: `Lines that CoreLive adds to a note once a day, one in each row. Up to ${DAILY_LINES_MAX} lines of ${DAILY_LINE_MAX_LENGTH} characters. An empty list turns it off.`,
           starts: 'Empty',
         },
@@ -165,12 +175,14 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Mode',
+          words: 'theme dark light',
           text: 'Light, dark, or the same as your Mac. System belongs to the Default palette only.',
           choices: ['Light', 'Dark', 'System'],
           starts: 'System',
         },
         {
           name: 'Palette',
+          words: 'theme colors',
           text: 'The colors of LiveEditor and Settings.',
           choices: Object.values(THEME_FAMILY_LABEL),
           starts: 'Default',
@@ -182,8 +194,9 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Toggle shortcut',
+          words: 'hotkey keyboard keys open',
           text: 'The keys that show and hide LiveEditor from any app. Click, then press the keys. [[esc]] cancels, and [[delete]] turns the shortcut off.',
-          starts: '⌥Space',
+          starts: '⌥ Space',
         },
         {
           name: 'Second toggle shortcut',
@@ -192,6 +205,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Shortcut opening sound',
+          words: 'mute silent audio noise',
           text: 'Plays a short sound when the shortcut opens LiveEditor.',
           starts: 'On',
         },

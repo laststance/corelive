@@ -142,6 +142,13 @@ test.each([
     problems: ['menus: File > Open File… has ⇧⌘O, and the help says ⌘O.'],
   },
   {
+    title: 'another first shortcut for LiveEditor',
+    file: 'apps/desktop/electron/ConfigManager.ts',
+    from: "toggleLiveEditor: 'Alt+Space',",
+    to: "toggleLiveEditor: 'Control+Space',",
+    problems: ['keys: toggleLiveEditor has ⌃Space, and the help says ⌥ Space.'],
+  },
+  {
     title: 'a new item in the menu of the menu bar icon',
     file: 'apps/desktop/electron/SystemTrayManager.ts',
     from: "label: 'Settings',",
@@ -447,9 +454,16 @@ test('an article without a question, without a related page or with a dead one f
   // Act
   const problems = checkArticles(
     [
-      { slug: 'undo', question: 'Undo a line', answer: '', related: [] },
+      {
+        slug: 'undo',
+        label: '',
+        question: 'Undo a line',
+        answer: '',
+        related: [],
+      },
       {
         slug: 'redo',
+        label: '',
         question: 'How do I redo?',
         answer: '',
         related: ['gone'],

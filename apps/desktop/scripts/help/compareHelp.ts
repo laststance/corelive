@@ -24,9 +24,6 @@ export interface Problem {
   at?: string
 }
 
-/** The kinds that the summary counts. */
-export type Part = 'settings' | 'buttons' | 'menu items' | 'agent tools'
-
 /** The Mac spelling of an Electron key. */
 const KEY_SIGNS: Readonly<Record<string, string>> = {
   Alt: '⌥',
@@ -201,7 +198,7 @@ export function compareTools(
 }
 
 /** What the texts of the help may refer to. */
-export interface KnownWords {
+interface KnownWords {
   /** Names of controls, menus and choices. */
   names: ReadonlySet<string>
   /** Everything that the app can show, as {@link readTexts} returns it. */

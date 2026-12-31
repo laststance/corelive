@@ -17,6 +17,8 @@
 /** One article. It answers one question. */
 export interface Article {
   slug: string
+  /** A short name for lists of pages. */
+  label: string
   /** The question, as a person would ask it. It is the title of the page. */
   question: string
   /** The answer in one sentence. */
@@ -48,6 +50,7 @@ export type PictureName =
   | 'categories'
   | 'details'
   | 'finished-line'
+  | 'first-line'
   | 'notes'
   | 'recovery'
   | 'settings-account'
@@ -72,12 +75,14 @@ export interface ReferenceEntry {
   starts?: string
   /** Keys as a Mac writes them, for example `⇧⌘S`. */
   keys?: string
+  /** Other words that people search for. */
+  words?: string
   /** Expressions of names that come from the person's own data, such as a category. */
   fromData?: readonly string[]
 }
 
 /** Entries that stand together on the screen. */
-export interface ReferenceGroup {
+interface ReferenceGroup {
   title: string
   text?: string
   entries: readonly ReferenceEntry[]

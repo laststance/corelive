@@ -27,6 +27,11 @@ export function SiteFooter() {
             </Link>
           </li>
           <li>
+            <Link href="/help" className={LINK_CLASS}>
+              Help
+            </Link>
+          </li>
+          <li>
             <a href={ALL_RELEASES_URL} className={LINK_CLASS}>
               All versions
             </a>

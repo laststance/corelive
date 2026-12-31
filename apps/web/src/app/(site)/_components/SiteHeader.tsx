@@ -38,6 +38,9 @@ export function SiteHeader() {
             <Link href="/download">Download</Link>
           </Button>
           <Button asChild variant="ghost">
+            <Link href="/help">Help</Link>
+          </Button>
+          <Button asChild variant="ghost">
             <Link href="/login">Sign in</Link>
           </Button>
         </nav>

@@ -21,6 +21,10 @@ import {
 import { REFERENCE_PAGES } from '../../web/src/app/(site)/help/_content/reference'
 import { AGENT_TOOLS } from '../../web/src/app/(site)/help/_content/reference/agentTools'
 import { DASHBOARD } from '../../web/src/app/(site)/help/_content/reference/dashboard'
+import {
+  KEY_GROUPS,
+  OWN_KEYS,
+} from '../../web/src/app/(site)/help/_content/reference/keys'
 import { LIVE_EDITOR } from '../../web/src/app/(site)/help/_content/reference/liveEditor'
 import { MAC_SETTINGS } from '../../web/src/app/(site)/help/_content/reference/macSettings'
 import { MENUS } from '../../web/src/app/(site)/help/_content/reference/menus'
@@ -32,6 +36,7 @@ import {
   compareMenus,
   compareTools,
   compareWindow,
+  macKeys,
   type Problem,
 } from './help/compareHelp'
 import { findUnreadMenus, readMenus } from './help/readMenus'
@@ -131,7 +136,7 @@ async function checkHelp(repository: string): Promise<HelpReport> {
       })
   }
 
-  const { menuBar, menuBarIcon, tools } = await readMenus()
+  const { menuBar, menuBarIcon, tools, firstKeys } = await readMenus()
   const items = [
     ...menuBar,
     // The small menu for emergencies has the same names as the full one.
@@ -148,6 +153,7 @@ async function checkHelp(repository: string): Promise<HelpReport> {
     ),
     ...compareMenus(MENUS, items),
     ...compareTools(AGENT_TOOLS, tools),
+    ...compareKeys({ ...firstKeys, chrome: readChromeKey(repository) }),
   )
   counts.push(
     { part: MENUS.title, count: items.length },
@@ -164,6 +170,34 @@ async function checkHelp(repository: string): Promise<HelpReport> {
     }),
   )
   return { counts, problems }
+}
+
+/** Reads the key that Chrome offers for the extension. */
+function readChromeKey(repository: string): string {
+  const { commands } = JSON.parse(
+    readFileSync(
+      join(repository, 'apps/desktop/chrome-extension/manifest.json'),
+      'utf8',
+    ),
+  ) as {
+    commands: { _execute_action: { suggested_key: { default: string } } }
+  }
+  return commands._execute_action.suggested_key.default
+}
+
+/** Compares the keys that no menu shows with the help. */
+function compareKeys(keys: Record<keyof typeof OWN_KEYS, string>): Problem[] {
+  return Object.entries(OWN_KEYS).flatMap(([action, written]) => {
+    const real = macKeys(keys[action as keyof typeof OWN_KEYS])
+    // The help puts a space before a word, as in "⌥ Space".
+    return written.replace(' ', '') === real
+      ? []
+      : [
+          {
+            text: `keys: ${action} has ${real || 'no key'}, and the help says ${written}.`,
+          },
+        ]
+  })
 }
 
 /** The names that texts of the help may use: controls, choices, and the titles of menus. */
@@ -197,6 +231,12 @@ function textsOfTheHelp(): { page: string; text: string }[] {
           ...group.entries.map((entry) => entry.text),
         ]),
       ].map((line) => ({ page: slug, text: line })),
+    ),
+    ...KEY_GROUPS.flatMap(({ text = '', entries }) =>
+      [text, ...entries.map((entry) => entry.text)].map((line) => ({
+        page: 'keys',
+        text: line,
+      })),
     ),
     ...AGENT_TOOLS.map(({ text = '' }) => ({ page: 'agent-tools', text })),
     ...AGENT_TOOL_LIST.map(({ text }) => ({ page: 'agent-tools', text })),

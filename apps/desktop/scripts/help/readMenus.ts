@@ -78,7 +78,7 @@ export function findUnreadMenus(electronDirectory: string): string[] {
  * Builds the menu bar and the menu of the menu bar icon, and lists the agent tools.
  *
  * It changes `process.platform`, because the app menu exists only on a Mac. Call it once per process.
- * @returns The items of both menus, and for each tool whether it only reads.
+ * @returns The items of both menus, for each tool whether it only reads, and the first keys.
  * @throws When the code of a menu throws.
  * @example const { menuBar, menuBarIcon, tools } = await readMenus()
  */
@@ -86,6 +86,8 @@ export async function readMenus(): Promise<{
   menuBar: MenuItem[]
   menuBarIcon: MenuItem[]
   tools: Map<string, { readOnly: boolean }>
+  /** The keys of a new Mac, in Electron's spelling. */
+  firstKeys: { toggleLiveEditor: string; newTask: string }
 }> {
   registerHooks({
     resolve: (specifier, context, next) =>
@@ -98,6 +100,7 @@ export async function readMenus(): Promise<{
   const { MenuManager } = await import('../../electron/MenuManager')
   const { SystemTrayManager } = await import('../../electron/SystemTrayManager')
   const { coreLiveTools } = await import('../../electron/mcp/tools')
+  const { ConfigManager } = await import('../../electron/ConfigManager')
 
   const menuBar = new MenuManager()
     .buildMenuTemplate()
@@ -116,7 +119,14 @@ export async function readMenus(): Promise<{
     BUILT_MENUS,
   ) as MenuItemConstructorOptions[][]
 
+  // Only this method runs: a whole ConfigManager would write a file on this computer.
+  const { shortcuts } = ConfigManager.prototype.getDefaultConfig()
+
   return {
+    firstKeys: {
+      toggleLiveEditor: shortcuts.toggleLiveEditor,
+      newTask: shortcuts.newTask,
+    },
     menuBar,
     menuBarIcon: built.flatMap((template) =>
       itemsOf('Menu bar icon', template),

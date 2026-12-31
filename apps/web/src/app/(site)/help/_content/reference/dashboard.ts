@@ -173,9 +173,9 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Previous day',
-          text: 'Opens the day before. [[←]] does the same.',
+          text: 'Opens the day before. [[K]] does the same.',
         },
-        { name: 'Next day', text: 'Opens the day after. [[→]] does the same.' },
+        { name: 'Next day', text: 'Opens the day after. [[J]] does the same.' },
         {
           name: 'Dismiss the Sunday recap until next week',
           text: 'Closes the short summary that appears on Sundays.',

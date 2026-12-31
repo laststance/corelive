@@ -1,5 +1,5 @@
 /** One piece of a text of the help. */
-export type Inline =
+type Inline =
   | {
       kind: 'text' | 'name' | 'otherName' | 'message' | 'keys' | 'code'
       text: string
