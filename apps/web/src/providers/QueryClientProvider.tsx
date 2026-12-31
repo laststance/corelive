@@ -78,9 +78,18 @@ function keepQueries(
       stopSaving = persistQueryClientSubscribe(options)
       onRestored()
     })
+  /** Another tab logged out or deleted the account. This one must not write its copy back.
+   * The answers are asked for again, because the server knows whether this tab may still see them.
+   */
+  const forgetWithOtherTab = (event: StorageEvent): void => {
+    if (event.key === PERSISTED_QUERY_STORAGE_KEY && event.newValue === null)
+      void queryClient.resetQueries()
+  }
+  window.addEventListener('storage', forgetWithOtherTab)
   return (): void => {
     isCurrent = false
     stopSaving()
+    window.removeEventListener('storage', forgetWithOtherTab)
   }
 }
 

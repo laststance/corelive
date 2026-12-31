@@ -420,6 +420,38 @@ describe('QueryClientProvider persistence', () => {
     expect(await screen.findByText(/^Second person/)).toBeVisible()
   })
 
+  // Value: protects=the lines of a deleted or signed-out account while a second tab is open; fails_when=that tab writes its copy back; no_claim=that a real browser sends the event to its other tabs.
+  test('lines that another tab has forgotten are not written back by this tab', async () => {
+    // Arrange: this tab has restored and kept the lines, then the account is deleted in another tab
+    const first = render(page(async () => ({ title: 'Private line', savedAt })))
+    expect(await screen.findByText(/^Private line/)).toBeVisible()
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    first.unmount()
+    render(page(async () => Promise.reject(new Error('Signed out'))))
+    expect(await screen.findByText(/^Private line/)).toBeVisible()
+    const client = [...clients].at(-1)
+    localStorage.removeItem(PERSISTED_QUERY_STORAGE_KEY)
+
+    // Act: the browser tells this tab, and something here changes later
+    await act(async () => {
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: PERSISTED_QUERY_STORAGE_KEY,
+          newValue: null,
+        }),
+      )
+      await vi.advanceTimersByTimeAsync(2000)
+      client?.setQueryData(['anything'], 'later')
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+
+    // Assert
+    expect(await screen.findByText('Empty')).toBeVisible()
+    expect(
+      localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY) ?? '',
+    ).not.toContain('Private line')
+  })
+
   // Value: protects=the same as above, before Clerk has loaded; fails_when=kept queries show while nobody knows whose they are; no_claim=none beyond protects.
   test('kept queries wait until Clerk has named the account', async () => {
     // Arrange
