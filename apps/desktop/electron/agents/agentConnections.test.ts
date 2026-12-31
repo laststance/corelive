@@ -1177,3 +1177,37 @@ test('without an answer of the shell, Connect again hands out no command that re
     'other',
   ])
 })
+
+// Value: protects=an entry that the person made by hand, in the folder that only Terminal knows; fails_when=a plain Connect hands out a command of an agent that writes over a name it has; no_claim=that the real agents refuse or write over a name, which was tried by hand with Claude Code and Codex.
+test('without an answer of the shell, Connect hands out a command only when it cannot replace an entry', async () => {
+  // Arrange: the usual folders have no entry, and the one of Terminal has one
+  const byHand =
+    '{"mcpServers":{"corelive":{"command":"/Users/ann/bin/notes-server","env":{"MODE":"mine"}}}}'
+  await install('claude', '.claude.json', { variable: 'CLAUDE_CONFIG_DIR' })
+  await install('codex', 'config.toml', { variable: 'CODEX_HOME' })
+  await writeAtHome('mine/.claude.json', byHand)
+  await writeAtHome('mine/config.toml', byHand)
+  const agents = await open({ shell: 'exit 1' })
+
+  // Act: the person runs in Terminal whatever the rows show
+  const claude = await agents.change('claude', true)
+  const codex = await agents.change('codex', true)
+  for (const { failure } of [claude, codex])
+    if (failure?.command)
+      spawnSync('/bin/sh', ['-c', failure.command], {
+        env: {
+          HOME: home,
+          CLAUDE_CONFIG_DIR: join(home, 'mine'),
+          CODEX_HOME: join(home, 'mine'),
+        },
+      })
+
+  // Assert
+  expect(await readAtHome('mine/.claude.json')).toBe(byHand)
+  expect(await readAtHome('mine/config.toml')).toBe(byHand)
+  expect(claude.failure).toEqual({
+    reason: 'shell-silent',
+    command: `${home}/.local/bin/claude mcp add --scope user --transport stdio corelive -- /Applications/CoreLive.app/Contents/Helpers/corelive-mcp`,
+  })
+  expect(codex.failure).toEqual({ reason: 'shell-silent', command: null })
+})
