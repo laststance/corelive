@@ -786,7 +786,7 @@ test('after "Copied" goes away with its focused button, Escape still closes Deta
   expect(field).toBeVisible()
 })
 
-// Value: protects=the other writing of a category that took over a deleted one; fails_when="Choose category" for one task moves the whole category; no_claim=the refusal in the workspace, which WorkspaceArchive covers.
+// Value: protects=the other writing of a category that took over a deleted one; fails_when="Choose category" for one task moves the whole category, or leaves out the one the task is in now; no_claim=the refusal in the workspace, which WorkspaceArchive covers.
 test('"Choose category" for a task in a category that is still in use moves only that task', async () => {
   // Arrange
   const user = userEvent.setup()
@@ -828,10 +828,13 @@ test('"Choose category" for a task in a category that is still in use moves only
   )
   await user.click(await screen.findByRole('button', { name: 'Move' }))
 
-  // Assert
+  // Assert — the category that took over is offered first, and it alone goes with the task.
   await waitFor(() =>
-    expect(sent.mock.calls.map(([, { type }]) => type)).toEqual([
-      'moveCompletion',
+    expect(sent.mock.calls.map(([, command]) => command)).toMatchObject([
+      {
+        type: 'moveCompletion',
+        categoryId: '00000000-0000-4000-8000-0000000000b3',
+      },
     ]),
   )
 })

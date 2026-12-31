@@ -43,11 +43,16 @@ const SIGN_IN_SYNC: OfflineSyncStatus = {
  * Only delivery timing is synthetic; no Electron window or real account is touched.
  * @example const fixture = await createFixture('First\nSecond')
  */
-async function createFixture(text = 'First\nSecond', clear = false) {
+async function createFixture(
+  text = 'First\nSecond',
+  clear = false,
+  removedCategories: number[] = [],
+) {
   const directory = await mkdtemp(join(tmpdir(), 'corelive-editor-store-'))
   await initializeDeviceWorkspace(directory, {
     categoryCount: 2,
     notes: { 1: text, 2: 'Destination writing' },
+    removedCategories,
     settings: { liveEditorClearOnComplete: clear, liveEditorClearDelayMs: 0 },
   })
   const worker = new WorkspaceWorkerClient({
@@ -705,7 +710,7 @@ test('selecting another category never transplants late source edits into the de
 
 test('a confirmed category move retains destination writing and late edits to the source', async () => {
   // Arrange
-  const fixture = await createFixture()
+  const fixture = await createFixture('First\nSecond', false, [1])
   const delivery = fixture.hold('moveCategory')
   const moving = fixture.store.command({
     type: 'moveCategory',

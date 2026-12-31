@@ -211,7 +211,7 @@ test('only the current local main frame can read writing; another window, child 
 // Value: protects=a page can never choose a path that main reads or writes; fails_when=a file command from the
 // window reaches the workspace; no_claim=none beyond protects.
 test.each([
-  ['fileOpened', { name: 'Plan', text: 'First' }],
+  ['fileOpened', { name: 'Plan', text: 'First', unlinkedCategoryIds: [] }],
   ['fileLoaded', { text: 'First' }],
   ['fileSaved', { unlinkedCategoryIds: [] }],
 ])('the window cannot send %s, which names a file', async (type, extra) => {

@@ -1,25 +1,13 @@
-import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import {
-  access,
-  constants,
-  lstat,
-  open,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises'
-import { dirname, join } from 'node:path'
-import { promisify } from 'node:util'
+import { open, readlink, realpath, rm, type FileHandle } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 
 /**
- * Writes a user's file so that a failure cannot destroy what it held.
+ * Writes a user's file so that a full disk cannot destroy what it held.
  *
- * Writing into a file empties it first: on a full disk or a lost volume the old text would be gone.
- * So the new text goes into a copy beside it, and the copy takes its place in one step.
+ * `writeFile` empties a file first, so a write that fails leaves nothing. Here the text that needs new
+ * room goes in first: when there is none, nothing old was touched yet. The file itself stays, with its
+ * owner, permissions, Finder tags, dates and other names. A copy beside it would need all of these again,
+ * and access to the folder.
  * {@link NoteFiles} calls it for every save.
  * @param path - Where to write. A symbolic link stays, and its target is written.
  * @param bytes - The whole new content.
@@ -27,8 +15,7 @@ import { promisify } from 'node:util'
  * @returns
  * - The file holds the new content: true
  * - `isUnchanged` said no, and nothing was written: false
- * @throws The file system's error. The old content is still there, except when a file that cannot be
- * copied (a folder without write access, a file with hard links) also refuses to take it back.
+ * @throws The file system's error. The old content is back, unless the volume itself went away.
  * @example await replaceFile('/Users/me/plan.md', Buffer.from('Plan'), async () => true) // => true
  */
 export async function replaceFile(
@@ -36,76 +23,101 @@ export async function replaceFile(
   bytes: Buffer,
   isUnchanged: () => Promise<boolean>,
 ): Promise<boolean> {
-  const existing = await realpath(path).catch(() => null)
-  if (existing === null) return createFile(path, bytes)
-  // The copy could take the place of a file nobody may write.
-  await access(existing, constants.W_OK)
-  // Another name of the same file would keep the old text.
-  const hasOtherNames = (await stat(existing)).nlink > 1
-  const copy = join(dirname(existing), `.corelive-${randomUUID()}.tmp`)
+  const file = await open(path, 'r+').catch((error: unknown) => {
+    if (hasCode(error, 'ENOENT')) return null
+    throw error
+  })
+  if (file === null) return createFile(path, bytes, isUnchanged)
   try {
-    if (hasOtherNames || !(await copyWithAttributes(existing, copy)))
-      return await overwriteFile(existing, bytes, isUnchanged)
-    const file = await open(copy, 'r+')
-    try {
-      await file.truncate(0)
-      await file.writeFile(bytes)
-      await file.sync()
-    } finally {
-      await file.close()
-    }
     if (!(await isUnchanged())) return false
-    await rename(copy, existing)
+    const { size } = await file.stat()
+    const head = Buffer.alloc(Math.min(size, bytes.length))
+    await readAll(file, head)
+    try {
+      await writeAll(file, bytes.subarray(head.length), head.length)
+      await writeAll(file, bytes.subarray(0, head.length), 0)
+      // Everything new is on the disk before the rest of a longer old text is cut off.
+      await file.sync()
+      await file.truncate(bytes.length)
+    } catch (error) {
+      // The blocks of the old text belong to this file already, so it fits also on a full disk.
+      await writeAll(file, head, 0).catch(() => undefined)
+      await file.truncate(size).catch(() => undefined)
+      throw error
+    }
     return true
   } finally {
-    await rm(copy, { force: true })
+    await file.close()
   }
 }
 
 /** Writes a file that is not there yet, and leaves no half of one behind.
- * @example await createFile('/Users/me/new.md', bytes) // => true
+ * @example await createFile('/Users/me/new.md', bytes, async () => true) // => true
  */
-async function createFile(path: string, bytes: Buffer): Promise<boolean> {
-  // A symbolic link whose target was deleted stays.
-  const isLink = await lstat(path).then(
-    () => true,
-    () => false,
-  )
-  try {
-    await writeFile(path, bytes)
-    return true
-  } catch (error) {
-    if (!isLink) await rm(path, { force: true })
-    throw error
-  }
-}
-
-/** Copies a file with its permissions, access rules and Finder tags; `fs.copyFile` drops the tags.
- * @returns False when no copy can be made there, for example in a folder without write access.
- * @example await copyWithAttributes('/Users/me/plan.md', '/Users/me/.copy.tmp') // => true
- */
-async function copyWithAttributes(from: string, to: string): Promise<boolean> {
-  return promisify(execFile)('/bin/cp', ['-p', from, to]).then(
-    () => true,
-    () => false,
-  )
-}
-
-/** Writes into the file itself and puts the old content back when that fails.
- * @example await overwriteFile('/Users/me/linked.md', bytes, async () => true) // => true
- */
-async function overwriteFile(
+async function createFile(
   path: string,
   bytes: Buffer,
   isUnchanged: () => Promise<boolean>,
 ): Promise<boolean> {
-  const old = await readFile(path)
-  if (!(await isUnchanged())) return false
+  const target = await missingTarget(path)
+  const file = await open(target, 'wx').catch((error: unknown) => {
+    if (hasCode(error, 'EEXIST')) return null
+    throw error
+  })
+  // Another app made the file a moment ago, so it has something to compare now.
+  if (file === null) return replaceFile(path, bytes, isUnchanged)
   try {
-    await writeFile(path, bytes)
+    await writeAll(file, bytes, 0)
+    await file.sync()
     return true
   } catch (error) {
-    await writeFile(path, old).catch(() => undefined)
+    await rm(target, { force: true })
     throw error
+  } finally {
+    await file.close()
   }
+}
+
+/** Follows symbolic links to the place where a file is missing, so a link stays and gets its target back.
+ * @returns The path itself when it is no link.
+ * @example await missingTarget('/Users/me/shortcut.md') // => '/Users/me/plan.md'
+ */
+async function missingTarget(path: string): Promise<string> {
+  const to = await readlink(path).catch(() => null)
+  if (to === null) return path
+  // A relative target starts at the real folder of the link.
+  return missingTarget(resolve(await realpath(dirname(path)), to))
+}
+
+/** Fills the buffer from the start of the file.
+ * @example await readAll(file, Buffer.alloc(12))
+ */
+async function readAll(file: FileHandle, into: Buffer): Promise<void> {
+  let done = 0
+  while (done < into.length) {
+    const { bytesRead } = await file.read(into, done, into.length - done, done)
+    if (bytesRead === 0) return
+    done += bytesRead
+  }
+}
+
+/** Writes all of the bytes at a place in the file; one `write` can stop halfway without an error.
+ * @example await writeAll(file, Buffer.from('Plan'), 0)
+ */
+async function writeAll(
+  file: FileHandle,
+  bytes: Buffer,
+  at: number,
+): Promise<void> {
+  let done = 0
+  while (done < bytes.length)
+    done += (await file.write(bytes, done, bytes.length - done, at + done))
+      .bytesWritten
+}
+
+/** Whether a file system error has this code.
+ * @example if (hasCode(error, 'ENOENT')) return null
+ */
+function hasCode(error: unknown, code: string): boolean {
+  return error instanceof Error && 'code' in error && error.code === code
 }

@@ -137,6 +137,7 @@ async function createFixture(
   input: {
     existing?: boolean
     categoryNames?: string[]
+    removedCategories?: number[]
     bound?: string
     attached?: boolean
     signOutPending?: boolean
@@ -152,6 +153,7 @@ async function createFixture(
     await initializeDeviceWorkspace(workspaces, {
       notes: { 1: 'Writing survives offline startup' },
       categoryNames: input.categoryNames,
+      removedCategories: input.removedCategories,
       boundAccountId: input.bound,
       displayEmail: input.bound ? 'bound@example.com' : null,
     })
@@ -2000,6 +2002,71 @@ describe('MCP operations in the device workspace', () => {
     expect(saved.draft.rows[1]?.text).toBe('New note')
   })
 
+  // Value: protects=the place of the caret in a note that an agent wrote; fails_when=a carriage return stays in a row, which the text field counts differently, so Command+Enter finishes another line, or a note that already has one cannot be edited; no_claim=the text field.
+  test('a carriage return in a row that an agent sends is left out', async () => {
+    // Arrange
+    const { controller } = await createFixture()
+    await controller.initialize()
+    const dispatch = createEditorDispatcher(controller, {
+      flush: async () => true,
+      shown: () => {},
+    })
+
+    // Act
+    await dispatch(
+      parseMcpCall('edit_draft', {
+        categoryId: categoryUuid(1),
+        baseRevision: 0,
+        rows: [
+          { id: '00000000-0000-4000-8000-000000000118', text: 'Buy milk\r' },
+          { id: '00000000-0000-4000-8000-000000000119', text: 'Run' },
+        ],
+      }),
+    )
+
+    // Assert
+    const read = await dispatch(
+      parseMcpCall('read_draft', { categoryId: categoryUuid(1) }),
+    )
+    expect(read.rows).toMatchObject([{ text: 'Buy milk' }, { text: 'Run' }])
+  })
+
+  // Value: protects=an agent that lost the answer and asks again; fails_when=the answer names the category that is selected now although the task went to another one; no_claim=none beyond protects.
+  test('a repeated task without a category names the one it went to', async () => {
+    // Arrange
+    const { controller } = await createFixture({
+      categoryNames: ['Work', 'Personal'],
+    })
+    await controller.initialize()
+    const dispatch = createEditorDispatcher(controller, {
+      flush: async () => true,
+      shown: () => {},
+    })
+    const record = async () =>
+      dispatch(
+        parseMcpCall('record_completed_task', {
+          title: 'Send the invoice',
+          completionId: '00000000-0000-4000-8000-00000000c001',
+        }),
+      )
+    const first = await record()
+    const generation = controller.getSnapshot().generation
+    await controller.command(generation, {
+      type: 'select',
+      commandId: randomUUID(),
+      categoryId: categoryUuid(2),
+    })
+
+    // Act
+    const second = await record()
+
+    // Assert
+    expect([first.categoryId, second.categoryId]).toEqual([
+      categoryUuid(1),
+      categoryUuid(1),
+    ])
+  })
+
   test('a stale edit stays rejected when the current revision cannot be read', async () => {
     // Arrange
     const { controller } = await createFixture()
@@ -2264,6 +2331,7 @@ describe('MCP operations in the device workspace', () => {
     // Arrange
     const { controller } = await createFixture({
       categoryNames: ['Work', 'Personal'],
+      removedCategories: [2],
     })
     await controller.initialize()
     const dispatch = createEditorDispatcher(controller, {

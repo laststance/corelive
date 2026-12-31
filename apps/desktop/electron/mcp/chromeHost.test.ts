@@ -85,6 +85,26 @@ test('a page is recorded under the id of its request', async () => {
   })
 })
 
+// Value: protects=a page that was recorded although its answer was lost; fails_when=the popup says that the category is gone, so the writer adds the page twice; no_claim=finding the first one, which WorkspaceArchive covers.
+test('a page sent again after its category was deleted counts as added', async () => {
+  // Arrange
+  const app = fakeApp()
+
+  // Act
+  const answer = await answerChrome(
+    JSON.stringify({
+      type: 'add',
+      requestId: REQUEST,
+      categoryId: '00000000-0000-4000-8000-0000000000ff',
+      title: 'Trees https://example.com/',
+    }),
+    app,
+  )
+
+  // Assert
+  expect(answer).toEqual({ ok: true, path: 'your finished tasks' })
+})
+
 // Value: protects=the reason the popup shows; fails_when=a lost answer looks like a refusal, or the reverse; no_claim=which codes the app sends.
 test.each([
   { code: 'result-unavailable', effect: 'unknown', reason: 'result-unknown' },

@@ -40,6 +40,22 @@ async function freeze(service: WorkspaceService, limit = 100) {
   return service.markSentBatch(accountId, limit)
 }
 
+/** Marks a category as removed on the Dashboard while its writing is still on this Mac; only such a one can be moved.
+ * @example await removeOnDashboard(file, category1)
+ */
+async function removeOnDashboard(
+  file: AtomicWorkspaceFile<OfflineWorkspace>,
+  categoryId: string,
+): Promise<OfflineWorkspace> {
+  return file.update((current) => ({
+    ...current,
+    revision: current.revision + 1,
+    categories: current.categories.map((category) =>
+      category.id === categoryId ? { ...category, removed: true } : category,
+    ),
+  }))
+}
+
 /** Creates a device workspace bound to a synthetic account with three categories in an isolated directory.
  * @example const fixture = await createWorkspace()
  */
@@ -188,6 +204,7 @@ describe('offline writing and completion transactions', () => {
         [category1, category2],
         [category2, category3],
       ] as const) {
+        await removeOnDashboard(fixture.file, sourceId)
         state = await fixture.service.execute({
           type: 'moveCategory',
           commandId: randomUUID(),
@@ -245,7 +262,7 @@ describe('offline writing and completion transactions', () => {
         categories: current.categories.map((category) =>
           category.id === category3
             ? { ...category, name: 'Earlier category', historical: true }
-            : category,
+            : { ...category, removed: category.id === category2 },
         ),
         recoveryCopies: [
           {
@@ -287,6 +304,7 @@ describe('offline writing and completion transactions', () => {
       })
       let state = await fixture.file.read()
       if (mode === 'move') {
+        await removeOnDashboard(fixture.file, category2)
         state = await fixture.service.execute({
           type: 'moveCategory',
           commandId: randomUUID(),
@@ -1280,12 +1298,14 @@ describe('offline writing and completion transactions', () => {
       true,
     )
     await service.execute(completionCommand(await file.read(), completionA, 1))
+    await removeOnDashboard(file, category1)
     await service.execute({
       type: 'moveCategory',
       commandId: randomUUID(),
       sourceId: category1,
       destinationId: category2,
     })
+    await removeOnDashboard(file, category2)
     await service.execute({
       type: 'moveCategory',
       commandId: randomUUID(),
@@ -1363,6 +1383,7 @@ describe('offline writing and completion transactions', () => {
       sourceId: category1,
       destinationId: category2,
     })
+    await removeOnDashboard(file, category2)
     await service.execute({
       type: 'moveCategory',
       commandId: randomUUID(),
@@ -1397,6 +1418,7 @@ describe('offline writing and completion transactions', () => {
     const { file, service } = await createWorkspace()
     await service.execute(completionCommand(await file.read()))
     const original = (await freeze(service))[0]!.operation
+    await removeOnDashboard(file, category1)
 
     // Act
     const moved = await service.execute({

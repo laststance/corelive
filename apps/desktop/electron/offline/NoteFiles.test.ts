@@ -1043,3 +1043,89 @@ test('a note of blank lines is kept when its file is loaded', async () => {
   // Assert
   expect(await app.preserved()).toEqual(['\t\n\n'])
 })
+
+test('quitting also waits for a save that is still comparing the file', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  const path = app.path('plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('My plan, longer')
+
+  // Act \u2014 Command+S, and Command+Q at once.
+  const saving = app.noteFiles.save()
+  await app.noteFiles.whenWritten()
+  const atQuit = await readFile(path, 'utf8')
+  await saving
+
+  // Assert
+  expect(atQuit).toBe('My plan, longer')
+  expect(app.shown()).toMatchObject({ isInFile: true })
+})
+
+test('an open dialog does not keep CoreLive from quitting', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  let answer = (): void => undefined
+  const isAsked = new Promise<void>((asked) => {
+    app.dialogs.showSaveDialog.mockImplementationOnce(async () => {
+      asked()
+      await new Promise<void>((resolve) => (answer = resolve))
+      return { canceled: true, filePath: '' }
+    })
+  })
+  const saving = app.noteFiles.save()
+  await isAsked
+
+  // Act
+  await app.noteFiles.whenWritten()
+
+  // Assert \u2014 it came back while the dialog was still open.
+  expect(app.dialogs.showSaveDialog).toHaveBeenCalledOnce()
+  answer()
+  await saving
+})
+
+test('a removed category gives its file up also when it is opened through a link', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  await app.select(categoryUuid(2))
+  app.type('Work plan')
+  app.chooseToSave(app.path('work.md'))
+  await app.noteFiles.save()
+  await app.removeOnDashboard(categoryUuid(2))
+  await symlink(app.path('work.md'), app.path('shortcut.md'))
+  app.chooseToOpen(app.path('shortcut.md'))
+
+  // Act
+  await app.noteFiles.open()
+
+  // Assert
+  expect(app.files()).toEqual({
+    General: null,
+    Work: null,
+    shortcut: 'shortcut.md',
+  })
+})
+
+test('a file too large for a note that changes twice brings the question twice', async () => {
+  // Arrange
+  const app = await startApp('My plan')
+  const path = app.path('plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  await truncate(path, 70 * 1024 * 1024)
+  app.type('My plan, longer')
+  app.dialogs.showMessageBox.mockImplementationOnce(async (options) => {
+    await truncate(path, 71 * 1024 * 1024)
+    return { response: options.buttons!.indexOf('Replace the File') }
+  })
+  app.press('Cancel')
+
+  // Act
+  await app.noteFiles.save()
+
+  // Assert
+  expect((await stat(path)).size).toBe(71 * 1024 * 1024)
+  expect(app.messages()).toHaveLength(2)
+})

@@ -106,7 +106,6 @@ export async function answerChrome(
   if (request.type === 'categories') return { ok: true, categories }
   const { categoryId, requestId, title } = request
   const target = categories.find(({ id }) => id === categoryId)
-  if (!target) return { ok: false, reason: 'category-unavailable' }
   const added = await call(
     parseMcpCall('record_completed_task', {
       categoryId,
@@ -114,7 +113,9 @@ export async function answerChrome(
       completionId: requestId,
     }),
   )
-  return added.isError ? refusal(added) : { ok: true, path: target.path }
+  if (added.isError) return refusal(added)
+  // Recorded by an earlier request whose answer was lost, and the category was deleted since.
+  return { ok: true, path: target?.path ?? 'your finished tasks' }
 }
 
 /**

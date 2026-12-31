@@ -8,8 +8,9 @@
  * @module NoteFiles
  */
 import { createHash, randomUUID } from 'node:crypto'
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, realpath, stat } from 'node:fs/promises'
 import { basename, join, parse } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import type {
   NoteFile,
@@ -28,6 +29,8 @@ const TEXT_FILTERS = [
   { name: 'All Files', extensions: ['*'] },
 ]
 const UTF8_BOM = Buffer.from([0xef, 0xbb, 0xbf])
+/** How long quitting waits for a file, the same as for the editor's own writing. */
+const QUIT_WAIT_LIMIT_MS = 15_000
 /** The longest note, in JavaScript string length. */
 const NOTE_LIMIT = getDraftInputLimit({ revision: 0, rows: [] })
 /** UTF-8 needs at most three bytes per UTF-16 unit; CRLF line ends and the mark come on top. */
@@ -117,7 +120,9 @@ function hashOf(bytes: Buffer): string {
  * @example if ((await hashOnDisk(file.path)) !== file.hash) ask()
  */
 async function hashOnDisk(path: string): Promise<string> {
-  if ((await stat(path)).size > COMPARE_SIZE_LIMIT) return ''
+  const { size, mtimeMs } = await stat(path)
+  // No note can have written it, so only another change has to be noticed.
+  if (size > COMPARE_SIZE_LIMIT) return `large:${size}:${mtimeMs}`
   return hashOf(await readFile(path))
 }
 
@@ -126,10 +131,13 @@ async function hashOnDisk(path: string): Promise<string> {
  * @example (await identityOf(link)) === (await identityOf(target)) // => true
  */
 async function identityOf(path: string): Promise<string> {
-  return stat(path, { bigint: true }).then(
-    ({ dev, ino }) => `${dev}:${ino}`,
-    () => path,
-  )
+  try {
+    const { dev, ino, size } = await stat(path, { bigint: true })
+    // FAT drives give all empty files the same number.
+    return size === 0n ? await realpath(path) : `${dev}:${ino}`
+  } catch {
+    return path
+  }
 }
 
 /** Orders the formats of the Save dialog. macOS takes the first one, and would change a `.txt` name to `.md`.
@@ -168,8 +176,8 @@ export class NoteFiles {
   private isSaving = false
   /** Notes whose Command+S was pressed again during a save; their files need the newer text too. */
   private readonly repeated = new Set<string>()
-  /** The write that runs now or ran last; see {@link whenWritten}. */
-  private writing: Promise<unknown> = Promise.resolve()
+  /** A dialog waits for the writer, so nothing is being written. */
+  private isDialogOpen = false
 
   constructor(private readonly deps: NoteFilesDeps) {}
 
@@ -193,7 +201,10 @@ export class NoteFiles {
       })
       const path = chosen?.filePaths[0]
       if (!chosen || chosen.canceled || path === undefined) return
-      const [linked] = await this.categoriesLinkedTo(path, note.categories)
+      const all = await this.categoriesLinkedTo(path, note.categories, {
+        withRemoved: true,
+      })
+      const linked = all.find((category) => !category.removed)
       // Nothing to read, and a note that grew past the limit for new files opens again.
       const isAsSaved =
         linked?.file &&
@@ -210,6 +221,8 @@ export class NoteFiles {
           name: parse(path).name,
           text: opened.text,
           file: opened.file,
+          // One that was removed on the Dashboard can still have this file; one file has one note.
+          unlinkedCategoryIds: all.map((category) => category.id),
         })
       this.deps.showEditor()
     })
@@ -404,10 +417,8 @@ export class NoteFiles {
     format: FileFormat,
     { compared }: { compared?: string | null } = {},
   ): Promise<boolean> {
-    const writing = this.replaceAndLink(note, path, format, compared)
-    this.writing = writing.catch(() => undefined)
     try {
-      const outcome = await writing
+      const outcome = await this.replaceAndLink(note, path, format, compared)
       // Another app saved in the meantime, so the writer decides.
       if (outcome === 'changed') return await this.writeLinked(note)
       return outcome === 'saved' || (await this.reportForgotten())
@@ -418,7 +429,7 @@ export class NoteFiles {
     }
   }
 
-  /** Does the part of a save that must not be cut off by quitting: no dialog, only the file and its link.
+  /** Writes the file and links the note to it, without a dialog.
    * @returns What came of it; a file that cannot be written throws.
    * @example await this.replaceAndLink(note, path, format, onDisk) // => 'saved'
    */
@@ -429,7 +440,6 @@ export class NoteFiles {
     compared: string | null | undefined,
   ): Promise<'saved' | 'changed' | 'forgotten'> {
     const bytes = encodeText(note.text, { crlf, bom })
-    // Found before the write, which can give the file another identity.
     const others = await this.categoriesLinkedTo(path, note.categories, {
       withRemoved: true,
     })
@@ -459,12 +469,14 @@ export class NoteFiles {
     return result.ok ? 'saved' : 'forgotten'
   }
 
-  /** Waits until a file that is being written is complete and remembered. A dialog that is open does not count.
-   * Quitting calls it, because the process would end in the middle of a write on a slow volume.
+  /** Waits until a save that was asked for is in its file and remembered; `main.ts` calls it before quitting.
+   * An open dialog ends the wait, because its answer is the writer's. So does a volume that does not answer.
    * @example await noteFiles.whenWritten()
    */
   async whenWritten(): Promise<void> {
-    await this.writing
+    const deadline = Date.now() + QUIT_WAIT_LIMIT_MS
+    while (this.isSaving && !this.isDialogOpen && Date.now() < deadline)
+      await delay(20)
   }
 
   /** Says why a file could not be written; the note and its link stay as they were.
@@ -629,9 +641,11 @@ export class NoteFiles {
     }
     // Quitting ends the dialog first and destroys the window later, so its answer can arrive in between.
     owner?.once('close', noteClosing)
-    const answer = await show(owner).finally(() =>
-      owner?.removeListener('close', noteClosing),
-    )
+    this.isDialogOpen = true
+    const answer = await show(owner).finally(() => {
+      this.isDialogOpen = false
+      owner?.removeListener('close', noteClosing)
+    })
     // Hiding or closing the window ends its dialog, and Electron reports that like a pressed Save.
     const isGone =
       owner && (isClosing || owner.isDestroyed() || !owner.isVisible())

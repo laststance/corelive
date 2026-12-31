@@ -2,8 +2,8 @@
  * @fileoverview Replacing a user's file, on real files.
  *
  * Value: protects=the text a file held before a save that fails; fails_when=half of the new text or nothing is
- * left, or the file loses its permissions, its Finder tag or its link; no_claim=a real full disk, which was
- * tried by hand: the old way left 0 bytes.
+ * left, or the file loses its permissions, its Finder tag, its creation date or its link; no_claim=a volume that
+ * goes away, or a Mac that loses power, in the middle of a save.
  */
 import { execFileSync } from 'node:child_process'
 import {
@@ -48,48 +48,95 @@ async function makeFile() {
   return { folder, path }
 }
 
-/** Stands for a disk that fills up: half of the text arrives, then the write fails. */
-const halfThenFail = (): Buffer =>
-  (async function* () {
-    yield 'The new'
-    throw new Error('ENOSPC: no space left on device')
-  })() as unknown as Buffer
+/** Writes 5,000 letters in a process that may make no file longer than one block of 512 or 1,024 bytes.
+ * The system then stops the write halfway with an error, like a disk that is full.
+ * @returns The code of the error.
+ * @example fillUp('/tmp/plan.md') // => 'EFBIG'
+ */
+function fillUp(path: string): string {
+  const module = new URL('./replaceFile.ts', import.meta.url).href
+  const program = `
+    const { replaceFile } = await import(${JSON.stringify(module)})
+    await replaceFile(${JSON.stringify(path)}, Buffer.alloc(5000, 'n'), async () => true)
+      .then(() => console.log('written'), (error) => console.log(error.code))
+  `
+  return execFileSync(
+    '/bin/sh',
+    [
+      '-c',
+      'ulimit -f 1; exec "$0" --input-type=module -e "$1"',
+      process.execPath,
+      program,
+    ],
+    { encoding: 'utf8' },
+  ).trim()
+}
 
-test.each([
-  { kind: 'a plain file', hasOtherName: false },
-  { kind: 'a file with a second name', hasOtherName: true },
-])(
-  'a save that fails halfway leaves $kind as it was, and nothing beside it',
-  async ({ hasOtherName }) => {
-    // Arrange
-    const { folder, path } = await makeFile()
-    if (hasOtherName) await link(path, join(folder, 'other.md'))
-    const before = await readdir(folder)
-
-    // Act
-    const save = replaceFile(path, halfThenFail(), async () => true)
-
-    // Assert
-    await expect(save).rejects.toThrow('no space left')
-    expect(await readFile(path, 'utf8')).toBe('The old text')
-    expect(await readdir(folder)).toEqual(before)
-  },
-)
-
-test('a new file that fails halfway is not left behind', async () => {
+test('a longer text that does not fit leaves the old one', async () => {
   // Arrange
-  const { folder } = await makeFile()
+  const { folder, path } = await makeFile()
 
   // Act
-  const save = replaceFile(
-    join(folder, 'new.md'),
-    halfThenFail(),
+  const outcome = fillUp(path)
+
+  // Assert
+  expect(outcome).toBe('EFBIG')
+  expect(await readFile(path, 'utf8')).toBe('The old text')
+  expect(await readdir(folder)).toEqual(['plan.md'])
+})
+
+test('a new file that does not fit is not left behind, also behind a link', async () => {
+  // Arrange
+  const { folder } = await makeFile()
+  await symlink('gone.md', join(folder, 'shortcut.md'))
+
+  // Act
+  const outcomes = ['new.md', 'shortcut.md'].map((name) =>
+    fillUp(join(folder, name)),
+  )
+
+  // Assert
+  expect(outcomes).toEqual(['EFBIG', 'EFBIG'])
+  expect(await readdir(folder)).toEqual(['plan.md', 'shortcut.md'])
+})
+
+test.each([
+  { length: 'shorter', text: 'New' },
+  { length: 'longer', text: 'The new text, which is longer' },
+  { length: 'empty', text: '' },
+])('a $length text replaces the old one completely', async ({ text }) => {
+  // Arrange
+  const { path } = await makeFile()
+
+  // Act
+  const isReplaced = await replaceFile(
+    path,
+    Buffer.from(text),
     async () => true,
   )
 
   // Assert
-  await expect(save).rejects.toThrow('no space left')
-  expect(await readdir(folder)).toEqual(['plan.md'])
+  expect(isReplaced).toBe(true)
+  expect(await readFile(path, 'utf8')).toBe(text)
+})
+
+test('links to a file that is gone stay links and get their file back', async () => {
+  // Arrange — two links in a row, the second one in another folder.
+  const { folder } = await makeFile()
+  await mkdir(join(folder, 'other'))
+  await symlink('other/second.md', join(folder, 'first.md'))
+  await symlink('../gone.md', join(folder, 'other', 'second.md'))
+
+  // Act
+  await replaceFile(
+    join(folder, 'first.md'),
+    Buffer.from('The new text'),
+    async () => true,
+  )
+
+  // Assert
+  expect(await readFile(join(folder, 'gone.md'), 'utf8')).toBe('The new text')
+  expect((await lstat(join(folder, 'first.md'))).isSymbolicLink()).toBe(true)
 })
 
 test('a file that changed right before the save is not replaced', async () => {
@@ -109,19 +156,20 @@ test('a file that changed right before the save is not replaced', async () => {
   expect(await readdir(folder)).toEqual(['plan.md'])
 })
 
-test('permissions and a symbolic link survive a save', async () => {
+test('permissions, the creation date and a symbolic link survive a save', async () => {
   // Arrange
   const { folder, path } = await makeFile()
   await chmod(path, 0o640)
   const shortcut = join(folder, 'shortcut.md')
   await symlink(path, shortcut)
+  const { birthtimeMs, ino } = await stat(path)
 
   // Act
   await replaceFile(shortcut, Buffer.from('The new text'), async () => true)
 
   // Assert
   expect(await readFile(path, 'utf8')).toBe('The new text')
-  expect((await stat(path)).mode & 0o777).toBe(0o640)
+  expect(await stat(path)).toMatchObject({ birthtimeMs, ino, mode: 0o100640 })
   expect((await lstat(shortcut)).isSymbolicLink()).toBe(true)
 })
 

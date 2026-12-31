@@ -81,9 +81,8 @@ export function deviceCompletionHistory(
       if (pending && boundIdentity) suppressedIds.push(id)
       return
     }
-    const categoryId = record
-      ? settledCategory(state, record)
-      : localId && effectiveCategory(state, localId)
+    const movedTo = localId && effectiveCategory(state, localId)
+    const categoryId = record ? settledCategory(state, record) : movedTo
     rows.push({
       id,
       title: title ?? null,
@@ -94,6 +93,8 @@ export function deviceCompletionHistory(
       categoryMovePending:
         localId !== null &&
         categoryId !== null &&
+        // Where the dashboard itself deleted the category into, it knows already.
+        categoryId === movedTo &&
         isCategoryMovePending(state, localId, categoryId),
     })
   }
