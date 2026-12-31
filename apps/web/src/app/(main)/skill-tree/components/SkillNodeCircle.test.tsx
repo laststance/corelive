@@ -15,6 +15,8 @@ test('a skill shows its name as text and announces how many tasks it holds', () 
         onOpenChange={onOpenChange}
         assignedTasks={[]}
         onUnassign={vi.fn()}
+        onRename={vi.fn()}
+        onRemove={vi.fn()}
       />
     </DragDropProvider>,
   )

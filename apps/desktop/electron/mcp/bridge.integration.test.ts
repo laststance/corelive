@@ -108,7 +108,9 @@ test('discovers distinct draft and completion tools over stdio while the isolate
   expect(
     list.tools.find((tool) => tool.name === 'read_skill_tree'),
   ).toMatchObject({
-    description: expect.stringContaining('Creates and saves the default tree'),
+    description: expect.stringContaining(
+      'Creates and saves a tree from the account’s categories',
+    ),
     annotations: { readOnlyHint: false },
   })
   expect(

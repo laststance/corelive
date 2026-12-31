@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   cleanup,
@@ -17,16 +18,63 @@ import { SkillTreeView } from './SkillTreeView'
 // fails_when=a failure drops, repeats or unchecks a task; no_claim=server concurrency
 // (skillTree.assignments.test.ts) and real dragging, which browser QA covers.
 const { server, toastError } = vi.hoisted(() => ({
-  /** In-memory stand-in for the two lists and the two writes the page uses. */
+  /** In-memory stand-in for the two lists and the writes the page uses. */
   server: {
+    skills: [] as { id: number; name: string; x: number; y: number }[],
     assigned: [] as { id: number; nodeId: number; todoId: number }[],
     failingTodoId: null as number | null,
     isTreeUnreachable: false,
     received: [] as number[],
     beforePoolAnswer: Promise.resolve<void>(undefined),
+    refuse: (message: string): void => {
+      throw new Error(message)
+    },
   },
   toastError: vi.fn(),
 }))
+/** Changes the skills like the server: each write answers with the whole tree. */
+const { skillWrites } = vi.hoisted(() => {
+  const answer = () => ({
+    edges: [],
+    nodes: server.skills.map((skill) => ({ ...skill, assignments: [] })),
+  })
+  const write =
+    <Input,>(change: (input: Input) => void) =>
+    (options: object) => ({
+      ...options,
+      mutationFn: async (input: Input) => {
+        change(input)
+        return answer()
+      },
+    })
+  return {
+    skillWrites: {
+      addSkill: {
+        mutationOptions: write(({ name }: { name: string }) => {
+          const taken = server.skills.find(
+            (skill) => skill.name.toLowerCase() === name.toLowerCase(),
+          )
+          if (taken) server.refuse(`There's already a skill called "Git".`)
+          server.skills.push({ id: 9, name, x: 0.4, y: 0.4 })
+        }),
+      },
+      renameSkill: {
+        mutationOptions: write((input: { nodeId: number; name: string }) => {
+          server.skills = server.skills.map((skill) =>
+            skill.id === input.nodeId ? { ...skill, name: input.name } : skill,
+          )
+        }),
+      },
+      removeSkill: {
+        mutationOptions: write(({ nodeId }: { nodeId: number }) => {
+          if (server.assigned.some((task) => task.nodeId === nodeId))
+            server.refuse('Move its tasks to another skill first.')
+          server.skills = server.skills.filter(({ id }) => id !== nodeId)
+        }),
+      },
+    },
+  }
+})
 
 const TASKS = [
   { id: 101, text: 'Fix login bug' },
@@ -46,6 +94,7 @@ vi.mock('@/hooks/useClerkQueryReady', () => ({
 vi.mock('@/lib/orpc/client-query', () => ({
   orpc: {
     skillTree: {
+      ...skillWrites,
       getMyTree: {
         key: () => ['tree'],
         queryKey: () => ['tree'],
@@ -55,7 +104,7 @@ vi.mock('@/lib/orpc/client-query', () => ({
             if (server.isTreeUnreachable) throw new Error('Network error')
             return {
               edges: [],
-              nodes: SKILLS.map((skill) => ({
+              nodes: server.skills.map((skill) => ({
                 ...skill,
                 assignments: server.assigned
                   .filter(({ nodeId }) => nodeId === skill.id)
@@ -107,17 +156,21 @@ vi.mock('@/lib/orpc/client-query', () => ({
 }))
 
 beforeEach(() => {
+  server.skills = [...SKILLS]
   server.assigned = []
   server.failingTodoId = null
   server.isTreeUnreachable = false
   server.received = []
   server.beforePoolAnswer = Promise.resolve()
+  server.refuse = (message) => {
+    throw new ORPCError('CONFLICT', { message })
+  }
   toastError.mockClear()
 })
 afterEach(cleanup)
 
-/** Renders the page and opens the task panel. */
-async function openPanel() {
+/** Renders the page and waits for its skills. */
+async function openPage() {
   const user = userEvent.setup()
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -129,9 +182,14 @@ async function openPanel() {
       </SidebarProvider>
     </QueryClientProvider>,
   )
-  await user.click(
-    await screen.findByRole('button', { name: '4 unassigned tasks' }),
-  )
+  await screen.findByRole('button', { name: '4 unassigned tasks' })
+  return user
+}
+
+/** Renders the page and opens the task panel. */
+async function openPanel() {
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: '4 unassigned tasks' }))
   const panel = screen.getByRole('complementary', { name: 'Unassigned tasks' })
   return { user, panel }
 }
@@ -319,4 +377,116 @@ test('Escape closes an open skill select first, then the panel, and returns focu
   expect(
     screen.getByRole('button', { name: '4 unassigned tasks' }),
   ).toHaveFocus()
+})
+
+// Value: protects=making the list one's own; fails_when=the new skill is not shown or the keyboard position is lost; no_claim=what the server saves (skillTree.skills.test.ts).
+test('a typed name becomes a new skill, and focus returns to "Add skill"', async () => {
+  // Arrange
+  const user = await openPage()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+  await user.keyboard('Cooking{Enter}')
+
+  // Assert
+  expect(await screen.findByRole('button', { name: /^Cooking,/ })).toBeVisible()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
+})
+
+// Value: protects=a refused name; fails_when=the dialog closes, the typed text is gone, or nobody says why; no_claim=when the server refuses.
+test('a name that is taken stays in the field with the reason below it', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+
+  // Act
+  await user.keyboard('git')
+  await user.click(screen.getByRole('button', { name: 'Add' }))
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'There\'s already a skill called "Git".',
+  )
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('git')
+  expect(
+    screen.getByRole('textbox', { name: 'Name' }),
+  ).toHaveAccessibleDescription('There\'s already a skill called "Git".')
+})
+
+// Value: protects=renaming from the skill itself; fails_when=the old name is not offered, another skill changes, or focus is lost; no_claim=the tasks of the skill (skillTree.skills.test.ts).
+test('a skill is renamed from its popover, and focus returns to it', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: /^Git,/ }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Rename' }))
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Git')
+  await user.keyboard('Reviews{Enter}')
+
+  // Assert
+  const renamed = await screen.findByRole('button', { name: /^Reviews,/ })
+  await waitFor(() => expect(renamed).toHaveFocus())
+  expect(screen.getByRole('button', { name: /^APIs,/ })).toBeVisible()
+  expect(screen.queryByRole('button', { name: /^Git,/ })).toBeNull()
+})
+
+// Value: protects=removing a skill; fails_when=it stays, or the keyboard position is lost with it; no_claim=none beyond protects.
+test('a skill without tasks is removed from its popover, and focus goes to "Add skill"', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: /^Git,/ }))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Git,/ })).toBeNull(),
+  )
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
+})
+
+// Value: protects=a task that another tab gave the skill meanwhile; fails_when=the skill leaves the page although the server kept it; no_claim=none beyond protects.
+test('a refused removal says why and keeps the skill', async () => {
+  // Arrange
+  const user = await openPage()
+  await user.click(screen.getByRole('button', { name: /^Git,/ }))
+  server.assigned.push({ id: 101, nodeId: 1, todoId: 101 })
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(toastError).toHaveBeenCalledExactlyOnceWith(
+      'Move its tasks to another skill first.',
+    ),
+  )
+  expect(screen.getByRole('dialog', { name: 'Git' })).toBeVisible()
+})
+
+// Value: protects=a page without skills; fails_when=it is blank, or tasks can be sent to a skill that is gone; no_claim=none beyond protects.
+test('without skills the page says what to do, and checked tasks cannot be assigned', async () => {
+  // Arrange
+  const { user, panel } = await openPanel()
+  await user.click(within(panel).getByRole('checkbox', { name: /Fix login/ }))
+  await user.click(within(panel).getByRole('combobox', { name: 'Assign to' }))
+  await user.click(screen.getByRole('option', { name: 'Git' }))
+
+  // Act
+  for (const name of [/^Git,/, /^APIs,/]) {
+    await user.click(screen.getByRole('button', { name }))
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name })).toBeNull(),
+    )
+  }
+
+  // Assert
+  expect(screen.getByText('No skills yet.')).toBeVisible()
+  await user.click(within(panel).getByRole('button', { name: 'Assign 1 task' }))
+  expect(server.received).toEqual([])
 })

@@ -30,6 +30,8 @@ interface ConstellationCanvasProps {
   /** Tasks of the open skill. */
   openNodeTasks: AssignedTask[]
   onUnassign: (nodeId: SkillNodeId, todoId: TodoId) => void
+  onRename: (node: CanvasNode) => void
+  onRemove: (nodeId: SkillNodeId) => void
 }
 
 /**
@@ -43,8 +45,10 @@ interface ConstellationCanvasProps {
  * @param onOpenNodeChange - Reports the skill to open, or null to close.
  * @param openNodeTasks - Tasks of the open skill.
  * @param onUnassign - Returns one task to the unassigned list.
+ * @param onRename - Asks for another name of a skill.
+ * @param onRemove - Removes a skill without tasks.
  * @example
- * <ConstellationCanvas nodes={nodes} edges={edges} openNodeId={null} onOpenNodeChange={setOpenNodeId} openNodeTasks={[]} onUnassign={unassign} />
+ * <ConstellationCanvas nodes={nodes} edges={edges} openNodeId={null} onOpenNodeChange={setOpenNodeId} openNodeTasks={[]} onUnassign={unassign} onRename={rename} onRemove={remove} />
  */
 export function ConstellationCanvas({
   nodes,
@@ -53,6 +57,8 @@ export function ConstellationCanvas({
   onOpenNodeChange,
   openNodeTasks,
   onUnassign,
+  onRename,
+  onRemove,
 }: ConstellationCanvasProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
@@ -117,6 +123,8 @@ export function ConstellationCanvas({
               onOpenChange={(open) => onOpenNodeChange(open ? node.id : null)}
               assignedTasks={node.id === openNodeId ? openNodeTasks : []}
               onUnassign={(todoId) => onUnassign(node.id, todoId)}
+              onRename={() => onRename(node)}
+              onRemove={() => onRemove(node.id)}
             />
           ))}
         </div>

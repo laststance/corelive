@@ -23,11 +23,10 @@ import {
 } from './skillTree'
 
 /**
- * Real-database coverage for the skill tree's first visit and its per-account
- * boundaries. The template import is now a multi-row insert plus a relational
- * re-read, and the owner check joins `SkillNode` to `SkillTree` by hand instead of
- * filtering through a relation. A broken join would let one account assign XP onto
- * another account's tree, and a broken import would render an empty constellation.
+ * Real-database coverage for the skill tree's per-account boundaries. The owner
+ * check joins `SkillNode` to `SkillTree` by hand instead of filtering through a
+ * relation. A broken join would let one account assign tasks onto another account's
+ * tree. The first visit is covered by `skillTree.skills.test.ts`.
  */
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -133,143 +132,103 @@ afterEach(async () => {
   createdClerkIds.clear()
 })
 
-describeIfDb(
-  'skill tree first visit and account boundaries (real PostgreSQL)',
-  () => {
-    test('builds the full Backend Developer Core constellation on the first visit and shows the same one on the next visit', async () => {
-      // Arrange
-      const clerkId = `test_tree_owner_${randomUUID()}`
-      createdClerkIds.add(clerkId)
+describeIfDb('skill tree account boundaries (real PostgreSQL)', () => {
+  test('answers NOT_FOUND "Skill node not found" and grants no XP when an account assigns onto another account’s node', async () => {
+    // Arrange
+    const owner = await arrangeAccount()
+    const intruder = await arrangeAccount()
+    const intrudersTodoId = await insertTodo(intruder, 'my own win', true)
 
-      // Act
-      const firstVisit = await call(getMyTree, undefined, authContext(clerkId))
-      const secondVisit = await call(getMyTree, undefined, authContext(clerkId))
+    // Act
+    const attempt = call(
+      assignTask,
+      { nodeId: owner.nodeId, todoId: intrudersTodoId },
+      authContext(intruder.clerkId),
+    )
 
-      // Assert — 28 nodes and 25 edges, in id order, every edge inside this tree.
-      const nodeIds = firstVisit.nodes.map((node) => node.id)
-      expect(firstVisit).toMatchObject({
-        name: 'Backend Developer Core',
-        templateKey: 'backend-developer-core',
-      })
-      expect(firstVisit.nodes).toHaveLength(28)
-      expect(firstVisit.edges).toHaveLength(25)
-      expect(nodeIds).toEqual([...nodeIds].sort((a, b) => a - b))
-      expect(
-        firstVisit.edges.every(
-          (edge) =>
-            edge.skillTreeId === firstVisit.id &&
-            nodeIds.includes(edge.fromNodeId) &&
-            nodeIds.includes(edge.toNodeId),
-        ),
-      ).toBe(true)
-      expect(
-        firstVisit.nodes.every((node) => node.assignments.length === 0),
-      ).toBe(true)
-      expect(secondVisit).toEqual(firstVisit)
-      const storedTrees = await db
-        .select()
-        .from(skillTreeTable)
-        .where(eq(skillTreeTable.id, firstVisit.id))
-      expect(storedTrees).toHaveLength(1)
+    // Assert
+    await expect(attempt).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'Skill node not found',
     })
+    expect(await countAssignmentsOf(intrudersTodoId)).toBe(0)
+  })
 
-    test('answers NOT_FOUND "Skill node not found" and grants no XP when an account assigns onto another account’s node', async () => {
-      // Arrange
-      const owner = await arrangeAccount()
-      const intruder = await arrangeAccount()
-      const intrudersTodoId = await insertTodo(intruder, 'my own win', true)
+  test('answers NOT_FOUND "Completed todo not found" when an account assigns another account’s completed todo', async () => {
+    // Arrange
+    const owner = await arrangeAccount()
+    const intruder = await arrangeAccount()
+    const ownersTodoId = await insertTodo(owner, 'owner win', true)
 
-      // Act
-      const attempt = call(
-        assignTask,
-        { nodeId: owner.nodeId, todoId: intrudersTodoId },
-        authContext(intruder.clerkId),
-      )
+    // Act
+    const attempt = call(
+      assignTask,
+      { nodeId: intruder.nodeId, todoId: ownersTodoId },
+      authContext(intruder.clerkId),
+    )
 
-      // Assert
-      await expect(attempt).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-        message: 'Skill node not found',
-      })
-      expect(await countAssignmentsOf(intrudersTodoId)).toBe(0)
+    // Assert
+    await expect(attempt).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'Completed todo not found',
     })
+    expect(await countAssignmentsOf(ownersTodoId)).toBe(0)
+  })
 
-    test('answers NOT_FOUND "Completed todo not found" when an account assigns another account’s completed todo', async () => {
-      // Arrange
-      const owner = await arrangeAccount()
-      const intruder = await arrangeAccount()
-      const ownersTodoId = await insertTodo(owner, 'owner win', true)
+  test('answers NOT_FOUND "Todo not found" and keeps the assignment when an account unassigns another account’s todo', async () => {
+    // Arrange
+    const owner = await arrangeAccount()
+    const intruder = await arrangeAccount()
+    const ownersTodoId = await insertTodo(owner, 'owner win', true)
+    await call(
+      assignTask,
+      { nodeId: owner.nodeId, todoId: ownersTodoId },
+      authContext(owner.clerkId),
+    )
 
-      // Act
-      const attempt = call(
-        assignTask,
-        { nodeId: intruder.nodeId, todoId: ownersTodoId },
-        authContext(intruder.clerkId),
-      )
+    // Act
+    const attempt = call(
+      unassignTask,
+      { nodeId: intruder.nodeId, todoId: ownersTodoId },
+      authContext(intruder.clerkId),
+    )
 
-      // Assert
-      await expect(attempt).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-        message: 'Completed todo not found',
-      })
-      expect(await countAssignmentsOf(ownersTodoId)).toBe(0)
+    // Assert
+    await expect(attempt).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'Todo not found',
     })
+    expect(await countAssignmentsOf(ownersTodoId)).toBe(1)
+  })
 
-    test('answers NOT_FOUND "Todo not found" and keeps the assignment when an account unassigns another account’s todo', async () => {
-      // Arrange
-      const owner = await arrangeAccount()
-      const intruder = await arrangeAccount()
-      const ownersTodoId = await insertTodo(owner, 'owner win', true)
-      await call(
-        assignTask,
-        { nodeId: owner.nodeId, todoId: ownersTodoId },
-        authContext(owner.clerkId),
-      )
+  test('lists only the caller’s completed, unassigned todos in the pool, most recently finished first', async () => {
+    // Arrange
+    const owner = await arrangeAccount()
+    const stranger = await arrangeAccount()
+    const olderWinId = await insertTodo(owner, 'older win', true)
+    const newerWinId = await insertTodo(owner, 'newer win', true)
+    await insertTodo(owner, 'still open', false)
+    await insertTodo(stranger, 'stranger win', true)
+    await db
+      .update(todoTable)
+      .set({ updatedAt: new Date('2026-06-01T08:00:00.000Z') })
+      .where(eq(todoTable.id, olderWinId))
+    await db
+      .update(todoTable)
+      .set({ updatedAt: new Date('2026-06-02T08:00:00.000Z') })
+      .where(eq(todoTable.id, newerWinId))
 
-      // Act
-      const attempt = call(
-        unassignTask,
-        { nodeId: intruder.nodeId, todoId: ownersTodoId },
-        authContext(intruder.clerkId),
-      )
+    // Act
+    const pool = await call(
+      getUnassignedPool,
+      undefined,
+      authContext(owner.clerkId),
+    )
 
-      // Assert
-      await expect(attempt).rejects.toMatchObject({
-        code: 'NOT_FOUND',
-        message: 'Todo not found',
-      })
-      expect(await countAssignmentsOf(ownersTodoId)).toBe(1)
-    })
-
-    test('lists only the caller’s completed, unassigned todos in the pool, most recently finished first', async () => {
-      // Arrange
-      const owner = await arrangeAccount()
-      const stranger = await arrangeAccount()
-      const olderWinId = await insertTodo(owner, 'older win', true)
-      const newerWinId = await insertTodo(owner, 'newer win', true)
-      await insertTodo(owner, 'still open', false)
-      await insertTodo(stranger, 'stranger win', true)
-      await db
-        .update(todoTable)
-        .set({ updatedAt: new Date('2026-06-01T08:00:00.000Z') })
-        .where(eq(todoTable.id, olderWinId))
-      await db
-        .update(todoTable)
-        .set({ updatedAt: new Date('2026-06-02T08:00:00.000Z') })
-        .where(eq(todoTable.id, newerWinId))
-
-      // Act
-      const pool = await call(
-        getUnassignedPool,
-        undefined,
-        authContext(owner.clerkId),
-      )
-
-      // Assert
-      expect(pool).toEqual([
-        { id: newerWinId, text: 'newer win' },
-        { id: olderWinId, text: 'older win' },
-      ])
-    })
-  },
-)
+    // Assert
+    expect(pool).toEqual([
+      { id: newerWinId, text: 'newer win' },
+      { id: olderWinId, text: 'older win' },
+    ])
+  })
+})

@@ -4,20 +4,16 @@ import { fileURLToPath } from 'node:url'
 import { and, eq, isNull } from 'drizzle-orm'
 
 // Relative imports (NOT the `@/` alias): tsx does not reliably honor tsconfig
-// `paths`. The template module is pure data with zero imports, and `../index`
-// only pulls in relative modules, so all of these resolve under tsx. We
-// deliberately do NOT import `importDefaultTemplate` — it lives in the skill-tree
-// procedure module, whose `@/` imports (auth middleware, Clerk) tsx cannot resolve.
-import { BACKEND_DEVELOPER_CORE_TEMPLATE } from '../../app/(main)/skill-tree/lib/template'
-import { buildDefaultSkillEdges } from '../../server/buildDefaultSkillEdges'
-import { buildDefaultSkillNodes } from '../../server/buildDefaultSkillNodes'
+// `paths`. `skillPlaces` has no imports, and `../index` only pulls in relative
+// modules, so all of these resolve under tsx. `startSkillNodes` has `@/` imports,
+// so the seed inserts its skills itself.
 import type { CategoryColor } from '../../server/schemas/category'
+import { placeGroups } from '../../server/skillPlaces'
 import { db } from '../index'
 import {
   categoryTable,
   completedTable,
   nodeAssignmentTable,
-  nodeEdgeTable,
   skillNodeTable,
   skillTreeTable,
   todoTable,
@@ -130,20 +126,10 @@ const BUSY_DAY_PROBABILITY = 0.22
 const MAX_COMPLETIONS_PER_DAY = 6
 
 /**
- * XP (= NodeAssignment row count) assigned to representative nodes so the skill
- * tree spans every level band defined in `skill-tree/lib/xp.ts`:
- *   < 5 Dormant · 5-14 L1 · 15-29 L2 · 30-49 L3 · 50-74 L4 · ≥75 Mastered.
- * One node lands squarely inside each band; the remaining ~22 template nodes
- * stay Dormant at 0 XP (a realistic "mostly untouched roadmap" shape).
+ * How many tasks the first skills get, so the page shows every color of its ramp
+ * (none, 1, 15, 30, 50; see `getSkillWarmthColor`). Later skills stay without tasks.
  */
-const XP_BANDS: ReadonlyArray<{ nodeName: string; xp: number }> = [
-  { nodeName: 'Internet', xp: 2 }, // Dormant  (L0)
-  { nodeName: 'HTTP', xp: 10 }, // Level 1
-  { nodeName: 'Git', xp: 22 }, // Level 2
-  { nodeName: 'PostgreSQL', xp: 40 }, // Level 3
-  { nodeName: 'REST APIs', xp: 60 }, // Level 4
-  { nodeName: 'Docker', xp: 90 }, // Mastered (L5)
-]
+const TASKS_PER_SKILL: readonly number[] = [2, 10, 22, 40, 60, 90]
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Deterministic PRNG + small helpers
@@ -537,58 +523,43 @@ async function seedDev(): Promise<void> {
   }
   await db.insert(completedTable).values(completedTableRows)
 
-  // ── 7. Skill tree: reuse the real "Backend Developer Core" template ──
-  // Replicates importDefaultTemplate's logic with our own client: create the
-  // tree, bulk-insert the 28 nodes (RETURNING their ids), then bulk-insert
-  // the edges. One tree per user (unique index on userId).
+  // ── 7. Skill tree: one skill per seeded category, as on a first visit ──
+  // One tree per user (unique index on userId).
   const [tree] = await db
     .insert(skillTreeTable)
-    .values({
-      userId: user.id,
-      name: BACKEND_DEVELOPER_CORE_TEMPLATE.name,
-      templateKey: BACKEND_DEVELOPER_CORE_TEMPLATE.key,
-    })
+    .values({ userId: user.id, name: 'Skill Tree', templateKey: null })
     .returning()
   if (!tree) throw new Error('[seed:dev] Skill tree missing after insert')
-  // RETURNING gives the node ids to resolve edges by name (template names are unique).
+  const places = placeGroups(categories.map(() => 1))
   const createdNodes = await db
     .insert(skillNodeTable)
-    .values(buildDefaultSkillNodes(tree.id))
+    .values(
+      categories.map(({ name }, index) => ({
+        skillTreeId: tree.id,
+        name,
+        ...places[index]!,
+      })),
+    )
     .returning({ id: skillNodeTable.id, name: skillNodeTable.name })
-  const nodeNameToId = new Map(createdNodes.map((node) => [node.name, node.id]))
-  const edgeRows = buildDefaultSkillEdges(tree.id, createdNodes)
-  await db.insert(nodeEdgeTable).values(edgeRows)
 
-  // ── 8. XP distribution: orphan NodeAssignment rows across every level band ──
-  // XP per node = COUNT of its NodeAssignment rows. We use ORPHAN assignments
-  // (todoId = null) because the unique index on todoId allows only one assignment per
-  // real todo, but treats NULLs as distinct — so we can stack many onto one node
-  // to hit any band. The read path counts rows where todoId IS NULL OR the todo
-  // is completed (skillTree.ts), so these orphans all count toward the level.
-  const assignmentRows: { nodeId: number; todoId: null; todoText: string }[] =
-    []
-  for (const band of XP_BANDS) {
-    const nodeId = nodeNameToId.get(band.nodeName)
-    if (nodeId === undefined) {
-      throw new Error(`XP band node "${band.nodeName}" not found in template`)
-    }
-    const titlePool = titlePoolFor('Learning')
-    // Emit `band.xp` orphan assignments — each one earns the node +1 XP.
-    for (let i = 0; i < band.xp; i++) {
-      assignmentRows.push({
-        nodeId,
-        todoId: null,
-        // todoText snapshots a plausible task title (VarChar(255)).
-        todoText: pickOne(titlePool),
-      })
-    }
-  }
+  // ── 8. Tasks: orphan NodeAssignment rows in different amounts ──
+  // We use ORPHAN assignments (todoId = null) because the unique index on todoId
+  // allows only one assignment per real todo, but treats NULLs as distinct — so we
+  // can stack many onto one node. The read path counts rows where todoId IS NULL OR
+  // the todo is completed (skillTree.ts), so all of them count.
+  const assignmentRows = createdNodes.flatMap(({ id, name }, index) =>
+    Array.from({ length: TASKS_PER_SKILL[index] ?? 0 }, () => ({
+      nodeId: id,
+      todoId: null,
+      // todoText snapshots a plausible task title (VarChar(255)).
+      todoText: pickOne(titlePoolFor(name)),
+    })),
+  )
   await db.insert(nodeAssignmentTable).values(assignmentRows)
 
   // Lightweight summary so the operator sees what landed. Uses console.warn —
   // the only intentional-stdout channel ESLint's no-console rule allows (the
   // same pattern scripts/generate-tray-icons.js uses for progress output).
-  const totalXp = XP_BANDS.reduce((sum, band) => sum + band.xp, 0)
   console.warn('✅ [seed:dev] Done. Inserted for user', user.id, ':')
   console.warn(
     `   • ${completedTodoRows.length} completed Todos (year history)`,
@@ -596,7 +567,7 @@ async function seedDev(): Promise<void> {
   console.warn(`   • ${activeTodoRows.length} active Todos`)
   console.warn(`   • ${completedTableRows.length} Completed rows`)
   console.warn(
-    `   • 1 skill tree · ${createdNodes.length} nodes · ${edgeRows.length} edges · ${totalXp} XP assignments across all level bands`,
+    `   • 1 skill tree · ${createdNodes.length} skills · ${assignmentRows.length} tasks in them`,
   )
 }
 
