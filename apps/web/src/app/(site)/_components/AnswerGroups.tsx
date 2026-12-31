@@ -31,8 +31,6 @@ export function AnswerGroups({
   groups: readonly AnswerGroup[]
   heading?: 'h2' | 'h3'
 }) {
-  // Where the answers are the page itself, they have the color of text to read.
-  const answerColor = Heading === 'h2' ? '' : 'text-muted-foreground'
   return (
     <div className="mt-10 border-b">
       {groups.map(({ title, id: groupId, isWide, answers }) => (
@@ -56,7 +54,6 @@ export function AnswerGroups({
                   className={cn(
                     'type-body mt-1.5 text-pretty leading-6',
                     !isWide && 'max-w-[56ch]',
-                    answerColor,
                   )}
                 >
                   {answer}

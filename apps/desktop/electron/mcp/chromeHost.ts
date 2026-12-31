@@ -115,7 +115,7 @@ export async function answerChrome(
   )
   if (added.isError) return refusal(added)
   // Recorded by an earlier request whose answer was lost, and the category was deleted since.
-  return { ok: true, path: target?.path ?? 'your finished tasks' }
+  return { ok: true, path: target?.path ?? 'your finished lines' }
 }
 
 /**

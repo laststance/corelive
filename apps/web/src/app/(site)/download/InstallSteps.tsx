@@ -1,7 +1,7 @@
 'use client'
 
 import { FinishedCheck } from '@corelive/live-editor/finished-line-checks'
-import { ArrowRight, Folder, HardDrive } from 'lucide-react'
+import { Folder, HardDrive } from 'lucide-react'
 import Image from 'next/image'
 import type { ReactNode } from 'react'
 
@@ -111,10 +111,12 @@ function OpenPicture({ isInWindow }: { isInWindow: boolean }) {
       </FinderIcon>
       {isInWindow && (
         <>
-          <ArrowRight className="size-5 shrink-0 stroke-1 text-muted-foreground" />
-          <FinderIcon name="Applications">
-            <Folder className="size-12 stroke-1 text-muted-foreground" />
-          </FinderIcon>
+          {/* It is in the window too, but nobody needs it for this step. */}
+          <div className="text-muted-foreground opacity-50">
+            <FinderIcon name="Applications">
+              <Folder className="size-12 stroke-1" />
+            </FinderIcon>
+          </div>
         </>
       )}
     </StepFrame>
@@ -169,7 +171,7 @@ export function InstallSteps({ release }: { release: MacRelease | null }) {
         text={
           isInSafari
             ? `Click Downloads in the Dock, and then CoreLive. ${macQuestion}`
-            : `Double-click CoreLive in that window. Or drag it to Applications first, which updates need. CoreLive can also move itself there later. ${macQuestion}`
+            : `Double-click CoreLive in that window. It works at once, and later it moves to Applications with one press. ${macQuestion}`
         }
         picture={<OpenPicture isInWindow={!isInSafari} />}
       />
