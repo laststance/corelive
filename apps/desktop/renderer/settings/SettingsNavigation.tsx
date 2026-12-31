@@ -1,6 +1,7 @@
 import {
   AppWindow,
   BellRing,
+  Bot,
   ChevronsUpDown,
   CircleUserRound,
   Download,
@@ -22,6 +23,7 @@ const sections = [
   { name: 'Appearance', icon: Palette },
   { name: 'Shortcuts & Sound', icon: BellRing },
   { name: 'Categories', icon: Folder },
+  { name: 'AI agents', icon: Bot },
   { name: 'Updates', icon: Download },
   { name: 'Account', icon: CircleUserRound },
 ] as const

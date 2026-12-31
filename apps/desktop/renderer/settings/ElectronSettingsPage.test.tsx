@@ -32,6 +32,7 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
     'Appearance',
     'Shortcuts & Sound',
     'Categories',
+    'AI agents',
     'Updates',
     'Account',
   ])

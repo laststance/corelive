@@ -37,6 +37,7 @@ import {
 } from 'electron'
 import type { WebContents, Event as ElectronEvent } from 'electron'
 
+import { registerAgentHandlers } from './agents/registerAgentHandlers'
 import { applyAndSave } from './applyAndSave'
 import type { AutoUpdater as AutoUpdaterType } from './AutoUpdater'
 import { createChromeExtension } from './chromeExtension'
@@ -1420,6 +1421,8 @@ function setupIPCHandlers(): void {
     chromeExtension.set(enabled),
   )
   typedHandle('settings:showChromeExtensionFolder', chromeExtension.showFolder)
+
+  registerAgentHandlers(() => windowManager?.getSettingsWindow() ?? null)
 
   // OAuth IPC handlers for browser-based OAuth flows
   // OAuth IPC handlers (Zod-validated)
