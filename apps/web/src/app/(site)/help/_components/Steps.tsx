@@ -1,6 +1,7 @@
 import { CodeLine } from '../../_components/CodeLine'
 import type { Step } from '../_content/types'
 
+import { HelpPicture } from './HelpPicture'
 import { InlineText } from './InlineText'
 
 /**
@@ -40,11 +41,15 @@ export function StepNumber({ children }: { children: number }) {
   )
 }
 
-/** What a step says, with the things to copy below it.
+/** What a step says, with the things to copy and the picture below it.
  * @example <StepText step={{ text: 'Paste this.', copy: [{ what: 'the address', text: 'chrome://extensions' }] }} />
  */
 export function StepText({ step }: { step: Step }) {
-  const { text, copy = [] } = typeof step === 'string' ? { text: step } : step
+  const {
+    text,
+    copy = [],
+    picture,
+  } = typeof step === 'string' ? { text: step } : step
   return (
     <div className="min-w-0 space-y-4">
       <p className="text-pretty text-base leading-7">
@@ -52,10 +57,15 @@ export function StepText({ step }: { step: Step }) {
       </p>
       {copy.map(({ label, what, text: copied }) => (
         <div key={copied}>
-          {label && <p className="type-body font-medium">{label}</p>}
+          {label && (
+            <p className="type-body font-medium">
+              <InlineText text={label} />
+            </p>
+          )}
           <CodeLine label={`Copy ${what}`}>{copied}</CodeLine>
         </div>
       ))}
+      {picture && <HelpPicture name={picture} />}
     </div>
   )
 }

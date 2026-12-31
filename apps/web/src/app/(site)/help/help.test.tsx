@@ -28,8 +28,14 @@ import ReferencePage, {
 import AgentToolsPage from './(pages)/reference/agent-tools/page'
 import KeysPage from './(pages)/reference/keys/page'
 import { ARTICLES, helpAddresses, nameOfPage, TOPICS } from './_content'
+import { plainText } from './_content/parseInline'
 import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
+
+// Without Next, a picture has no size, and the page decides by it where the list of parts stands.
+vi.mock('./_pictures/skill-tree-light.webp', () => ({
+  default: { src: '/skill-tree-light.webp', width: 2208, height: 1240 },
+}))
 
 vi.mock('../download/latestMacRelease', () => ({
   getReleaseForPage: async () => null,
@@ -86,7 +92,7 @@ test('the start page says what CoreLive is, and leads to the first line in three
   ).toEqual([
     'Open CoreLive. If you do not have it yet, download it.',
     'Write one thing, for example: Water the plants.',
-    'Press ⌘command return. CoreLive puts a check mark in front, and the line stays.',
+    'Press ⌘command return, or click Finish the line. CoreLive puts a check mark in front, and the line stays.',
   ])
 })
 
@@ -148,8 +154,10 @@ test('an article gives the answer in one sentence, then the steps, and then the 
   ).toHaveLength(2)
   const further = within(article).getByRole('region', { name: 'Also useful' })
   expect(
-    within(further).getByRole('link', { name: 'How do I finish a line?' }),
-  ).toHaveAttribute('href', '/help/finish-a-line')
+    within(further).getByRole('link', {
+      name: 'How do I sort lines into categories?',
+    }),
+  ).toHaveAttribute('href', '/help/categories')
   expect(
     within(further).getByRole('link', {
       name: 'Undo, in LiveEditor',
@@ -217,8 +225,8 @@ test('moving to a new Mac keeps the folder that is there already', async () => {
       .map((step) => step.textContent)
       .slice(2, 4),
   ).toEqual([
-    '3Rename the folder offline there to offline-old. What you wrote on this Mac stays in it, but CoreLive does not show it.',
-    '4Drag the folder offline from the old Mac into the folder CoreLive, beside offline-old.',
+    '3Rename the folder offline there to notes of this Mac. What you wrote on this Mac stays in it, but CoreLive does not show it.',
+    '4Drag the folder offline from the old Mac into the folder CoreLive, beside notes of this Mac.',
   ])
   expect(part).not.toHaveTextContent('Replace')
 })
@@ -228,16 +236,24 @@ test('every article with steps says what to do when they do not work', async () 
   const withSteps = ARTICLES.filter(({ steps }) => steps)
   expect(withSteps.length).toBeGreaterThan(20)
 
-  for (const { slug } of withSteps) {
+  for (const { slug, stuck } of withSteps) {
     // Act
     show(`/help/${slug}`, await visitArticle(slug))
 
-    // Assert
-    expect(
-      screen.queryByText('If not:') ??
-        screen.queryByText(/^Does it still not work\?/),
-      slug,
-    ).toBeVisible()
+    // Assert: each sign stands there in bold, with its help right behind it
+    for (const { sign } of stuck ?? []) {
+      const shown = [...document.querySelectorAll('strong')].find(
+        ({ textContent }) => textContent === plainText(sign),
+      )
+      expect(shown, `${slug}: ${sign}`).toBeVisible()
+      // Keys look different on the page, so this only asks for a whole sentence behind the sign.
+      expect(
+        shown!.parentElement!.textContent.slice(shown!.textContent.length + 1),
+        `${slug}: ${sign}`,
+      ).toMatch(/^\S.{15}/)
+    }
+    if (!stuck)
+      expect(screen.getByText(/^Does it still not work\?/)).toBeVisible()
     cleanup()
   }
 })
@@ -331,6 +347,8 @@ test('an article that names a place in Settings says how to open Settings', asyn
 test.each([
   ['delete-account', /^To use CoreLive Dashboard again, click Sign in/],
   ['remove', /^In Settings\s▸ Application, turn off/],
+  // One of the lines for what can go wrong.
+  ['install', /^You do not see Move to Applications\?/],
   ['window-is-gone', /^Turn off Hide when switching apps/],
   ['new-mac', /^Fonts, colors, Finished lines and Daily lines come along/],
   // Several of its parts name a place in Settings, and a person reads only one of them.
@@ -371,6 +389,8 @@ test('every long article has a list that leads to each of them', async () => {
     'agent-does-not-connect': 'What fits',
     'ai-agents': 'On this page',
     'bring-writing-back': 'What fits',
+    categories: 'On this page',
+    'change-a-finished-line': 'What fits',
     'copy-of-my-writing': 'What fits',
     chrome: 'On this page',
     'chrome-does-not-add': 'What fits',
@@ -384,6 +404,7 @@ test('every long article has a list that leads to each of them', async () => {
     remove: 'On this page',
     'report-a-problem': 'On this page',
     'skill-tree': 'On this page',
+    'theme-and-text': 'On this page',
     'what-it-leaves-out': 'What fits',
     'window-is-gone': 'What fits',
   }
@@ -419,17 +440,32 @@ test('every long article has a list that leads to each of them', async () => {
 })
 
 // Value: protects=a person at the end of a page, who looks for the next one; fails_when="Also useful" repeats a link
-// that the text has already; no_claim=Previous and Next, which can name one of them too.
+// that the text or the last line has already, or has none at all; no_claim=whether the other links are useful.
 test('"Also useful" has no page that the article leads to already', async () => {
-  // Act: its text leads to two of its three related pages
-  show('/help/ai-agents', await visitArticle('ai-agents'))
+  for (const { slug } of ARTICLES) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
 
-  // Assert
-  expect(
-    within(screen.getByRole('region', { name: 'Also useful' }))
-      .getAllByRole('link')
-      .map((link) => link.getAttribute('href')),
-  ).toEqual(['/help/where-is-my-writing'])
+    // Assert
+    const useful = [
+      ...screen
+        .getByRole('region', { name: 'Also useful' })
+        .querySelectorAll('a'),
+    ]
+    const others = [...screen.getByRole('article').querySelectorAll('a')]
+      // Every page asks which version a person has, and that is no way on.
+      .filter(
+        (link) =>
+          !useful.includes(link) && link.textContent !== 'Which one do I have?',
+      )
+      .map((link) => link.getAttribute('href')?.split('#')[0])
+    expect(useful.length, slug).toBeGreaterThan(0)
+    expect(
+      useful.filter((link) => others.includes(link.getAttribute('href')!)),
+      slug,
+    ).toEqual([])
+    cleanup()
+  }
 })
 
 // Value: protects=a person on a phone in the middle of a long article; fails_when=nothing says which part this is, or
@@ -500,11 +536,11 @@ test('the article about reports says what works without a GitHub account', async
   expect(
     screen.getByRole('link', { name: 'bring your writing back from a copy' }),
   ).toHaveAttribute('href', '/help/bring-writing-back')
-  const report = new URL(
-    screen
-      .getByRole('link', { name: 'start a new report' })
-      .getAttribute('href')!,
-  )
+  const link = screen.getByRole('link', {
+    name: 'start a new report (on another website, in a new tab)',
+  })
+  expect(link).toHaveAttribute('target', '_blank')
+  const report = new URL(link.getAttribute('href')!)
   expect(report.searchParams.get('body')).toMatch(
     /What I did[^]+What happened[^]+What I expected[^]+Version of CoreLive/,
   )
@@ -528,7 +564,8 @@ test('looking at older notes keeps the newest ones, and leads back to them at an
     '3Rename the folder offline to newest notes. It holds all that you have now. If a folder newest notes is there already, you did not finish the last time, so go back to your newest notes first.',
   )
   expect(there[3]).toMatch(
-    /hold ⌥option and drag it into this window instead\.$/,
+    // The last words are the line below the picture of this step.
+    /hold ⌥option and drag it into this window instead\.A drawing\. CoreLive opens only the folder offline\./,
   )
   expect(there[4]).toMatch(
     /^5If you use an account, take your Mac off the internet/,
@@ -629,10 +666,11 @@ test('the article about reports is where every other page leads, and does not le
 
   // Assert
   expect(screen.queryByRole('link', { name: 'Tell us' })).toBeNull()
-  expect(screen.getByRole('link', { name: 'the list' })).toHaveAttribute(
-    'href',
-    'https://github.com/laststance/corelive/issues',
-  )
+  expect(
+    screen.getByRole('link', {
+      name: 'the list (on another website, in a new tab)',
+    }),
+  ).toHaveAttribute('href', 'https://github.com/laststance/corelive/issues')
 })
 
 test('the settings page explains each setting with its choices and its first value', async () => {
@@ -953,6 +991,219 @@ test('a reference page opens in a browser without checkVisibility', async () => 
   expect(screen.getByRole('heading', { level: 1, name: 'Menus' })).toBeVisible()
 })
 
+// Value: protects=a person whose steps did not work; fails_when=the page shows only the first of several troubles, or a
+// trouble without its help; no_claim=whether the help is right, which people check against the code.
+test('an article names each thing that can go wrong, with what helps right behind it', async () => {
+  // Act
+  show('/help/needs-recovery', await visitArticle('needs-recovery'))
+
+  // Assert
+  expect(
+    [...document.querySelectorAll('strong')]
+      .filter(
+        (sign) => sign.textContent.endsWith('?') && sign.checkVisibility(),
+      )
+      .map(({ parentElement }) => parentElement!.textContent),
+  ).toEqual([
+    expect.stringMatching(
+      /^You do not see Preview recovery copy\? CoreLive found no copy that it can open\./,
+    ),
+    expect.stringMatching(
+      /^You have no copy at all\? Keep the file from Export files, and tell us\./,
+    ),
+  ])
+})
+
+// Value: protects=a person who looks for one name on a long list; fails_when=the large picture stands between the filter and
+// the rows, or stays there while somebody filters; no_claim=where it is in a real window.
+test('the filter of a list stands above its picture, and the picture goes away for a word', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/dashboard', await visitReference('dashboard'))
+  const field = screen.getByRole('searchbox', { name: /^Filter/ })
+  const [picture] = screen.getAllByRole('img', {
+    name: /with numbers on its parts/,
+  })
+
+  // Assert
+  expect(
+    field.compareDocumentPosition(picture!) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+
+  // Act
+  await user.type(field, 'journal')
+
+  // Assert
+  expect(picture).not.toBeVisible()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Clear the filter' }))
+
+  // Assert
+  expect(picture).toBeVisible()
+})
+
+// Value: protects=a person who looks for something that an agent can do; fails_when=the filter finds a tool in a folded list
+// and leaves the list closed, or the list never closes again; no_claim=the lists that are always open.
+test('tools that few people need are folded, and a word of the filter opens them', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/agent-tools', <AgentToolsPage />)
+  const row = document.getElementById('paste_text')!
+
+  // Assert
+  expect(row).not.toBeVisible()
+  expect(document.getElementById('read_draft')).toBeVisible()
+
+  // Act
+  const field = screen.getByRole('searchbox', { name: /^Filter/ })
+  await user.type(field, 'paste')
+
+  // Assert
+  expect(row).toBeVisible()
+
+  // Act
+  await user.clear(field)
+
+  // Assert
+  expect(row).not.toBeVisible()
+})
+
+// Value: protects=a person who comes from the search to a tool in a folded list; fails_when=the page opens with the list
+// closed, or a link on the page leaves it closed; no_claim=browsers that open the list by themselves.
+test('a link to a row in a folded list opens the list', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '#paste_text')
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+
+  // Act: the page opens at this address
+  show('/help/reference/agent-tools', <AgentToolsPage />)
+
+  // Assert
+  expect(document.getElementById('paste_text')).toBeVisible()
+  expect(document.getElementById('open_live_editor')).not.toBeVisible()
+
+  // Act: a link on the page leads to another list
+  window.history.replaceState(null, '', '#open_live_editor')
+  act(() => {
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+
+  // Assert
+  expect(document.getElementById('open_live_editor')).toBeVisible()
+})
+
+// Value: protects=a person who reads a list that says "Show these 6 tools" while one is shown; fails_when=the button of a
+// folded list stays while somebody filters, or does not come back; no_claim=the count beside the field.
+test('the button of a folded list is only there while nothing is filtered', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/reference/mac-settings', await visitReference('mac-settings'))
+  const button = screen.getByText(/^Show these \d+ settings and buttons$/)
+  const field = screen.getByRole('searchbox', { name: /^Filter/ })
+  expect(button).toBeVisible()
+
+  // Act and assert
+  await user.type(field, 'save')
+  expect(button).not.toBeVisible()
+  await user.clear(field)
+  expect(button).toBeVisible()
+})
+
+// Value: protects=a person who looks for the case that fits; fails_when=the first case is marked before anybody has got to
+// one, as if it were the answer, or the steps of another article lose their mark; no_claim=the mark while a person scrolls.
+test('a list of cases marks none at the start, and a list of steps marks the first', async () => {
+  // Arrange: a wide window, where the list stands beside the text
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+  onTestFinished(() => void vi.unstubAllGlobals())
+  // No title has got to the line at which a person reads.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+    new DOMRect(0, 400, 300, 30),
+  )
+  onTestFinished(() => void vi.restoreAllMocks())
+
+  // Act
+  show('/help/window-is-gone', await visitArticle('window-is-gone'))
+
+  // Assert
+  const cases = screen.getByRole('navigation', { name: 'What fits' })
+  expect(within(cases).getAllByRole('link').length).toBeGreaterThan(3)
+  expect(cases.querySelector('[aria-current]')).toBeNull()
+
+  // Act
+  cleanup()
+  show('/help/chrome', await visitArticle('chrome'))
+
+  // Assert
+  expect(
+    screen
+      .getByRole('navigation', { name: 'On this page' })
+      .querySelector('[aria-current]'),
+  ).toHaveTextContent('Add the extension once')
+})
+
+// Value: protects=a person who looks for the message that they see; fails_when=the parts that belong together have no line
+// above the first one, or one above each; no_claim=the list of parts beside the text.
+test('parts that belong together stand below one line', async () => {
+  // Act
+  show('/help/does-not-open', await visitArticle('does-not-open'))
+
+  // Assert: once in the list of parts, and once above the first part
+  for (const group of [
+    'No message',
+    'A message from macOS',
+    'A message from CoreLive',
+  ])
+    expect(screen.getAllByText(group), group).toHaveLength(2)
+})
+
+// Value: protects=a new person who has no word to search for; fails_when=the start page has no short list before the long
+// one; no_claim=which questions are the best ones.
+test('the start page names five questions before all others', async () => {
+  // Act
+  show('/help', await HelpPage())
+
+  // Assert
+  expect(
+    within(screen.getByRole('list', { name: 'Read these first' }))
+      .getAllByRole('link')
+      .map(({ textContent }) => textContent),
+  ).toEqual([
+    'How do I bring a finished line back?',
+    'Where did my window go?',
+    'Where is my writing?',
+    'How do I make a copy of all my writing?',
+    'Do I need an account?',
+  ])
+})
+
+// Value: protects=a person who goes back to a list that they had filtered; fails_when=Back clears the word of the filter,
+// because the row of the same address is hidden at that moment; no_claim=where the browser scrolls.
+test('Back brings the word of the filter again, also when the address has a row', async () => {
+  // Arrange: another word hides the row
+  const user = userEvent.setup()
+  show('/help/reference/agent-tools', <AgentToolsPage />)
+  const field = screen.getByRole('searchbox', { name: /^Filter/ })
+  await user.type(field, 'journal')
+  expect(document.getElementById('paste_text')).not.toBeVisible()
+
+  // Act: the browser goes back, and tells it in two events
+  window.history.replaceState(null, '', '?filter=paste#paste_text')
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  })
+
+  // Assert
+  expect(field).toHaveValue('paste')
+  expect(document.getElementById('paste_text')).toBeVisible()
+})
+
 // Value: protects=a person who filters in the middle of a long page; fails_when=the results stay above the window, so
 // the page looks as if it had none; no_claim=how far a real browser scrolls, which the check in a browser covers.
 test('a word in the filter brings the first results into view', async () => {
@@ -1084,6 +1335,21 @@ test('the 404 page offers the page whose address looks most like the wrong one',
 
   // Assert
   expect(screen.queryByText(/Did you look for/)).toBeNull()
+})
+
+// Value: protects=every reader; fails_when=a place of an article draws the marks of a text as they are, such as the stars of
+// a bold word; no_claim=texts of the lists of names.
+test('no article shows the marks that its texts are written with', async () => {
+  for (const { slug } of ARTICLES) {
+    // Act
+    show(`/help/${slug}`, await visitArticle(slug))
+
+    // Assert: what a person copies or types may have such signs
+    const article = screen.getByRole('article').cloneNode(true) as HTMLElement
+    for (const code of article.querySelectorAll('code')) code.remove()
+    expect(article.textContent, slug).not.toMatch(/\*\*|__|\[\[|`|\]\(/)
+    cleanup()
+  }
 })
 
 // Value: protects=a person who is stuck; fails_when=an article about a problem does not say how to know that it is

@@ -547,6 +547,7 @@ export const DASHBOARD: ReferencePage = {
     },
     {
       title: 'On every page',
+      isRare: true,
       entries: [
         {
           name: 'Cancel',

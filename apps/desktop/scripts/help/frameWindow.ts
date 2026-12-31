@@ -44,10 +44,16 @@ function planLines({
   badges: Badge[]
   apart: number
 }): Line[] {
+  /** The page, and the trees that the controls of Chrome's own pages keep to themselves. */
+  const trees: (Document | ShadowRoot)[] = [document]
+  for (const tree of trees)
+    for (const element of tree.querySelectorAll('*'))
+      if (element.shadowRoot) trees.push(element.shadowRoot)
   /** What is behind an open menu is no obstacle. */
   const isShown = (element: Element): boolean => {
     const { x, y, width, height } = element.getBoundingClientRect()
-    const top = document.elementFromPoint(x + width / 2, y + height / 2)
+    const tree = element.getRootNode() as Document | ShadowRoot
+    const top = tree.elementFromPoint(x + width / 2, y + height / 2)
     return (
       element.checkVisibility() &&
       top !== null &&
@@ -56,17 +62,24 @@ function planLines({
   }
   /** What a line should not cross, with how bad that is. A line through a word is the worst. */
   const obstacles: { box: Box; cost: number }[] = []
-  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-  while (texts.nextNode()) {
-    const { currentNode: text } = texts
-    if (!text.textContent?.trim() || !text.parentElement) continue
-    if (!isShown(text.parentElement)) continue
-    const range = document.createRange()
-    range.selectNodeContents(text)
-    for (const box of range.getClientRects())
-      obstacles.push({ box, cost: 3000 })
+  for (const tree of trees) {
+    const texts = document.createTreeWalker(
+      tree instanceof Document ? tree.body : tree,
+      NodeFilter.SHOW_TEXT,
+    )
+    while (texts.nextNode()) {
+      const { currentNode: text } = texts
+      if (!text.textContent?.trim() || !text.parentElement) continue
+      if (!isShown(text.parentElement)) continue
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      for (const box of range.getClientRects())
+        obstacles.push({ box, cost: 3000 })
+    }
   }
-  for (const element of document.querySelectorAll('body *')) {
+  for (const element of trees.flatMap((tree) => [
+    ...(tree instanceof Document ? tree.body : tree).querySelectorAll('*'),
+  ])) {
     const box = element.getBoundingClientRect()
     if (!isShown(element)) continue
     // Each cell of the heatmap is a `rect`. A line over a few of them hides less than one over a chart or a word.

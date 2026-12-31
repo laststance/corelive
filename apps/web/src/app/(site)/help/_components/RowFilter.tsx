@@ -96,6 +96,7 @@ function wordInAddress(list: HTMLElement): string {
  * The word is in the address too, so a reload or a link shows the same rows.
  * @param suggestions - Words that are worth filtering by, offered as buttons.
  * @param parts - The parts of the page, for the list beside the field.
+ * @param picture - Stands above the rows as long as nothing is filtered.
  * @param children - Sections with `ReferenceRow`s.
  * @example <RowFilter label="Filter 37 menu items">{sections}</RowFilter>
  */
@@ -103,11 +104,13 @@ export function RowFilter({
   label,
   suggestions = [],
   parts,
+  picture,
   children,
 }: {
   label: string
   parts: readonly Part[]
   suggestions?: readonly { label: string; word: string }[]
+  picture?: ReactNode
   children: ReactNode
 }) {
   const [query, setQuery] = useState('')
@@ -116,6 +119,7 @@ export function RowFilter({
   const field = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const status = useRef<HTMLParagraphElement>(null)
+  const pictureBox = useRef<HTMLDivElement>(null)
   /** The person changed the word just now. An address with a word may lead to a row further down. */
   const isTyped = useRef(false)
   /** The row that a link leads to while the filter still hides it. */
@@ -147,8 +151,17 @@ export function RowFilter({
       }
       section.hidden = rows.length > 0 && inPart === 0
       if (heading) counts.set(heading.id, inPart)
+      // A row that fits has to be seen. Without a word, a folded list is closed again.
+      const fold = section.querySelector('details')
+      if (fold) {
+        fold.open = isFiltered || fold.contains(rowInAddress(list.current!))
+        // Its button counts all rows of the list, and not the ones that the word leaves.
+        fold.querySelector('summary')!.hidden = isFiltered
+      }
       shown += inPart
     }
+    // The picture has its room back before a row is looked for, or it would push that row down again.
+    if (pictureBox.current) pictureBox.current.hidden = isFiltered
     markFound(found, isFiltered ? spellings.flat() : [])
     setCount(isFiltered ? shown : null)
     setCounts(isFiltered ? counts : null)
@@ -166,7 +179,12 @@ export function RowFilter({
   }, [query, setCounts])
 
   // The first draw is the one of the server, which knows no word. After that the address has it.
-  useInitialEffect(() => setQuery(wordInAddress(list.current!)))
+  useInitialEffect(() => {
+    const word = wordInAddress(list.current!)
+    // The browser went to the row before the word hid the ones above it.
+    if (word) wanted.current = rowInAddress(list.current!)
+    setQuery(word)
+  })
 
   useUpdateEffect(() => {
     const address = new URL(window.location.href)
@@ -178,15 +196,22 @@ export function RowFilter({
   useCycleEffect(() => {
     const showRowOfAddress = (): void => {
       const row = rowInAddress(list.current!)
-      // The browser cannot go to a hidden row, so all rows come back first.
-      if (!row?.closest('[hidden]')) return
+      const fold = row?.closest('details')
+      if (fold && !fold.open) {
+        fold.open = true
+        row!.scrollIntoView()
+      }
+      // The browser cannot go to a hidden row, so all rows come back first. With a word in the address
+      // that finds the row, `followAddress` brings back only those.
+      if (!row?.closest('[hidden]') || wordInAddress(list.current!)) return
       wanted.current = row
       setQuery('')
     }
     /** Back can lead to an address with another word, which the field has to show. */
     const followAddress = (): void => {
-      showRowOfAddress()
-      if (!wanted.current) setQuery(wordInAddress(list.current!))
+      const row = rowInAddress(list.current!)
+      if (row?.closest('[hidden]')) wanted.current = row
+      setQuery(wordInAddress(list.current!))
     }
     window.addEventListener('hashchange', showRowOfAddress)
     window.addEventListener('popstate', followAddress)
@@ -272,10 +297,14 @@ export function RowFilter({
       >
         {count !== null && `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
+      {picture && (
+        <div ref={pictureBox} className="mt-4">
+          {picture}
+        </div>
+      )}
       <div
         ref={list}
-        // Rows come and go with each letter, and the browser would move the page to hold one of them.
-        className="[&_::highlight(help-found)]:bg-foreground/15 mt-6 space-y-14 [overflow-anchor:none]"
+        className="[&_::highlight(help-found)]:bg-foreground/15 mt-6 space-y-14"
       >
         {children}
         {count === 0 && (

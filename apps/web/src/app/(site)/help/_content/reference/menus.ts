@@ -6,6 +6,7 @@ export const MENUS: ReferencePage = {
   title: 'Menus',
   text: 'All items of the menu bar at the top of the screen, and of the CoreLive icon on its right side.',
   unit: ['menu item', 'menu items'],
+  picture: 'menu-bar-icon',
   groups: [
     {
       title: 'CoreLive',
@@ -85,7 +86,11 @@ export const MENUS: ReferencePage = {
           keys: '⌘Y',
           text: 'Shows the last 365 days with the lines you finished on this Mac, or goes back to the note.',
         },
-        { name: 'Reload', keys: '⌘R', text: 'Loads the window again.' },
+        {
+          name: 'Reload',
+          keys: '⌘R',
+          text: 'Loads the window again. What is saved stays.',
+        },
         {
           name: 'Force Reload',
           keys: '⇧⌘R',
@@ -118,7 +123,11 @@ export const MENUS: ReferencePage = {
           keys: '⌘M',
           text: 'Puts the window into the Dock.',
         },
-        { name: 'Close', keys: '⌘W', text: 'Closes the window.' },
+        {
+          name: 'Close',
+          keys: '⌘W',
+          text: 'Closes the window. Your shortcut opens LiveEditor again, with your writing in it.',
+        },
         {
           name: 'LiveEditor Note',
           text: 'Shows LiveEditor, or hides it when it is there.',

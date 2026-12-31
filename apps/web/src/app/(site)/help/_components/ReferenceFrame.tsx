@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
@@ -20,7 +21,7 @@ import { ShownRows } from './ShownRows'
  * @param text - The same in one sentence, with marks.
  * @param count - How many rows there are, with their name.
  * @param sections - The parts of the page.
- * @param intro - What is before the rows, such as a picture.
+ * @param picture - Shows where the first rows are. It stands below the filter, and goes away while somebody filters.
  * @param suggestions - Words that are worth filtering by, offered as buttons.
  * @example <ReferenceFrame title="Menus" text="All items." count="37 menu items" sections={sections}>…</ReferenceFrame>
  */
@@ -29,7 +30,7 @@ export function ReferenceFrame({
   text,
   count,
   sections,
-  intro,
+  picture,
   suggestions,
   children,
 }: {
@@ -37,7 +38,7 @@ export function ReferenceFrame({
   text: string
   count: string
   sections: readonly Omit<Part, 'id'>[]
-  intro?: ReactNode
+  picture?: ReactNode
   suggestions?: readonly { label: string; word: string }[]
   children: ReactNode
 }) {
@@ -55,7 +56,6 @@ export function ReferenceFrame({
         <p className="type-lead mt-4 max-w-[36rem] text-pretty">
           <InlineText text={text} />
         </p>
-        {intro}
       </div>
       <ShownRows>
         <PartList parts={parts} />
@@ -64,6 +64,7 @@ export function ReferenceFrame({
             label={`Filter ${count}`}
             suggestions={suggestions}
             parts={parts}
+            picture={picture}
           >
             {children}
           </RowFilter>
@@ -80,19 +81,23 @@ export function ReferenceFrame({
  * One part of a reference page with its rows.
  * @param title - The heading, which links from the list of parts lead to.
  * @param text - What is special about these rows, with marks.
+ * @param folded - What the closed list says, for rows that few people look for. The filter and a link to a row open it.
  * @param children - {@link ReferenceRow}s.
  * @example <ReferenceRows title="File">{rows}</ReferenceRows>
  */
 export function ReferenceRows({
   title,
   text,
+  folded,
   children,
 }: {
   title: string
   text?: string
+  folded?: string
   children: ReactNode
 }) {
   const id = anchorFor(title)
+  const rows = <dl className="mt-5 border-b">{children}</dl>
   return (
     <section aria-labelledby={id}>
       <h2
@@ -107,7 +112,23 @@ export function ReferenceRows({
           <InlineText text={text} />
         </p>
       )}
-      <dl className="mt-5 border-b">{children}</dl>
+      {folded ? (
+        <details className="group/rows mt-3">
+          <summary className="type-body inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-md font-medium underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <span className="group-open/rows:hidden">{folded}</span>
+            <span className="hidden group-open/rows:inline">
+              Close this list
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 text-muted-foreground group-open/rows:rotate-180"
+            />
+          </summary>
+          {rows}
+        </details>
+      ) : (
+        rows
+      )}
     </section>
   )
 }

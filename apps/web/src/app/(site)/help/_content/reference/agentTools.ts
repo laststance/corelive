@@ -215,7 +215,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Skill Tree',
-    text: 'An agent can read your Skill Tree, but it can move only tasks from the old web to-do list. You put finished lines into skills yourself, on the page Skill Tree. This Mac has to be connected with an account.',
+    text: 'An agent can read your Skill Tree. You put finished lines into skills yourself, on the page [Skill Tree](/help/skill-tree). The tools for old tasks are only for people who had a to-do list on this website before CoreLive for Mac. This Mac has to be connected with an account.',
     tools: [
       {
         name: 'read_skill_tree',
@@ -225,20 +225,20 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       },
       {
         name: 'list_unassigned_skill_tasks',
-        title: 'List tasks without a skill',
+        title: 'List old tasks without a skill',
         text: 'Reads the old tasks that belong to no skill yet.',
         ask: 'Which tasks have no skill?',
         onlyReads: true,
       },
       {
         name: 'assign_task_to_skill',
-        title: 'Give a task a skill',
+        title: 'Give an old task a skill',
         text: 'Puts an old task under one of your skills.',
         ask: 'Put ‘Read chapter 3’ under Reading in the Skill Tree.',
       },
       {
         name: 'remove_skill_assignment',
-        title: 'Take a task out of a skill',
+        title: 'Take an old task out of a skill',
         text: 'The task stays, and it has no skill again.',
         ask: 'Take ‘Fix the bike’ out of Cooking.',
       },
@@ -412,6 +412,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Sending to CoreLive Dashboard',
+    isRare: true,
     tools: [
       {
         name: 'read_sync_details',
@@ -501,6 +502,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Windows',
+    isRare: true,
     tools: [
       {
         name: 'open_live_editor',
@@ -602,6 +604,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Text in a window',
+    isRare: true,
     text: 'These work where the caret or the selection is, as the keys of the Edit menu do.',
     tools: [
       {
@@ -644,6 +647,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'CoreLive itself',
+    isRare: true,
     tools: [
       {
         name: 'read_update_status',

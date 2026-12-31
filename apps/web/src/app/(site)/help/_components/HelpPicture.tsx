@@ -2,6 +2,8 @@ import type { StaticImageData } from 'next/image'
 
 import { AppPicture } from '../../_components/AppPicture'
 import type { PictureName } from '../_content/types'
+import aboutThisMacDark from '../_pictures/about-this-mac-dark.webp'
+import aboutThisMacLight from '../_pictures/about-this-mac-light.webp'
 import attentionDark from '../_pictures/attention-dark.webp'
 import attentionLight from '../_pictures/attention-light.webp'
 import categoriesDark from '../_pictures/categories-dark.webp'
@@ -9,11 +11,15 @@ import categoriesLight from '../_pictures/categories-light.webp'
 import categoryFormDark from '../_pictures/category-form-dark.webp'
 import categoryFormLight from '../_pictures/category-form-light.webp'
 import chromeDark from '../_pictures/chrome-dark.webp'
+import chromeExtensionsDark from '../_pictures/chrome-extensions-dark.webp'
+import chromeExtensionsLight from '../_pictures/chrome-extensions-light.webp'
 import chromeLight from '../_pictures/chrome-light.webp'
 import dashboardDark from '../_pictures/dashboard-dark.webp'
 import dashboardLight from '../_pictures/dashboard-light.webp'
 import dashboardPartsDark from '../_pictures/dashboard-parts-dark.webp'
 import dashboardPartsLight from '../_pictures/dashboard-parts-light.webp'
+import deleteAccountDark from '../_pictures/delete-account-dark.webp'
+import deleteAccountLight from '../_pictures/delete-account-light.webp'
 import detailsDark from '../_pictures/details-dark.webp'
 import detailsLight from '../_pictures/details-light.webp'
 import exportDark from '../_pictures/export-dark.webp'
@@ -24,12 +30,26 @@ import finishedLineDark from '../_pictures/finished-line-dark.webp'
 import finishedLineLight from '../_pictures/finished-line-light.webp'
 import firstLineDark from '../_pictures/first-line-dark.webp'
 import firstLineLight from '../_pictures/first-line-light.webp'
+import folderDark from '../_pictures/folder-dark.webp'
+import folderInsideDark from '../_pictures/folder-inside-dark.webp'
+import folderInsideLight from '../_pictures/folder-inside-light.webp'
+import folderLight from '../_pictures/folder-light.webp'
+import folderNewMacDark from '../_pictures/folder-new-mac-dark.webp'
+import folderNewMacLight from '../_pictures/folder-new-mac-light.webp'
+import folderOfAppsDark from '../_pictures/folder-of-apps-dark.webp'
+import folderOfAppsLight from '../_pictures/folder-of-apps-light.webp'
+import folderOlderNotesDark from '../_pictures/folder-older-notes-dark.webp'
+import folderOlderNotesLight from '../_pictures/folder-older-notes-light.webp'
 import liveEditorDark from '../_pictures/live-editor-dark.webp'
 import liveEditorLight from '../_pictures/live-editor-light.webp'
+import macosQuestionDark from '../_pictures/macos-question-dark.webp'
+import macosQuestionLight from '../_pictures/macos-question-light.webp'
 import menuBarIconDark from '../_pictures/menu-bar-icon-dark.webp'
 import menuBarIconLight from '../_pictures/menu-bar-icon-light.webp'
 import moveToApplicationsDark from '../_pictures/move-to-applications-dark.webp'
 import moveToApplicationsLight from '../_pictures/move-to-applications-light.webp'
+import newCategoryDark from '../_pictures/new-category-dark.webp'
+import newCategoryLight from '../_pictures/new-category-light.webp'
 import notesDark from '../_pictures/notes-dark.webp'
 import notesFormDark from '../_pictures/notes-form-dark.webp'
 import notesFormLight from '../_pictures/notes-form-light.webp'
@@ -38,6 +58,8 @@ import recoveryCopiesDark from '../_pictures/recovery-copies-dark.webp'
 import recoveryCopiesLight from '../_pictures/recovery-copies-light.webp'
 import recoveryDark from '../_pictures/recovery-dark.webp'
 import recoveryLight from '../_pictures/recovery-light.webp'
+import safariQuestionDark from '../_pictures/safari-question-dark.webp'
+import safariQuestionLight from '../_pictures/safari-question-light.webp'
 import searchLinesDark from '../_pictures/search-lines-dark.webp'
 import searchLinesLight from '../_pictures/search-lines-light.webp'
 import settingsAccountDark from '../_pictures/settings-account-dark.webp'
@@ -62,12 +84,18 @@ import settingsSignOutDark from '../_pictures/settings-sign-out-dark.webp'
 import settingsSignOutLight from '../_pictures/settings-sign-out-light.webp'
 import settingsSoundDark from '../_pictures/settings-sound-dark.webp'
 import settingsSoundLight from '../_pictures/settings-sound-light.webp'
+import settingsSyncDetailsDark from '../_pictures/settings-sync-details-dark.webp'
+import settingsSyncDetailsLight from '../_pictures/settings-sync-details-light.webp'
 import settingsTextDark from '../_pictures/settings-text-dark.webp'
 import settingsTextLight from '../_pictures/settings-text-light.webp'
 import settingsUpdatesDark from '../_pictures/settings-updates-dark.webp'
 import settingsUpdatesLight from '../_pictures/settings-updates-light.webp'
 import settingsWindowDark from '../_pictures/settings-window-dark.webp'
 import settingsWindowLight from '../_pictures/settings-window-light.webp'
+import signInWindowDark from '../_pictures/sign-in-window-dark.webp'
+import signInWindowLight from '../_pictures/sign-in-window-light.webp'
+import skillTreeDark from '../_pictures/skill-tree-dark.webp'
+import skillTreeLight from '../_pictures/skill-tree-light.webp'
 import twoFinishedLinesDark from '../_pictures/two-finished-lines-dark.webp'
 import twoFinishedLinesLight from '../_pictures/two-finished-lines-light.webp'
 import windowOptionsDark from '../_pictures/window-options-dark.webp'
@@ -85,6 +113,90 @@ const PICTURES: Readonly<
     { light: StaticImageData; dark: StaticImageData; alt: string; says: string }
   >
 > = {
+  'chrome-extensions': {
+    light: chromeExtensionsLight,
+    dark: chromeExtensionsDark,
+    alt: 'The page Extensions of Chrome. Developer mode at the top right is on, and CoreLive is in the list below.',
+    says: 'The page of Chrome, with CoreLive in the list.',
+  },
+  folder: {
+    light: folderLight,
+    dark: folderDark,
+    alt: 'A drawing of the folder CoreLive in Finder. The folder offline is in it, among others.',
+    says: 'A drawing. Your folder has more things in it.',
+  },
+  'folder-new-mac': {
+    light: folderNewMacLight,
+    dark: folderNewMacDark,
+    alt: 'A drawing of the folder CoreLive in Finder, with the folder notes of this Mac and the folder offline.',
+    says: 'A drawing. Both folders are there now.',
+  },
+  'folder-older-notes': {
+    light: folderOlderNotesLight,
+    dark: folderOlderNotesDark,
+    alt: 'A drawing of the folder CoreLive in Finder, with the folder newest notes and the folder offline.',
+    says: 'A drawing. CoreLive opens only the folder offline.',
+  },
+  'macos-question': {
+    light: macosQuestionLight,
+    dark: macosQuestionDark,
+    alt: 'A drawing of the question of macOS, whether you want to open CoreLive, with the buttons Cancel and Open.',
+    says: 'A drawing. macOS asks this once.',
+  },
+  'new-category': {
+    light: newCategoryLight,
+    dark: newCategoryDark,
+    alt: 'The form for a new category with the name Garden, a color, the box For notes, and the button Create.',
+    says: 'The form for a new category.',
+  },
+  'safari-question': {
+    light: safariQuestionLight,
+    dark: safariQuestionDark,
+    alt: 'A drawing of the question of Safari, whether to allow downloads on corelive.app, with the buttons Cancel and Allow.',
+    says: 'A drawing. Safari asks this once.',
+  },
+  'skill-tree': {
+    light: skillTreeLight,
+    dark: skillTreeDark,
+    alt: 'Skill Tree with a circle for each skill, such as Work, Home and Study. Each has the number of its lines, and a stronger color for more of them.',
+    says: 'Skill Tree with example lines. The colors are explained below the skills.',
+  },
+  'about-this-mac': {
+    light: aboutThisMacLight,
+    dark: aboutThisMacDark,
+    alt: 'A drawing of the window About This Mac. Next to Chip stands Apple M3, and next to macOS stands Sequoia 15.5.',
+    says: 'A drawing. CoreLive runs on this Mac.',
+  },
+  'delete-account': {
+    light: deleteAccountLight,
+    dark: deleteAccountDark,
+    alt: 'Account in the Settings of CoreLive Dashboard, with the buttons Download as text and Delete account.',
+    says: 'Both buttons are in Account.',
+  },
+  'folder-inside': {
+    light: folderInsideLight,
+    dark: folderInsideDark,
+    alt: 'A drawing of the folder offline in Finder, with the folders registry and workspaces.',
+    says: 'A drawing. Your notes are in workspaces.',
+  },
+  'folder-of-apps': {
+    light: folderOfAppsLight,
+    dark: folderOfAppsDark,
+    alt: 'A drawing of the folder Application Support in Finder. The folder CoreLive is one of many in it.',
+    says: 'A drawing. Other apps have folders here too.',
+  },
+  'settings-sync-details': {
+    light: settingsSyncDetailsLight,
+    dark: settingsSyncDetailsDark,
+    alt: 'Sync details in Settings. Below Needs a look stands a category with another color on this Mac than on CoreLive Dashboard, and one with another name, each with two buttons.',
+    says: 'Each row says what happened.',
+  },
+  'sign-in-window': {
+    light: signInWindowLight,
+    dark: signInWindowDark,
+    alt: 'The sign-in window of CoreLive with the button Continue in your browser.',
+    says: 'The sign-in window of CoreLive.',
+  },
   attention: {
     light: attentionLight,
     dark: attentionDark,
@@ -172,13 +284,13 @@ const PICTURES: Readonly<
   'finished-line': {
     light: finishedLineLight,
     dark: finishedLineDark,
-    alt: 'LiveEditor with two lines. The second one, Water the plants, has a check mark and is crossed out. Below the note, it says that the line is finished, with the button Undo.',
-    says: 'The finished line stays where you wrote it.',
+    alt: 'LiveEditor with two lines. The first one, Call the dentist, has a check mark and is crossed out. The second one, Water the plants, is open, and Finish the line is below the note.',
+    says: 'One line is finished, and the next one is open.',
   },
   'first-line': {
     light: firstLineLight,
     dark: firstLineDark,
-    alt: 'LiveEditor with three lines. The first one, Water the plants, has a check mark and is crossed out, above two open lines.',
+    alt: 'LiveEditor with two lines. The first one, Water the plants, has a check mark and is crossed out. Call the dentist below it is open, and Finish the line is below the note.',
     says: 'The finished line stays where you wrote it.',
   },
   'live-editor': {

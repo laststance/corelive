@@ -412,6 +412,7 @@ export const MAC_SETTINGS: ReferencePage = {
     },
     {
       title: 'In every section',
+      isRare: true,
       entries: [
         {
           name: 'The list of sections',

@@ -9,6 +9,7 @@
  */
 import type { PictureName } from '../../../web/src/app/(site)/help/_content/types'
 
+import { drawAboutThisMac, drawFolder, drawQuestion } from './drawings'
 import type { Scene, WindowStep } from './drawPicture'
 
 /** Narrow enough for a page of the help, and wide enough for the list of sections on the left. */
@@ -26,7 +27,15 @@ export interface Picture {
     | 'outside-applications'
     | 'settings'
     | 'dashboard'
+    | 'skill-tree'
+    /** The Settings of CoreLive Dashboard. */
+    | 'appearance'
+    | 'sign-in-window'
     | 'chrome'
+    /** Chrome's own page with all extensions. */
+    | 'chrome-extensions'
+    /** A window of another program, from `drawings.ts`. */
+    | { drawing: string }
   /** The state of Settings, as `qa-fixture-states.ts` names it. */
   state?: string
   /** Without one, {@link SETTINGS_WIDTH} for Settings and {@link EDITOR_WIDTH} for LiveEditor. */
@@ -55,6 +64,25 @@ const makeCategory = (name: string): WindowStep[] => [
   { click: 'Create' },
 ]
 
+/** The question and the buttons of macOS, word for word from its own files. */
+const MACOS_QUESTION =
+  '“CoreLive” is an app downloaded from the Internet. Are you sure you want to open it?'
+
+/** The folder of CoreLive with some of the other things in it, in the order of Finder. */
+const folderWith = (...meant: string[]): { drawing: string } => ({
+  drawing: drawFolder(
+    'CoreLive',
+    [
+      { name: 'Cache' },
+      { name: 'config.json', isFile: true as const },
+      ...meant.map((name) => ({ name, isMeant: true as const })),
+      { name: 'Preferences', isFile: true as const },
+    ].sort((one, other) => one.name.localeCompare(other.name, 'en')),
+  ),
+})
+const FOLDER_WIDTH = 340
+const QUESTION_WIDTH = 340
+
 /** What a person does before each picture, and what the numbers on it point at. */
 export const PICTURE_SCENES: Readonly<
   Record<Exclude<PictureName, 'menu-bar-icon'>, Picture>
@@ -63,11 +91,12 @@ export const PICTURE_SCENES: Readonly<
     window: 'local-only',
     height: 260,
     steps: [
-      { type: 'Call the dentist' },
-      { press: 'Enter' },
+      ...finish('Call the dentist'),
       { type: 'Water the plants' },
-      { press: 'Meta+Enter' },
+      // The message about the finished line goes away, and the button for the next one comes.
+      { wait: 5500 },
     ],
+    marks: { 1: 'line:Water the plants', 2: 'Finish the line' },
   },
   'first-line': {
     window: 'local-only',
@@ -75,9 +104,12 @@ export const PICTURE_SCENES: Readonly<
     steps: [
       ...finish('Water the plants'),
       { type: 'Call the dentist' },
-      { press: 'Enter' },
-      { type: 'Plan the weekend' },
+      { wait: 5500 },
     ],
+    marks: {
+      2: 'line:Water the plants',
+      3: 'Finish the line',
+    },
   },
   'live-editor': {
     window: 'local-only',
@@ -118,6 +150,7 @@ export const PICTURE_SCENES: Readonly<
     height: 690,
     // A window that a person opened with the mouse shows no ring around the title.
     steps: [{ blur: true }],
+    marks: { 1: 'Your year', 2: 'December', 3: 'Back to note' },
   },
   details: {
     window: 'local-only',
@@ -140,6 +173,7 @@ export const PICTURE_SCENES: Readonly<
       ...finish('Call the dentist'),
       { click: 'Details' },
     ],
+    marks: { 1: 'Details', 2: 'Change category' },
   },
   export: {
     window: 'local-only',
@@ -162,6 +196,16 @@ export const PICTURE_SCENES: Readonly<
       { click: 'Writing category' },
     ],
     marks: { 1: 'Writing category', 2: 'New category…' },
+  },
+  'new-category': {
+    window: 'local-only',
+    height: 520,
+    steps: [
+      { click: 'Writing category' },
+      { click: 'New category…' },
+      { fill: 'Name', with: 'Garden' },
+    ],
+    marks: { 3: 'Create' },
   },
   notes: {
     window: 'local-only',
@@ -221,6 +265,7 @@ export const PICTURE_SCENES: Readonly<
       { press: 'Enter' },
       { type: '- Rain jacket' },
     ],
+    marks: { 2: 'line:Rain jacket', 3: 'text:Saved on this Mac' },
   },
   attention: {
     window: 'local-only',
@@ -231,7 +276,7 @@ export const PICTURE_SCENES: Readonly<
       { type: ' tonight' },
       { click: 'Not saved' },
     ],
-    marks: { 1: 'Not saved', 2: 'Retry' },
+    marks: { 1: 'Not saved', 2: 'Retry', 3: 'Copy writing' },
   },
   recovery: {
     window: 'recovery',
@@ -271,13 +316,117 @@ export const PICTURE_SCENES: Readonly<
     height: 900,
     // In December, the year in review opens by itself.
     steps: [{ press: 'Escape' }],
+    marks: { 3: 'December' },
   },
   'dashboard-parts': {
     window: 'dashboard',
     width: 820,
-    height: 1440,
+    height: 900,
     steps: [{ press: 'Escape' }],
     marks: { 1: 'Hana', 2: 'Manage categories', 3: 'Search', 4: 'November' },
+  },
+  'skill-tree': {
+    window: 'skill-tree',
+    width: 1000,
+    height: 620,
+    steps: [],
+    marks: { 1: 'Skill Tree', 2: 'Add all by category' },
+  },
+  'chrome-extensions': {
+    window: 'chrome-extensions',
+    width: 760,
+    height: 430,
+    steps: [{ click: 'Developer mode' }, { blur: true }],
+    marks: { 5: 'Developer mode', 6: 'CoreLive' },
+  },
+  'safari-question': {
+    window: {
+      drawing: drawQuestion(
+        'Do you want to allow downloads on “corelive.app”?',
+        ['Cancel', 'Allow'],
+      ),
+    },
+    width: QUESTION_WIDTH,
+    height: 118,
+    steps: [],
+  },
+  'macos-question': {
+    window: { drawing: drawQuestion(MACOS_QUESTION, ['Cancel', 'Open'], true) },
+    width: QUESTION_WIDTH,
+    height: 142,
+    steps: [],
+  },
+  folder: {
+    window: folderWith('offline'),
+    width: FOLDER_WIDTH,
+    height: 190,
+    steps: [],
+    marks: { 3: 'offline' },
+  },
+  'folder-inside': {
+    window: {
+      drawing: drawFolder('offline', [
+        { name: 'registry' },
+        { name: 'workspaces', isMeant: true },
+      ]),
+    },
+    width: FOLDER_WIDTH,
+    height: 134,
+    steps: [],
+  },
+  'folder-of-apps': {
+    window: {
+      drawing: drawFolder('Application Support', [
+        { name: 'AddressBook' },
+        { name: 'CoreLive', isMeant: true },
+        { name: 'Dock' },
+      ]),
+    },
+    width: FOLDER_WIDTH,
+    height: 162,
+    steps: [],
+    marks: { 2: 'CoreLive' },
+  },
+  'about-this-mac': {
+    window: {
+      drawing: drawAboutThisMac([
+        ['Chip', 'Apple M3'],
+        ['Memory', '16 GB'],
+        ['macOS', 'Sequoia 15.5'],
+      ]),
+    },
+    width: FOLDER_WIDTH,
+    height: 170,
+    steps: [],
+    marks: { 2: 'Chip', 3: 'macOS' },
+  },
+  'delete-account': {
+    window: 'appearance',
+    width: 820,
+    height: 620,
+    steps: [{ show: 'Delete account', below: 300 }],
+    marks: { 2: 'Download as text', 3: 'Delete account' },
+  },
+  'sign-in-window': {
+    window: 'sign-in-window',
+    width: 300,
+    height: 400,
+    steps: [{ blur: true }],
+    marks: { 2: 'Continue in your browser' },
+  },
+  'folder-older-notes': {
+    window: folderWith('newest notes', 'offline'),
+    width: FOLDER_WIDTH,
+    height: 226,
+    steps: [],
+    marks: { 3: 'newest notes', 4: 'offline' },
+  },
+  'folder-new-mac': {
+    window: folderWith('notes of this Mac', 'offline'),
+    width: FOLDER_WIDTH,
+    height: 226,
+    steps: [],
+    marks: { 3: 'notes of this Mac', 4: 'offline' },
   },
   'settings-chrome': {
     window: 'settings',
@@ -293,6 +442,7 @@ export const PICTURE_SCENES: Readonly<
     window: 'settings',
     height: 340,
     steps: [],
+    marks: { 1: 'Application', 2: 'Hide app icon', 3: 'Show in menu bar' },
   },
   'search-lines': {
     window: 'year',
@@ -302,21 +452,30 @@ export const PICTURE_SCENES: Readonly<
       { fill: 'Search finished lines', with: 'plants' },
       { wait: 800 },
     ],
+    marks: { 1: 'Details', 2: 'Search finished lines' },
   },
   'settings-text': {
     window: 'settings',
     height: 460,
     steps: [open('LiveEditor')],
+    marks: {
+      1: 'LiveEditor',
+      2: 'title:Font',
+      3: 'title:Font size',
+      4: 'title:Text color',
+    },
   },
   'window-options': {
     window: 'local-only',
     height: 380,
     steps: [{ type: 'Call the dentist' }, { click: 'Window options' }],
+    marks: { 1: 'Window options', 2: 'Show on all desktops' },
   },
   'settings-window': {
     window: 'settings',
     height: 560,
     steps: [open('LiveEditor'), { show: 'Window opacity', below: 40 }],
+    marks: { 1: 'LiveEditor', 2: 'Keep on top' },
   },
   'settings-clear': {
     window: 'settings',
@@ -357,6 +516,7 @@ export const PICTURE_SCENES: Readonly<
     window: 'settings',
     height: 460,
     steps: [open('Appearance')],
+    marks: { 1: 'Appearance', 2: 'Palette', 3: 'Mode' },
   },
   'settings-shortcuts': {
     window: 'settings',
@@ -383,11 +543,18 @@ export const PICTURE_SCENES: Readonly<
     steps: [],
     marks: { 1: 'Account', 4: 'Connect this Mac' },
   },
+  'settings-sync-details': {
+    window: 'settings',
+    state: 'sync-details-rows',
+    // The rows below are for tests: a real Mac shows them among the changes that are done.
+    height: 446,
+    steps: [{ blur: true }],
+  },
   'settings-sign-out': {
     window: 'settings',
     state: 'signout-confirm',
     height: 460,
     steps: [],
-    marks: { 1: 'Account' },
+    marks: { 1: 'Account', 2: 'Sign out' },
   },
 }

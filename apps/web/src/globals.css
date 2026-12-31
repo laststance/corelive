@@ -17,3 +17,9 @@
     outline-offset: 2px;
   }
 }
+
+/* When a folded list of the help opens, or its filter hides rows, the browser would move the page to hold
+   what stands below the list, and the reader would lose the place that they pressed. */
+html:has([data-row]) {
+  overflow-anchor: none;
+}

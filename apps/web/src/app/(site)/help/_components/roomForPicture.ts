@@ -3,15 +3,19 @@ const ALWAYS_FITS = 240
 
 /** Tailwind reads these names from the source, so every width of a picture stands here. */
 const HIDDEN_FROM: Readonly<Record<number, string>> = {
+  334: '@min-[334px]:hidden',
   340: '@min-[340px]:hidden',
+  374: '@min-[374px]:hidden',
   480: '@min-[480px]:hidden',
   514: '@min-[514px]:hidden',
   540: '@min-[540px]:hidden',
   548: '@min-[548px]:hidden',
   574: '@min-[574px]:hidden',
   608: '@min-[608px]:hidden',
-  820: '@min-[820px]:hidden',
+  812: '@min-[812px]:hidden',
+  872: '@min-[872px]:hidden',
   924: '@min-[924px]:hidden',
+  1104: '@min-[1104px]:hidden',
 }
 
 /**

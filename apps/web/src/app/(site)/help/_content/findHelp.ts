@@ -142,6 +142,8 @@ function fitOf(word: string, typed: string): number {
 interface Prepared {
   entry: SearchEntry
   title: string
+  /** Phrases such as "sign in", where the small word is what counts. */
+  phrases: string[]
   keys: string
   titleWords: string[]
   otherWords: string[]
@@ -158,6 +160,10 @@ function prepare(entry: SearchEntry): Prepared {
   const made: Prepared = {
     entry,
     title: comparable(title),
+    phrases: words
+      .split(',')
+      .slice(0, -1)
+      .map((phrase) => comparable(phrase.trim())),
     keys: comparable(keys),
     titleWords: wordsOf(title),
     otherWords: wordsOf(words),
@@ -224,7 +230,10 @@ function findAt(
       (word) =>
         /^(my|when|where|why)$/.test(word) && ready.titleWords.includes(word),
     ).length
-    const isWhole = typed.length > 1 && ready.title.includes(whole)
+    // "sign in" and "sign out" have the same subject, and only the whole phrase tells them apart.
+    const isWhole =
+      typed.length > 1 &&
+      (ready.title.includes(whole) || ready.phrases.includes(whole))
     return {
       entry,
       scores,
@@ -315,6 +324,50 @@ export function findHelp(
   return findBy(entries, query)
 }
 
+/** Counts how many of the words are in a text. A guess does not count. */
+const countWords = (text: string, words: readonly string[]): number => {
+  const inText = wordsOf(text)
+  return words.filter((word) =>
+    inText.some((each) => fitOf(each, word) > GUESS),
+  ).length
+}
+
+/**
+ * Finds where a result leads to: the part of an article that is about the words, or its beginning.
+ *
+ * "Delete a category" is the third part of an article about sorting lines, and nobody looks for it there.
+ * @param entry - The result.
+ * @param words - What {@link findHelp} looked for.
+ * @returns The address of the page when its title and first line fit as well as each part.
+ * @example addressFor(categories, ['delete', 'category']) // => '/help/categories#delete-a-category'
+ */
+export function addressFor(
+  { href, title, detail, more = '', parts = [] }: SearchEntry,
+  words: readonly string[],
+): string {
+  const lines = more.split('\n')
+  const textOf = (from: number, to?: number): string =>
+    lines.slice(from, to).join(' ')
+  // The steps come before the parts, and a person who looks for them should not skip a warning there.
+  const known = countWords(
+    `${title} ${detail} ${textOf(0, parts[0]?.[1])}`,
+    words,
+  )
+  const fitting = parts
+    .map(([id, first], index) => ({
+      id,
+      count: countWords(textOf(first, parts[index + 1]?.[1]), words),
+      inTitle: countWords(lines[first] ?? '', words),
+    }))
+    // A part with only some of the words can be about something else.
+    .filter(({ count }) => count > known && count === words.length)
+  const most = Math.max(...fitting.map(({ inTitle }) => inTitle))
+  // Of several parts with the words, the one that has them in its title is about them. Two such parts,
+  // as "Connected" and "Not connected", are for the person to choose from.
+  const [best, other] = fitting.filter(({ inTitle }) => inTitle === most)
+  return best && !other ? `${href}#${best.id}` : href
+}
+
 /**
  * Finds the sentence of a result that has the words, when neither its title nor its first line has them.
  *
@@ -328,16 +381,10 @@ export function reasonFor(
   { title, detail, more = '' }: SearchEntry,
   words: readonly string[],
 ): string {
-  const fitting = (text: string): number => {
-    const inText = wordsOf(text)
-    return words.filter((word) =>
-      inText.some((each) => fitOf(each, word) > GUESS),
-    ).length
-  }
-  const known = fitting(`${title} ${detail}`)
+  const known = countWords(`${title} ${detail}`, words)
   const best = more
     .split(/\n|(?<=[.?!]) (?=[A-Z])/)
-    .map((sentence) => ({ sentence, count: fitting(sentence) }))
+    .map((sentence) => ({ sentence, count: countWords(sentence, words) }))
     .reduce((left, right) => (right.count > left.count ? right : left), {
       sentence: detail,
       count: known,
