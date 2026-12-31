@@ -85,6 +85,34 @@ test('Retry that does not help says so, and that the files are safe', async () =
   )
 })
 
+// Value: protects=a next step for somebody whose notes do not open; fails_when=Retry ends without a way on, or the help cannot be reached; no_claim=the page of the help.
+test('after a Retry that does not help, the recovery copy and the help are the ways on', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const openDocumentation = vi.fn(async () => undefined)
+  render(
+    <NativeStateScene
+      snapshot={{ phase: 'recovery', generation: 1, canRecover: true }}
+      host={{ ...host, retry: async () => undefined, openDocumentation }}
+      close={async () => undefined}
+    />,
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Retry' }))
+
+  // Assert
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'Still could not open your writing. Your files are safe. The recovery copy can open instead.',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Help' }))
+
+  // Assert
+  expect(openDocumentation).toHaveBeenCalledOnce()
+})
+
 // Value: protects=choosing the recovery copy with open eyes; fails_when=the finished lines or the age of the copy are left out; no_claim=what main reads from the file.
 test('the preview of a recovery copy names its notes, its finished lines and its age', async () => {
   // Arrange

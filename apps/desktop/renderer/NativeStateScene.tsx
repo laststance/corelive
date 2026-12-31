@@ -134,7 +134,9 @@ export function NativeStateScene({
               // When it works, this screen goes away before anyone reads the message.
               void run(
                 async () => host.retry(),
-                'Still could not open your writing. Your files are safe.',
+                snapshot.phase === 'recovery' && snapshot.canRecover
+                  ? 'Still could not open your writing. Your files are safe. The recovery copy can open instead.'
+                  : 'Still could not open your writing. Your files are safe.',
               )
             }
           >
@@ -162,6 +164,13 @@ export function NativeStateScene({
               onClick={() => void run(async () => host.showFiles())}
             >
               Show in Finder
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void run(async () => host.openDocumentation())}
+            >
+              Help
             </Button>
           </>
         )}
