@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import {
   dehydrate,
@@ -531,6 +532,73 @@ describe('QueryClientProvider persistence', () => {
       ).not.toContain('Private line')
     },
   )
+
+  // Value: protects=the lines of a deleted account in a tab that has no mark and heard nothing, and the lines of everybody whose sign-in only has to be renewed; fails_when=the first tab goes on with its lines, or the second one loses them; no_claim=how the server knows a deleted account.
+  test.each([
+    { answer: 'the account was deleted', isDeleted: true, shown: /^Empty/ },
+    { answer: 'the sign-in ran out', isDeleted: false, shown: /^Private line/ },
+  ])(
+    'a tab that wakes up and hears that $answer shows $shown',
+    async ({ isDeleted, shown }) => {
+      // Arrange
+      const fetchJournal = vi
+        .fn()
+        .mockResolvedValueOnce({ title: 'Private line', savedAt })
+        .mockRejectedValue(
+          new ORPCError('UNAUTHORIZED', {
+            data: isDeleted ? { isAccountDeleted: true } : undefined,
+          }),
+        )
+      render(page(fetchJournal))
+      expect(await screen.findByText(/^Private line/)).toBeVisible()
+      await act(async () => vi.advanceTimersByTimeAsync(120_000))
+
+      // Act
+      await act(async () => {
+        window.dispatchEvent(new Event('visibilitychange'))
+        await vi.advanceTimersByTimeAsync(3000)
+      })
+
+      // Assert
+      expect(fetchJournal.mock.calls.length).toBeGreaterThan(1)
+      expect(screen.getByText(shown)).toBeVisible()
+      expect(
+        (localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY) ?? '').includes(
+          'Private line',
+        ),
+      ).toBe(!isDeleted)
+    },
+  )
+
+  // Value: protects=the lines of a deleted account in a browser that takes no cookie; fails_when=they come back, or the tab asks the server without end; no_claim=that somebody can sign in there.
+  test('a tab whose browser refuses the mark forgets a deleted account once', async () => {
+    // Arrange
+    vi.spyOn(document, 'cookie', 'set').mockImplementation(() => {})
+    const fetchJournal = vi
+      .fn()
+      .mockResolvedValueOnce({ title: 'Private line', savedAt })
+      .mockRejectedValue(
+        new ORPCError('UNAUTHORIZED', { data: { isAccountDeleted: true } }),
+      )
+    render(page(fetchJournal))
+    expect(await screen.findByText(/^Private line/)).toBeVisible()
+    await act(async () => vi.advanceTimersByTimeAsync(120_000))
+
+    // Act
+    await act(async () => {
+      window.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(60_000)
+    })
+
+    // Assert
+    expect(screen.getByText(/^Empty/)).toBeVisible()
+    expect(
+      localStorage.getItem(PERSISTED_QUERY_STORAGE_KEY) ?? '',
+    ).not.toContain('Private line')
+    // The first answer, one refusal, and one more question with its three retries.
+    expect(fetchJournal.mock.calls.length).toBeLessThanOrEqual(6)
+    vi.restoreAllMocks()
+  })
 
   // Value: protects=the same as above, before Clerk has loaded; fails_when=kept queries show while nobody knows whose they are; no_claim=none beyond protects.
   test('kept queries wait until Clerk has named the account', async () => {

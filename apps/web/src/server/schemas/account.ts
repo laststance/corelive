@@ -13,3 +13,8 @@ export const DeleteAccountOutputSchema = z.object({
   /** False when all data is deleted, but Clerk still has the sign-in. */
   isSignInDeleted: z.boolean(),
 })
+
+/** Goes with UNAUTHORIZED, so that a browser can tell a deleted account from a sign-in that ran out. */
+export const AccountDeletedDataSchema = z.object({
+  isAccountDeleted: z.literal(true),
+})

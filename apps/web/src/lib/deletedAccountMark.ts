@@ -1,3 +1,7 @@
+import { ORPCError } from '@orpc/client'
+
+import { AccountDeletedDataSchema } from '@/server/schemas/account'
+
 /** One cookie for each account, so that deleting a second one keeps the mark of the first. */
 const markOf = (clerkId: string): string => `corelive_deleted_${clerkId}=1`
 /** The longest time that browsers keep a cookie. A tab from before the deletion is not that old. */
@@ -30,4 +34,19 @@ export function markAccountDeleted(clerkId: string): void {
  */
 export function isAccountMarkedDeleted(clerkId: string): boolean {
   return document.cookie.split('; ').includes(markOf(clerkId))
+}
+
+/**
+ * Tells whether the server refused a request because the account was deleted.
+ *
+ * Browsers may drop the mark, but the server always knows. A sign-in that ran out is refused as well,
+ * and says nothing of a deletion.
+ * @param error - What a query failed with.
+ * @example isRefusedAsDeleted(query.state.fetchFailureReason) // => true
+ */
+export function isRefusedAsDeleted(error: unknown): boolean {
+  return (
+    error instanceof ORPCError &&
+    AccountDeletedDataSchema.safeParse(error.data).success
+  )
 }

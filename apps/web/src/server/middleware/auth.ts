@@ -1,5 +1,6 @@
 import { ORPCError, os } from '@orpc/server'
 import { eq, sql } from 'drizzle-orm'
+import type { z } from 'zod'
 
 import { db } from '@/db'
 import { PG_UNIQUE_VIOLATION } from '@/db/constants'
@@ -9,6 +10,7 @@ import { categoryTable, type User, userTable } from '@/db/schema'
 import { runTransaction } from '@/db/transaction'
 import { deleteSignIn } from '@/server/deletedAccount/deleteSignIn'
 import { isAccountDeleted } from '@/server/deletedAccount/isAccountDeleted'
+import type { AccountDeletedDataSchema } from '@/server/schemas/account'
 import { DEFAULT_CATEGORY_SEED } from '@/server/schemas/category'
 import { ServerTiming } from '@/server/timing/ServerTiming'
 
@@ -132,6 +134,9 @@ export const authMiddleware = os
       await deleteSignIn(clerkUserId)
       throw new ORPCError('UNAUTHORIZED', {
         message: 'This account was deleted',
+        data: { isAccountDeleted: true } satisfies z.infer<
+          typeof AccountDeletedDataSchema
+        >,
       })
     }
 

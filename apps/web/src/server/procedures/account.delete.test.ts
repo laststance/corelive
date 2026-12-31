@@ -215,7 +215,10 @@ describeIfDb('account.delete', () => {
     const nextRequest = call(whoami, undefined, ada.context)
 
     // Assert
-    await expect(nextRequest).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
+    await expect(nextRequest).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+      data: { isAccountDeleted: true },
+    })
     expect(
       await db
         .select()

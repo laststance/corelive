@@ -1,8 +1,9 @@
 /** Opened on the first use, because the server has no other tabs. */
 let channel: BroadcastChannel | undefined
 
-/** The one channel of this tab. A channel never hears its own messages, so a tab does not answer itself. */
-function openChannel(): BroadcastChannel {
+/** The one channel of this tab, if the browser has channels. It never hears its own messages. */
+function openChannel(): BroadcastChannel | undefined {
+  if (typeof BroadcastChannel === 'undefined') return undefined
   channel ??= new BroadcastChannel('corelive-queries-forgotten')
   return channel
 }
@@ -14,7 +15,7 @@ function openChannel(): BroadcastChannel {
  * @example tellTabsToForget()
  */
 export function tellTabsToForget(): void {
-  openChannel().postMessage(null)
+  openChannel()?.postMessage(null)
 }
 
 /**
@@ -25,6 +26,6 @@ export function tellTabsToForget(): void {
  */
 export function onTabsForget(forget: () => void): () => void {
   const open = openChannel()
-  open.addEventListener('message', forget)
-  return (): void => open.removeEventListener('message', forget)
+  open?.addEventListener('message', forget)
+  return (): void => open?.removeEventListener('message', forget)
 }
