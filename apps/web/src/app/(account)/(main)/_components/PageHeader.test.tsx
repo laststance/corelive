@@ -120,3 +120,52 @@ test('"Show all keys" opens Help at the list of keys', async () => {
     expect(screen.getByRole('heading', { name: 'Keys' })).toHaveFocus(),
   )
 })
+
+test.each([
+  ['days', 'More about the Dashboard', '/help/dashboard'],
+  ['skills', 'More about Skill Tree', '/help/skill-tree'],
+  ['settings', 'More about your account', '/help/account'],
+] as const)(
+  'Help on the page about %s leads to its article and to the search of all help',
+  async (about, name, href) => {
+    // Arrange
+    cleanup()
+    render(
+      <SidebarProvider>
+        <PageHeader title="A page" helpAbout={about} />
+      </SidebarProvider>,
+    )
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+    // Assert
+    expect(
+      screen.getByRole('link', { name: `${name} (opens in a new tab)` }),
+    ).toHaveAttribute('href', href)
+    expect(
+      screen.getByRole('link', {
+        name: 'Search all help (opens in a new tab)',
+      }),
+    ).toHaveAttribute('href', '/help')
+  },
+)
+
+test('Settings names every key, also the ones of Skill Tree', async () => {
+  // Arrange
+  cleanup()
+  render(
+    <SidebarProvider>
+      <PageHeader title="Settings" helpAbout="settings" />
+    </SidebarProvider>,
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Help' }))
+
+  // Assert
+  expect(
+    screen.getByText('Add the checked lines to the skill, in Skill Tree'),
+  ).toBeVisible()
+  expect(screen.getByText('Move between days on the heatmap')).toBeVisible()
+})

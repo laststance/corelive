@@ -139,12 +139,18 @@ export function createAppActions(options: ActionOptions) {
       },
       read_dashboard_appearance: async () => ({
         ...(await controller.withMcpAccount(async (client, signal) =>
-          client.dashboardAppearance.get(undefined, { signal }),
+          client.dashboardAppearance.get(
+            { knowsPalettesThatFollow: true },
+            { signal },
+          ),
         )),
       }),
       set_dashboard_appearance: async (args) => ({
         ...(await controller.withMcpAccount(async (client, signal) =>
-          client.dashboardAppearance.set(args, { signal }),
+          client.dashboardAppearance.set(
+            { ...args, knowsPalettesThatFollow: true },
+            { signal },
+          ),
         )),
       }),
       read_skill_tree: async () => ({

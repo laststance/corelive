@@ -481,7 +481,8 @@ export class WorkspaceService {
           draft.rows.length === 1 && draft.rows[0]?.text === ''
             ? draft.rows[0]
             : undefined
-        const row = { id: blank?.id ?? this.nextId(), text: '- [ ] ' + title }
+        // A row of its own, because somebody can be writing into the empty one now.
+        const row = { id: this.nextId(), text: '- [ ] ' + title }
         const rows = blank ? [row] : [...draft.rows, row]
         this.saveDraft(state, {
           type: 'save',

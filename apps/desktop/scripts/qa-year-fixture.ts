@@ -12,8 +12,14 @@ import { AtomicWorkspaceFile } from '../electron/offline/AtomicWorkspaceFile'
 /** The categories of the `year` fixture. */
 export const YEAR_CATEGORY_NAMES = ['General', 'Work', 'Home', 'Reading']
 const DAYS = 365
-/** Time between two lines of today. */
-const TODAY_GAP_MS = 95 * 60_000
+/** The lines of today, newest first. The start page of the website lists the same day. */
+const TODAY = [
+  { title: 'Repair the broken links', category: 'Work', at: [14, 10] },
+  { title: 'How houseplants drink', category: 'Reading', at: [11, 20] },
+  { title: 'Fix the lamp', category: 'General', at: [9, 40] },
+  { title: 'Pay the rent', category: 'General', at: [9, 20] },
+  { title: 'Send the invoice', category: 'General', at: [9, 5] },
+] as const
 const LINES = [
   'Send the invoice',
   'Water the plants',
@@ -33,10 +39,10 @@ const LINES = [
  * Finds how many lines the fixture has on a day, always the same for the same day.
  * Some weeks are full, some are empty, and weekends are calmer, so every level of the heatmap is there.
  * @param daysAgo - 0 for today.
- * @example linesOn(0) // => 3
+ * @example linesOn(0) // => 5
  */
 function linesOn(daysAgo: number): number {
-  if (daysAgo === 0) return 3
+  if (daysAgo === 0) return TODAY.length
   const noise = Math.abs(Math.sin(daysAgo * 12.9898) * 43758.5453) % 1
   const season = 0.5 + 0.5 * Math.sin(daysAgo / 19)
   const isWeekend = new Date(Date.now() - daysAgo * 864e5).getDay() % 6 === 0
@@ -55,12 +61,19 @@ function finishedLine(
   at.setDate(at.getDate() - daysAgo)
   if (daysAgo > 0) at.setHours(18 - index, (index * 17 + daysAgo) % 60, 0, 0)
   else {
-    // Today's lines lie behind now, so none is in the future, and right after midnight none is yesterday's.
+    // Early in the day a line would lie in the future. It stands just before now then, and never before midnight.
     const midnight = new Date(at).setHours(0, 0, 0, 0)
-    at.setTime(Math.max(midnight, at.getTime() - (index + 1) * TODAY_GAP_MS))
+    const latest = at.getTime() - (index + 1) * 60_000
+    const [hour, minute] = TODAY[index]!.at
+    at.setTime(
+      Math.max(midnight, Math.min(latest, at.setHours(hour, minute, 0, 0))),
+    )
   }
-  const title = LINES[(daysAgo * 5 + index) % LINES.length]!
-  const category = (daysAgo + index) % YEAR_CATEGORY_NAMES.length
+  const line = daysAgo === 0 ? TODAY[index] : undefined
+  const title = line?.title ?? LINES[(daysAgo * 5 + index) % LINES.length]!
+  const category = line
+    ? YEAR_CATEGORY_NAMES.indexOf(line.category)
+    : (daysAgo + index) % YEAR_CATEGORY_NAMES.length
   const categoryId = `00000000-0000-4000-8000-${String(category + 1).padStart(12, '0')}`
   return {
     id: randomUUID(),

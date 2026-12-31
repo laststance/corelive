@@ -1,12 +1,14 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { useHeatmapData } from '@/hooks/useHeatmapData'
 
 import { MacSettings } from './MacSettings'
 
 vi.mock('@/hooks/useHeatmapData', () => ({ useHeatmapData: vi.fn() }))
+
+afterEach(() => vi.restoreAllMocks())
 
 /** Answers the section's question about the Mac.
  * @example answerWith({ hasData: true, lastReceivedAt: null }) */
@@ -67,3 +69,35 @@ test('a check that failed can be made again', async () => {
   expect(refetch).toHaveBeenCalledTimes(1)
   expect(screen.getByRole('button', { name: 'Checking…' })).toHaveFocus()
 })
+
+test.each([
+  ['a Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', true],
+  ['a phone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', false],
+])(
+  'on %s, somebody with a connected Mac can open CoreLive: %s',
+  async (_, userAgent, canOpen) => {
+    // Arrange
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    answerWith({ hasData: true, lastReceivedAt: '2026-12-31T06:52:00.000Z' })
+    const opened: string[] = []
+    const noteAddress = (event: MouseEvent): void => {
+      const link = (event.target as Element).closest('a')
+      if (!link?.href.startsWith('corelive:')) return
+      event.preventDefault()
+      opened.push(link.href)
+    }
+    window.addEventListener('click', noteAddress)
+
+    // Act
+    render(<MacSettings />)
+    const button = screen.queryByRole('button', { name: 'Open CoreLive' })
+    if (button) await userEvent.click(button)
+    window.removeEventListener('click', noteAddress)
+
+    // Assert
+    expect(opened).toEqual(canOpen ? ['corelive://create'] : [])
+    expect(
+      screen.getByRole('link', { name: /^Get CoreLive for Mac/ }),
+    ).toBeVisible()
+  },
+)

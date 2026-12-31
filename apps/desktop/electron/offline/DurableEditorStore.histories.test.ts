@@ -317,7 +317,7 @@ type Step = { finished: number; text: string | null }
 
 /** The words of a note, without its check marks and the spaces that finishing takes away. */
 const wordsOf = (text: string): string =>
-  text.replace(/^[^\S\n]*(- \[[ x]\] )+/gm, '').replace(/[^\S\n]+/g, '')
+  text.replace(/^[^\S\n]*(- \[[ x]\][^\S\n]+)+/gm, '').replace(/[^\S\n]+/g, '')
 
 test.each(HISTORIES)(
   'history %i keeps every character and every finished line',

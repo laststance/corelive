@@ -45,7 +45,7 @@ export const DashboardContent = function DashboardContent() {
               It marks the fullest day of its month. Press a day to see what you
               finished on it.
             </HelpTopic>
-            <HelpTopic question="Where are the years before?">
+            <HelpTopic question="Where are earlier years?">
               Press the arrow left beside Activity. It is there as soon as you
               have lines that are older than a year.
             </HelpTopic>

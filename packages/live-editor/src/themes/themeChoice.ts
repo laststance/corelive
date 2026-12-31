@@ -15,10 +15,10 @@ export interface ThemeChoice {
   mode: ThemeModeChoice
 }
 
-/** A palette other than Default that follows the light or dark setting of the Mac. */
+/** A palette other than Default that follows the light or dark setting of the device. */
 type FamilySystemId = `${Exclude<ThemeFamilyId, 'default'>}-system`
 
-/** Writes a choice as the one value that the workspace of the Mac app keeps.
+/** Writes a choice as the one value that is kept: in the workspace of the Mac app, or in the account of the website.
  * @example toStoredTheme({ family: 'harbor', mode: 'system' }) // => 'harbor-system'
  * @example toStoredTheme({ family: 'default', mode: 'system' }) // => 'system'
  */
@@ -30,16 +30,16 @@ export function toStoredTheme({
   return family === 'default' ? 'system' : `${family}-system`
 }
 
-/** Every palette that can follow the Mac, for the agent tool that sets a theme. */
+/** Every palette other than Default, following the device. */
 export const FAMILY_SYSTEM_IDS = THEME_FAMILY_IDS.flatMap((family) =>
   family === 'default' ? [] : [`${family}-system` as const],
 )
 
 /**
- * Reads the stored value of the Mac app, where every palette can follow the Mac.
+ * Reads the stored value, where every palette can follow the device.
  *
- * The website knows only `system` for the Default palette. An older version of the Mac app reads
- * `harbor-system` as `system`, so nothing breaks when somebody goes back to it.
+ * An older version of the Mac app or of the website reads `harbor-system` as `system`, so nothing breaks when
+ * somebody goes back to it.
  * @param value - Any stored value; an unknown one is the choice of a new person.
  * @example readThemeChoice('harbor-system') // => { family: 'harbor', mode: 'system' }
  */
@@ -58,7 +58,7 @@ export function readThemeChoice(value: unknown): ThemeChoice {
 }
 
 /**
- * Finds the theme that a stored value means now.
+ * Finds the theme that a stored value means now. The website asks with the setting of the browser.
  * LiveEditor, Settings and the update window of the Mac app ask with the setting of the Mac.
  * @example resolveTheme('harbor-system', true) // => 'harbor-dark'
  */

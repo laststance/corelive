@@ -32,7 +32,7 @@ export interface ThemeAxis {
   resolvedMode: ThemeMode
   /** The concrete theme id currently applied (e.g. `harbor-dark`). */
   activeId: ThemeId
-  /** Modes offered for the active family — only Default exposes System, except where the host keeps it for all. */
+  /** Modes offered for the active family — only Default exposes System where the host does not keep it for all. */
   availableModes: ThemeModeChoice[]
   /** Every family, default-first, for the family axis. */
   families: ThemeFamilyOption[]
@@ -65,7 +65,7 @@ export interface ThemePersistence {
   setValue: (value: string) => void
   /** False until the host store has hydrated on the client. */
   mounted: boolean
-  /** The host keeps `harbor-system` too, so every palette can follow the device. Only the Mac app does. */
+  /** The host keeps `harbor-system` too, so every palette can follow the device. */
   hasSystemForAll?: boolean
 }
 

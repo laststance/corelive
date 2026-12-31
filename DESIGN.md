@@ -189,7 +189,7 @@ The palette is black, white, and the grays between them, plus one warm ramp for 
 
 ### Theme system
 
-There are 14 themes in 7 families, each with a light and a dark mode: Default, Warm Cathedral, Harbor, Grove, Rose Tea, Iris, and Graphite. Default is what a new person sees, and `System` follows the Mac between its two modes. In the Mac app every family can follow the Mac, so trying a palette changes nothing else. The other families are a choice in Settings and never appear without it. Warm Cathedral is written by hand in `base.css`, with text at 17.5:1 in light (its "App-wide warm-up"), and a snapshot test locks it. Read colors from tokens only, because every screen has to work in all 14 themes.
+There are 14 themes in 7 families, each with a light and a dark mode: Default, Warm Cathedral, Harbor, Grove, Rose Tea, Iris, and Graphite. Default is what a new person sees. `System` follows the device between the two modes of the chosen family; it is kept as `system` for Default and as `harbor-system` for another one. The other families are a choice in Settings and never appear without it. Warm Cathedral is written by hand in `base.css`, with text at 17.5:1 in light (its "App-wide warm-up"), and a snapshot test locks it. Read colors from tokens only, because every screen has to work in all 14 themes.
 
 ## Typography
 

@@ -37,12 +37,15 @@ const FORM_LAYOUT = {
     'w-full text-left text-[0.8125rem] leading-[1.125rem] [&_svg]:hidden',
   // It also stands there when the request for a code got lost.
   otpCodeFieldSuccessText: 'hidden',
-  formResendCodeLink: 'ml-0 mr-auto',
+  formResendCodeLink:
+    'ml-0 mr-auto [&:not(:disabled)]:text-foreground [&:not(:disabled)]:underline [&:not(:disabled)]:underline-offset-4',
   formFieldLabel: 'text-left',
+  // Clerk measures the box of a reason once, and that can be while the reason is still hidden. So the box takes
+  // the height of its text by itself. The reason before lies in the same place, invisible.
   // A mistake that is being corrected is not a mistake any more, and a rule that is broken stands below its
   // field at once; see useFormCare.
   formField:
-    '[&:is([data-edited],[data-untouched])_.cl-formFieldErrorText]:hidden [&:is([data-edited],[data-untouched]):not([data-hint])_input]:border-control-border [&:is([data-edited],[data-hint])>span]:hidden [&[data-hint]>div:last-child:not(:first-child)]:hidden [&[data-hint]_.cl-formFieldHintText]:hidden [&[data-hint]_.cl-formFieldInfoText]:hidden [&[data-hint]_input]:border-destructive after:mt-1 after:w-full after:text-pretty after:text-left after:text-[0.8125rem] after:leading-[1.125rem] [&[data-note]_.cl-formFieldHintText]:hidden [&[data-note]_.cl-formFieldInfoText]:hidden [&[data-note]_.cl-formFieldSuccessText]:hidden [&[data-wrong]:not([data-hint])]:after:hidden data-[note]:after:text-muted-foreground data-[note]:after:content-[attr(data-note)] [&[data-hint]]:after:text-destructive [&[data-hint]]:after:content-[attr(data-hint)]',
+    '[&_div:has(>.cl-formFieldErrorText)]:!grid [&_div:has(>.cl-formFieldErrorText)]:!h-auto [&_div:has(>.cl-formFieldErrorText)>*]:!static [&_div:has(>.cl-formFieldErrorText)>*]:[grid-area:1/1] [&:is([data-edited],[data-untouched])_.cl-formFieldErrorText]:hidden [&:is([data-edited],[data-untouched]):not([data-hint])_input]:border-control-border [&:is([data-edited],[data-hint])>span]:hidden [&[data-hint]>div:last-child:not(:first-child)]:hidden [&[data-hint]_.cl-formFieldHintText]:hidden [&[data-hint]_.cl-formFieldInfoText]:hidden [&[data-hint]_input]:border-destructive after:mt-1 after:w-full after:text-pretty after:text-left after:text-[0.8125rem] after:leading-[1.125rem] [&[data-note]_.cl-formFieldHintText]:hidden [&[data-note]_.cl-formFieldInfoText]:hidden [&[data-note]_.cl-formFieldSuccessText]:hidden [&[data-wrong]:not([data-hint])]:after:hidden data-[note]:after:text-muted-foreground data-[note]:after:content-[attr(data-note)] [&[data-hint]]:after:text-destructive [&[data-hint]]:after:content-[attr(data-hint)]',
   // One look for every mistake, whoever found it.
   formFieldErrorText: 'text-[0.8125rem] leading-[1.125rem] [&_svg]:hidden',
   // Our own help stands below the form. Clerk's page has only a button for an address that nobody reads.
@@ -90,14 +93,15 @@ export const CLERK_APPEARANCE: ClerkProviderProps['appearance'] = {
     // The box for "Sign out of all other devices" has the same class as the fields.
     formFieldInput: `h-9 max-h-none [&[type=checkbox]]:size-4 [&[type=checkbox]]:min-w-4 pointer-coarse:h-11 border border-control-border text-sm shadow-xs aria-invalid:border-destructive pointer-coarse:text-base ${FOCUS}`,
     formFieldInputShowPasswordButton:
-      'pointer-coarse:inset-y-0 pointer-coarse:right-0 pointer-coarse:m-0 pointer-coarse:size-11',
+      'text-muted-foreground hover:text-foreground pointer-coarse:inset-y-0 pointer-coarse:right-0 pointer-coarse:m-0 pointer-coarse:size-11',
     footerActionLink: TEXT_LINK,
     formFieldAction: TEXT_LINK,
     backLink: TEXT_LINK,
     // A pencil alone does not say that it leads back.
     identityPreviewEditButton:
       'h-6 w-auto gap-1 px-1 text-sm text-foreground underline underline-offset-4 after:static after:bg-none after:opacity-100 after:content-["Change"] pointer-coarse:h-11 pointer-coarse:px-3',
-    otpCodeFieldInput: `border border-control-border bg-background text-foreground shadow-xs aria-invalid:border-destructive ${FOCUS}`,
+    // The field for the code lies invisible over the boxes, so a box has to show where the next digit goes.
+    otpCodeFieldInput: `pointer-coarse:size-11 pointer-coarse:max-h-none pointer-coarse:text-base data-[focus-within=true]:border-ring data-[focus-within=true]:ring-2 data-[focus-within=true]:ring-ring border border-control-border bg-background text-foreground shadow-xs aria-invalid:border-destructive ${FOCUS}`,
   },
 }
 
@@ -153,7 +157,7 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
     start: {
       title: 'Create a CoreLive Dashboard account',
       subtitle:
-        'Your finished lines go here, the earlier ones too, with their times and the names of your categories and opened files. The text of your notes and files stays on your Mac.',
+        'When you have connected your Mac, your finished lines come here, the earlier ones too, with their times and the names of your categories and opened files. The text of your notes and files stays on your Mac.',
       actionText: 'Already have an account?',
       actionLink: 'Sign in',
     },

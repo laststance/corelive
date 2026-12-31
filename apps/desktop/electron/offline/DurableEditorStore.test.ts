@@ -2004,3 +2004,28 @@ test('Command+Z opens a line that was finished after a letter was typed and dele
   expect(isForLine).toBe(true)
   expect(store.getSnapshot().text).toBe('Tea')
 })
+
+// Value: protects=the line of an agent; fails_when=letters that somebody types into an empty note at the same moment take it away, although the agent was told that it is there; no_claim=the tool itself.
+test('a line that an agent adds to an empty note stays when somebody is typing there', async () => {
+  // Arrange
+  const { store, worker, publish } = await createFixture('')
+  store.edit('Tea', { start: 0, end: 0 })
+
+  // Act
+  const { view } = await worker.call('appendTask', {
+    operationId: randomUUID(),
+    categoryId: CATEGORY_ONE,
+    title: 'Call Ada',
+    accountId: null,
+  })
+  publish({
+    phase: 'ready',
+    generation: 0,
+    sync: LOCAL_ONLY_SYNC,
+    workspace: view,
+  })
+  await store.flush()
+
+  // Assert
+  expect(store.getSnapshot().text).toBe('Tea\n- [ ] Call Ada')
+})

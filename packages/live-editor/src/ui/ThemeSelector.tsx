@@ -102,7 +102,7 @@ export const ThemeSelector = function ThemeSelector({
   return (
     // The "Theme" CardTitle collapsed into the APPEARANCE section `<h2>`
     // (design-review flatten); this renders bare under that header.
-    <div className="@container space-y-6">
+    <div className="@container space-y-8">
       {/* Reserve approximate space until next-themes hydrates, so the selected
            state never flashes from the default to the stored theme. The height
            is a close estimate, not an exact match for the loaded picker. */}
@@ -157,21 +157,6 @@ export const ThemeSelector = function ThemeSelector({
                 )
               })}
             </ToggleGroup>
-            {/* Non-Default palettes have no System mode; name both steps, since picking Default alone
-                keeps the current Light/Dark choice. Its room is always there, so no palette moves. */}
-            {!persistence.hasSystemForAll && (
-              <div className="min-h-10 sm:min-h-5">
-                {showSystemHint && (
-                  <p
-                    id={systemHintId}
-                    className="type-small text-muted-foreground"
-                  >
-                    To follow {device}&apos;s light or dark setting, choose the
-                    Default palette, then select System.
-                  </p>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Family axis — each card previews the family at the current mode. */}
@@ -233,6 +218,22 @@ export const ThemeSelector = function ThemeSelector({
                 )
               })}
             </RadioGroup>
+            {/* Non-Default palettes have no System mode; name both steps, since picking Default alone
+                keeps the current Light/Dark choice. Below the palettes it moves none of them. */}
+            {/* Its room is always there, so nothing below moves when it comes. */}
+            {!persistence.hasSystemForAll && (
+              <div className="min-h-10 sm:min-h-5">
+                {showSystemHint && (
+                  <p
+                    id={systemHintId}
+                    className="type-small text-muted-foreground"
+                  >
+                    To follow {device}&apos;s light or dark setting, choose the
+                    Default palette, then select System.
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </>
       )}

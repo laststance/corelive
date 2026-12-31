@@ -53,7 +53,7 @@ function openPicker(value: string, hasSystemForAll: boolean) {
   return { axis, setValue }
 }
 
-test('in the Mac app, a palette keeps System and System keeps the palette', () => {
+test('where the host keeps it for all, a palette keeps System and System keeps the palette', () => {
   // Arrange
   const { axis, setValue } = openPicker('system', true)
 
@@ -74,7 +74,7 @@ test('in the Mac app, a palette keeps System and System keeps the palette', () =
   })
 })
 
-test('on the website, System stays with the Default palette', () => {
+test('where the host does not keep it for all, System stays with the Default palette', () => {
   // Arrange
   const { axis, setValue } = openPicker('system', false)
 

@@ -2,7 +2,14 @@ import { z } from 'zod'
 
 import { getThemeId, THEME_FAMILY_IDS } from './theme-identity'
 
-/** Accepts every concrete registered palette and the preference that follows the OS. */
+/** The palettes other than Default that follow the device. Released apps and older pages do not know them. */
+const FamilySystemSchema = z.enum(
+  THEME_FAMILY_IDS.filter((family) => family !== 'default').map(
+    (family) => `${family}-system` as const,
+  ),
+)
+
+/** The concrete palettes and `system`: what every released app knows. */
 export const DashboardThemeSchema = z.enum([
   'system',
   ...THEME_FAMILY_IDS.flatMap((family) => [
@@ -10,20 +17,37 @@ export const DashboardThemeSchema = z.enum([
     getThemeId(family, 'dark'),
   ]),
 ])
-export type DashboardTheme = z.infer<typeof DashboardThemeSchema>
+
+/** The same, and each palette that follows the light or dark setting of the device. */
+export const DashboardThemeChoiceSchema = z.enum([
+  ...DashboardThemeSchema.options,
+  ...FamilySystemSchema.options,
+])
+
+/** Gives a caller that does not know `harbor-system` what it always got for a theme that follows the device.
+ * @example toKnownTheme('harbor-system') // => 'system'
+ */
+export function toKnownTheme(theme: DashboardTheme): DashboardTheme {
+  return FamilySystemSchema.safeParse(theme).success ? 'system' : theme
+}
+export type DashboardTheme = z.infer<typeof DashboardThemeChoiceSchema>
 
 /** A newly connected account has no saved theme until a browser migrates or a user selects one. */
 export const DashboardAppearanceSchema = z.strictObject({
-  theme: DashboardThemeSchema.nullable(),
+  theme: DashboardThemeChoiceSchema.nullable(),
 })
 export type DashboardAppearance = z.infer<typeof DashboardAppearanceSchema>
 
 const accountGuard = {
   expectedAccountId: z.string().min(1).optional(),
 }
+/** Says that the caller can read `harbor-system`. Without it the answer is `system`, see {@link toKnownTheme}. */
+const knowsPalettesThatFollow = {
+  knowsPalettesThatFollow: z.boolean().optional(),
+}
 /** Browsers pin reads to the initiating Clerk identity; the Mac verifies identity through its broker. */
 export const GetDashboardAppearanceSchema = z
-  .strictObject(accountGuard)
+  .strictObject({ ...accountGuard, ...knowsPalettesThatFollow })
   .optional()
 export type GetDashboardAppearance = z.infer<
   typeof GetDashboardAppearanceSchema
@@ -31,7 +55,8 @@ export type GetDashboardAppearance = z.infer<
 /** A one-time browser import preserves any choice that reached the account first. */
 export const SetDashboardAppearanceSchema = z.strictObject({
   ...accountGuard,
-  theme: DashboardThemeSchema,
+  ...knowsPalettesThatFollow,
+  theme: DashboardThemeChoiceSchema,
   initializeOnly: z.boolean().optional(),
 })
 export type SetDashboardAppearance = z.infer<

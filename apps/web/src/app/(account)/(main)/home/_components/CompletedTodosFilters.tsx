@@ -1,6 +1,6 @@
 'use client'
 
-import { startOfDay } from 'date-fns'
+import { startOfDay, subYears } from 'date-fns'
 import { Check, ChevronDown, RotateCcw } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { DateRange } from 'react-day-picker'
@@ -53,9 +53,13 @@ interface CompletedTodosFiltersProps {
   onCategoryChange: (categoryId: number | null) => void
   onCustomDateRangeChange: (dateRange: DateRange) => void
   onClear: () => void
+  /** Day of the oldest line; the calendar begins there. */
+  firstDay?: string | null
 }
 
 const ALL_CATEGORIES_VALUE = 'all'
+/** How far back the calendar goes while the day of the oldest line is not known. */
+const YEARS_TO_CHOOSE = 20
 const POPOVER_COLLISION_PADDING_PX = 8
 const MORE_PERIOD_OPTIONS = ['year', 'last-30-days', 'custom'] as const
 const EMPTY_CUSTOM_DATE_RANGE = { from: undefined } satisfies DateRange
@@ -79,6 +83,7 @@ export function CompletedTodosFilters({
   onCategoryChange,
   onCustomDateRangeChange,
   onClear,
+  firstDay = null,
 }: CompletedTodosFiltersProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false)
   const [draftCustomDateRange, setDraftCustomDateRange] =
@@ -127,6 +132,11 @@ export function CompletedTodosFilters({
       dateRange={draftCustomDateRange}
       fallbackMonth={customDateRange?.from ?? today}
       today={today}
+      startMonth={
+        firstDay
+          ? new Date(`${firstDay}${LOCAL_DAY_QUERY_ANCHOR_TIME}`)
+          : subYears(today, YEARS_TO_CHOOSE)
+      }
       onDateRangeChange={setDraftCustomDateRange}
       onCancel={closeRange}
       onApply={(range) => {

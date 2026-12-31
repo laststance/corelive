@@ -26,6 +26,7 @@ import { orpc } from '@/lib/orpc/client-query'
 import { useSingleKeysOn } from '@/lib/singleKeys'
 
 import { CategoryTotals } from './CategoryTotals'
+import { CopyDayButton } from './CopyDayButton'
 import { describeDayCount } from './describeDayCount'
 import { FinishedLineRow } from './FinishedLineRow'
 import { getDayState } from './getDayState'
@@ -282,6 +283,13 @@ export const DayDetailDialog = function DayDetailDialog({
                 </ul>
               </div>
             )}
+            {data && data.count > 0 ? (
+              <CopyDayButton
+                // "Copied." belongs to these lines; a new one can arrive meanwhile.
+                key={[date, data.count].join()}
+                tasks={data.tasks}
+              />
+            ) : null}
             {data?.count === 0 ? null : (
               <SaveImageButton
                 key={date}

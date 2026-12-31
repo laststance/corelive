@@ -152,6 +152,7 @@ function describeTheme(theme: string): string {
     systemValue: undefined,
     setValue: () => undefined,
     mounted: true,
+    hasSystemForAll: true,
   })
   return `${THEME_FAMILY_LABEL[family]}, ${mode.charAt(0).toUpperCase()}${mode.slice(1)}`
 }

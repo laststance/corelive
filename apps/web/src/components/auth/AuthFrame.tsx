@@ -43,7 +43,7 @@ export function AuthFrame({
             CoreLive
           </Link>
         </header>
-        <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col pb-8 pt-[max(1rem,14svh)]">
+        <main className="mx-auto flex w-full max-w-[400px] flex-1 flex-col pb-8 pt-[max(1rem,14svh)] max-sm:pt-[max(1rem,9svh)]">
           {children}
           <noscript>
             <p className="type-body">

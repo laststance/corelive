@@ -257,16 +257,21 @@ export function TryNote() {
   const [history, setHistory] = useState(keptNote.history ?? FIRST_HISTORY)
   const { note } = history.present
   /** What went over the limit last: one typed letter, or a pasted text. */
-  const [refused, setRefused] = useState<'letter' | 'text' | null>(null)
+  const [refused, setRefused] = useState<'letter' | 'text' | 'finished' | null>(
+    null,
+  )
   const noteRef = useRef<HTMLDivElement>(null)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const mainButtonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   /** Where the caret was last, because the button takes the focus from the field. */
+  const isOnApple = useIsApple()
   const lastCaretRef = useRef(history.present.caret)
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
   /** Where the caret stands since the last finish, Undo or Redo, when that is behind a finished line. */
+  /** The kind of the letters that follow, while {@link leaveFinishedLine} inserts its line break. */
+  const leavingKindRef = useRef<string | null>(null)
   /** A pointer chooses the place of the caret itself. */
   const isPointerRef = useRef(false)
   const nextLineAtRef = useRef(nextLineAt(note.text, history.present.caret))
@@ -312,8 +317,12 @@ export function TryNote() {
 
   /** Finishes the line with the caret. An empty or finished line changes nothing, as in the app. */
   const finish = (): void => {
-    const result = finishAt(note, lastCaretRef.current, Date.now())
-    if (result) show(change(history, result, lastCaretRef.current, null))
+    const caret = lastCaretRef.current
+    const result = finishAt(note, caret, Date.now())
+    if (result) show(change(history, result, caret, null))
+    // Whoever presses the keys twice should not think that they are broken.
+    else if (splitFinishedLine(rowAt(note.text, caret).row))
+      setRefused('finished')
   }
 
   /** Tells whether the next letters belong on a new line, because the caret is where a finished line ends. */
@@ -325,11 +334,18 @@ export function TryNote() {
    * Starts a new line for whoever goes on writing behind the line that they just finished, as the app does.
    * The browser inserts the line break itself, so the change arrives like a typed one.
    * @param field - The note, just before new letters arrive.
+   * @param kind - The `inputType` of the letters that follow.
    * @returns Whether a new line was started.
    */
-  const leaveFinishedLine = (field: HTMLTextAreaElement): boolean => {
+  const leaveFinishedLine = (
+    field: HTMLTextAreaElement,
+    kind = 'insertText',
+  ): boolean => {
     if (!isAtNextLine(field)) return false
+    // The line break belongs to the letters behind it, so one Undo takes both. Browsers name it differently.
+    leavingKindRef.current = kind
     document.execCommand('insertText', false, '\n')
+    leavingKindRef.current = null
     return true
   }
 
@@ -388,6 +404,15 @@ export function TryNote() {
 
   return (
     <div>
+      <p className="type-small mb-2 text-muted-foreground">
+        <span className="font-medium text-foreground">Try it.</span>{' '}
+        <span className="pointer-coarse:hidden">
+          Press {isOnApple ? '⌘' : 'Ctrl'} Enter, or write a line of your own.
+        </span>
+        <span className="pointer-coarse:inline hidden">
+          Finish the line, or write one of your own.
+        </span>
+      </p>
       <div
         ref={noteRef}
         className="grid grid-cols-[minmax(0,1fr)] overflow-hidden rounded-xl border lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]"
@@ -410,13 +435,23 @@ export function TryNote() {
                   spellCheck={false}
                   value={note.text}
                   onChange={(event) => {
+                    const wasAtNextLine =
+                      lastCaretRef.current === nextLineAtRef.current
                     nextLineAtRef.current = null
                     const field = event.currentTarget
                     const text = field.value
                     const added = text.length - note.text.length
                     // A cut text would lose letters without a word, so the whole change is refused.
                     // A text that gets shorter is always fine: finishing a line can go over the limit.
-                    if (text.length > DEMO_NOTE_MAX_LENGTH && added > 0) {
+                    // An input method writes behind a finished line when there was no room for a new one.
+                    const isStuck =
+                      wasAtNextLine &&
+                      added > 0 &&
+                      note.text.length + 1 >= DEMO_NOTE_MAX_LENGTH
+                    if (
+                      (text.length > DEMO_NOTE_MAX_LENGTH && added > 0) ||
+                      isStuck
+                    ) {
                       // React would put the old text back later, and the caret behind it.
                       field.value = note.text
                       field.setSelectionRange(
@@ -429,10 +464,11 @@ export function TryNote() {
                     const caret = field.selectionStart
                     const at = Date.now()
                     const { nativeEvent } = event
-                    const kind =
+                    const inputType =
                       nativeEvent instanceof window.InputEvent
                         ? nativeEvent.inputType
                         : ''
+                    const kind = leavingKindRef.current ?? inputType
                     // A letter in place of the mark can look like a deletion, when it is one of the mark's own.
                     const opened = kind.startsWith('insert')
                       ? null
@@ -456,7 +492,11 @@ export function TryNote() {
                     moveCaret(caret)
                   }}
                   onSelect={(event) => {
-                    moveCaret(event.currentTarget.selectionStart)
+                    const { value, selectionStart } = event.currentTarget
+                    // The words are about a finished line, so they go when the caret stands on another one.
+                    if (!splitFinishedLine(rowAt(value, selectionStart).row))
+                      setRefused((now) => (now === 'finished' ? null : now))
+                    moveCaret(selectionStart)
                   }}
                   onBeforeInput={(event: InputEvent<HTMLTextAreaElement>) => {
                     const { data } = event
@@ -535,7 +575,10 @@ export function TryNote() {
                       !event.nativeEvent.isComposing &&
                       note.text.length + 1 < DEMO_NOTE_MAX_LENGTH
                     )
-                      leaveFinishedLine(event.currentTarget)
+                      leaveFinishedLine(
+                        event.currentTarget,
+                        'insertCompositionText',
+                      )
                     // The browser reports a moved caret later than the next key.
                     lastCaretRef.current = event.currentTarget.selectionStart
                     runKeys(event.nativeEvent)
@@ -624,6 +667,8 @@ export function TryNote() {
                 `This note is full at ${DEMO_NOTE_MAX_LENGTH} characters. Delete a line to go on.`}
               {refused === 'text' &&
                 `This note takes ${DEMO_NOTE_MAX_LENGTH} characters, so the last change was left out. Paste a shorter part.`}
+              {refused === 'finished' &&
+                'This line is finished already. Write the next one below it.'}
               {refused === null && (
                 <>
                   {/* Without a keyboard the first sentence explains nothing. */}
@@ -647,8 +692,12 @@ export function TryNote() {
         />
         <figcaption className="type-small mt-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-2 text-muted-foreground">
           <span>
-            A made-up year. The last square is today. CoreLive shows you your
-            own year.
+            {/* A phone has room for the end of it only. */}
+            <span className="md:hidden">
+              The last months of a made-up year.
+            </span>
+            <span className="max-md:hidden">A made-up year.</span> The last
+            square is today. CoreLive shows you your own year.
           </span>
           <span className="flex items-center gap-1.5">
             Fewer

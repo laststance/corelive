@@ -149,6 +149,7 @@ test('choosing the cached light theme after another tab selects dark immediately
   })
   expect(account.set).toHaveBeenCalledExactlyOnceWith({
     expectedAccountId: 'account-a',
+    knowsPalettesThatFollow: true,
     theme: 'light',
   })
   expect(screen.getByTestId('theme')).toHaveTextContent('light')
@@ -242,7 +243,12 @@ test('refetching a dashboard displays a new agent-selected theme and switching a
     expect(screen.getByTestId('theme')).toHaveTextContent('system'),
   )
   expect(account.set).toHaveBeenCalledWith(
-    { theme: 'system', initializeOnly: true, expectedAccountId: 'account-b' },
+    {
+      theme: 'system',
+      initializeOnly: true,
+      expectedAccountId: 'account-b',
+      knowsPalettesThatFollow: true,
+    },
     expect.anything(),
   )
 })
@@ -277,6 +283,7 @@ test('trying again after a failed undo sends the theme of the undo', async () =>
   await screen.findByText('Status: success')
   expect(account.set).toHaveBeenLastCalledWith({
     expectedAccountId: 'account-a',
+    knowsPalettesThatFollow: true,
     theme: 'light',
   })
   expect(screen.getByTestId('theme')).toHaveTextContent('light')

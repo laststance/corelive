@@ -128,8 +128,9 @@ export function OneDay() {
         >
           In Chrome, <Key sign="⌥">option</Key> <Key sign="⇧">shift</Key>{' '}
           <Key>K</Key> opens a small window with the page, and Enter adds it to
-          your finished lines. You set the extension up once, with a switch in
-          CoreLive and a folder that you drop into Chrome.{' '}
+          your finished lines. You set the extension up once: a switch in
+          CoreLive, the Developer mode of Chrome, and a folder that you drop
+          into it.{' '}
           <Link href="/help/chrome" className={TEXT_LINK_CLASS}>
             Set up the extension
           </Link>
@@ -143,7 +144,7 @@ export function OneDay() {
           what it finished for you. Once CoreLive is in your Applications
           folder, you connect it in the settings with one press.{' '}
           <Link href="/help/ai-agents" className={TEXT_LINK_CLASS}>
-            Connect another agent
+            How to connect an agent
           </Link>
         </Moment>
         <Moment
@@ -175,11 +176,6 @@ export function OneDay() {
           </Link>
         </Moment>
       </ol>
-      <p className="type-body mt-6">
-        <Link href="/download" className={TEXT_LINK_CLASS}>
-          How to install it
-        </Link>
-      </p>
     </section>
   )
 }

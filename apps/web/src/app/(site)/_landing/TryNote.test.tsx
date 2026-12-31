@@ -291,6 +291,69 @@ test('one of two spaces before the words can go without the check mark', () => {
   expect(field.selectionStart).toBe(6)
 })
 
+test('the keys on a line that is finished already say so, and change nothing', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Act
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+
+  // Assert
+  expect(field).toHaveValue(FINISHED_TEXT)
+  expect(
+    screen.getByText(
+      'This line is finished already. Write the next one below it.',
+    ),
+  ).toBeVisible()
+
+  // Act / Assert: the words go away with the next change
+  fireEvent.change(field, { target: { value: `${FINISHED_TEXT}\nRun` } })
+  expect(screen.queryByText(/finished already/)).toBeNull()
+})
+
+test('the words about a finished line go away when the caret leaves that line', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  field.focus()
+  field.setSelectionRange(8, 8)
+  fireEvent.select(field)
+  fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
+  expect(screen.getByText(/^This line is finished already/)).toBeVisible()
+
+  // Act
+  field.setSelectionRange(EXAMPLE_TEXT.length, EXAMPLE_TEXT.length)
+  fireEvent.select(field)
+
+  // Assert
+  expect(screen.queryByText(/finished already/)).toBeNull()
+})
+
+test('a Japanese letter that finds no room for a new line does not stick to the finished one', () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  const almostFull = `- [x] ${'a'.repeat(493)}`
+  fireEvent.change(field, { target: { value: almostFull } })
+  field.setSelectionRange(499, 499)
+  fireEvent.select(field)
+  fireEvent.click(field)
+
+  // Act: the input method writes without asking first
+  fireEvent.change(field, { target: { value: `${almostFull}あ` } })
+
+  // Assert
+  expect(field).toHaveValue(almostFull)
+  expect(
+    screen.getByText(
+      'This note is full at 500 characters. Delete a line to go on.',
+    ),
+  ).toBeVisible()
+})
+
 test('the keys on another control belong to that control', () => {
   // Arrange
   render(
