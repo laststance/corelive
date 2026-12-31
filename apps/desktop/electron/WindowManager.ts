@@ -1572,6 +1572,8 @@ export class WindowManager {
       show: false,
     })
 
+    // Electron 45 leaves the green button on when only the option above says so.
+    this.settingsWindow.setMaximizable(false)
     log.debug('🔧 Loading settings URL:', LOCAL_SETTINGS_URL)
     this.watchSettingsLoad(this.settingsWindow, background)
     this.reloadSettings(this.settingsWindow)

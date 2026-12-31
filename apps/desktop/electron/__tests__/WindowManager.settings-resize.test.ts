@@ -23,6 +23,7 @@ type Spy = ReturnType<typeof vi.fn>
 interface MockBrowserWindow {
   isDestroyed: Spy
   setVisibleOnAllWorkspaces: Spy
+  setMaximizable: Spy
   setOpacity: Spy
   loadURL: Spy
   show: Spy
@@ -52,6 +53,7 @@ vi.mock('electron', () => ({
     const win: MockBrowserWindow = {
       isDestroyed: vi.fn(() => false),
       setVisibleOnAllWorkspaces: vi.fn(),
+      setMaximizable: vi.fn(),
       setOpacity: vi.fn(),
       loadURL: vi.fn(),
       show: vi.fn(),
