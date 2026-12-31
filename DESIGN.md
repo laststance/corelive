@@ -273,6 +273,8 @@ This is the center of the app. The caret is the focus sign, so the field has no 
 
 One cell is one day, and the grid shows 365 days in weeks. A cell is a button that opens its day. The arrow keys move by day and by week. The best day of each month has a thin ring.
 
+**Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -300,7 +302,7 @@ Motion shows what changed and then stops. Today Ember, an optional cell above th
 
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
-- The heatmap says "2 things done — good day". A day without a completion is a "rest day".
+- The heatmap says "2 things done — good day". A day without a completion is a "rest day". Your year says "2 finished lines".
 - The first screen says "Write one thing. ⌘ Enter keeps it."
 - An error says what happened, what is safe, and what to press.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.

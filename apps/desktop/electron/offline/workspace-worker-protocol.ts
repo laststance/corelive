@@ -1,6 +1,12 @@
 import type { SyncOutcome } from '@corelive/desktop-contract/category-sync'
 import type { CompletionRange } from '@corelive/desktop-contract/completion-history'
-import type { OfflineRecoveryPreview } from '@corelive/desktop-contract/offline-editor-api'
+import type {
+  FinishedDay,
+  FinishedDayQuery,
+  FinishedYear,
+  FinishedYearQuery,
+  OfflineRecoveryPreview,
+} from '@corelive/desktop-contract/offline-editor-api'
 import type {
   CountCheckpoint,
   EditorCategory,
@@ -45,6 +51,10 @@ export type WorkspaceWorkerActivity =
 export interface WorkspaceWorkerCalls {
   open: { input: null; output: WorkspaceView }
   mcpCompletionHistory: { input: CompletionRange; output: DeviceHistory }
+  /** The days of "Your year" with their counts; asked for only while it is open. */
+  finishedYear: { input: FinishedYearQuery; output: FinishedYear }
+  /** One page of the lines of a day. */
+  finishedDay: { input: FinishedDayQuery; output: FinishedDay }
   appendTask: {
     input: {
       operationId: string

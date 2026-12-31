@@ -26,15 +26,19 @@ export type ActionOutcome = {
   failure?: string
   durationMs?: number
 }
+/** What LiveEditor shows below its header: the note, or a view over it. */
+export type EditorView = 'note' | 'details' | 'year'
 type FooterProps = {
   state: DurableEditorSnapshot
   retrying: boolean
   onRetry: () => Promise<void>
   main: Extract<OfflineEditorSnapshot, { phase: 'ready' }>
   store: DurableEditorStore
-  details: boolean
+  view: EditorView
   detailsButton: RefObject<HTMLButtonElement | null>
   onDetails: () => void
+  yearButton: RefObject<HTMLButtonElement | null>
+  onYear: () => void
   feedback: ActionFeedback | null
   onDismiss: () => void
   onSelect: (id: string) => Promise<void>
@@ -79,7 +83,8 @@ export function NativeFooter(props: FooterProps) {
  * @example <NativeHeaderActions {...props} />
  */
 export function NativeHeaderActions(props: FooterProps) {
-  const { state, main, details, detailsButton, onDetails, onUndo } = props
+  const { state, main, view, detailsButton, onDetails, yearButton, onYear } =
+    props
   const completion = state.notice
     ? main.workspace.recentUndo.find((entry) => entry.id === state.notice?.id)
     : undefined
@@ -118,7 +123,7 @@ export function NativeHeaderActions(props: FooterProps) {
         ref={detailsButton}
         className="h-11 w-24 px-2"
         variant="ghost"
-        aria-expanded={details}
+        aria-expanded={view === 'details'}
         aria-controls="completion-details"
         aria-label={
           failed
@@ -133,6 +138,16 @@ export function NativeHeaderActions(props: FooterProps) {
       >
         {label}
       </Button>
+      <Button
+        ref={yearButton}
+        className="h-11 px-2"
+        variant="ghost"
+        aria-expanded={view === 'year'}
+        aria-controls="your-year"
+        onClick={onYear}
+      >
+        Your year
+      </Button>
       <div className="size-11 shrink-0">
         {completion && (
           <Button
@@ -140,7 +155,7 @@ export function NativeHeaderActions(props: FooterProps) {
             variant="ghost"
             aria-label="Undo last completion"
             disabled={state.busy}
-            onClick={() => void onUndo(completion)}
+            onClick={() => void props.onUndo(completion)}
           >
             <Undo2 className="size-4" aria-hidden="true" />
           </Button>
@@ -153,7 +168,7 @@ export function NativeHeaderActions(props: FooterProps) {
           : (state.error ?? '')}
       </span>
       <span className="sr-only" role="status">
-        {!details && props.feedback
+        {view === 'note' && props.feedback
           ? 'Action result available in Details.'
           : ''}
       </span>
@@ -305,7 +320,7 @@ function SyncStatus({ main, store, run }: FooterProps) {
 }
 
 /** Announces an actual action result and offers optional navigation after cross-category restoration.
- * {@link NativeDetails} shows it below its lists, together with the reason for a failure.
+ * {@link NativeDetails} and {@link YourYear} show it below their lists, together with the reason for a failure.
  * Two lines of text in all leave room for the lists in the lowest window; the tooltips have the rest.
  * @example <ActionMessage error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */

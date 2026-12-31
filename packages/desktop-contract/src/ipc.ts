@@ -426,6 +426,8 @@ export interface IPCEventChannels {
   'offline-editor-flush': OfflineFlushRequest
   'offline-editor-shown': string | undefined
   'offline-editor-file-opened': void
+  'offline-editor-revealed': void
+  'offline-editor-open-year': boolean
   'settings-window-changed': void
   'settings-window-hidden': void
   'offline-auth-request': OfflineAuthRequest

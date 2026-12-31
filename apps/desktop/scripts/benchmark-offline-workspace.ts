@@ -11,6 +11,7 @@ import {
   DEVICE_WORKSPACE_FILE_NAME,
   OfflineWorkspaceSchema,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { toLocalDayKey } from '@corelive/live-editor/day'
 
 import { AtomicWorkspaceFile } from '../electron/offline/AtomicWorkspaceFile'
 import { categoryUuid } from '../electron/offline/deviceWorkspaceFixture'
@@ -32,12 +33,14 @@ const WARMUP_SAMPLES = 3
 /** 40 samples keep one or two disk stalls from deciding the p95 (nearest rank: the 38th). */
 const MEASURED_SAMPLES = 40
 const COLD_PARSE_SAMPLES = 5
+/** With 10 samples the p95 is the slowest: the first one, which also reads the archive from disk. */
+const YEAR_SAMPLES = 10
 const BYTES_PER_GIGABYTE = 1024 ** 3
 const BYTES_PER_MEGABYTE = 1024 ** 2
 /** Placeholder bearer the fake broker hands out; the benchmark transport never sends it anywhere. */
 const BENCHMARK_FAKE_TOKEN = 'benchmark-token'
 
-type Operation = 'keep' | 'autosave' | 'cold-parse'
+type Operation = 'keep' | 'autosave' | 'cold-parse' | 'year'
 
 interface Drain {
   completions: number
@@ -69,6 +72,8 @@ length limit):
   autosave    worker round trip of a draft save
   cold-parse  reading and validating the keep-path file from disk, after the archive roll
               (settled history older than two days lives in device-archive.json)
+  year        worker round trip of the 365 day counts of "Your year"; the p95 is the first one,
+              which also reads the archive
 
 Options:
   --json               Print one JSON object {machine, runs, peakRssMb, gate} instead of the table.
@@ -99,8 +104,15 @@ function percentiles(samples: number[]): { p50Ms: number; p95Ms: number } {
   return { p50Ms: at(0.5), p95Ms: at(0.95) }
 }
 
+/** The memory of this process with its worker threads, in MB.
+ * @example readRssMb() // => 412
+ */
+function readRssMb(): number {
+  return Math.round(process.memoryUsage().rss / BYTES_PER_MEGABYTE)
+}
+
 /**
- * Measures the three operations for one fixture size in its own temp directory.
+ * Measures the four operations for one fixture size in its own temp directory.
  *
  * @param root - Temp directory owned by this invocation.
  * @param completions - Fixture size.
@@ -129,12 +141,17 @@ async function measureSize(
     revision: current.revision + 1,
   }))
 
-  const worker = new WorkspaceWorkerClient({
-    script: new URL('../electron/offline/workspace-worker.ts', import.meta.url),
-    directory,
-    ownerId: DEVICE_OWNER_ID,
-    execArgv: ['--import', 'tsx'],
-  })
+  const openWorker = () =>
+    new WorkspaceWorkerClient({
+      script: new URL(
+        '../electron/offline/workspace-worker.ts',
+        import.meta.url,
+      ),
+      directory,
+      ownerId: DEVICE_OWNER_ID,
+      execArgv: ['--import', 'tsx'],
+    })
+  const worker = openWorker()
   const keep: number[] = []
   const autosave: number[] = []
   try {
@@ -179,7 +196,7 @@ async function measureSize(
   } finally {
     await worker.close()
   }
-  const rssMb = Math.round(process.memoryUsage().rss / BYTES_PER_MEGABYTE)
+  const rssMb = readRssMb()
   // Steady state: the file a restart parses after the idle archive roll has run.
   const coldParse: number[] = []
   for (let sample = 0; sample < COLD_PARSE_SAMPLES; sample++) {
@@ -187,19 +204,38 @@ async function measureSize(
     await new AtomicWorkspaceFile(fileOptions).read()
     coldParse.push(performance.now() - start)
   }
+  // Last and with its own worker, so holding the archive in memory cannot change the numbers above.
+  const reader = openWorker()
+  const year: number[] = []
+  let yearRssMb = 0
+  try {
+    await reader.call('open', null)
+    for (let sample = 0; sample < YEAR_SAMPLES; sample++) {
+      const start = performance.now()
+      await reader.call('finishedYear', {
+        lastDay: toLocalDayKey(new Date(), 'Asia/Tokyo'),
+        timezone: 'Asia/Tokyo',
+      })
+      year.push(performance.now() - start)
+    }
+    yearRssMb = readRssMb()
+  } finally {
+    await reader.close()
+  }
 
-  const run = (operation: Operation, samples: number[]): Run => ({
+  const run = (operation: Operation, samples: number[], rss = rssMb): Run => ({
     profile,
     completions,
     operation,
     ...percentiles(samples),
     samples: samples.length,
-    rssMb,
+    rssMb: rss,
   })
   return [
     run('keep', keep),
     run('autosave', autosave),
     run('cold-parse', coldParse),
+    run('year', year, yearRssMb),
   ]
 }
 

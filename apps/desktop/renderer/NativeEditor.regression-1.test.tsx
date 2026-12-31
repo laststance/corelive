@@ -152,6 +152,8 @@ function mountEditor(
     details: async () => ({ total: paginated ? 21 : 0, records: [] }),
     undoHistory: async () => ({ total: 0, completions: [] }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
+    year: async () => ({ days: [], total: 0, isArchiveUnreadable: false }),
+    yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),
     signIn: async () => undefined,
     syncDetails: async () => ({
       rows: [],
@@ -185,6 +187,8 @@ function mountEditor(
       fileOpened.add(listener)
       return () => fileOpened.delete(listener)
     },
+    onRevealed: () => () => undefined,
+    onOpenYear: () => () => undefined,
   }
   const api: LiveEditorAPI = {
     workspace: host,

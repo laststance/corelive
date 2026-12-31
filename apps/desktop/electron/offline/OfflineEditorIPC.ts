@@ -186,6 +186,18 @@ export class OfflineEditorIPC {
         return page
       },
     )
+    typedHandle('offline-editor-year', async (event, generation, query) => {
+      this.assertEditor(event, generation)
+      const year = await this.controller.year(generation, query)
+      this.assertEditor(event, generation)
+      return year
+    })
+    typedHandle('offline-editor-year-day', async (event, generation, query) => {
+      this.assertEditor(event, generation)
+      const day = await this.controller.yearDay(generation, query)
+      this.assertEditor(event, generation)
+      return day
+    })
     typedHandle('offline-editor-sign-in', (event) => {
       this.assertEditor(event)
       this.windows.showLoginWindow()
@@ -303,6 +315,35 @@ export class OfflineEditorIPC {
   shown(requestId?: string): void {
     const editor = this.liveEditorContents()
     if (editor) typedSend(editor, 'offline-editor-shown', requestId)
+  }
+
+  /** Tells the editor that someone asked for its window, with its key, the Dock or the menu bar, so the note is open.
+   * {@link shown} cannot say this: it also ends each action of an agent.
+   * @example ipc.revealed()
+   */
+  revealed(): void {
+    const editor = this.liveEditorContents()
+    if (editor) typedSend(editor, 'offline-editor-revealed')
+  }
+
+  /** Shows "Your year" for View ▸ Your Year, or puts it away when it is in front.
+   * A window that is behind or away is shown first, which opens its note, and then its year. A page that has
+   * just loaded gets the event also when nothing in it listens yet; see `subscribeWithEarlyEvent` in the preload.
+   * @example ipc.openYear()
+   */
+  openYear(): void {
+    const front = this.windows.getLiveEditorWindow()?.isFocused()
+      ? this.liveEditorContents()
+      : null
+    if (front) {
+      typedSend(front, 'offline-editor-open-year', true)
+      return
+    }
+    // Only a window that is really shown gets the year, not one whose start was called off.
+    this.windows.showLiveEditor(() => {
+      const page = this.windows.getLiveEditorWindow()?.webContents
+      if (page) typedSend(page, 'offline-editor-open-year', false)
+    })
   }
 
   /** Tells the editor that a file was opened, so that Details does not stay over its note.

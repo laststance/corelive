@@ -25,6 +25,10 @@ const DESKTOP_ONLY_MODULES: Record<string, string> = {
 const SHARED_SUBPATHS = [
   'activity-card',
   'day',
+  // The days of the heatmap on the Dashboard and in "Your year" of the Mac app.
+  'shiftIsoDate',
+  'formatCalendarDay',
+  'calcMonthlyMaxDates',
   'ui/',
   // Generic lifecycle-effect hooks shared by the web and the desktop Settings renderer (#216 D5).
   'hooks/',

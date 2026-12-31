@@ -40,6 +40,7 @@ function createFixture() {
   }
   const editor = {
     isDestroyed: () => false,
+    isFocused: () => true,
     webContents: {
       mainFrame: frame,
       isDestroyed: () => false,
@@ -122,6 +123,16 @@ function createFixture() {
     retrySync: vi.fn(),
     syncDetails: vi.fn(),
     details: vi.fn(async () => ({ total: 0, records: [] })),
+    year: vi.fn(async () => ({
+      days: [{ day: '2026-12-31', count: 1 }],
+      total: 1,
+      isArchiveUnreadable: false,
+    })),
+    yearDay: vi.fn(async () => ({
+      total: 0,
+      lines: [],
+      isArchiveUnreadable: false,
+    })),
     command: vi.fn(async () => ({
       ok: true,
       generation: 1,
@@ -140,6 +151,7 @@ function createFixture() {
     getLiveEditorWindow: () => editor as unknown as BrowserWindow,
     getSettingsWindow: () => settings as unknown as BrowserWindow,
     getLoginWindow: () => null,
+    showLiveEditor: vi.fn<(onShown?: () => void) => void>(),
     showLoginWindow: vi.fn(),
     hasLoginWindow: () => false,
     closeLoginWindow: vi.fn(),
@@ -787,4 +799,78 @@ test('the editor is told about an opened file, but not a page that is no editor'
   expect(editor.webContents.send).toHaveBeenCalledExactlyOnceWith(
     'offline-editor-file-opened',
   )
+})
+
+// Value: protects=the finished lines of a year leave main only for the editor's own page; fails_when=another
+// window or a former session gets them, or a malformed day reaches the storage worker; no_claim=the counts.
+test('the finished lines of a year are read by the editor page of the current session only', async () => {
+  // Arrange
+  const { handler, controller, event, settingsEvent } = createFixture()
+  const year = handler('offline-editor-year')
+  const day = handler('offline-editor-year-day')
+  const query = { lastDay: '2026-12-31', timezone: 'Asia/Tokyo' }
+
+  // Act / Assert
+  await expect(year(event, 1, query)).resolves.toMatchObject({ total: 1 })
+  await expect(year(settingsEvent, 1, query)).rejects.toThrow()
+  await expect(year(event, 0, query)).rejects.toThrow()
+  await expect(
+    year(event, 1, { ...query, lastDay: 'yesterday' }),
+  ).rejects.toThrow()
+  await expect(
+    day(event, 1, {
+      day: '2026-12-31',
+      timezone: 'Asia/Tokyo',
+      offset: 0,
+      limit: 101,
+    }),
+  ).rejects.toThrow()
+  expect(controller.year).toHaveBeenCalledTimes(1)
+  expect(controller.yearDay).not.toHaveBeenCalled()
+})
+
+// Value: protects=View ▸ Your Year in each state of the window; fails_when=the key cannot close the year in front,
+// or a start that was called off opens the year later; no_claim=what the page does with the events, see YourYear.test.tsx.
+test('View ▸ Your Year may close the year in front, and opens it in a window that is behind or away', () => {
+  // Arrange
+  const { ipc, editor, windows } = createFixture()
+  const send = editor.webContents.send
+  windows.showLiveEditor.mockImplementation((onShown) => {
+    ipc.revealed()
+    onShown?.()
+  })
+
+  // Act
+  ipc.openYear()
+
+  // Assert
+  expect(windows.showLiveEditor).not.toHaveBeenCalled()
+  expect(send.mock.calls).toEqual([['offline-editor-open-year', true]])
+
+  // Act
+  send.mockClear()
+  vi.spyOn(editor, 'isFocused').mockReturnValue(false)
+  ipc.openYear()
+
+  // Assert: the year comes after the note, and may not close.
+  expect(send.mock.calls).toEqual([
+    ['offline-editor-revealed'],
+    ['offline-editor-open-year', false],
+  ])
+})
+
+test('a start of LiveEditor that was called off does not open the year at the next one', () => {
+  // Arrange
+  const { ipc, editor, windows } = createFixture()
+  vi.spyOn(editor, 'isFocused').mockReturnValue(false)
+  windows.showLiveEditor.mockImplementationOnce(() => undefined)
+
+  // Act
+  ipc.openYear()
+  ipc.revealed()
+
+  // Assert
+  expect(editor.webContents.send.mock.calls).toEqual([
+    ['offline-editor-revealed'],
+  ])
 })

@@ -7,7 +7,11 @@ import type {
   AccountStatus,
   SignOutResult,
 } from '@corelive/desktop-contract/offline-account'
-import type { OfflineRecoveryPreview } from '@corelive/desktop-contract/offline-editor-api'
+import type {
+  FinishedDayQuery,
+  FinishedYearQuery,
+  OfflineRecoveryPreview,
+} from '@corelive/desktop-contract/offline-editor-api'
 import type { CompletionSyncTransport } from '@corelive/desktop-contract/offline-sync'
 import {
   DEVICE_OWNER_ID,
@@ -1083,6 +1087,20 @@ export class OfflineEditorController {
       offset,
       limit,
     })
+  }
+
+  /** Counts the finished lines of this Mac for each day of a year.
+   * @example await controller.year(generation, { lastDay: '2026-12-31', timezone: 'Asia/Tokyo' })
+   */
+  async year(generation: number, query: FinishedYearQuery) {
+    return this.requireContext(generation).worker.call('finishedYear', query)
+  }
+
+  /** Reads one page of the lines that were finished on a day.
+   * @example await controller.yearDay(generation, { day: '2026-12-31', timezone: 'Asia/Tokyo', offset: 0, limit: 100 })
+   */
+  async yearDay(generation: number, query: FinishedDayQuery) {
+    return this.requireContext(generation).worker.call('finishedDay', query)
   }
 
   /** Lists preserved older-binary changes only inside the selected account's recovery panel.
