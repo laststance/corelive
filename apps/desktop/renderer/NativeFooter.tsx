@@ -195,7 +195,7 @@ export function NativeFooter(props: FooterProps) {
 const shortWords = (text: string): string =>
   text
     .replace(/^(Saved|Saving) on this Mac(…?)$/, '$1$2')
-    .replace(/^Your (?:writing|notes) stays? on/, 'Stays on')
+    .replace(/^Your (?:writing|notes) stays? on this Mac$/, 'Stays here')
     .replace(/ waits? to sync$/, ' to sync')
     .replace(/ Sign in to sync\.$/, '')
     .replace(/ your finished lines$/, '')
@@ -257,8 +257,8 @@ function describeFinish(props: StatusProps): Status | null {
   const completion = view === 'details' ? undefined : justFinished(props)
   if (!completion) return null
   const isFirstTime = countFinished(main) <= 1
-  // Somebody who types their second line needs the key again, and Command+Z still takes the first one back.
-  if (isFirstTime && !store.isAfterFinish() && props.canFinish) return null
+  // Beside the next line it would read as a word about that one. Command+Z still takes the finish back.
+  if (!store.isAfterFinish() && props.canFinish) return null
   return {
     // "Finish again" gives a line of an earlier day its old time.
     text: isToday(completion.completedAt)
@@ -790,7 +790,7 @@ function FeedbackActions({
           className="text-[13px]"
           onClick={() => void onSelect(feedback.categoryId!)}
         >
-          View
+          Open note
         </Button>
       )}
       {feedback.onShowFiles && (

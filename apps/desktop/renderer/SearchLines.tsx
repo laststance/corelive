@@ -12,17 +12,25 @@ const SEARCH_REST_MS = 250
  * {@link NativeDetails} shows it once the lines fill more than one page.
  * @param onType - Hears each change at once: the result of an action beside it would read as one of the search.
  * @param onSearch - Gets the text a moment after the last letter.
- * @example <SearchLines onType={dismiss} onSearch={(text) => setSearch(text)} />
+ * @example <SearchLines request={0} onType={dismiss} onSearch={(text) => setSearch(text)} />
  */
 export function SearchLines({
+  request,
   onType,
   onSearch,
 }: {
+  /** Changes with each press of Command+F, which leads here. */
+  request: number
   onType: () => void
   onSearch: (text: string) => void
 }) {
   const [text, setText] = useState('')
   const field = useRef<HTMLInputElement>(null)
+  useCycleEffect(() => {
+    if (request === 0) return
+    field.current?.focus()
+    field.current?.select()
+  }, [request])
   useCycleEffect(() => {
     const timer = setTimeout(() => onSearch(text.trim()), SEARCH_REST_MS)
     return (): void => clearTimeout(timer)

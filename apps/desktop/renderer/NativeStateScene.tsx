@@ -33,6 +33,8 @@ export function NativeStateScene({
   const [preview, setPreview] = useState<OfflineRecoveryPreview | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  /** The files were exported just now, so the message leads to them. */
+  const [isExported, setIsExported] = useState(false)
   const run = async (
     operation: () => Promise<unknown>,
     success?: string,
@@ -41,6 +43,7 @@ export function NativeStateScene({
     const pressed = document.activeElement
     setBusy(true)
     setMessage('')
+    setIsExported(false)
     try {
       const result = await operation()
       if (success)
@@ -150,20 +153,21 @@ export function NativeStateScene({
               variant={isCopyEmpty ? 'default' : 'outline'}
               disabled={busy}
               onClick={() =>
-                void run(
-                  async () => host.export(snapshot.generation),
-                  'Writing exported.',
-                )
+                void run(async () => {
+                  const isDone = await host.export(snapshot.generation)
+                  setIsExported(isDone)
+                  return isDone
+                }, 'Files exported.')
               }
             >
               Export files
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               disabled={busy}
               onClick={() => void run(async () => host.showFiles())}
             >
-              Show in Finder
+              Show old files
             </Button>
             <Button
               variant="ghost"
@@ -189,12 +193,19 @@ export function NativeStateScene({
       )}
       {message && (
         // A low window ends above the end of the page, so the result stays at its edge.
-        <p
-          role="status"
-          className="sticky -bottom-1.5 -mx-6 border-t border-border bg-background px-6 py-2.5"
-        >
-          {message}
-        </p>
+        <div className="sticky -bottom-1.5 -mx-6 flex items-center justify-between gap-2 border-t border-border bg-background px-6 py-2.5">
+          <p role="status">{message}</p>
+          {isExported && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-my-1 -mr-2.5"
+              onClick={() => void host.showFiles('export')}
+            >
+              Show in Finder
+            </Button>
+          )}
+        </div>
       )}
     </main>
   )

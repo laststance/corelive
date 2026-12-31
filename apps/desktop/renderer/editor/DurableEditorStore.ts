@@ -62,6 +62,8 @@ type Buffer = {
   version: number
   /** The version that the last finish was made of; letters typed since then make a higher one. */
   finishedVersion: number
+  /** Where the caret stood when a line was finished, until it moves or something is typed. */
+  finishedCaret: number | null
   /** The row where the caret stood after that finish, or when the note opened. */
   restingRowId: string | null
   /** The row that the last edit changed, until the caret leaves it. */
@@ -925,6 +927,17 @@ export class DurableEditorStore {
     )
   }
 
+  /** Whether a line was finished and nothing else happened, not even a move of the caret. Then the next letter begins a
+   * new line also when the caret stands inside the words.
+   * @example if (store.isJustFinished()) startNewLine()
+   */
+  isJustFinished(): boolean {
+    return (
+      this.isAfterFinish() &&
+      this.current!.finishedCaret === this.current!.selection.end
+    )
+  }
+
   /** Names the row with the caret, which stays the same when main changes other rows.
    * @example buffer.restingRowId = this.caretRowId(buffer)
    */
@@ -1054,6 +1067,7 @@ export class DurableEditorStore {
    */
   private restCaret(buffer: Buffer): void {
     buffer.editedRowId = null
+    buffer.finishedCaret = null
     buffer.finishedVersion = buffer.version
     buffer.restingRowId = this.caretRowId(buffer)
   }
@@ -1739,8 +1753,10 @@ export class DurableEditorStore {
       for (const step of this.stepsOf(command.completionId))
         step.line = { ...step.line, lineId: rowId }
     this.placeAnswer(pending, command)
-    if (command.type === 'complete' && buffer.acknowledged === buffer.version)
+    if (command.type === 'complete' && buffer.acknowledged === buffer.version) {
       this.restCaret(buffer)
+      buffer.finishedCaret = buffer.selection.end
+    }
   }
 
   /** Finds the steps that finished or opened a line, in every note.
@@ -1964,6 +1980,7 @@ export class DurableEditorStore {
         rows: workspace.draft.rows,
         version: 0,
         finishedVersion: 0,
+        finishedCaret: null,
         restingRowId: null,
         editedRowId: null,
         corrected: new Set(),

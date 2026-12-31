@@ -39,8 +39,9 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: '⋯',
           mark: 4,
-          covers: ['Window options'],
-          words: 'menu more dots window options spaces opacity transparent',
+          covers: ['Options and help'],
+          words:
+            'menu more dots window options help spaces opacity transparent',
           text: 'Opens a small menu for the window, with the most important keys.',
         },
         {
@@ -230,7 +231,7 @@ export const LIVE_EDITOR: ReferencePage = {
       entries: [
         {
           name: 'Search finished lines',
-          text: 'Finds finished lines by a word in them. It appears when there are more than 20.',
+          text: 'Finds finished lines by a word in them. It appears when there are more than 20, and when you press [[⌘F]].',
           words: 'find look',
         },
         {
@@ -263,7 +264,7 @@ export const LIVE_EDITOR: ReferencePage = {
           text: 'Adds the kept copy to the end of a note. What is in the note stays, and the copy leaves the list.',
         },
         {
-          name: 'View',
+          name: 'Open note',
           text: 'Appears when a line went back into another note. It shows that note.',
         },
         {

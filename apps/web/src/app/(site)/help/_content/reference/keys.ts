@@ -60,6 +60,11 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       },
       { keys: ['Enter'], text: 'Starts a new line.' },
       {
+        keys: ['⌘F'],
+        text: 'Opens **Details**, and searches your finished lines.',
+        words: 'find search',
+      },
+      {
         keys: ['esc'],
         text: 'Closes **Details**, a menu or a small window, and goes back to where you were.',
       },

@@ -66,6 +66,8 @@ export function useEditorInput(options: {
   isNotesOnly?: boolean
   /** Whether nothing was typed since the last finish or since the note opened. */
   isAfterFinish?: () => boolean
+  /** Whether nothing happened since a line was finished, not even a move of the caret. */
+  isJustFinished?: () => boolean
   /** Whether the line at this caret is the last thing that changed, and the caret has not left it since. */
   isCorrecting?: (caret: number) => boolean
   /** Whether the caret stands behind a line whose finish is still being saved. */
@@ -105,8 +107,15 @@ export function useEditorInput(options: {
     field: HTMLTextAreaElement,
     next = '',
   ): boolean => {
-    const { value, selectionStart: caret, selectionEnd } = field
+    const { value, selectionEnd } = field
+    let { selectionStart: caret } = field
     if (options.isNotesOnly || caret !== selectionEnd) return false
+    const { row, start } = rowAt(value, caret)
+    if (options.isJustFinished?.() && lineMarkAt(value, caret)?.isFinished) {
+      // Command+Return works anywhere in a line, and the next thing belongs below it.
+      caret = start + row.length
+      field.setSelectionRange(caret, caret)
+    }
     const isAfterFinish = options.isAfterFinish?.() === true
     const isNextLine =
       startsNextLine(value, caret, isAfterFinish ? caret : null) &&

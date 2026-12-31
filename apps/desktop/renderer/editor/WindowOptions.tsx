@@ -75,7 +75,9 @@ export function WindowOptions({
   const keys = [
     ['Finish the line', finishKeys()],
     ['Undo', '⌘Z'],
+    ['Redo', '⇧⌘Z'],
     ['Details', '⌘D'],
+    ['Search finished lines', '⌘F'],
     ['Your year', '⌘Y'],
     ...(shortcut
       ? [
@@ -92,8 +94,8 @@ export function WindowOptions({
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Window options"
-          title="Window options"
+          aria-label="Options and help"
+          title="Options and help"
           className="data-[state=open]:bg-accent"
           onPointerDown={returnToNote.onPointerDown}
         >
@@ -103,7 +105,7 @@ export function WindowOptions({
       <PopoverContent
         align="end"
         collisionPadding={8}
-        aria-label="Window options"
+        aria-label="Options and help"
         onCloseAutoFocus={returnToNote.onCloseAutoFocus}
         className="w-72 max-w-[calc(100vw-1rem)] space-y-4 p-4 text-sm"
       >

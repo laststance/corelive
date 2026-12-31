@@ -301,6 +301,24 @@ describe.skipIf(
     expect(await note.inputValue()).toBe(NOTE)
   })
 
+  test('after Command+Return in the middle of a line, the next letters begin a new line', async () => {
+    // Arrange
+    await write('Water the plants\nLast')
+    await select(5)
+    await page.keyboard.press('Meta+Enter')
+    await expect
+      .poll(async () => note.inputValue())
+      .toBe('- [x] Water the plants\nLast')
+
+    // Act
+    await page.keyboard.type('Call Ada')
+
+    // Assert
+    expect(await note.inputValue()).toBe(
+      '- [x] Water the plants\nCall Ada\nLast',
+    )
+  })
+
   describe('a finished line and its record', () => {
     /** Makes the words of each test its own, because they share one history. */
     let lines = 0

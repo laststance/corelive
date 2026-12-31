@@ -210,6 +210,7 @@ export function NativeDetails({
   onSelect,
   onFeedback,
   onWrite,
+  searchRequest = 0,
   actions,
   error,
   feedback,
@@ -230,6 +231,8 @@ export function NativeDetails({
   onFeedback: (text: string, next?: NextAfterResult) => void
   /** Leads to a note where a line can be written and finished. */
   onWrite: () => void
+  /** Changes with each press of Command+F, and is 0 without one. */
+  searchRequest?: number
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const messageSlot = useRef<HTMLDivElement>(null)
@@ -427,6 +430,7 @@ export function NativeDetails({
             onWrite={onWrite}
             search={data.search}
             isSearching={search !== '' || data.search !== ''}
+            searchRequest={searchRequest}
             onType={onDismiss}
             onSearch={searchLines}
             hasAccount={hasAccount}
@@ -493,6 +497,7 @@ function FinishedLines({
   onWrite,
   search,
   isSearching,
+  searchRequest,
   onType,
   onSearch,
   hasAccount,
@@ -509,6 +514,7 @@ function FinishedLines({
   search: string
   /** Keeps the field, and the focus in it, until all lines are back. */
   isSearching: boolean
+  searchRequest: number
   onType: () => void
   onSearch: (text: string) => void
   hasAccount: boolean
@@ -535,8 +541,12 @@ function FinishedLines({
       >
         Finished lines
       </h3>
-      {(isSearching || page.total > SEARCH_FROM) && (
-        <SearchLines onType={onType} onSearch={onSearch} />
+      {(isSearching || searchRequest > 0 || page.total > SEARCH_FROM) && (
+        <SearchLines
+          request={searchRequest}
+          onType={onType}
+          onSearch={onSearch}
+        />
       )}
       {search !== '' ? (
         <p role="status" className="text-[13px] text-muted-foreground">

@@ -94,7 +94,7 @@ export const PICTURE_SCENES: Readonly<
       1: 'Writing category',
       2: 'Details',
       3: 'Your year',
-      4: 'Window options',
+      4: 'Options and help',
       5: 'Close LiveEditor',
       6: 'Write one thing',
       7: 'Finish the line',
@@ -291,7 +291,7 @@ export const PICTURE_SCENES: Readonly<
   'window-options': {
     window: 'local-only',
     height: 380,
-    steps: [{ type: 'Call the dentist' }, { click: 'Window options' }],
+    steps: [{ type: 'Call the dentist' }, { click: 'Options and help' }],
   },
   'settings-window': {
     window: 'settings',

@@ -179,7 +179,7 @@ test('an empty recovery copy says so, and the files come first', async () => {
   ).toBeVisible()
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Show in Finder' }))
+  await user.click(screen.getByRole('button', { name: 'Show old files' }))
 
   // Assert
   expect(showFiles).toHaveBeenCalledOnce()

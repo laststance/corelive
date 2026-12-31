@@ -241,7 +241,7 @@ test('the line below the note teaches the key for the first line, then Undo, the
   })
   expect(note).toHaveAttribute(
     'placeholder',
-    'Write one thing, such as “Call the dentist”.\n⌘ return finishes it, and it stays with its day.',
+    'Write one thing, such as “Call the dentist”.\nWhen it is done, press ⌘ return. It stays with its day.',
   )
   expect(line()).toHaveTextContent(
     /^Your writing stays on this Mac⌥ space shows and hides this window/,
@@ -449,13 +449,13 @@ test('with an account, a line that waits says so in its own row, and an opened o
 })
 
 // Value: protects=the settings that left the header; fails_when=one of them, or the way to all others, is not behind ⋯; no_claim=what main does with them.
-test('"Window options" changes the opacity and opens Settings', async () => {
+test('"Options and help" changes the opacity and opens Settings', async () => {
   // Arrange
   const { user, setOpacity, host } = await openEditor()
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Window options' }))
-  const options = screen.getByRole('dialog', { name: 'Window options' })
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
+  const options = screen.getByRole('dialog', { name: 'Options and help' })
   within(options).getByRole('slider', { name: 'Window opacity' }).focus()
   await user.keyboard('{ArrowRight}')
 
@@ -470,7 +470,7 @@ test('"Window options" changes the opacity and opens Settings', async () => {
 
   // Assert
   expect(host.openSettings).toHaveBeenCalledOnce()
-  expect(screen.queryByRole('dialog', { name: 'Window options' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: 'Options and help' })).toBeNull()
 })
 
 // Value: protects=a sign that needs no knowledge of Markdown, beside text that stays as it is; fails_when=the text changes, or
@@ -793,7 +793,7 @@ test('while somebody types with short rests, the line below the note goes on say
 // lost; no_claim=somebody who comes with the Tab key, who stays at the button.
 test.each([
   { button: /^Writing category/, role: 'combobox' },
-  { button: 'Window options', role: 'button' },
+  { button: 'Options and help', role: 'button' },
 ] as const)(
   'Escape in the menu of "$button" leads back to the note',
   async ({ button, role }) => {
@@ -826,7 +826,7 @@ test.each([
 test('a menu stays open when it was opened while another one closes', async () => {
   // Arrange
   const { user } = await openEditor()
-  await user.click(screen.getByRole('button', { name: 'Window options' }))
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
 
   // Act
   await user.click(screen.getByRole('combobox', { name: /^Writing category/ }))
@@ -841,7 +841,7 @@ test('a menu stays open when it was opened while another one closes', async () =
 test('"Help" in the window options opens the documentation', async () => {
   // Arrange
   const { user, host } = await openEditor()
-  await user.click(screen.getByRole('button', { name: 'Window options' }))
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Help' }))
@@ -849,7 +849,9 @@ test('"Help" in the window options opens the documentation', async () => {
   // Assert
   expect(host.openDocumentation).toHaveBeenCalledOnce()
   await waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Window options' })).toBeNull(),
+    expect(
+      screen.queryByRole('dialog', { name: 'Options and help' }),
+    ).toBeNull(),
   )
 })
 
@@ -1048,8 +1050,8 @@ test('"Settings…" that does not open says so beside the button', async () => {
   // Arrange
   const { user, host } = await openEditor()
   vi.mocked(host.openSettings).mockRejectedValueOnce(new Error('No window'))
-  await user.click(screen.getByRole('button', { name: 'Window options' }))
-  const options = screen.getByRole('dialog', { name: 'Window options' })
+  await user.click(screen.getByRole('button', { name: 'Options and help' }))
+  const options = screen.getByRole('dialog', { name: 'Options and help' })
 
   // Act
   await user.click(within(options).getByRole('button', { name: /^Settings…/ }))
@@ -1758,4 +1760,96 @@ test('Edit ▸ Undo and Redo take the steps of the note, and in Details the resu
   // Assert
   await screen.findByText('Finished again, with its old time.')
   expect(note).toHaveValue('- [x] Pay the rent')
+})
+
+// Value: protects=finding an old line from the keyboard; fails_when=Command+F does nothing in the note or in Details, or Details asks for a search when nobody wants one; no_claim=what the search finds.
+test('Command+F opens Details with its search, and Details opens without it the next time', async () => {
+  // Arrange
+  const { user } = await openEditor({ notes: { 1: 'Water the plants' } })
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Act
+  await user.keyboard('{Meta>}f{/Meta}')
+
+  // Assert
+  const search = await screen.findByRole('searchbox', {
+    name: 'Search finished lines',
+  })
+  await waitFor(() => expect(search).toHaveFocus())
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Back to note' }))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Assert
+  await screen.findByRole('button', { name: 'Undo' })
+  expect(screen.queryByRole('searchbox')).toBeNull()
+})
+
+// Value: protects=the words of a line that was just finished; fails_when=the next thing is typed into the middle of them; no_claim=the browser's own insert, see line-marks.test.ts.
+test('after Command+Return in the middle of a line, the next letters begin a new line, unless the caret moved', async () => {
+  // Arrange
+  const insertText = vi.fn()
+  Object.defineProperty(document, 'execCommand', {
+    configurable: true,
+    value: insertText,
+  })
+  cleanups.push(async () => {
+    Reflect.deleteProperty(document, 'execCommand')
+  })
+  const { user, note } = await openEditor({
+    notes: { 1: 'Water the plants\nCall Ada\nLater' },
+  })
+  const finishAt = async (caret: number, text: string): Promise<void> => {
+    act(() => {
+      note.setSelectionRange(caret, caret)
+      fireEvent.select(note)
+    })
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(note).toHaveValue(text))
+  }
+  const type = (data: string): void => {
+    fireEvent.keyDown(note, { key: data })
+    fireEvent(
+      note,
+      Object.assign(new Event('textInput', { bubbles: true }), { data }),
+    )
+  }
+  await finishAt(5, '- [x] Water the plants\nCall Ada\nLater')
+
+  // Act
+  type('B')
+
+  // Assert: behind the words, whose end is at 22.
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+  expect(note.selectionStart).toBe(22)
+
+  // Act: somebody finishes the next line, and goes back into its words.
+  insertText.mockClear()
+  await finishAt(27, '- [x] Water the plants\n- [x] Call Ada\nLater')
+  act(() => {
+    note.setSelectionRange(31, 31)
+    fireEvent.select(note)
+  })
+  type('B')
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+})
+
+test('"Finish again" beside the note finishes the line that was just opened', async () => {
+  // Arrange
+  const { user, note, line } = await openEditor()
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
+  await user.keyboard('{Meta>}z{/Meta}')
+
+  // Act
+  await user.click(
+    await within(line()).findByRole('button', { name: 'Finish again' }),
+  )
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
+  expect(note).toHaveFocus()
 })

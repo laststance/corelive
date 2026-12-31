@@ -89,6 +89,7 @@ export function FinishedLineRow<
               size="sm"
               className={ROW_ACTION_CLASS}
               aria-describedby={textId}
+              title="Open the line again in its note"
               disabled={busy}
               // The key of a button has no count of clicks.
               onClick={({ detail }) => onUndo(line, detail > 0)}

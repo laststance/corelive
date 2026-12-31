@@ -507,7 +507,7 @@ export const TOPICS: readonly Topic[] = [
         stuck:
           'When you do not see **Preview recovery copy**, there is no good copy. Keep the exported file, and [tell us](/help/report-a-problem). Do not add the file to your report. The list is public, and your writing is in the file.',
         notes: [
-          '**Close** only hides the window, and changes nothing. **Show in Finder** shows the files.',
+          '**Close** only hides the window, and changes nothing. **Show old files** shows the files in Finder.',
         ],
         picture: 'recovery',
         explains: [
@@ -877,7 +877,7 @@ export const TOPICS: readonly Topic[] = [
           'mac-settings#liveeditor-show-on-all-desktops',
           'mac-settings#liveeditor-hide-when-switching-apps',
           'mac-settings#liveeditor-window-opacity',
-          'live-editor#around-your-writing-window-options',
+          'live-editor#around-your-writing-options-and-help',
           'live-editor#the-menu-show-on-all-desktops',
           'live-editor#the-menu-window-opacity',
         ],

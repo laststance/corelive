@@ -542,7 +542,7 @@ test('after Undo in Details the focus is on the message', async () => {
   )
   await waitFor(() => expect(document.activeElement).toContainElement(message))
   await user.tab()
-  expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
+  expect(screen.getByRole('button', { name: 'Open note' })).toHaveFocus()
 })
 
 // Value: protects=the keyboard after a message is put away; fails_when=the focus falls on the page, where Escape does not close Details; no_claim=none beyond protects.
@@ -1823,7 +1823,7 @@ test('"Show on all desktops" that cannot be saved says so beside the switch and 
 
   // Act
   await user.click(
-    await screen.findByRole('button', { name: 'Window options' }),
+    await screen.findByRole('button', { name: 'Options and help' }),
   )
   await user.click(
     await screen.findByRole('switch', { name: 'Show on all desktops' }),

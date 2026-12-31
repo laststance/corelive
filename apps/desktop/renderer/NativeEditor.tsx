@@ -290,6 +290,20 @@ function PreparedEditor({
   useEffect(() => store.host.onRevealed(onRevealed), [store])
   const toggleDetails = (): void =>
     view === 'details' ? showNote() : onView('details')
+  /** Counts the presses of Command+F while Details is open; each one leads to its search. */
+  const [searchRequest, setSearchRequest] = useState(0)
+  if (view !== 'details' && searchRequest !== 0) setSearchRequest(0)
+  const onFind = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== 'f' || !event.metaKey || event.shiftKey) return
+    if (document.querySelector(POPUP)) return
+    event.preventDefault()
+    if (view !== 'details') onView('details')
+    setSearchRequest((count) => count + 1)
+  })
+  useEffect(() => {
+    window.addEventListener('keydown', onFind)
+    return (): void => window.removeEventListener('keydown', onFind)
+  }, [])
   const onOpenYear = useEffectEvent((canClose: boolean) => {
     // A form that is open would lose what was typed. The key of the menu also reaches past a dialog.
     if (document.querySelector(POPUP)) return
@@ -330,6 +344,7 @@ function PreparedEditor({
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
+    isJustFinished: () => store.isJustFinished(),
     isCorrecting: (caret) => store.isCorrecting(caret),
     isFinishing: (caret) => store.isFinishing(caret),
     hasCheckMarks:
@@ -459,7 +474,12 @@ function PreparedEditor({
       }[result],
       origin: view,
       undoneBy: document.activeElement,
+      ...(view === 'note'
+        ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
+        : {}),
     })
+    // The pressed button is gone with its message.
+    if (view === 'note') textarea.current?.focus()
   }
 
   /** Takes back the lines that were finished together, from the last to the first. */
@@ -514,9 +534,10 @@ function PreparedEditor({
       // Beside the note, a message only stays for a moment: the save status has its place there.
       ...(isInNote
         ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
-        : note && !note.notesOnly
-          ? { onFinishAgain: () => void finishAgain(completion, noteId) }
-          : {}),
+        : {}),
+      ...(note && !note.notesOnly
+        ? { onFinishAgain: () => void finishAgain(completion, noteId) }
+        : {}),
       undoneBy: pressedButton,
     })
     // The pressed button goes away with its message, and the writer goes on in the note. Someone who went on
@@ -811,6 +832,7 @@ function PreparedEditor({
             onSelect={select}
             onFeedback={announce}
             onWrite={writeLine}
+            searchRequest={searchRequest}
           />
         ) : undefined
       }
