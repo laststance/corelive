@@ -60,3 +60,8 @@ select {
     }
   }
 }
+
+/* The cross that empties a search field. Browsers draw it blue. */
+input[type='search']::-webkit-search-cancel-button {
+  filter: grayscale(1);
+}

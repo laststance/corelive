@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import { PERSISTED_QUERY_STORAGE_KEY } from '@/lib/constants/query'
 import { tellTabsToForget } from '@/lib/forgottenQueries'
+import { forgetKeptUndos } from '@/lib/keptUndo'
 import { openStorage } from '@/lib/openStorage'
 
 /**
@@ -19,6 +20,7 @@ export function useForgetQueries(): () => void {
   return (): void => {
     queryClient.clear()
     openStorage()?.removeItem(PERSISTED_QUERY_STORAGE_KEY)
+    forgetKeptUndos()
     tellTabsToForget()
   }
 }

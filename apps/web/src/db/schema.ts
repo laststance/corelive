@@ -402,6 +402,9 @@ export const nodeAssignmentTable = pgTable(
     nodeId: integer('nodeId').notNull(),
     // Nullable so the assignment (earned XP) survives after its source Todo is deleted.
     todoId: integer('todoId'),
+    // A finished line from CoreLive for Mac. Unlike a deleted old task, an undone line is not finished
+    // any more, so its assignment goes with it.
+    completedId: integer('completedId'),
     createdAt: createdAtColumn(),
     // Snapshot of the Todo text at assignment time; the default only backfills old rows.
     todoText: varchar('todoText', { length: 255 }).default('').notNull(),
@@ -410,6 +413,11 @@ export const nodeAssignmentTable = pgTable(
     index('NodeAssignment_nodeId_idx').on(table.nodeId),
     // One assignment per todo, ever; NULLs stay distinct so orphaned rows are fine.
     uniqueIndex('NodeAssignment_todoId_key').on(table.todoId),
+    uniqueIndex('NodeAssignment_completedId_key').on(table.completedId),
+    check(
+      'NodeAssignment_one_source_check',
+      sql`${table.todoId} IS NULL OR ${table.completedId} IS NULL`,
+    ),
     foreignKey({
       columns: [table.nodeId],
       foreignColumns: [skillNodeTable.id],
@@ -424,6 +432,13 @@ export const nodeAssignmentTable = pgTable(
     })
       .onUpdate('cascade')
       .onDelete('set null'),
+    foreignKey({
+      columns: [table.completedId],
+      foreignColumns: [completedTable.id],
+      name: 'NodeAssignment_completedId_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
   ],
 )
 

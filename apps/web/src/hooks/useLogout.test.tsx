@@ -3,6 +3,8 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { keepUndo, readKeptUndo } from '@/lib/keptUndo'
+
 import { useLogout } from './useLogout'
 
 const { signOut, notify } = vi.hoisted(() => ({
@@ -39,6 +41,21 @@ test('after logging out no finished line stays in the browser', async () => {
   // Assert
   expect(window.localStorage.getItem('REACT_QUERY_OFFLINE_CACHE')).toBeNull()
   expect(queryClient.getQueryData(['journal'])).toBeUndefined()
+})
+
+// Value: protects=the promise of the privacy page that the browser's copy goes away with a logout; fails_when=the undo of the Skill Tree is offered to the next person in this tab; no_claim=other tabs, which close with their own entry.
+test('after logging out the undo of the Skill Tree is not kept', async () => {
+  // Arrange
+  signOut.mockResolvedValue(undefined)
+  keepUndo(7, [81, 82])
+  expect(readKeptUndo(7)).toEqual([81, 82])
+  const { result } = openSignedInPage()
+
+  // Act
+  await act(async () => result.current.logOut())
+
+  // Assert
+  expect(readKeptUndo(7)).toEqual([])
 })
 
 test('when logging out fails, the person still sees their lines and learns it', async () => {
