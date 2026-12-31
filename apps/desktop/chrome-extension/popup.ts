@@ -1,7 +1,9 @@
-import { finishedTask, pageAddress } from './finishedTask'
+import { finishedTask, keptTitleLength, pageAddress } from './finishedTask'
 
 /** The name under which CoreLive's switch registers its helper with Chrome. */
 const HOST = 'com.corelive.app'
+/** What the list of categories says when there is none to choose. */
+const NOT_AVAILABLE = 'Not available'
 /** How long the confirmation stays before the popup closes itself. */
 const CLOSE_AFTER_MS = 1200
 
@@ -38,10 +40,20 @@ export interface PopupChrome {
   }
 }
 
+const OPEN_CORELIVE = 'Open CoreLive and try again.'
+/** Only the switch in CoreLive registers the helper, and it takes the helper away again. */
 const TURN_ON =
   'Turn on “Chrome extension” in CoreLive → Settings → Application.'
+/** What the popup says when it gets no categories; for any other reason it is {@link OPEN_CORELIVE}. */
+const LIST_MESSAGES: Record<string, string> = {
+  'helper-missing': TURN_ON,
+  // CoreLive is open here: it answered.
+  refused: 'CoreLive could not list your categories. Try again.',
+}
+/** What the popup says when the page was not added. */
 const MESSAGES: Record<string, string> = {
-  'app-unavailable': TURN_ON,
+  'helper-missing': TURN_ON,
+  'app-unavailable': OPEN_CORELIVE,
   'category-unavailable': 'This category is gone. Choose another one.',
   'result-unknown':
     'CoreLive did not answer. Press again; the page is added only once.',
@@ -65,6 +77,7 @@ export async function startPopup(
   const category = document.querySelector<HTMLSelectElement>('#category')!
   const button = document.querySelector<HTMLButtonElement>('#submit')!
   const message = document.querySelector<HTMLElement>('#message')!
+  const limit = document.querySelector<HTMLElement>('#limit')!
   const requestId = crypto.randomUUID()
 
   const say = (text: string, kind: 'status' | 'error'): void => {
@@ -77,10 +90,9 @@ export async function startPopup(
       ok: false as const,
       // Chrome says "not found" when no helper is registered. Any other error came after the
       // helper started, so the page may have been added.
-      reason:
-        request.type === 'categories' || /not found/i.test(String(error))
-          ? 'app-unavailable'
-          : 'result-unknown',
+      reason: /not found/i.test(String(error))
+        ? 'helper-missing'
+        : 'result-unknown',
     }))
 
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
@@ -89,6 +101,7 @@ export async function startPopup(
     form.querySelectorAll('textarea, select, button').forEach((control) => {
       control.setAttribute('disabled', '')
     })
+    category.options[0]!.textContent = NOT_AVAILABLE
     say('Open a web page first.', 'error')
     return
   }
@@ -97,13 +110,21 @@ export async function startPopup(
 
   let isReady = false
   const update = (): void => {
+    const kept = keptTitleLength(title.value, address)
+    const hint =
+      kept === null
+        ? ''
+        : `Too long. CoreLive keeps the first ${kept} characters.`
+    // Writing the same text again would make a screen reader say it for every letter.
+    if (limit.textContent !== hint) limit.textContent = hint
     button.disabled = !isReady || finishedTask(title.value, address) === ''
   }
   const loadCategories = async (): Promise<boolean> => {
     const answer = await ask({ type: 'categories' })
     if (!answer.ok || !('categories' in answer)) {
-      category.options[0]!.textContent = 'Not available'
-      say(TURN_ON, 'error')
+      category.options[0]!.textContent = NOT_AVAILABLE
+      const reason = answer.ok ? 'refused' : answer.reason
+      say(LIST_MESSAGES[reason] ?? OPEN_CORELIVE, 'error')
       return false
     }
     const { lastCategoryId } = await chrome.storage.local.get('lastCategoryId')

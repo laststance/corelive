@@ -5,6 +5,8 @@
 @import '@corelive/live-editor/styles/base.css';
 
 @source '../../../packages/live-editor/src';
+/* The classes of the three font faces are named there. */
+@source '../../../packages/desktop-contract/src';
 @plugin 'tailwindcss-animate';
 
 html,

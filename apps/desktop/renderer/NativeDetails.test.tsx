@@ -67,6 +67,9 @@ function openDetails() {
       onUndo={vi.fn(async () => undefined)}
       onSelect={vi.fn(async () => undefined)}
       onFeedback={vi.fn()}
+      error={null}
+      feedback={null}
+      onDismiss={vi.fn()}
     />,
   )
   return { command, user: userEvent.setup() }

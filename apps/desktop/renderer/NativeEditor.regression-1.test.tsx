@@ -385,6 +385,577 @@ test('Undo in Details names the note that received the text', async () => {
   expect(await screen.findByText('Restored to General.')).toBeVisible()
 })
 
+/** Gives the editor "Reading" and "Work", each with a "Books", and one finished task in Reading's.
+ * @example await showTwoBooks(fixture)
+ */
+async function showTwoBooks({
+  host,
+}: Pick<ReturnType<typeof mountEditor>, 'host'>): Promise<void> {
+  const snapshot = await host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  const [general] = snapshot.workspace.categories
+  const category = (id: string, name: string, parentId: string | null) => ({
+    ...general!,
+    id: `00000000-0000-4000-8000-0000000000${id}`,
+    name,
+    parentId: parentId && `00000000-0000-4000-8000-0000000000${parentId}`,
+    isDefault: false,
+  })
+  snapshot.workspace.categories = [
+    general!,
+    category('b1', 'Reading', null),
+    category('b2', 'Work', null),
+    category('b3', 'Books', 'b1'),
+    category('b4', 'Books', 'b2'),
+  ]
+  host.undoHistory = async () => ({
+    total: 1,
+    completions: [
+      {
+        id: '00000000-0000-4000-8000-0000000000d1',
+        categoryId: '00000000-0000-4000-8000-0000000000b3',
+        originalCategoryId: '00000000-0000-4000-8000-0000000000b3',
+        title: 'How trees grow https://example.com/trees',
+        rawText: 'How trees grow https://example.com/trees',
+        lineId: '00000000-0000-4000-8000-000000000001',
+        lineIndex: 0,
+        completedAt: Date.UTC(2026, 9, 22),
+        originalCompletedAt: Date.UTC(2026, 9, 22),
+        timezone: 'Asia/Tokyo',
+        revision: 1,
+        undoUntil: Date.UTC(2026, 9, 22),
+        cancelled: false,
+        restored: false,
+        remote: null,
+        clearAfter: null,
+        cleared: false,
+      },
+    ],
+  })
+  host.command = async () => ({
+    ok: true,
+    generation: 1,
+    revision: 1,
+    workspace: snapshot.workspace,
+    writtenDraft: {
+      categoryId: '00000000-0000-4000-8000-0000000000b3',
+      draft: snapshot.workspace.draft,
+    },
+  })
+}
+
+// Value: protects=moving a task to the right one of two categories with one name; fails_when=a name stands without its parent; no_claim=the order in the picker, which SharedCategoryPicker covers.
+test('two categories with the same name are told apart in Details, in its list and in the result', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Change category' }),
+  )
+
+  // Assert
+  expect(screen.getByText(/^Reading \/ Books · Completed/)).toBeInTheDocument()
+  const list = screen.getByRole('combobox', { name: 'Destination category' })
+  expect(
+    within(list)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['General', 'Reading', 'Work', 'Work / Books'])
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+})
+
+// Value: protects=the keyboard after Undo, whose row goes away; fails_when=the focus falls on the page or on the next row's Undo, or the message stands inside a part that scrolls away; no_claim=what is visible, which was measured in a browser because happy-dom has no layout.
+test('after Undo in Details the focus is on the message', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  // Assert
+  const message = await screen.findByText('Restored to Reading / Books.')
+  await waitFor(() => expect(document.activeElement).toContainElement(message))
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
+})
+
+// Value: protects=the keyboard after a message is put away; fails_when=the focus falls on the page, where Escape does not close Details; no_claim=none beyond protects.
+test('after a message in Details is dismissed, Escape still closes Details', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Dismiss message' }),
+  )
+
+  // Assert
+  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+  await user.keyboard('{Escape}')
+  expect(
+    await screen.findByRole('textbox', { name: 'Write one thing' }),
+  ).toBeVisible()
+})
+
+// Value: protects=where the keyboard starts in Details; fails_when=the result of an earlier Undo takes the focus from the title; no_claim=none beyond protects.
+test('opening Details again starts at its title, also with an earlier result below', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByText('Restored to Reading / Books.')
+  await user.keyboard('{Escape}')
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Assert
+  expect(screen.getByText('Restored to Reading / Books.')).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'Completion details' }),
+  ).toHaveFocus()
+})
+
+// Value: protects=knowing that an Undo far down in the list failed; fails_when=the reason stands inside the lists, where scrolling hides it; no_claim=what is visible, because happy-dom has no layout.
+test('the reason for a failed Undo stands below the lists', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  // Assert
+  const lists = screen.getByRole('region', { name: 'Completion details' })
+  // The tooltip tells the row from the header's text for screen readers.
+  const reason = await screen.findByTitle(/^Could not save/)
+  expect(reason).toHaveTextContent(/^Could not save/)
+  expect(reason).toBeVisible()
+  expect(lists).not.toContainElement(reason)
+})
+
+/** Drops the focus as Chrome does when the pressed button goes off.
+ * happy-dom leaves it there, and ignores `blur()` on a button that is off.
+ * @example dropFocus(screen.getByRole('button', { name: 'Undo' }))
+ */
+function dropFocus(button: HTMLButtonElement): void {
+  button.disabled = false
+  button.blur()
+  button.disabled = true
+}
+
+// Value: protects=the keyboard after an Undo that failed; fails_when=the focus stays on the page, where Escape does not close Details; no_claim=that Chrome drops the focus of a button that goes off, which was seen in the built app.
+test('after a failed Undo, Escape still closes Details', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  fixture.host.command = async () => {
+    await promise
+    return { ok: false, reason: 'invalid-row' }
+  }
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  const undo = await screen.findByRole<HTMLButtonElement>('button', {
+    name: 'Undo',
+  })
+  await user.click(undo)
+  dropFocus(undo)
+  expect(document.body).toHaveFocus()
+
+  // Act
+  answer()
+  await screen.findByTitle(/^Could not save/)
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(
+    await screen.findByRole('textbox', { name: 'Write one thing' }),
+  ).toBeVisible()
+})
+
+// Value: protects=knowing whether the last Undo worked; fails_when=the good result of the one before stands beside its error; no_claim=none beyond protects.
+test('a failed Undo puts away the result of the Undo before', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByText('Restored to Reading / Books.')
+  fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(await screen.findByTitle(/^Could not save/)).toBeVisible()
+  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+})
+
+// Value: protects=someone who works on while an Undo takes long; fails_when=its late result takes the focus in Details that was opened again; no_claim=none beyond protects.
+test('a slow Undo leaves the focus alone in Details that was opened again', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const { command } = fixture.host
+  fixture.host.command = async (...sent) => {
+    await promise
+    return command(...sent)
+  }
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  const close = screen.getByRole('button', { name: 'Close' })
+  close.focus()
+
+  // Act
+  answer()
+
+  // Assert
+  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+  expect(close).toHaveFocus()
+})
+
+// Value: protects=someone who presses another button while an Undo takes long; fails_when=the late result takes the focus from that button; no_claim=none beyond protects.
+test('a slow Undo leaves the focus on a button that was pressed after it', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  fixture.host.recoveryCopies = async () => ({
+    total: 1,
+    copies: [
+      {
+        id: '00000000-0000-4000-8000-0000000000e1',
+        categoryId: '00000000-0000-4000-8000-0000000000b3',
+        text: 'An earlier note',
+        reason: 'conflict',
+        createdAt: Date.UTC(2026, 9, 22),
+      },
+    ],
+  })
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  const { command } = fixture.host
+  fixture.host.command = async (...sent) => {
+    await promise
+    return command(...sent)
+  }
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  const undo = await screen.findByRole<HTMLButtonElement>('button', {
+    name: 'Undo',
+  })
+  await user.click(undo)
+  dropFocus(undo)
+  const copy = screen.getByRole('button', { name: 'Copy preserved writing' })
+  await user.click(copy)
+
+  // Act
+  answer()
+
+  // Assert
+  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+  expect(copy).toHaveFocus()
+})
+
+// Value: protects=knowing which action a result belongs to; fails_when=the result of an earlier Undo is still there after another action was begun; no_claim=none beyond protects.
+test('beginning another action puts away the result of the last one', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByText('Restored to Reading / Books.')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Change category' }))
+  await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+  // Assert
+  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+})
+
+// Value: protects=knowing that the writing was copied, also when saving fails again meanwhile; fails_when=the failed save puts away "Copied"; no_claim=that both texts fit above the footer, which was measured in the built app because happy-dom has no layout.
+test('a save that fails again leaves "Copied" where it is', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  const command = vi.fn<typeof fixture.host.command>(async () => ({
+    ok: false,
+    reason: 'storage-failed',
+  }))
+  fixture.host.command = command
+  const field = await screen.findByRole('textbox', { name: 'Write one thing' })
+  await user.type(field, ' and more')
+  await user.click(
+    await screen.findByRole('button', { name: /^Not saved on this Mac/ }),
+  )
+  await user.click(await screen.findByRole('button', { name: 'Copy writing' }))
+  const copied = await screen.findByText('Copied')
+  const triesBefore = command.mock.calls.length
+
+  // Act
+  await user.click(screen.getByRole('button', { name: /^Retry/ }))
+
+  // Assert
+  await waitFor(() =>
+    expect(command.mock.calls.length).toBeGreaterThan(triesBefore),
+  )
+  expect(await screen.findByTitle(/^Could not save/)).toBeVisible()
+  expect(copied).toBeVisible()
+})
+
+// Value: protects=the keyboard when a short message goes away by itself; fails_when=the focus falls on the page, where Escape does not close Details; no_claim=none beyond protects.
+test('after "Copied" goes away with its focused button, Escape still closes Details', async () => {
+  // Arrange — the writing was saved in the end, so no error is left either.
+  const fixture = mountEditor()
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  fixture.host.command = async () => ({ ok: false, reason: 'storage-failed' })
+  const field = await screen.findByRole('textbox', { name: 'Write one thing' })
+  fireEvent.change(field, { target: { value: 'Saved writing and more' } })
+  fireEvent.click(
+    await screen.findByRole('button', { name: /^Not saved on this Mac/ }),
+  )
+  const copy = await screen.findByRole('button', { name: 'Copy writing' })
+  const retry = screen.getByRole('button', { name: /^Retry/ })
+  vi.useFakeTimers()
+  fireEvent.click(copy)
+  await act(async () => undefined)
+  fixture.host.command = async (_generation, command) => {
+    const draft = {
+      revision: 1,
+      rows: command.type === 'save' ? command.rows : [],
+    }
+    return {
+      ok: true,
+      generation: 1,
+      revision: 1,
+      workspace: { ...snapshot.workspace, draft },
+      writtenDraft: {
+        categoryId: '00000000-0000-4000-8000-0000000000a1',
+        draft,
+      },
+    }
+  }
+  fireEvent.click(retry)
+  await act(async () => vi.advanceTimersByTimeAsync(500))
+  expect(screen.queryByTitle(/^Could not save/)).toBeNull()
+  screen.getByRole('button', { name: 'Dismiss message' }).focus()
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(2000))
+
+  // Assert
+  expect(screen.queryByText('Copied')).toBeNull()
+  expect(
+    screen.getByRole('heading', { name: 'Completion details' }),
+  ).toHaveFocus()
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(field).toBeVisible()
+})
+
+// Value: protects=the keyboard after a command that shows no result; fails_when=its button, which is off while it runs, leaves the focus on the page, where Escape does not close Details; no_claim=that Chrome drops the focus of a button that goes off, which was seen in the built app.
+test('after "Retry sync" the focus is back on its button, also when an error went away', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const { command, undoHistory } = fixture.host
+  const [completion] = (await undoHistory(1, 0, 20)).completions
+  fixture.host.details = async () => ({
+    total: 1,
+    records: [
+      {
+        completion: completion!,
+        entry: {
+          state: 'blocked',
+          failure: 'dependency',
+          operation: {
+            operationId: '00000000-0000-4000-8000-0000000000f1',
+            completionId: '00000000-0000-4000-8000-0000000000d1',
+            deviceId: '00000000-0000-4000-8000-0000000000f2',
+            revision: 1,
+            expectedRemoteRevision: 0,
+            kind: 'create',
+            title: 'How trees grow https://example.com/trees',
+            completedAt: Date.UTC(2026, 9, 22),
+            originalCompletedAt: Date.UTC(2026, 9, 22),
+            timezone: 'Asia/Tokyo',
+            categoryId: '00000000-0000-4000-8000-0000000000b3',
+          },
+        },
+      },
+    ],
+  })
+  fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByTitle(/^Could not save/)
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  fixture.host.command = async (...sent) => {
+    await promise
+    return command(...sent)
+  }
+  const retry = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Retry sync',
+  })
+  await user.click(retry)
+  dropFocus(retry)
+
+  // Act
+  answer()
+
+  // Assert
+  await waitFor(() => expect(retry).toHaveFocus())
+  expect(screen.queryByTitle(/^Could not save/)).toBeNull()
+  await user.keyboard('{Escape}')
+  expect(
+    await screen.findByRole('textbox', { name: 'Write one thing' }),
+  ).toBeVisible()
+})
+
+// Value: protects=knowing that the writing was copied while an Undo runs; fails_when=the Undo that fails later puts away "Copied"; no_claim=none beyond protects.
+test('a slow Undo that fails leaves a newer result where it is', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  fixture.host.recoveryCopies = async () => ({
+    total: 1,
+    copies: [
+      {
+        id: '00000000-0000-4000-8000-0000000000e1',
+        categoryId: '00000000-0000-4000-8000-0000000000b3',
+        text: 'An earlier note',
+        reason: 'conflict',
+        createdAt: Date.UTC(2026, 9, 22),
+      },
+    ],
+  })
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  fixture.host.command = async () => {
+    await promise
+    return { ok: false, reason: 'invalid-row' }
+  }
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await user.click(
+    screen.getByRole('button', { name: 'Copy preserved writing' }),
+  )
+  await screen.findByText('Preserved writing copied.')
+
+  // Act
+  answer()
+
+  // Assert
+  expect(await screen.findByTitle(/^Could not save/)).toBeVisible()
+  expect(screen.getByText('Preserved writing copied.')).toBeVisible()
+})
+
+// Value: protects=finding the note that got the line back; fails_when=the result names a category as it was called before the answer; no_claim=none beyond protects.
+test('the result of an Undo has the name that the category has by then', async () => {
+  // Arrange — the answer brings a new name for the parent.
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const { command } = fixture.host
+  fixture.host.command = async (...sent) => {
+    const answer = structuredClone(await command(...sent))
+    if (answer.ok && answer.workspace)
+      answer.workspace.categories[1]!.name = 'Library'
+    return answer
+  }
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(await screen.findByText('Restored to Library / Books.')).toBeVisible()
+})
+
+// Value: protects=moving the writing of the right one of two deleted categories; fails_when=its name stands without its parent; no_claim=none beyond protects.
+test('a removed category is named with its parent, in the list and in its dialog', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  snapshot.workspace.categories.at(-1)!.removed = true
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Move writing' }))
+
+  // Assert
+  expect(screen.getByText('Work / Books')).toBeInTheDocument()
+  expect(screen.getByText(/^Move writing from Work \/ Books\./)).toBeVisible()
+})
+
+// Value: protects=telling two long file names apart; fails_when=the cut line has no tooltip with the whole name; no_claim=how a browser shows it.
+test('the footer has the whole name of a file in its tooltip', async () => {
+  // Arrange
+  const fixture = mountEditor()
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  snapshot.workspace.categories[0]!.file = {
+    path: '/Users/me/Documents/Quarterly planning notes final draft (2).md',
+    hash: 'a'.repeat(64),
+    crlf: false,
+    bom: false,
+    savedRevision: 0,
+  }
+
+  // Act
+  const status = await screen.findByRole('status', { name: 'Writing status' })
+
+  // Assert
+  expect(
+    within(status).getByTitle(
+      'Saved on this Mac and in Quarterly planning notes final draft (2).md',
+    ),
+  ).toBeVisible()
+})
+
 // Value: protects=a name typed into the category form; fails_when=coming back to the window takes the focus and closes the form; no_claim=none beyond protects.
 test('revealing the editor leaves an open category form and its text alone', async () => {
   // Arrange
@@ -462,7 +1033,7 @@ test('changing a Details page keeps keyboard focus in the panel so Escape return
   fireEvent.click(next)
 
   // Assert
-  const heading = screen.getByRole('heading', { name: 'Completion details' })
+  const heading = screen.getByRole('heading', { name: 'Completion updates' })
   await waitFor(() => expect(heading).toHaveFocus())
   fireEvent.keyDown(heading, { key: 'Escape' })
   const field = await screen.findByRole('textbox', { name: 'Write one thing' })

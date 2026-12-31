@@ -375,7 +375,9 @@ function EditorNoteField({
   return (
     <div
       hidden={isHidden}
-      className="relative flex min-h-16 min-w-0 flex-1 flex-col"
+      // Every save to a file locks the field for a moment; only a longer wait may dim it. The layers
+      // over the field dim with it, so this stands here and not on the field.
+      className="relative flex min-h-16 min-w-0 flex-1 flex-col has-[textarea:disabled]:opacity-50 has-[textarea:disabled]:transition-opacity has-[textarea:disabled]:delay-300"
     >
       <textarea
         {...textareaProps}
@@ -397,8 +399,7 @@ function EditorNoteField({
           // stack. Deliberate WCAG 2.4.7 trade-off for this textarea.
           'min-h-16 min-w-0 flex-1 resize-none rounded-lg border outline-none',
           noteFieldPaddingClass,
-          // Every save to a file locks the field for a moment; only a longer wait may dim it.
-          'bg-background/60 disabled:opacity-50 disabled:transition-opacity disabled:delay-300',
+          'bg-background/60',
           // The saved face is a stock Tailwind utility (see the class map).
           noteFieldFontClass,
         )}

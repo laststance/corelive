@@ -31,6 +31,45 @@ export function pageAddress(url: string | undefined): string | null {
   return page.href.length <= ADDRESS_LIMIT ? page.href : ''
 }
 
+/** Splits text into what a reader calls characters, so an emoji is never cut in half. */
+const characters = new Intl.Segmenter()
+
+/** Brings a title into one line and keeps as much of it as fits beside the address.
+ * @returns The title to add, and how many characters are left of one that was too long; null when it is whole.
+ * @example fitTitle('How trees grow', 'https://a.dev/trees') // => { shown: 'How trees grow', keptLength: null }
+ */
+function fitTitle(
+  title: string,
+  address: string,
+): { shown: string; keptLength: number | null } {
+  const words = title.replace(/\s+/g, ' ').trim()
+  const room = TASK_LIMIT - (address ? address.length + 1 : 0)
+  if (words.length <= room) return { shown: words, keptLength: null }
+  const kept: string[] = []
+  let length = 0
+  for (const { segment } of characters.segment(words)) {
+    // One place is for the "…".
+    if (length + segment.length + 1 > room) break
+    kept.push(segment)
+    length += segment.length
+  }
+  if (kept.at(-1) === ' ') kept.pop()
+  return { shown: `${kept.join('')}…`, keptLength: kept.length }
+}
+
+/**
+ * Says how much of a title that is too long for its address will be kept.
+ *
+ * The popup tells the reader before they add the page.
+ * @param title - The title as the reader left it.
+ * @param address - What {@link pageAddress} returned for the page.
+ * @returns The number of characters {@link finishedTask} keeps before its `…`, or null when all of them fit.
+ * @example keptTitleLength('How trees grow', 'https://a.dev/trees') // => null
+ */
+export function keptTitleLength(title: string, address: string): number | null {
+  return fitTitle(title, address).keptLength
+}
+
 /**
  * Builds the finished task for a page: its title, then its address.
  * @param title - The title as the reader left it.
@@ -39,17 +78,5 @@ export function pageAddress(url: string | undefined): string | null {
  * @example finishedTask('How trees grow', 'https://a.dev/trees') // => 'How trees grow https://a.dev/trees'
  */
 export function finishedTask(title: string, address: string): string {
-  const words = title.replace(/\s+/g, ' ').trim()
-  const room = TASK_LIMIT - (address ? address.length + 1 : 0)
-  let shown = words
-  if (words.length > room) {
-    shown = ''
-    // Whole characters only, so an emoji is never cut in half.
-    for (const character of words) {
-      if (shown.length + character.length + 1 > room) break
-      shown += character
-    }
-    shown = `${shown.trimEnd()}…`
-  }
-  return [shown, address].filter(Boolean).join(' ')
+  return [fitTitle(title, address).shown, address].filter(Boolean).join(' ')
 }

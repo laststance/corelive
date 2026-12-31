@@ -3,6 +3,7 @@ import type {
   OfflineCompletion,
   OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import {
   useCallback,
@@ -196,14 +197,22 @@ function PreparedEditor({
   )
 
   const undo = async (completion: OfflineCompletion): Promise<void> => {
+    const pressedButton = document.activeElement
     const noteId = await store.undo(completion.id)
-    if (noteId === null) return
-    const note = workspace.categories.find((entry) => entry.id === noteId)
+    if (noteId === null) {
+      // An earlier "Restored to …" beside the error would read as one result. A newer one stays.
+      setFeedback((current) => (current === feedback ? null : current))
+      return
+    }
+    // A category can get another name while the answer is on its way.
+    const answered = store.getSnapshot().main
+    const { categories, selectedCategoryId } =
+      answered.phase === 'ready' ? answered.workspace : workspace
+    const note = categories.find((entry) => entry.id === noteId)
     setFeedback({
-      text: `Restored to ${note?.name ?? 'its category'}.`,
-      ...(noteId !== workspace.selectedCategoryId
-        ? { categoryId: noteId }
-        : {}),
+      text: `Restored to ${note ? getCategoryPath(note, categories) : 'its category'}.`,
+      ...(noteId !== selectedCategoryId ? { categoryId: noteId } : {}),
+      undoneBy: pressedButton,
     })
   }
   const closeDetails = (): void => {
@@ -317,6 +326,9 @@ function PreparedEditor({
             main={main}
             busy={state.busy}
             actions={<NativeStatusActions {...statusProps} />}
+            error={state.error}
+            feedback={feedback}
+            onDismiss={() => setFeedback(null)}
             onClose={closeDetails}
             onUndo={undo}
             onSelect={select}

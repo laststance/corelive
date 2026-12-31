@@ -17,6 +17,8 @@ const MARKDOWN_STYLES: Record<MarkdownKind, React.CSSProperties> = {
   heading: { color: 'var(--primary)', WebkitTextStroke: HEAVY },
   bold: { color: 'var(--field-text)', WebkitTextStroke: HEAVY },
   code: {
+    // Not the text color from Settings: "Muted" and "Accent" are too faint on this background.
+    color: 'var(--foreground)',
     backgroundColor: 'color-mix(in oklab, var(--foreground) 9%, transparent)',
     borderRadius: '3px',
     boxDecorationBreak: 'clone',

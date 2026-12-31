@@ -209,6 +209,83 @@ test('without a connection the popup says where to turn it on', async () => {
   expect(screen.getByRole('button', { name: 'Add to finished' })).toBeDisabled()
 })
 
+// Value: protects=the way out when the switch is on; fails_when=the reader is sent to a switch that is on already; no_claim=which answer the helper gives, which chromeHost covers.
+test.each([
+  {
+    state: 'CoreLive is closed',
+    answer: { ok: false, reason: 'app-unavailable' },
+  },
+  { state: 'the helper stops', answer: new Error('Native host has exited.') },
+])('when $state the popup asks to open CoreLive', async ({ answer }) => {
+  // Arrange / Act
+  await openPopup([answer])
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    /^Open CoreLive and try again\.$/,
+  )
+})
+
+// Value: protects=words the reader adds to a long title; fails_when=they are cut from the task without a word, or the hint stays when all fits; no_claim=which characters are kept, which finishedTask covers.
+test('a title that is too long says how much CoreLive keeps', async () => {
+  // Arrange — the address has 23 characters, which leaves 231 for the title.
+  const { send, user } = await openPopup(
+    [CATEGORIES, { ok: true, path: 'Work' }],
+    {
+      title: 'a'.repeat(240),
+      url: 'https://example.com/trees',
+    },
+  )
+  const title = screen.getByRole('textbox', { name: 'Finished task' })
+
+  // Act + Assert
+  expect(
+    screen.getByText('Too long. CoreLive keeps the first 228 characters.'),
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Add to finished' }))
+  expect(send).toHaveBeenLastCalledWith(
+    'com.corelive.app',
+    expect.objectContaining({
+      title: `${'a'.repeat(228)}… https://example.com/trees`,
+    }),
+  )
+  expect(title).toHaveValue('a'.repeat(240))
+})
+
+// Value: protects=the way out when CoreLive is open but cannot list the categories; fails_when=the reader is asked to open what is open; no_claim=when the helper answers so, which chromeHost covers.
+test('when CoreLive refuses to list the categories the popup does not ask to open it', async () => {
+  // Arrange / Act
+  await openPopup([{ ok: false, reason: 'refused' }])
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    /^CoreLive could not list your categories\. Try again\.$/,
+  )
+})
+
+// Value: protects=typing with a screen reader; fails_when=the same hint is written again for every letter, which is said again each time; no_claim=what a screen reader says.
+test('the hint about a long title stays as it is while the reader types', async () => {
+  // Arrange
+  const { user } = await openPopup([CATEGORIES], {
+    title: 'a'.repeat(240),
+    url: 'https://example.com/trees',
+  })
+  const hint = screen.getByText(
+    'Too long. CoreLive keeps the first 228 characters.',
+  )
+  const writtenText = hint.firstChild
+
+  // Act
+  await user.type(
+    screen.getByRole('textbox', { name: 'Finished task' }),
+    ' and why',
+  )
+
+  // Assert
+  expect(hint.firstChild).toBe(writtenText)
+  expect(hint).toBeVisible()
+})
+
 // Value: protects=a category deleted while the popup is open; fails_when=the old list stays or the title is lost; no_claim=none beyond protects.
 test('when the category is gone, the popup loads the list again and keeps the title', async () => {
   // Arrange
@@ -244,6 +321,9 @@ test('on a page that is not a web page the popup asks for one', async () => {
 
   // Assert
   expect(screen.getByRole('alert')).toHaveTextContent('Open a web page first.')
+  expect(screen.getByRole('combobox', { name: 'Category' })).toHaveDisplayValue(
+    'Not available',
+  )
   expect(screen.getByRole('button', { name: 'Add to finished' })).toBeDisabled()
   expect(send).not.toHaveBeenCalled()
 })

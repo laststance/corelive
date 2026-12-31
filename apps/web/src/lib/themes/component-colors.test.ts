@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 import { THEME_TOKENS } from '@corelive/live-editor/theme-tokens'
-import { formatHex, interpolate } from 'culori'
+import { converter, formatHex, interpolate } from 'culori'
 import { expect, test } from 'vitest'
 
 import { contrastRatio } from './contrast'
@@ -46,6 +46,34 @@ test.each(Object.entries(THEME_TOKENS))(
 
     // Assert
     expect(Math.min(...ratios)).toBeGreaterThanOrEqual(3)
+  },
+)
+
+// Value: protects=reading code in notes, with every text color of Settings; fails_when=code takes the text color again, or a theme leaves the main color under 4.5:1 on the code background; no_claim=the see-through LiveEditor over other windows.
+test.each(Object.entries(THEME_TOKENS))(
+  'on the %s theme code in a note can be read on its background',
+  (_theme, tokens) => {
+    // Arrange — MarkdownHighlights.tsx lays 9% of the main color under code; a screen mixes it in sRGB.
+    const toRgb = converter('rgb')
+    const page = toRgb(tokens['--background'])!
+    const text = toRgb(tokens['--foreground'])!
+    const codeBackground = formatHex({
+      mode: 'rgb',
+      r: 0.09 * text.r + 0.91 * page.r,
+      g: 0.09 * text.g + 0.91 * page.g,
+      b: 0.09 * text.b + 0.91 * page.b,
+    })
+    const highlights = readFileSync(
+      join(REPOSITORY, 'apps/desktop/renderer/editor/MarkdownHighlights.tsx'),
+      'utf8',
+    )
+
+    // Act
+    const ratio = contrastRatio(tokens['--foreground'], codeBackground)
+
+    // Assert
+    expect(ratio).toBeGreaterThanOrEqual(4.5)
+    expect(highlights).toMatch(/code: \{[^}]*color: 'var\(--foreground\)'/)
   },
 )
 

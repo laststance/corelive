@@ -121,10 +121,11 @@ export function DailyLinesSetting() {
           setMessage(null)
           setEdited((current) => ({ ...current, text: event.target.value }))
         }}
-        className="block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm"
+        className="border-control-border block w-full resize-y rounded-md border bg-background px-3 py-2 text-sm"
       />
-      <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={`${formId}-category`} className="text-sm">
+      {/* The list has a row of its own: a category shows with its parent, which needs the width. */}
+      <div className="space-y-1">
+        <label htmlFor={`${formId}-category`} className="block text-sm">
           Add to
         </label>
         <select
@@ -138,7 +139,7 @@ export function DailyLinesSetting() {
               categoryId: event.target.value,
             }))
           }}
-          className="pointer-coarse:h-11 h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+          className="border-control-border h-11 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
         >
           {ordered.map((category) => (
             <option key={category.id} value={category.id}>
@@ -146,10 +147,10 @@ export function DailyLinesSetting() {
             </option>
           ))}
         </select>
-        <Button type="submit" size="sm" disabled={!isChanged || isSaving}>
-          Save
-        </Button>
       </div>
+      <Button type="submit" size="sm" disabled={!isChanged || isSaving}>
+        Save
+      </Button>
       <p
         role={message?.kind === 'refused' ? 'alert' : 'status'}
         className={

@@ -4,7 +4,7 @@ import type {
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { Button } from '@corelive/live-editor/ui/button'
-import { AlertCircle, Undo2 } from 'lucide-react'
+import { AlertCircle, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, type RefObject } from 'react'
 
 import type {
@@ -16,6 +16,8 @@ export type ActionFeedback = {
   text: string
   categoryId?: string
   expiresAt?: number
+  /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
+  undoneBy?: Element | null
 }
 export type ActionOutcome = {
   success: string
@@ -53,7 +55,11 @@ export function NativeFooter(props: FooterProps) {
       role="status"
       aria-live="polite"
     >
-      <p className="truncate leading-5">
+      {/* A long file name is cut; the tooltip has it whole. */}
+      <p
+        className="truncate leading-5"
+        title={saveCopy(props.state, props.main.workspace)}
+      >
         {saveCopy(props.state, props.main.workspace)}
       </p>
       {/* A device that was never attached (or deliberately signed out) shows only the save line. */}
@@ -148,7 +154,7 @@ export function NativeHeaderActions(props: FooterProps) {
   )
 }
 
-/** Retains recovery and action feedback inside the existing scrollable Details pane.
+/** Retains recovery and save feedback inside the existing scrollable Details pane.
  * @example <NativeStatusActions {...props} />
  */
 export function NativeStatusActions(props: FooterProps) {
@@ -156,12 +162,6 @@ export function NativeStatusActions(props: FooterProps) {
     <div className="space-y-3 border-b border-border pb-3">
       <SaveStatus {...props} />
       <SyncStatus {...props} />
-      {props.state.error && <p>{props.state.error}</p>}
-      <ActionMessage
-        feedback={props.feedback}
-        onDismiss={props.onDismiss}
-        onSelect={props.onSelect}
-      />
       <CompletionFeedback {...props} />
     </div>
   )
@@ -298,18 +298,35 @@ function SyncStatus({ main, store, run }: FooterProps) {
 }
 
 /** Announces an actual action result and offers optional navigation after cross-category restoration.
- * @example <ActionMessage feedback={feedback} onDismiss={dismiss} onSelect={select} />
+ * {@link NativeDetails} shows it below its lists, together with the reason for a failure.
+ * Two lines of text in all leave room for the lists in the lowest window; the tooltips have the rest.
+ * @example <ActionMessage error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */
-function ActionMessage({
+export function ActionMessage({
+  error,
   feedback,
   onDismiss,
   onSelect,
-}: Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
-  if (!feedback) return null
+}: {
+  error: string | null
+} & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
+  const lines = error && feedback ? 'truncate' : 'line-clamp-2'
   return (
-    <div className="flex flex-wrap items-center gap-x-2">
-      <p role="status">{feedback.text}</p>
-      {feedback.categoryId !== undefined && (
+    <div className="flex items-center">
+      {/* The space above and below stands here: on the text it would show the top of a third line. */}
+      <div className="min-w-0 flex-1 py-1.5 text-xs">
+        {error && (
+          <p className={lines} title={error}>
+            {error}
+          </p>
+        )}
+        {feedback && (
+          <p role="status" className={lines} title={feedback.text}>
+            {feedback.text}
+          </p>
+        )}
+      </div>
+      {feedback?.categoryId !== undefined && (
         <Button
           className="offline-action"
           variant="ghost"
@@ -319,15 +336,18 @@ function ActionMessage({
           View
         </Button>
       )}
-      <Button
-        className="offline-action"
-        variant="ghost"
-        size="sm"
-        aria-label="Dismiss message"
-        onClick={onDismiss}
-      >
-        Dismiss
-      </Button>
+      {feedback && (
+        <Button
+          className="offline-action"
+          variant="ghost"
+          size="sm"
+          aria-label="Dismiss message"
+          title="Dismiss"
+          onClick={onDismiss}
+        >
+          <X aria-hidden="true" />
+        </Button>
+      )}
     </div>
   )
 }
