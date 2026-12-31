@@ -4,6 +4,7 @@ import { cn } from '@corelive/live-editor/cn'
 import { formatCalendarDay } from '@corelive/live-editor/formatCalendarDay'
 import {
   getHeatmapIntensityFromCount,
+  HEATMAP_LEVEL_NUMBERS,
   HEATMAP_LEVEL_TOKENS,
 } from '@corelive/live-editor/heatmap-intensity'
 import {
@@ -22,8 +23,6 @@ const WEEKDAYS = [
   { row: FIRST_DAY_ROW + 3, name: 'Wed' },
   { row: FIRST_DAY_ROW + 5, name: 'Fri' },
 ]
-/** What each color stands for, in the order of {@link HEATMAP_LEVEL_TOKENS}. */
-const LEVEL_NUMBERS = ['0', '1', '2–3', '4–6', '7+']
 
 /** Says how many lines a day or a year has.
  * @example countLines(1) // => '1 finished line'
@@ -249,7 +248,7 @@ export function YearLegend() {
             )}
             style={{ backgroundColor: color }}
           />
-          {LEVEL_NUMBERS[level]}
+          {HEATMAP_LEVEL_NUMBERS[level]}
         </span>
       ))}
       <span className="flex items-center gap-1">

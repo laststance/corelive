@@ -2,11 +2,13 @@
 
 import { Check, Copy, Download, Share } from 'lucide-react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import { useId, useState, useSyncExternalStore } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useMounted } from '@/hooks/use-mounted'
+import { cn } from '@/lib/utils'
 
 import { describeDownload } from '../download/formatRelease'
 import type { MacRelease } from '../download/latestMacRelease'
@@ -66,12 +68,26 @@ function canShare(): boolean {
 
 /** Says which Mac CoreLive needs, below the button and below the address for the Mac. */
 function NeededMac() {
+  // On its own line the link can be as high as a finger needs, without pulling the text apart.
+  const linkClass = cn(
+    STANDALONE_LINK_CLASS,
+    'pointer-coarse:flex pointer-coarse:w-fit',
+  )
+  const isOnAnswerPage = usePathname() === '/download'
   return (
     <p>
-      Needs an M1 chip or later and macOS 13 or later, not an Intel Mac.{' '}
-      <Link href="/download#which-mac" className={STANDALONE_LINK_CLASS}>
-        Which Mac do I need?
-      </Link>
+      Needs Apple silicon (M1 or later) and macOS 13 or later, not an Intel Mac.{' '}
+      {isOnAnswerPage ? (
+        // Only a plain link marks the question that it leads to.
+        <a href="#which-mac" className={linkClass}>
+          Which Mac do I need?
+        </a>
+      ) : (
+        // A plain link would load a new page, and the note that a visitor wrote on the start page would be gone.
+        <Link href="/download#which-mac" className={linkClass}>
+          Which Mac do I need?
+        </Link>
+      )}
     </p>
   )
 }

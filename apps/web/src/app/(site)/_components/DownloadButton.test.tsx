@@ -133,7 +133,9 @@ test.each([
     expect(screen.getByText('Copied. Paste it on your Mac.')).toBeVisible()
     // Whoever carries the address to another device should know that an Intel Mac will not do.
     expect(
-      screen.getByText(/Needs an M1 chip or later and macOS 13 or later/),
+      screen.getByText(
+        /Needs Apple silicon \(M1 or later\) and macOS 13 or later/,
+      ),
     ).toBeVisible()
   },
 )

@@ -27,6 +27,11 @@ export const QUESTION_GROUPS: readonly {
           'Your year in the browser, with the lines of every Mac that you connect. There you also see how much you did in each category.',
       },
       {
+        question: 'Who makes CoreLive?',
+        answer:
+          'Laststance.io. The source code is public on GitHub, and Apple has checked the app for harmful software.',
+      },
+      {
         question: 'Does it run on Windows or on a phone?',
         answer: 'No. CoreLive is an app for the Mac.',
       },
@@ -48,7 +53,7 @@ export const QUESTION_GROUPS: readonly {
       {
         question: 'How do I get my writing out?',
         answer:
-          'Save a note to a text file with ⌘S. Everything else on your Mac is in one folder that you can copy: ~/Library/Application Support/CoreLive.',
+          'Save a note to a text file with ⌘S. It is plain text, and a finished line has - [x] in front of it. Everything else on your Mac is in one folder that you can copy: ~/Library/Application Support/CoreLive.',
       },
     ],
   },
@@ -58,7 +63,7 @@ export const QUESTION_GROUPS: readonly {
       {
         question: 'Can I open my own text files?',
         answer:
-          'Yes, with ⌘O. A file opens as a note of its own. There, ⌘ Enter starts a new line, so your file gets no marks from CoreLive. ⌘S writes the note back, and CoreLive asks first when another app has changed the file.',
+          'Yes, with ⌘O, to read and to write. You cannot finish a line in a file: ⌘ Enter only starts a new line there, so your file gets no marks from CoreLive. ⌘S writes the note back, and CoreLive asks first when another app has changed the file.',
       },
       {
         question: 'What if I do the same things every day?',
