@@ -41,6 +41,9 @@
   .settings-theme-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* Below, "Monospace" would run into the next choice. */
+@container (min-width: 300px) {
   .settings-options {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

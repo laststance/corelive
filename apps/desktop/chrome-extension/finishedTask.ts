@@ -32,6 +32,34 @@ export function pageAddress(url: string | undefined): string | null {
 }
 
 /**
+ * Says how much of a title that is too long for its address will be kept.
+ *
+ * The popup tells the reader before they add the page.
+ * @param title - The title as the reader left it.
+ * @param address - What {@link pageAddress} returned for the page.
+ * @returns The number of characters {@link finishedTask} keeps before its `…`, or null when all of them fit.
+ * @example keptTitleLength('How trees grow', 'https://a.dev/trees') // => null
+ */
+export function keptTitleLength(title: string, address: string): number | null {
+  const room = titleRoom(address)
+  return joinWords(title).length > room ? room - 1 : null
+}
+
+/** Counts the characters that the address leaves for the title.
+ * @example titleRoom('https://a.dev') // => 241
+ */
+function titleRoom(address: string): number {
+  return TASK_LIMIT - (address ? address.length + 1 : 0)
+}
+
+/** Brings a title into one line.
+ * @example joinWords(' How\n trees ') // => 'How trees'
+ */
+function joinWords(title: string): string {
+  return title.replace(/\s+/g, ' ').trim()
+}
+
+/**
  * Builds the finished task for a page: its title, then its address.
  * @param title - The title as the reader left it.
  * @param address - What {@link pageAddress} returned for the page.
@@ -39,8 +67,8 @@ export function pageAddress(url: string | undefined): string | null {
  * @example finishedTask('How trees grow', 'https://a.dev/trees') // => 'How trees grow https://a.dev/trees'
  */
 export function finishedTask(title: string, address: string): string {
-  const words = title.replace(/\s+/g, ' ').trim()
-  const room = TASK_LIMIT - (address ? address.length + 1 : 0)
+  const words = joinWords(title)
+  const room = titleRoom(address)
   let shown = words
   if (words.length > room) {
     shown = ''

@@ -138,7 +138,8 @@ ${themeCss}
         border: 1px solid var(--border);
         border-radius: 12px;
         background: var(--popover);
-        box-shadow: 0 10px 28px
+        /* It has to end before the window does: only 10 px are left below the panel. */
+        box-shadow: 0 2px 8px
           light-dark(oklch(0 0 0 / 18%), oklch(0 0 0 / 45%));
       }
       .row {

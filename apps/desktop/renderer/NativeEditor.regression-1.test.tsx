@@ -385,6 +385,134 @@ test('Undo in Details names the note that received the text', async () => {
   expect(await screen.findByText('Restored to General.')).toBeVisible()
 })
 
+/** Gives the editor "Reading" and "Work", each with a "Books", and one finished task in Reading's.
+ * @example await showTwoBooks(fixture)
+ */
+async function showTwoBooks({
+  host,
+}: Pick<ReturnType<typeof mountEditor>, 'host'>): Promise<void> {
+  const snapshot = await host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  const [general] = snapshot.workspace.categories
+  const category = (id: string, name: string, parentId: string | null) => ({
+    ...general!,
+    id: `00000000-0000-4000-8000-0000000000${id}`,
+    name,
+    parentId: parentId && `00000000-0000-4000-8000-0000000000${parentId}`,
+    isDefault: false,
+  })
+  snapshot.workspace.categories = [
+    general!,
+    category('b1', 'Reading', null),
+    category('b2', 'Work', null),
+    category('b3', 'Books', 'b1'),
+    category('b4', 'Books', 'b2'),
+  ]
+  host.undoHistory = async () => ({
+    total: 1,
+    completions: [
+      {
+        id: '00000000-0000-4000-8000-0000000000d1',
+        categoryId: '00000000-0000-4000-8000-0000000000b3',
+        originalCategoryId: '00000000-0000-4000-8000-0000000000b3',
+        title: 'How trees grow https://example.com/trees',
+        rawText: 'How trees grow https://example.com/trees',
+        lineId: '00000000-0000-4000-8000-000000000001',
+        lineIndex: 0,
+        completedAt: Date.UTC(2026, 9, 22),
+        originalCompletedAt: Date.UTC(2026, 9, 22),
+        timezone: 'Asia/Tokyo',
+        revision: 1,
+        undoUntil: Date.UTC(2026, 9, 22),
+        cancelled: false,
+        restored: false,
+        remote: null,
+        clearAfter: null,
+        cleared: false,
+      },
+    ],
+  })
+  host.command = async () => ({
+    ok: true,
+    generation: 1,
+    revision: 1,
+    workspace: snapshot.workspace,
+    writtenDraft: {
+      categoryId: '00000000-0000-4000-8000-0000000000b3',
+      draft: snapshot.workspace.draft,
+    },
+  })
+}
+
+// Value: protects=moving a task to the right one of two categories with one name; fails_when=a name stands without its parent; no_claim=the order in the picker, which SharedCategoryPicker covers.
+test('two categories with the same name are told apart in Details, in its list and in the result', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Change category' }),
+  )
+
+  // Assert
+  expect(screen.getByText(/^Reading \/ Books · Completed/)).toBeInTheDocument()
+  const list = screen.getByRole('combobox', { name: 'Destination category' })
+  expect(
+    within(list)
+      .getAllByRole('option')
+      .map((option) => option.textContent),
+  ).toEqual(['General', 'Reading', 'Work', 'Work / Books'])
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(await screen.findByText('Restored to Reading / Books.')).toBeVisible()
+})
+
+// Value: protects=the keyboard after Undo, whose row goes away; fails_when=the focus falls on the page or on the next row's Undo, or the message stands inside a part that scrolls away; no_claim=what is visible, which was measured in a browser because happy-dom has no layout.
+test('after Undo in Details the focus is on the message', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  // Assert
+  const message = await screen.findByText('Restored to Reading / Books.')
+  await waitFor(() => expect(document.activeElement).toContainElement(message))
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
+})
+
+// Value: protects=telling two long file names apart; fails_when=the cut line has no tooltip with the whole name; no_claim=how a browser shows it.
+test('the footer has the whole name of a file in its tooltip', async () => {
+  // Arrange
+  const fixture = mountEditor()
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  snapshot.workspace.categories[0]!.file = {
+    path: '/Users/me/Documents/Quarterly planning notes final draft (2).md',
+    hash: 'a'.repeat(64),
+    crlf: false,
+    bom: false,
+    savedRevision: 0,
+  }
+
+  // Act
+  const status = await screen.findByRole('status', { name: 'Writing status' })
+
+  // Assert
+  expect(
+    within(status).getByTitle(
+      'Saved on this Mac and in Quarterly planning notes final draft (2).md',
+    ),
+  ).toBeVisible()
+})
+
 // Value: protects=a name typed into the category form; fails_when=coming back to the window takes the focus and closes the form; no_claim=none beyond protects.
 test('revealing the editor leaves an open category form and its text alone', async () => {
   // Arrange
@@ -462,7 +590,7 @@ test('changing a Details page keeps keyboard focus in the panel so Escape return
   fireEvent.click(next)
 
   // Assert
-  const heading = screen.getByRole('heading', { name: 'Completion details' })
+  const heading = screen.getByRole('heading', { name: 'Completion updates' })
   await waitFor(() => expect(heading).toHaveFocus())
   fireEvent.keyDown(heading, { key: 'Escape' })
   const field = await screen.findByRole('textbox', { name: 'Write one thing' })

@@ -162,7 +162,16 @@ export const PanelToggle = function PanelToggle({
         />
       </div>
       {note}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p
+          // The window can be lower than this row, and nobody looks below its edge.
+          ref={(message) => message?.scrollIntoView({ block: 'nearest' })}
+          role="alert"
+          className="text-xs text-destructive"
+        >
+          {error}
+        </p>
+      )}
     </div>
   )
 }

@@ -10,6 +10,10 @@ import type {
   OfflineWorkspace,
   WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import {
+  createCategoryHierarchy,
+  getCategoryPath,
+} from '@corelive/live-editor/categoryHierarchy'
 import { Button } from '@corelive/live-editor/ui/button'
 import {
   Dialog,
@@ -33,6 +37,9 @@ type Pages = {
   recovery: OfflineRecoveryPage
 }
 const PAGE_SIZE = 20
+/** A list's heading takes the focus after Next and Previous; see {@link NativeDetails}. */
+const LIST_HEADING_CLASS =
+  'rounded font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring'
 const failureCopy = {
   'category-removed':
     'The category was removed. Choose where to keep this writing.',
@@ -55,6 +62,16 @@ function completionTime(timestamp: number, timezone?: string): string {
   } catch {
     return new Date(timestamp).toISOString()
   }
+}
+
+/** Names a category with its parent, so two that are called the same can be told apart.
+ * @example nameCategory(categories, id) // => 'Reading / Books'
+ */
+function nameCategory(categories: LocalCategory[], id: string): string {
+  const category = categories.find((entry) => entry.id === id)
+  return category
+    ? getCategoryPath(category, categories)
+    : `Removed category ${id}`
 }
 
 /** Loads bounded local pages, keeping the previous rows visible during a refresh and rejecting obsolete replies.
@@ -138,17 +155,21 @@ export function NativeDetails({
   onSelect,
   onFeedback,
   actions,
+  message,
 }: {
   store: DurableEditorStore
   main: ReadySnapshot
   busy: boolean
   actions?: ReactNode
+  /** The result of the last action; it stands below the lists, so scrolling never hides it. */
+  message?: ReactNode
   onClose: () => void
   onUndo: (completion: OfflineCompletion) => Promise<void>
   onSelect: (categoryId: string) => Promise<void>
   onFeedback: (text: string) => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const messageSlot = useRef<HTMLDivElement>(null)
   const repairOpener = useRef<HTMLElement | null>(null)
   const [offsets, setOffsets] = useState({ details: 0, undo: 0, recovery: 0 })
   const [repair, setRepair] = useState<Repair | null>(null)
@@ -166,9 +187,28 @@ export function NativeDetails({
   useEffect(() => {
     heading.current?.focus()
   }, [])
-  const categoryName = (id: string): string =>
-    categories.find((category) => category.id === id)?.name ??
-    `Removed category ${id}`
+  const categoryName = (id: string): string => nameCategory(categories, id)
+  /** Undoes a completion and moves the focus to the message, because the row goes away with its button.
+   * @example void undoFromList(completion)
+   */
+  const undoFromList = async (completion: OfflineCompletion): Promise<void> => {
+    await onUndo(completion)
+    requestAnimationFrame(() => messageSlot.current?.focus())
+  }
+  /** Shows the page that a press of Next or Previous loads.
+   * The button can be off on that page, so the focus goes to its list; there Escape still closes Details.
+   * @example turnTo(event.currentTarget, 'undo', 20)
+   */
+  const turnTo = (
+    button: HTMLElement,
+    kind: keyof typeof offsets,
+    offset: number,
+  ): void => {
+    const listHeading = button.closest('section')?.querySelector('h3')
+    listHeading?.focus({ preventScroll: true })
+    listHeading?.scrollIntoView({ block: 'start' })
+    setOffsets((current) => ({ ...current, [kind]: offset }))
+  }
   const paginate = (kind: keyof typeof offsets, total: number) =>
     total > PAGE_SIZE || offsets[kind] > 0 ? (
       <nav
@@ -180,14 +220,13 @@ export function NativeDetails({
           size="sm"
           variant="outline"
           disabled={offsets[kind] === 0 || data.loading}
-          onClick={() => {
-            // Pagination may disable its own button; keep Escape within Details.
-            heading.current?.focus()
-            setOffsets((current) => ({
-              ...current,
-              [kind]: Math.max(0, current[kind] - PAGE_SIZE),
-            }))
-          }}
+          onClick={(event) =>
+            turnTo(
+              event.currentTarget,
+              kind,
+              Math.max(0, offsets[kind] - PAGE_SIZE),
+            )
+          }
         >
           Previous
         </Button>
@@ -200,14 +239,9 @@ export function NativeDetails({
           size="sm"
           variant="outline"
           disabled={offsets[kind] + PAGE_SIZE >= total || data.loading}
-          onClick={() => {
-            // Pagination may disable its own button; keep Escape within Details.
-            heading.current?.focus()
-            setOffsets((current) => ({
-              ...current,
-              [kind]: current[kind] + PAGE_SIZE,
-            }))
-          }}
+          onClick={(event) =>
+            turnTo(event.currentTarget, kind, offsets[kind] + PAGE_SIZE)
+          }
         >
           Next
         </Button>
@@ -215,10 +249,8 @@ export function NativeDetails({
     ) : null
 
   return (
-    <section
-      id="completion-details"
-      aria-labelledby="completion-details-title"
-      className="min-h-16 min-w-0 flex-1 space-y-4 overflow-y-auto rounded border border-border bg-popover p-3 text-sm text-popover-foreground"
+    <div
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented && !repair) {
           event.preventDefault()
@@ -227,263 +259,290 @@ export function NativeDetails({
         }
       }}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h2
-          id="completion-details-title"
-          ref={heading}
-          tabIndex={-1}
-          className="rounded text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Completion details
-        </h2>
-        <Button
-          className="offline-action"
-          variant="ghost"
-          size="sm"
-          onClick={onClose}
-        >
-          Close
-        </Button>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Completed records and their updates sync to your account. Drafts stay on
-        this Mac.
-      </p>
-      <DetailsConnection main={main} store={store} onFeedback={onFeedback} />
-      {actions}
-      {data.error && (
-        <div role="alert">
-          <p>Could not load details. Your writing is still available.</p>
+      <section
+        id="completion-details"
+        aria-labelledby="completion-details-title"
+        className="min-h-16 min-w-0 flex-1 space-y-4 overflow-y-auto rounded border border-border bg-popover p-3 text-sm text-popover-foreground"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2
+            id="completion-details-title"
+            ref={heading}
+            tabIndex={-1}
+            className="rounded text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Completion details
+          </h2>
           <Button
             className="offline-action"
-            variant="outline"
-            onClick={data.retry}
+            variant="ghost"
+            size="sm"
+            onClick={onClose}
           >
-            Retry details
+            Close
           </Button>
         </div>
-      )}
-      {data.loading && !data.pages && (
-        <p role="status">Loading saved details…</p>
-      )}
-      <RemovedCategories
-        categories={categories}
-        busy={busy}
-        onRepair={openRepair}
-      />
-      {data.pages && (
-        <>
-          <section
-            aria-label="Pending completion updates"
-            aria-busy={data.loading}
-            className="space-y-2"
-          >
-            <h3 className="font-medium">Completion updates</h3>
-            {data.pages.details.total === 0 && (
-              <p>No completion updates pending</p>
-            )}
-            {data.pages.details.records.map(({ entry, completion }) => (
-              <article
-                key={completion.id}
-                className="space-y-1 border-t border-border py-3"
-              >
-                <p className="whitespace-pre-wrap break-words font-medium">
-                  {completion.title}
-                </p>
-                <p className="break-words text-xs text-muted-foreground">
-                  {categoryName(completion.categoryId)} ·{' '}
-                  {completionTime(completion.completedAt, completion.timezone)}
-                </p>
-                {completion.originalCategoryId !== completion.categoryId && (
-                  <p className="text-xs">
-                    Originally in {categoryName(completion.originalCategoryId)}
+        <p className="text-xs text-muted-foreground">
+          Completed records and their updates sync to your account. Drafts stay
+          on this Mac.
+        </p>
+        <DetailsConnection main={main} store={store} onFeedback={onFeedback} />
+        {actions}
+        {data.error && (
+          <div role="alert">
+            <p>Could not load details. Your writing is still available.</p>
+            <Button
+              className="offline-action"
+              variant="outline"
+              onClick={data.retry}
+            >
+              Retry details
+            </Button>
+          </div>
+        )}
+        {data.loading && !data.pages && (
+          <p role="status">Loading saved details…</p>
+        )}
+        <RemovedCategories
+          categories={categories}
+          busy={busy}
+          onRepair={openRepair}
+        />
+        {data.pages && (
+          <>
+            <section
+              aria-label="Pending completion updates"
+              aria-busy={data.loading}
+              className="space-y-2"
+            >
+              <h3 tabIndex={-1} className={LIST_HEADING_CLASS}>
+                Completion updates
+              </h3>
+              {data.pages.details.total === 0 && (
+                <p>No completion updates pending</p>
+              )}
+              {data.pages.details.records.map(({ entry, completion }) => (
+                <article
+                  key={completion.id}
+                  className="space-y-1 border-t border-border py-3"
+                >
+                  <p className="whitespace-pre-wrap break-words font-medium">
+                    {completion.title}
                   </p>
-                )}
-                {completion.originalCompletedAt !== completion.completedAt && (
-                  <p className="text-xs">
-                    Original time:{' '}
+                  <p className="break-words text-xs text-muted-foreground">
+                    {categoryName(completion.categoryId)} ·{' '}
                     {completionTime(
-                      completion.originalCompletedAt,
+                      completion.completedAt,
                       completion.timezone,
                     )}
                   </p>
-                )}
-                <p className="text-xs">
-                  {entry.state === 'blocked'
-                    ? entry.failure
-                      ? failureCopy[entry.failure]
-                      : 'Needs attention'
-                    : completion.cancelled
-                      ? 'Cancellation waiting to sync'
-                      : 'Waiting to sync'}
-                </p>
-                <PendingActions
-                  entry={entry}
-                  completion={completion}
-                  categories={categories}
-                  busy={busy}
-                  loading={data.loading}
-                  onRepair={openRepair}
-                  store={store}
-                />
-              </article>
-            ))}
-            {paginate('details', data.pages.details.total)}
-          </section>
-          <section aria-label="Recent completions" className="space-y-2">
-            <h3 className="font-medium">Recent completions</h3>
-            <p className="text-xs text-muted-foreground">
-              Undo puts a line back in your note. There is no time limit.
-            </p>
-            {data.pages.undo.total === 0 && (
-              <p>No completions available to undo.</p>
-            )}
-            {data.pages.undo.completions.map((completion) => (
-              <div
-                key={completion.id}
-                className="space-y-1 border-t border-border py-2"
-              >
-                <p className="whitespace-pre-wrap break-words">
-                  {completion.title}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {categoryName(completion.categoryId)} · Completed{' '}
-                  {completionTime(completion.completedAt)}
-                </p>
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    className="offline-action"
-                    variant="outline"
-                    disabled={busy || data.loading}
-                    onClick={() => void onUndo(completion)}
-                  >
-                    Undo
-                  </Button>
-                  <Button
-                    className="offline-action"
-                    variant="outline"
-                    disabled={busy || data.loading}
-                    onClick={() => openRepair({ kind: 'move', completion })}
-                  >
-                    Change category
-                  </Button>
-                </div>
-              </div>
-            ))}
-            {paginate('undo', data.pages.undo.total)}
-          </section>
-          <section aria-label="Preserved writing" className="space-y-2">
-            <h3 className="font-medium">Preserved writing</h3>
-            {data.pages.recovery.total === 0 && (
-              <p>No additional recovery copies.</p>
-            )}
-            {data.pages.recovery.copies.map((copy) => (
-              <article
-                key={copy.id}
-                className="space-y-2 border-t border-border py-2"
-              >
-                <p className="text-xs text-muted-foreground">
-                  {categoryName(copy.categoryId)} ·{' '}
-                  {completionTime(copy.createdAt)}
-                </p>
-                <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words text-xs">
-                  {copy.text}
-                </pre>
-                <div className="flex flex-wrap gap-1">
-                  <Button
-                    className="offline-action"
-                    variant="outline"
-                    onClick={() =>
-                      void store.host
-                        .copyWriting(main.generation, copy.text)
-                        .then((copied) =>
-                          onFeedback(
-                            copied
-                              ? 'Preserved writing copied.'
-                              : 'Could not copy writing. Please try again.',
-                          ),
-                        )
-                        .catch(() =>
-                          onFeedback(
-                            'Could not copy writing. Please try again.',
-                          ),
-                        )
-                    }
-                  >
-                    Copy preserved writing
-                  </Button>
-                  {copy.restoredTo === undefined ? (
+                  {completion.originalCategoryId !== completion.categoryId && (
+                    <p className="text-xs">
+                      Originally in{' '}
+                      {categoryName(completion.originalCategoryId)}
+                    </p>
+                  )}
+                  {completion.originalCompletedAt !==
+                    completion.completedAt && (
+                    <p className="text-xs">
+                      Original time:{' '}
+                      {completionTime(
+                        completion.originalCompletedAt,
+                        completion.timezone,
+                      )}
+                    </p>
+                  )}
+                  <p className="text-xs">
+                    {entry.state === 'blocked'
+                      ? entry.failure
+                        ? failureCopy[entry.failure]
+                        : 'Needs attention'
+                      : completion.cancelled
+                        ? 'Cancellation waiting to sync'
+                        : 'Waiting to sync'}
+                  </p>
+                  <PendingActions
+                    entry={entry}
+                    completion={completion}
+                    categories={categories}
+                    busy={busy}
+                    loading={data.loading}
+                    onRepair={openRepair}
+                    store={store}
+                  />
+                </article>
+              ))}
+              {paginate('details', data.pages.details.total)}
+            </section>
+            <section aria-label="Recent completions" className="space-y-2">
+              <h3 tabIndex={-1} className={LIST_HEADING_CLASS}>
+                Recent completions
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Undo puts a line back in your note. There is no time limit.
+              </p>
+              {data.pages.undo.total === 0 && (
+                <p>No completions available to undo.</p>
+              )}
+              {data.pages.undo.completions.map((completion) => (
+                <div
+                  key={completion.id}
+                  className="space-y-1 border-t border-border py-2"
+                >
+                  <p className="whitespace-pre-wrap break-words">
+                    {completion.title}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {categoryName(completion.categoryId)} · Completed{' '}
+                    {completionTime(completion.completedAt)}
+                  </p>
+                  <div className="flex flex-wrap gap-1">
                     <Button
                       className="offline-action"
                       variant="outline"
                       disabled={busy || data.loading}
-                      onClick={() => openRepair({ kind: 'recovery', copy })}
+                      onClick={() => void undoFromList(completion)}
                     >
-                      Restore writing
+                      Undo
                     </Button>
-                  ) : (
                     <Button
                       className="offline-action"
-                      variant="ghost"
-                      onClick={() => void onSelect(copy.restoredTo!)}
+                      variant="outline"
+                      disabled={busy || data.loading}
+                      onClick={() => openRepair({ kind: 'move', completion })}
                     >
-                      View restored writing
+                      Change category
                     </Button>
-                  )}
+                  </div>
                 </div>
-              </article>
-            ))}
-            {paginate('recovery', data.pages.recovery.total)}
-          </section>
-        </>
+              ))}
+              {paginate('undo', data.pages.undo.total)}
+            </section>
+            <section aria-label="Preserved writing" className="space-y-2">
+              <h3 tabIndex={-1} className={LIST_HEADING_CLASS}>
+                Preserved writing
+              </h3>
+              {data.pages.recovery.total === 0 && (
+                <p>No additional recovery copies.</p>
+              )}
+              {data.pages.recovery.copies.map((copy) => (
+                <article
+                  key={copy.id}
+                  className="space-y-2 border-t border-border py-2"
+                >
+                  <p className="text-xs text-muted-foreground">
+                    {categoryName(copy.categoryId)} ·{' '}
+                    {completionTime(copy.createdAt)}
+                  </p>
+                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words text-xs">
+                    {copy.text}
+                  </pre>
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      className="offline-action"
+                      variant="outline"
+                      onClick={() =>
+                        void store.host
+                          .copyWriting(main.generation, copy.text)
+                          .then((copied) =>
+                            onFeedback(
+                              copied
+                                ? 'Preserved writing copied.'
+                                : 'Could not copy writing. Please try again.',
+                            ),
+                          )
+                          .catch(() =>
+                            onFeedback(
+                              'Could not copy writing. Please try again.',
+                            ),
+                          )
+                      }
+                    >
+                      Copy preserved writing
+                    </Button>
+                    {copy.restoredTo === undefined ? (
+                      <Button
+                        className="offline-action"
+                        variant="outline"
+                        disabled={busy || data.loading}
+                        onClick={() => openRepair({ kind: 'recovery', copy })}
+                      >
+                        Restore writing
+                      </Button>
+                    ) : (
+                      <Button
+                        className="offline-action"
+                        variant="ghost"
+                        onClick={() => void onSelect(copy.restoredTo!)}
+                      >
+                        View restored writing
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              ))}
+              {paginate('recovery', data.pages.recovery.total)}
+            </section>
+          </>
+        )}
+        <Button
+          className="offline-action"
+          variant="outline"
+          disabled={busy}
+          onClick={() =>
+            void store
+              .flush()
+              .then(async (saved) => {
+                if (saved)
+                  onFeedback(
+                    (await store.host.export(main.generation))
+                      ? 'Writing exported.'
+                      : 'Export was not completed.',
+                  )
+                else
+                  onFeedback(
+                    'Save failed. Copy your live writing before exporting saved files.',
+                  )
+              })
+              .catch(() =>
+                onFeedback('Could not export writing. Please try again.'),
+              )
+          }
+        >
+          Export writing
+        </Button>
+        {repair && (
+          <RepairDialog
+            key={id}
+            repair={repair}
+            main={main}
+            store={store}
+            onClose={(saved) => {
+              // Saved repairs can remove their action on the next page refresh.
+              if (saved) repairOpener.current = null
+              setRepair(null)
+            }}
+            restoreFocus={() => {
+              const opener = repairOpener.current
+              if (opener?.isConnected && !opener.matches(':disabled'))
+                opener.focus()
+              // The title stands at the top: focusing it would lose the place in the list.
+              else (messageSlot.current ?? heading.current)?.focus()
+            }}
+            onFeedback={onFeedback}
+          />
+        )}
+      </section>
+      {message && (
+        <div
+          ref={messageSlot}
+          tabIndex={-1}
+          className="shrink-0 rounded border border-border bg-popover pl-3 text-sm text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          {message}
+        </div>
       )}
-      <Button
-        className="offline-action"
-        variant="outline"
-        disabled={busy}
-        onClick={() =>
-          void store
-            .flush()
-            .then(async (saved) => {
-              if (saved)
-                onFeedback(
-                  (await store.host.export(main.generation))
-                    ? 'Writing exported.'
-                    : 'Export was not completed.',
-                )
-              else
-                onFeedback(
-                  'Save failed. Copy your live writing before exporting saved files.',
-                )
-            })
-            .catch(() =>
-              onFeedback('Could not export writing. Please try again.'),
-            )
-        }
-      >
-        Export writing
-      </Button>
-      {repair && (
-        <RepairDialog
-          key={id}
-          repair={repair}
-          main={main}
-          store={store}
-          onClose={(saved) => {
-            // Saved repairs can remove their action on the next page refresh.
-            if (saved) repairOpener.current = null
-            setRepair(null)
-          }}
-          restoreFocus={() => {
-            const opener = repairOpener.current
-            if (opener?.isConnected && !opener.matches(':disabled'))
-              opener.focus()
-            else heading.current?.focus()
-          }}
-          onFeedback={onFeedback}
-        />
-      )}
-    </section>
+    </div>
   )
 }
 
@@ -513,10 +572,11 @@ function RepairDialog({
         ? repair.completion.categoryId
         : null
   // Migration placeholders are hidden from the editor, so they are never a destination.
-  const destinations = main.workspace.categories.filter(
-    (category) =>
-      !category.removed && !category.historical && category.id !== sourceId,
-  )
+  const destinations = createCategoryHierarchy(
+    main.workspace.categories.filter(
+      (category) => !category.removed && !category.historical,
+    ),
+  ).ordered.filter((category) => category.id !== sourceId)
   const suggestion =
     repair.kind === 'category'
       ? main.workspace.categoryMoves[repair.source.id]
@@ -565,8 +625,7 @@ function RepairDialog({
   }
   const title = repairTitles[repair.kind]
   const categoryName = (id: string): string =>
-    main.workspace.categories.find((category) => category.id === id)?.name ??
-    `Removed category ${id}`
+    nameCategory(main.workspace.categories, id)
   return (
     <Dialog
       open
@@ -881,8 +940,9 @@ function RepairFields({
       {(repair.kind === 'category' ||
         repair.kind === 'recovery' ||
         repair.kind === 'move') && (
-        <label className="block space-y-1 text-sm">
-          Destination category
+        <label className="block text-sm">
+          {/* Room for the list's focus ring, which stands 4 px outside. */}
+          <span className="mb-1.5 block">Destination category</span>
           <select
             className="offline-field"
             value={destination}
@@ -891,7 +951,7 @@ function RepairFields({
           >
             {destinations.map((category) => (
               <option key={category.id} value={category.id}>
-                {category.name}
+                {categoryName(category.id)}
               </option>
             ))}
           </select>
@@ -1029,7 +1089,8 @@ function RepairActions({
  */
 function RepairDescription({ repair }: { repair: Repair }) {
   return (
-    <DialogDescription>
+    // A web address has no space to break at.
+    <DialogDescription className="wrap-anywhere min-w-0">
       {repair.kind === 'category'
         ? `Move writing from ${repair.source.name}. Existing writing in the destination will be kept.`
         : repair.kind === 'time'

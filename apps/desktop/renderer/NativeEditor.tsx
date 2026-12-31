@@ -3,6 +3,7 @@ import type {
   OfflineCompletion,
   OfflineEditorSnapshot,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import {
   useCallback,
@@ -28,6 +29,7 @@ import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
 import { NativeDetails } from './NativeDetails'
 import {
+  ActionMessage,
   NativeFooter,
   NativeHeaderActions,
   NativeStatusActions,
@@ -200,7 +202,7 @@ function PreparedEditor({
     if (noteId === null) return
     const note = workspace.categories.find((entry) => entry.id === noteId)
     setFeedback({
-      text: `Restored to ${note?.name ?? 'its category'}.`,
+      text: `Restored to ${note ? getCategoryPath(note, workspace.categories) : 'its category'}.`,
       ...(noteId !== workspace.selectedCategoryId
         ? { categoryId: noteId }
         : {}),
@@ -317,6 +319,15 @@ function PreparedEditor({
             main={main}
             busy={state.busy}
             actions={<NativeStatusActions {...statusProps} />}
+            message={
+              feedback && (
+                <ActionMessage
+                  feedback={feedback}
+                  onDismiss={() => setFeedback(null)}
+                  onSelect={select}
+                />
+              )
+            }
             onClose={closeDetails}
             onUndo={undo}
             onSelect={select}

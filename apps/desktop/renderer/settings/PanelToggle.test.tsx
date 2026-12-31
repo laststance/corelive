@@ -167,6 +167,34 @@ describe('PanelToggle', () => {
     expect(screen.getByText('Failed to update setting')).toBeInTheDocument()
   })
 
+  // Value: protects=noticing a save that failed; fails_when=the reason stands below the window's edge or is not announced; no_claim=real scrolling, which was measured in a browser because happy-dom has no layout.
+  test('a failed save is announced and brought into view', async () => {
+    // Arrange
+    installElectronAPI({
+      floatingPanels: {
+        getLiveEditorAlwaysOnTop: vi.fn().mockResolvedValue(true),
+        setLiveEditorAlwaysOnTop: vi
+          .fn()
+          .mockRejectedValue(new Error('main process unavailable')),
+      },
+    })
+    const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+    const user = userEvent.setup()
+    render(
+      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+    )
+    const pinSwitch = await screen.findByRole('switch', { name: 'Keep on top' })
+    await waitFor(() => expect(pinSwitch).toBeChecked())
+
+    // Act
+    await user.click(pinSwitch)
+
+    // Assert
+    const reason = await screen.findByRole('alert')
+    expect(reason).toHaveTextContent('Failed to update setting')
+    expect(scrollIntoView.mock.contexts).toContain(reason)
+  })
+
   test('shows the pin saved elsewhere when the Settings window regains focus', async () => {
     // Arrange: the pin loads on, then another surface turns it off.
     const getPin = vi.fn().mockResolvedValueOnce(true).mockResolvedValue(false)

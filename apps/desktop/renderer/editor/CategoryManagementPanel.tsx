@@ -206,7 +206,7 @@ export function CategoryManagementPanel({
             value={name}
             onChange={(event) => setName(event.target.value)}
             aria-invalid={error !== null}
-            className="h-8 rounded-md border bg-background px-2"
+            className="border-control-border h-8 rounded-md border bg-background px-2"
           />
         </>
       )}
@@ -215,7 +215,7 @@ export function CategoryManagementPanel({
         id={`${formId}-color`}
         value={color}
         onChange={(event) => setColor(event.target.value)}
-        className="h-8 rounded-md border bg-background px-2"
+        className="border-control-border h-8 rounded-md border bg-background px-2"
       >
         {CATEGORY_COLORS.map((option) => (
           <option key={option} value={option}>
@@ -230,7 +230,7 @@ export function CategoryManagementPanel({
             id={`${formId}-parent`}
             value={parentId ?? ''}
             onChange={(event) => setParentId(event.target.value || null)}
-            className="h-8 rounded-md border bg-background px-2"
+            className="border-control-border h-8 rounded-md border bg-background px-2"
           >
             <option value="">Top level</option>
             {roots.map((category) => (
@@ -282,7 +282,7 @@ export function CategoryManagementPanel({
             id={`${formId}-destination`}
             value={destinationId ?? ''}
             onChange={(event) => setDestinationId(event.target.value || null)}
-            className="h-8 rounded-md border bg-background px-2"
+            className="border-control-border h-8 rounded-md border bg-background px-2"
           >
             <option value="">Choose a category</option>
             {destinations.map((category) => (

@@ -49,6 +49,31 @@ test.each(Object.entries(THEME_TOKENS))(
   },
 )
 
+// Value: protects=reading code in notes, with every text color of Settings; fails_when=code takes the text color again, or a theme leaves the main color under 4.5:1 on the code background; no_claim=the see-through LiveEditor over other windows.
+test.each(Object.entries(THEME_TOKENS))(
+  'on the %s theme code in a note can be read on its background',
+  (_theme, tokens) => {
+    // Arrange — the 9% that MarkdownHighlights.tsx lays under code.
+    const codeBackground = formatHex(
+      interpolate(
+        [tokens['--background'], tokens['--foreground']],
+        'oklab',
+      )(0.09),
+    )
+    const highlights = readFileSync(
+      join(REPOSITORY, 'apps/desktop/renderer/editor/MarkdownHighlights.tsx'),
+      'utf8',
+    )
+
+    // Act
+    const ratio = contrastRatio(tokens['--foreground'], codeBackground)
+
+    // Assert
+    expect(ratio).toBeGreaterThanOrEqual(4.5)
+    expect(highlights).toMatch(/code: \{[^}]*color: 'var\(--foreground\)'/)
+  },
+)
+
 // Value: protects=the ring color that the contrast test measures; fails_when=base.css maps the ring classes to another color; no_claim=none beyond protects.
 test('ring classes use the measured mix', () => {
   // Arrange / Act

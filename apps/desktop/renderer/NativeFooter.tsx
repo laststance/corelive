@@ -4,7 +4,7 @@ import type {
   OfflineSyncStatus,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { Button } from '@corelive/live-editor/ui/button'
-import { AlertCircle, Undo2 } from 'lucide-react'
+import { AlertCircle, Undo2, X } from 'lucide-react'
 import { useEffect, useRef, type RefObject } from 'react'
 
 import type {
@@ -53,7 +53,11 @@ export function NativeFooter(props: FooterProps) {
       role="status"
       aria-live="polite"
     >
-      <p className="truncate leading-5">
+      {/* A long file name is cut; the tooltip has it whole. */}
+      <p
+        className="truncate leading-5"
+        title={saveCopy(props.state, props.main.workspace)}
+      >
         {saveCopy(props.state, props.main.workspace)}
       </p>
       {/* A device that was never attached (or deliberately signed out) shows only the save line. */}
@@ -148,7 +152,7 @@ export function NativeHeaderActions(props: FooterProps) {
   )
 }
 
-/** Retains recovery and action feedback inside the existing scrollable Details pane.
+/** Retains recovery and save feedback inside the existing scrollable Details pane.
  * @example <NativeStatusActions {...props} />
  */
 export function NativeStatusActions(props: FooterProps) {
@@ -157,11 +161,6 @@ export function NativeStatusActions(props: FooterProps) {
       <SaveStatus {...props} />
       <SyncStatus {...props} />
       {props.state.error && <p>{props.state.error}</p>}
-      <ActionMessage
-        feedback={props.feedback}
-        onDismiss={props.onDismiss}
-        onSelect={props.onSelect}
-      />
       <CompletionFeedback {...props} />
     </div>
   )
@@ -298,17 +297,26 @@ function SyncStatus({ main, store, run }: FooterProps) {
 }
 
 /** Announces an actual action result and offers optional navigation after cross-category restoration.
+ * {@link NativeDetails} shows it below its lists.
  * @example <ActionMessage feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */
-function ActionMessage({
+export function ActionMessage({
   feedback,
   onDismiss,
   onSelect,
-}: Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
-  if (!feedback) return null
+}: {
+  feedback: ActionFeedback
+} & Pick<FooterProps, 'onDismiss' | 'onSelect'>) {
   return (
-    <div className="flex flex-wrap items-center gap-x-2">
-      <p role="status">{feedback.text}</p>
+    <div className="flex items-center">
+      <p
+        role="status"
+        // Two lines leave room for the lists in the lowest window; the tooltip has the rest.
+        className="line-clamp-2 min-w-0 flex-1 py-1 text-xs"
+        title={feedback.text}
+      >
+        {feedback.text}
+      </p>
       {feedback.categoryId !== undefined && (
         <Button
           className="offline-action"
@@ -324,9 +332,10 @@ function ActionMessage({
         variant="ghost"
         size="sm"
         aria-label="Dismiss message"
+        title="Dismiss"
         onClick={onDismiss}
       >
-        Dismiss
+        <X aria-hidden="true" />
       </Button>
     </div>
   )
