@@ -1,0 +1,339 @@
+/**
+ * Connects the agents of {@link AGENTS} with this CoreLive, for Settings ▸ AI agents.
+ *
+ * The state comes from the agent's own settings. Every change goes through the agent's own command,
+ * so CoreLive never writes a file that belongs to an agent. No agent session and no model starts.
+ *
+ * @module agentConnections
+ */
+import { readFile } from 'node:fs/promises'
+import { delimiter, dirname, join } from 'node:path'
+
+import type {
+  AgentChange,
+  AgentConnection,
+  AgentList,
+  AgentRow,
+} from '@corelive/desktop-contract/agents'
+import { z } from 'zod'
+
+import { log } from '../logger'
+
+import { AGENTS, ENTRY_NAME, type Agent } from './agentTable'
+import { askLoginShell, findCommand, runProgram, toShellLine } from './terminal'
+
+/** For the login shell, and for a command that only prints. */
+const LOOK_LIMIT_MS = 10_000
+/** For a command that changes something. Some agents start the helper once to look at it. */
+const CHANGE_LIMIT_MS = 30_000
+
+/** The part of an agent's entry that says what it starts, and whether it does. */
+const EntrySchema = z.object({
+  command: z.string().optional(),
+  args: z.array(z.string()).nullish(),
+  disabled: z.boolean().optional(),
+  enabled: z.boolean().optional(),
+})
+type Entry = z.infer<typeof EntrySchema>
+const SettingsFileSchema = z.object({
+  mcpServers: z.record(z.string(), z.unknown()).nullish(),
+})
+/** What `codex mcp get --json` prints. */
+const PrintedEntrySchema = EntrySchema.extend({ transport: EntrySchema })
+
+/** What {@link createAgentConnections} needs from the running app. */
+interface AgentConnectionsOptions {
+  /** `Contents/Resources` of the running app. */
+  resources: string
+  /** False in a run from a checkout, which has no helper that an agent could start. */
+  isPackaged: boolean
+  /** Asked at every look, because the person can move the app at any time. */
+  isInApplicationsFolder: () => boolean
+  /** The data folder that this run was started with, as test builds are; null for the usual one. */
+  dataFolder: string | null
+  /** The home folder that the agents get. */
+  home: string
+  /** The home folder of the account. A run with another one cannot touch the person's agents. */
+  accountHome: string
+  /** The person's login shell. */
+  shell: string
+  /** The variables of this process. */
+  env: NodeJS.ProcessEnv
+  /** Where Homebrew and installers put commands; tests name folders of their own. */
+  systemFolders?: string[]
+  /** Shorter limits for tests. */
+  limits?: { look: number; change: number }
+}
+
+/** What one look at an agent found. */
+interface Look {
+  connection: AgentConnection
+  /** Whether the name is taken, also by an entry that is turned off. */
+  hasEntry: boolean
+}
+
+/**
+ * Creates the list behind Settings ▸ AI agents. `main.ts` calls it once and connects it to IPC.
+ * @param options - Paths and abilities of the running app.
+ * @returns
+ * - `list`: every agent with its state
+ * - `change`: connects or disconnects one agent and says what its settings hold afterwards. A second
+ *   press while the first one runs gets the answer of the first
+ * - `installPage`: the address where an agent can be installed; null for an unknown agent
+ * @example
+ * const agents = createAgentConnections({ resources: process.resourcesPath, … })
+ * const { failure } = await agents.change('codex', true)
+ */
+export function createAgentConnections({
+  resources,
+  isPackaged,
+  isInApplicationsFolder,
+  dataFolder,
+  home,
+  accountHome,
+  shell,
+  env,
+  systemFolders = ['/opt/homebrew/bin', '/usr/local/bin'],
+  limits = { look: LOOK_LIMIT_MS, change: CHANGE_LIMIT_MS },
+}: AgentConnectionsOptions) {
+  const helper = join(dirname(resources), 'Helpers/corelive-mcp')
+  // The helper finds a run with its own data folder only by that folder.
+  const helperArgs =
+    dataFolder === null ? [] : [`--user-data-dir=${dataFolder}`]
+
+  const findPlace = (): AgentList['place'] => {
+    // Such a run must not take the agents away from the installed app.
+    if (!isPackaged || (dataFolder !== null && home === accountHome))
+      return 'test-build'
+    return isInApplicationsFolder() ? 'ready' : 'outside-applications'
+  }
+
+  let question: ReturnType<typeof askLoginShell> | undefined
+  const ask = async (): ReturnType<typeof askLoginShell> => {
+    const variables = AGENTS.flatMap(({ settings }) => settings.variable ?? [])
+    const answer = await askLoginShell(shell, ['PATH', ...variables], {
+      cwd: home,
+      env,
+      limitMs: limits.look,
+    })
+    // A shell that was too slow once gets another chance at the next look.
+    if (answer === null) question = undefined
+    return answer
+  }
+  /** Gets the folders and the variables that the agents' commands have in Terminal. */
+  const openTerminal = async () => {
+    question ??= ask()
+    const answer = await question
+    const path = answer?.PATH?.split(delimiter) ?? []
+    const folders = [
+      ...path,
+      join(home, '.local/bin'),
+      ...systemFolders,
+      ...(env.PATH?.split(delimiter) ?? []),
+    ]
+    const set = Object.entries(answer ?? {}).filter(([, value]) => value !== '')
+    return {
+      path,
+      folders,
+      env: {
+        ...env,
+        ...Object.fromEntries(set),
+        HOME: home,
+        PATH: [...new Set(folders)].filter(Boolean).join(delimiter),
+      } as NodeJS.ProcessEnv,
+    }
+  }
+  type Terminal = Awaited<ReturnType<typeof openTerminal>>
+
+  const settingsFile = ({ settings }: Agent, terminal: Terminal): string =>
+    join(
+      (settings.variable && terminal.env[settings.variable]) ||
+        join(home, settings.folder),
+      settings.file,
+    )
+
+  /**
+   * Reads the entry of CoreLive from the settings of an agent.
+   * @throws When they cannot be read. The message can quote them, so it goes nowhere.
+   */
+  const readEntry = async (
+    agent: Agent,
+    program: string,
+    terminal: Terminal,
+  ): Promise<Entry | null> => {
+    if (agent.print) {
+      const result = await runProgram(program, agent.print, {
+        cwd: home,
+        env: terminal.env,
+        limitMs: limits.look,
+      })
+      if (result.end !== 'exit') throw new Error('No answer')
+      if (result.code === 0) {
+        const { transport, ...rest } = PrintedEntrySchema.parse(
+          JSON.parse(result.output),
+        )
+        return { ...rest, ...transport }
+      }
+      if (result.errors.includes('No MCP server named')) return null
+      throw new Error('Not readable')
+    }
+    const text = await readFile(settingsFile(agent, terminal), 'utf8').catch(
+      (error: NodeJS.ErrnoException) => {
+        // The agent has no settings yet.
+        if (error.code === 'ENOENT') return ''
+        throw error
+      },
+    )
+    if (text.trim() === '') return null
+    const { mcpServers } = SettingsFileSchema.parse(parseJsonWithComments(text))
+    const entry = mcpServers?.[ENTRY_NAME]
+    return entry === undefined ? null : EntrySchema.parse(entry)
+  }
+
+  /** Compares the entry of an agent with the helper of this app. */
+  const lookAt = async (
+    agent: Agent,
+    program: string,
+    terminal: Terminal,
+  ): Promise<Look> => {
+    let entry: Entry | null
+    try {
+      entry = await readEntry(agent, program, terminal)
+    } catch {
+      const file = settingsFile(agent, terminal)
+      return {
+        connection: {
+          state: 'unreadable',
+          file: file.startsWith(`${home}/`)
+            ? `~${file.slice(home.length)}`
+            : file,
+        },
+        hasEntry: false,
+      }
+    }
+    if (entry === null) return { connection: { state: 'off' }, hasEntry: false }
+    if (entry.disabled || entry.enabled === false)
+      return { connection: { state: 'off' }, hasEntry: true }
+    const isThisApp =
+      entry.command === helper &&
+      JSON.stringify(entry.args ?? []) === JSON.stringify(helperArgs)
+    return {
+      connection: isThisApp
+        ? { state: 'on' }
+        : {
+            state: 'other',
+            app:
+              /^(.+\.app)\/Contents\/Helpers\/corelive-mcp$/.exec(
+                entry.command ?? '',
+              )?.[1] ?? null,
+          },
+      hasEntry: true,
+    }
+  }
+
+  const toRow = (agent: Agent, connection: AgentConnection): AgentRow => ({
+    id: agent.id,
+    name: agent.name,
+    connection,
+    alsoReads: agent.alsoReads ?? null,
+    hint: agent.hint ?? null,
+  })
+
+  const list = async (): Promise<AgentList> => {
+    const terminal = await openTerminal()
+    const rows = await Promise.all(
+      AGENTS.map(async (agent) => {
+        const program = await findCommand(agent.command, terminal.folders)
+        return toRow(
+          agent,
+          program === null
+            ? { state: 'missing' }
+            : (await lookAt(agent, program, terminal)).connection,
+        )
+      }),
+    )
+    return { place: findPlace(), helper, agents: rows }
+  }
+
+  const run = async (agent: Agent, isWanted: boolean): Promise<AgentChange> => {
+    const terminal = await openTerminal()
+    const program = await findCommand(agent.command, terminal.folders)
+    if (program === null)
+      return { agent: toRow(agent, { state: 'missing' }), failure: null }
+
+    /** The commands that lead from what is there to what the person wants. */
+    const stepsFrom = ({ connection, hasEntry }: Look): string[][] => {
+      if (!isWanted) return hasEntry ? [agent.disconnect] : []
+      if (connection.state === 'on') return []
+      return [
+        ...(hasEntry && agent.refusesKnownName ? [agent.disconnect] : []),
+        [...agent.connect, helper, ...helperArgs],
+      ]
+    }
+    const before = await lookAt(agent, program, terminal)
+    // The agent would stop at its own settings too.
+    if (before.connection.state === 'unreadable')
+      return { agent: toRow(agent, before.connection), failure: null }
+
+    let isLate = false
+    for (const step of stepsFrom(before)) {
+      const result = await runProgram(program, step, {
+        cwd: home,
+        env: terminal.env,
+        limitMs: limits.change,
+      })
+      isLate = result.end === 'timeout'
+      if (isLate) break
+    }
+
+    // Some agents report success without a change, and an error for what is there already.
+    const after = await lookAt(agent, program, terminal)
+    const missing = stepsFrom(after)
+    const row = toRow(agent, after.connection)
+    if (missing.length === 0) return { agent: row, failure: null }
+    log.warn(`Could not change the connection with ${agent.id}`, { isLate })
+    const name = terminal.path.includes(dirname(program))
+      ? agent.command
+      : program
+    return {
+      agent: row,
+      failure: {
+        reason: isLate ? 'timeout' : 'refused',
+        command: missing
+          .map((step) => toShellLine([name, ...step]))
+          .join(' && '),
+      },
+    }
+  }
+
+  const running = new Map<string, Promise<AgentChange>>()
+  return {
+    list,
+    change: async (id: string, isWanted: boolean): Promise<AgentChange> => {
+      const agent = AGENTS.find((known) => known.id === id)
+      if (!agent) throw new Error('Unknown agent')
+      if (findPlace() !== 'ready')
+        throw new Error('This copy of CoreLive cannot connect agents')
+      const current = running.get(id)
+      if (current) return current
+      const change = run(agent, isWanted).finally(() => running.delete(id))
+      running.set(id, change)
+      return change
+    },
+    installPage: (id: string): string | null =>
+      AGENTS.find((agent) => agent.id === id)?.installPage ?? null,
+  }
+}
+
+/**
+ * Reads JSON with comments and trailing commas, which some agents allow in their settings.
+ * @throws When the text is no JSON.
+ * @example parseJsonWithComments('{ "a": 1, // why\n }') // { a: 1 }
+ */
+export function parseJsonWithComments(text: string): unknown {
+  // Each pattern takes whole strings first, so that nothing inside a string is touched.
+  const isolated = text
+    .replace(/("(?:\\.|[^"\\])*")|\/\/.*|\/\*[\s\S]*?\*\//g, '$1')
+    .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, '$1')
+  return JSON.parse(isolated)
+}

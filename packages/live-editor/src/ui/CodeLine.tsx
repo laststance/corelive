@@ -1,0 +1,76 @@
+'use client'
+
+import { Check, Copy } from 'lucide-react'
+import { Fragment, useState } from 'react'
+
+import { cn } from '../cn'
+import { useMounted } from '../hooks/use-mounted'
+
+import { Button } from './button'
+
+const copyInBrowser = async (text: string): Promise<void> =>
+  navigator.clipboard.writeText(text)
+
+/**
+ * A command or a folder that a person takes along, with a button that copies it.
+ *
+ * The public pages and Settings ▸ AI agents use it. It breaks after a space or a slash and never
+ * inside a word, because a person may type it.
+ * @param children - The text that the button copies, letter by letter.
+ * @param label - What the button copies, for a screen reader: "Copy the command".
+ * @param copy - How to copy where the clipboard of the browser is closed, as in the Mac app.
+ * @param refusal - What to do by hand when copying failed.
+ * @example <CodeLine label="Copy the folder">~/Library</CodeLine>
+ */
+export function CodeLine({
+  children,
+  label,
+  copy = copyInBrowser,
+  refusal = 'The browser did not allow it. Select the text and copy it.',
+}: {
+  children: string
+  label: string
+  copy?: (text: string) => Promise<unknown>
+  refusal?: string
+}) {
+  const isScripted = useMounted()
+  const [result, setResult] = useState<'copied' | 'failed' | null>(null)
+
+  /** Copies the text, or says how to do it by hand when that is refused. */
+  const press = async (): Promise<void> => {
+    try {
+      await copy(children)
+      setResult('copied')
+    } catch {
+      setResult('failed')
+    }
+  }
+
+  return (
+    <div className="mt-2">
+      <div className="bg-muted/40 flex items-start gap-2 rounded-lg border p-1.5 pl-3 text-foreground">
+        <code className="type-data min-w-0 flex-1 self-center py-1 leading-5">
+          {children.split(/(?<=[ /])(?!\/)/).map((part, index) => (
+            <Fragment key={index}>
+              <wbr />
+              <span className="whitespace-nowrap">{part}</span>
+            </Fragment>
+          ))}
+        </code>
+        <Button
+          variant="ghost"
+          aria-label={label}
+          onClick={press}
+          className={cn('shrink-0 px-2.5', !isScripted && 'invisible')}
+        >
+          {result === 'copied' ? <Check /> : <Copy />}
+          Copy
+        </Button>
+      </div>
+      <p role="status" className="type-small text-muted-foreground">
+        {result === 'copied' && 'Copied.'}
+        {result === 'failed' && refusal}
+      </p>
+    </div>
+  )
+}

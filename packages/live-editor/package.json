@@ -12,6 +12,7 @@
     "./hooks/*": "./src/hooks/*.ts",
     "./ui/button": "./src/ui/button.tsx",
     "./ui/card": "./src/ui/card.tsx",
+    "./ui/CodeLine": "./src/ui/CodeLine.tsx",
     "./ui/progress": "./src/ui/progress.tsx",
     "./ui/select": "./src/ui/select.tsx",
     "./ui/label": "./src/ui/label.tsx",

@@ -1,0 +1,192 @@
+import type { AgentChange, AgentRow } from '@corelive/desktop-contract/agents'
+import { Button } from '@corelive/live-editor/ui/button'
+import { ArrowUpRight, Check } from 'lucide-react'
+import { useId, useState } from 'react'
+
+import { showMessage } from '../lib/showMessage'
+import { useSettings } from '../SettingsProvider'
+
+import { CopyText } from './CopyText'
+
+/** The first thing to ask, because every day has an answer to it. */
+const QUESTION = 'What did I finish today?'
+
+/** What the last press asked for, and why it did not happen. */
+interface Press {
+  isWanted: boolean
+  /** Null after a success, `unknown` when main gave no answer. */
+  failure: AgentChange['failure'] | 'unknown'
+}
+
+/** Says the state of an agent in one or two sentences. */
+function describe(
+  { name, connection }: AgentRow,
+  lender: AgentRow | undefined,
+): string {
+  switch (connection.state) {
+    case 'on':
+      return 'Connected'
+    case 'off':
+      return lender
+        ? `Not connected. ${name} also uses the connection of ${lender.name}.`
+        : 'Not connected'
+    case 'missing':
+      return 'Not installed'
+    case 'other':
+      return connection.app === null
+        ? `${name} has something else under the name corelive. Connect again puts CoreLive in its place.`
+        : `Connected to another copy of CoreLive: ${connection.app}`
+    case 'unreadable':
+      return `CoreLive cannot read ${connection.file}, so it changes nothing there. Correct the file, and come back to this window.`
+  }
+}
+
+/** Says why a change did not happen and what to do now. */
+function explain(name: string, failure: NonNullable<Press['failure']>): string {
+  if (failure === 'unknown')
+    return 'CoreLive could not ask for the change. Please try again.'
+  return failure.reason === 'timeout'
+    ? `${name} did not answer in 30 seconds. Try again, or run this command in Terminal:`
+    : `${name} did not make the change. Run this command in Terminal to see why:`
+}
+
+/**
+ * One agent: its name, its state, and the one button that changes it.
+ *
+ * The button stays the same element while its word changes, so the keyboard focus stays on it.
+ * While a command runs it takes no press. {@link AgentsSection} shows one for each agent.
+ *
+ * @param agent - The agent and its state, as main found them.
+ * @param canChange - False where a registration would not last; the state is shown then.
+ * @param lender - A connected agent whose servers this one starts as well.
+ * @param onChange - Connects (true) or disconnects (false), and answers with what is there now.
+ * @example <AgentRowItem agent={agent} canChange lender={undefined} onChange={change} />
+ */
+export function AgentRowItem({
+  agent,
+  canChange,
+  lender,
+  onChange,
+}: {
+  agent: AgentRow
+  canChange: boolean
+  lender: AgentRow | undefined
+  onChange: (id: string, isWanted: boolean) => Promise<AgentChange>
+}) {
+  const { api } = useSettings()
+  const stateId = useId()
+  const [work, setWork] = useState<'Connecting…' | 'Disconnecting…' | null>(
+    null,
+  )
+  const [press, setPress] = useState<Press | null>(null)
+  const { name, connection } = agent
+  const isOn = connection.state === 'on'
+
+  /** Asks main for the other state and keeps the reason when it did not happen. */
+  const change = async (): Promise<void> => {
+    if (work) return
+    const isWanted = !isOn
+    setPress(null)
+    setWork(isWanted ? 'Connecting…' : 'Disconnecting…')
+    const answer = await onChange(agent.id, isWanted).catch(() => null)
+    setPress({ isWanted, failure: answer ? answer.failure : 'unknown' })
+    setWork(null)
+  }
+
+  // The agent may have changed since the press, for example in Terminal.
+  const isAsPressed = press !== null && press.isWanted === isOn
+  const failure = isAsPressed ? null : press?.failure
+  const label =
+    connection.state === 'other'
+      ? 'Connect again'
+      : isOn
+        ? 'Disconnect'
+        : 'Connect'
+  const hasButton =
+    canChange &&
+    connection.state !== 'missing' &&
+    connection.state !== 'unreadable'
+
+  return (
+    <li className="py-3 first:pt-0 last:pb-0">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h3 className="settings-label">{name}</h3>
+          <p
+            id={stateId}
+            role="status"
+            className="type-small leading-5 text-muted-foreground [overflow-wrap:anywhere]"
+          >
+            {isOn && !work && (
+              <Check
+                aria-hidden="true"
+                className="mr-1 inline size-3.5 align-[-2px] text-foreground"
+              />
+            )}
+            {work ?? describe(agent, lender)}
+          </p>
+        </div>
+        {hasButton && (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`${label} ${name}`}
+            aria-describedby={stateId}
+            // Not "disabled": that would take the keyboard focus away.
+            aria-disabled={work !== null}
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            onClick={() => void change()}
+          >
+            {label}
+          </Button>
+        )}
+        {connection.state === 'missing' && (
+          <Button
+            variant="link"
+            size="sm"
+            aria-label={`Install page of ${name}`}
+            className="px-0 has-[>svg]:px-0"
+            onClick={() => void api.agents.openInstallPage(agent.id)}
+          >
+            Install page
+            <ArrowUpRight aria-hidden="true" />
+          </Button>
+        )}
+      </div>
+      {/* Always there, because a screen reader reads only what changes inside of it. */}
+      <div role="status" className="type-small leading-5">
+        {isAsPressed && (
+          <p className="mt-2">
+            {isOn
+              ? `Start a new session in ${name} and ask:`
+              : 'A session that is open now may keep CoreLive until you end it.'}
+          </p>
+        )}
+      </div>
+      {isAsPressed && isOn && (
+        <div ref={showMessage}>
+          <CopyText label={`Copy the question for ${name}`}>
+            {QUESTION}
+          </CopyText>
+          {agent.hint && (
+            <p className="type-small leading-5 text-muted-foreground">
+              {agent.hint}
+            </p>
+          )}
+        </div>
+      )}
+      {failure && (
+        <div ref={showMessage} className="mt-2">
+          <p role="alert" className="type-small leading-5 text-destructive">
+            {explain(name, failure)}
+          </p>
+          {failure !== 'unknown' && (
+            <CopyText label={`Copy the command for ${name}`}>
+              {failure.command}
+            </CopyText>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
