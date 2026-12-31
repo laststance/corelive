@@ -24,6 +24,7 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import type { DurableEditorStore } from './editor/DurableEditorStore'
+import { ActionMessage, type ActionFeedback } from './NativeFooter'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
 type RecoveryCopy = OfflineWorkspace['recoveryCopies'][number]
@@ -144,7 +145,7 @@ function useDetailPages(
 
 /** Presents blocked completion identities first, plus Undo for every completion and preserved writing copies.
  * Repairs open a focus-trapped dialog above this panel; Escape closes only the topmost surface.
- * @example <NativeDetails store={store} main={main} busy={busy} onClose={close} onUndo={undo} onSelect={select} onFeedback={announce} />
+ * @example <NativeDetails store={store} main={main} busy={busy} onClose={close} onUndo={undo} onSelect={select} onFeedback={announce} error={error} feedback={feedback} onDismiss={dismiss} />
  */
 export function NativeDetails({
   store,
@@ -155,20 +156,26 @@ export function NativeDetails({
   onSelect,
   onFeedback,
   actions,
-  message,
+  error,
+  feedback,
+  onDismiss,
 }: {
   store: DurableEditorStore
   main: ReadySnapshot
   busy: boolean
   actions?: ReactNode
-  /** The result of the last action; it stands below the lists, so scrolling never hides it. */
-  message?: ReactNode
+  /** Why the last action failed. Like {@link feedback} it stands below the lists, so scrolling never hides it. */
+  error: string | null
+  /** The result of the last action. */
+  feedback: ActionFeedback | null
+  onDismiss: () => void
   onClose: () => void
   onUndo: (completion: OfflineCompletion) => Promise<void>
   onSelect: (categoryId: string) => Promise<void>
   onFeedback: (text: string) => void
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
+  const pane = useRef<HTMLDivElement>(null)
   const messageSlot = useRef<HTMLDivElement>(null)
   const repairOpener = useRef<HTMLElement | null>(null)
   const [offsets, setOffsets] = useState({ details: 0, undo: 0, recovery: 0 })
@@ -187,14 +194,15 @@ export function NativeDetails({
   useEffect(() => {
     heading.current?.focus()
   }, [])
+  useEffect(() => {
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- the message to focus exists only after this render
+    if (!feedback?.isUndo) return
+    const focused = document.activeElement
+    // The pressed button goes away with its row. Someone who works outside of Details keeps their place.
+    if (focused === document.body || pane.current?.contains(focused))
+      messageSlot.current?.focus()
+  }, [feedback])
   const categoryName = (id: string): string => nameCategory(categories, id)
-  /** Undoes a completion and moves the focus to the message, because the row goes away with its button.
-   * @example void undoFromList(completion)
-   */
-  const undoFromList = async (completion: OfflineCompletion): Promise<void> => {
-    await onUndo(completion)
-    requestAnimationFrame(() => messageSlot.current?.focus())
-  }
   /** Shows the page that a press of Next or Previous loads.
    * The button can be off on that page, so the focus goes to its list; there Escape still closes Details.
    * @example turnTo(event.currentTarget, 'undo', 20)
@@ -250,6 +258,7 @@ export function NativeDetails({
 
   return (
     <div
+      ref={pane}
       className="flex min-h-0 min-w-0 flex-1 flex-col gap-2"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented && !repair) {
@@ -401,7 +410,7 @@ export function NativeDetails({
                       className="offline-action"
                       variant="outline"
                       disabled={busy || data.loading}
-                      onClick={() => void undoFromList(completion)}
+                      onClick={() => void onUndo(completion)}
                     >
                       Undo
                     </Button>
@@ -533,13 +542,28 @@ export function NativeDetails({
           />
         )}
       </section>
-      {message && (
+      {(error || feedback) && (
         <div
           ref={messageSlot}
           tabIndex={-1}
           className="shrink-0 rounded border border-border bg-popover pl-3 text-sm text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
-          {message}
+          {error && (
+            <p className="line-clamp-2 py-2 pr-3 text-xs" title={error}>
+              {error}
+            </p>
+          )}
+          {feedback && (
+            <ActionMessage
+              feedback={feedback}
+              onDismiss={() => {
+                onDismiss()
+                // The pressed button goes away; from the title Escape still closes Details.
+                heading.current?.focus({ preventScroll: true })
+              }}
+              onSelect={onSelect}
+            />
+          )}
         </div>
       )}
     </div>
@@ -649,7 +673,7 @@ function RepairDialog({
         }}
       >
         <DialogTitle>{title}</DialogTitle>
-        <RepairDescription repair={repair} />
+        <RepairDescription repair={repair} categoryName={categoryName} />
         <RepairFields
           repair={repair}
           destinations={destinations}
@@ -797,7 +821,9 @@ function RemovedCategories({
         .filter((category) => category.removed)
         .map((category) => (
           <div key={category.id} className="border-t border-border py-2">
-            <p className="break-words">{category.name}</p>
+            <p className="break-words">
+              {nameCategory(categories, category.id)}
+            </p>
             <Button
               className="offline-action"
               variant="outline"
@@ -1085,14 +1111,20 @@ function RepairActions({
 }
 
 /** Explains preservation and the consequence of the currently confirmed repair.
- * @example <RepairDescription repair={repair} />
+ * @example <RepairDescription repair={repair} categoryName={categoryName} />
  */
-function RepairDescription({ repair }: { repair: Repair }) {
+function RepairDescription({
+  repair,
+  categoryName,
+}: {
+  repair: Repair
+  categoryName: (id: string) => string
+}) {
   return (
     // A web address has no space to break at.
     <DialogDescription className="wrap-anywhere min-w-0">
       {repair.kind === 'category'
-        ? `Move writing from ${repair.source.name}. Existing writing in the destination will be kept.`
+        ? `Move writing from ${categoryName(repair.source.id)}. Existing writing in the destination will be kept.`
         : repair.kind === 'time'
           ? 'Review the original time before confirming a correction. The original timestamp stays in the record.'
           : repair.kind === 'recovery'

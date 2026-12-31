@@ -103,10 +103,12 @@ export async function startPopup(
   let isReady = false
   const update = (): void => {
     const kept = keptTitleLength(title.value, address)
-    limit.textContent =
+    const hint =
       kept === null
         ? ''
         : `Too long. CoreLive keeps the first ${kept} characters.`
+    // Writing the same text again would make a screen reader say it for every letter.
+    if (limit.textContent !== hint) limit.textContent = hint
     button.disabled = !isReady || finishedTask(title.value, address) === ''
   }
   const loadCategories = async (): Promise<boolean> => {

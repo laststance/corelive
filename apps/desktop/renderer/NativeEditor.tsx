@@ -29,7 +29,6 @@ import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
 import { NativeDetails } from './NativeDetails'
 import {
-  ActionMessage,
   NativeFooter,
   NativeHeaderActions,
   NativeStatusActions,
@@ -206,6 +205,7 @@ function PreparedEditor({
       ...(noteId !== workspace.selectedCategoryId
         ? { categoryId: noteId }
         : {}),
+      isUndo: true,
     })
   }
   const closeDetails = (): void => {
@@ -319,15 +319,9 @@ function PreparedEditor({
             main={main}
             busy={state.busy}
             actions={<NativeStatusActions {...statusProps} />}
-            message={
-              feedback && (
-                <ActionMessage
-                  feedback={feedback}
-                  onDismiss={() => setFeedback(null)}
-                  onSelect={select}
-                />
-              )
-            }
+            error={state.error}
+            feedback={feedback}
+            onDismiss={() => setFeedback(null)}
             onClose={closeDetails}
             onUndo={undo}
             onSelect={select}

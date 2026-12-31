@@ -101,6 +101,18 @@ interface PanelToggleProps {
 }
 
 /**
+ * Brings a message into view once, when it appears.
+ *
+ * React calls a ref again when it gets a new function, so this one stands outside of
+ * {@link PanelToggle}: a later render must not pull back someone who scrolled on.
+ * @param message - The element, or null when it goes away.
+ * @example <p ref={showMessage}>Failed to update setting</p>
+ */
+function showMessage(message: HTMLElement | null): void {
+  message?.scrollIntoView({ block: 'nearest' })
+}
+
+/**
  * A single labeled keep-on-top / visibility toggle backed by one panel setting.
  * Renders nothing when the setting's preload methods are absent (web or an
  * outdated desktop preload), so a skewed install simply omits the row rather
@@ -165,7 +177,7 @@ export const PanelToggle = function PanelToggle({
       {error && (
         <p
           // The window can be lower than this row, and nobody looks below its edge.
-          ref={(message) => message?.scrollIntoView({ block: 'nearest' })}
+          ref={showMessage}
           role="alert"
           className="text-xs text-destructive"
         >

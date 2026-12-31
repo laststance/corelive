@@ -488,6 +488,66 @@ test('after Undo in Details the focus is on the message', async () => {
   expect(screen.getByRole('button', { name: 'View' })).toHaveFocus()
 })
 
+// Value: protects=the keyboard after a message is put away; fails_when=the focus falls on the page, where Escape does not close Details; no_claim=none beyond protects.
+test('after a message in Details is dismissed, Escape still closes Details', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Dismiss message' }),
+  )
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.queryByText('Restored to Reading / Books.')).toBeNull()
+  expect(
+    await screen.findByRole('textbox', { name: 'Write one thing' }),
+  ).toBeVisible()
+})
+
+// Value: protects=knowing that an Undo far down in the list failed; fails_when=the reason stands inside the lists, where scrolling hides it; no_claim=what is visible, because happy-dom has no layout.
+test('the reason for a failed Undo stands below the lists', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  fixture.host.command = async () => ({ ok: false, reason: 'invalid-row' })
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+
+  // Assert
+  const lists = screen.getByRole('region', { name: 'Completion details' })
+  const reasons = await screen.findAllByText(/^Could not save/)
+  expect(reasons.some((reason) => lists.contains(reason))).toBe(false)
+  expect(reasons.at(-1)).toBeVisible()
+})
+
+// Value: protects=moving the writing of the right one of two deleted categories; fails_when=its name stands without its parent; no_claim=none beyond protects.
+test('a removed category is named with its parent, in the list and in its dialog', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  const snapshot = await fixture.host.snapshot()
+  if (snapshot.phase !== 'ready') throw new Error('The editor is not ready')
+  snapshot.workspace.categories.at(-1)!.removed = true
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Move writing' }))
+
+  // Assert
+  expect(screen.getByText('Work / Books')).toBeInTheDocument()
+  expect(screen.getByText(/^Move writing from Work \/ Books\./)).toBeVisible()
+})
+
 // Value: protects=telling two long file names apart; fails_when=the cut line has no tooltip with the whole name; no_claim=how a browser shows it.
 test('the footer has the whole name of a file in its tooltip', async () => {
   // Arrange

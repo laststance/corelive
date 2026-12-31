@@ -252,6 +252,29 @@ test('a title that is too long says how much CoreLive keeps', async () => {
   expect(title).toHaveValue('a'.repeat(240))
 })
 
+// Value: protects=typing with a screen reader; fails_when=the same hint is written again for every letter, which is said again each time; no_claim=what a screen reader says.
+test('the hint about a long title stays as it is while the reader types', async () => {
+  // Arrange
+  const { user } = await openPopup([CATEGORIES], {
+    title: 'a'.repeat(240),
+    url: 'https://example.com/trees',
+  })
+  const hint = screen.getByText(
+    'Too long. CoreLive keeps the first 228 characters.',
+  )
+  const writtenText = hint.firstChild
+
+  // Act
+  await user.type(
+    screen.getByRole('textbox', { name: 'Finished task' }),
+    ' and why',
+  )
+
+  // Assert
+  expect(hint.firstChild).toBe(writtenText)
+  expect(hint).toBeVisible()
+})
+
 // Value: protects=a category deleted while the popup is open; fails_when=the old list stays or the title is lost; no_claim=none beyond protects.
 test('when the category is gone, the popup loads the list again and keeps the title', async () => {
   // Arrange

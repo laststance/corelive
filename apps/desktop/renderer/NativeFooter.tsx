@@ -16,6 +16,8 @@ export type ActionFeedback = {
   text: string
   categoryId?: string
   expiresAt?: number
+  /** Undo takes away the button that was pressed, so {@link NativeDetails} moves the focus to the message. */
+  isUndo?: true
 }
 export type ActionOutcome = {
   success: string
@@ -160,7 +162,6 @@ export function NativeStatusActions(props: FooterProps) {
     <div className="space-y-3 border-b border-border pb-3">
       <SaveStatus {...props} />
       <SyncStatus {...props} />
-      {props.state.error && <p>{props.state.error}</p>}
       <CompletionFeedback {...props} />
     </div>
   )
