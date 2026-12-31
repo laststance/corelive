@@ -77,40 +77,42 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             'xl:grid-cols-[minmax(0,1fr)_400px] xl:grid-rows-[auto_auto_1fr]',
         )}
       >
-        <div className="max-w-[34rem] space-y-10">
-          {before && (
-            <section
-              aria-labelledby="before-you-start"
-              className="flex gap-3 rounded-lg border p-4"
-            >
-              <TriangleAlert
-                aria-hidden="true"
-                className="mt-0.5 size-5 shrink-0"
-              />
-              <div>
-                <h2 id="before-you-start" className="font-semibold">
-                  Before you start
-                </h2>
-                <p className="mt-1 text-pretty leading-6">
-                  <InlineText text={before} />
-                </p>
-              </div>
-            </section>
-          )}
-          {steps && (
-            <section aria-labelledby="steps">
-              <h2
-                id="steps"
-                className={stepsTitle ? 'type-h2 mb-5' : 'sr-only'}
+        {(before || steps) && (
+          <div className="max-w-[34rem] space-y-10">
+            {before && (
+              <section
+                aria-labelledby="before-you-start"
+                className="flex gap-3 rounded-lg border p-4"
               >
-                {stepsTitle ?? 'Steps'}
-              </h2>
-              <Steps steps={steps} />
-            </section>
-          )}
-          {/* The sign belongs to the last step, wherever that is. */}
-          {steps && article.worked && <Worked text={article.worked} />}
-        </div>
+                <TriangleAlert
+                  aria-hidden="true"
+                  className="mt-0.5 size-5 shrink-0"
+                />
+                <div>
+                  <h2 id="before-you-start" className="font-semibold">
+                    Before you start
+                  </h2>
+                  <p className="mt-1 text-pretty leading-6">
+                    <InlineText text={before} />
+                  </p>
+                </div>
+              </section>
+            )}
+            {steps && (
+              <section aria-labelledby="steps">
+                <h2
+                  id="steps"
+                  className={stepsTitle ? 'type-h2 mb-5' : 'sr-only'}
+                >
+                  {stepsTitle ?? 'Steps'}
+                </h2>
+                <Steps steps={steps} />
+              </section>
+            )}
+            {/* The sign belongs to the last step, wherever that is. */}
+            {steps && article.worked && <Worked text={article.worked} />}
+          </div>
+        )}
         {picture && (
           <div
             className={cn(

@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import { useMounted } from '@/hooks/use-mounted'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
-import { findHelp } from '../_content/findHelp'
+import { wordsOf } from '../_content/findHelp'
 
 /**
  * Offers the page of the help whose address looks most like the one that is not there.
@@ -22,19 +22,24 @@ export function ClosestPage({
 }) {
   // The server makes this page once for every wrong address, so only the browser knows which one it is.
   const isScripted = useMounted()
-  const words = (usePathname() ?? '').split('/').filter(Boolean).join(' ')
-  const { groups, isClose } = findHelp(
-    pages.map(({ href, title }) => ({
-      href,
-      title,
-      detail: '',
-      group: '',
-      words: href.replace(/^\/help\//, '').replace(/[/-]/g, ' '),
-    })),
-    words.replace(/^help\b/, '').replaceAll('-', ' '),
+  const wrong = wordsOf(
+    (usePathname() ?? '').replace(/^\/help\b/, '').replace(/[/-]/g, ' '),
   )
-  const closest = groups[0]?.entries[0]
-  if (!isScripted || isClose || !closest) return null
+  const [closest] = pages
+    .map((page) => {
+      const right = page.href.split('/').at(-1)!.split('-')
+      const known = right.filter((word) =>
+        wrong.some((typed) => typed.startsWith(word) || word.startsWith(typed)),
+      )
+      return {
+        ...page,
+        share: known.length / Math.max(right.length, wrong.length),
+      }
+    })
+    // One word of three is no reason to think of a page.
+    .filter(({ share }) => share > 0.5)
+    .sort((left, right) => right.share - left.share)
+  if (!isScripted || !closest) return null
   return (
     <p className="mt-4 text-pretty">
       Did you look for{' '}

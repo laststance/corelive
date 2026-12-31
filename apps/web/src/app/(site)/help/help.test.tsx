@@ -608,6 +608,14 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   ).toHaveAttribute('href', '/help/daily-lines')
   cleanup()
 
+  // Act: one word of a longer address says nothing about what a person wanted
+  vi.mocked(usePathname).mockReturnValue('/help/nothing')
+  render(<NotFound />)
+
+  // Assert
+  expect(screen.queryByText(/Did you look for/)).toBeNull()
+  cleanup()
+
   // Act
   vi.mocked(usePathname).mockReturnValue('/xyz')
   render(<NotFound />)
