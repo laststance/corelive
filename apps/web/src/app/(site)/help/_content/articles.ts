@@ -933,7 +933,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'Light or dark',
-            text: 'Choose **Light**, **Dark** or **System** under **Mode**. System follows your Mac. You can choose it only with the palette **Default**.',
+            text: 'Choose **Light**, **Dark** or **System** under **Mode**. System follows your Mac, with every palette.',
           },
           {
             title: 'Other colors for all windows',

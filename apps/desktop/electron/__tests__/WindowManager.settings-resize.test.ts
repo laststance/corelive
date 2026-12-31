@@ -718,6 +718,25 @@ describe('Settings beside an open LiveEditor', () => {
     expect(settings.win.hide).toHaveBeenCalledTimes(1)
   })
 
+  // Value: protects=steps in another app that Settings explains; fails_when=a click outside a moment before takes the window away after all; no_claim=which steps those are.
+  test('stays when a step in another app began a moment after it lost the keyboard', () => {
+    // Arrange
+    const { windowManager, settings } = openBoth({
+      x: 100,
+      y: 100,
+      width: 480,
+      height: 640,
+    })
+
+    // Act
+    fireEvent(settings, 'blur')
+    windowManager.keepSettingsOpen()
+    vi.advanceTimersByTime(200)
+
+    // Assert
+    expect(settings.win.hide).not.toHaveBeenCalled()
+  })
+
   test('goes when the keyboard leaves for another app and not for LiveEditor', () => {
     // Arrange
     const { settings } = openBoth({ x: 100, y: 100, width: 480, height: 640 })
@@ -786,13 +805,15 @@ describe('Settings beside an open LiveEditor', () => {
       height: 640,
     })
     const setPosition = vi.fn()
-    Object.assign(settings.win, { setPosition })
+    const setBounds = vi.fn()
+    Object.assign(settings.win, { setPosition, setBounds })
 
     // Act
     windowManager.openSettings()
 
     // Assert
     expect(setPosition).not.toHaveBeenCalled()
+    expect(setBounds).not.toHaveBeenCalled()
   })
 
   // Value: protects=the open section and unsaved Daily lines; fails_when=the red button or Command+W ends the window, or quitting is blocked by it; no_claim=the button itself, which macOS draws.

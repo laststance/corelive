@@ -375,7 +375,10 @@ export const LiveEditorSettings = function LiveEditorSettings({
           {shortcut !== STANDARD_SHORTCUT && (
             <ResetButton
               label="Shortcut"
-              onReset={() => void handleShortcutCapture(STANDARD_SHORTCUT)}
+              onReset={() => {
+                setError('secondShortcut', null)
+                void handleShortcutCapture(STANDARD_SHORTCUT)
+              }}
             />
           )}
           <KeybindingCaptureInput

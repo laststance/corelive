@@ -233,6 +233,28 @@ describe('LiveEditorSettings', () => {
     },
   )
 
+  // Value: protects=a reason that is still true, and the place of the keyboard; fails_when=Reset leaves the old refusal of the other row, or loses the focus because no key was set; no_claim=other settings with a Reset.
+  test('Reset of an empty shortcut takes the refusal of the second one away and keeps the focus', async () => {
+    // Arrange
+    installLiveEditorBridge({
+      opacity: 0.7,
+      shortcut: '',
+      secondaryShortcut: '',
+    })
+    render(<LiveEditorSettings />)
+    const secondBox = await screen.findByLabelText('Second shortcut')
+    fireEvent.click(secondBox)
+    fireEvent.keyDown(secondBox, { code: 'KeyC', metaKey: true })
+    expect(await screen.findByRole('alert')).toBeVisible()
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Shortcut' }))
+
+    // Assert
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(screen.getByLabelText('Shortcut')).toHaveFocus()
+  })
+
   test('reverts the binding and explains why when the captured chord is already in use', async () => {
     // Arrange: load with Alt+Space bound, then make the next register attempt fail.
     installLiveEditorBridge({

@@ -215,6 +215,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
       // The label hides the text of the button, so a screen reader gets the keys from here.
       aria-describedby={cn(ariaDescribedBy, keysId)}
       aria-keyshortcuts={value || undefined}
+      data-shortcut-field
       variant="outline"
       disabled={disabled}
       onClick={startRecording}

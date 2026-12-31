@@ -1643,7 +1643,9 @@ export class WindowManager {
       setTimeout(() => {
         const isInLiveEditor = !panel.isDestroyed() && panel.isFocused()
         const isBack = !settings.isDestroyed() && settings.isFocused()
-        if (!isInLiveEditor && !isBack) hide()
+        // A resize or a step in another app can have begun since.
+        const isKept = this.settingsWindowIsResizing || this.settingsStaysOpen
+        if (!isInLiveEditor && !isBack && !isKept) hide()
       }, FOCUS_CHANGE_MS)
     })
     // Closing puts it away. Its section and what was typed there stay for the next time.

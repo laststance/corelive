@@ -76,7 +76,7 @@ export function ResetButton({
         // The button goes away with its press.
         row
           ?.querySelector<HTMLElement>(
-            '[role="slider"], [role="radio"], [aria-keyshortcuts]',
+            '[role="slider"], [role="radio"], [data-shortcut-field]',
           )
           ?.focus()
       }}
