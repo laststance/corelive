@@ -122,6 +122,28 @@ test('a switch that main cannot change says so, and the next press takes the mes
   expect(screen.queryByRole('alert')).toBeNull()
 })
 
+// Value: protects=a switch that shows what is set; fails_when=a second press while the first one is being saved sends the same choice again, and its late failure stands under a switch that worked; no_claim=how long main takes.
+test('a second press waits until the first one is saved', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  let answer = (_isSaved: boolean): void => undefined
+  const promise = new Promise<boolean>((resolve) => {
+    answer = resolve
+  })
+  fake.api.settings.setHideAppIcon.mockReturnValueOnce(promise)
+  const toggle = screen.getByRole('switch', { name: 'Hide App Icon' })
+  await user.click(toggle)
+
+  // Act
+  await user.click(toggle)
+  answer(true)
+
+  // Assert
+  await waitFor(() => expect(toggle).toBeChecked())
+  expect(fake.api.settings.setHideAppIcon).toHaveBeenCalledExactlyOnceWith(true)
+})
+
 test('persists Show in Menu Bar through main so it survives a restart', async () => {
   // Arrange
   const user = userEvent.setup()

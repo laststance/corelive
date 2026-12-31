@@ -215,7 +215,9 @@ export function CategoryManagementPanel({
       })
     if (
       !isDefault &&
-      (chosenParentId !== before.parentId || unsettled.has('categoryReparent'))
+      // The place that was deleted is no choice of the writer; another window may have moved the category since.
+      ((parentId !== before.parentId && chosenParentId !== before.parentId) ||
+        unsettled.has('categoryReparent'))
     )
       commands.push({
         type: 'categoryReparent',
@@ -263,8 +265,10 @@ export function CategoryManagementPanel({
       void create()
       return
     }
-    if (!target) return
-    const commands = editsSince(target.id, shown)
+    // The list can be read later than the category was made.
+    const editedId = target?.id ?? (isCreated ? newId : null)
+    if (!editedId) return
+    const commands = editsSince(editedId, shown)
     if (!commands.length) {
       onDone()
       return

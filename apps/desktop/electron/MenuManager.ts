@@ -13,6 +13,7 @@ import type { MenuItemConstructorOptions, MessageBoxOptions } from 'electron'
 import type { AutoUpdater } from './AutoUpdater'
 import type { ConfigManager } from './ConfigManager'
 import { log } from './logger'
+import { formatNativeBindingForDisplay } from './nativeBinding'
 import type { NoteFiles } from './offline/NoteFiles'
 import type { WindowManager } from './WindowManager'
 
@@ -500,7 +501,8 @@ Copyright © 2025 CoreLive`,
       .filter(({ accelerator }) => Boolean(accelerator))
       .map(
         ({ label, accelerator }) =>
-          `${String(accelerator)
+          // A single key such as the right Option key has a name of its own.
+          `${formatNativeBindingForDisplay(String(accelerator))
             .split('+')
             .map((key) => KEY_NAMES[key] ?? key)
             .join(' + ')}: ${label}`,

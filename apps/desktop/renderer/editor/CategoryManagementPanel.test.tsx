@@ -67,6 +67,7 @@ const LIST = [
  * @param mode - Create, or the category to edit.
  * @param trouble.refusals - Reasons by command type, each used once; nothing is saved.
  * @param trouble.lostAnswers - How many commands are saved without an answer.
+ * @param trouble.isListStale - Whether a created category stays out of the list.
  * @example const { sent, done } = openForm({ kind: 'create', initialName: '' })
  */
 function openForm(
@@ -74,9 +75,11 @@ function openForm(
   {
     refusals = {},
     lostAnswers = 0,
+    isListStale = false,
   }: {
     refusals?: Partial<Record<WorkspaceCommand['type'], string>>
     lostAnswers?: number
+    isListStale?: boolean
   } = {},
 ) {
   const sent: WorkspaceCommand[] = []
@@ -99,7 +102,7 @@ function openForm(
         delete refusals[command.type]
         return { ok: false, reason }
       }
-      if (command.type === 'categoryCreate' && !isRepeated)
+      if (command.type === 'categoryCreate' && !isRepeated && !isListStale)
         setCategories((current) => [
           ...current,
           {
@@ -457,4 +460,57 @@ test('a long text from the search field fits into the name', async () => {
 
   // Assert
   expect(sent).toMatchObject([{ name: 'n'.repeat(255) }])
+})
+
+// Value: protects=where another window put a category; fails_when=its first place was deleted and the form writes "Top level" over the new one; no_claim=none beyond protects.
+test('a place that was deleted after the first try is not sent as a change', async () => {
+  // Arrange — made inside "Work" without an answer; then "Work" is deleted.
+  const { sent, done, user, remove } = openForm(
+    { kind: 'create', initialName: 'Diary' },
+    { lostAnswers: 1 },
+  )
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Inside' }),
+    'Work',
+  )
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+  act(() => remove(WORK.id))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+
+  // Assert
+  expect(sent.map(({ type }) => type)).toEqual([
+    'categoryCreate',
+    'categoryCreate',
+  ])
+  expect(done).toHaveBeenCalledOnce()
+})
+
+// Value: protects=correcting a name after the category was made; fails_when=the list does not show it yet and "Save" does nothing; no_claim=why the list could not be read.
+test('a category that was made can be corrected before the list shows it', async () => {
+  // Arrange — the second try finds it made, and its new name is refused.
+  const { sent, done, user } = openForm(
+    { kind: 'create', initialName: 'Diary' },
+    {
+      lostAnswers: 1,
+      isListStale: true,
+      refusals: { categoryRename: 'invalid-name' },
+    },
+  )
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+  await user.type(field, ' of a very long year')
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+  expect(await screen.findByRole('alert')).toBeVisible()
+  await user.clear(field)
+  await user.type(field, 'Year')
+  sent.length = 0
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+
+  // Assert
+  expect(sent).toMatchObject([{ type: 'categoryRename', name: 'Year' }])
+  expect(done).toHaveBeenCalledOnce()
 })

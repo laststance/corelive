@@ -303,7 +303,7 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
   vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
   const keys: Record<string, string> = {
     'shortcuts.toggleLiveEditor': 'Shift+Alt+Space',
-    'shortcuts.toggleLiveEditorSecondary': '',
+    'shortcuts.toggleLiveEditorSecondary': 'lone-modifier:rightOption',
     'shortcuts.newTask': 'CommandOrControl+N',
   }
   const manager = new MenuManager()
@@ -322,6 +322,7 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
     .lastCall![0] as unknown as { detail: string }
   expect(detail.split('\n')).toEqual([
     'Shift + Option + Space: Toggle LiveEditor',
+    'Right ⌥: Toggle LiveEditor',
     'Command + N: New Task',
     'Command + ,: Settings...',
     'Command + H: Hide CoreLive',

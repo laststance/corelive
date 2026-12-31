@@ -1185,10 +1185,70 @@ test('typed text is saved although the change before it is refused on its second
     categoryId: CATEGORY_ONE,
   })
   expect(draft.rows.map((row) => row.text)).toEqual(['Typed afterwards'])
+  // The refusal stays: saving the text did not move the task.
   expect(fixture.store.getSnapshot()).toMatchObject({
     save: 'saved',
-    error: null,
+    error: 'This category is not on this Mac any more. Choose another one.',
   })
+})
+
+// Value: protects=finishing a line with Command+Enter; fails_when=the first try was lost and refused later, and the second press reports success while the line is still open; no_claim=who changed the note between.
+test('Command+Enter finishes the line also when its lost first try is refused', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const apply = fixture.host.command
+  fixture.host.command = vi
+    .fn(apply)
+    .mockRejectedValueOnce(new Error('No answer'))
+    .mockResolvedValueOnce({ ok: false, reason: 'revision-conflict' })
+  await expect(fixture.store.completeAt(1)).resolves.toBe(false)
+
+  // Act
+  const isFinished = await fixture.store.completeAt(1)
+
+  // Assert
+  expect(isFinished).toBe(true)
+  const { draft } = await fixture.worker.call('draft', {
+    categoryId: CATEGORY_ONE,
+  })
+  expect(draft.rows[0]!.completionId).toBeTruthy()
+  expect(fixture.store.getSnapshot().error).toBeNull()
+})
+
+// Value: protects=why a category was refused; fails_when=text saved right behind it takes the reason away, so the form believes that nobody answered; no_claim=none beyond protects.
+test('a refused category keeps its reason while text is saved behind it', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const apply = fixture.host.command
+  let answer = (): void => undefined
+  const promise = new Promise<void>((resolve) => {
+    answer = resolve
+  })
+  fixture.host.command = vi.fn(apply).mockImplementationOnce(async () => {
+    await promise
+    return { ok: false, reason: 'name-taken-local' }
+  })
+  const creating = fixture.store.categoryCommand({
+    type: 'categoryCreate',
+    commandId: randomUUID(),
+    categoryId: randomUUID(),
+    name: 'General',
+    color: 'blue',
+    parentId: null,
+  })
+  await vi.waitFor(() => expect(fixture.host.command).toHaveBeenCalledOnce())
+  fixture.store.edit('Typed meanwhile', { start: 5, end: 5 })
+  const saving = fixture.store.flush()
+
+  // Act
+  answer()
+
+  // Assert
+  await expect(creating).resolves.toEqual({
+    ok: false,
+    reason: 'name-taken-local',
+  })
+  await expect(saving).resolves.toBe(true)
 })
 
 test('a refusal that nobody knows by name still says that the writing is saved', async () => {

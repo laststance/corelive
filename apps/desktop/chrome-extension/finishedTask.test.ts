@@ -89,7 +89,9 @@ test('the number of kept characters counts an emoji as one, and none is cut in h
 
 // Value: protects=a password in an address; fails_when=it is written into a finished task, which syncs; no_claim=secrets in the path or the parameters, which the popup shows before the page is added.
 test('a page address loses the name and password in it', () => {
-  expect(pageAddress('https://me:secret@example.com/x?id=1')).toBe(
-    'https://example.com/x?id=1',
-  )
+  // Act
+  const address = pageAddress('https://me:secret@example.com/x?id=1')
+
+  // Assert
+  expect(address).toBe('https://example.com/x?id=1')
 })

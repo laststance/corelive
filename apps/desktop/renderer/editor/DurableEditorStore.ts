@@ -48,6 +48,8 @@ type PendingCommand = {
   rebaseAttempts?: number
   /** Set when saveThrough resends this retained command after its reply was lost. */
   isRetryAfterLostReply?: boolean
+  /** Set when main refused the command for good, so it changed nothing. */
+  isRefused?: boolean
 }
 type CompletionNotice = { id: string; title: string; undoUntil: number }
 export interface DurableEditorSnapshot {
@@ -113,7 +115,11 @@ export class DurableEditorStore {
   private readonly buffers = new Set<Buffer>()
   private current: Buffer | null = null
   private pending: PendingCommand | null = null
-  private categoryRefusal: { reason: string; detail?: string } | null = null
+  private categoryRefusal: {
+    commandId: string
+    reason: string
+    detail?: string
+  } | null = null
   private deferred: Extract<OfflineEditorSnapshot, { phase: 'ready' }> | null =
     null
   private readonly uncertain = new Map<string, PendingCommand>()
@@ -398,7 +404,7 @@ export class DurableEditorStore {
         )
           return false
         if (
-          recoveringSameKeep ||
+          (recoveringSameKeep && !earlier.isRefused) ||
           buffer.base.rows.some(
             (candidate) => candidate.id === row.id && candidate.completionId,
           )
@@ -517,12 +523,13 @@ export class DurableEditorStore {
   async categoryCommand(
     command: WorkspaceCommand,
   ): Promise<CategoryCommandOutcome> {
-    this.categoryRefusal = null
     const accepted = await this.command(command)
     if (accepted) return { ok: true }
-    const refusal = this.categoryRefusal
-    this.categoryRefusal = null
-    return { ok: false, ...(refusal ?? { reason: 'storage-failed' }) }
+    // Another command can have been refused before this one, or saved behind it.
+    if (this.categoryRefusal?.commandId !== command.commandId)
+      return { ok: false, reason: 'storage-failed' }
+    const { reason, detail } = this.categoryRefusal
+    return { ok: false, reason, ...(detail ? { detail } : {}) }
   }
 
   /** Retries an uncertain command with the original identity, then saves the newest text.
@@ -621,6 +628,8 @@ export class DurableEditorStore {
     rebaseAttempts = 0,
   ): Promise<boolean> {
     const uncertain = this.uncertain.get(buffer.ownerId)
+    /** Why the kept command changed nothing. Saving the writing behind it does not answer that. */
+    let refusal: string | null = null
     if (uncertain) {
       if (uncertain.generation !== generation) {
         if (!this.authorized(buffer, generation)) return false
@@ -630,11 +639,10 @@ export class DurableEditorStore {
       }
       uncertain.isRetryAfterLostReply = true
       // Refused for good, it is settled too, and the writing behind it still has to be saved.
-      if (
-        !(await this.send(uncertain)) &&
-        this.uncertain.get(buffer.ownerId) === uncertain
-      )
-        return false
+      if (!(await this.send(uncertain))) {
+        if (this.uncertain.get(buffer.ownerId) === uncertain) return false
+        refusal = uncertain.buffer.error
+      }
     }
     if (
       !buffer.saveFailed &&
@@ -659,7 +667,9 @@ export class DurableEditorStore {
         rows,
       },
     }
-    return this.send(pending)
+    const isSaved = await this.send(pending)
+    if (isSaved && refusal) uncertain!.buffer.error = refusal
+    return isSaved
   }
 
   /** Retains the exact wire command across a lost response and publishes only generation-matched results.
@@ -668,8 +678,6 @@ export class DurableEditorStore {
   private async send(pending: PendingCommand): Promise<boolean> {
     const { buffer, generation, command } = pending
     this.pending = pending
-    // An older command's refusal is no answer to this one.
-    this.categoryRefusal = null
     this.uncertain.set(buffer.ownerId, pending)
     buffer.error = null
     this.publish()
@@ -756,7 +764,11 @@ export class DurableEditorStore {
       ].includes(reason)
     ) {
       this.uncertain.delete(buffer.ownerId)
-      this.categoryRefusal = { reason, ...(detail ? { detail } : {}) }
+      this.categoryRefusal = {
+        commandId: command.commandId,
+        reason,
+        ...(detail ? { detail } : {}),
+      }
       return false
     }
     // Main refused completing an already finished row in keep mode: an intentional no-op, not a save failure.
@@ -788,7 +800,10 @@ export class DurableEditorStore {
       'worker-unavailable',
       'invalid-reply',
     ].includes(reason)
-    if (!storageFailure) this.uncertain.delete(buffer.ownerId)
+    if (!storageFailure) {
+      this.uncertain.delete(buffer.ownerId)
+      pending.isRefused = true
+    }
     const isAtRisk = storageFailure || command.type === 'save'
     if (isAtRisk && reason !== 'account-changed')
       return this.fail(

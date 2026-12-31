@@ -204,7 +204,11 @@ test.each([
 ])(
   '%s is one link, with the parentheses and the title of its address',
   (link) => {
-    expect(styled(`see ${link} (soon)`)).toEqual([['link', link]])
+    // Act
+    const runs = styled(`see ${link} (soon)`)
+
+    // Assert
+    expect(runs).toEqual([['link', link]])
   },
 )
 

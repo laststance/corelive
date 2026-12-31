@@ -1,7 +1,7 @@
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Label } from '@corelive/live-editor/ui/label'
 import { Switch } from '@corelive/live-editor/ui/switch'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { log } from './lib/log'
 import { showMessage } from './lib/showMessage'
@@ -40,6 +40,7 @@ export function NativeSwitchRow({
 }: NativeSwitchRowProps) {
   const [checked, setChecked] = useState(defaultValue)
   const [isRefused, setIsRefused] = useState(false)
+  const isSaving = useRef(false)
   useCycleEffect(() => {
     let alive = true
     load()
@@ -50,6 +51,9 @@ export function NativeSwitchRow({
     }
   }, [id, load])
   const change = async (next: boolean): Promise<void> => {
+    // The switch still shows the old value, so a second press would only ask for the same again.
+    if (isSaving.current) return
+    isSaving.current = true
     setIsRefused(false)
     try {
       // A refusal keeps the previous state so the toggle stays truthful, and says so.
@@ -58,6 +62,8 @@ export function NativeSwitchRow({
     } catch (error) {
       log.error(`Failed to update ${id}:`, error)
       setIsRefused(true)
+    } finally {
+      isSaving.current = false
     }
   }
   return (
