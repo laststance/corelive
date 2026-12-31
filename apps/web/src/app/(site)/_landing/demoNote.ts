@@ -170,19 +170,3 @@ export function finishLine(
     caret: textUntilLine.length,
   }
 }
-
-/**
- * Finds the first line that can be finished, for a press without a caret in the note.
- * @param text - The whole text.
- * @returns Offset of the end of that line, or null when every line is finished or empty.
- * @example findOpenLine('- [x] Run\nRead') // => 14
- */
-export function findOpenLine(text: string): number | null {
-  let end = -1
-  for (const line of text.split('\n')) {
-    end += line.length + 1
-    const intent = getKeepLineIntent(text, end)
-    if (intent && intent.kind !== 'checked') return end
-  }
-  return null
-}

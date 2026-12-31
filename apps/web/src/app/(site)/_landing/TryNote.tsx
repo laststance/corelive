@@ -27,11 +27,11 @@ import { Key } from '../_components/Key'
 import {
   DEMO_NOTE_MAX_LENGTH,
   EXAMPLE_NOTE,
-  findOpenLine,
   finishLine,
   followText,
   type DemoNote,
 } from './demoNote'
+import { keptNote } from './keptNote'
 import { change, redo, undo, type NoteHistory } from './noteHistory'
 import { YearPicture } from './YearPicture'
 
@@ -50,6 +50,19 @@ const CLOCK = new Intl.DateTimeFormat('en-US', {
 /** The keyboard of a visitor never changes while a page is open. */
 const subscribeToNothing = () => (): void => {}
 const isApple = (): boolean => /Mac|iPhone|iPad/.test(navigator.userAgent)
+
+/** Tells which words are printed on the keys. The page is for the Mac, so it starts with those. */
+function useIsApple(): boolean {
+  return useSyncExternalStore(subscribeToNothing, isApple, () => true)
+}
+
+/** The open line is the last one, so the first press of the keys belongs there. */
+const FIRST_HISTORY: NoteHistory = {
+  past: [],
+  present: { note: EXAMPLE_NOTE, caret: EXAMPLE_NOTE.text.length },
+  future: [],
+  run: null,
+}
 
 /** How long a second click counts as part of the first one and not as a new wish. */
 const DOUBLE_CLICK_MS = 500
@@ -88,12 +101,12 @@ function StaticNote({ text }: { text: string }) {
 
 /** The key that is held for the keys of the note: Command on a Mac, Control elsewhere. */
 function Modifier() {
-  const isCommand = useSyncExternalStore(
-    subscribeToNothing,
-    isApple,
-    () => true,
-  )
-  return isCommand ? <Key sign="⌘">command</Key> : <Key>Ctrl</Key>
+  return useIsApple() ? <Key sign="⌘">command</Key> : <Key>Ctrl</Key>
+}
+
+/** The key that finishes a line, with the word that is printed on it. */
+function EnterKey() {
+  return <Key>{useIsApple() ? 'return' : 'Enter'}</Key>
 }
 
 /** Today in one look: its square, and how many things are done. */
@@ -170,13 +183,7 @@ function TodayRows({
  */
 export function TryNote() {
   const isScripted = useMounted()
-  const [history, setHistory] = useState<NoteHistory>({
-    past: [],
-    // The open line is the last one, so the first press of the keys belongs there.
-    present: { note: EXAMPLE_NOTE, caret: EXAMPLE_NOTE.text.length },
-    future: [],
-    run: null,
-  })
+  const [history, setHistory] = useState(keptNote.history ?? FIRST_HISTORY)
   const { note } = history.present
   /** What went over the limit last: one typed letter, or a pasted text. */
   const [refused, setRefused] = useState<'letter' | 'text' | null>(null)
@@ -185,10 +192,22 @@ export function TryNote() {
   const mainButtonRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   /** Where the caret was last, because the button takes the focus from the field. */
-  const lastCaretRef = useRef(EXAMPLE_NOTE.text.length)
+  const lastCaretRef = useRef(history.present.caret)
+  const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
   const hintId = useId()
-  const openLine = findOpenLine(note.text)
+  /** The button names what the keys do now, so it follows the line with the caret. */
+  const canFinish = finishLine(note, labelCaret, 0) !== null
+
+  useCycleEffect(() => {
+    keptNote.history = history
+  }, [history])
+
+  /** Remembers the caret for the keys and for the label of the button. */
+  const moveCaret = (caret: number): void => {
+    lastCaretRef.current = caret
+    setLabelCaret(caret)
+  }
 
   // A field that the page fills has its caret at the start. This runs once, when the field appears:
   // a second time would pull the caret out of the line that the visitor is writing.
@@ -203,28 +222,22 @@ export function TryNote() {
     if (next === history) return
     // The field needs the new text before the caret can move, and both have to be done before the
     // next key: a caret that moves later would tear the words of a fast writer apart.
+    const { caret } = next.present
     flushSync(() => {
       setHistory(next)
       setRefused(null)
+      moveCaret(caret)
     })
-    const { caret } = next.present
-    lastCaretRef.current = caret
     fieldRef.current?.setSelectionRange(caret, caret)
     listRef.current
       ?.querySelector('[data-newest]')
       ?.scrollIntoView({ block: 'nearest' })
   }
 
-  /** Finishes the line at a place in the text. An empty or finished line changes nothing. */
-  const finishAt = (place: number | null): void => {
-    const result = place === null ? null : finishLine(note, place, Date.now())
+  /** Finishes the line with the caret. An empty or finished line changes nothing, as in the app. */
+  const finish = (): void => {
+    const result = finishLine(note, lastCaretRef.current, Date.now())
     if (result) show(change(history, result, lastCaretRef.current, null))
-  }
-
-  /** Finishes the line where the caret was, or else the first open one. */
-  const finishFromPage = (): void => {
-    const caret = lastCaretRef.current
-    finishAt(finishLine(note, caret, 0) ? caret : openLine)
   }
 
   /** Opens an empty line at the end and puts the caret there. */
@@ -247,7 +260,7 @@ export function TryNote() {
    * - true when the keys were one of these
    * - false for every other key, and while Japanese text is being composed
    */
-  const runKeys = (event: KeyboardEvent, finish: () => void): boolean => {
+  const runKeys = (event: KeyboardEvent): boolean => {
     const key = event.key.toLowerCase()
     if (!(event.metaKey || event.ctrlKey) || isEditorComposing(event))
       return false
@@ -270,8 +283,7 @@ export function TryNote() {
       const isFree = focused === null || focused === document.body
       if (!box.contains(focused) && !(isFree && isInSight)) return
       // The next letters belong to the note too.
-      if (runKeys(event, finishFromPage))
-        fieldRef.current?.focus({ preventScroll: true })
+      if (runKeys(event)) fieldRef.current?.focus({ preventScroll: true })
     }
     window.addEventListener('keydown', handleKey)
     return (): void => window.removeEventListener('keydown', handleKey)
@@ -330,16 +342,17 @@ export function TryNote() {
                       change(history, next, lastCaretRef.current, { kind, at }),
                     )
                     setRefused(null)
-                    lastCaretRef.current = caret
+                    moveCaret(caret)
                   }}
                   onSelect={(event) => {
-                    lastCaretRef.current = event.currentTarget.selectionStart
+                    moveCaret(event.currentTarget.selectionStart)
                   }}
                   onKeyDown={(event) => {
-                    const caret = event.currentTarget.selectionStart
-                    runKeys(event.nativeEvent, () => finishAt(caret))
+                    // The browser reports a moved caret later than the next key.
+                    lastCaretRef.current = event.currentTarget.selectionStart
+                    runKeys(event.nativeEvent)
                   }}
-                  className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[12em] min-h-[7.5em] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground`}
+                  className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground`}
                   style={FIELD_FONT_STYLE}
                 />
                 <FinishedLineStrikes
@@ -361,14 +374,14 @@ export function TryNote() {
               ref={mainButtonRef}
               size="lg"
               variant="outline"
-              className={isScripted ? undefined : 'invisible'}
+              className={cn('max-sm:px-3', !isScripted && 'invisible')}
               onClick={() => {
-                if (openLine === null) return writeAnother()
+                if (!canFinish) return writeAnother()
                 finishedAtRef.current = performance.now()
-                finishFromPage()
+                finish()
               }}
             >
-              {openLine === null ? (
+              {!canFinish ? (
                 `Write ${note.text === '' ? 'a' : 'another'} line`
               ) : (
                 <>
@@ -376,7 +389,7 @@ export function TryNote() {
                   {/* A finger has no use for the keys. */}
                   <span className="pointer-coarse:hidden ml-1 inline-flex gap-1">
                     <Modifier />
-                    <Key>enter</Key>
+                    <EnterKey />
                   </span>
                 </>
               )}
@@ -385,7 +398,7 @@ export function TryNote() {
               <Button
                 size="lg"
                 variant="ghost"
-                className="max-sm:px-3"
+                className="max-sm:gap-1.5 max-sm:px-2"
                 onClick={() => {
                   show(undo(history))
                   // The button goes away with the last step, and the focus must not get lost with it.
@@ -393,7 +406,7 @@ export function TryNote() {
                 }}
               >
                 <Undo2 />
-                <span className="max-sm:sr-only">Undo</span>
+                Undo
                 <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
                   <Modifier />
                   <Key>Z</Key>
@@ -404,7 +417,7 @@ export function TryNote() {
               <Button
                 size="lg"
                 variant="ghost"
-                className="max-sm:px-3"
+                className="max-sm:gap-1.5 max-sm:px-2"
                 onClick={() => {
                   show(redo(history))
                   if (history.future.length === 1)
@@ -412,7 +425,12 @@ export function TryNote() {
                 }}
               >
                 <Redo2 />
-                <span className="max-sm:sr-only">Redo</span>
+                Redo
+                <span className="pointer-coarse:hidden inline-flex gap-1 max-sm:hidden">
+                  <Key sign="⇧">shift</Key>
+                  <Modifier />
+                  <Key>Z</Key>
+                </span>
               </Button>
             )}
             <p

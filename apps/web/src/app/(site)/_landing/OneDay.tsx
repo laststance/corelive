@@ -14,11 +14,11 @@ import editorLight from './pictures/live-editor-light.webp'
 
 /** The lines that the moments of the day finish, as the last moment lists them. */
 const FINISHED_LINES = [
-  { time: '9:05 AM', title: 'Water the plants', category: 'General' },
-  { time: '9:20 AM', title: 'Reply to the landlord', category: 'General' },
-  { time: '9:40 AM', title: 'Pay the rent', category: 'General' },
+  { time: '9:05 AM', title: 'Send the invoice', category: 'General' },
+  { time: '9:20 AM', title: 'Pay the rent', category: 'General' },
+  { time: '9:40 AM', title: 'Fix the lamp', category: 'General' },
   { time: '11:20 AM', title: 'How houseplants drink', category: 'Reading' },
-  { time: '2:10 PM', title: 'Fix the login test', category: 'Work' },
+  { time: '2:10 PM', title: 'Repair the broken links', category: 'Work' },
 ] as const
 
 /** Registers CoreLive with Claude Code; the README has the command for other agents too. */
@@ -56,12 +56,13 @@ function AgentPicture() {
   return (
     <div className="flex w-full flex-col items-start gap-4 lg:w-[480px]">
       <p className="type-body rounded-xl border px-4 py-3 leading-6">
-        Fix the login test, and write it down in CoreLive when it passes.
+        Repair the broken links on our website, and write it down in CoreLive
+        when you are done.
       </p>
       <ArrowDown aria-hidden="true" className="ml-4 size-5 stroke-1" />
       <FinishedRows lines={FINISHED_LINES.slice(-1)} />
       <div className="mt-2 w-full">
-        <p className="type-small text-muted-foreground">
+        <p className="type-small text-pretty text-muted-foreground">
           Run this once in Terminal to connect Claude Code:
         </p>
         <CodeLine label="Copy the command">{AGENT_COMMAND}</CodeLine>
@@ -114,7 +115,7 @@ export function OneDay() {
               dark={editorDark}
               width={480}
               height={340}
-              alt="LiveEditor with three finished lines, Water the plants, Reply to the landlord and Pay the rent, and the open line Book the dentist"
+              alt="LiveEditor with three finished lines, Send the invoice, Pay the rent and Fix the lamp, and the open line Call Ada about Friday"
             />
           }
         >

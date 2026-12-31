@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { AnswerGroups, type AnswerGroup } from '../_components/AnswerGroups'
 import appIcon from '../_components/app-icon.png'
 import { AppPicture } from '../_components/AppPicture'
+import { ClosingDownload } from '../_components/ClosingDownload'
 import { CodeLine } from '../_components/CodeLine'
 import { DownloadButton } from '../_components/DownloadButton'
 import { Key } from '../_components/Key'
@@ -34,6 +35,15 @@ export const metadata: Metadata = {
 
 /** Keeps a key and its symbol on one line. */
 const NO_BREAK_SPACE = '\u00A0'
+
+/** The three steps in one line. The address always gives the newest file. */
+const INSTALL_COMMAND = [
+  'curl -fL -o /tmp/CoreLive.dmg https://corelive.app/download/mac',
+  'hdiutil attach -quiet -nobrowse -mountpoint /tmp/CoreLive /tmp/CoreLive.dmg',
+  'ditto /tmp/CoreLive/CoreLive.app /Applications/CoreLive.app',
+  'hdiutil detach -quiet /tmp/CoreLive',
+  'open /Applications/CoreLive.app',
+].join(' && ')
 
 /** One of the three things a new person does between the download and the first line. */
 function InstallStep({
@@ -112,7 +122,7 @@ function FinishPicture() {
       </p>
       <p className="flex gap-1.5">
         <Key sign="⌘">command</Key>
-        <Key>enter</Key>
+        <Key>return</Key>
       </p>
     </div>
   )
@@ -128,7 +138,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           id: 'which-mac',
           question: 'Which Mac does it need?',
           answer:
-            'A Mac with an M1 chip or later and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not.',
+            'A Mac with an M1 chip or later and macOS 13 or later. Choose About This Mac in the Apple menu. A line “Chip” with an Apple name, such as Apple M3, means that CoreLive runs. A line “Processor” with the name Intel means that it does not. The same window shows the version of macOS.',
         },
         {
           question: 'Who has checked it?',
@@ -200,13 +210,12 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           ),
         },
         {
-          question: 'Can a script download it?',
+          question: 'Can I install it with Terminal?',
           answer: (
             <>
-              Yes. This address always gives the newest file.
-              <CodeLine label="Copy the command">
-                curl -fL -o CoreLive.dmg https://corelive.app/download/mac
-              </CodeLine>
+              Yes. This line downloads the newest version, copies it to
+              Applications, and opens it.
+              <CodeLine label="Copy the command">{INSTALL_COMMAND}</CodeLine>
             </>
           ),
         },
@@ -218,8 +227,9 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
 /** Everything between the wish to try CoreLive and the first finished line. */
 export default async function DownloadPage() {
   const release = await getReleaseForPage()
+  const version = describeDownload(release)
   return (
-    <div className={cn(SITE_WIDTH_CLASS, 'py-16 md:py-24')}>
+    <div className={cn(SITE_WIDTH_CLASS, 'pb-12 pt-16 md:pb-16 md:pt-24')}>
       <div className="grid items-center gap-x-8 gap-y-12 lg:grid-cols-[minmax(0,1fr)_480px]">
         <div>
           <h1 className="type-hero text-balance">CoreLive for Mac</h1>
@@ -227,7 +237,7 @@ export default async function DownloadPage() {
             {CORELIVE_SENTENCE}
           </p>
           <div className="mt-8">
-            <DownloadButton version={describeDownload(release)} />
+            <DownloadButton version={version} />
           </div>
         </div>
         <AppPicture
@@ -235,7 +245,7 @@ export default async function DownloadPage() {
           dark={editorDark}
           width={480}
           height={340}
-          alt="LiveEditor with three finished lines, Water the plants, Reply to the landlord and Pay the rent, and the open line Book the dentist. Below it stands Saved on this Mac."
+          alt="LiveEditor with three finished lines, Send the invoice, Pay the rent and Fix the lamp, and the open line Call Ada about Friday. Below it stands Saved on this Mac."
         />
       </div>
 
@@ -255,17 +265,20 @@ export default async function DownloadPage() {
         />
         <InstallStep
           title={`3. Write a line and press ⌘${NO_BREAK_SPACE}Enter`}
-          text="The window opens ready to write. Hold ⌘ (Command) and press Enter. The line is finished and stays where you wrote it. Press ⌥ (Option) and Space to bring the window back from any app."
+          text="The window opens ready to write. Hold ⌘ (Command) and press Return, the Enter key of a Mac. The line is finished and stays where you wrote it. Press ⌥ (Option) and Space to bring the window back from any app."
           picture={<FinishPicture />}
         />
       </ol>
 
-      <h2 className="type-h1 mt-20 text-balance md:mt-28">Good to know</h2>
+      <h2
+        id="questions"
+        className="type-h1 mt-20 scroll-mt-8 text-balance md:mt-28"
+      >
+        Questions
+      </h2>
       <AnswerGroups groups={getAnswers(release)} />
 
-      <div className="mt-20 md:mt-28">
-        <DownloadButton version={describeDownload(release)} />
-      </div>
+      <ClosingDownload version={version} />
     </div>
   )
 }

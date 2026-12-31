@@ -277,7 +277,7 @@ A visitor can use it without an account. It has the text field and the strike of
 
 ### Keys
 
-A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌥ option`, `⇧ shift`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". On a touch screen a button shows no keys.
+A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". On a touch screen a button shows no keys.
 
 ### Answers on public pages
 

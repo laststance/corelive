@@ -1,12 +1,6 @@
 import { expect, test } from 'vitest'
 
-import {
-  EXAMPLE_NOTE,
-  findOpenLine,
-  finishLine,
-  followText,
-  type DemoNote,
-} from './demoNote'
+import { EXAMPLE_NOTE, finishLine, followText, type DemoNote } from './demoNote'
 
 const NOON = new Date(2026, 11, 31, 12, 0).getTime()
 const LATER = new Date(2026, 11, 31, 12, 30).getTime()
@@ -18,11 +12,8 @@ const RUN_AT_NOON: DemoNote = {
 }
 
 test('the open line of the example is finished, and gets its row and its time', () => {
-  // Arrange
-  const caret = findOpenLine(EXAMPLE_NOTE.text)
-
-  // Act
-  const result = finishLine(EXAMPLE_NOTE, caret ?? -1, NOON)
+  // Arrange / Act: the caret stands at the end of the note
+  const result = finishLine(EXAMPLE_NOTE, 92, NOON)
 
   // Assert
   expect(result?.note).toEqual({
@@ -55,7 +46,6 @@ test.each([
 ])('%s is never counted when the keys are pressed on it', (_name, line) => {
   // Arrange / Act / Assert
   expect(finishLine({ text: line, finished: [] }, line.length, NOON)).toBeNull()
-  expect(findOpenLine(line)).toBeNull()
 })
 
 test('a deleted line and a line set back to open leave the list', () => {

@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { cn } from '@/lib/utils'
 
 import { AnswerGroups } from './_components/AnswerGroups'
+import { ClosingDownload } from './_components/ClosingDownload'
 import { DownloadButton } from './_components/DownloadButton'
 import { SITE_WIDTH_CLASS } from './_components/siteWidth'
 import { OneDay } from './_landing/OneDay'
@@ -35,7 +36,7 @@ const FAQ_DATA = {
 export default async function StartPage() {
   const version = describeDownload(await getReleaseForPage())
   return (
-    <div className={cn(SITE_WIDTH_CLASS, 'pb-24 md:pb-32')}>
+    <div className={cn(SITE_WIDTH_CLASS, 'pb-12 md:pb-16')}>
       <div className="grid gap-8 pb-6 pt-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:pt-14">
         <div>
           <h1 className="type-hero text-balance">What you finish stays.</h1>
@@ -71,14 +72,7 @@ export default async function StartPage() {
         />
       </section>
 
-      <section aria-labelledby="first-line" className="pt-20 md:pt-28">
-        <h2 id="first-line" className="type-hero text-balance">
-          Write your first line.
-        </h2>
-        <div className="mt-8">
-          <DownloadButton version={version} />
-        </div>
-      </section>
+      <ClosingDownload version={version} />
     </div>
   )
 }

@@ -32,6 +32,7 @@ test('one press asks for the file on a Mac, and the next step stands where it wa
   const user = userEvent.setup()
   render(<DownloadButton version={VERSION} />)
   const link = screen.getByRole('link', { name: 'Download for Mac' })
+  expect(screen.getByText(VERSION)).toBeVisible()
   // The test page has no server that could answer with a file.
   link.addEventListener('click', (event) => event.preventDefault())
 
@@ -40,7 +41,6 @@ test('one press asks for the file on a Mac, and the next step stands where it wa
 
   // Assert
   expect(link).toHaveAttribute('href', '/download/mac')
-  expect(screen.getByText(VERSION)).toBeVisible()
   expect(
     screen.getByText(
       /When it is there, open it, drag CoreLive to Applications/,

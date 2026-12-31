@@ -20,8 +20,8 @@ const sharp = require('sharp')
 const pictures = path.join(desktop, '../web/src/app/(site)/_landing/pictures')
 
 /** The lines of the made-up day; the page lists the same ones at 21:50. */
-const LINES = ['Water the plants', 'Reply to the landlord', 'Pay the rent']
-const OPEN_LINE = 'Book the dentist'
+const LINES = ['Send the invoice', 'Pay the rent', 'Fix the lamp']
+const OPEN_LINE = 'Call Ada about Friday'
 const READ_PAGE = {
   title: 'How houseplants drink',
   url: 'https://example.com/how-houseplants-drink',

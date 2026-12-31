@@ -9,6 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { keptNote } from './keptNote'
 import { TryNote } from './TryNote'
 
 /** The note that a visitor finds. */
@@ -30,6 +31,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  keptNote.history = null
   vi.useRealTimers()
 })
 
@@ -208,16 +210,44 @@ test('the keys also work while the button of the note has the focus', async () =
   const field = screen.getByRole('textbox')
   await user.clear(field)
   await user.type(field, 'Call Ada{Enter}Run 5 km')
-  await user.click(screen.getByRole('button', { name: /Finish this line/ }))
+  await user.tab()
+  expect(screen.getByRole('button', { name: /Finish this line/ })).toHaveFocus()
 
   // Act
-  fireEvent.keyDown(screen.getByRole('button', { name: /Finish this line/ }), {
-    key: 'Enter',
-    metaKey: true,
-  })
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
 
   // Assert
-  expect(field).toHaveValue('- [x] Call Ada\n- [x] Run 5 km')
+  expect(field).toHaveValue('Call Ada\n- [x] Run 5 km')
+})
+
+test('the button never finishes another line than the one with the caret', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  const field = screen.getByRole<HTMLTextAreaElement>('textbox')
+  await user.type(field, '{Enter}Call Ada')
+
+  // Act: the line of the visitor is finished, and "Book the dentist" above it is still open
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+  // Assert
+  expect(screen.queryByRole('button', { name: /Finish this line/ })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Write another line' }))
+  expect(field).toHaveValue(`${EXAMPLE_TEXT}\n- [x] Call Ada\n`)
+})
+
+test('the note is still there when the visitor comes back from another page of the site', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { unmount } = render(<TryNote />)
+  await user.type(screen.getByRole('textbox'), '{Enter}Call Ada')
+
+  // Act
+  unmount()
+  render(<TryNote />)
+
+  // Assert
+  expect(screen.getByRole('textbox')).toHaveValue(`${EXAMPLE_TEXT}\nCall Ada`)
 })
 
 test('⌘Z takes a finished line back, and ⇧⌘Z finishes it again', () => {

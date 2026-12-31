@@ -184,28 +184,32 @@ export function DownloadButton({ version }: { version: string | null }) {
             </Button>
           </>
         )}
-        <p className="type-small max-w-[48ch]">
-          Needs an M1 chip or later and macOS 13 or later, not an Intel Mac.{' '}
-          <Link href="/download#which-mac" className={TEXT_LINK_CLASS}>
-            Which Mac do I have?
-          </Link>
-          {version && (
-            <span className="mt-1 block text-muted-foreground">{version}</span>
-          )}
-        </p>
-        {/* The room is there before the press, so the page does not move under the pointer. */}
-        <p role="status" className="type-small min-h-16 max-w-[48ch]">
-          {isPressed && (
-            <>
+        {/* The next step takes the place of the needs, so the page does not move under the pointer. */}
+        <div role="status" className="type-small min-h-[4.25rem] max-w-[48ch]">
+          {isPressed ? (
+            <p>
               Your browser asks for the file now. When it is there, open it,
               drag CoreLive to Applications, and open it there. Nothing came?{' '}
               <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
                 Choose the file that ends in .dmg
               </a>
               .
+            </p>
+          ) : (
+            <>
+              <p>
+                Needs an M1 chip or later and macOS 13 or later, not an Intel
+                Mac.{' '}
+                <Link href="/download#which-mac" className={TEXT_LINK_CLASS}>
+                  Which Mac do I have?
+                </Link>
+              </p>
+              {version && (
+                <p className="mt-1 text-muted-foreground">{version}</p>
+              )}
             </>
           )}
-        </p>
+        </div>
       </div>
       <div className="pointer-coarse:flex hidden flex-col items-start gap-3">
         <OpenOnYourMac />
