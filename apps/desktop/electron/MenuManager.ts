@@ -17,6 +17,7 @@ import { WEBSITE_URL } from './constants'
 import { log } from './logger'
 import { formatNativeBindingForDisplay } from './nativeBinding'
 import type { NoteFiles } from './offline/NoteFiles'
+import { requestStep } from './requestStep'
 import type { WindowManager } from './WindowManager'
 
 /** What a Mac calls the keys of an Electron accelerator. */
@@ -221,6 +222,14 @@ export class MenuManager {
     }
   }
 
+  /** Undoes or redoes in the window in front; without one, the key does nothing.
+   * @example this.stepInFocusedWindow('undo')
+   */
+  private stepInFocusedWindow(step: 'undo' | 'redo'): void {
+    const contents = BrowserWindow.getFocusedWindow()?.webContents
+    if (contents) requestStep(contents, step)
+  }
+
   /**
    * Create Edit menu.
    */
@@ -228,8 +237,16 @@ export class MenuManager {
     return {
       label: 'Edit',
       submenu: [
-        { label: 'Undo', accelerator: 'CmdOrCtrl+Z', role: 'undo' },
-        { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', role: 'redo' },
+        {
+          label: 'Undo',
+          accelerator: 'CmdOrCtrl+Z',
+          click: (): void => this.stepInFocusedWindow('undo'),
+        },
+        {
+          label: 'Redo',
+          accelerator: 'Shift+CmdOrCtrl+Z',
+          click: (): void => this.stepInFocusedWindow('redo'),
+        },
         { type: 'separator' },
         { label: 'Cut', accelerator: 'CmdOrCtrl+X', role: 'cut' },
         { label: 'Copy', accelerator: 'CmdOrCtrl+C', role: 'copy' },

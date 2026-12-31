@@ -395,18 +395,8 @@ function PreparedEditor({
       }
       void store.completeAt(caret)
     },
-    onUndo: () =>
-      void store.inTurn(async () => {
-        const step = store.lastStep()
-        if (!step) return answerKey('There is nothing left to undo.')
-        if (step.kind === 'finish') return undo(step.line)
-        if (await store.takeBack(step)) setFeedback(null)
-      }),
-    onRedo: () =>
-      void store.inTurn(async () => {
-        if (await store.redoStep()) setFeedback(null)
-        else answerKey('There is nothing left to redo.')
-      }),
+    onUndo: () => takeStepBack(),
+    onRedo: () => takeStepAgain(),
     onSelection: (selection) => store.setSelection(selection),
     onComposition: (composing) => store.setComposing(composing),
   })
@@ -536,6 +526,40 @@ function PreparedEditor({
       textarea.current?.focus()
     return true
   }
+  /** Takes the last step of the note back, for Command+Z and Edit ▸ Undo. */
+  const takeStepBack = (): void =>
+    void store.inTurn(async () => {
+      const step = store.lastStep()
+      if (!step) return answerKey('There is nothing left to undo.')
+      if (step.kind === 'finish') return undo(step.line)
+      if (await store.takeBack(step)) setFeedback(null)
+    })
+  /** Does it again, for Shift+Command+Z and Edit ▸ Redo. */
+  const takeStepAgain = (): void =>
+    void store.inTurn(async () => {
+      if (await store.redoStep()) setFeedback(null)
+      else answerKey('There is nothing left to redo.')
+    })
+  const onStep = useEffectEvent((step: 'undo' | 'redo') => {
+    const { activeElement } = document
+    const isField =
+      activeElement instanceof HTMLInputElement || activeElement?.closest(POPUP)
+    if (isField) document.execCommand(step)
+    else if (view === 'note') {
+      if (step === 'undo') takeStepBack()
+      else takeStepAgain()
+      // Details and Your year know the key.
+    } else
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'z',
+          metaKey: true,
+          shiftKey: step === 'redo',
+        }),
+      )
+  })
+  // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
+  useEffect(() => store.host.onStep(onStep), [store])
   /** The same for the Undo buttons, which have no use for the answer. */
   const undoLine = async (line: UndoneLine): Promise<void> => {
     await undo(line)

@@ -181,6 +181,8 @@ export interface OfflineEditorAPI {
   onOpenYear: (listener: (canClose: boolean) => void) => () => void
   /** The writer chose View ▸ Details; see {@link onOpenYear}. */
   onOpenDetails: (listener: (canClose: boolean) => void) => () => void
+  /** Edit ▸ Undo or Redo was chosen, or an agent asked for it. Chromium does not know the steps of a note. */
+  onStep: (listener: (step: 'undo' | 'redo') => void) => () => void
   replyFlush: (request: OfflineFlushRequest, saved: boolean) => Promise<boolean>
 }
 

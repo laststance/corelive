@@ -89,6 +89,7 @@ async function openEditor({
   }
   const listeners = new Set<(next: OfflineEditorSnapshot) => void>()
   const openDetails = new Set<(canClose: boolean) => void>()
+  const steps = new Set<(step: 'undo' | 'redo') => void>()
   const command = vi.fn<OfflineEditorAPI['command']>(
     async (generation, input) => {
       try {
@@ -163,6 +164,10 @@ async function openEditor({
     onFileOpened: () => () => undefined,
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
+    onStep: (listener) => {
+      steps.add(listener)
+      return () => steps.delete(listener)
+    },
     onOpenDetails: (listener) => {
       openDetails.add(listener)
       return () => openDetails.delete(listener)
@@ -215,6 +220,10 @@ async function openEditor({
       })
     },
     /** The line below the note, with its button. */
+    /** Main says that Edit ▸ Undo or Redo was chosen. */
+    chooseStep: (step: 'undo' | 'redo'): void => {
+      for (const listener of steps) listener(step)
+    },
     /** Main says that View ▸ Details was chosen, with its key in the window in front. */
     openDetails: (canClose: boolean): void => {
       for (const listener of openDetails) listener(canClose)
@@ -1725,4 +1734,28 @@ test('after an export, "Show in Finder" beside the result shows the file', async
   // Assert
   expect(screen.getByText('Writing exported.')).toBeVisible()
   expect(host.showFiles).toHaveBeenCalledExactlyOnceWith('export')
+})
+
+// Value: protects=the Edit menu, and the tools of agents, for somebody without the key; fails_when=Edit ▸ Redo does nothing because Chromium has no step, or a word in a search is not taken back but a line of the note; no_claim=how main sends it, see requestStep.test.ts.
+test('Edit ▸ Undo and Redo take the steps of the note, and in Details the result of the last action', async () => {
+  // Arrange
+  const { user, note, chooseStep } = await openEditor()
+  await user.keyboard('Pay the rent{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+
+  // Act / Assert
+  act(() => chooseStep('undo'))
+  await waitFor(() => expect(note).toHaveValue('Pay the rent'))
+  act(() => chooseStep('redo'))
+  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  await user.click(await screen.findByRole('button', { name: 'Undo' }))
+  await screen.findByRole('button', { name: 'Finish again' })
+  act(() => chooseStep('undo'))
+
+  // Assert
+  await screen.findByText('Finished again, with its old time.')
+  expect(note).toHaveValue('- [x] Pay the rent')
 })
