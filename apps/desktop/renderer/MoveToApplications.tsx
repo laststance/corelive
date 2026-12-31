@@ -158,8 +158,8 @@ export function InApplicationsFolder({
   const place = useAppPlace(api)
   if (!place?.needsMove) return <>{children}</>
   return (
-    <div className="settings-action-row flex items-center justify-between gap-4">
-      <div className="min-w-0 space-y-1">
+    <div className="flex flex-col items-start gap-3">
+      <div className="space-y-1">
         <p role="status" className="settings-label">
           {place.message}
         </p>

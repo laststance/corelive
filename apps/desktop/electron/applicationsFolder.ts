@@ -236,7 +236,9 @@ export function createApplicationsFolder({
     // macOS empties this folder by itself, should CoreLive end in the middle.
     const copy = join(app.getPath('temp'), `CoreLive-${randomUUID()}.app`)
     try {
-      await run('/usr/bin/ditto', ['--noqtn', bundle, copy])
+      await run('/usr/bin/ditto', [bundle, copy])
+      // With the mark of a download, macOS would run this app from a read-only place again.
+      await run('/usr/bin/xattr', ['-d', '-r', 'com.apple.quarantine', copy])
       const isTaken = await mayUse(destination, constants.F_OK)
       const isAllowed =
         (await mayUse(applications, constants.W_OK)) &&

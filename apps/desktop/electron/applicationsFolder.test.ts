@@ -98,7 +98,8 @@ function runTool(
   _options: unknown,
   done: Done,
 ): void {
-  if (tool === '/usr/bin/ditto') cpSync(args[1]!, args[2]!, { recursive: true })
+  if (tool === '/usr/bin/ditto') cpSync(args[0]!, args[1]!, { recursive: true })
+  if (tool === '/usr/bin/xattr') rmSync(join(args[3]!, args[2]!))
   if (tool === '/bin/rm') rmSync(args[1]!, { recursive: true, force: true })
   if (tool === '/bin/mv') renameSync(args[0]!, args[1]!)
   // The person gives the password, and the finished copy takes its place.
@@ -134,6 +135,8 @@ function installApp(
     <string>${version}</string>
   </dict></plist>`,
   )
+  // Stands for the mark of a download, which macOS keeps beside the files.
+  writeFileSync(join(bundle, 'com.apple.quarantine'), '')
   return bundle
 }
 
@@ -528,7 +531,7 @@ test.each([
     const { folder, move, settings } = start()
     processes.execFile.mockImplementation((tool, args, options, done) => {
       if (tool !== failingTool) return runTool(tool, args, options, done)
-      if (tool === '/usr/bin/ditto') mkdirSync(args[2])
+      if (tool === '/usr/bin/ditto') mkdirSync(args[1])
       done(new Error(reason))
     })
 
@@ -585,7 +588,7 @@ test.runIf(process.platform === 'darwin')(
   },
 )
 
-// Value: protects=one CoreLive in Applications after a second download; fails_when="CoreLive 2.app" stands beside the old one; no_claim=the quarantine mark, which `ditto --noqtn` leaves out.
+// Value: protects=one CoreLive in Applications after a second download; fails_when="CoreLive 2.app" stands beside the old one, or keeps the mark of a download, so that macOS runs it from a read-only place again; no_claim=none beyond protects.
 test('a second download called "CoreLive 2" takes the place of the old CoreLive', async () => {
   // Arrange
   installApp('CoreLive.app', '0.33.0')
@@ -598,6 +601,7 @@ test('a second download called "CoreLive 2" takes the place of the old CoreLive'
 
   // Assert
   expect(readdirSync(applications)).toEqual(['CoreLive.app'])
+  expect(readdirSync(join(applications, 'CoreLive.app'))).toEqual(['Contents'])
   expect(installedVersion()).toBe('0.34.0')
   expect(openedAfterQuit()).toBe(join(applications, 'CoreLive.app'))
 })
