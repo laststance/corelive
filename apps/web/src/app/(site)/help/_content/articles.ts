@@ -1957,7 +1957,7 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Fill it',
         steps: [
           'Open [Skill Tree](/skill-tree) in CoreLive Dashboard. On your first visit, it has a skill for each category.',
-          'Click **Add all by category**. Each finished line without a skill goes into the skill with the name of its category. If there is none, it goes into the skill of the category above.',
+          'Click **Add all by category**. Each finished line without a skill goes into the skill of its category, also when you gave the skill another name. If there is none, it goes into the skill of the category above.',
         ],
         ways: [
           {
@@ -1982,7 +1982,7 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             sign: 'A line still has no skill?',
-            text: 'No skill has the name of its category. Make one with that name, and click the button once more, or add the line by hand.',
+            text: 'Its category has no skill, and neither has the one above. Make a skill with the name of the category, and click the button once more, or add the line by hand.',
           },
         ],
         notes: [

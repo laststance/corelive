@@ -69,6 +69,8 @@ const RemovedSkillSchema = z.strictObject({
   /** Finished lines and old web tasks that it held. */
   completedIds: z.array(z.number().int().positive()),
   todoIds: z.array(z.number().int().positive()),
+  /** The category that it started from, so that its lines find it again. */
+  categoryId: z.number().int().positive().optional(),
 })
 export type RemovedSkill = z.infer<typeof RemovedSkillSchema>
 /** Brings a removed skill back. */

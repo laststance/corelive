@@ -227,6 +227,7 @@ export function useSkillChanges({ tree, setNotice }: SkillChangesInput) {
     removing.current.add(nodeId)
     const name =
       tree?.nodes.find(({ id }) => id === nodeId)?.name ?? 'The skill'
+    setNotice({ text: `Removing ${name}…` })
     try {
       // The answer says what went away. This page can be older than the skill.
       const { removed } = await removeMutation.mutateAsync({

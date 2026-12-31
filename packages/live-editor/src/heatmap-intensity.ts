@@ -40,6 +40,15 @@ export const HEATMAP_LEVEL_TOKENS = [
   'var(--hm-4)',
 ] as const
 
+/** The lines of a day at each level, as the legends of the heatmap write them. */
+export const HEATMAP_LEVEL_NUMBERS = [
+  '0',
+  '1',
+  `${HEATMAP_GOOD_DAY_MIN}–${HEATMAP_FULL_DAY_MIN - 1}`,
+  `${HEATMAP_FULL_DAY_MIN}–${HEATMAP_CATHEDRAL_MIN - 1}`,
+  `${HEATMAP_CATHEDRAL_MIN}+`,
+] as const
+
 /**
  * Maps a day's completion count to its heatmap intensity level. The heatmap cells and the
  * DayDetailDialog band both call it, so they always show the same level.

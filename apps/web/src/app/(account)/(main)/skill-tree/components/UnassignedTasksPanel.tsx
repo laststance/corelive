@@ -106,7 +106,8 @@ export function UnassignedTasksPanel({
   useInitialEffect(() => {
     // Focusing the field on a touch screen would open the keyboard over the list.
     const isTouchScreen = window.matchMedia('(pointer: coarse)').matches
-    ;(isTouchScreen ? panelRef : searchRef).current?.focus()
+    // Without a line there is no field, and Escape has to close the panel all the same.
+    ;((isTouchScreen ? null : searchRef.current) ?? panelRef.current)?.focus()
     // The page still knows the text of a search before the panel was closed.
     onSearch('')
   })

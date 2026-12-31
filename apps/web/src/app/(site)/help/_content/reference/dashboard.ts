@@ -437,7 +437,7 @@ export const DASHBOARD: ReferencePage = {
         { name: 'Add skill', text: 'Makes a new skill.' },
         {
           name: 'Add all by category',
-          text: 'Puts each finished line without a skill into the skill with the name of its category. If there is none, the skill of the category above counts.',
+          text: 'Puts each finished line without a skill into the skill of its category: the one with its name, or the one that started from it and got another name. If there is none, the skill of the category above counts.',
         },
         {
           name: 'Undo add all',

@@ -52,6 +52,8 @@ const { server, toastError } = vi.hoisted(() => ({
     lineRequests: [] as number[][],
     failingTodoId: null as number | null,
     isTreeUnreachable: false,
+    /** The server answers, and says that it failed. */
+    hasTreeFailed: false,
     received: [] as number[],
     /** Skills that the page asked to remove, in order. */
     removals: [] as number[],
@@ -269,6 +271,8 @@ vi.mock('@/lib/orpc/client-query', () => ({
           queryKey: ['tree'],
           queryFn: async () => {
             if (server.isTreeUnreachable) throw new Error('Network error')
+            if (server.hasTreeFailed)
+              throw new ORPCError('INTERNAL_SERVER_ERROR')
             return {
               edges: server.edges,
               nodes: server.skills.map((skill) => ({
@@ -478,6 +482,7 @@ beforeEach(() => {
   server.takeOutRequests = 0
   server.failingTodoId = null
   server.isTreeUnreachable = false
+  server.hasTreeFailed = false
   server.received = []
   server.removals = []
   server.beforePoolAnswer = Promise.resolve()
@@ -1372,6 +1377,57 @@ test('a page that could not load is asked for again with its button', async () =
 
   // Assert
   expect(await screen.findByRole('button', { name: /^Git,/ })).toBeVisible()
+})
+
+test.each([
+  [
+    'the connection failed',
+    'isTreeUnreachable',
+    'Check your connection. Nothing was changed.',
+  ],
+  [
+    'the server failed',
+    'hasTreeFailed',
+    'CoreLive had a problem. It is not your connection. Nothing was changed.',
+  ],
+] as const)(
+  'a page that could not load says when %s',
+  async (_, failure, sentence) => {
+    // Arrange
+    server[failure] = true
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    // Act
+    render(
+      <QueryClientProvider client={client}>
+        <SidebarProvider>
+          <SkillTreeView />
+        </SidebarProvider>
+      </QueryClientProvider>,
+    )
+
+    // Assert
+    expect(await screen.findByText(sentence)).toBeVisible()
+  },
+)
+
+test('a second press on "Add all by category" says that nothing is left, and keeps the undo', async () => {
+  // Arrange
+  server.assigned = TASKS.map(({ id }) => ({ id, todoId: id, nodeId: 1 }))
+  const user = await openPageWithLines({ unsortedCount: 3 })
+  await user.click(screen.getByRole('button', { name: 'Add all by category' }))
+  await screen.findByText('3 finished lines added to 1 skill.')
+
+  // Act
+  await user.click(
+    await screen.findByRole('button', { name: 'Add all by category' }),
+  )
+
+  // Assert
+  expect(
+    await screen.findByText('Every finished line has a skill already.'),
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: /^Undo/ })).toBeVisible()
 })
 
 /** Opens the panel of a page with lines from the Mac. */

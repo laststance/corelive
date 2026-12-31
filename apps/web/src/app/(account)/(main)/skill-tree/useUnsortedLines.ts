@@ -62,6 +62,7 @@ function useUnsortedLines(search: string, isEnabled = true) {
     isLoading: query.isPending,
     // Without a connection the first answer never comes, and an empty list would say "nothing to sort".
     isError: query.isLoadingError || (query.isPending && query.isPaused),
+    error: query.error,
     isFetching: query.isFetching,
     hasMore: query.hasNextPage,
     isLoadingMore: query.isFetchingNextPage,
