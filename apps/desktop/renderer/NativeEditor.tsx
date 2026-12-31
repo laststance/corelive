@@ -35,10 +35,14 @@ import {
   NativeStatusActions,
   type ActionFeedback,
   type ActionOutcome,
+  type EditorView,
 } from './NativeFooter'
 import { NativeStateScene } from './NativeStateScene'
+import { YourYear } from './year/YourYear'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
+/** An open dialog, menu or form over the editor. */
+const POPUP = '[role=dialog], [data-slot=popover-content]'
 
 /** Mounts one durable store for the local document, with account transitions replacing the visible session.
  * @example <NativeEditor api={window.liveEditorAPI} store={store} />
@@ -51,6 +55,20 @@ export function NativeEditor({
   store: DurableEditorStore
 }) {
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot)
+  /** The open view and the session it belongs to; another account starts with its note. */
+  const [opened, setOpened] = useState<{
+    view: EditorView
+    generation: number
+  }>({ view: 'note', generation: 0 })
+  /** View ▸ Your Year was chosen before the notes were open. */
+  const [isYearWanted, setIsYearWanted] = useState(false)
+  const isOpening = snapshot.main.phase === 'opening'
+  const onOpenYearEarly = useEffectEvent(() => {
+    if (isOpening) setIsYearWanted(true)
+  })
+  // This listens before the store asks for its first snapshot, because main answers a waiting wish then.
+  // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
+  useEffect(() => store.host.onOpenYear(onOpenYearEarly), [store])
   useEffect(() => {
     void store.connect()
     return (): void => store.disconnect()
@@ -60,6 +78,10 @@ export function NativeEditor({
       ? snapshot.main.workspace.preferences.theme
       : DEFAULT_THEME_PREFERENCE,
   )
+  if (isYearWanted && !isOpening) {
+    setIsYearWanted(false)
+    setOpened({ view: 'year', generation: snapshot.main.generation })
+  }
   if (snapshot.main.phase !== 'ready') {
     const id = `${snapshot.main.generation}-${snapshot.main.phase}`
     return (
@@ -71,35 +93,44 @@ export function NativeEditor({
       />
     )
   }
+  const { generation } = snapshot.main
   return (
     <PreparedEditor
-      key={snapshot.main.generation}
+      key={generation}
       api={api}
       store={store}
       state={snapshot}
       main={snapshot.main}
+      view={opened.generation === generation ? opened.view : 'note'}
+      onView={(view) => setOpened({ view, generation })}
     />
   )
 }
 
 /** Adapts the shared editor surface to durable IPC and same-window repair navigation.
- * Keeping the textarea mounted under Details preserves scroll, selection, IME and live draft identity.
- * @example <PreparedEditor api={api} store={store} state={state} main={main} />
+ * Keeping the textarea mounted under Details and "Your year" preserves scroll, selection, IME and live draft identity.
+ * @example <PreparedEditor api={api} store={store} state={state} main={main} view={view} onView={setView} />
  */
 function PreparedEditor({
   api,
   store,
   state,
   main,
+  view,
+  onView,
 }: {
   api: LiveEditorAPI
   store: DurableEditorStore
   state: DurableEditorSnapshot
   main: ReadySnapshot
+  view: EditorView
+  onView: (view: EditorView) => void
 }) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   const detailsButton = useRef<HTMLButtonElement>(null)
-  const [details, setDetails] = useState(false)
+  const yearButton = useRef<HTMLButtonElement>(null)
+  /** Closing the year goes back to this button, or to the note when the menu opened it. */
+  const isYearFromButton = useRef(false)
   const [retrying, setRetrying] = useState(false)
   const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
   useEffect(() => {
@@ -129,11 +160,9 @@ function PreparedEditor({
     reportWindowError,
   )
   const focusWriting = useEffectEvent(() => {
-    // Details owns its focus until the user returns to writing, and so does an open category form.
-    const isInPopup = document.activeElement?.closest(
-      '[role=dialog], [data-slot=popover-content]',
-    )
-    if (!details && !isInPopup) textarea.current?.focus({ preventScroll: true })
+    // A view over the note owns its focus until the user returns to writing, and so does an open category form.
+    if (view === 'note' && !document.activeElement?.closest(POPUP))
+      textarea.current?.focus({ preventScroll: true })
   })
   const onNativeShown = useEffectEvent((requestId?: string) => {
     if (requestId !== undefined) return
@@ -145,12 +174,38 @@ function PreparedEditor({
   const onFileOpened = useEffectEvent(() => {
     // Details would stay over the note of the file. A window that is only shown again keeps it.
     flushSync(() => {
-      setDetails(false)
+      onView('note')
       // Its dialog goes too, and with it the refusal that it showed.
       store.dismissRefusal()
     })
     textarea.current?.focus()
   })
+  const showNote = (): void => {
+    flushSync(() => onView('note'))
+    textarea.current?.focus()
+  }
+  const toggleYear = (isFromButton: boolean): void => {
+    if (view !== 'year') {
+      isYearFromButton.current = isFromButton
+      onView('year')
+    } else if (isYearFromButton.current) {
+      onView('note')
+      yearButton.current?.focus()
+    } else showNote()
+  }
+  const onRevealed = useEffectEvent(() => {
+    // Whoever asks for LiveEditor wants to write, so the year of the last visit must not be in the way.
+    if (view === 'year') showNote()
+  })
+  // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
+  useEffect(() => store.host.onRevealed(onRevealed), [store])
+  const onOpenYear = useEffectEvent((canClose: boolean) => {
+    // A form that is open would lose what was typed. The key of the menu also reaches past a dialog.
+    if (document.querySelector(POPUP)) return
+    if (canClose || view !== 'year') toggleYear(false)
+  })
+  // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
+  useEffect(() => store.host.onOpenYear(onOpenYear), [store])
   // eslint-disable-next-line react-you-might-not-need-an-effect/no-pass-data-to-parent -- native event subscription, not a notification to a parent component
   useEffect(() => store.host.onFileOpened(onFileOpened), [store])
   useLayoutEffect(() => {
@@ -201,11 +256,11 @@ function PreparedEditor({
           categoryId,
         })
       ) {
-        setDetails(false)
+        onView('note')
         requestAnimationFrame(() => textarea.current?.focus())
       }
     },
-    [store],
+    [store, onView],
   )
 
   const undo = async (completion: OfflineCompletion): Promise<void> => {
@@ -228,7 +283,7 @@ function PreparedEditor({
     })
   }
   const closeDetails = (): void => {
-    setDetails(false)
+    onView('note')
     // Returning to the entry control preserves keyboard order; the hidden textarea never lost its caret.
     requestAnimationFrame(() =>
       (detailsButton.current ?? textarea.current)?.focus(),
@@ -268,9 +323,12 @@ function PreparedEditor({
     state,
     main,
     store,
-    details,
+    view,
     detailsButton,
-    onDetails: (): void => (details ? closeDetails() : setDetails(true)),
+    onDetails: (): void =>
+      view === 'details' ? closeDetails() : onView('details'),
+    yearButton,
+    onYear: (): void => toggleYear(true),
     feedback,
     onDismiss: (): void => setFeedback(null),
     onSelect: select,
@@ -284,6 +342,18 @@ function PreparedEditor({
       : today.stale || !online
         ? 'Account total · last confirmed'
         : undefined
+
+  /** Leads from an empty year to a note where Command+Enter finishes a line. */
+  const writeLine = (): void => {
+    const target = isNotesOnly
+      ? workspace.categories.find(
+          (category) =>
+            !category.notesOnly && !category.removed && !category.historical,
+        )
+      : undefined
+    if (target) void select(target.id)
+    else showNote()
+  }
 
   // Migration placeholders are never selectable or editable (Settings > Categories hides them too).
   const pickerCategories = workspace.categories.filter(
@@ -315,7 +385,7 @@ function PreparedEditor({
         />
       }
       ember={
-        !details && settings.showTodayEmber ? (
+        view === 'note' && settings.showTodayEmber ? (
           <TodayEmber
             count={today.total}
             compact
@@ -330,8 +400,20 @@ function PreparedEditor({
           <NativeFooter {...statusProps} />
         ) : undefined
       }
+      hidesControls={view === 'year'}
       details={
-        details ? (
+        view === 'year' ? (
+          <YourYear
+            store={store}
+            main={main}
+            onClose={() => toggleYear(isYearFromButton.current)}
+            onWrite={writeLine}
+            error={state.error}
+            feedback={feedback}
+            onDismiss={() => setFeedback(null)}
+            onSelect={select}
+          />
+        ) : view === 'details' ? (
           <NativeDetails
             key={main.generation}
             store={store}

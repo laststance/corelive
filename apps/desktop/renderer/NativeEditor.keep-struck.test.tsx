@@ -109,6 +109,8 @@ function mountEditor(
     details: async () => ({ total: 0, records: [] }),
     undoHistory: async () => ({ total: 0, completions: [] }),
     recoveryCopies: async () => ({ total: 0, copies: [] }),
+    year: async () => ({ days: [], total: 0, isArchiveUnreadable: false }),
+    yearDay: async () => ({ total: 0, lines: [], isArchiveUnreadable: false }),
     signIn: async () => undefined,
     syncDetails: async () => ({
       rows: [],
@@ -129,6 +131,8 @@ function mountEditor(
     onFlush: () => () => undefined,
     replyFlush: async () => true,
     onFileOpened: () => () => undefined,
+    onRevealed: () => () => undefined,
+    onOpenYear: () => () => undefined,
     onShown: (listener) => {
       shown.add(listener)
       return () => shown.delete(listener)

@@ -330,6 +330,7 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
     'Command + O: Open File…',
     'Command + S: Save to File',
     'Shift + Command + S: Save to File As…',
+    'Command + Y: Your Year',
     'Command + R: Reload',
     'Command + Shift + R: Force Reload',
     'Option + Command + I: Toggle Developer Tools',
@@ -343,4 +344,23 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
     '',
     'You can change the keys for LiveEditor in Settings → Shortcuts & Sound.',
   ])
+})
+
+// Value: protects=the year can be opened from the menu bar; fails_when=the item is gone or does nothing;
+// no_claim=what opens, see OfflineEditorIPC.test.ts.
+test('View ▸ Your Year opens the year', () => {
+  // Arrange
+  const openYear = vi.fn()
+  const menuManager = new MenuManager(
+    () => null,
+    () => null,
+    openYear,
+  )
+  menuManager.initialize({} as WindowManager, {} as unknown as ConfigManager)
+
+  // Act
+  ;(findItemByLabel(lastBuiltTemplate(), 'Your Year')?.click as () => void)()
+
+  // Assert
+  expect(openYear).toHaveBeenCalledTimes(1)
 })

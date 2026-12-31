@@ -58,6 +58,7 @@ export function createOfflineEditor(
   )
   windows.setOnEditorShown(() => {
     ipc.shown()
+    ipc.revealed()
     if (controller.getSnapshot().phase === 'ready') controller.retrySync()
   })
   const noteFiles = new NoteFiles({

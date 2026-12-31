@@ -19,3 +19,25 @@ export function subscribeToMain<C extends IPCEventChannel>(
   ipcRenderer.on(channel, listener)
   return () => ipcRenderer.removeListener(channel, listener)
 }
+
+/** Keeps an event that main sends before the page listens, and gives it to the first listener.
+ * A page that has just loaded runs its effects a moment after main sees the end of the load. The preload calls this
+ * while it starts, so View ▸ Your Year is not lost in that moment.
+ * @returns A subscribe function like {@link subscribeToMain}, bound to the channel.
+ * @example const onOpenYear = subscribeWithEarlyEvent('offline-editor-open-year')
+ */
+export function subscribeWithEarlyEvent<C extends IPCEventChannel>(
+  channel: C,
+): (callback: (payload: IPCEventChannels[C]) => void) => () => void {
+  let early: { payload: IPCEventChannels[C] } | null = null
+  const stopWaiting = subscribeToMain(channel, (payload) => {
+    early = { payload }
+  })
+  return (callback) => {
+    stopWaiting()
+    const missed = early
+    early = null
+    if (missed) callback(missed.payload)
+    return subscribeToMain(channel, callback)
+  }
+}

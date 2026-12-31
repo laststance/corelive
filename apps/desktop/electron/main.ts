@@ -796,6 +796,7 @@ async function createWindow(background = false): Promise<void> {
       menuManager = new MenuManagerCls(
         () => autoUpdater,
         () => offlineEditor?.noteFiles ?? null,
+        () => offlineEditor?.ipc.openYear(),
       )
 
       // The menu bar is companion chrome after main-window retirement (T18):
