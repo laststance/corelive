@@ -288,8 +288,13 @@ const WIDE_FROM = 600
 /** The column beside the steps is narrower than this at each width, so a wider window is drawn smaller there. */
 const SMALL_FROM = 340
 
-/** Tells whether a picture needs the whole width. @example isWidePicture('dashboard') // => true */
+/**
+ * Tells whether a picture needs the whole width. The text in the Settings window is small, so those
+ * pictures always do.
+ * @example isWidePicture('dashboard') // => true
+ */
 export const isWidePicture = (name: PictureName): boolean =>
+  name.startsWith('settings-') ||
   PICTURES[name].light.width / PIXELS_PER_POINT > WIDE_FROM
 
 /**

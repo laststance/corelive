@@ -872,6 +872,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title: 'Hide the small icon at the top right of the screen',
             text: 'Turn off **Show in menu bar** in the same place.',
+            picture: 'settings-application',
           },
           {
             title: 'Bring an icon back',
@@ -885,7 +886,6 @@ export const TOPICS: readonly Topic[] = [
           'Without both icons, CoreLive keeps running, and your shortcut still opens it.',
           '**Start at login** is in the same place. It opens CoreLive when you log in to your Mac.',
         ],
-        picture: 'settings-application',
         explains: [
           'mac-settings#application-hide-app-icon',
           'mac-settings#application-show-in-menu-bar',
@@ -911,6 +911,7 @@ export const TOPICS: readonly Topic[] = [
           {
             title: 'Other colors for all windows',
             text: 'Choose one of the seven cards under **Palette**.',
+            picture: 'settings-appearance',
           },
           {
             title: 'Only your writing',
@@ -922,7 +923,6 @@ export const TOPICS: readonly Topic[] = [
           'To go back to the first colors, choose **Default** under **Palette**, and then **System** under **Mode**.',
           'CoreLive Dashboard has its own theme. You change it in the browser.',
         ],
-        picture: 'settings-appearance',
         explains: [
           'mac-settings#appearance-mode',
           'mac-settings#appearance-palette',

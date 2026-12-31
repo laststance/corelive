@@ -31,10 +31,6 @@ import { ARTICLES, helpAddresses, nameOfPage, TOPICS } from './_content'
 import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
 
-// The other pictures have a size that fits beside the steps.
-vi.mock('./_pictures/settings-daily-lines-light.webp', () => ({
-  default: { src: '/daily-lines.webp', width: 1256, height: 920 },
-}))
 vi.mock('@clerk/nextjs', () => ({
   useUser: () => ({ isLoaded: true, isSignedIn: false }),
 }))
@@ -250,7 +246,7 @@ test('every article with steps says what to do when they do not work', async () 
 })
 
 test('a wide picture stands after the steps, and a small one before them', async () => {
-  // Act: Settings with numbers around it is wide
+  // Act: the text in Settings is too small for the column beside the steps
   show('/help/daily-lines', await visitArticle('daily-lines'))
   const [wide] = screen.getAllByRole('img', {
     name: /^Daily lines in Settings/,
