@@ -7,11 +7,35 @@ import { makeYear, WEEK_DAYS, YEAR_WEEKS } from './madeUpYear'
 
 const CELL = 19
 const STEP = 22
+const RADIUS = 3
 const WIDTH = YEAR_WEEKS * STEP - (STEP - CELL)
 const HEIGHT = WEEK_DAYS * STEP - (STEP - CELL)
 
+/** Place of a day in the picture: weeks go to the right, weekdays down. */
+function placeOfDay(day: number): { x: number; y: number } {
+  return {
+    x: Math.floor(day / WEEK_DAYS) * STEP,
+    y: (day % WEEK_DAYS) * STEP,
+  }
+}
+
 /** The days before today never change while the page is open. */
 const EARLIER_DAYS = makeYear()
+
+/**
+ * One path for all days of a level. A shape for each day made the page 29 KB larger and its first
+ * paint later. The path draws the inner square, and its round outline makes the soft corners.
+ */
+const PATHS = HEATMAP_LEVEL_TOKENS.map((_, level) =>
+  EARLIER_DAYS.flatMap((dayLevel, day) => {
+    if (dayLevel !== level) return []
+    const { x, y } = placeOfDay(day)
+    const inner = CELL - 2 * RADIUS
+    return `M${x + RADIUS} ${y + RADIUS}h${inner}v${inner}h-${inner}z`
+  }).join(''),
+)
+
+const TODAY = placeOfDay(EARLIER_DAYS.length)
 
 /**
  * A year as CoreLive draws it, with made-up days. The last square is today and follows the note.
@@ -31,25 +55,26 @@ export function YearPicture({ todayLevel }: { todayLevel: Intensity }) {
       preserveAspectRatio="xMaxYMid slice"
       className="h-24 w-full [forced-color-adjust:none] [mask-image:linear-gradient(to_right,transparent,black_2rem)] md:h-auto md:[mask-image:none]"
     >
-      {[...EARLIER_DAYS, todayLevel].map((level, day) => {
-        const isToday = day === EARLIER_DAYS.length
-        return (
-          <rect
-            key={day}
-            x={Math.floor(day / WEEK_DAYS) * STEP}
-            y={(day % WEEK_DAYS) * STEP}
-            width={CELL}
-            height={CELL}
-            rx={3}
-            style={{ fill: HEATMAP_LEVEL_TOKENS[level] }}
-            className={
-              isToday
-                ? 'stroke-foreground [stroke-width:1.5px] motion-safe:transition-[fill] motion-safe:duration-[400ms] motion-safe:ease-out'
-                : undefined
-            }
-          />
-        )
-      })}
+      {PATHS.map((path, level) => (
+        <path
+          key={level}
+          d={path}
+          strokeWidth={2 * RADIUS}
+          strokeLinejoin="round"
+          style={{
+            fill: HEATMAP_LEVEL_TOKENS[level],
+            stroke: HEATMAP_LEVEL_TOKENS[level],
+          }}
+        />
+      ))}
+      <rect
+        {...TODAY}
+        width={CELL}
+        height={CELL}
+        rx={RADIUS}
+        style={{ fill: HEATMAP_LEVEL_TOKENS[todayLevel] }}
+        className="stroke-foreground [stroke-width:1.5px] motion-safe:transition-[fill] motion-safe:duration-[400ms] motion-safe:ease-out"
+      />
     </svg>
   )
 }
