@@ -331,23 +331,29 @@ export function checkPictures(
   marksOf: (picture: string) => Readonly<Record<number, string>> | undefined,
 ): Problem[] {
   const inArticles = articles.flatMap(({ slug, picture, steps, ways = [] }) =>
-    Object.entries((picture && marksOf(picture)) ?? {}).flatMap(
-      ([number, name]) => {
-        // Without steps of its own, the picture belongs to the first part that has some.
-        const shown =
-          steps ?? ways.find(({ steps: inside }) => inside)?.steps ?? []
-        const step = shown[Number(number) - 1]
-        const text = typeof step === 'string' ? step : step?.text
-        const spoken =
-          SPOKEN_NAMES[name] ?? name.replace(/^(field|section):/, '')
-        return text?.includes(spoken)
-          ? []
-          : [
-              {
-                text: `${slug}: the number ${number} on the picture ${picture} points at “${name}”, but step ${number} does not name it.`,
-              },
-            ]
+    [
+      // Without steps of its own, the picture belongs to the first part that has some.
+      {
+        picture,
+        steps: steps ?? ways.find(({ steps: inside }) => inside)?.steps ?? [],
       },
+      ...ways.map((way) => ({ picture: way.picture, steps: way.steps ?? [] })),
+    ].flatMap(({ picture: shown, steps: numbered }) =>
+      Object.entries((shown && marksOf(shown)) ?? {}).flatMap(
+        ([number, name]) => {
+          const step = numbered[Number(number) - 1]
+          const text = typeof step === 'string' ? step : step?.text
+          const spoken =
+            SPOKEN_NAMES[name] ?? name.replace(/^(field|section):/, '')
+          return text?.includes(spoken)
+            ? []
+            : [
+                {
+                  text: `${slug}: the number ${number} on the picture ${shown} points at “${name}”, but step ${number} does not name it.`,
+                },
+              ]
+        },
+      ),
     ),
   )
   const inPages = pages.flatMap(({ slug, picture, groups }) => {

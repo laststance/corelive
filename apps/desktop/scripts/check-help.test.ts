@@ -1052,8 +1052,23 @@ test('a number on a picture that belongs to another step or row fails the check'
     picture === 'recovery' ? { 1: 'Export files' } : { 1: 'Your year' },
   )
 
+  const lonely = checkPictures(
+    [
+      {
+        ...article,
+        picture: undefined,
+        ways: [{ title: 'Later', text: 'Press it.', picture: 'recovery' }],
+      },
+    ],
+    [],
+    () => ({ 4: 'Retry' }),
+  )
+
   // Assert
   expect(right).toEqual([])
+  expect(lonely.map(({ text }) => text)).toEqual([
+    'needs-recovery: the number 4 on the picture recovery points at “Retry”, but step 4 does not name it.',
+  ])
   expect(wrong.map(({ text }) => text)).toEqual([
     'needs-recovery: the number 1 on the picture recovery points at “Export files”, but step 1 does not name it.',
     'live-editor: the number 1 on the picture live-editor points at “Your year”, but the row with this number does not have the name.',
