@@ -295,13 +295,18 @@ export const PICTURE_SCENES: Readonly<
   },
   'settings-daily-lines': {
     window: 'settings',
-    height: 360,
+    height: 460,
     steps: [
       open('Daily lines'),
       { fill: 'Daily lines', with: 'Stretch for ten minutes\nRead one page' },
       { blur: true },
     ],
-    marks: { 1: 'Daily lines', 2: 'field:Daily lines', 3: 'Add to', 4: 'Save' },
+    marks: {
+      1: 'section:Daily lines',
+      2: 'field:Daily lines',
+      3: 'Add to',
+      4: 'Save',
+    },
   },
   'settings-agents': {
     window: 'settings',
@@ -330,21 +335,21 @@ export const PICTURE_SCENES: Readonly<
   },
   'settings-updates': {
     window: 'settings',
-    height: 340,
+    height: 460,
     steps: [open('Updates')],
     marks: { 1: 'Check for updates' },
   },
   'settings-account': {
     window: 'settings',
     state: 'connect-confirm',
-    height: 340,
+    height: 460,
     steps: [],
     marks: { 1: 'Account', 3: 'Connect this Mac' },
   },
   'settings-sign-out': {
     window: 'settings',
     state: 'signout-confirm',
-    height: 340,
+    height: 460,
     steps: [],
     marks: { 1: 'Account', 2: 'Sign out' },
   },

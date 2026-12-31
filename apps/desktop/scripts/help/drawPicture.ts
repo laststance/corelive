@@ -36,8 +36,8 @@ export interface Scene {
   height: number
   steps: readonly WindowStep[]
   /**
-   * The number of each step of the article, with the name of what it is about. `field:` tells a
-   * field from a button with the same name.
+   * The number of each step of the article, with the name of what it is about. `field:` and
+   * `section:` tell a field from the section of Settings that has the same name.
    */
   marks: Readonly<Record<number, string>>
 }
@@ -144,10 +144,12 @@ async function findBadges(page: Page, marks: Scene['marks']): Promise<Badge[]> {
   const badges: Badge[] = []
   for (const [number, name] of Object.entries(marks)) {
     // A section on the left can have the same name as the field in it.
-    const field = /^field:(.+)$/.exec(name)?.[1]
+    const [, kind, own] = /^(field|section):(.+)$/.exec(name) ?? []
     // "Undo" is also in the name of another button, so the whole name comes first.
     const target =
-      (field ? page.getByRole('textbox', { name: field }) : null) ??
+      (own
+        ? page.getByRole(kind === 'field' ? 'textbox' : 'button', { name: own })
+        : null) ??
       (await firstSeen(named(page, name, true))) ??
       (await firstSeen(named(page, name))) ??
       page.getByText(name, { exact: true }).first()

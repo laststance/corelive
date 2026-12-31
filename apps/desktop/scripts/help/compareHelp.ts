@@ -331,7 +331,8 @@ export function checkPictures(
           steps ?? ways.find(({ steps: inside }) => inside)?.steps ?? []
         const step = shown[Number(number) - 1]
         const text = typeof step === 'string' ? step : step?.text
-        const spoken = SPOKEN_NAMES[name] ?? name.replace(/^field:/, '')
+        const spoken =
+          SPOKEN_NAMES[name] ?? name.replace(/^(field|section):/, '')
         return text?.includes(spoken)
           ? []
           : [
