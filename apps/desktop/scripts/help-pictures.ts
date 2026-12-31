@@ -9,14 +9,20 @@
  * @module help-pictures
  */
 import { spawn, type ChildProcess } from 'node:child_process'
-import { readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 
-import { chromium, type Browser } from 'playwright-core'
+import {
+  chromium,
+  type Browser,
+  type BrowserContext,
+  type BrowserContextOptions,
+} from 'playwright-core'
 import sharp from 'sharp'
 
 import { HELP_VERSION } from '../../web/src/app/(site)/help/_content/version'
@@ -32,6 +38,10 @@ import {
 const here = fileURLToPath(new URL('.', import.meta.url))
 const repository = resolve(here, '../../..')
 const PICTURES = join(repository, 'apps/web/src/app/(site)/help/_pictures')
+const EXTENSION = join(
+  repository,
+  'apps/desktop/dist-electron/chrome-extension',
+)
 const TSX = join(repository, 'node_modules/tsx/dist/cli.mjs')
 /** Gives the fixture and its worker the time of the pictures. */
 const CLOCK = new URL('./help/pictureClock.mjs', import.meta.url).href
@@ -66,7 +76,6 @@ async function startFixture(
 
 /** Offers the built Chrome extension at an address, because a page from a file may load no modules. */
 async function serveExtension(): Promise<{ url: string; close: () => void }> {
-  const folder = join(repository, 'apps/desktop/dist-electron/chrome-extension')
   const types: Readonly<Record<string, string>> = {
     'popup.html': 'text/html',
     'popup.css': 'text/css',
@@ -76,7 +85,7 @@ async function serveExtension(): Promise<{ url: string; close: () => void }> {
     const file = request.url?.slice(1) ?? ''
     const type = types[file]
     if (!type) return void response.writeHead(404).end()
-    void readFile(join(folder, file)).then(
+    void readFile(join(EXTENSION, file)).then(
       (content) =>
         response.writeHead(200, { 'content-type': type }).end(content),
       () => response.writeHead(404).end(),
@@ -88,6 +97,46 @@ async function serveExtension(): Promise<{ url: string; close: () => void }> {
     url: `http://127.0.0.1:${port}/popup.html`,
     close: () => server.close(),
   }
+}
+
+/**
+ * Opens a Chrome without a window and with the extension of CoreLive in it, for the picture of its own page.
+ *
+ * Its profile is new and goes away afterwards. Chrome takes its colors from there, and not from the page.
+ */
+async function openChromeWithExtension(
+  options: BrowserContextOptions,
+): Promise<BrowserContext> {
+  const profile = await mkdtemp(join(tmpdir(), 'corelive-help-chrome-'))
+  const mode = options.colorScheme === 'dark' ? 2 : 1
+  await mkdir(join(profile, 'Default'))
+  await writeFile(
+    join(profile, 'Default/Preferences'),
+    JSON.stringify({
+      browser: { theme: { color_scheme: mode, color_scheme2: mode } },
+    }),
+  )
+  const context = await chromium.launchPersistentContext(profile, {
+    ...options,
+    // The small headless browser of the other pictures has no page for extensions.
+    channel: 'chromium',
+    args: [
+      `--disable-extensions-except=${EXTENSION}`,
+      `--load-extension=${EXTENSION}`,
+    ],
+  })
+  // Chrome still writes a little after its end.
+  context.once(
+    'close',
+    () =>
+      void rm(profile, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 200,
+      }),
+  )
+  return context
 }
 
 /** Makes one picture in both color schemes. Each scheme gets a fixture of its own, with an empty note. */
@@ -110,8 +159,15 @@ async function makePicture(
       if (extension) return extension.url
       if (window === 'settings')
         return `${await startFixture(['scripts/qa-settings.ts'], started)}/?state=${state}&version=${HELP_VERSION}`
-      if (window === 'dashboard')
-        return `${await startFixture(['../web/scripts/qa-dashboard.ts'], started)}/?view=home&activity=full`
+      if (window === 'chrome-extensions') return 'chrome://extensions/'
+      if (typeof window !== 'string') return window.drawing
+      if (
+        window === 'dashboard' ||
+        window === 'skill-tree' ||
+        window === 'appearance' ||
+        window === 'sign-in-window'
+      )
+        return `${await startFixture(['../web/scripts/qa-dashboard.ts'], started)}/?view=${window === 'dashboard' ? 'home' : window}&activity=english`
       return startFixture(
         ['scripts/qa-offline-editor.ts', '--fixture', window],
         started,
@@ -127,6 +183,7 @@ async function makePicture(
           browser,
           { url, width, height, steps, marks },
           colorScheme,
+          window === 'chrome-extensions' ? openChromeWithExtension : undefined,
         ),
       )
         .webp({ quality: 90, nearLossless: true })

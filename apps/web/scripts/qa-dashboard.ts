@@ -23,6 +23,7 @@ Usage: pnpm qa:dashboard [--help]
 Views (select with ?view=<name> on the printed URL):
   home            Dashboard and category sidebar against an in-page fake oRPC router (default)
                   &activity=full    a normal year in ten categories
+                  &activity=english the same year without Japanese names, for the pictures of the help
                   &activity=long    names at their limits, Japanese, emoji, one word without a space
                   &activity=empty   an empty account
                   &activity=retry   one failed heatmap request

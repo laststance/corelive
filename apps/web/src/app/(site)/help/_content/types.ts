@@ -25,7 +25,22 @@ interface Copyable {
 }
 
 /** One thing to do. */
-export type Step = string | { text: string; copy: readonly Copyable[] }
+export type Step =
+  | string
+  | {
+      text: string
+      copy?: readonly Copyable[]
+      /** Shows what this step asks for, when the picture of the article does not. */
+      picture?: PictureName
+    }
+
+/** Something that can go wrong after the steps. */
+export interface Trouble {
+  /** What a person sees then, as a question with marks. */
+  sign: string
+  /** What helps. */
+  text: string
+}
 
 /** A part of an article with a title of its own, such as one of several answers. The order does not matter. */
 export interface Way {
@@ -58,8 +73,8 @@ export interface Article {
   ways?: readonly Way[]
   /** What a person sees when it worked. */
   worked?: string
-  /** What to do when it did not. */
-  stuck?: string
+  /** What can go wrong, the most common one first. */
+  stuck?: readonly Trouble[]
   /** What else is good to know, after the steps. */
   notes?: readonly string[]
   picture?: PictureName
@@ -79,24 +94,35 @@ export interface Topic {
 
 /** The pictures in `_pictures`; `pnpm help:pictures` makes them from the real app. */
 export type PictureName =
+  | 'about-this-mac'
   | 'attention'
   | 'categories'
   | 'category-form'
   | 'chrome'
+  | 'chrome-extensions'
   | 'dashboard'
   | 'dashboard-parts'
+  | 'delete-account'
   | 'details'
   | 'export'
   | 'file'
   | 'finished-line'
   | 'first-line'
+  | 'folder'
+  | 'folder-inside'
+  | 'folder-of-apps'
+  | 'folder-new-mac'
+  | 'folder-older-notes'
   | 'live-editor'
+  | 'macos-question'
   | 'menu-bar-icon'
   | 'move-to-applications'
+  | 'new-category'
   | 'notes'
   | 'notes-form'
   | 'recovery'
   | 'recovery-copies'
+  | 'safari-question'
   | 'settings-account'
   | 'settings-agent-states'
   | 'settings-agents'
@@ -107,12 +133,15 @@ export type PictureName =
   | 'settings-daily-lines'
   | 'settings-shortcuts'
   | 'settings-sign-out'
+  | 'settings-sync-details'
+  | 'sign-in-window'
   | 'settings-sound'
   | 'settings-updates'
   | 'search-lines'
   | 'settings-text'
   | 'settings-window'
   | 'window-options'
+  | 'skill-tree'
   | 'two-finished-lines'
   | 'year'
 
@@ -178,5 +207,7 @@ export interface AgentTool {
 export interface AgentToolGroup {
   title: string
   text?: string
+  /** Few people look for these, so the page shows them only after a click, or for a word of the filter. */
+  isRare?: true
   tools: readonly AgentTool[]
 }

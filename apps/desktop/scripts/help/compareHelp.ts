@@ -313,6 +313,8 @@ const SPOKEN_NAMES: Readonly<Record<string, string>> = {
   Hana: 'Your name',
   November: 'A day in Activity',
   'Connect Codex': 'Click **Connect** beside',
+  December: 'Click a day',
+  'Window options': 'Click ⋯ at the top right',
 }
 
 /**
@@ -338,13 +340,23 @@ export function checkPictures(
         steps: steps ?? ways.find(({ steps: inside }) => inside)?.steps ?? [],
       },
       ...ways.map((way) => ({ picture: way.picture, steps: way.steps ?? [] })),
+      // A picture in a step has the numbers of the steps around it.
+      ...[steps ?? [], ...ways.map(({ steps: inside = [] }) => inside)].flatMap(
+        (list) =>
+          list.flatMap((step) =>
+            typeof step === 'string'
+              ? []
+              : [{ picture: step.picture, steps: list }],
+          ),
+      ),
     ].flatMap(({ picture: shown, steps: numbered }) =>
       Object.entries((shown && marksOf(shown)) ?? {}).flatMap(
         ([number, name]) => {
           const step = numbered[Number(number) - 1]
           const text = typeof step === 'string' ? step : step?.text
           const spoken =
-            SPOKEN_NAMES[name] ?? name.replace(/^(field|section):/, '')
+            SPOKEN_NAMES[name] ??
+            name.replace(/^(field|section|title|text|line):/, '')
           return text?.includes(spoken)
             ? []
             : [

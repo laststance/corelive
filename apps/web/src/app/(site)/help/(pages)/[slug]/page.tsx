@@ -84,12 +84,13 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
   const parts = partsOf(article)
   const isLong = parts.length > 0
-  // A page that the text leads to already is not useful a second time, unless there is no other one.
+  // A page that the text or the last line leads to already is not useful a second time.
   const texts = textsOf(written).join('\n')
   const others = article.related.filter(
     (target) =>
       !texts.includes(`](/help/${target})`) &&
-      !texts.includes(`](/help/${target}#`),
+      !texts.includes(`](/help/${target}#`) &&
+      !neighbors.some(([, neighbor]) => neighbor?.slug === target),
   )
   const further = others.length > 0 ? others : article.related
 
@@ -345,23 +346,26 @@ function Worked({ text }: { text: string }) {
   )
 }
 
-/** The end of the steps: how it looks when it worked, and what to do when it did not. */
-function Signs({ article: { worked, stuck } }: { article: Article }) {
-  if (!worked && !stuck) return null
+/** The end of the steps: how it looks when it worked, and what helps when something else happened. */
+function Signs({ article: { worked, stuck = [] } }: { article: Article }) {
+  if (!worked && stuck.length === 0) return null
   return (
     <div className="space-y-3">
       {worked && <Worked text={worked} />}
-      {stuck && (
-        <p className="grid grid-cols-[2.25rem_minmax(0,1fr)] text-base leading-7">
+      {stuck.map(({ sign, text }) => (
+        <p
+          key={sign}
+          className="grid grid-cols-[2.25rem_minmax(0,1fr)] text-base leading-7"
+        >
           <CircleHelp aria-hidden="true" className="ml-0.5 mt-1 size-5" />
           <span className="text-pretty">
             <strong className="font-semibold">
-              {worked ? 'If not:' : 'Not here?'}
+              <InlineText text={sign} />
             </strong>{' '}
-            <InlineText text={stuck} />
+            <InlineText text={text} />
           </span>
         </p>
-      )}
+      ))}
     </div>
   )
 }

@@ -16,6 +16,7 @@ import { ReportMissing } from './_components/ReportMissing'
 import { StepNumber } from './_components/Steps'
 import {
   LOOK_IT_UP,
+  nameOfPage,
   PROBLEM_TOPIC,
   REFERENCE_SUMMARIES,
   TOPICS,
@@ -28,11 +29,20 @@ export const metadata: Metadata = {
   alternates: { canonical: '/help' },
 }
 
-/** What a new person does, in the words of the article about the first line. */
+/** What a new person does, in the words of the article about the first line. The picture has the same numbers. */
 const FIRST_STEPS = [
   'Open CoreLive. If you do not have it yet, [download it](/download).',
   'Write one thing, for example: Water the plants.',
-  'Press [[⌘ Enter]]. CoreLive puts a check mark in front, and the line stays.',
+  'Press [[⌘ Enter]], or click **Finish the line**. CoreLive puts a check mark in front, and the line stays.',
+]
+
+/** What a person needs before the rest: the way back from the first mistakes, and where the writing is. */
+const READ_FIRST = [
+  'undo',
+  'window-is-gone',
+  'where-is-my-writing',
+  'copy-of-my-writing',
+  'account',
 ]
 
 /** Thirty links with a strong line below them would be a wall, so the line is as quiet as a border. */
@@ -122,13 +132,32 @@ export default async function HelpPage() {
         <h2 id="questions-title" className="type-h2">
           Questions
         </h2>
-        <div className="mt-6 gap-x-12 sm:columns-2 lg:columns-3">
+        <h3 id="read-first" className="type-h3 mt-6">
+          Read these first
+        </h3>
+        <ul
+          aria-labelledby="read-first"
+          className="type-lead mt-2 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3"
+        >
+          {READ_FIRST.map((slug) => (
+            <li key={slug}>
+              <Link href={`/help/${slug}`} className={QUESTION_LINK_CLASS}>
+                {nameOfPage(slug)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-10 gap-x-12 border-t pt-8 sm:columns-2 lg:columns-3">
           {TOPICS.map(({ title, articles }) => (
             <div key={title} className="mb-10 break-inside-avoid">
               <h3
                 id={anchorFor(title)}
                 tabIndex={-1}
-                className={TOPIC_TITLE_CLASS}
+                // On a phone, the list is long, and the title says which part a person sees.
+                className={cn(
+                  TOPIC_TITLE_CLASS,
+                  'max-sm:sticky max-sm:top-16 max-sm:z-10 max-sm:bg-background max-sm:py-2',
+                )}
               >
                 {title}
               </h3>

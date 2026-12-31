@@ -55,13 +55,7 @@ export default async function ReferencePage({ params }: ReferencePageProps) {
       title={page.title}
       text={page.text}
       count={summary.count}
-      intro={
-        page.picture && (
-          <div className="mt-8">
-            <HelpPicture name={page.picture} />
-          </div>
-        )
-      }
+      picture={page.picture && <HelpPicture name={page.picture} />}
       sections={page.groups.map(({ title, entries }) => ({
         title,
         count: entries.length,

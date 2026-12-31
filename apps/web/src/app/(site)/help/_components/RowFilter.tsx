@@ -96,6 +96,7 @@ function wordInAddress(list: HTMLElement): string {
  * The word is in the address too, so a reload or a link shows the same rows.
  * @param suggestions - Words that are worth filtering by, offered as buttons.
  * @param parts - The parts of the page, for the list beside the field.
+ * @param picture - Stands above the rows as long as nothing is filtered.
  * @param children - Sections with `ReferenceRow`s.
  * @example <RowFilter label="Filter 37 menu items">{sections}</RowFilter>
  */
@@ -103,11 +104,13 @@ export function RowFilter({
   label,
   suggestions = [],
   parts,
+  picture,
   children,
 }: {
   label: string
   parts: readonly Part[]
   suggestions?: readonly { label: string; word: string }[]
+  picture?: ReactNode
   children: ReactNode
 }) {
   const [query, setQuery] = useState('')
@@ -147,6 +150,10 @@ export function RowFilter({
       }
       section.hidden = rows.length > 0 && inPart === 0
       if (heading) counts.set(heading.id, inPart)
+      // A row that fits has to be seen. Without a word, a folded list is closed again.
+      const fold = section.querySelector('details')
+      if (fold)
+        fold.open = isFiltered || fold.contains(rowInAddress(list.current!))
       shown += inPart
     }
     markFound(found, isFiltered ? spellings.flat() : [])
@@ -178,6 +185,11 @@ export function RowFilter({
   useCycleEffect(() => {
     const showRowOfAddress = (): void => {
       const row = rowInAddress(list.current!)
+      const fold = row?.closest('details')
+      if (fold && !fold.open) {
+        fold.open = true
+        row!.scrollIntoView()
+      }
       // The browser cannot go to a hidden row, so all rows come back first.
       if (!row?.closest('[hidden]')) return
       wanted.current = row
@@ -272,6 +284,11 @@ export function RowFilter({
       >
         {count !== null && `${count} ${count === 1 ? 'result' : 'results'}`}
       </p>
+      {picture && (
+        <div hidden={count !== null} className="mt-4">
+          {picture}
+        </div>
+      )}
       <div
         ref={list}
         // Rows come and go with each letter, and the browser would move the page to hold one of them.

@@ -97,6 +97,21 @@ const FULL_TITLES: Readonly<Record<number, readonly string[]>> = {
   ],
 }
 
+/** The two categories of {@link FULL_CATEGORIES} that are not in English, for pictures in an English text. */
+const ENGLISH_CATEGORIES: FixtureCategory[] = FULL_CATEGORIES.map((category) =>
+  category.id === 7
+    ? { ...category, name: 'Study' }
+    : category.id === 8
+      ? { ...category, name: 'Spanish' }
+      : category,
+)
+
+const ENGLISH_TITLES: Readonly<Record<number, readonly string[]>> = {
+  ...FULL_TITLES,
+  7: ['Repeat the chapter on angles', 'Return the books', 'Copy the notes'],
+  8: ['Learn 30 words', 'Read one article', 'Practice the sounds'],
+}
+
 const LONG_TITLES: Readonly<Record<number, readonly string[]>> = {
   1: [
     'Call the bank, ask why the card was refused twice in the same shop on Saturday, write down the name of the person, and send them the photo of the receipt that they asked for last week',
@@ -208,6 +223,11 @@ export function createAccount(
     return {
       categories: FULL_CATEGORIES,
       sessions: createYear(FULL_TITLES, new Date()),
+    }
+  if (activity === 'english')
+    return {
+      categories: ENGLISH_CATEGORIES,
+      sessions: createYear(ENGLISH_TITLES, new Date()),
     }
   if (activity === 'long')
     return {
