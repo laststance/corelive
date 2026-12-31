@@ -29,6 +29,8 @@ export interface NativeActionContext {
   menu: () => MenuManager | null
   updater: () => AutoUpdater | null | Promise<AutoUpdater | null>
   prepareQuit: () => Promise<boolean>
+  /** The app runs from the DMG or from Downloads, where some actions cannot work. */
+  needsMove: () => boolean
 }
 const sound = new ShortcutOpenSoundPlayer()
 
@@ -172,7 +174,9 @@ export async function runNativeAction(
       if (!instance)
         throw new McpActionError(
           'updater-unavailable',
-          'Wait for CoreLive’s update service or check for updates in the application.',
+          deps.needsMove()
+            ? 'CoreLive updates itself only in the Applications folder. Ask the user to press Move to Applications in its Settings.'
+            : 'Wait for CoreLive’s update service or check for updates in the application.',
         )
       return instance
     } finally {
@@ -297,8 +301,18 @@ export async function runNativeAction(
         await applyNativeSetting('settings:setShowInMenuBar', args.enabled),
         'partial',
       ),
-    set_start_at_login: async (args) =>
-      saved(await applyNativeSetting('settings:setStartAtLogin', args.enabled)),
+    set_start_at_login: async (args) => {
+      const isSaved = await applyNativeSetting(
+        'settings:setStartAtLogin',
+        args.enabled,
+      )
+      if (!isSaved && deps.needsMove())
+        throw new McpActionError(
+          'operation-refused',
+          'CoreLive starts at login only from the Applications folder. Ask the user to press Move to Applications in its Settings.',
+        )
+      return saved(isSaved)
+    },
     reset_settings_window_size: () => {
       const { persisted, applied } = windows.resetSettingsPopoverSize()
       return { ...saved(persisted, applied ? 'partial' : 'unknown'), applied }

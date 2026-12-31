@@ -1,3 +1,4 @@
+import type { AppPlace } from '@corelive/desktop-contract/app-place'
 import type {
   AccountStatus,
   SignInStartResult,
@@ -67,6 +68,8 @@ export interface FakeSettingsOptions {
   syncDetails?: OfflineSyncDetails
   /** What main's login-item query reports for Start at Login. */
   openAtLogin?: boolean
+  /** Where the app runs (default: the Applications folder). */
+  place?: AppPlace
 }
 
 /**
@@ -88,6 +91,7 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
   let syncDetails = options.syncDetails ?? EMPTY_SYNC_DETAILS
   const listeners = new Set<() => void>()
   const hiddenListeners = new Set<() => void>()
+  const placeListeners = new Set<(place: AppPlace) => void>()
   const snapshot = (): SettingsSnapshot =>
     options.phase === 'opening'
       ? { phase: 'opening', generation: 1, account }
@@ -170,6 +174,23 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
       open: vi.fn(async () => true),
     },
     app: { getVersion: vi.fn(async () => '0.0.0') },
+    place: {
+      read: vi.fn(
+        async (): Promise<AppPlace> =>
+          options.place ?? {
+            needsMove: false,
+            isMoving: false,
+            message: null,
+          },
+      ),
+      move: vi.fn(async () => undefined),
+      onChanged: vi.fn((listener: (place: AppPlace) => void) => {
+        placeListeners.add(listener)
+        return (): void => {
+          placeListeners.delete(listener)
+        }
+      }),
+    },
     updater: {
       checkForUpdates: vi.fn(async () => true),
       quitAndInstall: vi.fn(async () => true),
@@ -215,6 +236,10 @@ export function createFakeSettingsApi(options: FakeSettingsOptions = {}) {
     api,
     hideWindow(): void {
       for (const listener of hiddenListeners) listener()
+    },
+    /** Tells the window where the app is now, like main during the move. */
+    setPlace(next: AppPlace): void {
+      for (const listener of placeListeners) listener(next)
     },
     /** The preferences main would have persisted. */
     stored,

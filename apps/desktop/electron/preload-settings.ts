@@ -19,6 +19,7 @@ import { contextBridge } from 'electron'
 import { subscribeToMain } from './ipc/subscribeToMain'
 import { typedInvoke } from './ipc/typedInvoke'
 import { isLocalSettingsDocument } from './offline/localEditorOrigin'
+import { createAppPlaceBridge } from './preload-shared/app-place-bridge'
 
 /** Config paths the Settings window may read or write; every other path is refused in the preload. */
 const SETTINGS_CONFIG_PATHS: ReadonlySet<string> = new Set([
@@ -93,6 +94,7 @@ export function createSettingsBridge(): SettingsWindowAPI {
       open: async () => typedInvoke('config-open'),
     },
     app: { getVersion: async () => typedInvoke('app-version') },
+    place: createAppPlaceBridge(),
     updater: {
       checkForUpdates: async () => typedInvoke('updater-check-for-updates'),
       quitAndInstall: async () => typedInvoke('updater-quit-and-install'),

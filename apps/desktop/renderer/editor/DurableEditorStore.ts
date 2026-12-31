@@ -991,6 +991,8 @@ export class DurableEditorStore {
         item.categoryId === workspace.selectedCategoryId,
     )
     if (!buffer) {
+      // A note that opens anew goes on at its end, so typing after a start never lands in the first line.
+      const end = rowsText(workspace.draft.rows).length
       buffer = {
         ownerId: workspace.ownerId,
         generation,
@@ -1000,7 +1002,7 @@ export class DurableEditorStore {
         version: 0,
         acknowledged: 0,
         edits: [],
-        selection: { ...EMPTY_SELECTION },
+        selection: { ...EMPTY_SELECTION, start: end, end },
         selectionInputVersion: 0,
         composing: false,
         error: null,

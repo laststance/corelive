@@ -293,6 +293,14 @@ One cell is one day, and the grid shows 365 days in weeks. A cell is a button th
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
 
+### The move to Applications
+
+A CoreLive that runs from the DMG or from Downloads says so in one quiet sentence below the save line, with an outlined **Move to Applications** beside it. It comes after the first finished line and never before it. It takes no focus and covers no text, and the button keeps the focus while the app moves. After the move, one sentence says that CoreLive arrived, and it goes away after 20 seconds. In Settings the same sentence and button stand in place of the settings that need the Applications folder.
+
+### The window of the DMG
+
+One white picture for light and dark, because Finder writes the names of the icons in black on a picture in both. It holds one sentence and one arrow in ink, and nothing else. `dmg-picture.mjs` draws it at 1x and 2x.
+
 ## Do's and Don'ts
 
 ### Do:

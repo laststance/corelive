@@ -8,6 +8,7 @@
  * @module electron/types/electron-api
  */
 
+import type { AppPlaceAPI } from './app-place'
 import type { ConfigSection, UpdaterStatus, IPCResponse } from './ipc'
 import type { OfflineEditorAPI, SettingsWindowAPI } from './offline-editor-api'
 
@@ -266,11 +267,13 @@ export interface ElectronEnv {
  *
  * Provides:
  * - `workspace.*` — the offline editor's durable workspace commands
+ * - `place.*` — where the app runs, and the move to the Applications folder
  * - `window.*` — frameless panel controls (close/opacity/bounds)
  * - `spaces.*` — macOS Spaces tracking for the panel
  */
 export interface LiveEditorAPI {
   workspace?: OfflineEditorAPI
+  place: AppPlaceAPI
   window: {
     /** Hide the LiveEditor window (kept in memory for fast re-show). */
     close: () => Promise<void>

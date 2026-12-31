@@ -28,6 +28,7 @@ import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
 import { useEditorTheme } from './editor/useEditorTheme'
 import { useEditorWindowSettings } from './editor/useEditorWindowSettings'
+import { MoveToApplicationsLine } from './MoveToApplications'
 import { NativeDetails } from './NativeDetails'
 import {
   NativeFooter,
@@ -237,6 +238,9 @@ function PreparedEditor({
     if (!field) return
     const selection = store.getSelection()
     field.setSelectionRange(selection.start, selection.end, selection.direction)
+    // A long note that opens anew has its caret at the end, which would be out of sight.
+    if (selection.start === field.value.length)
+      field.scrollTop = field.scrollHeight
   }, [store, state.selectionRevision])
   useEffect(() => {
     if (!state.notice) return
@@ -397,7 +401,10 @@ function PreparedEditor({
       nativeHeader={<NativeHeaderActions {...statusProps} />}
       nativeFooter={
         settings.liveEditorShowStatusBar ? (
-          <NativeFooter {...statusProps} />
+          <div className="shrink-0">
+            <NativeFooter {...statusProps} />
+            <MoveToApplicationsLine api={api.place} store={store} main={main} />
+          </div>
         ) : undefined
       }
       hidesControls={view === 'year'}

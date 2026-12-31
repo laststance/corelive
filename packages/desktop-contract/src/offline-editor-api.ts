@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import type { AppPlaceAPI } from './app-place'
 import type { SyncDetailRow } from './category-sync'
 import type {
   ElectronConfigAPI,
@@ -213,6 +214,7 @@ export interface SettingsWindowAPI {
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
   config: Pick<ElectronConfigAPI, 'get' | 'set' | 'open'>
   app: { getVersion: () => Promise<string> }
+  place: AppPlaceAPI
   updater: ElectronUpdaterAPI
   settings: ElectronSettingsAPI
   floatingPanels: ElectronPanelsAPI

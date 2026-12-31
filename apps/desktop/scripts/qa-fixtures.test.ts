@@ -122,7 +122,7 @@ describe('qa:settings CLI contract', () => {
 
     // Assert
     expect(result.status).toBe(0)
-    expect(SETTINGS_FIXTURE_STATES).toHaveLength(15)
+    expect(SETTINGS_FIXTURE_STATES).toHaveLength(16)
     for (const state of SETTINGS_FIXTURE_STATES)
       expect(result.stdout).toContain(state.name)
   })

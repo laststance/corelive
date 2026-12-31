@@ -213,6 +213,11 @@ function mountEditor(
   } satisfies OfflineEditorAPI
   const api: LiveEditorAPI = {
     workspace: host,
+    place: {
+      read: async () => ({ needsMove: false, isMoving: false, message: null }),
+      move: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
@@ -700,7 +705,7 @@ test('LiveEditor that is asked for again with the year open comes back with the 
   // Assert
   const note = screen.getByRole('textbox', { name: 'Write one thing' })
   expect(note).toHaveFocus()
-  expect(note).toHaveValue('!Draft')
+  expect(note).toHaveValue('Draft!')
   expect(screen.queryByRole('heading', { name: 'Your year' })).toBeNull()
 })
 

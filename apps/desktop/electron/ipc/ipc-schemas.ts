@@ -74,6 +74,8 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
   // ──────────────────────────────────────────────────────────────────────────
   'app-version': z.tuple([]),
   'app-quit': z.tuple([]),
+  'app-place': z.tuple([]),
+  'app-move': z.tuple([]),
 
   // ──────────────────────────────────────────────────────────────────────────
   // Configuration

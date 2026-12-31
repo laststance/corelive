@@ -21,7 +21,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { DurableEditorStore } from './editor/DurableEditorStore'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
@@ -192,6 +192,11 @@ function mountEditor(
   }
   const api: LiveEditorAPI = {
     workspace: host,
+    place: {
+      read: async () => ({ needsMove: false, isMoving: false, message: null }),
+      move: async () => undefined,
+      onChanged: () => () => undefined,
+    },
     window: {
       close: async () => undefined,
       getOpacity: async () => 1,
@@ -1680,4 +1685,28 @@ test('a refusal goes away with its dialog when a file is opened', async () => {
   // Assert
   expect(screen.queryAllByText(/not on this Mac any more/)).toEqual([])
   expect(screen.getByRole('textbox', { name: 'Write one thing' })).toHaveFocus()
+})
+
+// Value: protects=seeing where the next letter goes in a long note; fails_when=a start shows its beginning while the caret waits at the end; no_claim=the real height, which only a browser has.
+test('a long note opens at its end, where the caret is', async () => {
+  // Arrange
+  vi.spyOn(
+    HTMLTextAreaElement.prototype,
+    'scrollHeight',
+    'get',
+  ).mockReturnValue(900)
+  onTestFinished((): void => {
+    vi.restoreAllMocks()
+  })
+
+  // Act
+  mountEditor()
+
+  // Assert
+  const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Write one thing',
+  })
+  expect(field).toHaveFocus()
+  expect(field.selectionStart).toBe(13)
+  expect(field.scrollTop).toBe(900)
 })
