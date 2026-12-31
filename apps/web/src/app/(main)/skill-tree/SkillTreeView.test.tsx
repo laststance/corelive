@@ -26,6 +26,7 @@ const { server, toastError } = vi.hoisted(() => ({
     isTreeUnreachable: false,
     received: [] as number[],
     beforePoolAnswer: Promise.resolve<void>(undefined),
+    beforeSkillAnswer: Promise.resolve<void>(undefined),
     refuse: (message: string): void => {
       throw new Error(message)
     },
@@ -43,6 +44,7 @@ const { skillWrites } = vi.hoisted(() => {
     (options: object) => ({
       ...options,
       mutationFn: async (input: Input) => {
+        await server.beforeSkillAnswer
         change(input)
         return answer()
       },
@@ -162,6 +164,7 @@ beforeEach(() => {
   server.isTreeUnreachable = false
   server.received = []
   server.beforePoolAnswer = Promise.resolve()
+  server.beforeSkillAnswer = Promise.resolve()
   server.refuse = (message) => {
     throw new ORPCError('CONFLICT', { message })
   }
@@ -509,6 +512,46 @@ test('a skill without tasks is removed from its popover, and focus goes to "Add 
   )
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(screen.getByRole('button', { name: 'Add skill' })).toHaveFocus()
+})
+
+// Value: protects=the skill a person opened while another one was being removed; fails_when=the late answer closes it or takes the focus; no_claim=none beyond protects.
+test('a late answer to a removal leaves the skill that was opened meanwhile', async () => {
+  // Arrange
+  const user = await openPage()
+  const { promise, resolve: answer } = Promise.withResolvers<void>()
+  server.beforeSkillAnswer = promise
+  await user.click(screen.getByRole('button', { name: /^Git,/ }))
+  await user.click(screen.getByRole('button', { name: 'Remove' }))
+  await user.keyboard('{Escape}')
+  await user.click(screen.getByRole('button', { name: /^APIs,/ }))
+
+  // Act
+  answer()
+
+  // Assert
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: /^Git,/ })).toBeNull(),
+  )
+  expect(screen.getByRole('dialog', { name: 'APIs' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Add skill' })).not.toHaveFocus()
+})
+
+// Value: protects=what is typed while a name is saved; fails_when=the field takes letters that the closing dialog then drops; no_claim=none beyond protects.
+test('the name cannot change while it is being saved', async () => {
+  // Arrange
+  const user = await openPage()
+  const { promise, resolve: answer } = Promise.withResolvers<void>()
+  server.beforeSkillAnswer = promise
+  await user.click(screen.getByRole('button', { name: 'Add skill' }))
+
+  // Act
+  await user.keyboard('Cooking{Enter}')
+  await user.keyboard(' and baking')
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Cooking')
+  answer()
+  expect(await screen.findByRole('button', { name: /^Cooking,/ })).toBeVisible()
 })
 
 // Value: protects=a task that another tab gave the skill meanwhile; fails_when=the skill leaves the page although the server kept it; no_claim=none beyond protects.

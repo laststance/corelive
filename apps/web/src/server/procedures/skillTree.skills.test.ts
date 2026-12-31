@@ -269,6 +269,45 @@ describeIfDb("a person's own skills (real PostgreSQL)", () => {
     expect(nextVisit).toEqual(converted)
   })
 
+  // Value: protects=the lines between a category and its children when one of them was a fixed skill with tasks; fails_when=a line is missing, or the skill stands in another column than its family; no_claim=none beyond protects.
+  test('an old skill with tasks takes the place and the lines of the category with its name', async () => {
+    // Arrange — "Git" is the parent of "Reviews", "SQL" a child of "Home".
+    const { clerkId, userId } = await arrangeAccount([
+      { name: 'git' },
+      { name: 'Reviews', inside: 'git' },
+      { name: 'Home' },
+      { name: 'sql', inside: 'Home' },
+    ])
+    const old = await arrangeOldTree(userId)
+    const todoId = await arrangeTask(userId, 'Learn to rebase')
+    await db.insert(nodeAssignmentTable).values([
+      { nodeId: old.git, todoId, todoText: 'Learn to rebase' },
+      { nodeId: old.sql, todoId: null, todoText: 'Write a join' },
+    ])
+
+    // Act
+    const { nodes, edges } = await call(getMyTree, undefined, as(clerkId))
+
+    // Assert
+    const nodeById = new Map(nodes.map((node) => [node.id, node]))
+    const families = edges.map(({ fromNodeId, toNodeId }) => {
+      const parent = nodeById.get(fromNodeId)!
+      const child = nodeById.get(toNodeId)!
+      return `${parent.name} > ${child.name}, ${parent.x === child.x ? 'one column' : 'apart'}`
+    })
+    expect(families).toEqual([
+      'Git > Reviews, one column',
+      'Home > SQL, one column',
+    ])
+    expect(namesOf({ nodes })).toEqual([
+      'Git',
+      'SQL',
+      'General',
+      'Reviews',
+      'Home',
+    ])
+  })
+
   // Value: protects=a skill typed on a page that still shows the old tree from its cache; fails_when=the next visit removes it with the untouched fixed skills; no_claim=how long a page keeps its cache.
   test('a skill added to an old tree is still there after the next visit', async () => {
     // Arrange

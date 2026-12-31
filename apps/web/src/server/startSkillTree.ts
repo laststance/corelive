@@ -18,10 +18,16 @@ export const OLD_TEMPLATE_KEY = 'backend-developer-core'
 
 type Transaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
 
+/** A skill to place: one that is there already has its id, a new one only its name. */
+interface StartSkill {
+  id?: number
+  name: string
+}
+
 /** Skills that stand together: a category and its children, or one kept skill. */
 interface StartGroup {
-  names: string[]
-  /** Whether the first name is the parent of the others. */
+  skills: StartSkill[]
+  /** Whether the first skill is the parent of the others. */
   hasParent: boolean
 }
 
@@ -32,7 +38,7 @@ interface StartGroup {
  * once: afterwards the skills are the person's own list.
  * @param tx - The transaction that made or locked the tree.
  * @param tree - The tree and its owner.
- * @param keptSkills - Skills that are there already; they get new places after the categories.
+ * @param keptSkills - Skills that are there already; they get new places, and the lines of a category with the same name.
  * @example await startSkillNodes(tx, tree, [])
  */
 export async function startSkillNodes(
@@ -49,85 +55,102 @@ export async function startSkillNodes(
     .from(categoryTable)
     .where(eq(categoryTable.userId, tree.userId))
     .orderBy(asc(categoryTable.createdAt), asc(categoryTable.id))
-  const groups = groupCategoryNames(
-    categories,
-    keptSkills.map(({ name }) => name),
-  )
-  const places = placeGroups([
-    ...groups.map(({ names }) => names.length),
-    ...keptSkills.map(() => 1),
-  ])
-  const names = groups.flatMap((group) => group.names)
+  const groups = groupSkills(categories, keptSkills)
+  const places = placeGroups(groups.map(({ skills }) => skills.length))
+  const placedSkills = groups
+    .flatMap(({ skills }) => skills)
+    .map((skill, index) => ({ ...skill, ...places[index]! }))
+  const newSkills = placedSkills.filter(({ id }) => id === undefined)
 
-  if (names.length > 0) {
-    const created = await tx
-      .insert(skillNodeTable)
-      .values(
-        names.map((name, index) => ({
-          skillTreeId: tree.id,
-          name,
-          ...places[index]!,
-        })),
-      )
-      .returning({ id: skillNodeTable.id, name: skillNodeTable.name })
-    // Names are unique within the tree, so they find the new ids whatever the order of the answer.
-    const idByName = new Map(created.map(({ id, name }) => [name, id]))
-    const edges = groups
-      .filter(({ hasParent }) => hasParent)
-      .flatMap(({ names: [parent, ...children] }) =>
-        children.map((child) => ({
-          skillTreeId: tree.id,
-          fromNodeId: idByName.get(parent!)!,
-          toNodeId: idByName.get(child)!,
-        })),
-      )
-    if (edges.length > 0) await tx.insert(nodeEdgeTable).values(edges)
-  }
+  const created =
+    newSkills.length > 0
+      ? await tx
+          .insert(skillNodeTable)
+          .values(
+            newSkills.map(({ name, x, y }) => ({
+              skillTreeId: tree.id,
+              name,
+              x,
+              y,
+            })),
+          )
+          .returning({ id: skillNodeTable.id, name: skillNodeTable.name })
+      : []
+  for (const { id, x, y } of placedSkills)
+    if (id !== undefined)
+      await tx
+        .update(skillNodeTable)
+        .set({ x, y })
+        .where(eq(skillNodeTable.id, id))
 
-  for (const [index, { id }] of keptSkills.entries())
-    await tx
-      .update(skillNodeTable)
-      .set(places[names.length + index]!)
-      .where(eq(skillNodeTable.id, id))
+  // New names are unique within the tree, so they find their ids whatever the order of the answer.
+  const idByName = new Map(created.map(({ id, name }) => [name, id]))
+  const idOf = ({ id, name }: StartSkill): number => id ?? idByName.get(name)!
+  const edges = groups
+    .filter(({ hasParent }) => hasParent)
+    .flatMap(({ skills: [parent, ...children] }) =>
+      children.map((child) => ({
+        skillTreeId: tree.id,
+        fromNodeId: idOf(parent!),
+        toNodeId: idOf(child),
+      })),
+    )
+  if (edges.length > 0) await tx.insert(nodeEdgeTable).values(edges)
 }
 
 /**
- * Sorts category names into groups, each name once and no more than the canvas can hold.
- * Top-level categories come first when a name or the room is short.
+ * Sorts the owner's categories and the kept skills into groups, each name once and no more than the canvas can hold.
+ * Top-level categories come first when a name or the room is short. A kept skill stands in for the
+ * category with its name, so its tasks stay next to that category's children.
  * @param categories - The owner's categories in the order of the sidebar.
- * @param keptNames - Names that are skills already; they also use up room.
- * @returns One group per top-level category that has a name left.
- * @example groupCategoryNames([{ id: 1, name: 'Home', parentId: null }], []) // => [{ names: ['Home'], hasParent: true }]
+ * @param keptSkills - Skills that are there already; none of them is left out.
+ * @returns One group per top-level category that has a name left, then the other kept skills one by one.
+ * @example groupSkills([{ id: 1, name: 'Home', parentId: null }], []) // => [{ skills: [{ name: 'Home' }], hasParent: true }]
  */
-function groupCategoryNames(
+function groupSkills(
   categories: { id: number; name: string; parentId: number | null }[],
-  keptNames: string[],
+  keptSkills: { id: number; name: string }[],
 ): StartGroup[] {
-  const seen = new Set(keptNames.map(normalizeSkillName))
-  let room = SKILL_LIMIT - keptNames.length
-  const take = (name: string): boolean => {
-    if (room <= 0 || seen.has(normalizeSkillName(name))) return false
-    seen.add(normalizeSkillName(name))
+  const seen = new Set<string>()
+  let room = SKILL_LIMIT - keptSkills.length
+  /** Returns the skill for a category, or nothing when its name or the room is used up. */
+  const take = (categoryName: string): StartSkill[] => {
+    const name = normalizeSkillName(categoryName)
+    if (seen.has(name)) return []
+    const keptSkill = keptSkills.find(
+      (skill) => normalizeSkillName(skill.name) === name,
+    )
+    // Kept skills have their room already.
+    if (!keptSkill && room <= 0) return []
+    seen.add(name)
+    if (keptSkill) return [keptSkill]
     room--
-    return true
+    return [{ name: categoryName }]
   }
 
-  const roots = categories.filter(({ parentId }) => parentId === null)
   // Before any child: "Work" itself matters more than a "Work" inside "Home".
-  const takenRoots = new Set(roots.filter(({ name }) => take(name)))
-
-  return roots
-    .map((root) => {
-      const hasParent = takenRoots.has(root)
-      const children = categories
-        .filter(({ parentId, name }) => parentId === root.id && take(name))
-        .map(({ name }) => name)
-      return {
-        names: hasParent ? [root.name, ...children] : children,
-        hasParent,
-      }
-    })
-    .filter(({ names }) => names.length > 0)
+  const groups = categories
+    .filter(({ parentId }) => parentId === null)
+    .map((root) => ({ root, parent: take(root.name) }))
+    .map(({ root, parent }) => ({
+      skills: [
+        ...parent,
+        ...categories
+          .filter(({ parentId }) => parentId === root.id)
+          .flatMap(({ name }) => take(name)),
+      ],
+      hasParent: parent.length > 0,
+    }))
+    .filter(({ skills }) => skills.length > 0)
+  const placedIds = new Set(
+    groups.flatMap(({ skills }) => skills.map(({ id }) => id)),
+  )
+  return [
+    ...groups,
+    ...keptSkills
+      .filter(({ id }) => !placedIds.has(id))
+      .map((skill) => ({ skills: [skill], hasParent: false })),
+  ]
 }
 
 /**

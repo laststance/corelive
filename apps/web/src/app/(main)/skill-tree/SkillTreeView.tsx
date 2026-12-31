@@ -161,15 +161,20 @@ export const SkillTreeView = function SkillTreeView() {
   const handleRemove = async (nodeId: SkillNodeId): Promise<void> => {
     // A second press would be told that the skill is gone.
     if (removeMutation.isPending) return
+    const pressedButton = document.activeElement
     try {
       await removeMutation.mutateAsync({ nodeId })
     } catch {
       // The mutation has already shown its error toast.
       return
     }
-    setOpenNodeId(null)
-    // The skill's own circle is gone.
-    addButtonRef.current?.focus()
+    setOpenNodeId((current) => (current === nodeId ? null : current))
+    // The skill's own circle is gone. Someone who went on meanwhile keeps their place.
+    if (
+      document.activeElement === pressedButton ||
+      document.activeElement === document.body
+    )
+      addButtonRef.current?.focus()
   }
 
   /** Saves the name typed in {@link SkillNameDialog}, for a new skill or the one being renamed.

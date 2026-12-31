@@ -96,6 +96,8 @@ export function SkillNameDialog({
               id={inputId}
               value={name}
               maxLength={SKILL_NAME_MAX_LENGTH}
+              // The answer is about the name that was sent, and it closes the dialog.
+              readOnly={isSaving}
               autoComplete="off"
               aria-invalid={error !== ''}
               aria-describedby={error === '' ? undefined : errorId}
