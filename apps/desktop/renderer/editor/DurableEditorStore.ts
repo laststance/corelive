@@ -211,8 +211,8 @@ export class DurableEditorStore {
     null
   private readonly uncertain = new Map<string, PendingCommand>()
   private readonly completing = new Set<string>()
-  /** Why main refused the last correction, see {@link settleCorrections}. */
-  private correctionRefusal: string | null = null
+  /** Why main refused the last command for good, or null when it accepted it or did not answer. */
+  private refusal: string | null = null
   /** The steps of Command+Z that are under way; each one starts with what the one before it left. */
   private replaying: Promise<unknown> = Promise.resolve()
   private tail: Promise<unknown> = Promise.resolve()
@@ -405,14 +405,12 @@ export class DurableEditorStore {
         if (getKeepLineIntent(text, 0)?.kind !== 'checked') continue
         // Asked once. A failed one is asked again when the next line is left.
         buffer.corrected.delete(completionId)
-        this.correctionRefusal = null
         const isDone = await this.command({
           type: 'correctWords',
           commandId: crypto.randomUUID(),
           completionId,
         })
-        if (!isDone && this.correctionRefusal !== 'record-unavailable')
-          buffer.corrected.add(completionId)
+        if (!isDone && !this.isRecordGone()) buffer.corrected.add(completionId)
       }
       // What is left has no row any more, or is the line with the caret.
       const kept = new Set(buffer.rows.map(({ completionId }) => completionId))
@@ -680,6 +678,13 @@ export class DurableEditorStore {
     return this.rowAt(caret)?.completionId ?? null
   }
 
+  /** Whether main has just said that it has no record of a finished line, so that its mark is only text.
+   * @example if (!isOpen && store.isRecordGone()) deleteMark()
+   */
+  isRecordGone(): boolean {
+    return this.refusal === 'record-unavailable'
+  }
+
   /** Finds the row of the open note at a place.
    * @example this.rowAt(field.selectionStart)?.text
    */
@@ -830,7 +835,8 @@ export class DurableEditorStore {
     // Someone who typed meanwhile has emptied both sides.
     if (!isDone && to.includes(step)) {
       to.splice(to.indexOf(step), 1)
-      from.push(step)
+      // Without an answer nobody knows on which side it belongs, and Retry can still finish it.
+      if (!this.uncertain.has(this.current?.ownerId ?? '')) from.push(step)
     }
     return isDone
   }
@@ -934,6 +940,7 @@ export class DurableEditorStore {
       .map((item) => ({ buffer: item, version: item.version }))
     this.cancelAutosave()
     return this.enqueue(async () => {
+      this.refusal = null
       for (const capture of captures)
         if (
           !(await this.saveThrough(capture.buffer, generation, capture.version))
@@ -1261,7 +1268,7 @@ export class DurableEditorStore {
       )
     ) {
       this.uncertain.delete(buffer.ownerId)
-      this.correctionRefusal = reason
+      this.refusal = reason
       return false
     }
     // A definite revision conflict can rebase a save; an unknown result must keep its command identity.
@@ -1391,6 +1398,11 @@ export class DurableEditorStore {
     if (replacesId !== undefined) {
       for (const step of [...this.past, ...this.future])
         if (step.line.id === replacesId) step.line = { ...step.line, ...line }
+      // The next letter behind it begins a new line, as after every finish.
+      if (buffer.acknowledged === buffer.version) {
+        buffer.finishedVersion = buffer.version
+        buffer.restingRowId = this.caretRowId(buffer)
+      }
       return
     }
     if (

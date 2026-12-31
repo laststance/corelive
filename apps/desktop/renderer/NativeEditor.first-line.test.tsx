@@ -1580,3 +1580,32 @@ test('View ▸ Details opens Details, and its key goes back to the note', async 
   expect(screen.queryByRole('region', { name: 'Details' })).toBeNull()
   expect(note).toHaveFocus()
 })
+
+// Value: protects=the record of a line that is under a decision; fails_when=a refused press takes only the check mark away, and Details keeps the line; no_claim=the decision itself.
+test('a check mark whose record cannot be opened now stays, and the line below the note says why', async () => {
+  // Arrange
+  const { user, note, command, line } = await openEditor()
+  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
+  const answer = command.getMockImplementation()!
+  command.mockImplementation(async (generation, input) =>
+    input.type === 'undo'
+      ? { ok: false, reason: 'conflict-open' }
+      : answer(generation, input),
+  )
+
+  // Act
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Open the line again: Water the plants',
+    }),
+  )
+
+  // Assert
+  await waitFor(() =>
+    expect(line()).toHaveTextContent(
+      'This record changed on the server. Compare both versions first.',
+    ),
+  )
+  expect(note).toHaveValue('- [x] Water the plants')
+})

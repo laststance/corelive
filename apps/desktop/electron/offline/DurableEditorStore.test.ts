@@ -1297,6 +1297,12 @@ test('a finished line that is corrected while it is being saved keeps the letter
   })
   store.edit('- [x] Teas\nLater', { start: 9, end: 9 })
   const saving = store.flush()
+  await vi.waitFor(() =>
+    expect(command).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ type: 'save' }),
+    ),
+  )
 
   // Act
   store.edit('- [x] Teas and\nLater', { start: 10, end: 10 })

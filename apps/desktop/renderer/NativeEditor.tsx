@@ -60,6 +60,17 @@ const didOpen = async (opening: Promise<void>): Promise<boolean> =>
     () => false,
   )
 
+/** Leaves out the answers of the note above it: they are no news in Details, unless the note had no line to show them in.
+ * @example feedbackOverNote(feedback, settings.liveEditorShowStatusBar)
+ */
+const feedbackOverNote = (
+  feedback: ActionFeedback | null,
+  hasStatusLine: boolean,
+): ActionFeedback | null =>
+  feedback?.origin === 'note' && !feedback.isProblem && hasStatusLine
+    ? null
+    : feedback
+
 /** Names a line in a result, cut like a title that is too long for one row.
  * @example lineName('Fix the bike light') // => '“Fix the bike light”'
  */
@@ -544,21 +555,22 @@ function PreparedEditor({
    */
   const openLine = async (rowStart: number): Promise<void> => {
     const id = store.completionAt(rowStart)
+    const pressedText = textarea.current?.value
     if (id) {
       const line = await store.finishedLineAt(rowStart)
       // Without its time the line opens all the same, but nothing can finish it again as it was.
       const isOpen = line
         ? await undo(line, true)
         : await undo({ id, title: null, completedAt: Date.now() })
-      if (isOpen) return
+      // Any other answer than "there is no record" stands below the note, and the line stays finished.
+      if (isOpen || !store.isRecordGone()) return
+      store.dismissRefusal()
     }
     // A mark that was typed, came from a file, or lost its record on another Mac is only text.
-    if (store.getSnapshot().save === 'failed') return
-    store.dismissRefusal()
     const field = textarea.current
-    if (!field) return
-    const mark = lineMarkAt(field.value, rowStart)
-    if (!mark?.isFinished) return
+    const mark = field && lineMarkAt(field.value, rowStart)
+    // Another note, or other words, can be there by the time of the answer.
+    if (!field || !mark?.isFinished || field.value !== pressedText) return
     field.focus()
     const { selectionStart: caret } = field
     field.setSelectionRange(mark.start, mark.end)
@@ -622,13 +634,10 @@ function PreparedEditor({
     onUndo: undoLine,
     run,
   }
-  /** An answer from the note is no news in Details, unless the note had no line to show it in. */
-  const viewFeedback =
-    feedback?.origin === 'note' &&
-    !feedback.isProblem &&
-    settings.liveEditorShowStatusBar
-      ? null
-      : feedback
+  const viewFeedback = feedbackOverNote(
+    feedback,
+    settings.liveEditorShowStatusBar,
+  )
   const today = workspace.today
   const emberContext =
     today.scope === 'device'

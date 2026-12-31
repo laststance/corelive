@@ -34,7 +34,7 @@ export interface OfflineDetailsPage {
   total: number
   records: { entry: OutboxEntry; completion: OfflineCompletion }[]
 }
-/** The most finished lines in one {@link OfflineUndoPage}; Details reads its whole list again after each change. */
+/** The most rows in one list of Details, which reads each list as a whole again after every change. */
 export const HISTORY_LIMIT = 1000
 export interface OfflineUndoPage {
   total: number
@@ -371,7 +371,8 @@ const SETTINGS_CATEGORY_COMMAND_TYPES: ReadonlySet<string> = new Set([
 const generation = z.number().int().nonnegative()
 const pageOffset = z.number().int().nonnegative()
 const pageLimit = z.number().int().min(1).max(100)
-const pagination = z.tuple([generation, pageOffset, pageLimit])
+const listLimit = z.number().int().min(1).max(HISTORY_LIMIT)
+const pagination = z.tuple([generation, pageOffset, listLimit])
 const timezone = z.string().min(1).max(100)
 export const FinishedYearQuerySchema = z.strictObject({
   lastDay: z.iso.date(),
@@ -393,7 +394,7 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-undo-history': z.tuple([
     generation,
     pageOffset,
-    z.number().int().min(1).max(HISTORY_LIMIT),
+    listLimit,
     z.string().max(255),
   ]),
   'offline-editor-recovery-copies': pagination,

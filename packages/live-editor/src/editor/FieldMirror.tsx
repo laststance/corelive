@@ -164,7 +164,7 @@ export function FieldMirror({
       ref={viewportRef}
       aria-hidden={!hasControls}
       {...layerProps}
-      className="pointer-events-none absolute select-none overflow-hidden"
+      className="pointer-events-none absolute select-none overflow-clip"
     >
       <div
         ref={contentRef}

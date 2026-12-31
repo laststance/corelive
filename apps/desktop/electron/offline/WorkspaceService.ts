@@ -1771,36 +1771,9 @@ export class WorkspaceService {
     if (draft.revision !== command.baseRevision)
       throw new WorkspaceCommandError('revision-conflict')
 
-    const unique = new Set(command.rows.map((row) => row.id))
-
-    const length = command.rows.reduce(
-      (sum, row) => sum + row.text.length,
-      Math.max(0, command.rows.length - 1),
-    )
-
-    if (
-      unique.size !== command.rows.length ||
-      length > getDraftInputLimit(draft) ||
-      command.rows.some((row) => row.text.includes('\n'))
-    )
-      throw new WorkspaceCommandError('invalid-row')
-
-    for (const [key, other] of Object.entries(state.drafts)) {
-      if (
-        key !== command.categoryId &&
-        other.rows.some((row) => unique.has(row.id))
-      )
-        throw new WorkspaceCommandError('invalid-row')
-    }
+    this.requireValidRows(state, command)
 
     const previous = new Map(draft.rows.map((row) => [row.id, row]))
-    const replacements = new Map(
-      diffDraftRows(draft.rows, command.rows, draft.revision).flatMap((edit) =>
-        edit.removedIds.length === 1 && edit.inserted.length === 1
-          ? [[edit.removedIds[0]!, edit.inserted[0]!.id] as const]
-          : [],
-      ),
-    )
     // Where finished lines are cleared, new words in one are a new line, which can be finished too.
     // In a category for notes, "- [x] " is only text, and nothing of a note may leave the Mac.
     const kept =
@@ -1808,27 +1781,7 @@ export class WorkspaceService {
       isForNotes(state, command.categoryId)
         ? new Map<string, string>()
         : keptRecords(state, draft.rows, command.rows)
-    for (const [id, completion] of Object.entries(state.completions)) {
-      if (completion.categoryId !== command.categoryId || completion.restored)
-        continue
-      // A single rewritten occurrence remains a placement anchor, never the captured completion itself.
-      const replacement = replacements.get(completion.lineId)
-      const nextRowId = replacement
-        ? replacement
-        : completion.nextRowId
-          ? (replacements.get(completion.nextRowId) ?? completion.nextRowId)
-          : completion.nextRowId
-      const previousRowId = completion.previousRowId
-        ? (replacements.get(completion.previousRowId) ??
-          completion.previousRowId)
-        : completion.previousRowId
-      // Replace the entry rather than mutate it: forked states share unchanged records.
-      if (
-        nextRowId !== completion.nextRowId ||
-        previousRowId !== completion.previousRowId
-      )
-        state.completions[id] = { ...completion, nextRowId, previousRowId }
-    }
+    this.followReplacedRows(state, draft, command)
 
     draft.rows = command.rows.map((row) => {
       const old = previous.get(row.id)
@@ -1851,6 +1804,75 @@ export class WorkspaceService {
     draft.revision++
 
     return
+  }
+
+  /** Refuses rows that the editor cannot mean: twice the same one, one of another note, or more than fits.
+   * @example this.requireValidRows(state, command)
+   */
+  private requireValidRows(
+    state: OfflineWorkspace,
+    command: Extract<WorkspaceCommand, { type: 'save' }>,
+  ): void {
+    const draft = this.draft(state, command.categoryId)
+    const unique = new Set(command.rows.map((row) => row.id))
+
+    const length = command.rows.reduce(
+      (sum, row) => sum + row.text.length,
+      Math.max(0, command.rows.length - 1),
+    )
+
+    if (
+      unique.size !== command.rows.length ||
+      length > getDraftInputLimit(draft) ||
+      command.rows.some((row) => row.text.includes('\n'))
+    )
+      throw new WorkspaceCommandError('invalid-row')
+
+    for (const [key, other] of Object.entries(state.drafts)) {
+      if (
+        key !== command.categoryId &&
+        other.rows.some((row) => unique.has(row.id))
+      )
+        throw new WorkspaceCommandError('invalid-row')
+    }
+  }
+
+  /** Lets records whose neighbors got new words follow them, so that Undo still finds the place of a line that cleared away.
+   * @example this.followReplacedRows(state, draft, command)
+   */
+  private followReplacedRows(
+    state: OfflineWorkspace,
+    draft: OfflineDraft,
+    command: Extract<WorkspaceCommand, { type: 'save' }>,
+  ): void {
+    const replacements = new Map(
+      diffDraftRows(draft.rows, command.rows, draft.revision).flatMap((edit) =>
+        edit.removedIds.length === 1 && edit.inserted.length === 1
+          ? [[edit.removedIds[0]!, edit.inserted[0]!.id] as const]
+          : [],
+      ),
+    )
+    for (const [id, completion] of Object.entries(state.completions)) {
+      if (completion.categoryId !== command.categoryId || completion.restored)
+        continue
+      // A single rewritten occurrence remains a placement anchor, never the captured completion itself.
+      const replacement = replacements.get(completion.lineId)
+      const nextRowId = replacement
+        ? replacement
+        : completion.nextRowId
+          ? (replacements.get(completion.nextRowId) ?? completion.nextRowId)
+          : completion.nextRowId
+      const previousRowId = completion.previousRowId
+        ? (replacements.get(completion.previousRowId) ??
+          completion.previousRowId)
+        : completion.previousRowId
+      // Replace the entry rather than mutate it: forked states share unchanged records.
+      if (
+        nextRowId !== completion.nextRowId ||
+        previousRowId !== completion.previousRowId
+      )
+        state.completions[id] = { ...completion, nextRowId, previousRowId }
+    }
   }
 
   /** Applies the complete command inside the account's durable transaction.
@@ -2831,7 +2853,8 @@ function openedText(row: string, raw: string): string {
   const indent = row.slice(0, markStart)
   const written = outerSpaces(row.slice(markStart + '- [x] '.length))
   const checkbox = parseCheckboxLine(raw, 0)
-  if (!checkbox) {
+  // The words of a plain line can look like a checkbox themselves, after a correction.
+  if (!checkbox || written.words === raw.trim()) {
     const old = outerSpaces(raw)
     return (
       (indent + written.before || old.before) +

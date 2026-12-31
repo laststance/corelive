@@ -19,7 +19,10 @@ export function useReturnToNote() {
         activeElement instanceof HTMLTextAreaElement ? activeElement : null
     },
     onCloseAutoFocus: (event: Event): void => {
-      if (!note.current?.isConnected) return
+      const field = note.current
+      // The next menu can be opened with a key, which means its button.
+      note.current = null
+      if (!field?.isConnected) return
       event.preventDefault()
       const { activeElement } = document
       const isLeft =
@@ -27,8 +30,7 @@ export function useReturnToNote() {
         !(event.target instanceof Node && event.target.contains(activeElement))
       // The menu fades out first. Whoever has pressed something else meanwhile stays there.
       if (isLeft) return
-      note.current.focus({ preventScroll: true })
-      note.current = null
+      field.focus({ preventScroll: true })
     },
   }
 }

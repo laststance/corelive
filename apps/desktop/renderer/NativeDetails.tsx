@@ -49,10 +49,8 @@ type Pages = {
 }
 /** How many lines a list shows at first, and how many come with each step. */
 const FIRST_COUNT = 50
-/** The most lines in one list. Older ones are found by their words, or by their day in Your year. */
-const MOST_LINES = HISTORY_LIMIT
-/** The most lines that need a decision, and the most recovery copies; main gives no more at once. */
-const MOST_CHANGES = 100
+/** The most rows in one list. Older finished lines are found by their words, or by their day in Your year. */
+const MOST_ROWS = HISTORY_LIMIT
 /** A search field stands above more lines than fit into a window. */
 const SEARCH_FROM = 20
 /** The headings of the lists. */
@@ -173,7 +171,8 @@ function MoreRows({
     )
     observer.observe(end)
     return (): void => observer.disconnect()
-  }, [shown])
+    // While something loads, a new end can come near without being asked for. The end of loading looks again.
+  }, [shown, isLoading])
   return (
     <Button
       ref={button}
@@ -293,10 +292,10 @@ export function NativeDetails({
     settledTarget?.focus({ preventScroll: true })
   }, [feedback, error, repair, busy])
   /** The next rows of one list, or nothing when it shows all. */
-  const moreOf = (kind: keyof Pages, most: number): ReactNode => {
+  const moreOf = (kind: keyof Pages): ReactNode => {
     const total = data.pages?.[kind].total ?? 0
     const shown = counts[kind]
-    if (total <= shown || shown >= most) return null
+    if (total <= shown || shown >= MOST_ROWS) return null
     return (
       <MoreRows
         shown={shown}
@@ -304,7 +303,7 @@ export function NativeDetails({
         onMore={() =>
           setCounts((current) => ({
             ...current,
-            [kind]: Math.min(most, current[kind] + FIRST_COUNT),
+            [kind]: Math.min(MOST_ROWS, current[kind] + FIRST_COUNT),
           }))
         }
       />
@@ -394,7 +393,7 @@ export function NativeDetails({
             loading={data.loading}
             onRepair={openRepair}
             store={store}
-            more={moreOf('details', MOST_CHANGES)}
+            more={moreOf('details')}
           />
         )}
         {data.pages && data.pages.recovery.total > 0 && (
@@ -406,7 +405,7 @@ export function NativeDetails({
             onRestore={(copy) => openRepair({ kind: 'recovery', copy })}
             onSelect={onSelect}
             onFeedback={onFeedback}
-            more={moreOf('recovery', MOST_CHANGES)}
+            more={moreOf('recovery')}
           />
         )}
         {data.pages && (
@@ -421,7 +420,7 @@ export function NativeDetails({
             onSearch={searchLines}
             hasAccount={hasAccount}
             isAlone={blockedCount === 0 && data.pages.recovery.total === 0}
-            more={moreOf('undo', MOST_LINES)}
+            more={moreOf('undo')}
           />
         )}
         {repair && (

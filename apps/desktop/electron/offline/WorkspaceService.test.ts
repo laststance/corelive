@@ -2887,6 +2887,30 @@ describe('a finished line with corrected words', () => {
     expect(opened.drafts[category1]!.rows[0]!.text).toBe('  Pay the rents  ')
   })
 
+  test('opens as it was written when its new words look like a box', async () => {
+    // Arrange
+    const { service, state } = await finishedLine()
+    await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] - [ ] Pay the rent' },
+      later!,
+    ])
+    await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Act
+    const opened = await service.execute({
+      type: 'undo',
+      commandId: randomUUID(),
+      completionId: completionA,
+    })
+
+    // Assert
+    expect(opened.drafts[category1]!.rows[0]!.text).toBe('- [ ] Pay the rent')
+  })
+
   // Value: protects=text of a category for notes, which never leaves this Mac; fails_when=a changed "- [x] " row there still reaches the record and the account; no_claim=the switch itself.
   test('stays out of the record in a category that became one for notes', async () => {
     // Arrange

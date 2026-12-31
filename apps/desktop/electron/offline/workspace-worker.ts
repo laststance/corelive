@@ -146,11 +146,10 @@ async function openWorkspace(): Promise<WorkspaceView> {
 
 const pageSchema = z.object({
   offset: z.number().int().nonnegative(),
-  limit: z.number().int().min(1).max(100),
+  limit: z.number().int().min(1).max(HISTORY_LIMIT),
 })
 
 const undoPageSchema = pageSchema.extend({
-  limit: z.number().int().min(1).max(HISTORY_LIMIT),
   search: z.string().max(255).optional(),
 })
 
