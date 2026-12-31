@@ -1,12 +1,16 @@
+import { PHASE_PRODUCTION_BUILD } from 'next/constants'
 import { z } from 'zod'
 
-const RELEASES_URL = 'https://github.com/laststance/corelive/releases'
+import { ALL_RELEASES_URL } from './releasesUrl'
 
 /** The updater file that every release carries; reading it needs no GitHub API request. */
-const UPDATE_FILE_URL = `${RELEASES_URL}/latest/download/latest-mac.yml`
+const UPDATE_FILE_URL = `${ALL_RELEASES_URL}/latest/download/latest-mac.yml`
 
-/** How long a page may show the previous release after a new one is published. */
+/** How long a page keeps its answer. The first visitor after that still gets the kept page, and starts the new one. */
 const RELEASE_REVALIDATE_SECONDS = 300
+
+/** How long a visitor waits for GitHub before the releases page takes over. */
+const RELEASE_TIMEOUT_MS = 4000
 
 /** The newest DMG, as the download page and the download address need it. */
 export interface MacRelease {
@@ -34,7 +38,7 @@ const UpdateFileSchema = z.object({
  * @returns The release, or null when the file has no DMG for Apple silicon or an unknown form.
  * @example parseUpdateFile(text)?.version // => '0.33.0'
  */
-export function parseUpdateFile(text: string): MacRelease | null {
+function parseUpdateFile(text: string): MacRelease | null {
   const dmg = /url: (\S+\.dmg)\s+sha512: \S+\s+size: (\d+)/.exec(text)
   const parsed = UpdateFileSchema.safeParse({
     version: /^version: (\S+)/m.exec(text)?.[1],
@@ -48,29 +52,53 @@ export function parseUpdateFile(text: string): MacRelease | null {
     version,
     size,
     releasedAt,
-    dmgUrl: `${RELEASES_URL}/download/v${version}/${dmgName}`,
+    dmgUrl: `${ALL_RELEASES_URL}/download/v${version}/${dmgName}`,
   }
 }
 
 /**
  * Finds the newest published release of CoreLive for Mac.
  *
- * The download page, the start page and `/download/mac` call it on the server. A release needs no
- * deployment of the website, because the answer is read again after a few minutes.
+ * `/download/mac` calls it for every download, and {@link getReleaseForPage} for the pages. A
+ * release needs no deployment of the website, because the answer is read again after a few minutes.
+ * @param isFresh - Whether to ask GitHub every time. The kept answer is fast, but after it expires
+ * the next visitor still gets the old one, and a download has to be the newest file.
  * @returns The release, or null when GitHub does not answer or answers with something else.
  * @example const release = await getLatestMacRelease()
  */
-export async function getLatestMacRelease(): Promise<MacRelease | null> {
+export async function getLatestMacRelease(
+  isFresh = false,
+): Promise<MacRelease | null> {
   try {
     const response = await fetch(UPDATE_FILE_URL, {
-      next: { revalidate: RELEASE_REVALIDATE_SECONDS },
+      signal: AbortSignal.timeout(RELEASE_TIMEOUT_MS),
+      ...(isFresh
+        ? { cache: 'no-store' }
+        : { next: { revalidate: RELEASE_REVALIDATE_SECONDS } }),
     })
     return response.ok ? parseUpdateFile(await response.text()) : null
   } catch {
-    // No network: every caller has the releases page as its way out.
+    // No network, or no answer in time: every caller has the releases page as its way out.
     return null
   }
 }
 
-/** Where people choose a file themselves, and the way out when the newest release is unknown. */
-export const ALL_RELEASES_URL = RELEASES_URL
+/**
+ * Finds the newest release for a page that Next.js keeps and refreshes.
+ *
+ * The start page and the download page call it. When GitHub fails during a refresh, the error makes
+ * Next.js keep the last page, which still names a version. A build has no earlier page, so there the
+ * page is made without a version, and the next refresh adds it.
+ * @returns The release, or null during a build or in development when it cannot be read.
+ * @throws When a running website cannot read the release.
+ * @example const release = await getReleaseForPage()
+ */
+export async function getReleaseForPage(): Promise<MacRelease | null> {
+  const release = await getLatestMacRelease()
+  const hasEarlierPage =
+    process.env.NODE_ENV === 'production' &&
+    process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD
+  if (release === null && hasEarlierPage)
+    throw new Error('GitHub did not give the newest release of CoreLive')
+  return release
+}

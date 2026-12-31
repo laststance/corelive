@@ -40,7 +40,7 @@ interface RouteErrorProps {
  * @param props - Next.js error-boundary props
  * @param props.error - The caught error (digest is set for server errors)
  * @param props.reset - Retries rendering the crashed segment
- * @returns A reassuring card with a "Try again" retry plus a "Dashboard landing page"
+ * @returns A reassuring card with a "Try again" retry plus a "Start page"
  *   hard-navigation escape (reset() alone dead-ends on deterministic throws —
  *   e.g. a stale preload — so the secondary action leaves the broken route and
  *   reloads a fresh bundle)
@@ -75,7 +75,7 @@ const RouteError = function RouteError({
           <Button variant="outline" asChild className="gap-2">
             <a href="/">
               <House aria-hidden className="h-4 w-4" />
-              Dashboard landing page
+              Start page
             </a>
           </Button>
         </CardContent>
