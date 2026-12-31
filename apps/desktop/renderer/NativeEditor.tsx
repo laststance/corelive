@@ -186,6 +186,17 @@ export function NativeEditor({
   )
 }
 
+/** Says which lines the ember counts, when it is not simply all lines of today.
+ * @example getEmberContext(workspace.today, true) // => 'On this Mac' without an account
+ */
+function getEmberContext(
+  today: { scope: string; stale: boolean },
+  isOnline: boolean,
+): string | undefined {
+  if (today.scope === 'device') return 'On this Mac'
+  return today.stale || !isOnline ? 'Account total · last confirmed' : undefined
+}
+
 /** Adapts the shared editor surface to durable IPC and same-window repair navigation.
  * Keeping the textarea mounted under Details and "Your year" preserves scroll, selection, IME and live draft identity.
  * @example <PreparedEditor api={api} store={store} state={state} main={main} view={view} onView={setView} />
@@ -693,12 +704,7 @@ function PreparedEditor({
     settings.liveEditorShowStatusBar,
   )
   const today = workspace.today
-  const emberContext =
-    today.scope === 'device'
-      ? 'On this Mac'
-      : today.stale || !online
-        ? 'Account total · last confirmed'
-        : undefined
+  const emberContext = getEmberContext(today, online)
 
   /** Leads from an empty year to a note where Command+Enter finishes a line. */
   const writeLine = (): void => {

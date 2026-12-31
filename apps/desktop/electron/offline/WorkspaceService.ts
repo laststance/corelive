@@ -2495,6 +2495,35 @@ export class WorkspaceService {
     this.supersedeUnsent(state, completion)
   }
 
+  /** Gives up what the note says about a line, for {@link resolveConflict}.
+   * @param isCancelled - The line was opened on CoreLive Dashboard.
+   * @example this.leaveToDashboard(state, completion, false)
+   */
+  private leaveToDashboard(
+    state: OfflineWorkspace,
+    completion: OfflineCompletion,
+    isCancelled: boolean,
+  ): void {
+    // The words of the note were not chosen, so they are no correction that is still to come.
+    const isRow = ({ completionId }: { completionId?: string }): boolean =>
+      completionId === completion.id
+    const draft = Object.values(state.drafts).find(({ rows }) =>
+      rows.some(isRow),
+    )
+    const row = draft?.rows.find(isRow)
+    if (draft && isCancelled) {
+      // It was opened on CoreLive Dashboard, so its check mark goes away here too.
+      this.restoreCapturedRow(state, draft, completion)
+      draft.revision++
+      completion.restored = true
+    } else if (row)
+      completion.rawText = correctedText(
+        row.text,
+        completion.rawText,
+        completion.title,
+      )
+  }
+
   /** Applies the resolveConflict command inside the account's durable transaction.
    * @example this.resolveConflict(state, command)
    */
@@ -2539,26 +2568,8 @@ export class WorkspaceService {
       completion.restored = true
     }
 
-    if (command.choice === 'server') {
-      // The words of the note were not chosen, so they are no correction that is still to come.
-      const isRow = ({ completionId }: { completionId?: string }): boolean =>
-        completionId === completion.id
-      const draft = Object.values(state.drafts).find(({ rows }) =>
-        rows.some(isRow),
-      )
-      const row = draft?.rows.find(isRow)
-      if (draft && remote.cancelled) {
-        // It was opened on CoreLive Dashboard, so its check mark goes away here too.
-        this.restoreCapturedRow(state, draft, completion)
-        draft.revision++
-        completion.restored = true
-      } else if (row)
-        completion.rawText = correctedText(
-          row.text,
-          completion.rawText,
-          completion.title,
-        )
-    }
+    if (command.choice === 'server')
+      this.leaveToDashboard(state, completion, remote.cancelled)
 
     if (command.choice === 'server' || remote.cancelled) {
       completion.categoryId = remote.categoryId
