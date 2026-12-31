@@ -141,10 +141,10 @@ export function PartList({
       tabIndex={isInText ? -1 : undefined}
       aria-label={label}
       className={cn(
-        'self-start rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring xl:sticky xl:top-12 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto',
+        'self-start rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring xl:sticky xl:top-12 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto',
         isInText
-          ? 'max-xl:-mx-3 max-xl:max-w-[34rem] max-xl:scroll-mt-[calc(var(--bar)+1rem)] xl:row-span-1'
-          : 'max-xl:hidden xl:row-span-2',
+          ? 'max-xl:-mx-3 max-xl:mt-8 max-xl:max-w-[34rem] max-xl:scroll-mt-[calc(var(--bar)+1rem)]'
+          : 'max-xl:hidden',
       )}
     >
       {/* When no row fits, there is no part to go to. */}

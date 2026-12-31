@@ -72,62 +72,89 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           ['Next', inOrder[place + 1]],
         ] as const)
 
+  const parts = partsOf(article)
+  const isLong = parts.length > 0
+
   return (
-    <article>
-      <BackToHelp topic={topic.title} />
-      <h1 className="type-h1 mt-2 text-balance leading-tight tracking-tight">
-        {question}
-      </h1>
-      <p className="type-lead mt-4 max-w-[36rem] text-pretty">
-        <InlineText text={answer} />
-      </p>
-
-      {article.before && <BeforeYouStart text={article.before} />}
-      <ArticleBody article={article} />
-
-      <section aria-labelledby="also-useful" className="mt-12 border-t pt-8">
-        <h2 id="also-useful" className="type-h3">
-          Also useful
-        </h2>
-        <ul className="type-body mt-2 flex flex-wrap gap-x-8">
-          {article.related.map((target) => (
-            <li key={target}>
-              {/* An address with a row in it is for the browser, which gives that row the focus. */}
-              {target.includes('#') ? (
-                <a href={`/help/${target}`} className={FURTHER_LINK_CLASS}>
-                  {nameOfPage(target)}
-                </a>
-              ) : (
-                <Link href={`/help/${target}`} className={FURTHER_LINK_CLASS}>
-                  {nameOfPage(target)}
-                </Link>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {/* The article about reports is the place that the line leads to, and it has no neighbors. */}
-      {slug !== 'report-a-problem' && (
-        <div className="mt-10 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t pt-6">
-          <ReportMissing isAboutProblem={topic.title === PROBLEM_TOPIC} />
-          <div className="sm:ml-auto sm:text-right">
-            {neighbors.map(
-              ([label, neighbor]) =>
-                neighbor && (
-                  <p key={label} className="type-body">
-                    <span className="text-muted-foreground">{label}: </span>
-                    <Link
-                      href={`/help/${neighbor.slug}`}
-                      className={FURTHER_LINK_CLASS}
-                    >
-                      {neighbor.question}
-                    </Link>
-                  </p>
-                ),
-            )}
-          </div>
-        </div>
+    // The list of a long article is beside all of it, as on the pages that list names.
+    <article
+      className={cn(
+        isLong &&
+          'xl:grid xl:grid-cols-[minmax(0,1fr)_236px] xl:grid-rows-[auto_1fr] xl:gap-x-12',
       )}
+    >
+      <div>
+        <BackToHelp topic={topic.title} />
+        <h1 className="type-h1 mt-2 text-balance leading-tight tracking-tight">
+          {question}
+        </h1>
+        <p className="type-lead mt-4 max-w-[36rem] text-pretty">
+          <InlineText text={answer} />
+        </p>
+
+        {article.before && <BeforeYouStart text={article.before} />}
+      </div>
+      {isLong && (
+        <PartList
+          parts={parts}
+          {...(article.steps
+            ? {}
+            : { title: 'Go to the one that fits', label: 'What fits' })}
+          isInText
+        />
+      )}
+      <div className="min-w-0">
+        <ArticleBody
+          article={article}
+          hasWayBack={
+            isLong && (article.ways?.length ?? 0) > CASES_WITHOUT_WAY_BACK
+          }
+        />
+
+        <section aria-labelledby="also-useful" className="mt-12 border-t pt-8">
+          <h2 id="also-useful" className="type-h3">
+            Also useful
+          </h2>
+          <ul className="type-body mt-2 flex flex-wrap gap-x-8">
+            {article.related.map((target) => (
+              <li key={target}>
+                {/* An address with a row in it is for the browser, which gives that row the focus. */}
+                {target.includes('#') ? (
+                  <a href={`/help/${target}`} className={FURTHER_LINK_CLASS}>
+                    {nameOfPage(target)}
+                  </a>
+                ) : (
+                  <Link href={`/help/${target}`} className={FURTHER_LINK_CLASS}>
+                    {nameOfPage(target)}
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+        {/* The article about reports is the place that the line leads to, and it has no neighbors. */}
+        {slug !== 'report-a-problem' && (
+          <div className="mt-10 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-3 border-t pt-6">
+            <ReportMissing isAboutProblem={topic.title === PROBLEM_TOPIC} />
+            <div className="sm:ml-auto sm:text-right">
+              {neighbors.map(
+                ([label, neighbor]) =>
+                  neighbor && (
+                    <p key={label} className="type-body">
+                      <span className="text-muted-foreground">{label}: </span>
+                      <Link
+                        href={`/help/${neighbor.slug}`}
+                        className={FURTHER_LINK_CLASS}
+                      >
+                        {neighbor.question}
+                      </Link>
+                    </p>
+                  ),
+              )}
+            </div>
+          </div>
+        )}
+      </div>
     </article>
   )
 }
@@ -162,16 +189,22 @@ function partsOf({
 }
 
 /** The picture, the steps and everything that belongs to them. */
-function ArticleBody({ article }: { article: Article }) {
+function ArticleBody({
+  article,
+  hasWayBack,
+}: {
+  article: Article
+  /** On a narrow screen, each part ends with a link to the list of all parts. */
+  hasWayBack: boolean
+}) {
   const { stepsTitle, steps, ways, picture, notes = [] } = article
-  const parts = partsOf(article)
   const isBeside = picture !== undefined && !isWidePicture(picture)
-  const text = (
+  return (
     // A small picture is beside the steps. On a phone, and for a wide one, it comes after them, so that
     // it does not push the first step out of the window.
     <div
       className={cn(
-        'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8',
+        'mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-8',
         isBeside &&
           'lg:grid-cols-[minmax(0,1fr)_minmax(0,340px)] lg:grid-rows-[auto_1fr] xl:grid-cols-[minmax(0,1fr)_420px]',
       )}
@@ -206,14 +239,7 @@ function ArticleBody({ article }: { article: Article }) {
       <div className="max-w-[34rem] space-y-8 lg:col-start-1">
         {/* The sign belongs to the last step, wherever that is. */}
         {steps && <Signs article={article} />}
-        {ways && (
-          <Ways
-            ways={ways}
-            hasWayBack={
-              parts.length > 0 && ways.length > CASES_WITHOUT_WAY_BACK
-            }
-          />
-        )}
+        {ways && <Ways ways={ways} hasWayBack={hasWayBack} />}
         {!steps && <Signs article={article} />}
         {notes.length > 0 && (
           <section aria-labelledby="good-to-know">
@@ -236,20 +262,6 @@ function ArticleBody({ article }: { article: Article }) {
       </div>
     </div>
   )
-  if (parts.length === 0) return <div className="mt-8">{text}</div>
-  return (
-    // Beside the list there is room for the widest picture of Settings.
-    <div className="mt-8 space-y-8 xl:grid xl:grid-cols-[minmax(0,1fr)_236px] xl:gap-x-12 xl:space-y-0">
-      <PartList
-        parts={parts}
-        {...(steps
-          ? {}
-          : { title: 'Go to the one that fits', label: 'What fits' })}
-        isInText
-      />
-      {text}
-    </div>
-  )
 }
 
 /** Parts with a title of their own. A person looks for the one that fits, so they have no numbers. */
@@ -258,7 +270,6 @@ function Ways({
   hasWayBack,
 }: {
   ways: readonly Way[]
-  /** On a narrow screen, each part ends with a link to the list of all parts. */
   hasWayBack: boolean
 }) {
   return (
