@@ -329,7 +329,7 @@ test('an article that names a place in Settings says how to open Settings', asyn
 // to Settings stands far below the text that names it, or on an article that needs none; no_claim=whether the key
 // itself is right, which `pnpm check:help` looks up on the page of all keys.
 test.each([
-  ['delete-account', /^On each Mac that you connected, click Sign out/],
+  ['delete-account', /^To use CoreLive Dashboard again, click Sign in/],
   ['remove', /^In Settings\s▸ Application, turn off/],
   ['window-is-gone', /^Turn off Hide when switching apps/],
   ['new-mac', /^Fonts, colors, Finished lines and Daily lines come along/],
@@ -927,7 +927,7 @@ test('both articles about agents name every state that Settings can show', async
       '“CoreLive cannot read”',
     ])
       expect(text).toContain(state)
-    expect(text).toContain('These pages are for CoreLive 0.34.0 and later.')
+    expect(text).toContain('These pages are for CoreLive 0.35.0 and later.')
     cleanup()
   }
 })

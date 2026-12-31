@@ -238,6 +238,10 @@ test.each<[AgentChange['failure'], string]>([
     { reason: 'timeout', command: 'claude mcp add corelive -- /helper' },
     'Claude Code did not answer in time. Try again, or run this command in Terminal:',
   ],
+  [
+    { reason: 'shell-silent', command: 'claude mcp add corelive -- /helper' },
+    'Your login shell did not answer, so CoreLive does not know where Claude Code keeps its settings. Try again, or run this command in Terminal:',
+  ],
 ])(
   'a change that failed (%o) gives the command, until the agent is connected',
   async (failure, text) => {
@@ -520,6 +524,36 @@ test('Disconnect that ends in an unknown state claims nothing and keeps the focu
     screen.queryByText(/A session that was open may keep CoreLive/),
   ).not.toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Claude Code' })).toHaveFocus()
+})
+
+// Value: protects=an entry of the agent that nobody has looked at; fails_when=Disconnect without an answer of the shell shows a command, or does not say what happened and what to do; no_claim=when main leaves the command out, which agentConnections.test.ts covers.
+test('Disconnect without an answer of the shell says that nothing was changed, and shows no command', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<AgentsSection />, {
+    agents: { agents: [claude({ state: 'on' })] },
+  })
+  fake.api.agents.change.mockResolvedValueOnce({
+    agent: claude({ state: 'on' }),
+    failure: { reason: 'shell-silent', command: null },
+  })
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Disconnect Claude Code' }),
+  )
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    /^Your login shell did not answer, so CoreLive does not know where Claude Code keeps its settings\. Nothing was changed\. Please try again\.$/,
+  )
+  expect(within(rowOf('Claude Code')).queryByRole('code')).toBeNull()
+  expect(
+    screen.queryByRole('button', { name: 'Copy the command for Claude Code' }),
+  ).toBeNull()
+  expect(
+    screen.getByRole('button', { name: 'Disconnect Claude Code' }),
+  ).toBeVisible()
 })
 
 // Value: protects=the list of someone whose login shell hangs; fails_when=nothing says why an agent may be missing; no_claim=none beyond protects.

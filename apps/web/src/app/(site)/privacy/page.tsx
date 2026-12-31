@@ -176,7 +176,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What stays after that?',
         answer:
-          'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. Your browser keeps that number too, so that it does not show your lines again. Your sign-in at Clerk goes last. If that does not work, the page says so, and you press Delete account again. Neon’s earlier states of the database hold the account for 30 days at most.',
+          'The random number of the account and the time of the deletion, so that an old sign-in cannot bring it back. A Mac that was connected asks with that number whether the account was deleted. Your browser keeps it too, so that it does not show your lines again. Your sign-in at Clerk goes last. If that does not work, the page says so, and you press Delete account again. Neon’s earlier states of the database hold the account for 30 days at most.',
       },
       {
         question: 'How do I get a copy of my data?',

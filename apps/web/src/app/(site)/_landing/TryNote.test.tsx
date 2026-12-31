@@ -617,6 +617,19 @@ test('finished lines look as in the app: a check mark, and the text stays as it 
   expect(screen.getByRole('textbox')).toHaveValue(EXAMPLE_TEXT)
 })
 
+// Value: protects=strikes and check marks stand on their lines; fails_when=an element comes between them and the field, and they lose its place; no_claim=the pixels, which `pnpm qa:widths` measures in both engines
+test('the layer of the strikes and the one of the check marks find the note beside them', () => {
+  // Act
+  const { container } = render(<TryNote />)
+
+  // Assert
+  const field = screen.getByRole('textbox')
+  for (const mark of ['[data-finished-title]', '[data-finished-check]']) {
+    const layer = container.querySelector(mark)?.closest('[aria-hidden]')
+    expect(layer?.parentElement).toBe(field.parentElement)
+  }
+})
+
 test('whoever goes on writing after the keys starts the next line', () => {
   // Arrange: the browser inserts the line break itself
   const insertText = vi.fn()

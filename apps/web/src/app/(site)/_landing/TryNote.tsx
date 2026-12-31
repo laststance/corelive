@@ -399,7 +399,8 @@ export function TryNote() {
           {/* The space stands around the part that scrolls, so a long note is never cut at the frame. */}
           <div className="pb-4 pt-5 sm:pt-6">
             {isScripted ? (
-              <div className="relative">
+              // In forced colors the layers would cover the words, so the text stands there as it is saved.
+              <div className="relative forced-colors:[&>[aria-hidden]]:hidden">
                 <textarea
                   ref={fieldRef}
                   aria-label="Note to try"
@@ -542,16 +543,14 @@ export function TryNote() {
                   className={`${FIELD_PADDING_CLASS} ${FIELD_FONT_CLASS} block max-h-[12.75em] min-h-[7.5em] w-full resize-none bg-transparent outline-none [field-sizing:content] placeholder:text-muted-foreground`}
                   style={FIELD_FONT_STYLE}
                 />
-                {/* In forced colors the drawing would cover the words, so the text stands there as it is saved. */}
-                <div className="contents forced-colors:hidden">
-                  <FinishedLineStrikes
-                    {...LAYER}
-                    text={note.text}
-                    isMarkdown={false}
-                    strikeWidthPx={2}
-                  />
-                  <FinishedLineChecks {...LAYER} text={note.text} />
-                </div>
+                {/* The layers look for the field beside them, so nothing may stand around them. */}
+                <FinishedLineStrikes
+                  {...LAYER}
+                  text={note.text}
+                  isMarkdown={false}
+                  strikeWidthPx={2}
+                />
+                <FinishedLineChecks {...LAYER} text={note.text} />
               </div>
             ) : (
               <StaticNote text={note.text} />

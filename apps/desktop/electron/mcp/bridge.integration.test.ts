@@ -627,6 +627,9 @@ await import(${JSON.stringify(workerURL)});
       transport: () => {
         throw new Error('Unexpected outbound synchronization')
       },
+      wasDeleted: async () => {
+        throw new Error('Unexpected question about the account')
+      },
       legacyNotes: () => ({}),
       requestFlush: async () => true,
       onSnapshot: () => undefined,
