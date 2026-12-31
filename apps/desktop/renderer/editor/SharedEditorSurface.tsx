@@ -68,7 +68,10 @@ interface SharedEditorSurfaceProps {
   nativeHeader?: React.ReactNode
   nativeFooter?: React.ReactNode
   noteMaxLength?: number
+  /** A view over the note, such as Details. The note field stays mounted below it. */
   details?: React.ReactNode
+  /** The view needs the room of the category and opacity row, which changes nothing in it. */
+  hidesControls?: boolean
   isCategoryListPending: boolean
   isCategoryListError: boolean
   onRetryCategories?: () => void
@@ -103,6 +106,7 @@ export function SharedEditorSurface({
   nativeFooter,
   noteMaxLength = NOTE_MAX_LENGTH,
   details,
+  hidesControls = false,
   isCategoryListPending,
   isMounted,
   isLiveEditorConfigReady,
@@ -153,11 +157,13 @@ export function SharedEditorSurface({
         {/* Unmount the count observer when disabled, so Ember makes no background reads. */}
         {ember}
 
-        <EditorCategoryControls
-          categoryPicker={categoryPicker}
-          windowSettings={windowSettings}
-          opacityInputId={opacityInputId}
-        />
+        {!hidesControls && (
+          <EditorCategoryControls
+            categoryPicker={categoryPicker}
+            windowSettings={windowSettings}
+            opacityInputId={opacityInputId}
+          />
+        )}
       </div>
       {details}
       <EditorNoteField

@@ -89,7 +89,7 @@ describe('qa:offline-editor CLI contract', () => {
     expect(result.status).toBe(2)
     expect(result.stdout).toBe('')
     expect(result.stderr).toBe(
-      'qa:offline-editor: unknown fixture "bogus" (FIXTURE_UNKNOWN). Valid: local-only, signed-out, session-expired, attached, recovery. Fix: pnpm qa:offline-editor --fixture local-only\n',
+      'qa:offline-editor: unknown fixture "bogus" (FIXTURE_UNKNOWN). Valid: local-only, signed-out, session-expired, attached, year, recovery. Fix: pnpm qa:offline-editor --fixture local-only\n',
     )
     expect(fixtureTempDirectories()).toBe(before)
   })
@@ -510,9 +510,11 @@ describe('benchmark:offline', () => {
       'attached/keep',
       'attached/autosave',
       'attached/cold-parse',
+      'attached/year',
       'local-only/keep',
       'local-only/autosave',
       'local-only/cold-parse',
+      'local-only/year',
     ])
     expect(output.gate).toBeNull()
   }, 120_000)

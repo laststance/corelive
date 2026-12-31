@@ -486,6 +486,9 @@ test.each(['after', 'before', 'queued'] as const)(
         controller.undoHistory(generation, offset, limit),
       recoveryCopies: async (generation, offset, limit) =>
         controller.recoveryCopies(generation, offset, limit),
+      year: async (generation, query) => controller.year(generation, query),
+      yearDay: async (generation, query) =>
+        controller.yearDay(generation, query),
       signIn: async () => undefined,
       syncDetails: async () => ({
         rows: [],
@@ -507,6 +510,8 @@ test.each(['after', 'before', 'queued'] as const)(
       onFlush: () => () => undefined,
       onShown: () => () => undefined,
       onFileOpened: () => () => undefined,
+      onRevealed: () => () => undefined,
+      onOpenYear: () => () => undefined,
       replyFlush: async () => true,
     }
     const store = new DurableEditorStore(host)

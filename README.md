@@ -2,7 +2,7 @@
 
 CoreLive is a done notepad for Mac: write a line, press ⌘ Enter, and it stays with its day.
 
-You need no account and no connection. A heatmap shows a year of finished lines when you connect CoreLive Dashboard.
+You need no account and no connection. **Your year** shows the lines you finished on each of the last 365 days.
 
 ## Install
 
@@ -22,6 +22,7 @@ Releases are signed and notarized by Apple. CoreLive looks for updates and asks 
 - Mark a category **For notes** to write freely. `⌘ Enter` starts a new line there, and Markdown is highlighted.
 - **Settings ▸ LiveEditor ▸ Daily lines** adds the same lines to a note once a day.
 - **Settings ▸ Shortcuts & Sound** sets a key that opens LiveEditor from any app.
+- **Your year** (`⌘Y`) has one cell for each of the last 365 days, warmer with more finished lines. Choose a day to read its lines with their time and category. It shows the lines of this Mac.
 
 ## Open and save files
 
