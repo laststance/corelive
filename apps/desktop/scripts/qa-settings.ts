@@ -145,7 +145,7 @@ if (!spec) {
     },
     syncDetails: async () => ({ rows: spec.rows ?? [], history: [], migrationSummary: null, preservedBackups: [], dashboardOnlyCount: 0, recoveryCopyCount: 0 }),
     config: { get: async (_path, fallback) => fallback, set: async () => true, open: async () => true },
-    app: { getVersion: async () => ${JSON.stringify(version)} },
+    app: { getVersion: async () => new URLSearchParams(location.search).get('version') ?? ${JSON.stringify(version)} },
     place: { read: async () => spec.place ?? IN_APPLICATIONS, move: async () => {}, onChanged: () => () => {} },
     updater: {
       checkForUpdates: async () => true,

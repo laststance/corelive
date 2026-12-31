@@ -8,8 +8,8 @@ import { useRef } from 'react'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { cn } from '@/lib/utils'
 
-/** How far the upper edge of the list fades, as its `mask-image` says. */
-const FADE_PX = 12
+/** How far the upper edge of the list fades while something is above it, as its `mask-image` says. */
+const FADE_PX = 40
 
 /** The room below the last link, as `pb-12` gives it. */
 const LIST_END_PX = 48
@@ -108,8 +108,14 @@ export function HelpNavigation({
       <nav
         ref={list}
         aria-label="Help pages"
-        // The edges fade, so that a person sees that there is more.
-        className="mt-3 min-h-0 space-y-6 overflow-y-auto pb-12 pt-3 [mask-image:linear-gradient(to_bottom,transparent,black_12px,black_calc(100%-40px),transparent)] max-lg:hidden"
+        // An edge fades when there is more behind it.
+        onScroll={({ currentTarget }) =>
+          currentTarget.toggleAttribute(
+            'data-scrolled',
+            currentTarget.scrollTop > 0,
+          )
+        }
+        className="mt-3 min-h-0 space-y-6 overflow-y-auto pb-12 pt-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] data-[scrolled]:[mask-image:linear-gradient(to_bottom,transparent,black_40px,black_calc(100%-40px),transparent)] max-lg:hidden"
       >
         <NavigationLinks groups={groups} pathname={pathname} />
       </nav>

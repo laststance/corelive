@@ -270,6 +270,29 @@ test('a wide picture stands after the steps, and a small one before them', async
   ).toBeTruthy()
 })
 
+test('a small picture opens at its own size over the page, and Escape goes back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show('/help/undo', await visitArticle('undo'))
+  const [link] = screen.getAllByRole('link', { name: 'Open it in full size' })
+
+  // Act
+  await user.click(link!)
+
+  // Assert
+  const dialog = screen.getByRole('dialog', {
+    name: 'Every finished line has its own Undo.',
+  })
+  expect(within(dialog).getAllByRole('img')[0]).toHaveAttribute('width', '360')
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.getByRole('heading', { level: 1 })).toBeVisible()
+})
+
 test('an article leads to the ones before and after it, but a problem does not', async () => {
   // Act
   show('/help/first-line', await visitArticle('first-line'))
@@ -881,6 +904,29 @@ test('the back button brings the word of the filter back', async () => {
   // Assert
   expect(screen.getByRole('searchbox')).toHaveValue('zoom')
   expect(document.getElementById('edit-undo')).not.toBeVisible()
+})
+
+test('a button of the filter keeps the word that a person typed', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  onTestFinished(() => window.history.replaceState(null, '', '/'))
+  show('/help/reference/agent-tools', AgentToolsPage())
+  const field = screen.getByRole('searchbox')
+  await user.type(field, 'note')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Tools that only read' }))
+
+  // Assert
+  expect(field).toHaveValue('note Only reads')
+
+  // Act: the other button takes its place, and a second press takes it away
+  await user.click(screen.getByRole('button', { name: 'Tools with a warning' }))
+  expect(field).toHaveValue('note Careful')
+  await user.click(screen.getByRole('button', { name: 'Tools with a warning' }))
+
+  // Assert
+  expect(field).toHaveValue('note')
 })
 
 test('a word in a row counts before the title of its part', async () => {

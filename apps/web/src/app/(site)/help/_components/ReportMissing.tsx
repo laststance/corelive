@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { cn } from '@/lib/utils'
 
 import { TEXT_LINK_CLASS } from '../../_components/textLink'
+import { HELP_VERSION } from '../_content/version'
 
 /**
  * The last lines of a help page: where to go when the answer was not there, and which CoreLive it is
@@ -30,9 +31,10 @@ export function ReportMissing({
         .
       </p>
       <p className="type-small mt-1 text-muted-foreground">
-        These pages are for CoreLive 0.34.0 and later.{' '}
+        These pages are for CoreLive {HELP_VERSION} and later. In an older one,
+        some names are different.{' '}
         <Link
-          href="/help/updates"
+          href="/help/updates#good-to-know"
           className={cn(TEXT_LINK_CLASS, 'pointer-coarse:py-3 inline-block')}
         >
           Which one do I have?

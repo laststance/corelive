@@ -234,9 +234,24 @@ export function RowFilter({
               key={word}
               variant="outline"
               size="sm"
-              aria-pressed={query === word}
+              aria-pressed={query.endsWith(word)}
               className="aria-pressed:bg-muted"
-              onClick={() => setQuery(query === word ? '' : word)}
+              onClick={() =>
+                // The word that a person typed stays, and another button takes the place of this one.
+                setQuery(
+                  [
+                    suggestions
+                      .reduce(
+                        (rest, each) => rest.replace(each.word, ''),
+                        query,
+                      )
+                      .trim(),
+                    query.endsWith(word) ? '' : word,
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
+                )
+              }
             >
               {name}
             </Button>

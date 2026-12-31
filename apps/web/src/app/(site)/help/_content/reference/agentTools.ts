@@ -288,7 +288,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'set_editor_hide_on_app_switch',
         title: 'Turn Hide when switching apps on or off',
-        text: 'Hides LiveEditor when you click another app, and shows it when you return.',
+        text: 'Hides LiveEditor when you click another app, and shows it when you return to CoreLive.',
         ask: 'Hide LiveEditor when I switch apps.',
       },
       {

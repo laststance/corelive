@@ -71,7 +71,7 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
     entries: [
       {
         keys: [OWN_KEYS.toggleLiveEditor],
-        text: 'Shows LiveEditor, or hides it. These are the keys of a new Mac.',
+        text: 'Shows LiveEditor, or hides it. CoreLive starts with these keys.',
       },
     ],
   },

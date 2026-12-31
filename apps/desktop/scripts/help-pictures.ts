@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url'
 import { chromium, type Browser } from 'playwright-core'
 import sharp from 'sharp'
 
+import { HELP_VERSION } from '../../web/src/app/(site)/help/_content/version'
+
 import { drawPicture } from './help/drawPicture'
 import {
   EDITOR_WIDTH,
@@ -101,7 +103,7 @@ async function makePicture(
     const open = async (): Promise<string> => {
       if (extension) return extension.url
       if (window === 'settings')
-        return `${await startFixture(['scripts/qa-settings.ts'], started)}/?state=${state}`
+        return `${await startFixture(['scripts/qa-settings.ts'], started)}/?state=${state}&version=${HELP_VERSION}`
       if (window === 'dashboard')
         return `${await startFixture(['../web/scripts/qa-dashboard.ts'], started)}/?view=home&activity=full`
       return startFixture(

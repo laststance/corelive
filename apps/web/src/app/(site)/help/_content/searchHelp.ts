@@ -86,7 +86,7 @@ export function listSearchEntries(): SearchEntry[] {
       ({ title, entries }) =>
         entries.map(({ keys, text, words = '' }) => ({
           href: `/help/reference/keys#${anchorFor(title, plainText(text))}`,
-          title: `${keys.join(' ')}: ${plainText(text)}`,
+          title: `${plainText(keys.map((key) => `[[${key}]]`).join(' '))}: ${plainText(text)}`,
           detail: title,
           group: KEYS_GROUP,
           keys: keys[0]!,

@@ -5,7 +5,9 @@ import { WrongAddress } from '@/components/WrongAddress'
 import { WrongHelpAddress } from './(site)/help/_components/WrongHelpAddress'
 import { ARTICLES, REFERENCE_SUMMARIES } from './(site)/help/_content'
 
-export const metadata: Metadata = { title: 'Page not found' }
+export const metadata: Metadata = {
+  title: { absolute: 'Page not found | CoreLive' },
+}
 
 /** All pages of the help, for an address that looks like one of them. */
 const HELP_PAGES = [

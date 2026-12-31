@@ -82,7 +82,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Keep line',
-          text: 'Does the same as [[⌘ Enter]], for a person who writes on a touch screen.',
+          text: 'Does the same as [[⌘ Enter]]. CoreLive shows it only on a touch screen.',
         },
         {
           name: 'Back to note',

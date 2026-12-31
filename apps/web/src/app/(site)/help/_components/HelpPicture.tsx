@@ -3,7 +3,6 @@ import type { StaticImageData } from 'next/image'
 import { cn } from '@/lib/utils'
 
 import { AppPicture } from '../../_components/AppPicture'
-import { TEXT_LINK_CLASS } from '../../_components/textLink'
 import type { PictureName } from '../_content/types'
 import attentionDark from '../_pictures/attention-dark.webp'
 import attentionLight from '../_pictures/attention-light.webp'
@@ -71,6 +70,8 @@ import windowOptionsDark from '../_pictures/window-options-dark.webp'
 import windowOptionsLight from '../_pictures/window-options-light.webp'
 import yearDark from '../_pictures/year-dark.webp'
 import yearLight from '../_pictures/year-light.webp'
+
+import { FullSizePicture } from './FullSizePicture'
 
 /** Each picture in both modes, with the words for people who cannot see it and the line below it. */
 const PICTURES: Readonly<
@@ -191,7 +192,7 @@ const PICTURES: Readonly<
     light: recoveryLight,
     dark: recoveryDark,
     alt: 'The window says Your writing needs recovery, with the buttons Preview recovery copy, Retry, Export files and Show in Finder.',
-    says: 'Retry changes nothing. Export files before you use a copy.',
+    says: 'Export files before you use a copy.',
   },
   'settings-account': {
     light: settingsAccountLight,
@@ -327,24 +328,12 @@ export function HelpPicture({ name }: { name: PictureName }) {
           // A wide picture has its own size on a wide screen, and needs no link there.
           <span className={cn(isWidePicture(name) && 'md:hidden')}>
             {' '}
-            <a
-              href={light.src}
-              className={cn(
-                TEXT_LINK_CLASS,
-                'pointer-coarse:py-3 inline-block dark:hidden',
-              )}
-            >
-              Open it in full size
-            </a>
-            <a
-              href={dark.src}
-              className={cn(
-                TEXT_LINK_CLASS,
-                'pointer-coarse:py-3 hidden dark:inline-block',
-              )}
-            >
-              Open it in full size
-            </a>
+            <FullSizePicture
+              {...{ light, dark, alt }}
+              title={says}
+              width={light.width / PIXELS_PER_POINT}
+              height={light.height / PIXELS_PER_POINT}
+            />
           </span>
         )}
       </figcaption>

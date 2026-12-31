@@ -313,7 +313,9 @@ export function HelpSearch({ className }: { className?: string }) {
             </div>
             {isClose && (
               <p className="px-5 pt-3 text-muted-foreground">
-                Nothing has all of these words. This is close:
+                {words.length === 1
+                  ? 'Nothing has this word. This is close:'
+                  : 'Nothing has all of these words. This is close:'}
               </p>
             )}
             <CommandList
