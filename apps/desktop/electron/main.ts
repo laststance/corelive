@@ -59,7 +59,6 @@ import { lazyLoadManager } from './LazyLoadManager'
 import { log } from './logger'
 import { registerNativeSetting } from './mcp/nativeSettings'
 import { MCP_BACKGROUND_SWITCH } from './mcp/protocol'
-import { memoryProfiler } from './MemoryProfiler'
 import type { MenuManager as MenuManagerType } from './MenuManager'
 import type { NotificationManager as NotificationManagerType } from './NotificationManager'
 import type { OAuthManager as OAuthManagerType } from './OAuthManager'
@@ -593,10 +592,9 @@ function openUpdates(): void {
  * Creates the main application window and initializes all core systems.
  *
  * This is the heart of the Electron app startup sequence. It orchestrates:
- * 1. Performance monitoring setup
- * 2. Core manager initialization (in specific order)
- * 3. Window creation and display
- * 4. Deferred feature loading
+ * 1. Core manager initialization (in specific order)
+ * 2. Window creation and display
+ * 3. Deferred feature loading
  *
  * Why async?
  * - Next.js server startup is asynchronous
@@ -795,9 +793,6 @@ async function createWindow(background = false): Promise<void> {
       autoUpdater?.enableAutomaticChecks()
     })
   }
-
-  // Monitor memory in both development and packaged runs.
-  memoryProfiler.startMonitoring()
 
   /**
    * Critical initialization phase - these must complete before showing window.
@@ -1703,8 +1698,6 @@ async function prepareForQuit(
  */
 function cleanupForQuit(): void {
   void mcpOwner?.then((close) => close?.())
-  // Stop performance monitoring first
-  memoryProfiler.stopMonitoring()
 
   // Cleanup managers in reverse order of initialization
   // This ensures dependencies are available during cleanup
@@ -1732,10 +1725,6 @@ function cleanupForQuit(): void {
   if (windowManager) {
     windowManager.cleanup() // Closes all windows
   }
-
-  // Final performance cleanup
-  lazyLoadManager.cleanup()
-  memoryProfiler.cleanup()
 }
 
 app.on('before-quit', (event) => {

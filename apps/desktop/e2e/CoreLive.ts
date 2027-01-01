@@ -386,12 +386,12 @@ export class CoreLive {
       .filter({ hasText: words })
       .getByRole('button', { name: 'Change category' })
       .click()
-    const question = this.liveEditor.getByRole('dialog', {
-      name: 'Change category',
+    const place = this.liveEditor.getByRole('option', {
+      name: category,
+      exact: true,
     })
-    await question.getByRole('combobox').selectOption(category)
-    await question.getByRole('button', { name: 'Move' }).click()
-    await question.waitFor({ state: 'hidden' })
+    await place.click()
+    await place.waitFor({ state: 'hidden' })
     await this.closeDetails()
   }
 
