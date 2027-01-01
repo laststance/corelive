@@ -122,9 +122,17 @@ function keepBetween(
     const known = kept.get(index)
     const place = known
       ? placeOf.get(known)
-      : free.get(text)?.find((at) => at > start && at < ends[index]!)
+      : free.get(text)?.find(
+          (at) =>
+            at > start &&
+            at < ends[index]! &&
+            // A known line that moved up leads back to lines that are taken already.
+            !used.has(before[at]!),
+        )
     if (place === undefined) continue
-    kept.set(index, before[place]!)
+    const row = before[place]!
+    kept.set(index, row)
+    used.add(row)
     start = place
   }
 }
