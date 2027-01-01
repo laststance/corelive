@@ -171,6 +171,7 @@ export function TodaySection({
         isNewAccount: today.isNewAccount,
         isLoaded,
         isOutdated,
+        isOffline: today.isOffline,
         hasLines: lines.length > 0,
         isCounted: count > 0,
       })
@@ -209,6 +210,9 @@ export function TodaySection({
           </>
         ))
         // An old answer without a line of today does not mean that there is none.
+        .with({ isLoaded: true, isOutdated: true, isOffline: true }, () => (
+          <OpenDay isOffline lastDay={lastDay} onOpenDay={onOpenDay} />
+        ))
         .with({ isOutdated: true }, () => (
           <TodayUnavailable
             journal={journal}
@@ -345,30 +349,46 @@ function TodayCount({ count, isExact }: { count: number; isExact: boolean }) {
 }
 
 /** A day without a line yet, and the way to the last day that has one.
+ *
+ * When the connection goes, the same places say that, and the section keeps its height. Nobody knows then whether a Mac
+ * has sent a line since.
  * @example <OpenDay lastDay="2026-12-29" onOpenDay={openDay} />
  */
 function OpenDay({
+  isOffline = false,
   lastDay,
   onOpenDay,
 }: {
+  isOffline?: boolean
   lastDay: string | null
   onOpenDay: (day: string) => void
 }) {
+  const last = lastDay
+    ? `Your last finished line is from ${formatCalendarDay(lastDay, 'longWithWeekday')}.`
+    : ''
   return (
     <>
       <p aria-live="polite" className="type-h2">
-        Nothing finished yet today
+        {isOffline ? 'Today is not up to date' : 'Nothing finished yet today'}
       </p>
       <div className="space-y-3 text-sm text-muted-foreground">
-        <p className="max-w-prose">
-          {lastDay
-            ? `The day is still open. Your last finished line is from ${formatCalendarDay(lastDay, 'longWithWeekday')}.`
-            : 'The day is still open.'}{' '}
-          <span className="block">
-            Lines from your Mac show up here by themselves while CoreLive is
-            connected.
-          </span>
-        </p>
+        {isOffline ? (
+          // As high as the text that stands here otherwise.
+          <p className="min-h-[4lh] max-w-prose">
+            <span role="status" className="block">
+              You are offline. Today shows up when you are back online.
+            </span>
+            {last}
+          </p>
+        ) : (
+          <p className="min-h-[4lh] max-w-prose">
+            The day is still open. {last}{' '}
+            <span className="block">
+              Lines from your Mac show up here by themselves while CoreLive is
+              connected.
+            </span>
+          </p>
+        )}
         {lastDay ? (
           <Button
             type="button"
