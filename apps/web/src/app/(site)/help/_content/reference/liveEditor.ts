@@ -59,7 +59,7 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'The sign beside a line',
           covers: ['Open the line again'],
-          text: 'A press on the check mark opens a finished line again, and [[⌘Z]] takes that back. A line that starts with `- [ ]` has an empty box, and a press on it finishes the line. In a finished line, **Open the line again** below the note does the same as the check mark.',
+          text: 'A press on the check mark opens a finished line again. A line that starts with `- [ ]` has an empty box, and a press on it finishes the line. In a finished line, **Open the line again** below the note does the same as the check mark.',
           words: 'checkmark checkbox box tick uncheck reopen',
         },
         {
@@ -75,7 +75,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Finish again',
-          text: 'Appears after an undo in **Details** or **Your year**. The line is finished again, with its old time. In the note, [[⇧⌘Z]] does the same.',
+          text: 'Appears after you open a line again. In **Details** and **Your year**, the line gets its old time back, and so it does with [[⇧⌘Z]] right after [[⌘Z]] in the note. Below the note, it gets the time of now.',
           words: 'redo',
         },
         {

@@ -35,7 +35,6 @@ import { toLocalDayKey } from '@corelive/live-editor/day'
 import {
   checkedText,
   correctedText,
-  hasWordsOf,
   openedText,
 } from '@corelive/live-editor/finished-text'
 import { readLineMark } from '@corelive/live-editor/line-marks'
@@ -287,9 +286,6 @@ function freeCategoryName(state: OfflineWorkspace, fileName: string): string {
   }
 }
 
-/** The characters of "- [x] ", which finishing a line adds to its note. */
-const CHECK_MARK_LENGTH = 6
-
 /**
  * Commits editor commands, captured Undo and outgoing completion identities together.
  * The storage worker owns one instance for the device workspace. Renderer commands
@@ -317,9 +313,6 @@ export class WorkspaceService {
 
   /** Records moved back from the archive since the last roll; bounds the drain's hot growth. */
   private unarchivedSinceRoll = 0
-
-  /** The finished rows as the last start of the app found them, for {@link correctLeftLines}. */
-  private linesAtStart = new Map<string, string>()
 
   /** The archive roll in progress. Undo waits for it, so a record is never between the two files. */
   private archiving: Promise<unknown> = Promise.resolve()
@@ -389,52 +382,6 @@ export class WorkspaceService {
     if (late && archived && saved.completions[late.completionId])
       this.archivedUnsent?.delete(late.completionId)
     return saved
-  }
-
-  /**
-   * Gives records the words of lines that were corrected when the app ended before LiveEditor could ask for it.
-   *
-   * The worker calls it once when it opens the workspace. A name that CoreLive Dashboard gave to a record is no
-   * reason, because the words of the note are compared with the ones that the record was made of.
-   * @param hasTime - Also compares lines whose record is in the archive, which takes too long for the start.
-   * @example await service.correctLeftLines()
-   */
-  async correctLeftLines(hasTime = false): Promise<void> {
-    const stored = hasTime ? await this.readArchive().catch(ignoreDamage) : null
-    const state = await this.file.update((current) => current, { shared: true })
-    if (!hasTime)
-      this.linesAtStart = new Map(
-        Object.values(state.drafts).flatMap(({ rows }) =>
-          rows.flatMap(({ completionId, text }) =>
-            completionId ? [[completionId, text]] : [],
-          ),
-        ),
-      )
-    if (state.preferences.settings.liveEditorClearOnComplete) return
-    for (const [noteId, { rows }] of Object.entries(state.drafts)) {
-      if (isForNotes(state, noteId)) continue
-      for (const { text, completionId } of rows) {
-        if (!completionId || !parseCheckboxLine(text, 0)?.checked) continue
-        // Somebody can be writing in it now, and LiveEditor asks when they leave it.
-        if (this.linesAtStart.get(completionId) !== text) continue
-        const record =
-          state.completions[completionId] ??
-          state.retiredCompletions[completionId] ??
-          stored?.retiredCompletions[completionId] ??
-          stored?.completions[completionId]
-        if (!record?.rawText || record.cancelled) continue
-        // The name can come from CoreLive Dashboard, so it says nothing about a box here.
-        if (hasWordsOf(text, record.rawText)) continue
-        await this.execute({
-          type: 'correctWords',
-          commandId: this.nextId(),
-          completionId,
-        }).catch((error: unknown) => {
-          // A record that waits for a decision keeps its words until then.
-          if (!(error instanceof WorkspaceCommandError)) throw error
-        })
-      }
-    }
   }
 
   /** Refuses a retired category at commit time so simultaneous deletion cannot redirect an agent's edit.
@@ -1758,7 +1705,7 @@ export class WorkspaceService {
       state.preferences.settings.liveEditorClearOnComplete ||
       isForNotes(state, command.categoryId)
         ? new Map<string, string>()
-        : keptRecords(state, draft.rows, command.rows)
+        : keptRecords(draft.rows, command.rows)
     this.followReplacedRows(state, draft, command)
 
     draft.rows = command.rows.map((row) => {
@@ -1799,13 +1746,9 @@ export class WorkspaceService {
       Math.max(0, command.rows.length - 1),
     )
 
-    // Letters that came during a finish fitted into the note without the mark of that finish.
-    const marks = command.rows.filter(({ completionId }) => completionId)
-    const allowed = getDraftInputLimit(draft) + marks.length * CHECK_MARK_LENGTH
-
     if (
       unique.size !== command.rows.length ||
-      length > allowed ||
+      length > getDraftInputLimit(draft) ||
       command.rows.some((row) => row.text.includes('\n'))
     )
       throw new WorkspaceCommandError('invalid-row')
@@ -2033,7 +1976,7 @@ export class WorkspaceService {
     if (row?.completionId === completion.id) {
       // Somebody has deleted the words but not the check mark, so the record is the last place that has them.
       row.text = parseCheckboxLine(row.text, 0)?.title
-        ? openedText(row.text, completion.rawText, completion.title)
+        ? openedText(row.text, completion.rawText)
         : completion.rawText
       completion.lineId = row.id
       delete row.completionId
@@ -2480,20 +2423,21 @@ export class WorkspaceService {
     const words = row && parseCheckboxLine(row.text, 0)
     if (
       !row ||
+      // Somebody else has written into the line since.
+      row.text !== command.text ||
       !words?.checked ||
+      // Without the box, nobody could tell later whether the line had one.
+      parseCheckboxLine(words.title, 0) !== null ||
       completion.cancelled ||
       isForNotes(state, noteId!)
     )
       throw new WorkspaceCommandError('record-unavailable')
     this.requireNoConflict(state, completion)
-    // It was only away for a while, and CoreLive Dashboard can have given its record another name.
-    if (hasWordsOf(row.text, completion.rawText, completion.title)) return
+    // Letters that were typed and deleted again change nothing, also not a name from CoreLive Dashboard.
+    const known = parseCheckboxLine(completion.rawText, 0)?.title
+    if (words.title.trim() === (known ?? completion.rawText).trim()) return
     const title = normalizeCompletedTitle(words.title)
-    completion.rawText = correctedText(
-      row.text,
-      completion.rawText,
-      completion.title,
-    )
+    completion.rawText = correctedText(row.text, completion.rawText)
     // It waited to be cleared before the writer chose to keep finished lines, and now it has new words.
     completion.clearAfter = null
     if (title === completion.title) return
@@ -2501,35 +2445,6 @@ export class WorkspaceService {
     completion.revision =
       Math.max(completion.revision, completion.remote?.revision ?? 0) + 1
     this.supersedeUnsent(state, completion)
-  }
-
-  /** Gives up what the note says about a line, for {@link resolveConflict}.
-   * @param isCancelled - The line was opened on CoreLive Dashboard.
-   * @example this.leaveToDashboard(state, completion, false)
-   */
-  private leaveToDashboard(
-    state: OfflineWorkspace,
-    completion: OfflineCompletion,
-    isCancelled: boolean,
-  ): void {
-    // The words of the note were not chosen, so they are no correction that is still to come.
-    const isRow = ({ completionId }: { completionId?: string }): boolean =>
-      completionId === completion.id
-    const draft = Object.values(state.drafts).find(({ rows }) =>
-      rows.some(isRow),
-    )
-    const row = draft?.rows.find(isRow)
-    if (draft && isCancelled) {
-      // It was opened on CoreLive Dashboard, so its check mark goes away here too.
-      this.restoreCapturedRow(state, draft, completion)
-      draft.revision++
-      completion.restored = true
-    } else if (row)
-      completion.rawText = correctedText(
-        row.text,
-        completion.rawText,
-        completion.title,
-      )
   }
 
   /** Applies the resolveConflict command inside the account's durable transaction.
@@ -2575,9 +2490,6 @@ export class WorkspaceService {
       draft.revision++
       completion.restored = true
     }
-
-    if (command.choice === 'server')
-      this.leaveToDashboard(state, completion, remote.cancelled)
 
     if (command.choice === 'server' || remote.cancelled) {
       completion.categoryId = remote.categoryId
@@ -2855,44 +2767,28 @@ const isForNotes = (state: OfflineWorkspace, categoryId: string): boolean =>
   state.categories.some(({ id, notesOnly }) => id === categoryId && notesOnly)
 
 /**
- * Finds the new rows of a save that are finished lines with a record, also after their words changed.
+ * Finds the finished lines of a save whose words were corrected, so that they keep their record.
  *
- * The editor names the completion of such a row. The name counts for a finished row that goes away in the same
- * save, and for a line that was away for a while and returns, as after Command+Z. A record that another row has,
- * or that was undone, stays as it is.
+ * The editor names the completion of such a row, which has a new id. The name only counts when the row that had it goes
+ * away in the same save, and for one row.
  * @returns The completions by the new id of their row.
- * @example keptRecords(state, draft.rows, command.rows).get(row.id)
+ * @example keptRecords(draft.rows, command.rows).get(row.id)
  */
 function keptRecords(
-  state: OfflineWorkspace,
   before: OfflineDraft['rows'],
   after: OfflineDraft['rows'],
 ): Map<string, string> {
-  const named = after.filter(({ completionId }) => completionId)
+  const texts = new Map(after.map(({ id, text }) => [id, text]))
+  const replaced = new Set(
+    before.flatMap(({ id, text, completionId }) =>
+      completionId && texts.get(id) !== text ? [completionId] : [],
+    ),
+  )
   const records = new Map<string, string>()
-  if (named.length === 0) return records
-  const stays = new Map(after.map(({ id, text }) => [id, text]))
-  const gone = new Set<string>()
-  const taken = new Set<string>()
-  for (const { rows } of Object.values(state.drafts))
-    for (const { id, text, completionId } of rows) {
-      if (!completionId) continue
-      const isGone = rows === before && stays.get(id) !== text
-      if (isGone) gone.add(completionId)
-      else taken.add(completionId)
-    }
-  for (const { id, text, completionId } of named) {
-    if (!completionId || taken.has(completionId)) continue
-    if (!readLineMark(text)?.isFinished) continue
-    if (!gone.has(completionId)) {
-      const record =
-        state.completions[completionId] ??
-        state.retiredCompletions[completionId]
-      if (record?.cancelled) continue
-    }
-    records.set(id, completionId)
+  for (const { id, text, completionId } of after) {
+    if (!completionId || !readLineMark(text)?.isFinished) continue
     // One record belongs to one row.
-    taken.add(completionId)
+    if (replaced.delete(completionId)) records.set(id, completionId)
   }
   return records
 }

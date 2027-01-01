@@ -100,14 +100,12 @@ function scheduleArchive(force = false): void {
   if ((archivedDay === day && !force) || archiveTimer) return
   archiveTimer = setTimeout(() => {
     archiveTimer = undefined
-    service
-      .archiveSettled()
-      .then(async () => {
+    service.archiveSettled().then(
+      () => {
         archivedDay = day
-        // Corrections of old lines that a crash left behind. The start did not wait for the archive.
-        await service.correctLeftLines(true)
-      })
-      .catch(() => undefined)
+      },
+      () => undefined,
+    )
   }, ARCHIVE_IDLE_MS)
   archiveTimer.unref()
 }
@@ -139,7 +137,6 @@ async function finishDueWork(): Promise<WorkspaceView> {
  */
 async function openWorkspace(): Promise<WorkspaceView> {
   try {
-    await service.correctLeftLines()
     return await finishDueWork()
   } catch {
     return view(await file.read())

@@ -115,40 +115,11 @@ export function createLineRemapper(
   }
 }
 
-/** Finds what changed when nobody says it, as when the browser takes back a Return in the middle of a line.
- * Whole rows come first: two finished lines begin with the same mark, and one of them can be new.
- * @example findRange('Te\na', 'Tea') // => { start: 2, end: 3 }
+/** Tells whether a text came from another one by a change in this place alone.
+ * @example isExactEdit('Tea', 'Teas', { start: 3, end: 3 }) // => true
  */
-export function findRange(before: string, after: string): TextEditRange {
-  const rows = before.split('\n')
-  const next = after.split('\n')
-  const most = Math.min(rows.length, next.length)
-  let above = 0
-  while (above < most && rows[above] === next[above]) above++
-  let below = 0
-  while (below < most - above && rows.at(-1 - below) === next.at(-1 - below))
-    below++
-  const old = rows.slice(above, rows.length - below)
-  const changed = next.slice(above, next.length - below)
-  const offset = rows
-    .slice(0, above)
-    .reduce((sum, row) => sum + row.length + 1, 0)
-  // New rows below the last one begin with the line break behind it.
-  if (old.length === 0) {
-    const place = Math.min(offset, before.length)
-    return { start: place, end: place }
-  }
-  const text = old.join('\n')
-  if (changed.length === 0)
-    return below === 0
-      ? { start: offset - 1, end: before.length }
-      : { start: offset, end: offset + text.length + 1 }
-  const words = changed.join('\n')
-  const shorter = Math.min(text.length, words.length)
-  let start = 0
-  while (start < shorter && text[start] === words[start]) start++
-  let kept = 0
-  while (kept < shorter - start && text.at(-1 - kept) === words.at(-1 - kept))
-    kept++
-  return { start: offset + start, end: offset + text.length - kept }
-}
+export const isExactEdit = (
+  previousText: string,
+  nextText: string,
+  range: TextEditRange,
+): boolean => exactSplice(previousText, nextText, range) !== null

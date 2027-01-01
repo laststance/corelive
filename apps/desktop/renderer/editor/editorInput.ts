@@ -32,17 +32,6 @@ export interface EditorSelection {
   direction: HTMLTextAreaElement['selectionDirection']
 }
 
-/** See `settleCaret` in {@link useEditorInput}. */
-interface StrayCaret {
-  from: number
-  to: number
-  /** The note as it was then; in another one the places mean nothing. */
-  text: string
-}
-
-/** Tells whether Command+Enter would finish a line now, so that nothing offers it where it would not.
- * @example canFinishAt('- [x] Ship it', 13, 13) // => false
- */
 export function canFinishAt(text: string, start: number, end: number): boolean {
   if (start === end)
     return isOpenLine(rowAt(text, lineAtCaret(text, start)).row)
@@ -64,8 +53,6 @@ export function useEditorInput(options: {
   ref: RefObject<HTMLTextAreaElement | null>
   value: string
   onChange: (text: string, editRange?: TextEditRange) => void
-  /** The browser took typing back, or did it again. The note has had this text before. */
-  onStep?: (text: string, by: -1 | 1) => void
   /** @param caret - A place in the line that is meant; it can be another one than that of the caret. */
   onKeep: (textarea: HTMLTextAreaElement, caret: number) => void
   /** Command+Z was pressed. Answers whether it took back a finish; else the browser undoes typing. */
@@ -90,12 +77,10 @@ export function useEditorInput(options: {
   onComposition?: (composing: boolean) => void
 }) {
   const pendingEdit = useRef<TextEditRange | null>(null)
-  /** Where the browser puts the caret after text without a key, and where it belongs. */
-  const strayCaret = useRef<StrayCaret | null>(null)
-  /** The same for a composition, until its first letters come. */
-  const composingFrom = useRef<{ from: number; to: number } | null>(null)
   /** The key that went down last, until its letter arrives. */
   const pressedKey = useRef<string | null>(null)
+  /** Puts the caret behind a dictated text, while the browser still has it inside. */
+  const settleCaret = useRef<(() => void) | null>(null)
   const capture = (
     event:
       ClipboardEvent<HTMLTextAreaElement> | InputEvent<HTMLTextAreaElement>,
@@ -106,70 +91,85 @@ export function useEditorInput(options: {
     }
   }
   /**
-   * Starts a new line when somebody goes on writing at the end of a finished one.
+   * Finds where a new line begins when somebody goes on writing behind a finished one.
    *
-   * The caret stays there after Command+Enter. Without this, the next thing would become a part of
-   * the struck line, where nothing can finish it. Someone who changed the note since then corrects
-   * the line, so their letters stay in it. The browser inserts the line break itself, so that its
-   * undo history and the store see it like a typed one.
+   * The caret stays there after Command+Enter. Without it, the next thing would become a part of the struck line, where
+   * nothing can finish it. Someone who changed the note since then corrects the line, so their letters stay in it.
+   * @returns The end of the finished line, or null where the letters belong to the place of the caret.
+   * @example const place = findNextLine(field)
+   */
+  const findNextLine = (field: HTMLTextAreaElement): number | null => {
+    const { value, selectionStart: from, selectionEnd } = field
+    if (options.isNotesOnly || from !== selectionEnd) return null
+    const { row, start } = rowAt(value, from)
+    const rowEnd = start + row.length
+    const isDone =
+      lineMarkAt(value, from)?.isFinished === true ||
+      options.isFinishing?.(rowEnd) === true
+    // Command+Return works anywhere in a line, and the next thing belongs below it.
+    const caret = isDone && options.isJustFinished?.() ? rowEnd : from
+    if (options.isFinishing?.(caret)) return caret
+    const isAfterFinish = options.isAfterFinish?.() === true
+    if (!isAfterFinish && options.isCorrecting?.(caret)) return null
+    return startsNextLine(value, caret, isAfterFinish ? caret : null)
+      ? caret
+      : null
+  }
+  /**
+   * Starts a new line when somebody goes on writing at the end of a finished one. The browser inserts the line break
+   * itself, so that its undo history and the store see it like a typed one.
    * @param field - The note, just before new letters arrive.
-   * @param next - The text for the new line, when no key wrote it.
-   * @param length - How long the browser takes that text to be.
+   * @param text - Text that goes in together with the line break.
+   * @param length - How many letters come now, for a note that is almost full.
    * @returns Whether a new line was started.
    * @example leaveFinishedLine(textarea)
    */
   const leaveFinishedLine = (
     field: HTMLTextAreaElement,
-    next = '',
-    length = next.length,
+    text = '',
+    length = text.length || 1,
   ): boolean => {
-    const { value, selectionStart: from, selectionEnd } = field
-    let caret = from
-    if (options.isNotesOnly || caret !== selectionEnd) return false
-    const { row, start } = rowAt(value, caret)
-    const rowEnd = start + row.length
-    const isDone =
-      lineMarkAt(value, caret)?.isFinished === true ||
-      options.isFinishing?.(rowEnd) === true
-    if (isDone && options.isJustFinished?.()) {
-      // Command+Return works anywhere in a line, and the next thing belongs below it.
-      caret = rowEnd
-      field.setSelectionRange(caret, caret)
-    }
-    const isAfterFinish = options.isAfterFinish?.() === true
-    const isNextLine =
-      startsNextLine(value, caret, isAfterFinish ? caret : null) &&
-      (isAfterFinish || !options.isCorrecting?.(caret))
-    if (!isNextLine && !options.isFinishing?.(caret)) return false
+    const place = findNextLine(field)
+    const room = field.maxLength - field.value.length
+    // In a full note, the line break would take the last place away from the letters.
+    if (place === null || room === length || room === 0) return false
+    if (place !== field.selectionStart) field.setSelectionRange(place, place)
     // Without the place of the edit, rows with the same text would lose their finished mark.
-    pendingEdit.current = { start: caret, end: caret }
-    document.execCommand('insertText', false, `\n${next}`)
-    if (length > 0) {
-      const end = caret + 1 + next.length
-      strayCaret.current = { from: from + length, to: end, text: field.value }
-      // Nothing else happens after a text that nobody goes on from.
-      setTimeout(() => {
-        settleCaret(field)
-        strayCaret.current = null
-      })
-    }
+    pendingEdit.current = { start: place, end: place }
+    document.execCommand('insertText', false, `\n${text}`)
     return true
   }
   /**
-   * Puts the caret behind a text that came without a key, such as a dictated one.
+   * Takes a text that arrives at once and without a key, as dictation writes it.
    *
-   * The browser counts from where the caret stood before, without the line break and the rest of the line, and puts
-   * the caret there after the event. The next letters would stand in the middle of a word. So each event that comes
-   * next asks for this first.
-   * @example settleCaret(event.currentTarget)
+   * Behind a finished line it goes in together with its line break. Chromium then puts the caret where the text would
+   * end at its old place, which is inside one of its words, so it is moved.
    */
-  const settleCaret = (field: HTMLTextAreaElement): void => {
-    const { from, to, text } = strayCaret.current ?? {}
-    const { selectionStart, selectionEnd, value } = field
-    if (from === undefined || to === undefined || value !== text) return
-    if (selectionStart !== from || selectionEnd !== from) return
-    strayCaret.current = null
-    field.setSelectionRange(to, to)
+  const insertDictated = (
+    field: HTMLTextAreaElement,
+    text: string,
+    event: InputEvent<HTMLTextAreaElement>,
+  ): void => {
+    const stray = field.selectionStart + text.length
+    if (!leaveFinishedLine(field, text)) {
+      capture(event)
+      return
+    }
+    event.preventDefault()
+    const missing = field.selectionStart - stray
+    const settle = (): void => {
+      if (settleCaret.current !== settle) return
+      settleCaret.current = null
+      const { value, selectionStart, selectionEnd } = field
+      const end = selectionStart + missing
+      // Whoever selected something meanwhile keeps it. The line above can have got its mark by now, so only the text counts.
+      const isStray = value.slice(0, end).endsWith(`\n${text}`)
+      if (isStray && selectionStart === selectionEnd)
+        field.setSelectionRange(end, end)
+    }
+    settleCaret.current = settle
+    // The next letter can come before this, and settles it then.
+    setTimeout(settle)
   }
   /** Keeps a change away from the hidden characters; it only moves the selection, so the browser can still undo it.
    * @returns False when nothing is left to do for the browser.
@@ -223,7 +223,7 @@ export function useEditorInput(options: {
   }
   /** Makes the place for a composed word right, before any letter of it arrives. */
   const prepareToCompose = (field: HTMLTextAreaElement): void => {
-    settleCaret(field)
+    settleCaret.current?.()
     if (!leaveFinishedLine(field) && options.hasCheckMarks)
       spareLineMarks(field, 'insert')
   }
@@ -233,6 +233,7 @@ export function useEditorInput(options: {
     prepareToCompose(event.currentTarget)
   }
   const onNativeBeforeInput = useEffectEvent((event: globalThis.InputEvent) => {
+    settleCaret.current?.()
     const field = options.ref.current
     if (!field || !options.hasCheckMarks) return
     const change = changeOf(event)
@@ -251,7 +252,6 @@ export function useEditorInput(options: {
   const onSelectionChange = useEffectEvent((): void => {
     const field = options.ref.current
     if (!field || document.activeElement !== field) return
-    settleCaret(field)
     options.onSelection?.({
       start: field.selectionStart,
       end: field.selectionEnd,
@@ -264,7 +264,6 @@ export function useEditorInput(options: {
       document.removeEventListener('selectionchange', onSelectionChange)
   }, [])
   const selection = (event: SyntheticEvent<HTMLTextAreaElement>): void => {
-    settleCaret(event.currentTarget)
     // React also tells this while a key goes down, when the browser has not moved the caret yet.
     if (options.hasCheckMarks && event.nativeEvent.type !== 'keydown')
       stepOutOfMark(event.currentTarget)
@@ -288,20 +287,16 @@ export function useEditorInput(options: {
       value: options.value,
       onPaste: (event: ClipboardEvent<HTMLTextAreaElement>): void => {
         // A picture on the clipboard writes nothing into the note, and a text can bring its own line break.
-        if (/^[^\r\n]/.test(event.clipboardData.getData('text/plain')))
-          leaveFinishedLine(event.currentTarget)
+        const pasted = event.clipboardData.getData('text/plain')
+        if (/^[^\r\n]/.test(pasted))
+          leaveFinishedLine(event.currentTarget, '', pasted.length)
         capture(event)
       },
-      onCut: (event: ClipboardEvent<HTMLTextAreaElement>): void => {
-        // The browser copies the selection only after this, so the clipboard gets what goes away.
-        if (options.hasCheckMarks) spareLineMarks(event.currentTarget, 'cut')
-        capture(event)
-      },
+      onCut: capture,
       onDrop: (): void => {
         pendingEdit.current = null
       },
       onBeforeInput: (event: InputEvent<HTMLTextAreaElement>): void => {
-        settleCaret(event.currentTarget)
         const { data } = event
         const isTyped =
           !isEditorComposing(event) &&
@@ -310,66 +305,40 @@ export function useEditorInput(options: {
           !data.startsWith('\n')
         const isFromKey = pressedKey.current === data
         pressedKey.current = null
-        // Dictation and the emoji panel write without a key, and more than one character at once.
-        const isWords = isTyped && !isFromKey && data.trim() !== ''
-        // The line break takes the place of the one space that dictation puts between two things.
-        const next = isWords ? data.replace(/^ (?=\S)/, '') : ''
-        const isLeft =
-          isTyped &&
-          leaveFinishedLine(
-            event.currentTarget,
-            next,
-            isWords ? data.length : 0,
-          )
+        // Dictation and the emoji panel write without a key. Every character stays, also a space at the start.
+        if (isTyped && !isFromKey && data.trim() !== '') {
+          insertDictated(event.currentTarget, data, event)
+          return
+        }
+        const isLeft = isTyped && leaveFinishedLine(event.currentTarget)
         // The new line stands for the space that somebody types between two things.
-        if (isLeft && (next !== '' || data.trim() === ''))
-          event.preventDefault()
-        else capture(event)
+        if (isLeft && data.trim() === '') event.preventDefault()
+        capture(event)
       },
       // The browser reports a caret that a click moved only after this.
       onClick: selection,
       onChange: (event: ChangeEvent<HTMLTextAreaElement>): void => {
         const { inputType = '' } = event.nativeEvent as globalThis.InputEvent
-        const { value } = event.currentTarget
-        const editRange = pendingEdit.current ?? undefined
-        pendingEdit.current = null
         // The browser takes a step back where it was made, and not at the caret.
-        if (inputType === 'historyUndo') options.onStep?.(value, -1)
-        else if (inputType === 'historyRedo') options.onStep?.(value, 1)
-        else options.onChange(value, editRange)
+        const isStep = inputType.startsWith('history')
+        const editRange = isStep
+          ? undefined
+          : (pendingEdit.current ?? undefined)
+        pendingEdit.current = null
+        options.onChange(event.currentTarget.value, editRange)
         selection(event)
       },
       onSelect: selection,
       onCompositionStart: (
         event: CompositionEvent<HTMLTextAreaElement>,
       ): void => {
-        // Dictation can compose without any key.
-        const field = event.currentTarget
-        const { selectionStart: from } = field
-        prepareToCompose(field)
-        const { selectionStart: to } = field
-        composingFrom.current = from === to ? null : { from, to }
+        // Dictation can start a word without a key. The browser puts its letters where the caret is after this.
+        prepareToCompose(event.currentTarget)
         options.onComposition?.(true)
-      },
-      onCompositionUpdate: (
-        event: CompositionEvent<HTMLTextAreaElement>,
-      ): void => {
-        const place = composingFrom.current
-        // Only for the first letters the browser counts from the old place.
-        composingFrom.current = null
-        if (!place) return
-        const { value } = event.currentTarget
-        const { length } = event.data
-        strayCaret.current = {
-          from: place.from + length,
-          to: place.to + length,
-          text: value.slice(0, place.to) + event.data + value.slice(place.to),
-        }
       },
       onCompositionEnd: (_event: CompositionEvent<HTMLTextAreaElement>): void =>
         options.onComposition?.(false),
       onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>): void => {
-        settleCaret(event.currentTarget)
         pressedKey.current = event.key
         if (
           event.key.toLowerCase() === 'z' &&

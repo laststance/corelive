@@ -61,7 +61,7 @@ export function canHideLineMarks(text: string): boolean {
 }
 
 /** A change of the note that is about to happen. `lineBreak` is also a pasted text that ends with one. */
-export type NoteChange = 'insert' | 'paste' | 'lineBreak' | 'delete' | 'cut'
+export type NoteChange = 'insert' | 'paste' | 'lineBreak' | 'delete'
 
 /** What to change instead of the range that the browser means. */
 interface SparedRange {
@@ -106,14 +106,13 @@ export function keepLineMarks(
   if (end > mark.end || isToRowEnd) return asMeant
   // Whole rows above go away and leave this one as it is; a line break in their place does too.
   const isLeftWhole =
-    change === 'lineBreak' ||
-    ((change === 'delete' || change === 'cut') && start === first.start)
+    change === 'lineBreak' || (change === 'delete' && start === first.start)
   if (isLeftWhole) return { ...asMeant, end: Math.min(end, last.start) }
-  // Two rows become one, and a mark in the middle of it would only be letters. A cut takes all of it along.
+  // Two rows become one, and a mark in the middle of it would only be letters.
   return {
     start,
     end: mark.end,
-    kept: change === 'cut' ? '' : text.slice(end, mark.start),
+    kept: text.slice(end, mark.start),
   }
 }
 
@@ -127,9 +126,7 @@ function spareWords(
   change: NoteChange,
 ): SparedRange {
   const { start, end } = asMeant
-  // A cut has the mark on the clipboard when it was chosen, so both go together and come back together.
-  if (change === 'cut' || start < mark.start || start >= mark.end)
-    return asMeant
+  if (start < mark.start || start >= mark.end) return asMeant
   // With all words the line itself is meant. Letters that somebody types correct its words, also from the first one on.
   if (isToRowEnd && change !== 'insert')
     return { ...asMeant, start: mark.start }

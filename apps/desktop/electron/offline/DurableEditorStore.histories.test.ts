@@ -1,12 +1,14 @@
 /**
- * @fileoverview Random histories of a person who writes, finishes, takes back and goes on, with a real worker, files on
- * the disk and an account that syncs meanwhile. After each step the note, the records of this Mac and, at the end, the
- * records of the account have to say the same.
+ * @fileoverview Random histories of a person who writes, finishes, corrects, takes back and goes on, with a real worker,
+ * files on the disk, answers that come late, an agent that writes into the same note and an account that syncs meanwhile.
  *
- * Value: protects=every character and every finished line; fails_when=Command+Z or Shift+Command+Z gives another text than
- * the one of that moment, a finished line has no record or two, or a restart, another note, an agent or a sync changes any
- * of it; no_claim=the keys, see line-marks.test.ts, "Clear finished lines", and letters that land in a line in the same
- * instant in which it is being saved.
+ * A second note, {@link Paper}, follows the rules of 0.34.0 in the plainest way, and after each step LiveEditor, the disk
+ * and the records have to say what it says. The only rule more is the one for a correction: letters inside the words of
+ * one finished line give its own record the new words.
+ *
+ * Value: protects=every character, every finished line and its time; fails_when=an answer, an agent or a key puts a mark,
+ * a record or words where nobody did, or takes them away; no_claim=the steps of the browser and the hidden marks, see
+ * line-marks.test.ts, and "Clear finished lines", see DurableEditorStore.test.ts.
  *
  * `HISTORIES=500 pnpm exec vitest run --config vitest.config.electron.ts electron/offline/DurableEditorStore.histories.test.ts`
  * tries more of them, and `FROM=7` begins at another one. A failure names its history, so that it can be repeated.
@@ -18,11 +20,13 @@ import { join } from 'node:path'
 
 import type { OfflineEditorAPI } from '@corelive/desktop-contract/offline-editor-api'
 import type {
+  OfflineCommandResult,
   OfflineEditorSnapshot,
   OfflineSyncStatus,
+  WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { keepLineMarks, lineMarkAt } from '@corelive/live-editor/line-marks'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import { DurableEditorStore } from '../../renderer/editor/DurableEditorStore'
 
@@ -44,7 +48,7 @@ const HISTORIES = Array.from(
   { length: Number(process.env.HISTORIES ?? 8) },
   (_, index) => FIRST + index,
 )
-/** What a person writes at once. None is a single letter, because those become one step together. */
+/** What a person writes at once. */
 const PIECES = [
   'Tea',
   ' and milk',
@@ -52,10 +56,10 @@ const PIECES = [
   '\nCall Ada',
   'Pay the rent\n',
   '- [ ] Box',
+  '- [x] Typed',
   '  ',
   '買う',
   '🌱\n🌱',
-  '- [x',
 ]
 
 /** The numbers of one history, always the same for the same one.
@@ -133,23 +137,33 @@ async function start(directory: string) {
     snapshot = { phase: 'ready', generation: 0, sync, workspace }
     for (const listener of listeners) listener(snapshot)
   }
+  const apply = async (
+    generation: number,
+    command: WorkspaceCommand,
+  ): Promise<OfflineCommandResult> => {
+    try {
+      const { writtenDraft, ...workspace } = await worker.call(
+        'command',
+        command,
+      )
+      publish(workspace)
+      const { revision } = workspace
+      return { ok: true, generation, revision, workspace, writtenDraft }
+    } catch (error) {
+      if (error instanceof WorkspaceWorkerError)
+        return { ok: false, reason: error.reason }
+      throw error
+    }
+  }
+  let late: Promise<void> = Promise.resolve()
   const host = {
     version: 1,
     snapshot: async () => snapshot,
     command: async (generation, command) => {
-      try {
-        const { writtenDraft, ...workspace } = await worker.call(
-          'command',
-          command,
-        )
-        publish(workspace)
-        const { revision } = workspace
-        return { ok: true, generation, revision, workspace, writtenDraft }
-      } catch (error) {
-        if (error instanceof WorkspaceWorkerError)
-          return { ok: false, reason: error.reason }
-        throw error
-      }
+      // Main saves first, tells everybody, and then answers. The answer can be late.
+      const answer = await apply(generation, command)
+      await late
+      return answer
     },
     draft: async (_generation, categoryId) =>
       worker.call('draft', { categoryId }),
@@ -167,22 +181,13 @@ async function start(directory: string) {
   return {
     store,
     text: (): string => store.getSnapshot().text,
-    /** Presses Command+Z.
-     * @returns Whether it meant a line. Else the browser takes typing back.
+    /** Keeps all answers back from now on.
+     * @returns Lets them come.
      */
-    undo: async (): Promise<boolean> => {
-      if (!store.hasLineStep()) return false
-      await store.inTurn(async () => {
-        const step = store.lastStep()
-        if (step?.kind === 'finish') await store.undo(step.line.id)
-        else if (step) await store.undoOpen(step)
-      })
-      return true
-    },
-    redo: async (): Promise<boolean> => {
-      const isForLine = store.redoStep()
-      await store.inTurn(async () => undefined)
-      return isForLine
+    holdAnswers: (): (() => void) => {
+      let release = (): void => undefined
+      late = new Promise((done) => (release = done))
+      return release
     },
     /** An agent adds a line to a note. */
     append: async (categoryId: string, title: string): Promise<void> => {
@@ -194,13 +199,26 @@ async function start(directory: string) {
       })
       publish(view)
     },
-    /** Presses the check mark of the line at a place. */
-    open: async (place: number): Promise<void> => {
-      const found = store.finishedLineAt(place)
-      await store.inTurn(async () => {
-        const line = await found
-        if (line) await store.undo(line.id, line)
-      })
+    /** An agent writes other words into a row. */
+    rewrite: async (
+      categoryId: string,
+      index: number,
+      text: string,
+    ): Promise<void> => {
+      const { draft } = await worker.call('draft', { categoryId })
+      const { writtenDraft: _written, ...workspace } = await worker.call(
+        'command',
+        {
+          type: 'save',
+          commandId: randomUUID(),
+          categoryId,
+          baseRevision: draft.revision,
+          rows: draft.rows.map((row, place) =>
+            place === index ? { ...row, text } : row,
+          ),
+        },
+      )
+      publish(workspace)
     },
     select: async (categoryId: string): Promise<boolean> =>
       store.command({ type: 'select', commandId: randomUUID(), categoryId }),
@@ -216,11 +234,14 @@ async function start(directory: string) {
       return receipts.length
     },
     /** All finished lines of this Mac, by their record. */
-    finished: async (): Promise<Map<string, string>> =>
+    finished: async (): Promise<Map<string, Finished>> =>
       new Map(
         (
           await worker.call('undoHistory', { offset: 0, limit: 1000 })
-        ).completions.map(({ id, title }) => [id, title]),
+        ).completions.map(({ id, title, completedAt }) => [
+          id,
+          { title: title ?? '', completedAt },
+        ]),
       ),
     saved: async (categoryId: string) =>
       (await worker.call('draft', { categoryId })).draft.rows,
@@ -236,107 +257,86 @@ async function start(directory: string) {
 }
 type Mac = Awaited<ReturnType<typeof start>>
 
-/** What Command+Z can take back, as a person expects it: lines that were finished or opened since the last typing, or
- * else the typing since the text last changed by itself. */
-class Expected {
-  private past: { note: number; finished: 1 | -1; before: string }[] = []
-  private future: { note: number; finished: 1 | -1; after: string }[] = []
-  private typedOver: {
-    note: number
-    text: string
-    past: { note: number; finished: 1 | -1; before: string }[]
-    isExact: boolean
-  } | null = null
-  private typed: string[] = []
-  private untyped: string[] = []
-  /** Opening and an agent can leave other spaces or lines behind than the ones that were there. */
-  private isExact = true
+/** A finished line in the history. */
+type Finished = { title: string; completedAt: number }
+/** A row of the note on paper. Each change of its text makes another row of it. */
+type PaperRow = { text: string; record?: string }
 
-  type(note: number, before: string): void {
-    this.typed.push(before)
-    this.untyped = []
-    this.leaveLines(note, before, null)
+/** The words of a finished row, or null for any other one. */
+const wordsOf = (text: string): string | null =>
+  /^\s*- \[x\] (.*)$/.exec(text)?.[1]?.trim() ?? null
+const startsWithBox = (words: string): boolean => /^- \[[ x]\] /.test(words)
+/** All characters of a note without the spaces and the marks, which a finish may move. */
+const lettersOf = (text: string): string => text.replace(/- \[[ x]\] |\s/g, '')
+
+/** One note as it should be, by the rules of 0.34.0 and the one for a correction. */
+class Paper {
+  rows: PaperRow[]
+
+  constructor(text: string) {
+    this.rows = text.split('\n').map((row) => ({ text: row }))
   }
 
-  /** @param after - The text of a step of the browser. Without typing, Command+Z goes on with the line. */
-  private leaveLines(note: number, before: string, after: string | null): void {
-    const { past, isExact } = this
-    if (past.length > 0) this.typedOver = { note, text: before, past, isExact }
-    const isBack =
-      this.typed.length === 0 &&
-      this.typedOver?.note === note &&
-      this.typedOver.text === after
-    this.past = isBack ? this.typedOver!.past : []
-    this.isExact = isBack ? this.typedOver!.isExact : true
-    this.future = []
+  get text(): string {
+    return this.rows.map(({ text }) => text).join('\n')
   }
 
-  /** The text changed, and nobody typed it. */
-  forgetTyping(): void {
-    this.typed = []
-    this.untyped = []
+  /** Where a row starts. */
+  startOf(index: number): number {
+    return this.rows
+      .slice(0, index)
+      .reduce((sum, { text }) => sum + text.length + 1, 0)
   }
 
-  changeByAgent(): void {
-    this.forgetTyping()
-    this.isExact = false
+  /** The row at a place. */
+  indexAt(place: number): number {
+    return this.text.slice(0, place).split('\n').length - 1
   }
 
-  /** @param finished - 1 for a finished line, -1 for an opened one. */
-  line(note: number, finished: 1 | -1, before: string): void {
-    this.past.push({ note, finished, before })
-    this.future = []
-    this.isExact &&= finished === 1
-    if (finished === 1) this.typedOver = null
-    this.forgetTyping()
-  }
-
-  /** Takes one step back.
-   * @returns The text of the typing, or how many lines it finishes; null when nothing is left.
+  /** Writes a text in the place of another one.
+   * @returns The finished row whose words this corrects.
    */
-  back(note: number, now: string): Step | null {
-    const step = this.past.filter((each) => each.note === note).at(-1)
-    if (step) {
-      this.past.splice(this.past.indexOf(step), 1)
-      this.future.push({ note, finished: step.finished, after: now })
-      this.forgetTyping()
-      return {
-        finished: -step.finished,
-        text: this.isExact ? step.before : null,
+  write(start: number, end: number, inserted: string): PaperRow | null {
+    const old = this.rows.map((row, index) => {
+      const from = this.startOf(index)
+      return { row, from, to: from + row.text.length }
+    })
+    const next = this.text.slice(0, start) + inserted + this.text.slice(end)
+    const moved = next.length - this.text.length
+    let place = 0
+    let corrected: PaperRow | null = null
+    this.rows = next.split('\n').map((text) => {
+      const from = place
+      place += text.length + 1
+      // A row stays itself when nothing of it changed, and it is still a whole row.
+      const same = old.find(
+        (each) =>
+          (each.to <= start && each.from === from && each.row.text === text) ||
+          (each.from >= end &&
+            each.from + moved === from &&
+            each.row.text === text),
+      )
+      if (same) return same.row
+      const own = old.find(
+        (each) => each.row.record && each.from === from && end <= each.to,
+      )
+      const isInWords =
+        own !== undefined &&
+        !inserted.includes('\n') &&
+        start >= own.from + own.row.text.indexOf('- [x] ') + 6
+      const row: PaperRow = { text }
+      if (isInWords) {
+        row.record = own.row.record!
+        corrected = row
       }
-    }
-    const typed = this.typed.pop()
-    if (typed === undefined) return null
-    this.leaveLines(note, now, typed)
-    this.untyped.push(now)
-    return { finished: 0, text: typed }
-  }
-
-  /** Does the last step again that was taken back. */
-  forward(note: number, now: string): Step | null {
-    const step = this.future.at(-1)
-    if (step?.note === note) {
-      this.future.pop()
-      this.past.push({ note, finished: step.finished, before: now })
-      this.forgetTyping()
-      return { finished: step.finished, text: this.isExact ? step.after : null }
-    }
-    const typed = this.untyped.pop()
-    if (typed === undefined) return null
-    this.leaveLines(note, now, typed)
-    this.typed.push(now)
-    return { finished: 0, text: typed }
+      return row
+    })
+    return corrected
   }
 }
-/** What a press has to do: the lines it finishes, and the text when it is known to the last space. */
-type Step = { finished: number; text: string | null }
-
-/** The words of a note, without its check marks and the spaces that finishing takes away. */
-const wordsOf = (text: string): string =>
-  text.replace(/^[^\S\n]*(- \[[ x]\][^\S\n]+)+/gm, '').replace(/[^\S\n]+/g, '')
 
 test.each(HISTORIES)(
-  'history %i keeps every character and every finished line',
+  'history %i keeps every character, every finished line and its time',
   async (history) => {
     // Arrange
     const random = numbersOf(history)
@@ -350,133 +350,276 @@ test.each(HISTORIES)(
     const account = new Account()
     let mac: Mac = await start(directory)
     let note = 0
-    let expected = new Expected()
-    const texts = [mac.text(), 'Reading']
+    const papers = [new Paper(mac.text()), new Paper('Reading')]
+    const records = new Map<string, Finished>()
+    /** What each record may be called: the words that its own line had. */
+    const names = new Map<string, Set<string>>()
+    /** What Command+Z takes back, the newest at the end: the lines that were finished since the last typing. */
+    let since: { record: string; note: number; raw: string }[] = []
+    /** How many lines Shift+Command+Z would finish again. */
+    let openedByKey = 0
+    let caretRow: PaperRow | undefined
+    const corrected = new Set<PaperRow>()
+    /** A finish whose answer is late. */
+    let waiting: {
+      row: PaperRow
+      words: string
+      isTyped: boolean
+      answer: () => Promise<boolean>
+    } | null = null
     const did: string[] = []
-    let finishedCount = 0
     let agentCount = 0
+    const paper = (): Paper => papers[note]!
 
-    /** Presses Command+Z or Shift+Command+Z. */
-    const press = async (key: 'undo' | 'redo'): Promise<void> => {
-      const before = mac.text()
-      const step =
-        key === 'undo'
-          ? expected.back(note, before)
-          : expected.forward(note, before)
-      const isForLine = await mac[key]()
-      // The browser writes the text of the typing.
-      if (!isForLine && step?.finished === 0)
-        mac.store.editBack(step.text!, key === 'undo' ? -1 : 1)
-      expect(isForLine).toBe(step !== null && step.finished !== 0)
-      finishedCount += step?.finished ?? 0
-      const text = step?.text ?? null
-      if (text !== null) expect(mac.text()).toBe(text)
-      else expect(wordsOf(mac.text())).toBe(wordsOf(before))
+    /** Moves the caret. A corrected line that it leaves gives its record the new words. */
+    const moveCaret = async (place: number): Promise<void> => {
+      mac.store.setSelection({ start: place, end: place, direction: 'none' })
+      caretRow = paper().rows[paper().indexAt(place)]
+      if (waiting) return
+      await mac.store.settleCorrections(true)
+      for (const row of corrected) if (row !== caretRow) settle(row)
+    }
+    const settle = (row: PaperRow): void => {
+      corrected.delete(row)
+      const words = wordsOf(row.text)
+      const record = row.record && records.get(row.record)
+      const isThere = papers.some(({ rows }) => rows.includes(row))
+      if (!record || !isThere || !words || startsWithBox(words)) return
+      record.title = words
     }
 
-    /** One press or a few words. */
+    /** Writes like a person, and on the paper. */
+    const write = (start: number, end: number, inserted: string): void => {
+      const before = mac.text()
+      const after = before.slice(0, start) + inserted + before.slice(end)
+      if (after === before) return
+      mac.store.edit(after, { start, end })
+      const row = paper().write(start, end, inserted)
+      if (row) {
+        corrected.add(row)
+        names.get(row.record!)!.add(wordsOf(row.text) ?? '')
+      }
+      since = []
+      openedByKey = 0
+      if (waiting) waiting.isTyped = true
+      expect(mac.text()).toBe(paper().text)
+    }
+
+    /** Reads what main made of the note, where it may choose the place or the spaces. */
+    const readAgain = (changed: PaperRow | null): void => {
+      const texts = mac.text().split('\n')
+      const left = paper().rows.filter((row) => row !== changed)
+      let place = 0
+      paper().rows = texts.map((text) => {
+        const start = place
+        place += text.length + 1
+        const record = mac.store.completionAt(start)
+        const known = left.findIndex(
+          (row) => row.text === text && (row.record ?? null) === record,
+        )
+        if (known >= 0) return left.splice(known, 1)[0]!
+        return { text, ...(record ? { record } : {}) }
+      })
+      // Every other line is as it was. An empty note is one empty row, which a line takes the place of.
+      expect(left.filter(({ text }) => text !== '')).toEqual([])
+    }
+
+    /** The answer to a finish comes. */
+    const answer = async (): Promise<void> => {
+      if (!waiting) return
+      const { row, words, isTyped, answer: wait } = waiting
+      waiting = null
+      const before = new Set((await mac.finished()).keys())
+      const isFinished = await wait()
+      const added = [...(await mac.finished())].filter(
+        ([id]) => !records.has(id),
+      )
+      expect(added.length).toBe(isFinished ? 1 : 0)
+      const [id, finished] = added[0] ?? []
+      if (!id || !finished) return
+      expect(before.size + (before.has(id) ? 0 : 1)).toBe(records.size + 1)
+      expect(finished.title).toBe(words)
+      records.set(id, { ...finished })
+      names.set(id, new Set([words]))
+      // A row that changed meanwhile is another line, as in 0.34.0.
+      const index = paper().rows.indexOf(row)
+      const raw = row.text
+      if (index >= 0) {
+        const mark = /^(\s*)- \[[ x]\] /.exec(raw)
+        row.text = `${mark?.[1] ?? ''}- [x] ${words}`
+        row.record = id
+      }
+      if (!isTyped) since.push({ record: id, note, raw })
+      expect(mac.text()).toBe(paper().text)
+    }
+
+    /** One press, a few words, or something that somebody else does. */
     const step = async (): Promise<void> => {
       const before = mac.text()
-      const chosen = random(before.length + 1)
+      // Often in a finished line, because most can go wrong there.
+      const finished = paper().rows.filter(({ record }) => record)
+      const line = random(3) === 0 && finished[random(finished.length || 1)]
+      const chosen = line
+        ? paper().startOf(paper().rows.indexOf(line)) +
+          random(line.text.length + 1)
+        : random(before.length + 1)
       // The caret never stands inside a mark.
       const mark = lineMarkAt(before, chosen)
       const place =
         mark && chosen >= mark.start && chosen < mark.end ? mark.end : chosen
-      const caret = { start: place, end: place, direction: 'none' as const }
-      const { store } = mac
-      const kind = random(13)
-      did.push(`${kind} at ${place} in ${JSON.stringify(before)}`)
+      const kind = random(waiting ? 8 : 15)
+      did.push(
+        `${kind} at ${place} in ${JSON.stringify(before)}${waiting ? ' (waiting)' : ''}`,
+      )
       if (kind <= 2) {
-        store.setSelection(caret)
-        const piece = PIECES[random(PIECES.length)]!
-        const after = before.slice(0, place) + piece + before.slice(place)
-        store.edit(after, caret)
-        expect(mac.text()).toBe(after)
-        expected.type(note, before)
+        await moveCaret(place)
+        write(place, place, PIECES[random(PIECES.length)]!)
       } else if (kind === 3) {
         const to = Math.min(before.length, place + 1 + random(12))
-        store.setSelection(caret)
+        await moveCaret(place)
         const { start, end, kept } = keepLineMarks(before, place, to, 'delete')
-        if (kept !== '') return
-        const after = before.slice(0, start) + before.slice(end)
-        store.edit(after, { start, end })
-        expect(mac.text()).toBe(after)
-        if (after !== before) expected.type(note, before)
-      } else if (kind <= 5) {
-        store.setSelection(caret)
-        // Sometimes the account gets lines in the same moment, or the person writes on below.
-        const sending =
-          random(3) === 0 ? mac.sync(account, random(3) === 0) : null
-        const finishing = store.completeAt(place)
-        const isWritingOn = random(3) === 0
-        const written = isWritingOn ? `${before}\nNext` : before
-        if (isWritingOn) {
-          const { length } = before
-          store.edit(written, { start: length, end: length })
-          expected.type(note, before)
+        if (kept === '') write(start, end, '')
+      } else if (kind === 4) {
+        // A few words in the place of others, or of a whole line with its mark.
+        const row = paper().indexAt(place)
+        const isWhole = random(2) === 0
+        const from = isWhole ? paper().startOf(row) : place
+        const to = isWhole
+          ? from + paper().rows[row]!.text.length
+          : Math.min(before.length, place + 1 + random(6))
+        await moveCaret(from)
+        write(from, to, PIECES[random(PIECES.length)]!)
+      } else if (kind === 5) await moveCaret(place)
+      else if (kind <= 7 && waiting) await answer()
+      else if (kind <= 9) {
+        const index = paper().indexAt(place)
+        const row = paper().rows[index]!
+        const words = /^\s*(?:- \[ \] )?(.*)$/.exec(row.text)![1]!.trim()
+        await moveCaret(place)
+        // Nothing is finished twice, and nothing without words.
+        if (wordsOf(row.text) !== null || words === '') return
+        if (/^\s*- \[[ x]\]$/.test(row.text)) return
+        await mac.save()
+        for (const each of [...corrected]) settle(each)
+        const release = mac.holdAnswers()
+        const finishing = mac.store.completeAt(place)
+        // eslint-disable-next-line require-atomic-updates -- the steps of one history wait for each other
+        waiting = {
+          row,
+          words,
+          isTyped: false,
+          answer: async () => {
+            release()
+            return finishing
+          },
         }
-        const isFinished = await finishing
-        await sending
-        expect(wordsOf(mac.text())).toBe(wordsOf(written))
-        if (isFinished) finishedCount++
-        if (mac.text() !== written) expected.forgetTyping()
-        if (isFinished && !isWritingOn) expected.line(note, 1, before)
-      } else if (kind === 6) {
-        const row = before.slice(before.lastIndexOf('\n', place - 1) + 1)
-        // A check mark without words opens nothing.
-        if (store.completionAt(place) && !/^\s*- \[x\]\s*(\n|$)/.test(row)) {
-          await mac.open(place)
-          expect(wordsOf(mac.text())).toBe(wordsOf(before))
-          expect(mac.text()).not.toBe(before)
-          finishedCount--
-          expected.line(note, -1, before)
-        }
-      } else if (kind <= 9) await press(kind === 9 ? 'redo' : 'undo')
-      else if (kind === 10) {
-        texts[note] = before
+        // Mostly the answer is there before the next key.
+        if (random(2) === 0) await answer()
+      } else if (kind === 10) {
+        // The check mark of a line.
+        const row = paper().rows[paper().indexAt(place)]!
+        if (!row.record || !wordsOf(row.text)) return
+        await mac.store.undo(row.record, true)
+        for (const each of [...corrected]) settle(each)
+        expect(lettersOf(mac.text())).toBe(lettersOf(before))
+        since = since.filter(({ record }) => record !== row.record)
+        records.delete(row.record)
+        readAgain(row)
+        // It is no step of the keys.
+        if (openedByKey === 0) expect(mac.store.redoFinish()).toBe(false)
+      } else if (kind === 11) {
+        // Command+Z, and sometimes Shift+Command+Z after it.
+        const line = mac.store.lastFinish()
+        const expected = since.filter((each) => each.note === note).at(-1)
+        expect(line?.id).toBe(expected?.record)
+        if (!line || !expected) return
+        const row = paper().rows.find(({ record }) => record === line.id)
+        await mac.store.undo(line.id)
+        since = since.filter((each) => each !== expected)
+        const old = records.get(line.id)!
+        records.delete(line.id)
+        if (row) {
+          // Nobody has typed since, so every space is back.
+          row.text = expected.raw
+          delete row.record
+          expect(mac.text()).toBe(paper().text)
+        } else readAgain(null)
+        openedByKey++
+        if (random(2) === 0) return
+        openedByKey--
+        expect(mac.store.redoFinish()).toBe(true)
+        await vi.waitFor(async () =>
+          expect((await mac.finished()).size).toBe(records.size + 1),
+        )
+        await mac.save()
+        const [id, again] = [...(await mac.finished())].find(
+          ([each]) => !records.has(each),
+        )!
+        expect(again).toEqual(old)
+        records.set(id, { ...again })
+        names.set(id, new Set([again.title]))
+        since.push({ record: id, note, raw: expected.raw })
+        const finished = paper().rows.find(({ text }) => text === expected.raw)
+        readAgain(finished ?? null)
+      } else if (kind === 12) {
+        await mac.save()
+        for (const each of [...corrected]) settle(each)
         note = 1 - note
         await mac.select(NOTES[note]!)
-        expect(mac.text()).toBe(texts[note])
-        expected.forgetTyping()
-      } else if (kind === 11) {
-        // Another line can be added while the last one is still being finished.
+        expect(mac.text()).toBe(paper().text)
+      } else if (kind === 13) {
+        // An agent adds a line, or writes other words into one.
         const title = `Agent ${++agentCount}`
-        await mac.append(NOTES[note]!, title)
-        await mac.save()
-        expect(wordsOf(mac.text()).split('\n')).toContain(wordsOf(title))
-        expect(wordsOf(mac.text()).replace(wordsOf(`\n${title}`), '')).toBe(
-          wordsOf(before),
-        )
-        expected.changeByAgent()
+        // Sometimes the caret is still in a line that somebody corrects.
+        expect(await mac.store.flush()).toBe(true)
+        if (random(2) === 0) {
+          await mac.save()
+          for (const each of [...corrected]) settle(each)
+          await mac.append(NOTES[note]!, title)
+          const { rows } = paper()
+          if (paper().text === '') rows.pop()
+          rows.push({ text: `- [ ] ${title}` })
+        } else {
+          const index = random(paper().rows.length)
+          await mac.rewrite(NOTES[note]!, index, title)
+          paper().rows[index] = { text: title }
+        }
+        expect(mac.text()).toBe(paper().text)
       } else if (random(4) === 0) {
         await mac.save()
+        for (const each of [...corrected]) settle(each)
         await mac.quit()
         // eslint-disable-next-line require-atomic-updates -- the steps of one history wait for each other
         mac = await start(directory)
+        since = []
+        openedByKey = 0
         expect(mac.text()).toBe(before)
-        expected = new Expected()
       } else await mac.sync(account, random(3) === 0)
     }
 
-    /** Compares the note, the disk and the records. */
+    /** Compares the notes, the disk and the records with the paper. */
     const compare = async (): Promise<void> => {
+      await answer()
       await mac.save()
+      for (const row of [...corrected]) settle(row)
       const finished = await mac.finished()
-      expect(finished.size).toBe(finishedCount)
-      const rows = await mac.saved(NOTES[note]!)
-      expect(rows.map(({ text }) => text).join('\n')).toBe(mac.text())
-      const others = await mac.saved(NOTES[1 - note]!)
-      const named = [...rows, ...others].filter((row) => row.completionId)
-      expect(new Set(named.map((row) => row.completionId)).size).toBe(
-        named.length,
-      )
-      for (const { completionId, text } of [...rows, ...others]) {
-        if (!/^\s*- \[x\] /.test(text)) continue
-        const words = text.trim().slice('- [x]'.length).trim()
-        // Nobody types a check mark here, so each one has its record.
-        expect(completionId, text).toBeDefined()
-        expect(finished.has(completionId!)).toBe(true)
-        if (words !== '') expect(finished.get(completionId!)).toBe(words)
+      expect([...finished.keys()].sort()).toEqual([...records.keys()].sort())
+      for (const [id, { title, completedAt }] of finished) {
+        expect(names.get(id), title).toContain(title)
+        expect(completedAt).toBe(records.get(id)!.completedAt)
+        // Two corrections can overtake each other while an answer is late, and nothing else may differ.
+        records.get(id)!.title = title
+      }
+      for (const [index, each] of papers.entries()) {
+        const rows = await mac.saved(NOTES[index]!)
+        expect(
+          rows.map(({ text, completionId: record }) => [text, record]),
+        ).toEqual(each.rows.map(({ text, record }) => [text, record]))
+        for (const { text, record } of each.rows) {
+          const words = wordsOf(text)
+          if (record && words && !startsWithBox(words))
+            expect(finished.get(record)?.title).toBe(words)
+        }
       }
       expect(mac.store.getSnapshot().error).toBeNull()
     }
@@ -492,7 +635,9 @@ test.each(HISTORIES)(
       const live = [...account.records]
         .filter(([, { isCancelled }]) => !isCancelled)
         .map(([id, { title }]) => [id, title] as const)
-      expect(new Map(live)).toEqual(await mac.finished())
+      expect(new Map(live)).toEqual(
+        new Map([...records].map(([id, { title }]) => [id, title])),
+      )
     } catch (error) {
       if (error instanceof Error)
         error.message = `${error.message}\nHistory ${history}:\n${did.join('\n')}`

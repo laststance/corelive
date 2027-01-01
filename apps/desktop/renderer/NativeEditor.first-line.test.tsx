@@ -496,14 +496,13 @@ test('a finished line has a check mark and "- [ ]" a box, and the text keeps its
 const finishedWords = async (host: OfflineEditorAPI): Promise<string[]> =>
   (await host.undoHistory(0, 0, 20, '')).completions.map(({ title }) => title)
 
-// Value: protects=taking a finish back where everybody tries it first; fails_when=the press does nothing, only the text changes
-// and the day keeps the line, or its old time is lost; no_claim=the size of the mark.
-test('a press on the check mark opens the line, and Command+Z gives it back with its old time', async () => {
+// Value: protects=taking a finish back where everybody tries it first; fails_when=the press does nothing, or only the text changes
+// and the day keeps the line; no_claim=the size of the mark.
+test('a press on the check mark opens the line, and the button beside the note finishes it again', async () => {
   // Arrange
   const { user, note, host, line } = await openEditor()
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
   await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  const [before] = (await host.undoHistory(0, 0, 20, '')).completions
 
   // Act
   await user.click(
@@ -520,25 +519,25 @@ test('a press on the check mark opens the line, and Command+Z gives it back with
   )
   expect(note).toHaveFocus()
 
+  // Act: the press is no step of the keys, so they belong to the browser.
+  const areLeft = [false, true].map((shiftKey) =>
+    fireEvent.keyDown(note, { key: 'z', metaKey: true, shiftKey }),
+  )
+
+  // Assert
+  expect(areLeft).toEqual([true, true])
+  expect(await finishedWords(host)).toEqual([])
+
   // Act
-  await user.keyboard('{Meta>}z{/Meta}')
+  await user.click(within(line()).getByRole('button', { name: 'Finish again' }))
 
   // Assert
   await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  const [after] = (await host.undoHistory(0, 0, 20, '')).completions
-  expect(after?.completedAt).toBe(before?.completedAt)
-
-  // Act
-  await user.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}')
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('Water the plants'))
-  expect(await finishedWords(host)).toEqual([])
+  expect(await finishedWords(host)).toEqual(['Water the plants'])
 })
 
-// Value: protects=the finish that nobody meant when one check mark of several is pressed; fails_when=Command+Z after a press takes
-// back another finish; no_claim=none beyond protects.
-test('after a press on one check mark, Command+Z leaves the other finished line alone', async () => {
+// Value: protects=the rule of Command+Z; fails_when=a press on a check mark changes which line the key takes back; no_claim=none beyond protects.
+test('after a press on one check mark, Command+Z opens the line that was finished last', async () => {
   // Arrange
   const { user, note } = await openEditor()
   await user.keyboard('One{Meta>}{Enter}{/Meta}')
@@ -554,7 +553,7 @@ test('after a press on one check mark, Command+Z leaves the other finished line 
   await user.keyboard('{Meta>}z{/Meta}')
 
   // Assert
-  await waitFor(() => expect(note).toHaveValue('- [x] One\n- [x] Two'))
+  await waitFor(() => expect(note).toHaveValue('One\nTwo'))
 })
 
 // Value: protects=a way to finish a line of a Markdown list with the pointer; fails_when=the box is only a picture; no_claim=none beyond protects.
@@ -1769,7 +1768,8 @@ test('after Command+Return in the middle of a line, the next letters begin a new
   expect(insertText).not.toHaveBeenCalled()
 })
 
-test('"Finish again" beside the note finishes the line that was just opened', async () => {
+// Value: protects=writing that changed since; fails_when=the button finishes other words than the ones that were opened; no_claim=what an agent may do, see DurableEditorStore.test.ts.
+test('"Finish again" beside the note finishes the line that was just opened, and goes away with the next letter', async () => {
   // Arrange
   const { user, note, line } = await openEditor()
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
@@ -1784,6 +1784,16 @@ test('"Finish again" beside the note finishes the line that was just opened', as
   // Assert
   await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
   expect(note).toHaveFocus()
+
+  // Act
+  await user.keyboard('{Meta>}z{/Meta}')
+  await within(line()).findByRole('button', { name: 'Finish again' })
+  await user.keyboard('s')
+
+  // Assert
+  expect(
+    within(line()).queryByRole('button', { name: 'Finish again' }),
+  ).toBeNull()
 })
 
 // Value: protects=the wish of somebody who double-clicks everything; fails_when="Finish again" comes under the pointer after Undo, and the second click takes the first one back; no_claim=the time of a double click in System Settings.

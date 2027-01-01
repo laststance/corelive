@@ -42,16 +42,25 @@ export function changeOf({
   }
 }
 
-/** Puts the caret at the first word when it stands between the hidden characters of a mark.
- * A selection keeps its place, because it can mean the whole line.
+/** Moves the caret, or an end of a selection, out of the hidden characters of a mark. Nobody can see that place, and a
+ * cut there would leave half of a mark behind. A selection of the whole line keeps its mark.
  * @example stepOutOfMark(field)
  */
 export function stepOutOfMark(field: HTMLTextAreaElement): void {
-  const { value, selectionStart, selectionEnd } = field
-  if (selectionStart !== selectionEnd) return
-  const mark = lineMarkAt(value, selectionStart)
-  if (mark && selectionStart >= mark.start && selectionStart < mark.end)
-    field.setSelectionRange(mark.end, mark.end)
+  const { value, selectionStart: from, selectionEnd: to } = field
+  const first = lineMarkAt(value, from)
+  if (from === to) {
+    if (first && from >= first.start && from < first.end)
+      field.setSelectionRange(first.end, first.end)
+    return
+  }
+  const last = lineMarkAt(value, to)
+  const isStartInside = first && from > first.start && from < first.end
+  const isEndInside = last && to > last.start && to < last.end
+  if (!isStartInside && !isEndInside) return
+  const start = isStartInside ? first.end : from
+  const end = isEndInside ? last.start : to
+  field.setSelectionRange(start, Math.max(start, end), field.selectionDirection)
 }
 
 /** The keys of every Mac text field that move the caret by one letter. */

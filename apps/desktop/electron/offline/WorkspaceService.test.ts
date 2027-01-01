@@ -2683,6 +2683,7 @@ describe('a finished line with corrected words', () => {
       type: 'correctWords',
       commandId: randomUUID(),
       completionId: completionA,
+      text: '- [x] Pay the rent  ',
     })
 
     // Assert
@@ -2742,6 +2743,7 @@ describe('a finished line with corrected words', () => {
       type: 'correctWords',
       commandId: randomUUID(),
       completionId: completionA,
+      text: '  - [x] Buy milk',
     })
 
     // Act
@@ -2787,6 +2789,7 @@ describe('a finished line with corrected words', () => {
       type: 'correctWords',
       commandId: randomUUID(),
       completionId: completionA,
+      text: '- [x] Pay the rent',
     })
     const [sent] = await freeze(service)
 
@@ -2848,6 +2851,7 @@ describe('a finished line with corrected words', () => {
       type: 'correctWords',
       commandId: randomUUID(),
       completionId: completionA,
+      text: '- [x] Pay the rent',
     })
 
     // Assert
@@ -2875,6 +2879,7 @@ describe('a finished line with corrected words', () => {
         type: 'correctWords',
         commandId: randomUUID(),
         completionId: completionA,
+        text: `- [x] ${words}`,
       })
     }
     const opened = await service.execute({
@@ -2885,34 +2890,6 @@ describe('a finished line with corrected words', () => {
 
     // Assert
     expect(opened.drafts[category1]!.rows[0]!.text).toBe('  Pay the rents  ')
-  })
-
-  // Value: protects=what was written at first; fails_when=a plain line whose words looked like a box for a while opens with a box; no_claim=a line that CoreLive Dashboard renamed meanwhile.
-  test('opens without a box when its words only looked like one for a while', async () => {
-    // Arrange
-    const fixture = await finishedLine()
-    let { state } = fixture
-    for (const text of ['- [x] - [ ] Pay the rent', '- [x] Pay the rent']) {
-      await saveRows(fixture.service, state, ([finished, later]) => [
-        { ...finished!, id: randomUUID(), text },
-        later!,
-      ])
-      state = await fixture.service.execute({
-        type: 'correctWords',
-        commandId: randomUUID(),
-        completionId: completionA,
-      })
-    }
-
-    // Act
-    const opened = await fixture.service.execute({
-      type: 'undo',
-      commandId: randomUUID(),
-      completionId: completionA,
-    })
-
-    // Assert
-    expect(opened.drafts[category1]!.rows[0]!.text).toBe('Pay the rent')
   })
 
   test('opens without a space that was typed before its words and deleted again', async () => {
@@ -2928,6 +2905,7 @@ describe('a finished line with corrected words', () => {
         type: 'correctWords',
         commandId: randomUUID(),
         completionId: completionA,
+        text: text,
       })
     }
 
@@ -2965,8 +2943,8 @@ describe('a finished line with corrected words', () => {
     ])
   })
 
-  // Value: protects=the choice between two versions; fails_when=words of the note that were not chosen come back into the record later; no_claim=the dialog.
-  test('does not bring its words into the record after the version of the dashboard was chosen', async () => {
+  // Value: protects=the choice between two versions; fails_when=a correction gets past the question which version is right; no_claim=the dialog.
+  test('are refused while two versions wait for a decision, so the one of the dashboard stays', async () => {
     // Arrange
     const { file, service } = await createWorkspace('Tea\nLater')
     const state = await service.execute(completionCommand(await file.read()))
@@ -2994,6 +2972,13 @@ describe('a finished line with corrected words', () => {
     ])
 
     // Act
+    const correcting = service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+      text: '- [x] Teas',
+    })
+    await expect(correcting).rejects.toMatchObject({ reason: 'conflict-open' })
     await service.execute({
       type: 'resolveConflict',
       commandId: randomUUID(),
@@ -3002,13 +2987,6 @@ describe('a finished line with corrected words', () => {
       expectedRemoteRevision: 3,
       expectedLocalRevision: 1,
     })
-    // LiveEditor still means to send the words that it had.
-    await service.execute({
-      type: 'correctWords',
-      commandId: randomUUID(),
-      completionId: completionA,
-    })
-    await service.correctLeftLines()
 
     // Assert
     const { completions, drafts, outbox } = await file.read()
@@ -3017,114 +2995,30 @@ describe('a finished line with corrected words', () => {
     expect(drafts[category1]!.rows[0]!.text).toBe('- [x] Teas')
   })
 
-  // Value: protects=a check mark that tells the truth; fails_when=the note shows a line as finished that was opened on CoreLive Dashboard; no_claim=the dialog that asks.
-  test('opens in the note when the version of the dashboard is chosen, where it was opened', async () => {
+  // Value: protects=the record of a line, and the letters of the note; fails_when=words that look like a box reach the record, where nobody can tell later whether the line had one; no_claim=none beyond protects.
+  test('stay in the note alone when they look like a box of their own', async () => {
     // Arrange
-    const { file, service } = await createWorkspace('Tea\nLater')
-    await service.execute(completionCommand(await file.read()))
-    const { operation } = (await freeze(service))[0]!
-    await service.acceptReceipts(accountId, [
-      {
-        operationId: operation.operationId,
-        completionId: completionA,
-        revision: 1,
-        status: 'rejected',
-        reason: 'conflict',
-        projection: {
-          completionId: completionA,
-          revision: 3,
-          cancelled: true,
-          categoryId: 1,
-          title: 'Tea',
-          completedAt: instant,
-        },
-      },
-    ])
-
-    // Act
-    await service.execute({
-      type: 'resolveConflict',
-      commandId: randomUUID(),
-      completionId: completionA,
-      choice: 'server',
-      expectedRemoteRevision: 3,
-      expectedLocalRevision: 1,
-    })
-
-    // Assert
-    const { completions, drafts } = await file.read()
-    expect(completions[completionA]!.cancelled).toBe(true)
-    expect(drafts[category1]!.rows.map(({ text }) => text)).toEqual([
-      'Tea',
-      'Later',
-    ])
-    expect(drafts[category1]!.rows[0]!.completionId).toBeUndefined()
-  })
-
-  // Value: protects=the choice between two versions; fails_when=words that look like a box count as new at the next start, and go to CoreLive Dashboard; no_claim=the dialog.
-  test('keeps the name from the dashboard when its own words look like a box', async () => {
-    // Arrange
-    const { file, service } = await createWorkspace('Tea\nLater')
-    const state = await service.execute(completionCommand(await file.read()))
-    const { operation } = (await freeze(service))[0]!
-    await service.acceptReceipts(accountId, [
-      {
-        operationId: operation.operationId,
-        completionId: completionA,
-        revision: 1,
-        status: 'rejected',
-        reason: 'conflict',
-        projection: {
-          completionId: completionA,
-          revision: 3,
-          cancelled: false,
-          categoryId: 1,
-          title: 'Coffee',
-          completedAt: instant,
-        },
-      },
-    ])
-    await saveRows(service, state, ([finished, later]) => [
-      { ...finished!, id: randomUUID(), text: '- [x] - [ ] Tea' },
-      later!,
-    ])
-
-    // Act
-    await service.execute({
-      type: 'resolveConflict',
-      commandId: randomUUID(),
-      completionId: completionA,
-      choice: 'server',
-      expectedRemoteRevision: 3,
-      expectedLocalRevision: 1,
-    })
-    // LiveEditor still means to send the words that it had.
-    await service.execute({
-      type: 'correctWords',
-      commandId: randomUUID(),
-      completionId: completionA,
-    })
-    await service.correctLeftLines()
-
-    // Assert
-    const { completions, drafts, outbox } = await file.read()
-    expect(completions[completionA]!.title).toBe('Coffee')
-    expect(Object.values(outbox)).toEqual([])
-    expect(drafts[category1]!.rows[0]!.text).toBe('- [x] - [ ] Tea')
-  })
-
-  test('opens as it was written when its new words look like a box', async () => {
-    // Arrange
-    const { service, state } = await finishedLine()
+    const { file, service, state } = await finishedLine()
     await saveRows(service, state, ([finished, later]) => [
       { ...finished!, id: randomUUID(), text: '- [x] - [ ] Pay the rent' },
       later!,
     ])
-    await service.execute({
+
+    // Act
+    const correcting = service.execute({
       type: 'correctWords',
       commandId: randomUUID(),
       completionId: completionA,
+      text: '- [x] - [ ] Pay the rent',
     })
+
+    // Assert
+    await expect(correcting).rejects.toMatchObject({
+      reason: 'record-unavailable',
+    })
+    expect((await file.read()).completions[completionA]?.title).toBe(
+      'Pay teh rent',
+    )
 
     // Act
     const opened = await service.execute({
@@ -3135,6 +3029,54 @@ describe('a finished line with corrected words', () => {
 
     // Assert
     expect(opened.drafts[category1]!.rows[0]!.text).toBe('- [ ] Pay the rent')
+  })
+
+  // Value: protects=the words of an agent; fails_when=a correction of the writer takes words into the record that somebody else wrote into the line since; no_claim=the store, which drops most of them before.
+  test('are refused when the row says something else by now', async () => {
+    // Arrange
+    const { file, service, state } = await finishedLine()
+    await saveRows(service, state, ([finished, later]) => [
+      { ...finished!, id: randomUUID(), text: '- [x] Coffee' },
+      later!,
+    ])
+
+    // Act
+    const correcting = service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+      text: '- [x] Pay the rent',
+    })
+
+    // Assert
+    await expect(correcting).rejects.toMatchObject({
+      reason: 'record-unavailable',
+    })
+    expect((await file.read()).completions[completionA]?.title).toBe(
+      'Pay teh rent',
+    )
+  })
+
+  // Value: protects=whole characters in the history; fails_when=the longest title ends in the middle of an emoji; no_claim=the note, which keeps all of it.
+  test('end at a whole character when they are too long for a title', async () => {
+    // Arrange
+    const { file, service } = await createWorkspace(`${'a'.repeat(254)}q`)
+    const state = await service.execute(completionCommand(await file.read()))
+    const text = `- [x] ${'a'.repeat(254)}😀`
+    await saveRows(service, state, ([finished]) => [
+      { ...finished!, id: randomUUID(), text },
+    ])
+
+    // Act
+    const corrected = await service.execute({
+      type: 'correctWords',
+      commandId: randomUUID(),
+      completionId: completionA,
+      text,
+    })
+
+    // Assert
+    expect(corrected.completions[completionA]?.title).toBe('a'.repeat(254))
   })
 
   // Value: protects=text of a category for notes, which never leaves this Mac; fails_when=a changed "- [x] " row there still reaches the record and the account; no_claim=the switch itself.
@@ -3157,6 +3099,7 @@ describe('a finished line with corrected words', () => {
       type: 'correctWords',
       commandId: randomUUID(),
       completionId: completionA,
+      text: '- [x] Pay teh rent, privately',
     })
 
     // Assert
@@ -3193,6 +3136,7 @@ describe('a finished line with corrected words', () => {
       type: 'correctWords',
       commandId: randomUUID(),
       completionId: completionA,
+      text: '- [x] Pay the rent',
     })
 
     // Act
@@ -3205,24 +3149,13 @@ describe('a finished line with corrected words', () => {
     ).toEqual(['- [x] Pay the rent', 'Later'])
   })
 
-  // Value: protects=one record for a line that goes away and returns, as after Command+Z; fails_when=a save in between cuts them apart, or another line takes the record; no_claim=what the editor names, see line-marks.test.ts.
-  test.each([
-    ['with its words', '- [x] Pay teh rent', false, completionA],
-    // The editor knows which line it was, also when it was corrected before the next save.
-    ['with corrected words', '- [x] Pay the rent', false, completionA],
-    ['after it was opened in Details', '- [x] Pay teh rent', true, undefined],
-  ])(
-    'finds its record again when it returns %s',
-    async (_how, text, isOpened, expected) => {
+  // Value: protects=one record for one line; fails_when=a row gets a record whose line went away before, because its words look right; no_claim=which of two equal lines comes back.
+  test.each(['- [x] Pay teh rent', '- [x] Pay the rent'])(
+    'a row that comes back later as "%s" gets no record',
+    async (text) => {
       // Arrange
       const { service, state } = await finishedLine()
-      let gone = await saveRows(service, state, ([, later]) => [later!])
-      if (isOpened)
-        gone = await service.execute({
-          type: 'undo',
-          commandId: randomUUID(),
-          completionId: completionA,
-        })
+      const gone = await saveRows(service, state, ([, later]) => [later!])
 
       // Act
       const saved = await saveRows(service, gone, (rows) => [
@@ -3231,12 +3164,15 @@ describe('a finished line with corrected words', () => {
       ])
 
       // Assert
-      expect(saved.drafts[category1]!.rows.at(-1)?.completionId).toBe(expected)
+      expect(saved.drafts[category1]!.rows.at(-1)).not.toHaveProperty(
+        'completionId',
+      )
+      expect(saved.completions[completionA]?.title).toBe('Pay teh rent')
     },
   )
 
-  // Value: protects=a name that somebody gave on CoreLive Dashboard; fails_when=cutting a line and pasting it back takes the name away; no_claim=lines with new words.
-  test('a line that comes back with its old words leaves the name from the dashboard alone', async () => {
+  // Value: protects=a name that somebody gave on CoreLive Dashboard; fails_when=a letter that was typed and deleted again takes the name away; no_claim=lines with new words.
+  test('letters that were typed and deleted again leave the name from the dashboard alone', async () => {
     // Arrange
     const { file, service } = await finishedLine()
     await file.update((current) => {
@@ -3250,38 +3186,12 @@ describe('a finished line with corrected words', () => {
       type: 'correctWords',
       commandId: randomUUID(),
       completionId: completionA,
+      text: '- [x] Pay teh rent',
     })
 
     // Assert
     expect(answered.completions[completionA]?.title).toBe(
       'Pay the rent for May',
     )
-  })
-
-  // Value: protects=a correction from a crash; fails_when=the note and Details differ for good, or a name from CoreLive Dashboard is lost; no_claim=that the worker asks at its start.
-  test('reaches the record at the next start when the app ended too early, and a name from the dashboard stays', async () => {
-    // Arrange
-    const { file, service } = await createWorkspace('Pay teh rent\nCall Ada')
-    await service.execute(completionCommand(await file.read()))
-    const state = await service.execute(
-      completionCommand(await file.read(), completionB, 1),
-    )
-    await saveRows(service, state, ([rent, call]) => [
-      { ...rent!, id: randomUUID(), text: '- [x] Pay the rent' },
-      call!,
-    ])
-    await file.update((current) => {
-      const changed = structuredClone(current)
-      changed.completions[completionB]!.title = 'Call Ada about lunch'
-      return changed
-    })
-
-    // Act
-    await service.correctLeftLines()
-
-    // Assert
-    const { completions } = await file.read()
-    expect(completions[completionA]?.title).toBe('Pay the rent')
-    expect(completions[completionB]?.title).toBe('Call Ada about lunch')
   })
 })

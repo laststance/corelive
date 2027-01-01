@@ -95,10 +95,6 @@ test.each<
   ['a pasted text for the line', 'paste', [ROW, ROW_END], [ROW, ROW_END]],
   ['a pasted text for the words', 'paste', [WORDS, ROW_END], [WORDS, ROW_END]],
   ['a pasted text for the first word', 'paste', [ROW, 15], [WORDS, 15]],
-  ['cutting all words', 'cut', [WORDS, ROW_END], [WORDS, ROW_END]],
-  ['cutting the first word', 'cut', [ROW, 15], [ROW, 15]],
-  ['cutting the line above', 'cut', [0, 7], [0, ROW]],
-  ['cutting the line break above', 'cut', [3, ROW], [3, WORDS]],
   ['deleting the whole line', 'delete', [ROW, 27], [ROW, 27]],
   ['deleting the line above', 'delete', [0, ROW], [0, ROW]],
   ['deleting the line above to the words', 'delete', [0, WORDS], [0, ROW]],
@@ -142,10 +138,5 @@ test('the indentation of a line stays when the line above goes away or joins it'
     start: 3,
     end: 12,
     kept: '  ',
-  })
-  expect(keepLineMarks(note, 3, 4, 'cut')).toEqual({
-    start: 3,
-    end: 12,
-    kept: '',
   })
 })

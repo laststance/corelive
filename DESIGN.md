@@ -284,11 +284,11 @@ One line of text stands below the note, 40px high at all times. It says what is 
 
 Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
 
-A finished line is closed. A letter behind its words begins a new line where the caret stands since the finish, Undo, Redo or the opening of the note, and behind the last line of the note. Anywhere else in a finished line it corrects the words, and the record takes the new ones when the caret leaves. A line keeps its record through every edit around it, and when it goes away and comes back. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
+A finished line is closed. A letter behind its words begins a new line where the caret stands since the finish, Undo, Redo or the opening of the note, and behind the last line of the note. Anywhere else in a finished line it corrects the words, and the record takes the new ones when the caret leaves. That counts for an edit inside one line only. A line that is joined, split, cut or pasted over hands its record to no other line, and CoreLive never guesses from equal words. **Finish again** in Details and Your year gives a line its old time, because a line belongs to its day. Below the note it finishes the line with the time of now, and goes away with the next letter.
 
-Command+Z right after a finish opens the line again, and after a press on a check mark it finishes the line again; Shift+Command+Z does the opposite. Whoever has typed since then means the typing, which belongs to the browser as in every text field; when that is gone, the line comes next. The browser never takes back what was typed before the text changed by itself.
+Command+Z right after a finish opens the line again, and Shift+Command+Z finishes it again. A press on a check mark is no step of these keys; the button below the note is its way back. Whoever has typed since then means the typing, which belongs to the browser as in every text field. The browser never takes back what was typed before the text changed by itself.
 
-Text that comes without a key, such as dictated words, a composed word or a paste, follows the same rule as a letter: right after a finish it stands whole on the next line, and the caret behind it. A double click on a button is one press, because another button can come to its place.
+Text that comes without a key, such as dictated words, a composed word or a paste, follows the same rule as a letter: right after a finish it stands whole on the next line, with every character it came with, and the caret behind it. A double click on a button is one press, because another button can come to its place.
 
 ### Details
 

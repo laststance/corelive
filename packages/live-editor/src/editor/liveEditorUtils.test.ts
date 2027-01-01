@@ -421,6 +421,14 @@ describe('normalizeCompletedTitle', () => {
     expect(result.length).toBe(COMPLETED_TITLE_MAX_LENGTH)
     expect(result).toBe('a'.repeat(COMPLETED_TITLE_MAX_LENGTH))
   })
+
+  test('ends a title that is too long at a whole character', () => {
+    // Act
+    const title = normalizeCompletedTitle(`${'a'.repeat(254)}😀`)
+
+    // Assert
+    expect(title).toBe('a'.repeat(254))
+  })
 })
 
 test('a finished line with a pasted line separator (U+2028) is still read as finished', () => {

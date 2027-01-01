@@ -169,7 +169,7 @@ test('a text without a key begins the new line in one step', () => {
   expect(insertText).toHaveBeenCalledExactlyOnceWith(
     'insertText',
     false,
-    '\nCall Ada',
+    '\n Call Ada',
   )
 })
 
@@ -295,6 +295,21 @@ test.each([
 
   // Assert
   expect(insertText).toHaveBeenCalledTimes(breaks)
+})
+
+// Value: protects=the last place of a full note; fails_when=a line break takes it, and the letter is refused; no_claim=the limit itself, which the browser keeps.
+test('in a note with one place left, a letter behind the last finished line goes into that line', () => {
+  // Arrange
+  const { field } = openField(false, '- [x] A')
+  field.maxLength = 8
+  field.setSelectionRange(7, 7)
+
+  // Act
+  fireEvent(field, typed('Z'))
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  expect(field.selectionStart).toBe(7)
 })
 
 // Value: protects=every character of a text that no key wrote; fails_when=dictation or a text expansion loses the space it begins with; no_claim=the program that writes it.

@@ -374,10 +374,6 @@ function PreparedEditor({
       if (feedback?.expiresAt !== undefined) setFeedback(null)
       store.edit(text, range)
     },
-    onStep: (text, by) => {
-      if (feedback?.expiresAt !== undefined) setFeedback(null)
-      store.editBack(text, by)
-    },
     onKeep: (field, caret) => {
       if (state.exitPending) return
       const { value, selectionStart, selectionEnd } = field
@@ -426,19 +422,13 @@ function PreparedEditor({
       void store.completeAt(caret)
     },
     onUndoFinish: () => {
-      if (!store.hasLineStep()) return false
-      void store.inTurn(async () => {
-        const step = store.lastStep()
-        if (step?.kind === 'finish') await undo(step.line)
-        else if (step) {
-          setFeedback(null)
-          await store.undoOpen(step)
-        }
-      })
+      const line = store.lastFinish()
+      if (!line) return false
+      void undo(line)
       return true
     },
     onRedoFinish: () => {
-      const isRedone = store.redoStep()
+      const isRedone = store.redoFinish()
       if (isRedone) setFeedback(null)
       return isRedone
     },
@@ -504,12 +494,16 @@ function PreparedEditor({
       }[result],
       origin: view,
       undoneBy: document.activeElement,
-      ...(view === 'note'
-        ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
-        : {}),
     })
-    // The pressed button is gone with its message.
-    if (view === 'note') textarea.current?.focus()
+  }
+
+  /** Finishes the line again that was just opened in the note, as Command+Enter would do it. */
+  const finishOpened = async (rowId: string, text: string): Promise<void> => {
+    // The pressed button goes away with its message.
+    setFeedback(null)
+    textarea.current?.focus()
+    if (!(await store.finishOpened(rowId, text)))
+      answerKey('The line has changed. Press ⌘ return in it to finish it.')
   }
 
   /** Takes back the lines that were finished together, from the last to the first. */
@@ -530,7 +524,7 @@ function PreparedEditor({
   }
 
   /** Takes a finish back and says so.
-   * @param isPress - The check mark of the line was pressed, so Command+Z finishes it again.
+   * @param isPress - The check mark of the line was pressed, which is no step of Command+Z.
    * @returns False when nothing was put back.
    */
   const undo = async (
@@ -538,10 +532,8 @@ function PreparedEditor({
     isPress = false,
   ): Promise<boolean> => {
     const pressedButton = document.activeElement
-    const noteId = await store.undo(
-      completion.id,
-      isPress ? completion : undefined,
-    )
+    const rowId = store.rowOf(completion.id)
+    const noteId = await store.undo(completion.id, isPress)
     if (noteId === null) {
       // An earlier result beside the error would read as one. A newer one stays.
       setFeedback((current) => (current === feedback ? null : current))
@@ -554,6 +546,7 @@ function PreparedEditor({
     const note = categories.find((entry) => entry.id === noteId)
     const isInNote = view === 'note'
     const isHere = noteId === selectedCategoryId
+    const opened = rowId === null ? null : store.openText(rowId)
     setFeedback({
       text:
         isInNote && isHere
@@ -563,11 +556,15 @@ function PreparedEditor({
       ...(isHere ? {} : { categoryId: noteId }),
       // Beside the note, a message only stays for a moment: the save status has its place there.
       ...(isInNote
-        ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
-        : {}),
-      ...(note && !note.notesOnly
-        ? { onFinishAgain: () => void finishAgain(completion, noteId) }
-        : {}),
+        ? {
+            expiresAt: Date.now() + settings.liveEditorToastDurationMs,
+            ...(rowId !== null && opened !== null
+              ? { onFinishAgain: () => void finishOpened(rowId, opened) }
+              : {}),
+          }
+        : note && !note.notesOnly
+          ? { onFinishAgain: () => void finishAgain(completion, noteId) }
+          : {}),
       undoneBy: pressedButton,
     })
     // The pressed button goes away with its message, and the writer goes on in the note. Someone who went on
@@ -616,16 +613,8 @@ function PreparedEditor({
     const hasWords = rowAt(pressedText, rowStart).row.trim() !== '- [x]'
     const id = hasWords ? store.completionAt(rowStart) : null
     if (id) {
-      const found = store.finishedLineAt(rowStart)
-      let isOpen = false
-      // Command+Z right after the press waits for it.
-      await store.inTurn(async () => {
-        const line = await found
-        // Without its time the line opens all the same, but nothing can finish it again as it was.
-        isOpen = line
-          ? await undo(line, true)
-          : await undo({ id, title: null, completedAt: Date.now() })
-      })
+      const line = { id, title: null, completedAt: Date.now() }
+      const isOpen = await undo(line, true)
       // Any other answer than "there is no record" stands below the note, and the line stays finished.
       if (isOpen || !store.isRecordGone()) return
       store.dismissRefusal()

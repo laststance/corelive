@@ -410,7 +410,10 @@ export function markPlainLineCompleted(
 export function normalizeCompletedTitle(raw: string): LiveEditorCompletedTitle {
   const trimmed = raw.trim()
   if (trimmed.length <= COMPLETED_TITLE_MAX_LENGTH) return trimmed
-  return trimmed.slice(0, COMPLETED_TITLE_MAX_LENGTH)
+  // An emoji can be two units long, and half of one is no character.
+  return trimmed
+    .slice(0, COMPLETED_TITLE_MAX_LENGTH)
+    .replace(/[\uD800-\uDBFF]$/, '')
 }
 
 /** Finds the row that holds the caret, with where it starts.

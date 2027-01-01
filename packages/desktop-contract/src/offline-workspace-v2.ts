@@ -542,10 +542,12 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     completionId: identity,
     completedAt: timestamp,
   }),
-  /** The words come from the saved row of the line, so nothing else can be written into a record. */
+  /** The words come from the saved row of the line. `text` is that row as the writer left it: with any other text,
+   * somebody else has changed it, and the record keeps its words. */
   commandIdentity.extend({
     type: z.literal('correctWords'),
     completionId: identity,
+    text: z.string(),
   }),
   commandIdentity.extend({
     type: z.literal('resolveConflict'),

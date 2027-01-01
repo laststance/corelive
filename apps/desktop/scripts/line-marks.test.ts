@@ -284,22 +284,51 @@ describe.skipIf(
     expect(await note.inputValue()).toBe('One\n')
   })
 
-  test('a cut takes exactly what the clipboard has, so that it can be put back', async () => {
+  // Value: protects=the characters that nobody selected; fails_when=a cut takes the indentation or the mark of the next line along; no_claim=Backspace, which joins both lines without them.
+  test.each([
+    [NOTE, 'One- [x] Water the plants\nLast'],
+    ['One\n  - [x] Two', 'One  - [x] Two'],
+  ])(
+    'a cut of a line break takes only that, so that it can be put back',
+    async (text, left) => {
+      // Arrange
+      await write(text)
+      await select(3, 4)
+
+      // Act
+      await page.keyboard.press('Meta+x')
+
+      // Assert
+      expect(await note.inputValue()).toBe(left)
+
+      // Act
+      await page.keyboard.press('Meta+v')
+
+      // Assert
+      expect(await note.inputValue()).toBe(text)
+    },
+  )
+
+  // Value: protects=the last place of a full note; fails_when=a line break takes it, and the letter is lost; no_claim=a note that is full already.
+  test('in a note with one place left, a letter behind the last finished line is written', async () => {
     // Arrange
-    await write(NOTE)
-    await select(3, 4)
+    const limit = await note.evaluate(
+      (field: HTMLTextAreaElement) => field.maxLength,
+    )
+    // Short rows, because the browser needs seconds to lay out one of this length.
+    const rows = `${'x'.repeat(99)}\n`.repeat(limit / 100)
+    await write(`${rows.slice(0, limit - 10)}\n- [x] A`)
+    await select(1)
+    await page.keyboard.type('x')
+    await select(limit - 1)
 
     // Act
-    await page.keyboard.press('Meta+x')
+    await page.keyboard.type('Z')
 
     // Assert
-    expect(await note.inputValue()).toBe('OneWater the plants\nLast')
-
-    // Act
-    await page.keyboard.press('Meta+v')
-
-    // Assert
-    expect(await note.inputValue()).toBe(NOTE)
+    const text = await note.inputValue()
+    expect(text.slice(limit - 9)).toBe('\n- [x] AZ')
+    await write('')
   })
 
   test('after Command+Return in the middle of a line, the next letters begin a new line', async () => {
@@ -403,6 +432,22 @@ describe.skipIf(
       },
     )
 
+    // Value: protects=every character of a text that no key wrote; fails_when=the space that it begins with is dropped; no_claim=whether that space is wanted.
+    test('a text that begins with a space keeps it on the next line', async () => {
+      // Arrange
+      await write('Tea')
+      await page.keyboard.press('Meta+Enter')
+      await expect.poll(async () => note.inputValue()).toBe('- [x] Tea')
+
+      // Act
+      await insert(' コード')
+
+      // Assert
+      await expect
+        .poll(async () => note.inputValue())
+        .toBe('- [x] Tea\n コード')
+    })
+
     test('a word that is inserted into the finished line after something else moved the caret stays in the line', async () => {
       // Arrange
       await write('Call dentist')
@@ -458,6 +503,24 @@ describe.skipIf(
         .poll(async () => note.inputValue())
         .toBe('- [x] Water the plants\nDictated words and more')
     })
+
+    // Value: protects=the order of letters; fails_when=a second text that follows at once lands inside the first one; no_claim=how a dictation app cuts its text.
+    test('two texts that come at once stand one behind the other', async () => {
+      // Arrange
+      await write('Water the plants')
+      await page.keyboard.press('Meta+Enter')
+      await expect
+        .poll(async () => note.inputValue())
+        .toBe('- [x] Water the plants')
+
+      // Act
+      await Promise.all([insert('Dictated words'), insert(' and more')])
+
+      // Assert
+      await expect
+        .poll(async () => note.inputValue())
+        .toBe('- [x] Water the plants\nDictated words and more')
+    })
   })
 
   describe('a finished line and its record', () => {
@@ -505,19 +568,6 @@ describe.skipIf(
         async (): Promise<void> => press(['Enter', 'Backspace']),
       ],
       [
-        'Return inside it and Command+Z',
-        '%',
-        '%',
-        async (): Promise<void> => press(['Alt+ArrowLeft', 'Enter', 'Meta+z']),
-      ],
-      [
-        'Return inside it and Backspace',
-        '%',
-        '%',
-        async (): Promise<void> =>
-          press(['Alt+ArrowLeft', 'Enter', 'Backspace']),
-      ],
-      [
         'deleting the empty row above it',
         '\n%',
         '%',
@@ -545,24 +595,6 @@ describe.skipIf(
           await press(['Backspace'])
         },
       ],
-      [
-        'deleting it and Command+Z',
-        'Above\n%',
-        'Above\n%',
-        async (words): Promise<void> => {
-          await select(6, 12 + words.length)
-          await press(['Backspace', 'Meta+z'])
-        },
-      ],
-      [
-        'cutting it and pasting it lower',
-        '%\nBelow\n',
-        'Below\n%\n',
-        async (words): Promise<void> => {
-          await select(0, 7 + words.length)
-          await press(['Meta+x', 'Meta+ArrowDown', 'Meta+v'])
-        },
-      ],
     ])('stay together after %s', async (_what, text, opened, act) => {
       // Arrange
       const words = `Pay for ${++lines} plants`
@@ -580,6 +612,99 @@ describe.skipIf(
         .poll(async () => (await titles()).includes(words))
         .toBe(false)
       expect(await note.inputValue()).toBe(opened.replace('%', words))
+    })
+
+    // Value: protects=the record of every line; fails_when=a line that was split, deleted or cut gets a record because its words look right; no_claim=that it gets its own one back, which 0.34.0 did not do either.
+    test.each<
+      [what: string, note: string, act: (words: string) => Promise<void>]
+    >([
+      [
+        'Return inside it and Backspace',
+        '%',
+        async (): Promise<void> =>
+          press(['Alt+ArrowLeft', 'Enter', 'Backspace']),
+      ],
+      [
+        'deleting it and Command+Z',
+        'Above\n%',
+        async (words): Promise<void> => {
+          await select(6, 12 + words.length)
+          await press(['Backspace', 'Meta+z'])
+        },
+      ],
+      [
+        'cutting it and pasting it lower',
+        '%\nBelow\n',
+        async (words): Promise<void> => {
+          await select(0, 7 + words.length)
+          await press(['Meta+x', 'Meta+ArrowDown', 'Meta+v'])
+        },
+      ],
+    ])(
+      'part after %s: the check mark is only text, and Details keeps the line',
+      async (_what, text, act) => {
+        // Arrange
+        const words = `Pay for ${++lines} plants`
+        await finish(text.replace('%', words), words)
+
+        // Act
+        await act(words)
+        await rowOf(words).click()
+        await rowOf(words).waitFor({ state: 'detached' })
+
+        // Assert
+        expect(await note.inputValue()).toContain(words)
+        expect(await titles()).toContain(words)
+      },
+    )
+
+    // Value: protects=what an agent did; fails_when=Command+Z puts the records of two equal lines back to where they were before the agent; no_claim=that these lines keep a record.
+    test('Command+Z for typing leaves the order of an agent alone', async () => {
+      // Arrange
+      const words = `Same ${++lines}`
+      await finish(`${words}\n${words}\nB`, words)
+      await select(words.length * 2 + 7)
+      await page.keyboard.press('Meta+Enter')
+      await expect.poll(async () => rowOf(words).count()).toBe(2)
+      await select((await note.inputValue()).length)
+      await page.keyboard.type('!')
+      const recordsNow = async (): Promise<(string | undefined)[]> =>
+        page.evaluate(async () => {
+          const { workspace } = window.liveEditorAPI!
+          const snapshot = await workspace!.snapshot()
+          if (snapshot.phase !== 'ready') return []
+          const { rows } = snapshot.workspace.draft
+          return rows.at(-1)?.text === 'B!' || rows.at(-1)?.text === 'B'
+            ? rows.map(({ completionId }) => completionId)
+            : []
+        })
+      await expect.poll(async () => (await recordsNow()).length).toBe(3)
+      const [first, second] = await recordsNow()
+      expect(first).not.toBe(second)
+
+      // Act
+      await page.evaluate(async () => {
+        const { workspace } = window.liveEditorAPI!
+        const snapshot = await workspace!.snapshot()
+        if (snapshot.phase !== 'ready') return
+        const { selectedCategoryId, draft } = snapshot.workspace
+        const [above, below, last] = draft.rows
+        await workspace!.command(snapshot.generation, {
+          type: 'save',
+          commandId: crypto.randomUUID(),
+          categoryId: selectedCategoryId,
+          baseRevision: draft.revision,
+          rows: [below!, above!, last!],
+        })
+      })
+      await page.keyboard.press('Meta+z')
+      await page.waitForTimeout(900)
+
+      // Assert
+      expect(await note.inputValue()).toMatch(/\nB$/)
+      const [above, below] = await recordsNow()
+      expect(above).not.toBe(first)
+      expect(below).not.toBe(second)
     })
 
     // Value: protects=the words of Details and Your year; fails_when=new words for a finished line stay in the note alone; no_claim=the time, which WorkspaceService covers.
