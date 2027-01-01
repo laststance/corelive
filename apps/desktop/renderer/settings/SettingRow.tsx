@@ -163,7 +163,7 @@ export function SliderRow({
         <Label htmlFor={id} className="settings-label">
           {label}
         </Label>
-        <span className="type-small flex items-center gap-2 tabular-nums text-muted-foreground">
+        <span className="flex items-center gap-2 type-small text-muted-foreground tabular-nums">
           {standard !== undefined && value !== standard && !scale.disabled && (
             <ResetButton
               label={label}

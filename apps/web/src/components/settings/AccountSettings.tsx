@@ -42,7 +42,7 @@ export function AccountSettings() {
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0">
-          <p className="type-body wrap-anywhere font-medium">{name}</p>
+          <p className="type-body font-medium wrap-anywhere">{name}</p>
           {email && email !== name ? (
             <p className="type-small wrap-anywhere text-muted-foreground">
               {email}
@@ -79,11 +79,11 @@ export function AccountSettings() {
       </SettingsRow>
       <LineExport />
       {user ? <DeleteAccount clerkId={user.id} email={email} /> : null}
-      <p className="type-small border-t pt-4 text-muted-foreground">
+      <p className="border-t pt-4 type-small text-muted-foreground">
         What this account keeps, and for how long:{' '}
         <Link
           href="/privacy"
-          className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
         >
           Privacy
         </Link>

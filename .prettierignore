@@ -32,3 +32,6 @@ html
 # so prettier must not reformat them and break the generated-not-stale CI check)
 packages/live-editor/src/styles/generated.css
 packages/live-editor/src/themes/themeTokens.generated.ts
+
+# Written by published versions of CoreLive for Mac; a test opens exactly these bytes
+apps/desktop/e2e/older-versions/*/

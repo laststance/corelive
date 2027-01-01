@@ -5,7 +5,7 @@ import { EXP_STEPS } from '../lib/expColor'
  */
 export function ColorKey() {
   return (
-    <div className="type-small flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 type-small text-muted-foreground">
       <p id="exp-color-key">
         Finished lines of all years, in a category and its subcategories
       </p>
@@ -17,7 +17,7 @@ export function ColorKey() {
           <li key={label} className="flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="border-foreground/60 size-3.5 rounded-full border-2 contrast-more:border-foreground"
+              className="size-3.5 rounded-full border-2 border-foreground/60 contrast-more:border-foreground"
               style={{ backgroundColor: color }}
             />
             {label}
@@ -26,7 +26,7 @@ export function ColorKey() {
         <li className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="border-foreground/60 size-3.5 rounded-full border-2 outline-2 outline-offset-1 outline-foreground"
+            className="size-3.5 rounded-full border-2 border-foreground/60 outline-2 outline-offset-1 outline-foreground"
           />
           with a line from today
         </li>

@@ -53,7 +53,7 @@ export function ExpFrame({ children }: { children: ReactNode }) {
           </>
         }
       />
-      <div className={cn(PAGE_WIDTH_CLASS, 'flex-1 space-y-8 pb-16 pt-6')}>
+      <div className={cn(PAGE_WIDTH_CLASS, 'flex-1 space-y-8 pt-6 pb-16')}>
         {children}
       </div>
       {/* Below the circles, where the change was made. The sidebar leaves it to this page. */}
@@ -87,9 +87,9 @@ export function ExpPlaceholder() {
     <div aria-hidden="true" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <Skeleton className="h-6 w-52" />
-        <Skeleton className="pointer-coarse:h-11 h-9 w-36" />
+        <Skeleton className="h-9 w-36 pointer-coarse:h-11" />
       </div>
-      <div className="-mx-2 grid gap-x-6 gap-y-8 [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))]">
+      <div className="-mx-2 grid [grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-x-6 gap-y-8">
         {Array.from({ length: 6 }, (_, index) => (
           <div key={index} className="flex min-h-10 items-center gap-3 px-2">
             <Skeleton className="size-8 rounded-full" />

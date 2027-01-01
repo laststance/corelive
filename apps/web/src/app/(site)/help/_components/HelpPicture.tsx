@@ -456,7 +456,7 @@ export function HelpPicture({ name }: { name: PictureName }) {
           width={width}
           height={height}
         />
-        <figcaption className="type-small mt-3 text-pretty text-muted-foreground">
+        <figcaption className="mt-3 type-small text-pretty text-muted-foreground">
           {says}
           {linkClass !== null && (
             <span className={linkClass}>

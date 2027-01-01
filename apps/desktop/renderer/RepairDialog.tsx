@@ -379,7 +379,7 @@ function RepairFields({
         <div className="space-y-3 text-sm">
           <section className="space-y-1 border-t border-border pt-2">
             <h3 className="font-medium">On this Mac</h3>
-            <p className="whitespace-pre-wrap break-words">
+            <p className="break-words whitespace-pre-wrap">
               {repair.completion.title}
             </p>
             <p>
@@ -392,7 +392,7 @@ function RepairFields({
           </section>
           <section className="space-y-1 border-t border-border pt-2">
             <h3 className="font-medium">On CoreLive Dashboard</h3>
-            <p className="whitespace-pre-wrap break-words">
+            <p className="break-words whitespace-pre-wrap">
               {repair.completion.remote?.title}
             </p>
             {repair.completion.remote && (
@@ -484,7 +484,7 @@ function RepairDescription({
 }) {
   return (
     // A web address has no space to break at.
-    <DialogDescription className="wrap-anywhere min-w-0">
+    <DialogDescription className="min-w-0 wrap-anywhere">
       {repair.kind === 'category'
         ? `This moves the writing of ${categoryName(repair.source.id)} to the end of another note. What is in that note stays.`
         : repair.kind === 'time'

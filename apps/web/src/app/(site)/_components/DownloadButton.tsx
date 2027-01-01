@@ -157,12 +157,12 @@ function OpenOnYourMac() {
           </Button>
         </div>
       )}
-      <p role="status" className="type-small min-h-5 text-muted-foreground">
+      <p role="status" className="min-h-5 type-small text-muted-foreground">
         {copyResult === 'copied' && 'Copied. Paste it on your Mac.'}
         {copyResult === 'failed' &&
           'The browser did not allow it. Select the address above and copy it.'}
       </p>
-      <div className="type-small max-w-[48ch]">
+      <div className="max-w-[48ch] type-small">
         <NeededMac />
       </div>
     </>
@@ -201,9 +201,9 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
 
   return (
     <>
-      <div className="pointer-coarse:hidden flex flex-col items-start gap-3">
+      <div className="flex flex-col items-start gap-3 pointer-coarse:hidden">
         {isIntel ? (
-          <p className="type-body max-w-[40ch]">
+          <p className="max-w-[40ch] type-body">
             Your browser reports an Intel chip, and CoreLive does not run on
             one.{' '}
             <a href={address} className={TEXT_LINK_CLASS}>
@@ -223,7 +223,7 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
           </>
         )}
         {/* The next step takes the place of the needs, so the page does not move under the pointer. */}
-        <div role="status" className="type-small min-h-[4.25rem] max-w-[48ch]">
+        <div role="status" className="min-h-[4.25rem] max-w-[48ch] type-small">
           {isPressed ? (
             <p>
               {isInSafari
@@ -256,7 +256,7 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
           )}
         </div>
       </div>
-      <div className="pointer-coarse:flex hidden flex-col items-start gap-3">
+      <div className="hidden flex-col items-start gap-3 pointer-coarse:flex">
         <OpenOnYourMac />
       </div>
     </>

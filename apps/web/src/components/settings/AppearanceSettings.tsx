@@ -108,7 +108,7 @@ export function AppearanceSettings(): ReactElement {
             type="button"
             variant="outline"
             size="sm"
-            className="pointer-coarse:min-w-11 text-foreground"
+            className="text-foreground pointer-coarse:min-w-11"
             onClick={retry}
           >
             Try again
@@ -119,7 +119,7 @@ export function AppearanceSettings(): ReactElement {
             type="button"
             variant="outline"
             size="sm"
-            className="pointer-coarse:min-w-11 text-foreground"
+            className="text-foreground pointer-coarse:min-w-11"
             onClick={() => {
               persistence.setValue(themeBeforeVisit)
               setThemeBeforeVisit(null)

@@ -155,7 +155,7 @@ export function WindowOptions({
             onClick={() => leave('Settings', onOpenSettings)}
           >
             Settings…
-            <kbd className="pointer-coarse:hidden font-sans text-xs font-normal text-muted-foreground">
+            <kbd className="font-sans text-xs font-normal text-muted-foreground pointer-coarse:hidden">
               ⌘,
             </kbd>
           </Button>

@@ -56,11 +56,11 @@ export function AuthPreview() {
             {LINES.map(({ title, category, color, time }) => (
               <li
                 key={title}
-                className="type-body flex items-center gap-3 py-2.5"
+                className="flex items-center gap-3 py-2.5 type-body"
               >
                 <Check className="size-4 shrink-0 text-muted-foreground" />
                 <span className="min-w-0 flex-1 truncate">{title}</span>
-                <span className="type-small flex items-center gap-1.5 text-muted-foreground">
+                <span className="flex items-center gap-1.5 type-small text-muted-foreground">
                   <span
                     className={`size-2 rounded-full ${getColorDotClass(color)}`}
                   />
@@ -92,7 +92,7 @@ export function AuthPreview() {
           ))}
         </div>
       </div>
-      <figcaption className="type-small mt-3 text-muted-foreground">
+      <figcaption className="mt-3 type-small text-muted-foreground">
         An example. Each finished line gives its day more color.
       </figcaption>
     </figure>

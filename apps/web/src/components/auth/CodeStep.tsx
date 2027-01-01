@@ -237,7 +237,7 @@ export function CodeStep({
           <AuthMessage reason={reasonFor(null)?.text} asks={asks} />
         </div>
       </form>
-      <div className="type-small mt-4 space-y-2 text-muted-foreground">
+      <div className="mt-4 space-y-2 type-small text-muted-foreground">
         <p role="status">
           {isNew
             ? 'We sent a new code. Only the newest one works.'

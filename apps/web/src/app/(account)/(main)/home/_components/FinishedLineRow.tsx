@@ -41,12 +41,12 @@ export function FinishedLineRow({
       >
         <span
           data-line-text
-          className="type-body wrap-anywhere min-w-0 leading-[22px] text-foreground"
+          className="min-w-0 type-body leading-[22px] wrap-anywhere text-foreground"
         >
           {entry.title}
         </span>
         {entry.category ? (
-          <span className="type-small flex min-w-0 shrink-0 items-start gap-1.5 leading-[22px] text-muted-foreground sm:max-w-[min(16rem,40%)]">
+          <span className="flex min-w-0 shrink-0 items-start gap-1.5 type-small leading-[22px] text-muted-foreground sm:max-w-[min(16rem,40%)]">
             <span
               aria-hidden="true"
               className={cn(
@@ -54,7 +54,7 @@ export function FinishedLineRow({
                 getColorDotClass(entry.category.color),
               )}
             />
-            <span className="wrap-anywhere min-w-0">
+            <span className="min-w-0 wrap-anywhere">
               {getCompletionCategoryPath(entry.category)}
             </span>
           </span>
@@ -64,7 +64,7 @@ export function FinishedLineRow({
         dateTime={entry.completedAt.toISOString()}
         // One width for all rows keeps the categories in one column.
         style={{ minWidth: `${CLOCK_WIDTH_CH}ch` }}
-        className="shrink-0 whitespace-nowrap text-right font-mono text-xs tabular-nums leading-[22px] text-muted-foreground"
+        className="shrink-0 text-right font-mono text-xs leading-[22px] whitespace-nowrap text-muted-foreground tabular-nums"
       >
         {formatClockTime(entry.completedAt)}
       </time>
