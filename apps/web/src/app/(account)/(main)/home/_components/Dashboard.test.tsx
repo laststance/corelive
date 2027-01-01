@@ -27,8 +27,10 @@ const { heatmap, journal } = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/orpc/create-client', () => ({
   createClient: () => ({
-    completed: { heatmap, journal },
+    // Each refresh names the day and the first answer of the page too.
+    completed: { heatmap, journal, dayDetail: vi.fn() },
     category: { list: async () => ({ categories: [] }) },
+    home: { bootstrap: vi.fn() },
   }),
 }))
 vi.mock('@/hooks/useClerkQueryReady', () => ({
@@ -262,6 +264,84 @@ test('an offline refresh marks a cached empty year until activity is up to date'
   expect(
     await screen.findByText('No finished lines in the last 365 days'),
   ).toBeVisible()
+  client.clear()
+})
+
+// Value: protects=an evening without a connection is no empty day; fails_when=Today says "Nothing finished yet today" beside an Activity that says "You are offline"; no_claim=how fast a browser notices a lost connection.
+test('without a connection, Today says so at the same moment as Activity', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('Nothing finished yet today')).toBeVisible()
+
+  // Act
+  onlineManager.setOnline(false)
+  await act(async () =>
+    vi.advanceTimersByTimeAsync(DASHBOARD_REFRESH_INTERVAL_MS + 100),
+  )
+
+  // Assert
+  expect(
+    screen.getByText('You are offline. This is your year as it last loaded.'),
+  ).toBeVisible()
+  expect(
+    screen.getByText(
+      'You are offline. Today shows up when you are back online.',
+    ),
+  ).toBeVisible()
+  expect(screen.queryByText('Nothing finished yet today')).toBeNull()
+
+  // Act
+  await act(async () => {
+    onlineManager.setOnline(true)
+    await vi.advanceTimersByTimeAsync(0)
+  })
+
+  // Assert
+  expect(screen.getByText('Nothing finished yet today')).toBeVisible()
+  client.clear()
+})
+
+// Value: protects=the same when Wi-Fi is there and the internet is not; fails_when=the journal is not asked because a year that could not be read looks unchanged; no_claim=the cause of the failure.
+test('a lost connection that the browser does not notice is no empty day either', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText('Nothing finished yet today')).toBeVisible()
+  heatmap.mockRejectedValue(new TypeError('Failed to fetch'))
+  journal.mockRejectedValue(new TypeError('Failed to fetch'))
+
+  // Act
+  await act(async () =>
+    vi.advanceTimersByTimeAsync(DASHBOARD_REFRESH_INTERVAL_MS + 100),
+  )
+
+  // Assert
+  expect(
+    screen.getByText(
+      'Your year could not refresh. This is how it last loaded.',
+    ),
+  ).toBeVisible()
+  expect(
+    screen.getByText('Today could not load. Nothing was changed.'),
+  ).toBeVisible()
+  expect(screen.queryByText('Nothing finished yet today')).toBeNull()
   client.clear()
 })
 

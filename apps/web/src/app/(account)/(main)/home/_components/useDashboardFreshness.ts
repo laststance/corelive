@@ -3,6 +3,7 @@
 import {
   type Query,
   type QueryClient,
+  type QueryKey,
   useQueryClient,
 } from '@tanstack/react-query'
 
@@ -104,17 +105,23 @@ async function refreshDashboardViews(
     .catch(() => undefined)
 
   await refresh
-  const queryKey = orpc.completed.journal.key()
-  const isJournalOutdated = (): boolean =>
+  const journalKey = orpc.completed.journal.key()
+  const isOutdated = (queryKey: QueryKey): boolean =>
     queryClient
       .getQueryCache()
       .findAll({ queryKey, type: 'active' })
       .some(hasFailedRefresh)
   const signature = readDashboardChangeSignature(queryClient)
   // Unchanged heatmap and categories mean no completion moved: skip the per-page journal refetch.
-  if (signature === journalSignature && !isJournalOutdated()) return signature
-  await queryClient.invalidateQueries({ queryKey })
-  return isJournalOutdated() ? journalSignature : signature
+  // A heatmap that could not be read is unchanged too, and says nothing about the journal.
+  if (
+    signature === journalSignature &&
+    !isOutdated(journalKey) &&
+    !isOutdated(orpc.completed.heatmap.key())
+  )
+    return signature
+  await queryClient.invalidateQueries({ queryKey: journalKey })
+  return isOutdated(journalKey) ? journalSignature : signature
 }
 
 /**
