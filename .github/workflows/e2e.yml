@@ -33,6 +33,8 @@ jobs:
       - uses: ./.github/actions/prepare
 
       - name: Start PostgreSQL and install the browsers
+        # It takes less than a minute. On 2027-01-01 it hung for 25 minutes, and nothing would have ended it for hours.
+        timeout-minutes: 10
         run: |
           docker compose -p corelive up -d postgres --wait
           pnpm exec playwright-core install --with-deps --only-shell chromium webkit

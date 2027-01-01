@@ -175,11 +175,6 @@ interface AppConfig {
   [key: string]: unknown
 }
 
-/** Configuration file paths */
-interface ConfigPaths {
-  config: string
-}
-
 // ============================================================================
 // Security Constants
 // ============================================================================
@@ -790,11 +785,15 @@ export class ConfigManager {
   }
 
   /**
-   * Get configuration file paths.
+   * Gives the file with the settings to somebody who opens it, from Settings or through an agent.
+   *
+   * A CoreLive in which nobody changed a setting has no such file yet, so it is written first.
+   * @returns The path, or null when there is no file and this Mac does not let CoreLive write one.
+   * @example const path = configManager.provideFile() // => '/Users/me/Library/Application Support/CoreLive/config.json'
    */
-  getConfigPaths(): ConfigPaths {
-    return {
-      config: this.configPath,
-    }
+  provideFile(): string | null {
+    return fs.existsSync(this.configPath) || this.saveConfig()
+      ? this.configPath
+      : null
   }
 }

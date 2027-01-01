@@ -6,184 +6,35 @@
  * the front; no_claim=that macOS orders the windows like the stand-in below, which the check with real keys in a
  * virtual machine covers (Issue #405).
  */
-import { EventEmitter } from 'node:events'
-
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import type { ConfigManager } from '../ConfigManager'
-import { WindowManager } from '../WindowManager'
+import {
+  clearMac,
+  click,
+  clickOtherApp,
+  comeBack,
+  dialogs,
+  find,
+  mac,
+  settle,
+  type StandInWindow,
+} from '../macTestkit'
+import { startCoreLive, writeInLiveEditor } from '../startCoreLiveTestkit'
 
-/** One window of CoreLive on the Mac of a test. */
-interface MacWindow {
-  page: string
-  isVisible: () => boolean
-  isFocused: () => boolean
-  floats: boolean
-  show: () => void
-  hide: () => void
-  focus: () => void
-  finishLoading: () => void
-  failLoading: () => void
-  close: () => void
-  emit: (event: string, ...args: unknown[]) => void
-}
-
-const { mac, dialogs } = vi.hoisted(() => ({
-  /** `order` lists what is on the screen from front to back. */
-  mac: {
-    windows: [] as MacWindow[],
-    order: [] as MacWindow[],
-    withKeyboard: null as MacWindow | null,
-    isCoreLiveInFront: false,
-    isCoreLiveHidden: false,
-  },
-  dialogs: vi.fn(async () => ({ response: 1 })),
-}))
-
-// Plays the part of macOS, with what Electron 45 did in the virtual machine: `moveTop()` shows a hidden window. It
-// stands behind another app that is in front, but on top while CoreLive is in front. Showing one window of a hidden
-// app brings back the others.
-vi.mock('electron', async () => {
-  const { EventEmitter } = await import('node:events')
-  class BrowserWindow extends EventEmitter {
-    page = ''
-    floats: boolean
-    isGone = false
-    webContents = Object.assign(new EventEmitter(), {
-      getURL: () => this.page,
-      isDestroyed: () => this.isGone,
-      send: vi.fn(),
-    })
-    constructor(options: { alwaysOnTop?: boolean }) {
-      super()
-      this.floats = options.alwaysOnTop ?? false
-      mac.windows.push(this)
-    }
-    static getFocusedWindow = () => mac.withKeyboard
-    loadURL = async (url: string): Promise<void> => {
-      this.page = url
-    }
-    isDestroyed = () => this.isGone
-    isVisible = () => !mac.isCoreLiveHidden && mac.order.includes(this)
-    isFocused = () => mac.withKeyboard === this
-    getBounds = () => ({ x: 0, y: 0, width: 740, height: 560 })
-    setPosition = () => undefined
-    setOpacity = () => undefined
-    setMaximizable = () => undefined
-    setVisibleOnAllWorkspaces = () => undefined
-    setAlwaysOnTop = (floats: boolean): void => {
-      this.floats = floats
-    }
-    moveTop = (): void => {
-      mac.isCoreLiveHidden = false
-      mac.order = [this, ...mac.order.filter((other) => other !== this)]
-    }
-    show = (): void => {
-      mac.isCoreLiveInFront = true
-      this.moveTop()
-      this.takeKeyboard()
-    }
-    focus = (): void => {
-      if (this.isVisible()) this.show()
-    }
-    takeKeyboard(): void {
-      const before = mac.withKeyboard
-      if (before === this) return
-      mac.withKeyboard = this
-      before?.emit('blur')
-      this.emit('focus')
-    }
-    hide = (): void => {
-      mac.order = mac.order.filter((other) => other !== this)
-      if (mac.withKeyboard === this) mac.withKeyboard = null
-      this.emit('hide')
-    }
-    close = (): void => {
-      this.isGone = true
-      this.hide()
-      this.emit('closed')
-    }
-    finishLoading = (): void => {
-      this.webContents.emit('did-finish-load')
-      this.emit('ready-to-show')
-    }
-    failLoading = (): void => {
-      this.webContents.emit('did-fail-load', {}, -6, 'gone', this.page, true)
-    }
-  }
-  return {
-    app: {
-      isActive: () => mac.isCoreLiveInFront,
-      isHidden: () => mac.isCoreLiveHidden,
-    },
-    BrowserWindow,
-    dialog: { showMessageBox: dialogs },
-    nativeTheme: { shouldUseDarkColors: false },
-    screen: {
-      getPrimaryDisplay: () => ({
-        workArea: { x: 0, y: 0, width: 1920, height: 1080 },
-      }),
-      getDisplayMatching: () => ({
-        workArea: { x: 0, y: 0, width: 1920, height: 1080 },
-      }),
-    },
-    shell: {},
-  }
-})
+vi.mock('electron', async () => (await import('../macTestkit')).electronOfMac)
 vi.mock('../logger', () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
-/** Starts CoreLive with the settings that the person has saved. */
-function startCoreLive(saved: Record<string, unknown> = {}): WindowManager {
-  const config = {
-    get: (key: string, fallback?: unknown) => saved[key] ?? fallback,
-    set: () => true,
-    getSection: () => ({}),
-  } as unknown as ConfigManager
-  return new WindowManager('https://corelive.app', config, null)
-}
-
-/** The newest window with this page. */
-function find(page: string): MacWindow {
-  const found = mac.windows
-    .filter((window) => window.page.endsWith(page))
-    .at(-1)
-  if (!found) throw new Error(`CoreLive has no window with ${page}.`)
-  return found
-}
-
-/** The person opens LiveEditor and writes in it. */
-function writeInLiveEditor(windows: WindowManager): MacWindow {
-  windows.showLiveEditor()
-  const liveEditor = find('index.html')
-  liveEditor.finishLoading()
-  return liveEditor
-}
-
-/** The person clicks a window of another app. */
-function clickOtherApp(): void {
-  mac.isCoreLiveInFront = false
-  mac.withKeyboard?.emit('blur')
-  mac.withKeyboard = null
-}
-
 /** The person clicks a window of CoreLive, and stays there. */
-async function visit(window: MacWindow): Promise<void> {
-  window.focus()
+async function visit(window: StandInWindow): Promise<void> {
+  click(window)
   await new Promise((resolve) => {
     setTimeout(resolve, 150)
   })
 }
 
-beforeEach(() => {
-  mac.windows = []
-  mac.order = []
-  mac.withKeyboard = null
-  mac.isCoreLiveInFront = false
-  mac.isCoreLiveHidden = false
-  dialogs.mockClear()
-})
+beforeEach(clearMac)
 
 test('somebody who writes in LiveEditor keeps the keyboard when an agent opens Settings', () => {
   // Arrange
@@ -337,7 +188,7 @@ test('Settings that still loads is not shown empty when an agent asks a second t
   expect(find('settings.html').isVisible()).toBe(false)
 })
 
-test('the menu brings Settings to the front while it still loads for an agent', () => {
+test('the menu brings Settings to the front while it still loads for an agent', async () => {
   // Arrange
   const windows = startCoreLive()
   windows.openSettingsBehind()
@@ -346,6 +197,7 @@ test('the menu brings Settings to the front while it still loads for an agent', 
   // Act
   windows.openSettings()
   settings.finishLoading()
+  await settle()
 
   // Assert
   expect(settings.isFocused()).toBe(true)
@@ -372,46 +224,38 @@ test('Settings that an agent opened once more stays behind, with the page it had
   expect(settings.floats).toBe(false)
 })
 
-test('Settings that an agent opened is still there when the person leaves CoreLive, and goes away after a visit', async () => {
+test('Settings that an agent opened is still there when the person leaves CoreLive, before and after a visit', async () => {
   // Arrange
   const windows = startCoreLive()
-  const app = new EventEmitter()
-  windows.followAppSwitches(app as unknown as Electron.App)
   writeInLiveEditor(windows)
   windows.openSettingsBehind()
   const settings = find('settings.html')
   settings.finishLoading()
-  const leave = (): void => {
-    clickOtherApp()
-    app.emit('did-resign-active')
-  }
 
   // Act
-  leave()
+  clickOtherApp()
   const waits = settings.isVisible()
   await visit(settings)
-  leave()
+  clickOtherApp()
 
   // Assert
   expect(waits).toBe(true)
-  expect(settings.isVisible()).toBe(false)
+  expect(settings.isVisible()).toBe(true)
+  // A floating window would stand above the other app.
+  expect(settings.floats).toBe(false)
 })
 
 test('LiveEditor that hid with an app switch comes back to the person, in front of Settings of an agent', () => {
   // Arrange: "Hide when switching apps" is on, and the person goes to another app
   const windows = startCoreLive({ 'liveEditor.hideOnAppSwitch': true })
-  const app = new EventEmitter()
-  windows.followAppSwitches(app as unknown as Electron.App)
   const liveEditor = writeInLiveEditor(windows)
   windows.openSettingsBehind()
   const settings = find('settings.html')
   settings.finishLoading()
   clickOtherApp()
-  app.emit('did-resign-active')
 
   // Act: they come back with Command+Tab while the draft is still being saved
-  mac.isCoreLiveInFront = true
-  app.emit('did-become-active')
+  comeBack()
 
   // Assert
   expect(liveEditor.isFocused()).toBe(true)
@@ -421,19 +265,15 @@ test('LiveEditor that hid with an app switch comes back to the person, in front 
 test('a click on Settings of an agent leads there, also when LiveEditor comes back with it', async () => {
   // Arrange
   const windows = startCoreLive({ 'liveEditor.hideOnAppSwitch': true })
-  const app = new EventEmitter()
-  windows.followAppSwitches(app as unknown as Electron.App)
   const liveEditor = writeInLiveEditor(windows)
+  await settle()
   clickOtherApp()
-  app.emit('did-resign-active')
   await vi.waitFor(() => expect(liveEditor.isVisible()).toBe(false))
   windows.openSettingsBehind()
   find('settings.html').finishLoading()
 
   // Act: macOS says first that CoreLive is in front, and then which window got the click
-  mac.isCoreLiveInFront = true
-  app.emit('did-become-active')
-  find('settings.html').focus()
+  click(find('settings.html'))
 
   // Assert
   expect(mac.order).toEqual([find('settings.html'), liveEditor])
@@ -501,8 +341,6 @@ test('LiveEditor with "Keep on top" does not cover the front app when an agent o
 test('LiveEditor floats again when the person comes back to a CoreLive that was hidden, whatever they click', async () => {
   // Arrange
   const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
-  const app = new EventEmitter()
-  windows.followAppSwitches(app as unknown as Electron.App)
   const liveEditor = writeInLiveEditor(windows)
   clickOtherApp()
   mac.isCoreLiveHidden = true
@@ -511,8 +349,7 @@ test('LiveEditor floats again when the person comes back to a CoreLive that was 
   settings.finishLoading()
 
   // Act
-  mac.isCoreLiveInFront = true
-  app.emit('did-become-active')
+  comeBack()
   const settingsFloatsEarly = settings.floats
   await visit(settings)
 
@@ -590,7 +427,7 @@ test('Settings does not stand over the sign-in window once the person comes to i
 
   // Assert
   expect(isOpenBefore).toBe(true)
-  expect(settings.isVisible()).toBe(false)
+  expect(mac.order).toEqual([signIn, settings, liveEditor])
 })
 
 test('the sign-in window of an agent is still there when the person opens LiveEditor before they have seen it', () => {
@@ -811,6 +648,6 @@ test('LiveEditor whose page has died gets a new page, and the app in front keeps
 })
 
 /** The page of a window, the way a message of it arrives in the main process. */
-function senderOf(window: MacWindow): Electron.WebContents {
+function senderOf(window: StandInWindow): Electron.WebContents {
   return (window as unknown as Electron.BrowserWindow).webContents
 }

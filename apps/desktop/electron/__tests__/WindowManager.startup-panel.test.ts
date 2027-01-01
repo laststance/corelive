@@ -44,6 +44,7 @@ interface MockBrowserWindow {
   getOpacity: Spy
   setVisibleOnAllWorkspaces: Spy
   setMaximizable: Spy
+  setAlwaysOnTop: Spy
   loadURL: Spy
   close: Mock<() => void>
   removeListener: Spy
@@ -76,6 +77,7 @@ const createdWindows: CapturedMockWindow[] = []
 // BrowserWindow mock: returns a plain instance and records the webContents
 // listeners WindowManager registers, so tests can fire did-navigate/did-fail-load.
 vi.mock('electron', () => ({
+  app: { isActive: () => true },
   BrowserWindow: vi.fn(function () {
     const windowEvents = new EventEmitter()
     const webHandlers: Record<string, Array<(...args: unknown[]) => void>> = {}
@@ -95,6 +97,7 @@ vi.mock('electron', () => ({
       getOpacity: vi.fn(() => 1),
       setVisibleOnAllWorkspaces: vi.fn(),
       setMaximizable: vi.fn(),
+      setAlwaysOnTop: vi.fn(),
       loadURL: vi.fn(async (url: string) => {
         currentUrl = url
         return Promise.resolve()

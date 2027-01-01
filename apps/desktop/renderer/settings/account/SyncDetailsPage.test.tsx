@@ -215,7 +215,7 @@ test('a refused new name shows the inline category message and keeps the form an
 
   // Assert
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    `There's already a category called "Work" here.`,
+    'There is a category called Work in the same place already.',
   )
   expect(screen.getByLabelText('New name')).toHaveValue('Work')
 })

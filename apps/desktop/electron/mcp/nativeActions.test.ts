@@ -175,7 +175,7 @@ test('open_config_file opens the file behind, and names its path when its app is
   // Arrange
   const context = {
     config: {
-      getConfigPaths: () => ({ config: '/Users/ada/My Mac/config.json' }),
+      provideFile: () => '/Users/ada/My Mac/config.json',
     },
   } as unknown as NativeActionContext
   const open = async () =>

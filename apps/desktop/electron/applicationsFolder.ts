@@ -296,16 +296,6 @@ export function createApplicationsFolder({
     }
   }
 
-  /** Says in a dialog why the move did not work, for someone who does not see LiveEditor.
-   * @example if (!(await move())) await warn()
-   */
-  const warn = async () =>
-    dialog.showMessageBox({
-      type: 'warning',
-      message: current.message ?? '',
-      buttons: ['OK'],
-    })
-
   const ask = async (): Promise<void> => {
     const { response } = await dialog.showMessageBox({
       type: 'info',
@@ -315,14 +305,18 @@ export function createApplicationsFolder({
       defaultId: 0,
       cancelId: 1,
     })
-    if (response === 0 && !(await move())) await warn()
+    if (response !== 0 || (await move())) return
+    // Nobody has to see LiveEditor or Settings here, which show the same sentence.
+    await dialog.showMessageBox({
+      type: 'warning',
+      message: current.message ?? '',
+      buttons: ['OK'],
+    })
   }
 
   typedHandle('app-place', () => current)
-  typedHandle('app-move', async (event) => {
-    if (current.isMoving || (await move())) return
-    // Settings goes away when macOS asks for the password.
-    if (event.sender === windows.getSettingsWindow()?.webContents) await warn()
+  typedHandle('app-move', async () => {
+    await move()
   })
 
   return {

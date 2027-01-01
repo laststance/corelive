@@ -17,7 +17,7 @@ import { Ellipsis } from 'lucide-react'
 import { Fragment, useId, useState } from 'react'
 
 import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
-import { useMenuFocus } from '../noteKeyboard'
+import { focusStart, useMenuFocus } from '../noteKeyboard'
 
 import { finishKeys } from './isApplePlatform'
 
@@ -95,6 +95,15 @@ export function WindowOptions({
         collisionPadding={8}
         aria-label="Options and help"
         {...closing}
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement)
+            focusStart(
+              event.currentTarget.querySelector<HTMLElement>(
+                'button:enabled, [role=slider]',
+              ),
+            )
+        }}
         className="w-72 max-w-[calc(100vw-1rem)] space-y-4 p-4 text-sm"
       >
         <div className="flex items-center justify-between gap-4">
