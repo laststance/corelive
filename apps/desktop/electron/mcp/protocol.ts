@@ -96,6 +96,10 @@ export async function* readFrames(socket: Socket): AsyncGenerator<unknown> {
   if (length) throw new Error('Incomplete reply from local connection')
 }
 
-/** The only extension that may start the helper; its id follows from `chrome-extension/extension-key.pub`. */
-export const CHROME_EXTENSION_ORIGIN =
-  'chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'
+/** The only extensions that may start the helper, one for each way to add CoreLive to Chrome. */
+export const CHROME_EXTENSION_ORIGINS: readonly string[] = [
+  // The folder in the app. Its id follows from `chrome-extension/extension-key.pub`.
+  'chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/',
+  // The Chrome Web Store, which gave its item a key of its own.
+  'chrome-extension://phcabahjpjmhpdbddagjbogkjmiidifp/',
+]

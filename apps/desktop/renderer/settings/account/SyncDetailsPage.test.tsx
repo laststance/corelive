@@ -415,7 +415,7 @@ test('a rejected action returns the row to "Couldn\'t apply. Try again." with it
   expect(screen.getByRole('button', { name: 'Use "red"' })).toBeEnabled()
 })
 
-test('resolving a row moves focus to the next row, and to the Needs a look heading after the last one', async () => {
+test('resolving a row moves focus to the next row, and to the heading above after the last one', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(
@@ -441,9 +441,11 @@ test('resolving a row moves focus to the next row, and to the Needs a look headi
   resolve([])
   await user.click(screen.getByRole('button', { name: 'Try again' }))
 
-  // Assert: focus lands on the "Needs a look" heading
+  // Assert: focus lands on the heading, which says that nothing is left
   await waitFor(() =>
-    expect(screen.getByRole('heading', { name: 'Needs a look' })).toHaveFocus(),
+    expect(
+      screen.getByRole('heading', { name: 'Nothing needs a look' }),
+    ).toHaveFocus(),
   )
 })
 

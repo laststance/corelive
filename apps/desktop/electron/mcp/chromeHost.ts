@@ -11,7 +11,7 @@ import { z } from 'zod'
 
 import { createMcpClient } from './bridgeClient'
 import { helperLaunch } from './launcher'
-import { CHROME_EXTENSION_ORIGIN } from './protocol'
+import { CHROME_EXTENSION_ORIGINS } from './protocol'
 import type { McpResult } from './result'
 import { parseMcpCall, type McpCall } from './tools'
 
@@ -150,12 +150,12 @@ export function frameAnswer(answer: Answer): Buffer {
   return Buffer.concat([length, body])
 }
 
-/** Serves one request of the extension and ends.
+/** Serves one request of the extension and ends. Anything but a CoreLive extension gets exit code 64 and no answer.
  * @example await serveChrome(process.argv.slice(2))
  */
-async function serveChrome([origin, ...rest]: string[]): Promise<void> {
+export async function serveChrome([origin, ...rest]: string[]): Promise<void> {
   // Chrome checks the origin too; this keeps the helper closed when it is started another way.
-  if (origin !== CHROME_EXTENSION_ORIGIN) {
+  if (!origin || !CHROME_EXTENSION_ORIGINS.includes(origin)) {
     process.exitCode = 64
     return
   }

@@ -63,3 +63,28 @@ test('CoreLive asks before it writes over a file that another app changed, and n
     .poll(async () => app.readRecoveryCopies())
     .toEqual([expect.stringContaining('Bread\nMilk from CoreLive')])
 })
+
+test('every line stays when another app changes the order of a file and somebody writes on', async ({
+  mac,
+}) => {
+  // Arrange
+  const list = mac.document('list.txt')
+  writeFileSync(list, 'A\nB\nX\nC\nD')
+  const app = await mac.openCoreLive()
+  await app.pressMenuKey('⌘O')
+  await app.chooseFile(list)
+  await expect.poll(async () => app.note.inputValue()).toBe('A\nB\nX\nC\nD')
+  writeFileSync(list, 'X\nC\nA\nX\nD\nB')
+  await app.pressMenuKey('⌘O')
+  await app.chooseFile(list)
+  await expect.poll(async () => app.note.inputValue()).toBe('X\nC\nA\nX\nD\nB')
+
+  // Act
+  await app.press('Meta+ArrowDown')
+  await app.type('!')
+  await app.pressMenuKey('⌘S')
+
+  // Assert
+  await expect.poll(() => readFileSync(list, 'utf8')).toBe('X\nC\nA\nX\nD\nB!')
+  expect(await app.note.inputValue()).toBe('X\nC\nA\nX\nD\nB!')
+})

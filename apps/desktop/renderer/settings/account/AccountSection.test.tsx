@@ -292,7 +292,7 @@ test('the first-upload notice lasts through section changes and disappears on th
   fake.api.account.acknowledgeFirstUpload.mockImplementation(async () => {
     fake.setAccount({ firstUpload: null })
   })
-  expect(menu).toHaveValue('Application')
+  expect(menu).toHaveValue('General')
   expect(fake.api.account.acknowledgeFirstUpload).not.toHaveBeenCalled()
 
   // Act
@@ -305,7 +305,7 @@ test('the first-upload notice lasts through section changes and disappears on th
   expect(fake.api.account.acknowledgeFirstUpload).toHaveBeenCalledOnce()
 
   // Act
-  await user.selectOptions(menu, 'Application')
+  await user.selectOptions(menu, 'General')
   await user.selectOptions(menu, 'Account')
 
   // Assert
@@ -375,7 +375,7 @@ test('Account retries a failed upload acknowledgement on its next visit without 
 
   // Act
   await user.selectOptions(menu, 'Account')
-  await user.selectOptions(menu, 'Application')
+  await user.selectOptions(menu, 'General')
   await user.selectOptions(menu, 'Account')
 
   // Assert
@@ -533,7 +533,7 @@ test('returning to Account focuses Sign in when sign-out completed in another se
   )
 
   // Act
-  await user.selectOptions(menu, 'Application')
+  await user.selectOptions(menu, 'General')
   await act(async () => {
     fake.setAccount({ state: 'signed-out' })
     finishSignOut()
@@ -559,7 +559,7 @@ test('returning to Account focuses its heading when the sign-in window closed in
     name: 'Current settings section',
   })
   await user.selectOptions(menu, 'Account')
-  await user.selectOptions(menu, 'Application')
+  await user.selectOptions(menu, 'General')
 
   // Act
   await act(async () => fake.setAccount({ signIn: 'idle' }))
@@ -920,7 +920,9 @@ test('Sync details link opens the page callback even when nothing needs a look',
   // Arrange
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
   const onOpen = vi.fn()
-  await renderWithSettings(<Harness onOpen={onOpen} />)
+  await renderWithSettings(<Harness onOpen={onOpen} />, {
+    account: { state: 'attached' },
+  })
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Sync details' }))
@@ -928,3 +930,23 @@ test('Sync details link opens the page callback even when nothing needs a look',
   // Assert
   expect(onOpen).toHaveBeenCalledOnce()
 })
+
+// Value: protects=somebody without an account from a page about sync; fails_when=the link stands there before the first sign-in, or is gone after a sign-out; no_claim=what the page shows.
+test.each([
+  ['never-attached', false],
+  ['signed-out', true],
+  ['account-deleted', true],
+] as const)(
+  'with the account "%s", Sync details is there: %s',
+  async (state, isThere) => {
+    // Arrange / Act
+    await renderWithSettings(<Harness onOpen={vi.fn()} />, {
+      account: { state },
+    })
+
+    // Assert
+    expect(
+      screen.queryAllByRole('button', { name: 'Sync details' }),
+    ).toHaveLength(isThere ? 1 : 0)
+  },
+)

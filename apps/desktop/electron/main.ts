@@ -208,7 +208,7 @@ let ipcHandlersInitialized = false
 let autoUpdater: AutoUpdaterType | null = null
 /** The section of Settings that was open last. An opening window starts there. */
 let lastSettingsSection: string | null = null
-/** Why this CoreLive has no updater, for Settings ▸ Updates. */
+/** Why this CoreLive has no updater, for Settings ▸ General. */
 let updaterProblem: string | null = null
 let finishUpdaterStartup = (): void => {}
 const updaterStartup = new Promise<void>((resolve) => {
@@ -573,12 +573,12 @@ function mayReplaceApp(): boolean {
   }
 }
 
-/** Opens Settings at Updates, for the menus.
+/** Opens Settings at Updates in General, for the menus.
  * @example openUpdates()
  */
 function openUpdates(): void {
-  // A window that opens now reads it; one that is open gets the event.
-  lastSettingsSection = 'Updates'
+  // A window that opens now reads it; one that is open gets the event. `settingsIndex.ts` knows the name.
+  lastSettingsSection = 'updates'
   windowManager.openSettings()
   const settings = windowManager.getSettingsWindow()
   if (settings)
@@ -1526,8 +1526,10 @@ function setupIPCHandlers(): void {
     lastSettingsSection = section ?? lastSettingsSection
     return lastSettingsSection
   })
-  typedHandle('settings:openDocumentation', async () =>
-    shell.openExternal(DOCUMENTATION_URL),
+  typedHandle('settings:openDocumentation', async (_event, article) =>
+    shell.openExternal(
+      article ? `${DOCUMENTATION_URL}/${article}` : DOCUMENTATION_URL,
+    ),
   )
   typedHandle('settings:close', () => windowManager?.hideSettings())
   typedHandle('settings:showChromeExtensionFolder', () => {

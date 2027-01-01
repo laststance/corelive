@@ -429,7 +429,12 @@ export function AccountSection({
 
   const lookCount = account.needsALookCount
   return (
-    <SettingsSection label="Account" headingRef={headingRef}>
+    <SettingsSection
+      label="Account"
+      about="For CoreLive Dashboard, the website that shows your finished lines."
+      setting="account"
+      headingRef={headingRef}
+    >
       <div className="space-y-3">
         <SignOutNotes ui={ui} onClearAgain={() => void clearAgain()} />
         {ui.kind === 'flush-failed' && (
@@ -474,15 +479,20 @@ export function AccountSection({
           </p>
         )}
         {body}
-        <Button
-          variant="link"
-          size="sm"
-          className="h-auto gap-1 p-0 has-[>svg]:px-0"
-          onClick={onOpenSyncDetails}
-        >
-          {lookCount > 0 ? needsALookLabel(lookCount) : 'Sync details'}
-          <ChevronRight aria-hidden="true" />
-        </Button>
+        {/* A Mac without an account has nothing to sync. */}
+        {(account.state !== 'never-attached' || lookCount > 0) && (
+          <div data-setting="sync-details">
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto gap-1 p-0 has-[>svg]:px-0"
+              onClick={onOpenSyncDetails}
+            >
+              {lookCount > 0 ? needsALookLabel(lookCount) : 'Sync details'}
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </div>
+        )}
       </div>
     </SettingsSection>
   )

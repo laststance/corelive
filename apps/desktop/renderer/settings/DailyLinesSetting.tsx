@@ -51,10 +51,11 @@ function readEdited(): Edited {
 /**
  * The list of lines CoreLive puts into a note once a day.
  *
- * Rendered in the LiveEditor section of {@link ElectronSettingsPage}. Saving sends one worker
+ * Rendered in the Daily lines section of {@link ElectronSettingsPage}. Saving sends one worker
  * command, which also brings today's note up to date. An empty list turns the feature off.
  *
- * It is the one setting with a Save button: saving writes into the note, and a half typed line must not get there.
+ * It waits for Save like the form of a category: saving writes into the note, and a half typed line must not get there.
+ * Cancel brings the saved list back.
  *
  * @param onChanged - Gets whether changes wait for Save, for the mark in the list of sections.
  * @example <DailyLinesSetting onChanged={setIsChanged} />
@@ -152,13 +153,27 @@ export function DailyLinesSetting({
       // Without the saved list to follow, the form keeps what was typed.
       if (!outcome.isUnread) setEdited(UNCHANGED)
       keepEdited(UNCHANGED)
-      setMessage({ kind: 'saved', text: 'Saved.' })
+      setMessage({
+        kind: 'saved',
+        text:
+          lines.length === 0
+            ? 'Saved. Daily lines are off.'
+            : `Saved. Your lines go to ${paths.get(categoryId) ?? 'your note'}.`,
+      })
       // Save is off now, so the focus goes back to the lines when they are writable again.
       requestAnimationFrame(() => field.current?.focus())
       onChanged?.(false)
     } finally {
       setIsSaving(false)
     }
+  }
+
+  const cancel = (): void => {
+    setEdited(UNCHANGED)
+    keepEdited(UNCHANGED)
+    setMessage(null)
+    onChanged?.(false)
+    field.current?.focus()
   }
 
   return (
@@ -213,6 +228,17 @@ export function DailyLinesSetting({
         <Button type="submit" size="sm" disabled={!isChanged || isSaving}>
           Save
         </Button>
+        {isChanged && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={isSaving}
+            onClick={cancel}
+          >
+            Cancel
+          </Button>
+        )}
         <p
           role={message?.kind === 'refused' ? 'alert' : 'status'}
           className={

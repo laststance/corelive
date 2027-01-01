@@ -1,6 +1,13 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest'
-import { createEvent, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -24,9 +31,10 @@ function renderCaptureBox(initialValue = ''): {
       <KeybindingCaptureInput
         value={value}
         ariaLabel="Toggle LiveEditor"
-        onChange={(accelerator) => {
+        onChange={async (accelerator) => {
           onChange(accelerator)
           setValue(accelerator)
+          return true
         }}
       />
     )
@@ -169,7 +177,7 @@ describe('KeybindingCaptureInput', () => {
     expect(composing.defaultPrevented).toBe(false)
   })
 
-  test('captures a lone Right Option pressed and released by itself', () => {
+  test('captures a lone Right Option pressed and released by itself', async () => {
     // Arrange
     const { onChange, button } = renderCaptureBox()
 
@@ -181,7 +189,51 @@ describe('KeybindingCaptureInput', () => {
     // Assert: the clean press→release commits the native lone-modifier binding,
     // and the box shows its labelled glyph.
     expect(onChange).toHaveBeenCalledWith('lone-modifier:rightOption')
-    expect(button).toHaveTextContent('Right ⌥')
+    await waitFor(() => expect(button).toHaveTextContent('Right ⌥'))
+  })
+
+  // Value: protects=a second try right after a refusal; fails_when="Choose other keys." stands there and the box does not listen, or Escape goes on to the window and closes it; no_claim=which keys are refused.
+  test('goes on listening after refused keys, until other ones are taken', async () => {
+    // Arrange
+    const onKeyDown = vi.fn()
+    const onChange = vi.fn(
+      async (accelerator: string) => accelerator !== 'CommandOrControl+C',
+    )
+    render(
+      <div onKeyDown={onKeyDown}>
+        <KeybindingCaptureInput
+          value="Alt+Space"
+          ariaLabel="Toggle LiveEditor"
+          onChange={onChange}
+        />
+      </div>,
+    )
+    const button = screen.getByLabelText('Toggle LiveEditor')
+    fireEvent.click(button)
+
+    // Act
+    fireEvent.keyDown(button, { code: 'KeyC', metaKey: true })
+    await act(async () => undefined)
+
+    // Assert
+    expect(button).toHaveTextContent('Press keys…')
+
+    // Act
+    fireEvent.keyDown(button, { code: 'KeyK', metaKey: true })
+
+    // Assert
+    await waitFor(() => expect(button).toHaveTextContent('⌥ space'))
+    expect(onChange).toHaveBeenLastCalledWith('CommandOrControl+K')
+
+    // Act
+    fireEvent.click(button)
+    fireEvent.keyDown(button, { code: 'KeyC', metaKey: true })
+    await act(async () => undefined)
+    fireEvent.keyDown(button, { code: 'Escape' })
+
+    // Assert
+    expect(button).toHaveTextContent('⌥ space')
+    expect(onKeyDown).not.toHaveBeenCalled()
   })
 
   test('distinguishes the left modifier from the right when captured alone', () => {

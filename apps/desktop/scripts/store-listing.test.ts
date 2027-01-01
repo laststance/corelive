@@ -165,7 +165,7 @@ test('the listing and the privacy page say the same about the Limited Use requir
   )
 })
 
-// Value: protects=the decision to connect an agent or Chrome; fails_when=one of these articles no longer says it before its steps; no_claim=the sentence in Settings, which AgentsSection.test.tsx covers.
+// Value: protects=the decision to connect an agent or Chrome; fails_when=one of these articles no longer says it before its steps; no_claim=the sentence in Settings, which AgentsSettings.test.tsx covers.
 test.each(['ai-agents', 'cursor', 'chrome'])(
   'the help article %s says before its steps that an agent reads lines from Chrome and may send them on',
   (slug) => {

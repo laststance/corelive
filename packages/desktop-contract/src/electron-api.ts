@@ -10,6 +10,7 @@
 
 import type { AppPlaceAPI } from './app-place'
 import type { AppUpdateAPI } from './app-update'
+import type { HelpArticle } from './constants'
 import type { ConfigSection, UpdaterStatus, IPCResponse } from './ipc'
 import type { OfflineEditorAPI, SettingsWindowAPI } from './offline-editor-api'
 
@@ -166,8 +167,10 @@ export interface ElectronSettingsAPI {
    * @returns Promise resolving to the remembered section, or null before the first one.
    */
   lastSection: (section: string | null) => Promise<string | null>
-  /** Opens the documentation of CoreLive in the browser, like Help ▸ Documentation. */
-  openDocumentation: () => Promise<void>
+  /** Opens the documentation of CoreLive in the browser, like Help ▸ Documentation.
+   * @param article - The article that it opens with, or null for the first page.
+   */
+  openDocumentation: (article: HelpArticle | null) => Promise<void>
   /** Puts the Settings window away. */
   close: () => Promise<void>
   /**

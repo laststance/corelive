@@ -7,7 +7,6 @@ import { runNowAndOnWindowFocus } from '../lib/runNowAndOnWindowFocus'
 import { SettingsGroup } from '../SettingRow'
 import { useSettingsSectionVisible } from '../SettingsNavigation'
 import { useSettings } from '../SettingsProvider'
-import { SettingsSection } from '../SettingsSection'
 
 import { AgentRowItem } from './AgentRowItem'
 import { CopyText } from './CopyText'
@@ -21,16 +20,16 @@ const PLACE_NOTICES: Record<AgentList['place'], string | null> = {
 }
 
 /**
- * Settings ▸ AI agents: one press connects an agent on this Mac with CoreLive.
+ * AI agents in Settings ▸ Connections: one press connects an agent on this Mac with CoreLive.
  *
  * Main looks for the agents only while this section can be seen, and again whenever the person
  * comes back to the window, for example from Terminal. Mounted by {@link ElectronSettingsPage}.
  *
- * @example <AgentsSection />
+ * @example <AgentsSettings />
  */
-export function AgentsSection() {
+export function AgentsSettings() {
   const { api } = useSettings()
-  const isVisible = useSettingsSectionVisible('AI agents')
+  const isVisible = useSettingsSectionVisible('Connections')
   const [list, setList] = useState<AgentList | null>(null)
   const [isLost, setIsLost] = useState(false)
   // Counts the starts and ends of changes, so that an older look never covers a newer answer.
@@ -85,11 +84,14 @@ export function AgentsSection() {
     notice =
       'CoreLive could not look for agents. Come back to this window to try again.'
   return (
-    <SettingsSection
-      label="AI agents"
-      about="A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step."
-    >
-      <SettingsGroup title="Agents on this Mac">
+    <>
+      <SettingsGroup title="AI agents" setting="ai-agents">
+        <p className="type-small leading-5 text-pretty text-muted-foreground">
+          A connected agent can read and change your notes, finished lines (also
+          those from Chrome), categories and settings, and may send what it
+          reads to the company that runs its model. CoreLive does not ask before
+          each step.
+        </p>
         <div role="status" className="type-small leading-5 empty:hidden">
           {notice && <p>{notice}</p>}
         </div>
@@ -125,6 +127,6 @@ export function AgentsSection() {
           </div>
         </SettingsGroup>
       )}
-    </SettingsSection>
+    </>
   )
 }
