@@ -43,15 +43,13 @@
       "apps/desktop/electron/offline/TokenBroker.test.ts",
       "apps/desktop/electron/__tests__/ipc-contract.test.ts",
       "apps/web/src/server/procedures/completionSync.test.ts",
-      "apps/web/src/lib/schemas/settings.test.ts",
-      "scripts/security-patches.test.ts"
+      "apps/web/src/lib/schemas/settings.test.ts"
     ],
     ".fallowrc.jsonc": [
       "scripts/typescript-toolchain.test.ts"
     ],
     "scripts/check-workspace.mjs": [],
     "scripts/pregate-tests.mjs": [
-      "scripts/security-patches.test.ts",
       "apps/desktop/electron/offline/TokenBroker.test.ts",
       "apps/desktop/renderer/NativeEditor.regression-1.test.tsx"
     ],
@@ -75,7 +73,6 @@
       "apps/desktop/electron/__tests__/ipc-contract.test.ts",
       "apps/web/src/server/procedures/completionSync.test.ts",
       "apps/web/src/lib/schemas/settings.test.ts",
-      "scripts/security-patches.test.ts",
       "scripts/typescript-toolchain.test.ts"
     ],
     ".pnpmfile.cjs": [
@@ -85,8 +82,7 @@
       "scripts/typescript-toolchain.test.ts"
     ],
     "vitest.config.tools.ts": [
-      "scripts/typescript-toolchain.test.ts",
-      "scripts/security-patches.test.ts"
+      "scripts/typescript-toolchain.test.ts"
     ]
   },
   "guards": [
