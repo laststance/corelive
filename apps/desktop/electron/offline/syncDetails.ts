@@ -225,15 +225,8 @@ export function applySyncDetailAction(
     case 'use-mac-value': {
       if (!category || !syncField)
         throw new WorkspaceCommandError('record-unavailable')
-      if (syncField === 'parentLocalId') {
-        // Its new main category can be a subcategory by now, and no list shows what stands in one.
-        const verdict = validateCategoryAction(state.categories, {
-          type: 'reparent',
-          id: localId,
-          parentId: marker.localValue,
-        })
-        if (!verdict.ok) throw new WorkspaceCommandError(verdict.reason)
-      }
+      if (syncField === 'parentLocalId')
+        assertCanStandIn(state, localId, marker.localValue)
       setFieldValue(category, syncField, marker.localValue)
       category.fieldRevisions[syncField]++
       clearMarker(binding, localId, field)
@@ -293,6 +286,27 @@ export function applySyncDetailAction(
       return
     }
   }
+}
+
+/**
+ * Checks that a category can go to the place that the person wanted for it.
+ *
+ * Its new main category can be a subcategory by now, and no list shows what stands in one.
+ *
+ * @throws {@link WorkspaceCommandError} the reason why it cannot go there.
+ * @example assertCanStandIn(state, booksId, workId)
+ */
+function assertCanStandIn(
+  state: OfflineWorkspace,
+  localId: string,
+  parentId: string | null,
+): void {
+  const verdict = validateCategoryAction(state.categories, {
+    type: 'reparent',
+    id: localId,
+    parentId,
+  })
+  if (!verdict.ok) throw new WorkspaceCommandError(verdict.reason)
 }
 
 /** The bound child whose name blocked the delete. */
