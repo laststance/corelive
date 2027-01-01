@@ -75,6 +75,18 @@ export function useEditorInput(options: {
       end: event.currentTarget.selectionEnd,
     }
   }
+  /** Where an input method or dictation began a word right behind a finished line, without a key before it. */
+  const wordStart = useRef<number | null>(null)
+  /** Tells whether the next letters belong on a new line: nothing was written since the finish, and the caret is at its end. */
+  const isAtNextLine = ({
+    value,
+    selectionStart,
+    selectionEnd,
+  }: HTMLTextAreaElement): boolean =>
+    !options.isNotesOnly &&
+    selectionStart === selectionEnd &&
+    options.isAfterFinish?.() === true &&
+    isAtFinishedEnd(value, selectionStart)
   /**
    * Starts a new line when somebody goes on writing at the end of a finished one.
    *
@@ -83,22 +95,43 @@ export function useEditorInput(options: {
    * the line, so their letters stay in it. The browser inserts the line break itself, so that its
    * undo history and the store see it like a typed one.
    * @param field - The note, just before new letters arrive.
+   * @param text - Text that goes in together with the line break.
    * @returns Whether a new line was started.
    * @example leaveFinishedLine(textarea)
    */
-  const leaveFinishedLine = (field: HTMLTextAreaElement): boolean => {
-    const { value, selectionStart, selectionEnd } = field
-    if (
-      options.isNotesOnly ||
-      selectionStart !== selectionEnd ||
-      !options.isAfterFinish?.()
-    )
-      return false
-    if (!isAtFinishedEnd(value, selectionStart)) return false
+  const leaveFinishedLine = (
+    field: HTMLTextAreaElement,
+    text = '',
+  ): boolean => {
+    if (!isAtNextLine(field)) return false
+    const { selectionStart, selectionEnd } = field
     // Without the place of the edit, rows with the same text would lose their finished mark.
     pendingEdit.current = { start: selectionStart, end: selectionEnd }
-    document.execCommand('insertText', false, '\n')
+    document.execCommand('insertText', false, `\n${text}`)
     return true
+  }
+  /**
+   * Takes a text that arrives at once and without a key, as dictation writes it.
+   *
+   * Behind a finished line it goes in together with its line break. Chromium then puts the caret where
+   * the text alone would end, one letter too early and inside its last word, so it is moved there.
+   */
+  const insertDictated = (
+    field: HTMLTextAreaElement,
+    text: string,
+    event: InputEvent<HTMLTextAreaElement>,
+  ): void => {
+    const end = field.selectionStart + 1 + text.length
+    if (!leaveFinishedLine(field, text)) {
+      capture(event)
+      return
+    }
+    event.preventDefault()
+    setTimeout(() => {
+      const isThere = field.value.slice(0, end).endsWith(`\n${text}`)
+      if (isThere && field.selectionStart === end - 1)
+        field.setSelectionRange(end, end)
+    })
   }
   const selection = (event: SyntheticEvent<HTMLTextAreaElement>): void => {
     options.onSelection?.({
@@ -136,6 +169,10 @@ export function useEditorInput(options: {
           typeof data === 'string' &&
           data !== '' &&
           !data.startsWith('\n')
+        if (isTyped && data.length > 1) {
+          insertDictated(event.currentTarget, data, event)
+          return
+        }
         const isLeft = isTyped && leaveFinishedLine(event.currentTarget)
         // The new line stands for the space that somebody types between two things.
         if (isLeft && data.trim() === '') event.preventDefault()
@@ -156,9 +193,28 @@ export function useEditorInput(options: {
         selection(event)
       },
       onSelect: selection,
-      onCompositionStart: (): void => options.onComposition?.(true),
-      onCompositionEnd: (_event: CompositionEvent<HTMLTextAreaElement>): void =>
-        options.onComposition?.(false),
+      onCompositionStart: ({
+        currentTarget: field,
+      }: CompositionEvent<HTMLTextAreaElement>): void => {
+        // Dictation can start a word without a key, and nobody may change the text under it.
+        wordStart.current = isAtNextLine(field) ? field.selectionStart : null
+        options.onComposition?.(true)
+      },
+      onCompositionEnd: ({
+        currentTarget: field,
+      }: CompositionEvent<HTMLTextAreaElement>): void => {
+        options.onComposition?.(false)
+        const start = wordStart.current
+        wordStart.current = null
+        const caret = field.selectionStart
+        // Nothing was written, or the word was taken back.
+        if (start === null || caret <= start) return
+        // The word is done, so it gets the new line that a typed one has from its first letter.
+        field.setSelectionRange(start, start)
+        pendingEdit.current = { start, end: start }
+        document.execCommand('insertText', false, '\n')
+        field.setSelectionRange(caret + 1, caret + 1)
+      },
       onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>): void => {
         if (
           event.key.toLowerCase() === 'z' &&

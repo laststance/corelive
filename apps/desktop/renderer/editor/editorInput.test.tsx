@@ -154,6 +154,77 @@ function typed(data: string): Event {
   return Object.assign(new Event('textInput', { bubbles: true }), { data })
 }
 
+// Value: protects=dictated words and the letters after them; fails_when=the line break goes in alone, and Chromium leaves the caret inside the last word; no_claim=what the browser and a dictation app send, which was tried in the real app.
+test('a dictated text at the end of a finished line goes in whole, with its new line, and the caret stands behind it', () => {
+  // Arrange: Chromium puts the caret where the text alone would end
+  vi.useFakeTimers()
+  const { field } = openField(false, FINISHED)
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+  const dictated = Object.assign(
+    new Event('textInput', { bubbles: true, cancelable: true }),
+    { data: 'Dictated words' },
+  )
+
+  // Act
+  fireEvent(field, dictated)
+  field.value = `${FINISHED}\nDictated words`
+  field.setSelectionRange(field.value.length - 1, field.value.length - 1)
+  vi.runAllTimers()
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith(
+    'insertText',
+    false,
+    '\nDictated words',
+  )
+  expect(dictated.defaultPrevented).toBe(true)
+  expect(field.selectionStart).toBe(`${FINISHED}\nDictated words`.length)
+  vi.useRealTimers()
+})
+
+test('a dictated text anywhere else goes in as the browser does it', () => {
+  // Arrange
+  const { field } = openField(false, 'Water the plants')
+  field.setSelectionRange(5, 5)
+  const dictated = Object.assign(
+    new Event('textInput', { bubbles: true, cancelable: true }),
+    { data: ' all of' },
+  )
+
+  // Act
+  fireEvent(field, dictated)
+
+  // Assert
+  expect(insertText).not.toHaveBeenCalled()
+  expect(dictated.defaultPrevented).toBe(false)
+})
+
+// Value: protects=a word that dictation writes without a key; fails_when=it becomes a part of the struck line, or a word that is taken back leaves an empty line; no_claim=the browser's own insert.
+test.each([
+  ['a word', `${FINISHED}日本語`, 1],
+  ['nothing, because it was taken back', FINISHED, 0],
+])(
+  'an input method that starts without a key and ends with %s',
+  (_what, text, lineBreaks) => {
+    // Arrange
+    const { field } = openField(false, FINISHED)
+    field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+    // Act
+    fireEvent.compositionStart(field)
+    field.value = text
+    field.setSelectionRange(text.length, text.length)
+    fireEvent.compositionEnd(field)
+
+    // Assert
+    expect(insertText).toHaveBeenCalledTimes(lineBreaks)
+    if (lineBreaks) {
+      expect(insertText).toHaveBeenCalledWith('insertText', false, '\n')
+      expect(field.selectionStart).toBe(text.length)
+    }
+  },
+)
+
 // Value: protects=correcting a word in a finished line, and plain writing; fails_when=a line break comes where nobody asked; no_claim=none beyond protects.
 test.each([
   ['inside a finished line', FINISHED, 10, false],
