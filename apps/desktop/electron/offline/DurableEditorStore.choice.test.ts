@@ -969,6 +969,8 @@ test('a page that starts anew has the unsaved letters of every note, and Retry s
     save: 'failed',
     unsavedCategoryCount: 2,
   })
+  // Writing goes on behind the letters that came back.
+  expect(page.getSelection()).toMatchObject({ start: 6, end: 6 })
   void choose(page, CATEGORY_TWO)
   expect(seen(page)).toEqual([CATEGORY_TWO, 'Destination writing Pay'])
 
@@ -1021,6 +1023,83 @@ test('a note into which the deleted one goes keeps its unsaved letters in sight,
   )
 })
 
+// Value: protects=letters typed into a note whose last line was finished and cleared; fails_when=the empty note is taken for one that has gone into the next one, and the letters go there; no_claim=none beyond protects.
+test.each(['at once', 'after another look at the note'])(
+  'letters typed after the only line was finished and cleared stay in their note, %s',
+  async (when) => {
+    // Arrange: a note without any row
+    const fixture = await createFixture('First', true)
+    const { store } = fixture
+    expect(await store.completeAt(0)).toBe(true)
+    if (when !== 'at once') {
+      await choose(store, CATEGORY_TWO)
+      await choose(store, CATEGORY_ONE)
+    }
+
+    // Act
+    type(store, 'Buy milk')
+    const choosing = choose(store, CATEGORY_TWO)
+    const atOnce = seen(store)
+    await choosing
+    await store.flush()
+
+    // Assert
+    expect(atOnce).toEqual([CATEGORY_TWO, 'Destination writing'])
+    expect(await fixture.saved(CATEGORY_ONE)).toBe('Buy milk')
+    expect(await fixture.saved(CATEGORY_TWO)).toBe('Destination writing')
+  },
+)
+
+// Value: protects=the word that somebody is writing in an empty note while its category is merged into another one; fails_when=the note changes under the fingers, and the word is torn into two notes; no_claim=where the word stands.
+test('a word begun in an empty note stays whole when an agent merges its category into another one', async () => {
+  // Arrange
+  const fixture = await createFixture('First', false, [], [], 3)
+  const { store } = fixture
+  await choose(store, CATEGORY_THREE)
+  type(store, 'Buy mi')
+  const command = {
+    type: 'categoryDelete',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_THREE,
+    destinationId: CATEGORY_ONE,
+  } as const
+  fixture.draftNow.mockImplementation(
+    () => fixture.known.get(CATEGORY_ONE) ?? null,
+  )
+
+  // Act
+  await meanwhile(fixture, command)
+  type(store, 'lk')
+  await store.flush()
+
+  // Assert
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('Buy milk\nFirst')
+  expect(seen(store)).toEqual([CATEGORY_ONE, 'Buy milk\nFirst'])
+})
+
+// Value: protects=letters of two notes at once while the disk is full; fails_when=main has only those of the first one, and the page dies; no_claim=how main keeps them, see OfflineEditorController.test.ts.
+test('when the disk refuses a save, main has the letters of every note', async () => {
+  // Arrange
+  const fixture = await createFixture('First')
+  const { store, command } = fixture
+  refuse(fixture, 10)
+  type(store, '!')
+  await choose(store, CATEGORY_TWO)
+  type(store, ' Pay')
+
+  // Act
+  expect(await store.flush()).toBe(false)
+
+  // Assert
+  const sent = command.mock.calls.flatMap(([, { type, ...input }]) =>
+    type === 'save' && 'rows' in input
+      ? [input.rows.map(({ text }) => text).join('\n')]
+      : [],
+  )
+  expect(sent).toContain('First!')
+  expect(sent).toContain('Destination writing Pay')
+})
+
 // Value: protects=the last letters before a new category; fails_when=they wait for a pause in the typing there, so that a crash takes them away; no_claim=none beyond protects.
 test('letters of the note before are saved at once when a new category opens, also while somebody types on', async () => {
   // Arrange
@@ -1040,3 +1119,83 @@ test('letters of the note before are saved at once when a new category opens, al
   // Assert
   expect(await fixture.saved(CATEGORY_ONE)).toBe('First!')
 })
+
+// Value: protects=writing that only main still has; fails_when=a page that cannot read its note says that all is saved, so that main throws it away at the exit, or puts it over letters that were typed there since; no_claim=how main keeps it.
+test('a page that cannot read a note with unsaved letters says no to an exit, and brings them back as soon as it can', async () => {
+  // Arrange: the disk does not even read the note
+  const fixture = await createFixture('First')
+  const before = await fixture.host.snapshot()
+  if (before.phase !== 'ready') throw new Error('Workspace not prepared')
+  fixture.publish({
+    ...before,
+    unsavedDrafts: [
+      {
+        type: 'save',
+        commandId: randomUUID(),
+        categoryId: CATEGORY_TWO,
+        baseRevision: 0,
+        rows: [{ id: randomUUID(), text: 'Destination writing Pay' }],
+      },
+    ],
+  })
+  const read = fixture.host.draft
+  fixture.host.draft = async () => {
+    throw new Error('The disk refuses to read')
+  }
+  const page = new DurableEditorStore(fixture.host)
+
+  // Act / Assert
+  await page.connect()
+  expect(page.getSnapshot()).toMatchObject({ text: 'First', save: 'failed' })
+  expect(await page.flush()).toBe(false)
+
+  // Act: the writer opens the note while another command has no answer yet
+  type(page, '!')
+  const delivery = fixture.hold('save')
+  void page.flush()
+  await delivery.ready()
+  const choosing = choose(page, CATEGORY_TWO)
+  type(page, ' the rent')
+  const atOnce = seen(page)
+  delivery.release()
+  await choosing
+  fixture.host.draft = read
+
+  // Assert
+  expect(atOnce).toEqual([CATEGORY_TWO, 'Destination writing Pay the rent'])
+  expect(await page.retry()).toBe(true)
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('First!')
+  expect(await fixture.saved(CATEGORY_TWO)).toBe(
+    'Destination writing Pay the rent',
+  )
+  expect(page.getSnapshot()).toMatchObject({ save: 'saved', error: null })
+  page.disconnect()
+})
+
+// Value: protects=a line that was finished just before; fails_when=somebody types on before the answer, in a note with two equal lines above, such as empty ones, and the line is open again or comes back into the note; no_claim=letters typed into the line itself.
+test.each([
+  ['stays finished', false, 'One\n\nTwo\n\n- [x] Tea\nMilk'],
+  ['stays away', true, 'One\n\nTwo\n\nMilk'],
+])(
+  'a line that was just finished %s when somebody types on below two empty lines at once',
+  async (_what, clears, expected) => {
+    // Arrange
+    const fixture = await createFixture('One\n\nTwo\n\nTea', clears)
+    const { store } = fixture
+    const delivery = fixture.hold('complete')
+    const finishing = store.completeAt(store.getSelection().start)
+    await delivery.ready()
+
+    // Act: a wrong letter too. Backspace does not say which of two equal lines it stands below.
+    type(store, '\nMilkk')
+    const { text } = store.getSnapshot()
+    store.edit(text.slice(0, -1), { start: text.length, end: text.length })
+    delivery.release()
+    await finishing
+    await store.flush()
+
+    // Assert
+    expect(seen(store)[1]).toBe(expected)
+    expect(await fixture.saved(CATEGORY_ONE)).toBe(expected)
+  },
+)

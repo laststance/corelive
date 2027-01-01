@@ -39,6 +39,8 @@ type Buffer = {
   /** The version that the last finish was made of; letters typed since then make a higher one. */
   finishedVersion: number
   acknowledged: number
+  /** The version that main got last, whether the disk took it or not. */
+  sent: number
   edits: DraftEdit[]
   selection: EditorSelection
   selectionInputVersion: number
@@ -46,6 +48,7 @@ type Buffer = {
   error: string | null
   saveFailed: boolean
 }
+type SaveCommand = Extract<WorkspaceCommand, { type: 'save' }>
 type PendingCommand = {
   buffer: Buffer
   generation: number
@@ -164,6 +167,8 @@ export class DurableEditorStore {
   private current: Buffer | null = null
   /** The note that was chosen here, until main has saved the choice. It is open already, and takes the letters. */
   private opened: Buffer | null = null
+  /** Writing that main could not save for the page before this one, and that this page has not taken in yet. */
+  private untaken: SaveCommand[] = []
   /** How many notes were chosen here. Only the last choice counts, also when an earlier one is answered later. */
   private choices = 0
   private pending: PendingCommand | null = null
@@ -275,10 +280,16 @@ export class DurableEditorStore {
         // Delivery order across notifications and invoke replies is not authoritative.
         const newest: OfflineEditorSnapshot =
           queued && !this.isOlderSnapshot(queued, snapshot) ? queued : snapshot
+        // What this very page has sent is not missing here.
+        if (newest.phase === 'ready')
+          this.untaken = (newest.unsavedDrafts ?? []).filter(
+            ({ categoryId }) =>
+              !this.findBuffer(newest.workspace.ownerId, categoryId)?.version,
+          )
         this.receive(newest)
         // In the queue, so that no exit before its end can take all writing for saved.
-        if (newest.phase === 'ready' && newest.unsavedDrafts)
-          await this.enqueue(async () => this.restoreOtherNotes(connection))
+        if (this.untaken.length > 0)
+          await this.enqueue(async () => this.takeInUnsaved())
       }
     } catch {
       if (connection === this.connection) {
@@ -405,8 +416,7 @@ export class DurableEditorStore {
       .filter((buffer) => buffer.generation === generation)
       .map((buffer) => ({ buffer, version: buffer.version }))
     return this.enqueue(async () => {
-      for (const { buffer, version } of captures)
-        if (!(await this.saveThrough(buffer, generation, version))) return false
+      if (!(await this.saveAll(captures, generation))) return false
       // Whoever asked means the note on the screen, and main has to know it.
       return this.saveChoice(generation)
     })
@@ -423,8 +433,7 @@ export class DurableEditorStore {
       .map((buffer) => ({ buffer, version: buffer.version }))
     if (captures.some(({ buffer }) => buffer.composing)) return false
     return this.enqueue(async () => {
-      for (const { buffer, version } of captures)
-        if (!(await this.saveThrough(buffer, generation, version))) return false
+      if (!(await this.saveAll(captures, generation))) return false
       // Resolving a previous-generation command can expose newer retained edits in that same account.
       const started = Date.now()
       for (let pass = 0; pass < 8 && Date.now() - started < 10000; pass++) {
@@ -453,6 +462,35 @@ export class DurableEditorStore {
         return false
       return true
     })
+  }
+
+  /** Saves the writing of several notes, each up to its version, and what the page before this one could not save.
+   * @returns Whether all of it is on the disk. After a refusal, main has the letters of every note, for a page that
+   * starts anew.
+   * @example if (!(await this.saveAll(captures, generation))) return false
+   */
+  private async saveAll(
+    captures: { buffer: Buffer; version: number }[],
+    generation: number,
+  ): Promise<boolean> {
+    let isSaved = true
+    for (const { buffer, version } of captures)
+      isSaved &&= await this.saveThrough(buffer, generation, version)
+    if (isSaved) return this.takeInUnsaved()
+    for (const buffer of this.buffers) {
+      if (
+        buffer.generation !== generation ||
+        !buffer.edits.length ||
+        buffer.sent === buffer.version
+      )
+        continue
+      buffer.sent = buffer.version
+      // Nobody waits for it. When the disk takes it after all, the next save finds the rows there.
+      void this.host
+        .command(generation, this.saveCommandOf(buffer, buffer.rows))
+        .catch(() => undefined)
+    }
+    return false
   }
 
   /**
@@ -1105,17 +1143,27 @@ export class DurableEditorStore {
       version,
       rebaseAttempts,
       submittedRows: rows,
-      command: {
-        type: 'save',
-        commandId: crypto.randomUUID(),
-        categoryId: buffer.categoryId,
-        baseRevision: buffer.base.revision,
-        rows,
-      },
+      command: this.saveCommandOf(buffer, rows),
     }
     const isSaved = await this.send(pending)
     if (isSaved && refusal) uncertain!.buffer.error = refusal
     return isSaved
+  }
+
+  /** Writes down the save of a note.
+   * @example const command = this.saveCommandOf(buffer, rows)
+   */
+  private saveCommandOf(
+    { categoryId, base }: Buffer,
+    rows: DraftRow[],
+  ): SaveCommand {
+    return {
+      type: 'save',
+      commandId: crypto.randomUUID(),
+      categoryId,
+      baseRevision: base.revision,
+      rows,
+    }
   }
 
   /** Retains the exact wire command across a lost response and publishes only generation-matched results.
@@ -1125,6 +1173,7 @@ export class DurableEditorStore {
     const { buffer, generation, command } = pending
     this.pending = pending
     this.uncertain.set(buffer.ownerId, pending)
+    if (command.type === 'save') buffer.sent = pending.version
     buffer.error = null
     this.publish()
     try {
@@ -1515,49 +1564,58 @@ export class DurableEditorStore {
       selected.draft.revision >= buffer.base.revision
     )
       this.acceptDraft(buffer, selected, buffer.acknowledged)
-    const dirty = this.main.unsavedDrafts?.find(
-      ({ categoryId }) => categoryId === buffer.categoryId,
-    )
-    if (dirty && buffer.version === 0) this.restoreUnsaved(buffer, dirty.rows)
   }
 
   /** Brings back writing that main could not save for the page before this one.
-   * @example this.restoreUnsaved(buffer, dirty.rows)
+   * @example this.restoreUnsaved(buffer, unsaved)
    */
-  private restoreUnsaved(buffer: Buffer, rows: DraftRow[]): void {
+  private restoreUnsaved(buffer: Buffer, unsaved: SaveCommand): void {
+    this.untaken = this.untaken.filter((each) => each !== unsaved)
+    const known = new Set(buffer.rows.map(({ id }) => id))
+    const isAsItWas =
+      unsaved.categoryId === buffer.categoryId &&
+      unsaved.baseRevision === buffer.base.revision &&
+      buffer.version === 0
+    const rows = isAsItWas
+      ? unsaved.rows
+      : // Somebody has changed the note since, or another one has taken over. Lines that are not there come back.
+        [...buffer.rows, ...unsaved.rows.filter(({ id }) => !known.has(id))]
+    const before = buffer.rows
     buffer.edits = diffDraftRows(buffer.base.rows, rows, ++buffer.version)
     buffer.rows = applyDraftEdits(buffer.base.rows, buffer.edits)
+    // A caret at the end stays behind the last letter. Anywhere else, it stays in its line.
+    const end = rowsText(buffer.rows).length
+    buffer.selection =
+      buffer.selection.end === rowsText(before).length
+        ? { start: end, end, direction: 'none' }
+        : remapEditorSelection(before, buffer.rows, buffer.selection)
     buffer.error = 'Writing is not saved on this Mac.'
     buffer.saveFailed = true
   }
 
   /** Does the same for the notes that are not open. Nobody would see otherwise that they have unsaved writing.
-   * @example await this.restoreOtherNotes(connection)
+   * @returns Whether this page knows of all unsaved writing. When a note cannot be read, Retry and each exit try again.
+   * @example if (!(await this.takeInUnsaved())) return false
    */
-  private async restoreOtherNotes(connection: number): Promise<boolean> {
-    if (this.main.phase !== 'ready') return false
-    const { generation, unsavedDrafts = [], workspace } = this.main
-    const { ownerId } = workspace
-    for (const { categoryId, rows } of unsavedDrafts) {
-      if (this.findBuffer(ownerId, categoryId)) continue
+  private async takeInUnsaved(): Promise<boolean> {
+    for (const unsaved of this.untaken) {
+      if (this.main.phase !== 'ready') return false
+      const { generation, workspace } = this.main
+      const { ownerId, categories, selectedCategoryId, draft } = workspace
+      const isListed = categories.some(({ id }) => id === unsaved.categoryId)
       const record = await this.host
-        .draft(generation, categoryId)
-        .catch(() => null)
-      if (!record || connection !== this.connection) continue
-      if (this.findBuffer(ownerId, categoryId)) continue
+        .draft(generation, unsaved.categoryId)
+        // A category that is gone without a trace has no note any more, so its writing comes into the open one.
+        .catch(() =>
+          isListed ? null : { categoryId: selectedCategoryId, draft },
+        )
+      if (!record) continue
       const buffer =
         this.findBuffer(ownerId, record.categoryId) ??
         this.addBuffer(ownerId, generation, record)
-      // In the note that took over its category, only the lines that did not come along are missing.
-      const known = new Set(buffer.rows.map(({ id }) => id))
-      this.restoreUnsaved(
-        buffer,
-        record.categoryId === categoryId
-          ? rows
-          : [...buffer.rows, ...rows.filter(({ id }) => !known.has(id))],
-      )
+      if (this.untaken.includes(unsaved)) this.restoreUnsaved(buffer, unsaved)
     }
-    return true
+    return this.untaken.length === 0
   }
 
   /**
@@ -1580,12 +1638,30 @@ export class DurableEditorStore {
       if (!isElsewhere || this.pending?.buffer === buffer || buffer.composing)
         continue
       const isGone = categories.every(({ id }) => id !== categoryId)
-      // Without that news, all lines have to be there: Undo can bring a single one back in another note.
+      // Without that news, all lines have to be there: Undo can bring a single one back in another note. A note whose
+      // only line was finished and cleared has no rows at all, and says nothing.
       const hasCome = isGone
-        ? base.rows.some(({ id }) => ids.has(id))
-        : base.rows.every(({ id }) => ids.has(id))
+        ? base.rows.some(({ id }) => ids.has(id)) ||
+          this.hasGoneEmpty(buffer, record)
+        : base.rows.length > 0 && base.rows.every(({ id }) => ids.has(id))
       if (hasCome) this.moveBuffer(buffer, record)
     }
+  }
+
+  /** Tells whether a note without any line on the disk has gone into another one. No line can tell, so main has to.
+   * Only letters that are not saved yet make that worth a question.
+   * @example if (this.hasGoneEmpty(buffer, record)) this.moveBuffer(buffer, record)
+   */
+  private hasGoneEmpty(
+    { generation, categoryId, base, edits }: Buffer,
+    record: OfflineDraftRecord,
+  ): boolean {
+    return (
+      edits.length > 0 &&
+      base.rows.every(({ text }) => text === '') &&
+      this.host.draftNow(generation, categoryId)?.categoryId ===
+        record.categoryId
+    )
   }
 
   /** Finds the note of a category in this window. After a merge, two can stand for one category: then it is the open
@@ -1628,6 +1704,7 @@ export class DurableEditorStore {
       version: 0,
       finishedVersion: 0,
       acknowledged: 0,
+      sent: 0,
       edits: [],
       selection: { start, end, direction: 'none' },
       selectionInputVersion: 0,
@@ -1636,6 +1713,8 @@ export class DurableEditorStore {
       saveFailed: false,
     }
     this.buffers.add(buffer)
+    const unsaved = this.untaken.find((each) => each.categoryId === categoryId)
+    if (unsaved) this.restoreUnsaved(buffer, unsaved)
     return buffer
   }
 
@@ -1825,6 +1904,7 @@ export class DurableEditorStore {
       : []
     const failed = Boolean(
       owned.some((item) => item.saveFailed) ||
+      (buffer && this.untaken.length > 0) ||
       (this.main.phase === 'ready' && this.main.storageError),
     )
     this.snapshot = {

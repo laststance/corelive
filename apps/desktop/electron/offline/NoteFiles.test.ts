@@ -96,6 +96,8 @@ async function startApp(note = '') {
   let pendingSwitch: string | null = null
   /** The note that the window names, when this workspace does not know of the last choice yet. */
   let openNoteId: string | null = null
+  /** The window fails to answer, once. */
+  let isWindowBroken = false
   /** The window can need its time for an answer. */
   let windowAnswers = Promise.resolve()
   /** The window saves one thing after the other. */
@@ -107,6 +109,10 @@ async function startApp(note = '') {
     const save = saving.then(async () => saveWindow(typed))
     saving = save
     await save
+    if (isWindowBroken) {
+      isWindowBroken = false
+      throw new Error('The window is gone')
+    }
     await windowAnswers
     return { saved: true, openNoteId: shown }
   }
@@ -189,6 +195,9 @@ async function startApp(note = '') {
     /** The writer has another note open, and only the window knows it. */
     openOnlyInWindow: (categoryId: string | null): void => {
       openNoteId = categoryId
+    },
+    breakWindow: (): void => {
+      isWindowBroken = true
     },
     /** Lets the window answer late from now on.
      * @returns Lets the answers come.
@@ -673,6 +682,28 @@ test('a second Command+S is done also when its window answers after the first sa
   void app.noteFiles.open()
   letIn()
   await Promise.all([first, second])
+
+  // Assert
+  expect(await readFile(path, 'utf8')).toBe('Three')
+})
+
+// Value: protects=each Command+S after one that went wrong; fails_when=a window that fails to answer once leaves something behind, so that no later save works; no_claim=why a window would fail.
+test('Command+S still works after the window has failed to answer one during a save', async () => {
+  // Arrange
+  const app = await startApp('One')
+  const path = app.path('Plan.md')
+  app.chooseToSave(path)
+  await app.noteFiles.save()
+  app.type('Two')
+  app.whileWriting(async () => {
+    app.breakWindow()
+    await expect(app.noteFiles.save()).rejects.toThrow('The window is gone')
+  })
+  await app.noteFiles.save()
+  app.type('Three')
+
+  // Act
+  await app.noteFiles.save()
 
   // Assert
   expect(await readFile(path, 'utf8')).toBe('Three')

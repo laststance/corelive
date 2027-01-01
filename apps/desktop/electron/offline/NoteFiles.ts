@@ -250,10 +250,15 @@ export class NoteFiles {
       return this.saveWith(async (note) => this.writeLinked(note))
     const now = this.deps.controller.getSnapshot()
     if (now.phase !== 'ready') return
-    const asking = this.deps.flush(now.generation).then(({ openNoteId }) => {
-      this.repeated.add(openNoteId ?? now.workspace.selectedCategoryId)
-      this.asked.delete(asking)
-    })
+    const asking = this.deps
+      .flush(now.generation)
+      .then(
+        ({ openNoteId }) =>
+          void this.repeated.add(
+            openNoteId ?? now.workspace.selectedCategoryId,
+          ),
+      )
+      .finally(() => this.asked.delete(asking))
     this.asked.add(asking)
     return asking
   }
@@ -273,7 +278,7 @@ export class NoteFiles {
         if (note && !(await write(note))) this.repeated.delete(note.category.id)
         while (this.repeated.size > 0 || this.asked.size > 0) {
           // Nothing else may begin before the window has named the note, or the press would be forgotten.
-          await Promise.all(this.asked)
+          await Promise.allSettled(this.asked)
           for (const categoryId of this.repeated) {
             this.repeated.delete(categoryId)
             const newer = await this.readNote(categoryId)

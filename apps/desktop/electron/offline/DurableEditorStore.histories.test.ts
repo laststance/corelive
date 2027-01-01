@@ -1,10 +1,12 @@
 /**
  * @fileoverview Made-up histories of a person who writes in several notes and goes from one to another without
- * waiting (#453). A real storage thread saves, its answers come late, an agent writes, chooses and merges
- * categories meanwhile, and now and then the disk refuses a change.
+ * waiting (#453). A real storage thread saves, its answers come late, an agent writes, finishes, chooses and merges
+ * categories meanwhile, the disk refuses to write or to read now and then, and the page dies and starts anew. Every
+ * other history has "Clear finished lines" on, so that notes become empty.
  *
  * Every word is written once and has a number. Whatever happens, each word has to be there once, whole, in the note
- * that was open when it was typed, or in the one that took over its writing.
+ * that was open when it was typed, or in the one that took over its writing, or in a finished line of that category
+ * that has left its note.
  *
  * Value: protects=every letter and the note it belongs to; fails_when=a late answer, a choice, an agent or a full disk
  * drops a letter, doubles it or puts it into another note, or window and disk do not agree in the end; no_claim=the
@@ -15,8 +17,13 @@
  */
 import { randomUUID } from 'node:crypto'
 
-import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
+import type {
+  OfflineEditorSnapshot,
+  WorkspaceCommand,
+} from '@corelive/desktop-contract/offline-workspace-v2'
 import { afterEach, expect, test } from 'vitest'
+
+import { DurableEditorStore } from '../../renderer/editor/DurableEditorStore'
 
 import { categoryUuid } from './deviceWorkspaceFixture'
 import {
@@ -25,7 +32,7 @@ import {
   LOCAL_ONLY_SYNC,
 } from './durableEditorStoreTestkit'
 
-const STEPS = 60
+const STEPS = 80
 const FIRST = Number(process.env.FROM ?? 1)
 const HISTORIES = Array.from(
   { length: Number(process.env.HISTORIES ?? 12) },
@@ -50,8 +57,9 @@ test.each(HISTORIES)(
   async (history) => {
     // Arrange
     const random = numbersOf(history)
-    const fixture = await createFixture('One', false, [], [], 3)
-    const { store, worker, host } = fixture
+    const fixture = await createFixture('One', history % 2 === 0, [], [], 3)
+    const { worker, host } = fixture
+    let { store } = fixture
     const did: string[] = []
     /** The categories that the lists show, and where the writing of a merged one is. */
     const live = [categoryUuid(1), categoryUuid(2), categoryUuid(3)]
@@ -62,8 +70,14 @@ test.each(HISTORIES)(
     }
     const pick = (): string => live[random(live.length)]!
     /** Each word with the category whose note was open. */
-    const words = new Map<string, string>()
+    const words = new Map([
+      ['One', categoryUuid(1)],
+      ['Destination writing', categoryUuid(2)],
+    ])
     const waiting: Promise<unknown>[] = []
+    const undone = new Set<string>()
+    /** Lines that somebody has finished, perhaps without an answer yet. Nobody writes on in them. */
+    const beingFinished = new Set<string>()
     let written = 0
     let open = 0
     let gate = Promise.resolve()
@@ -71,15 +85,39 @@ test.each(HISTORIES)(
 
     // Main saves, tells everybody, and then answers. The answer can be late, and the disk can refuse the change.
     let refusals = 0
+    /** What main keeps of refused saves for a page that starts anew. */
+    const unsaved = new Map<
+      string,
+      Extract<WorkspaceCommand, { type: 'save' }>
+    >()
     fixture.command.mockImplementation(async (generation, command) => {
       if (refusals > 0) {
         refusals--
+        if (command.type === 'save') unsaved.set(command.categoryId, command)
         return { ok: false, reason: 'storage-failed' }
       }
       const answer = await fixture.apply(generation, command)
+      if (command.type === 'save' && answer.ok)
+        unsaved.delete(command.categoryId)
       await gate
       return answer
     })
+    let refusedReads = 0
+    const read = host.draft
+    host.draft = async (generation, categoryId) => {
+      if (refusedReads-- > 0) throw new Error('The disk refuses to read')
+      return read(generation, categoryId)
+    }
+    let isTooLate = false
+    fixture.draftNow.mockImplementation((_, categoryId) =>
+      isTooLate ? null : (fixture.known.get(nowAt(categoryId)) ?? null),
+    )
+    /** Main knows what it has just done. Sometimes a page asks while that still waits behind something else. */
+    const tellMain = async (categoryId: string): Promise<void> => {
+      if (random(4) === 0) return
+      const record = await worker.call('draft', { categoryId })
+      fixture.known.set(record.categoryId, record)
+    }
     const meanwhile = async (command: WorkspaceCommand): Promise<void> => {
       const { writtenDraft: _, ...workspace } = await worker.call(
         'command',
@@ -91,6 +129,7 @@ test.each(HISTORIES)(
         sync: LOCAL_ONLY_SYNC,
         workspace,
       })
+      if ('categoryId' in command) await tellMain(command.categoryId)
     }
     /** The same for an agent that read the note before. It is refused when somebody has changed the note since. */
     const tryMeanwhile = async (command: WorkspaceCommand): Promise<boolean> =>
@@ -107,8 +146,23 @@ test.each(HISTORIES)(
       return main.workspace.selectedCategoryId
     }
 
+    const lineAt = (caret: number): string => {
+      const { text } = store.getSnapshot()
+      const from = text.lastIndexOf('\n', caret - 1) + 1
+      return text.slice(caret === 0 ? 0 : from).split('\n')[0]!
+    }
     /** Types a word letter by letter where the caret is, sometimes with a wrong letter that Backspace takes away. */
     const write = (): void => {
+      // LiveEditor starts a new line behind a finished one, see `leaveFinishedLine`.
+      const { text: note } = store.getSnapshot()
+      const { start } = store.getSelection()
+      const line = lineAt(start)
+      if (line.startsWith('- [x] ') || beingFinished.has(line)) {
+        const next = note.indexOf('\n', start)
+        const end = next < 0 ? note.length : next
+        store.setSelection({ start: end, end, direction: 'none' })
+        breakLine()
+      }
       const word = `word${written++}.`
       const typed = random(3) === 0 ? [...'q', '', ...word] : [...word]
       for (const letter of typed) {
@@ -148,13 +202,37 @@ test.each(HISTORIES)(
 
     const settle = async (): Promise<void> => {
       refusals = 0
+      refusedReads = 0
       letIn()
       await Promise.all(waiting.splice(0))
       if (!(await store.flush())) expect(await store.retry()).toBe(true)
     }
 
+    const snapshot = async (): Promise<
+      Extract<OfflineEditorSnapshot, { phase: 'ready' }>
+    > => {
+      const main = await host.snapshot()
+      if (main.phase !== 'ready') throw new Error('No note is open')
+      return main
+    }
+    /** The finished lines, and those that still stand in a note. */
+    const readFinished = async () => {
+      const { completions } = await worker.call('undoHistory', {
+        offset: 0,
+        limit: 1000,
+        search: '',
+      })
+      const shown = new Set<string | undefined>()
+      for (const categoryId of live)
+        for (const { completionId } of (
+          await worker.call('draft', { categoryId })
+        ).draft.rows)
+          shown.add(completionId)
+      return { completions, shown }
+    }
+
     const step = async (): Promise<void> => {
-      const kind = random(16)
+      const kind = random(20)
       did.push(String(kind))
       if (kind <= 4) {
         if (random(2)) breakLine()
@@ -163,8 +241,8 @@ test.each(HISTORIES)(
         // The person chooses, and types on at once. Sometimes main is too late with the rows.
         const categoryId = pick()
         const isLate = random(6) === 0
-        if (isLate) fixture.draftNow.mockReturnValueOnce(null)
         const before = openNote()
+        isTooLate = isLate
         waiting.push(
           store.command({
             type: 'select',
@@ -172,24 +250,24 @@ test.each(HISTORIES)(
             categoryId,
           }),
         )
-        fixture.draftNow.mockReset()
-        fixture.draftNow.mockImplementation(
-          (_, id) => fixture.known.get(id) ?? null,
-        )
+        isTooLate = false
         did.push(`  chose ${categoryId}${isLate ? ', rows too late' : ''}`)
         if (!isLate) expect(openNote()).toBe(categoryId)
         else expect([before, categoryId]).toContain(openNote())
         write()
       } else if (kind === 9) moveCaret()
-      else if (kind === 10)
-        waiting.push(store.completeAt(store.getSelection().start))
-      else if (kind === 11) {
+      else if (kind === 10) {
+        const { start } = store.getSelection()
+        if (lineAt(start)) beingFinished.add(lineAt(start))
+        waiting.push(store.completeAt(start))
+      } else if (kind === 11) {
         // An agent adds a line at the end or between others, finishes one, or chooses a note.
         const categoryId = pick()
         const what = random(4)
         const { draft } = await worker.call('draft', { categoryId })
-        const place = random(draft.rows.length)
-        const row = draft.rows[place]!
+        // With finished lines cleared, a note can have no row at all.
+        const place = random(draft.rows.length || 1)
+        const row = draft.rows[place]
         if (what === 1) {
           const text = `word${written++}.`
           did.push(`  an agent writes ${text} between lines of ${categoryId}`)
@@ -206,7 +284,14 @@ test.each(HISTORIES)(
           })
           if (isWritten) words.set(text, categoryId)
         } else if (what === 2) {
-          if (row.text === '' || row.completionId) return
+          // Whoever changes the very line at the same moment keeps the words, and the record has them too.
+          const { text, unsavedCategoryCount } = store.getSnapshot()
+          const isChanged =
+            openNote() === categoryId
+              ? !text.split('\n').includes(row?.text ?? '')
+              : unsavedCategoryCount > 0
+          if (!row?.text || row.completionId || isChanged) return
+          beingFinished.add(row.text)
           did.push(`  an agent finishes ${row.text} in ${categoryId}`)
           await tryMeanwhile({
             type: 'complete',
@@ -234,6 +319,7 @@ test.each(HISTORIES)(
             sync: LOCAL_ONLY_SYNC,
             workspace: view,
           })
+          await tellMain(categoryId)
         } else {
           did.push(`  an agent chooses ${categoryId}`)
           await meanwhile({
@@ -284,6 +370,7 @@ test.each(HISTORIES)(
           // The form stays open until the answer, so the person waits.
           letIn()
           refusals = 0
+          refusedReads = 0
           await creating
         }
         live.push(categoryId)
@@ -293,11 +380,56 @@ test.each(HISTORIES)(
         letIn()
         if (random(3)) gate = new Promise((done) => (letIn = done))
         did.push('  answers')
-      } else if (random(2)) refusals = 1 + random(2)
-      else {
-        await settle()
-        gate = Promise.resolve()
-      }
+      } else if (kind === 15) {
+        if (random(2)) refusals = 1 + random(2)
+        else {
+          await settle()
+          gate = Promise.resolve()
+        }
+      } else if (kind === 16) {
+        // Command+Z after a finish, or Undo in Details.
+        const last = store.lastFinish()
+        const { completions } = await readFinished()
+        const line = last ?? completions[random(completions.length || 1)]
+        if (!line || undone.has(line.id)) return
+        did.push(`  opens ${line.title} again`)
+        undone.add(line.id)
+        waiting.push(store.undo(line.id))
+      } else if (kind === 17) {
+        // All lines of the note are finished, so that it is empty when finished lines are cleared.
+        const { text } = store.getSnapshot()
+        did.push(`  finishes all of ${JSON.stringify(text)}`)
+        for (const line of text.split('\n')) if (line) beingFinished.add(line)
+        waiting.push(store.completeLines(0, text.length))
+        if (random(2)) write()
+      } else if (kind === 18) refusedReads = 1 + random(2)
+      else await startAnew()
+    }
+
+    /** The page dies, after it has saved everything or while the disk is full. Main keeps what it refused. */
+    const startAnew = async (): Promise<void> => {
+      letIn()
+      gate = Promise.resolve()
+      await Promise.all(waiting.splice(0))
+      const isDiskFull = random(2) === 0
+      refusals = isDiskFull ? Infinity : 0
+      const isSaved = await store.flush()
+      await new Promise((done) => setTimeout(done))
+      did.push(
+        `  starts anew, saved: ${isSaved}, main keeps ${JSON.stringify([...unsaved.values()].map(({ rows }) => rows))}`,
+      )
+      // An exit with everything saved ends what main has kept.
+      if (isSaved) unsaved.clear()
+      refusals = 0
+      store.disconnect()
+      const { unsavedDrafts: _, ...main } = await snapshot()
+      fixture.publish({
+        ...main,
+        ...(unsaved.size > 0 ? { unsavedDrafts: [...unsaved.values()] } : {}),
+      })
+      // eslint-disable-next-line require-atomic-updates -- the steps of one history wait for each other
+      store = new DurableEditorStore(host)
+      await store.connect()
     }
 
     /** Compares window and disk with what was typed. */
@@ -306,21 +438,27 @@ test.each(HISTORIES)(
       gate = Promise.resolve()
       // A merge that came last can still bring the last letters along.
       expect(await store.flush()).toBe(true)
-      const { workspace } = (await host.snapshot()) as Extract<
-        Awaited<ReturnType<typeof host.snapshot>>,
-        { phase: 'ready' }
-      >
+      const { workspace } = await snapshot()
       const notes = new Map<string, string>()
       for (const { id } of workspace.categories)
         notes.set(id, await fixture.saved(id))
       const all = [...notes.values()].join('\n')
+      const { completions, shown } = await readFinished()
+      const left = completions.filter(({ id }) => !shown.has(id))
+      did.push(
+        `  on the disk: ${JSON.stringify([...notes])}, finished and gone: ${JSON.stringify(left.map(({ title }) => title))}`,
+      )
+      let lettersInNotes = 0
       for (const [word, category] of words) {
-        expect(all.split(word).length - 1, `${word} is there once`).toBe(1)
-        expect(notes.get(nowAt(category)), word).toContain(word)
+        const inNotes = all.split(word).length - 1
+        const inLines = left.filter(({ title }) => title.includes(word))
+        expect(inNotes + inLines.length, `${word} is there once`).toBe(1)
+        lettersInNotes += inNotes * word.replaceAll(' ', '').length
+        if (inNotes) expect(notes.get(nowAt(category)), word).toContain(word)
+        else expect(inLines[0]?.categoryId, word).toBe(nowAt(category))
       }
-      const typed = all.replaceAll(/- \[[ x]\] |\s/g, '')
-      const expected = [...words.keys()].join('').length
-      expect(typed.length).toBe(expected + 'OneDestinationwriting'.length)
+      // Nothing else is in the notes, such as half a word.
+      expect(all.replaceAll(/- \[[ x]\] |\s/g, '').length).toBe(lettersInNotes)
       expect(openNote()).toBe(workspace.selectedCategoryId)
       expect(store.getSnapshot()).toMatchObject({
         text: notes.get(openNote()),
@@ -341,6 +479,8 @@ test.each(HISTORIES)(
       if (error instanceof Error)
         error.message = `${error.message}\nHistory ${history}:\n${did.join('\n')}`
       throw error
+    } finally {
+      store.disconnect()
     }
   },
   60_000,

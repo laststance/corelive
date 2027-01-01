@@ -224,13 +224,23 @@ export async function createFixture(
     /** Does a command, and keeps its answer for the moment in which the page stands still for it. */
     answerNow: async (input: WorkspaceCommand): Promise<void> => {
       const result = await worker.call('command', input).then(
-        ({ writtenDraft, ...view }): OfflineCommandResult => ({
-          ok: true,
-          generation: snapshot.generation,
-          revision: view.revision,
-          workspace: view,
-          writtenDraft,
-        }),
+        ({ writtenDraft, ...view }): OfflineCommandResult => {
+          known.set(writtenDraft.categoryId, writtenDraft)
+          // The page hears of it only later, as from main.
+          snapshot = {
+            phase: 'ready',
+            generation: snapshot.generation,
+            sync: LOCAL_ONLY_SYNC,
+            workspace: view,
+          }
+          return {
+            ok: true,
+            generation: snapshot.generation,
+            revision: view.revision,
+            workspace: view,
+            writtenDraft,
+          }
+        },
         (error: unknown): OfflineCommandResult => ({
           ok: false,
           reason:
