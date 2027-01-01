@@ -131,3 +131,37 @@ test.each([
     within(screen.getByRole('main')).getByRole('link', { name }),
   ).toHaveAttribute('href', href)
 })
+
+// Value: protects=somebody who wants to leave is not asked to join; fails_when=an address for signing out offers "Create account", because its name is near; no_claim=the button in Settings.
+test.each(['/sign-out', '/signout', '/logout', '/log-out'])(
+  '"%s" leads to the button that signs out, or says that nobody is signed in',
+  (pathname) => {
+    // Arrange
+    address.pathname = pathname
+    playBrowser(true)
+
+    // Act
+    const page = render(<NotFound />)
+
+    // Assert
+    const main = within(screen.getByRole('main'))
+    expect(
+      main.getByRole('link', { name: 'Sign out in Settings' }),
+    ).toHaveAttribute('href', '/settings#account')
+    expect(main.queryByRole('link', { name: 'Create account' })).toBeNull()
+    page.unmount()
+
+    // Act
+    playBrowser(false)
+    render(<NotFound />)
+
+    // Assert
+    const visitor = within(screen.getByRole('main'))
+    expect(
+      visitor.getByText('You are signed out in this browser.'),
+    ).toBeVisible()
+    expect(visitor.getByRole('link', { name: 'Start page' })).toBeVisible()
+    expect(visitor.queryByRole('link', { name: 'Create account' })).toBeNull()
+    expect(visitor.queryByRole('link', { name: /Settings/ })).toBeNull()
+  },
+)

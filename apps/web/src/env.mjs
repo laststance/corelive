@@ -7,7 +7,7 @@ export const env = createEnv({
    * Will throw if you access these variables on the client.
    */
   server: {
-    POSTGRES_PRISMA_URL: z.string().trim().min(1),
+    DATABASE_URL: z.string().trim().min(1),
     WEBHOOK_SECRET: z.string().trim().min(1),
     CLERK_SECRET_KEY: z.string().trim().min(1),
   },
@@ -29,7 +29,7 @@ export const env = createEnv({
    * 💡 You'll get type errors if not all variables from `server` & `client` are included here.
    */
   runtimeEnv: {
-    POSTGRES_PRISMA_URL: process.env.POSTGRES_PRISMA_URL,
+    DATABASE_URL: process.env.DATABASE_URL,
     WEBHOOK_SECRET: process.env.WEBHOOK_SECRET,
     CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:

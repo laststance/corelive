@@ -207,7 +207,7 @@ function runBaselineScript(
     {
       env: {
         ...process.env,
-        POSTGRES_PRISMA_URL: connectionUrl,
+        DATABASE_URL: connectionUrl,
         ...extraEnv,
       },
       encoding: 'utf8',
@@ -299,6 +299,39 @@ describeIfDb(
         expect(result.output).toContain('journal expects')
       } finally {
         await current.drop()
+      }
+    })
+
+    test('removes the history table of Prisma and keeps the data of the people', async () => {
+      // Arrange — a database that Prisma built: its history stands beside the application tables.
+      const builtByPrisma = await createScratchDatabase()
+      const clerkId = `test_prisma_history_${randomUUID()}`
+
+      try {
+        await builtByPrisma.db.execute(
+          sql`CREATE TABLE "_prisma_migrations" (id varchar(36) PRIMARY KEY, migration_name varchar(255) NOT NULL)`,
+        )
+        await builtByPrisma.db.execute(
+          sql`INSERT INTO "_prisma_migrations" VALUES ('1', '20250622000000_init')`,
+        )
+        await builtByPrisma.db.insert(userTable).values({ clerkId })
+
+        // Act
+        await migrate(builtByPrisma.db, {
+          migrationsFolder: path.resolve('drizzle'),
+        })
+
+        // Assert
+        expect(
+          await relationExists(builtByPrisma.db, 'public."_prisma_migrations"'),
+        ).toBe(false)
+        const people = await builtByPrisma.db
+          .select()
+          .from(userTable)
+          .where(eq(userTable.clerkId, clerkId))
+        expect(people).toHaveLength(1)
+      } finally {
+        await builtByPrisma.drop()
       }
     })
 

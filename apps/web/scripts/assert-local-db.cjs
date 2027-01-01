@@ -1,7 +1,7 @@
 /**
  * Blocks destructive database commands unless the connection is proven local; package database scripts invoke it before resets or migrations.
  *
- * Development may point POSTGRES_PRISMA_URL at production, so this file is the
+ * Development may point DATABASE_URL at production, so this file is the
  * fail-closed choke point for both automated and manually invoked DB commands.
  *
  * 方針は allowlist（fail closed）: 「本番っぽければ止める」ではなく「ローカルだと証明できた時だけ通す」。
@@ -33,10 +33,10 @@ const ALLOWED_HOSTS = new Set([
   'corelive-postgres', // コンテナ名
 ])
 
-// drizzle.config.ts の解決順を完全に再現（POSTGRES_PRISMA_URL → localhost フォールバック）。
+// drizzle.config.ts の解決順を完全に再現（DATABASE_URL → localhost フォールバック）。
 // env未設定時、drizzle.config.ts は同じ localhost DSN へ接続するため、ここでも同じ既定値に倒して挙動を一致させる
 // （未設定で abort すると、drizzle 側はローカルへ繋ぐのにゲートだけが止まる乖離が起きる）。
-const rawUrl = process.env.POSTGRES_PRISMA_URL || LOCAL_FALLBACK_DATABASE_URL
+const rawUrl = process.env.DATABASE_URL || LOCAL_FALLBACK_DATABASE_URL
 
 function abort(reason) {
   console.error('\n🛑 [assert-local-db] 破壊的DB操作を中止しました。')
@@ -45,7 +45,7 @@ function abort(reason) {
     `   db:reset / db:truncate / db:migrate / db:seed / db:studio / seed:dev はローカルDocker（localhost:${LOCAL_POSTGRES_HOST_PORT}）にのみ許可されています。`,
   )
   console.error(
-    '   接続先が本番(Neon等)に向いていないか POSTGRES_PRISMA_URL を確認してください。\n',
+    '   接続先が本番(Neon等)に向いていないか DATABASE_URL を確認してください。\n',
   )
   process.exit(1)
 }
@@ -105,6 +105,22 @@ if (!host) {
   // queryHosts は上で全てローカル検証済み（非ローカルがあれば既に abort 済み）→ 許可
 } else if (!ALLOWED_HOSTS.has(host)) {
   abort(`接続先ホスト "${host}" はローカル許可リストに含まれません`)
+}
+
+// Many projects call their address DATABASE_URL, and a value from the shell wins over the .env file. So a local host
+// is not enough: the port and the name tell whether the database is CoreLive's. `pg` reads `?port=` before the port of
+// the URL, and with neither it follows PGPORT. The name `db` is the one of LOCAL_FALLBACK_DATABASE_URL.
+const ports = [...parsed.searchParams.getAll('port'), parsed.port].filter(
+  Boolean,
+)
+const isCoreLivePort =
+  ports.length > 0 &&
+  ports.every((port) => port === String(LOCAL_POSTGRES_HOST_PORT))
+const isCoreLiveName = /^\/(db$|corelive)/.test(parsed.pathname)
+if (!isCoreLivePort || !isCoreLiveName) {
+  abort(
+    `接続先が CoreLive のデータベース（ポート ${LOCAL_POSTGRES_HOST_PORT}、名前は corelive で始まる）ではありません。別プロジェクトの DATABASE_URL がシェルに残っていないか確認してください。`,
+  )
 }
 
 // ここまで来たらローカルと確証できた → 破壊操作を許可

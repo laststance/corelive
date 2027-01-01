@@ -16,7 +16,7 @@ const log = createModuleLogger('db')
 // Per-statement limits are not set here: a startup `options` parameter is rejected by transaction-mode
 // poolers, so {@link runTransaction} sets them per transaction with `set_config(..., true)` instead.
 const pool = new Pool({
-  connectionString: process.env.POSTGRES_PRISMA_URL,
+  connectionString: process.env.DATABASE_URL,
   connectionTimeoutMillis: 10_000,
   // Keep parallel procedure reads possible without retaining ten connections per warm instance.
   max: 5,
@@ -61,7 +61,6 @@ export const databaseSchema = { ...schema, ...relations }
  *
  * Replaces the former client module and the second private client the Clerk webhook
  * used to build, so a serverless instance now holds one pool instead of two.
- * The connection string keeps its historical env name `POSTGRES_PRISMA_URL`.
  * Imports are all relative and never use the `@/` alias on purpose: the tsx-run seeds import
  * this module too, and tsx does not reliably honor tsconfig `paths`.
  *

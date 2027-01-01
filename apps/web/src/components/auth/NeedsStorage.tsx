@@ -20,7 +20,7 @@ export function NeedsStorage({ children }: { children: ReactNode }): ReactNode {
   if (!isMounted || openStorage()) return children
   return (
     <div className="space-y-2">
-      <h1 className="type-h3">This browser blocks sign-in</h1>
+      <h1 className="type-h2 font-semibold">This browser blocks sign-in</h1>
       <p role="alert" className="type-body text-muted-foreground">
         This browser blocks cookies and site data, and CoreLive needs them to
         sign you in. Allow them for this site, then reload the page.

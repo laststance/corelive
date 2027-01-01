@@ -7,6 +7,7 @@ import { sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { parseUtcTimestamp } from '@/db/parseUtcTimestamp'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
+import { splitSearchWords } from '@/lib/splitSearchWords'
 import { toLocalDayKey } from '@/lib/toLocalDayKey'
 
 import { log } from '../../lib/logger'
@@ -271,7 +272,7 @@ export const getDayDetail = authMiddleware
  * @param input.categoryId - Optional authenticated-user category ID.
  * @param input.completedFrom - Optional inclusive completion timestamp.
  * @param input.completedBefore - Optional exclusive completion timestamp.
- * @param input.search - Optional literal substring of the task title, case-insensitive.
+ * @param input.search - Optional words that the title must have, all of them, in any order and case-insensitive.
  * @returns `{ entries, total, hasMore, nextOffset }` — entries newest-first,
  *   each tagged with its `source` ('todo' | 'completed')
  * @example
@@ -349,13 +350,16 @@ export const getJournal = authMiddleware
         completedBefore === undefined
           ? sql``
           : sql`AND m.completed_at < ${completedBefore.toISOString()}`
-      // Match the single-line input against stored titles while keeping % and _ literal.
-      const searchFilter = search
-        ? sql`AND strpos(
+      // Match each word of the single-line input against stored titles while keeping % and _ literal.
+      const searchFilter = sql.join(
+        splitSearchWords(search ?? '').map(
+          (word) => sql`AND strpos(
             replace(lower(translate(m.title, ${JOURNAL_SEARCH_LINE_BREAKS}, '')), 'ς', 'σ'),
-            replace(lower(${search}), 'ς', 'σ')
-          ) > 0`
-        : sql``
+            replace(lower(${word}), 'ς', 'σ')
+          ) > 0`,
+        ),
+        sql` `,
+      )
 
       // One statement gives page and count the same snapshot even when another window moves a category.
       const { rows } = await db.execute<JournalRow>(sql`

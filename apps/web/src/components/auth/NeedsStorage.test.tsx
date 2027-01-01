@@ -4,11 +4,18 @@ import { afterEach, expect, test, vi } from 'vitest'
 import LoginPage from '@/app/(account)/login/[[...login]]/page'
 import SignUpPage from '@/app/(account)/sign-up/[[...sign-up]]/page'
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/login',
+  useRouter: () => ({ push: vi.fn() }),
+}))
 // Without storage Clerk stays in this state for ever.
 vi.mock('@clerk/nextjs', () => ({
   ClerkFailed: () => null,
   SignIn: () => null,
   SignUp: () => null,
+  useClerk: () => ({ loaded: false }),
+  useSignIn: () => ({ signIn: {} }),
+  useSignUp: () => ({ signUp: {} }),
   useUser: () => ({ user: undefined, isLoaded: false }),
 }))
 vi.mock('@/components/auth/ElectronLoginForm', () => ({

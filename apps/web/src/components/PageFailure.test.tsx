@@ -442,3 +442,103 @@ test('a connection without the website ends in the truth and in a button', async
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
+
+// Value: protects=only one promise stands on the page; fails_when=the failed page still says that it opens by itself while a pressed link will; no_claim=that Next.js opens the link.
+test('while a link waits, the failed page does not promise to open itself', async () => {
+  // Arrange
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Offline')))
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+  expect(screen.getByRole('alert')).toHaveTextContent(/opens by itself/)
+
+  // Act
+  act(() => setWaitingPress('“Help”'))
+
+  // Assert
+  expect(
+    screen.getByText('“Help” opens when the connection is back.'),
+  ).toBeVisible()
+  expect(screen.getByRole('alert')).toHaveTextContent('You are offline.')
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/opens/)
+
+  // Act: the network is there, and the website is not yet.
+  online.mockReturnValue(true)
+  fireEvent(window, new Event('online'))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent('The connection is back.')
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/opens/)
+  act(() => setWaitingPress(null))
+})
+
+test('a website that does not answer is no promise of the failed page while a link waits', async () => {
+  // Arrange
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Down')))
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() =>
+    expect(screen.getByRole('alert')).toHaveTextContent(/opens by itself/),
+  )
+
+  // Act
+  act(() => setWaitingPress('“Help”'))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This website does not answer right now.',
+  )
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/opens/)
+  act(() => setWaitingPress(null))
+})
+
+// Value: protects=the last press counts; fails_when=the link still opens, or is still named, after "Try again"; no_claim=that Next.js lets go of its page when the address is written anew, which QA covers.
+test('"Try again" gives up the link that waits, and the failed page opens instead', async () => {
+  // Arrange
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Offline')))
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  window.history.replaceState(null, '', 'http://localhost:3000/settings')
+  const writeAddress = vi.spyOn(window.history, 'replaceState')
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  render(
+    <>
+      <a href="/privacy" onClick={(event) => event.preventDefault()}>
+        What we keep
+      </a>
+      <RouteError error={new Error('Gone')} retry={vi.fn()} />
+    </>,
+  )
+  fireEvent.click(screen.getByRole('link', { name: 'What we keep' }))
+  expect(screen.getByText(/^“What we keep” opens/)).toBeVisible()
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  // Assert
+  expect(screen.queryByText(/“What we keep”/)).toBeNull()
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'You are offline. This page opens by itself when the connection is back.',
+  )
+  expect(writeAddress).toHaveBeenCalledExactlyOnceWith(
+    null,
+    '',
+    'http://localhost:3000/settings',
+  )
+
+  // Act
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()))
+  online.mockReturnValue(true)
+  fireEvent(window, new Event('online'))
+
+  // Assert
+  await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+
+  // Act: the connection goes once more.
+  online.mockReturnValue(false)
+  fireEvent(window, new Event('offline'))
+
+  // Assert
+  expect(screen.queryByText(/“What we keep”/)).toBeNull()
+  window.history.replaceState(null, '', '/')
+})

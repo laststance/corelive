@@ -21,7 +21,7 @@ const tsxCli = require.resolve('tsx/cli')
 const UNGATED_SCRIPTS = new Set(['db:generate'])
 
 /** A production-looking target on the reserved `.invalid` TLD: the gate must reject it before any connection is attempted, and even a broken gate could not reach a real server. */
-const REMOTE_DATABASE_URL = 'postgresql://user:pass@prod-db.invalid:5432/db'
+const REMOTE_DATABASE_URL = 'postgresql://prod-db.invalid:5491/db'
 
 /**
  * Runs the installed drizzle-kit binary directly, the way a developer skips the package scripts with `pnpm exec drizzle-kit …`.
@@ -34,7 +34,7 @@ const REMOTE_DATABASE_URL = 'postgresql://user:pass@prod-db.invalid:5432/db'
 function runDrizzleKit(
   subcommand: string,
   env: Record<string, string | undefined> = {
-    POSTGRES_PRISMA_URL: REMOTE_DATABASE_URL,
+    DATABASE_URL: REMOTE_DATABASE_URL,
     DRIZZLE_ALLOW_REMOTE: '',
   },
 ): {
@@ -150,7 +150,7 @@ describe('database package scripts', () => {
 
     // Act
     const { status, output } = runDrizzleKit('push', {
-      POSTGRES_PRISMA_URL: REMOTE_DATABASE_URL,
+      DATABASE_URL: REMOTE_DATABASE_URL,
       DRIZZLE_ALLOW_REMOTE: '1',
       GITHUB_ACTIONS: undefined,
     })
@@ -167,7 +167,7 @@ describe('database package scripts', () => {
 
     // Act
     const { output } = runDrizzleKit('migrate', {
-      POSTGRES_PRISMA_URL: REMOTE_DATABASE_URL,
+      DATABASE_URL: REMOTE_DATABASE_URL,
       DRIZZLE_ALLOW_REMOTE: '1',
       GITHUB_ACTIONS: 'true',
     })
@@ -204,7 +204,7 @@ describe('database package scripts', () => {
     expect(configSource).toContain(`'${LOCAL_FALLBACK_DATABASE_URL}'`)
   })
 
-  test('refuses to seed when POSTGRES_PRISMA_URL is unset, because the shared client would then connect wherever PGHOST points instead of the database the gate approved', () => {
+  test('refuses to seed when DATABASE_URL is unset, because the shared client would then connect wherever PGHOST points instead of the database the gate approved', () => {
     // Arrange — an empty URL, which dotenv leaves alone. PGHOST points at an unreachable `.invalid` host, so a
     // guard that regressed would fail to connect instead of writing to whatever database the developer's PG* variables name.
     const seedEntry = 'src/db/seed/seed.ts'
@@ -215,7 +215,7 @@ describe('database package scripts', () => {
       encoding: 'utf8',
       env: {
         ...process.env,
-        POSTGRES_PRISMA_URL: '',
+        DATABASE_URL: '',
         PGHOST: 'seed-guard.invalid',
       },
       timeout: 25_000,
@@ -224,11 +224,11 @@ describe('database package scripts', () => {
     // Assert
     expect(result.status).toBe(1)
     expect(`${result.stdout}${result.stderr}`).toContain(
-      '[db:seed] POSTGRES_PRISMA_URL is not set: refusing to seed',
+      '[db:seed] DATABASE_URL is not set: refusing to seed',
     )
   }, 30_000)
 
-  test('refuses to define real-database suites when POSTGRES_PRISMA_URL is unset, because the local-database check would approve a database the shared client never connects to', () => {
+  test('refuses to define real-database suites when DATABASE_URL is unset, because the local-database check would approve a database the shared client never connects to', () => {
     // Arrange — the opt-in is on, the URL is empty and no .env is read, so the shared client would follow PGHOST.
     // `--eval` is CommonJS, so no top-level await: the rejected import ends the process with the gate's message.
     const importGate = "import('./src/server/procedures/describeIfDb.ts')"
@@ -240,7 +240,7 @@ describe('database package scripts', () => {
       env: {
         ...process.env,
         RUN_DB_INTEGRATION_TESTS: '1',
-        POSTGRES_PRISMA_URL: '',
+        DATABASE_URL: '',
         PGHOST: 'suite-guard.invalid',
         DOTENV_CONFIG_PATH: path.resolve(process.cwd(), 'no-such.env'),
       },
@@ -250,7 +250,7 @@ describe('database package scripts', () => {
     // Assert
     expect(result.status).toBe(1)
     expect(`${result.stdout}${result.stderr}`).toContain(
-      'Refusing to run destructive DB integration tests: POSTGRES_PRISMA_URL is not set',
+      'Refusing to run destructive DB integration tests: DATABASE_URL is not set',
     )
   }, 30_000)
 })
