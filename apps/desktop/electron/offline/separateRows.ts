@@ -21,11 +21,19 @@ export function separateRows(state: OfflineWorkspace): OfflineWorkspace {
       if (!owner || (row.completionId && !owner.completionId))
         owners.set(row.id, row)
     }
-    draft.rows = draft.rows.map((row, index) =>
-      owners.get(row.id) === row
-        ? row
-        : { id: uuidFrom(`${row.id}:${index}`), text: row.text },
-    )
+    draft.rows = draft.rows.map((row, index) => {
+      const owner = owners.get(row.id)
+      if (!owner || owner === row) return row
+      // With the revision, because a line can have been separated in an earlier state of the note.
+      const id = uuidFrom(`${row.id}:${draft.revision}:${index}`)
+      const { completionId } = row
+      // One record has one line.
+      if (!completionId || completionId === owner.completionId)
+        return { id, text: row.text }
+      const record = state.completions[completionId]
+      if (record) record.lineId = id
+      return { ...row, id }
+    })
   }
   return state
 }
