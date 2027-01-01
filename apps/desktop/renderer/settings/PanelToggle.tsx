@@ -14,7 +14,7 @@
 
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Switch } from '@corelive/live-editor/ui/switch'
-import { useId, type ReactElement, type ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 
 import {
   usePanelSetting,
@@ -22,6 +22,11 @@ import {
 } from './hooks/usePanelSetting'
 import { showMessage } from './lib/showMessage'
 import { SettingRow } from './SettingRow'
+import type { SettingName } from './settingsIndex'
+
+/** The settings of the window that {@link PanelToggle} can show. */
+type PanelSettingId =
+  'show-on-all-desktops' | 'keep-on-top' | 'hide-when-switching-apps'
 
 /**
  * LiveEditor keep-on-top pin (default OFF — a dump surface you summon, not one
@@ -82,11 +87,12 @@ export const VISIBLE_ON_ALL_WORKSPACES_SETTING: PanelSettingConfig = {
     typeof api.setVisibleOnAllWorkspaces === 'function',
 }
 
-interface PanelToggleProps {
+interface PanelToggleProps<Id extends PanelSettingId> {
+  id: Id
   /** Which panel boolean this row reads + writes. */
   setting: PanelSettingConfig
   /** Visible row label, also the accessible name unless `ariaLabel` overrides it. */
-  label: string
+  label: SettingName<Id>
   /** Optional helper copy under the label. */
   description?: string
   /**
@@ -112,9 +118,10 @@ interface PanelToggleProps {
  * @param props - The setting descriptor plus its visible copy and disabled/note state.
  * @returns The toggle row, or null when the setting is unavailable on this preload.
  * @example
- * <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />
+ * <PanelToggle id="keep-on-top" setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />
  */
-export const PanelToggle = function PanelToggle({
+export const PanelToggle = function PanelToggle<Id extends PanelSettingId>({
+  id,
   setting,
   label,
   description,
@@ -122,8 +129,7 @@ export const PanelToggle = function PanelToggle({
   disabled,
   note,
   onValue,
-}: PanelToggleProps): ReactElement | null {
-  const switchId = useId()
+}: PanelToggleProps<Id>): ReactElement | null {
   const { value, isReady, isSaving, error, available, apply } =
     usePanelSetting(setting)
   useCycleEffect(() => onValue?.(value), [onValue, value])
@@ -140,7 +146,7 @@ export const PanelToggle = function PanelToggle({
 
   return (
     <SettingRow
-      id={switchId}
+      id={id}
       label={label}
       description={description}
       note={
@@ -160,9 +166,9 @@ export const PanelToggle = function PanelToggle({
       }
     >
       <Switch
-        id={switchId}
+        id={id}
         aria-label={ariaLabel}
-        aria-describedby={description ? `${switchId}-description` : undefined}
+        aria-describedby={description ? `${id}-description` : undefined}
         checked={value}
         // Disabled until the saved value loads (so a tap can't act on the
         // default) and while a save is in flight, plus any caller condition.

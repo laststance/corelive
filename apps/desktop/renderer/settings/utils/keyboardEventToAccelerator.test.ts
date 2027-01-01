@@ -102,15 +102,27 @@ describe('keyboardEventToAccelerator', () => {
     expect(accelerator).toBeNull()
   })
 
-  test('uses the physical key so Shift + Equal stays "=" and never "+"', () => {
+  // Value: protects=capital letters in every app; fails_when=⇧A becomes the shortcut, and nobody can type an A any more; no_claim=none beyond protects.
+  test('rejects a letter with Shift alone, which is how people type a capital', () => {
     // Arrange
-    const event = keydown({ code: 'Equal', shiftKey: true })
+    const event = keydown({ code: 'KeyA', shiftKey: true })
 
     // Act
     const accelerator = keyboardEventToAccelerator(event)
 
     // Assert
-    expect(accelerator).toBe('Shift+=')
+    expect(accelerator).toBeNull()
+  })
+
+  test('uses the physical key so Shift + Equal stays "=" and never "+"', () => {
+    // Arrange
+    const event = keydown({ code: 'Equal', metaKey: true, shiftKey: true })
+
+    // Act
+    const accelerator = keyboardEventToAccelerator(event)
+
+    // Assert
+    expect(accelerator).toBe('CommandOrControl+Shift+=')
   })
 
   test('maps a numpad key to its Electron num token', () => {

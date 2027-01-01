@@ -16,6 +16,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { HELP_ARTICLES } from '@corelive/desktop-contract/constants'
 import ts from '@typescript/typescript6'
 
 import {
@@ -239,6 +240,11 @@ async function checkHelp(repository: string): Promise<HelpReport> {
       .filter((address, index) => allAddresses.indexOf(address) !== index)
       .map((address) => ({ text: `Two rows have the address ${address}.` })),
     ...checkArticles(ARTICLES, addresses),
+    ...HELP_ARTICLES.filter((slug) => !addresses.has(`/help/${slug}`)).map(
+      (slug) => ({
+        text: `Settings leads to the article ${slug}, which does not exist.`,
+      }),
+    ),
     ...checkPictures(
       ARTICLES,
       REFERENCE_PAGES,

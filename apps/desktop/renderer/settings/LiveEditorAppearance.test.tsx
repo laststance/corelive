@@ -49,7 +49,7 @@ function getSliderByMax(max: string): HTMLElement {
 
 describe('LiveEditorAppearance — editor presentation', () => {
   afterEach(() => {
-    vi.clearAllMocks()
+    vi.restoreAllMocks()
   })
 
   test('saves the chosen LiveEditor font family when a face is picked', async () => {
@@ -120,7 +120,7 @@ describe('LiveEditorAppearance — editor presentation', () => {
 
     // Assert — every preset radio is unselected...
     expect(screen.getByRole('radio', { name: 'Default' })).not.toBeChecked()
-    expect(screen.getByRole('radio', { name: 'Muted' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Soft' })).not.toBeChecked()
     expect(screen.getByRole('radio', { name: 'Accent' })).not.toBeChecked()
     // ...and the custom picker shows the #000000 fallback for the var() token.
     expect(screen.getByLabelText('Custom LiveEditor text color')).toHaveValue(
@@ -175,7 +175,64 @@ describe('LiveEditorAppearance — editor presentation', () => {
       }),
     )
     expect(screen.queryByRole('button', { name: /^Reset/ })).toBeNull()
-    expect(screen.getByRole('radio', { name: 'Default' })).toHaveFocus()
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: 'Default' })).toHaveFocus(),
+    )
+  })
+
+  // Value: protects=writing that can still be read at sunset; fails_when=a color that only the other mode makes unreadable gets no word while it is chosen, or the sentence names the wrong mode; no_claim=the colors of the themes, see preview.test.ts.
+  test.each([
+    ['system', '#1f2f6f', 'This color is hard to read in dark mode.'],
+    ['system', '#eeeeee', 'This color is hard to read in light mode.'],
+    ['system', '#808080', 'This color is hard to read in light mode.'],
+    ['harbor-system', '#1f2f6f', 'This color is hard to read in dark mode.'],
+    ['light', '#1f2f6f', null],
+  ])(
+    'with the theme "%s", the color %s is checked in each mode that comes',
+    async (theme, color, sentence) => {
+      // Arrange: the test DOM has no canvas, so one that knows gray from its lightness stands in.
+      let fill = ''
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+        set fillStyle(value: string) {
+          fill = value
+        },
+        fillRect: () => undefined,
+        getImageData: () => {
+          const lightness = Number(/^oklch\(([\d.]+)/.exec(fill)?.[1])
+          const gray = Math.round(lightness ** 3 * 255)
+          return { data: [gray, gray, gray, 255] }
+        },
+      } as unknown as CanvasRenderingContext2D)
+
+      // Act
+      await renderWithSettings(<EditorTextSettings />, {
+        theme,
+        settings: { liveEditorTextColor: color },
+      })
+
+      // Assert
+      const words = screen.queryByText(/^This color is hard to read/)
+      if (sentence === null) expect(words).toBeNull()
+      else expect(words).toHaveTextContent(sentence)
+    },
+  )
+
+  // Value: protects=a slider for somebody who cannot see it; fails_when=a screen reader says a bare number; no_claim=none beyond protects.
+  test('the sliders say their value with its unit', async () => {
+    // Arrange / Act
+    await renderLiveEditorAppearance({
+      liveEditorFontSize: 20,
+      liveEditorClearOnComplete: true,
+      liveEditorClearDelayMs: 1500,
+    })
+
+    // Assert
+    expect(
+      screen.getByRole('slider', { name: 'LiveEditor font size' }),
+    ).toHaveAttribute('aria-valuetext', '20px')
+    expect(
+      screen.getByRole('slider', { name: 'LiveEditor clear delay' }),
+    ).toHaveAttribute('aria-valuetext', '1.5 seconds')
   })
 
   // Value: protects=a way back after moving a slider; fails_when=the time stays, or the button is there with nothing to reset; no_claim=none beyond protects.

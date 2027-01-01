@@ -192,7 +192,9 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
           tabIndex={-1}
           className="text-[15px] leading-6 font-medium outline-none"
         >
-          Needs a look
+          {details && rows.length === 0
+            ? 'Nothing needs a look'
+            : 'Needs a look'}
         </h2>
         {details && rows.length === 0 ? (
           <p className="type-small text-muted-foreground">

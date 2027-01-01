@@ -224,7 +224,7 @@ The Dashboard answers three questions: what I finished today, what my year looks
 
 Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines.
 
-LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 740 by 680px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place.
+LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 740 by 680px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place, with the search below it.
 
 ### Named Rules
 
@@ -294,9 +294,13 @@ Command+Z right after a finish opens the line again, and Shift+Command+Z finishe
 
 ### Settings
 
-The window stays while LiveEditor is used, because there the effect of a setting is seen. It is a window of the Mac: its red button, Command+W and Escape put it away, and so does a click on another app. Escape first cancels a form or a search that is open. Its labels cannot be selected, and its scroll bar is thin. The sections stand under four captions: CoreLive, Writing, Connections and More. A search above them, which Command+F reaches, leaves the sections that have the words. Account is the last one, and what almost nobody needs is in Advanced. A section begins with one plain sentence for somebody who does not know what its name means.
+The window stays while LiveEditor is used, because there the effect of a setting is seen. It is a window of the Mac: its red button, Command+W and Escape put it away, and so does a click on another app. Escape first cancels a form or a search that is open. Its labels cannot be selected, and its scroll bar is thin. It has eight sections, named after what a person looks for: General, Appearance, LiveEditor, Shortcuts & sound, Daily lines, Categories, Connections and Account. The open one has a gray fill and bold text, also under the pointer. Help is a link at the foot of the list. A section begins with one plain sentence for somebody who does not know what its name means, and the sentence ends with **Read more**, which opens the article about it.
 
-Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A setting that was changed has its own **Reset** beside it, and there is no button that resets several at once. A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
+A search stands above the sections, and Command+F reaches it. Each setting has the everyday words for it in `settingsIndex.ts`, and a setting without an entry there does not compile. A result is the setting and not its section: a press goes to its control and marks its row for two seconds.
+
+A long section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). Wide controls share one column of 240px, so Appearance reads like one form and fits into the window without scrolling. A slider has its value in words at its right (`SliderRow`). Palettes stand in a list, because a grid of seven has a hole. A setting that was changed has its own **Reset** beside its name, and there is no button that resets several at once. A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note, and the form of a category. Both wait for **Save** or **Cancel**, and the list of sections says "Not saved" until then. Escape closes only a form without a change.
+
+What a press did stands at the lower edge of the window with the next step: "“Home” is there." with **Open it**, and "“Home” was deleted." with where everything goes and **Undo**. The workspace deletes a category only when this message goes away: with the next change, another section, or the window. So Undo has nothing to put together again, and no other Mac has heard of it. A category that is made here leaves LiveEditor at its note.
 
 ### The note on the start page
 
@@ -348,7 +352,7 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 ### Agents in Settings
 
-**Settings ▸ AI agents** has one line for each agent: its name, its state in words below the name, and one outlined button at the right, in the same row as every other setting. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
+**Settings ▸ Connections** has one line for each AI agent: its name, its state in words below the name, and one outlined button at the right, in the same row as every other setting. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
 
 ### The small window in Chrome
 
@@ -417,7 +421,7 @@ A CoreLive that runs from the DMG or from Downloads says so in one quiet sentenc
 
 ### An update
 
-"CoreLive 0.38.0 Alpha is available" has **Download**, and "CoreLive 0.38.0 Alpha is ready" has **Restart**, each with a × beside it. Settings ▸ Updates has the same sentences and buttons, and the menus name the version and lead there. The line takes its place when nobody has typed, dictated, scrolled or moved the pointer for 5 seconds, and gives it back after 1 second of rest, so the note never changes its height under somebody who writes. The caret stays in sight. × puts a sentence away until the next start; the next sentence is new news. A press with the pointer leaves the caret in the note. The first stop of the Tab key is the line and not a button, and a letter that is typed there goes to the note. **Download** never turns into **Restart** under the focus or under a press. Where macOS needs a password to change the app, it asks after the press on **Restart** and never before. "Show save and sync status" does not hide the line, because an update is neither.
+"CoreLive 0.38.0 Alpha is available" has **Download**, and "CoreLive 0.38.0 Alpha is ready" has **Restart**, each with a × beside it. Settings ▸ General has the same sentences and buttons, and the menus name the version and lead there. The line takes its place when nobody has typed, dictated, scrolled or moved the pointer for 5 seconds, and gives it back after 1 second of rest, so the note never changes its height under somebody who writes. The caret stays in sight. × puts a sentence away until the next start; the next sentence is new news. A press with the pointer leaves the caret in the note. The first stop of the Tab key is the line and not a button, and a letter that is typed there goes to the note. **Download** never turns into **Restart** under the focus or under a press. Where macOS needs a password to change the app, it asks after the press on **Restart** and never before. "Show save and sync status" does not hide the line, because an update is neither.
 
 ### The window of the DMG
 

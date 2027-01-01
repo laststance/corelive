@@ -5,16 +5,31 @@
 ### Added
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
+- **Undo** beside a category that you deleted in **Settings ▸ Categories** brings it back with its note, its place and its subcategories. It is there until you make another change, open another section or close Settings. The message says where the writing, the subcategories and **Daily lines** go.
+- The search of Settings knows everyday words, such as "theme", "hotkey", "launch" and "mute". It names the setting, goes to it and marks it for a moment. It is in a narrow window too.
+- Each section of Settings has a link to its article in the help.
+- **Cancel** in **Settings ▸ Daily lines** brings back the saved list.
 - CoreLive is ready for its extension in the Chrome Web Store, which comes later. An extension that you added from the folder goes on working.
 
 ### Changed
 
-- **Settings ▸ AI agents** says that a connected agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model.
+- **Settings** has eight sections in place of thirteen. **General** has what was in Application, Updates and Advanced, **Appearance** has the font, its size, the text color and the opacity of the window too, **LiveEditor** has Finished lines, and **Connections** has the AI agents and Chrome. Help stands at the lower left.
+- In **Appearance** every setting has its name at the left and its control at the right. The palettes stand in a list, and the text color **Muted** is called **Soft**.
+- A category that you make in Settings leaves LiveEditor at your note. **Open it** beside the message goes to the new one.
+- **Sync details** is only there when this Mac has an account.
+- **Settings ▸ Connections** says that a connected AI agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model. It says so above the switch for Chrome too.
 - The small window in Chrome says from the start that a page goes to your finished lines in CoreLive, and that AI agents that you connect there can read it.
 
 ### Fixed
 
+- A changed form of a category stays open until **Save** or **Cancel**. Before, **Edit** on another category threw the change away. The list of sections says "Not saved" until then.
+- After keys that cannot be the shortcut, the button waits for other ones. Before, it had stopped, and Escape closed Settings.
+- ⇧ with a letter can no longer become the shortcut. It would have taken the capital letter away from every app.
+- A text color of your own that is hard to read in dark mode says so in light mode already, when CoreLive follows your Mac.
+- A click on the name of a setting near the upper edge no longer moves the page ([#383](https://github.com/laststance/corelive/issues/383)).
+- A screen reader says the value of a slider with its unit.
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
+- When another app moves the lines of a file that a note is linked to, every line stays. Before, one of two lines with the same words could go away with the next letter that you typed, and then from the file with ⌘S.
 
 ## [0.37.1] - 2027-01-01
 

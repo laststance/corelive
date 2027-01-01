@@ -34,11 +34,11 @@ interface KeybindingCaptureInputProps {
   value: string
   /**
    * Emits the captured accelerator, or `''` when the user clears the binding.
-   * The parent owns persistence (buffer-then-Save, or commit-and-rollback).
+   * The parent owns persistence. It answers false when it refuses the keys; the box goes on waiting for other ones then.
    */
-  onChange: (accelerator: string) => void
-  /** The next keys are awaited, so a message about the last ones is out of date. */
-  onStart?: () => void
+  onChange: (accelerator: string) => Promise<boolean>
+  /** A message about the last keys is out of date: the next ones are awaited, or nobody wants other ones. */
+  onForget?: () => void
   /** Accessible name — set to the shortcut's human description so `getByLabelText` resolves here. */
   ariaLabel: string
   /** Optional helper text associated with the capture control. */
@@ -95,7 +95,7 @@ function getCaptureLabel(
 export const KeybindingCaptureInput = function KeybindingCaptureInput({
   value,
   onChange,
-  onStart,
+  onForget,
   ariaLabel,
   ariaDescribedBy,
   id,
@@ -112,6 +112,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
   // intervened. A ref (not state) because it changes within one capture gesture
   // and must never trigger a re-render mid-recording.
   const loneModifierCandidateRef = useRef<LoneModifierCandidate | null>(null)
+  const isHandingOver = useRef(false)
 
   // Recording starts on explicit activation — a click, or keyboard Enter/Space,
   // both of which fire the button's onClick. Deliberately NOT on focus: auto-
@@ -121,13 +122,25 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
     if (disabled) return
     loneModifierCandidateRef.current = null
     setIsModifierMissing(false)
-    onStart?.()
+    onForget?.()
     setIsRecording(true)
   }
 
   const stopRecording = (): void => {
     loneModifierCandidateRef.current = null
     setIsRecording(false)
+  }
+
+  /** Hands the keys over, and stops only when they are taken: "Choose other keys." must listen.
+   * @example void commit('Alt+Space')
+   */
+  const commit = async (accelerator: string): Promise<void> => {
+    loneModifierCandidateRef.current = null
+    setIsModifierMissing(false)
+    isHandingOver.current = true
+    const isTaken = await onChange(accelerator)
+    isHandingOver.current = false
+    if (isTaken) stopRecording()
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
@@ -150,28 +163,26 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
     event.preventDefault()
     event.stopPropagation()
 
-    // OS auto-repeat is a held key, not a fresh chord.
-    if (event.repeat) return
+    // OS auto-repeat is a held key, not a fresh chord. The last keys have to get their answer first.
+    if (event.repeat || isHandingOver.current) return
 
     // Escape cancels without changing the binding; focus stays so Tab resumes.
     if (event.code === 'Escape') {
+      onForget?.()
       stopRecording()
       return
     }
     // Backspace/Delete clears the binding (unbinds the shortcut).
     if (event.code === 'Backspace' || event.code === 'Delete') {
-      onChange('')
-      stopRecording()
+      void commit('')
       return
     }
 
-    // A complete chord commits and ends recording; an incomplete one (a bare
+    // A complete chord commits; an incomplete one (a bare
     // modifier, or an unmapped key) returns null and keeps the box recording.
     const accelerator = keyboardEventToAccelerator(nativeEvent)
     if (accelerator) {
-      onChange(accelerator)
-      loneModifierCandidateRef.current = null
-      stopRecording()
+      void commit(accelerator)
       return
     }
 
@@ -201,9 +212,7 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
     if (candidate && event.code === candidate.code) {
       event.preventDefault()
       event.stopPropagation()
-      onChange(candidate.binding)
-      loneModifierCandidateRef.current = null
-      stopRecording()
+      void commit(candidate.binding)
     }
   }
 
@@ -219,7 +228,11 @@ export const KeybindingCaptureInput = function KeybindingCaptureInput({
       variant="outline"
       disabled={disabled}
       onClick={startRecording}
-      onBlur={stopRecording}
+      onBlur={() => {
+        if (!isRecording) return
+        onForget?.()
+        stopRecording()
+      }}
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}
       data-recording={isRecording || undefined}

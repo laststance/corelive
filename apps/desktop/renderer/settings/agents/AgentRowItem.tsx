@@ -90,7 +90,7 @@ function explain(name: string, failure: NonNullable<Press['failure']>): string {
  * One agent: its name, its state, and the one button that changes it.
  *
  * The button stays the same element while its word changes, so the keyboard focus stays on it.
- * While a command runs it takes no press. {@link AgentsSection} shows one for each agent.
+ * While a command runs it takes no press. {@link AgentsSettings} shows one for each agent.
  *
  * @param agent - The agent and its state, as main found them.
  * @param canChange - False where a registration would not last; the state is shown then.
