@@ -1,11 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import GlobalError from './global-error'
 
 describe('GlobalError (root-layout error boundary)', () => {
+  beforeEach(() => {
+    // The website answers, so a try loads a new document.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()))
+  })
   afterEach(() => {
+    window.sessionStorage.clear()
+    vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
 
@@ -25,7 +31,7 @@ describe('GlobalError (root-layout error boundary)', () => {
       }),
     ).toBeVisible()
     expect(
-      screen.getByText(/Something went wrong while it loaded\./),
+      screen.getByText('CoreLive had a problem on this page.'),
     ).toBeVisible()
   })
 
@@ -46,21 +52,70 @@ describe('GlobalError (root-layout error boundary)', () => {
     )
   })
 
-  test('retries the app shell when "Try again" is pressed', async () => {
+  // Value: protects=a press that did not help leaves a sign; fails_when=the new document looks like the first failure; no_claim=the reload itself, which QA presses.
+  test('says that it failed again after a try that did not help, and only once', async () => {
     // Arrange
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const retry = vi.fn()
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => {})
     const user = userEvent.setup()
-    render(<GlobalError error={new Error('boom')} retry={retry} />)
+    const first = render(
+      <GlobalError error={new Error('boom')} retry={vi.fn()} />,
+    )
+    expect(screen.queryByText(/It failed again\./)).toBeNull()
 
-    // Act: the single recovery affordance.
+    // Act: the single recovery affordance loads a new document, which fails too.
     await user.click(screen.getByRole('button', { name: /try again/i }))
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    first.unmount()
+    const second = render(
+      <GlobalError error={new Error('boom')} retry={vi.fn()} />,
+    )
 
-    // Assert: Next.js reads the data again and draws the page again.
-    expect(retry).toHaveBeenCalledTimes(1)
+    // Assert
+    expect(
+      screen.getByText(/^Last try at \d\d:\d\d:\d\d\. It failed again\./),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus()
+
+    // Act: a later visit has nothing to do with that press.
+    second.unmount()
+    render(<GlobalError error={new Error('boom')} retry={vi.fn()} />)
+
+    // Assert
+    expect(screen.queryByText(/It failed again\./)).toBeNull()
   })
 
-  test('reloads a fresh bundle when "Reload the page" is pressed', async () => {
+  // Value: protects=no press on this page ends on the error page of the browser; fails_when=a server that does not answer gets a new document, although the browser sees a network; no_claim=why it does not answer.
+  test('stays when the website does not answer, and says so', async () => {
+    // Arrange
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Down')))
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => {})
+    render(<GlobalError error={new Error('boom')} retry={vi.fn()} />)
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    // Assert
+    expect(
+      await screen.findByText(
+        'This website does not answer right now. This page opens by itself when it does.',
+      ),
+    ).toBeVisible()
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    )
+    // No link of this website is there, because each one would end on the error page of the browser.
+    expect(screen.queryByRole('link', { name: 'CoreLive' })).toBeNull()
+  })
+
+  test('reloads a fresh bundle when "Try again" is pressed', async () => {
     // Arrange: the root layout is universal, so a retry draws the SAME
     // failing layout and a "go home" nav can't escape it either — only a full
     // reload fetches a fresh bundle (the stale-preload fix). Spy reload to
@@ -74,10 +129,10 @@ describe('GlobalError (root-layout error boundary)', () => {
     render(<GlobalError error={new Error('boom')} retry={retry} />)
 
     // Act
-    await user.click(screen.getByRole('button', { name: /reload the page/i }))
+    await user.click(screen.getByRole('button', { name: /try again/i }))
 
     // Assert: a full reload is triggered; a retry is not the escape here.
-    expect(reloadFreshBundle).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(reloadFreshBundle).toHaveBeenCalledTimes(1))
     expect(retry).not.toHaveBeenCalled()
   })
   test('paints the root error screen in the neutral shadcn Default palette, never the warm Warm Cathedral hex', () => {
@@ -87,12 +142,14 @@ describe('GlobalError (root-layout error boundary)', () => {
     // Act
     render(<GlobalError error={new Error('boom')} retry={vi.fn()} />)
 
-    // Assert: the card and the primary retry use the Default neutral values.
-    const card = screen.getByRole('alert')
-    const firstButton = screen.getByRole('button', { name: 'Reload the page' })
-    expect(card).toHaveStyle({
+    // Assert: the page, its bar and the primary retry use the Default neutral values.
+    const firstButton = screen.getByRole('button', { name: 'Try again' })
+    expect(screen.getByRole('alert').closest('body')).toHaveStyle({
       backgroundColor: '#ffffff',
-      border: '1px solid #e5e5e5',
+      color: '#0a0a0a',
+    })
+    expect(screen.getByRole('banner')).toHaveStyle({
+      borderBottom: '1px solid #e5e5e5',
     })
     expect(firstButton).toHaveStyle({
       backgroundColor: '#171717',
@@ -119,35 +176,66 @@ describe('GlobalError (root-layout error boundary)', () => {
     window.localStorage.removeItem('corelive-theme')
   })
 
-  // Value: protects=the last page always leaves one more try; fails_when=a retry that throws at once leaves the button on "Trying…" for good; no_claim=a retry that helps, because the page is gone then.
-  test('"Try again" can be pressed again after a retry that failed at once', async () => {
+  // Value: protects=the last page always leaves one more try; fails_when=a new document that never comes leaves the button on "Trying…" for good; no_claim=a try that helps, because the page is gone then.
+  test('"Try again" can be pressed again after a try that brought no page', async () => {
     // Arrange
     vi.useFakeTimers()
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const swallow = (event: ErrorEvent): void => event.preventDefault()
-    window.addEventListener('error', swallow)
-    const retry = vi.fn(() => {
-      throw new Error('The same again')
-    })
-    render(<GlobalError error={new Error('boom')} retry={retry} />)
+    vi.spyOn(window.location, 'reload').mockImplementation(() => {})
+    render(<GlobalError error={new Error('boom')} retry={vi.fn()} />)
 
     // Act
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    act(() => vi.advanceTimersByTime(5_000))
+    expect(screen.getByRole('button', { name: 'Trying…' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
 
     // Assert
     expect(screen.getByRole('button', { name: 'Try again' })).toHaveAttribute(
       'aria-disabled',
       'false',
     )
-    expect(screen.getByText(/Trying again did not help yet/)).toBeVisible()
-    window.removeEventListener('error', swallow)
+    expect(screen.getByText(/^Last try at /)).toBeVisible()
     vi.useRealTimers()
+  })
+
+  // Value: protects=no press on this page ends on the error page of the browser; fails_when=a try without a connection loads a new document, or the page stays failed when the connection is back; no_claim=what the browser calls offline.
+  test('waits without a connection, and opens by itself when it is back', async () => {
+    // Arrange
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Offline')))
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => {})
+    const isOnline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    render(<GlobalError error={new Error('boom')} retry={vi.fn()} />)
+    expect(screen.queryByRole('link', { name: 'Start page' })).toBeNull()
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    // Assert
+    expect(await screen.findByText(/^Still no connection at /)).toBeVisible()
+    expect(reload).not.toHaveBeenCalled()
+
+    // Act: the browser finds a network, and the website answers.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()))
+    isOnline.mockReturnValue(true)
+    fireEvent(window, new Event('online'))
+
+    // Assert
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The connection is back. The page opens in a moment.',
+    )
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
   })
 
   test('says that the connection is gone only as long as it is', () => {
     // Arrange
     vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(window.location, 'reload').mockImplementation(() => {})
     const isOnline = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
     render(<GlobalError error={new Error('boom')} retry={vi.fn()} />)
     expect(screen.getByRole('alert')).toHaveTextContent('You are offline.')

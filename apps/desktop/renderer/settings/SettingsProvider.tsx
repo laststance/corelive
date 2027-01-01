@@ -19,6 +19,7 @@ import {
 } from 'react'
 
 import type { CategoryCommandOutcome } from '../editor/categoryCopy'
+import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from '../editor/dragRegion'
 import { useEditorTheme } from '../editor/useEditorTheme'
 
 import {
@@ -137,11 +138,13 @@ export function SettingsProvider({
     return loadFailed ? (
       <div
         role="status"
-        className="mx-auto max-w-sm space-y-3 p-8 text-center text-sm"
+        className="mx-auto h-dvh max-w-sm space-y-3 px-8 py-16 text-center text-sm"
+        style={DRAG_REGION_STYLE}
       >
         <p>Settings didn&apos;t open just yet. Your writing is safe.</p>
         <Button
           variant="outline"
+          style={NO_DRAG_REGION_STYLE}
           onClick={() => setAttempt((count) => count + 1)}
         >
           Try again

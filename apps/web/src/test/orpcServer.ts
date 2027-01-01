@@ -5,9 +5,12 @@ import { setupServer } from 'msw/node'
 import { z } from 'zod'
 
 import {
+  CATEGORY_CHANGED_SINCE,
   CategoryListResponseSchema,
   CategorySchema,
   CreateCategorySchema,
+  DeletedCategorySchema,
+  RestoredCategorySchema,
   UpdateCategorySchema,
   type CategoryWithCount,
 } from '@/server/schemas/category'
@@ -23,6 +26,7 @@ import {
  */
 let categories: CategoryWithCount[] = []
 let nextCategoryId = 1
+let nextReceiptId = 1
 
 /** Set by a spec to make the next call fail the way a dead network does. */
 let isNetworkFailureArmed = false
@@ -156,13 +160,37 @@ const create = os
     return created
   })
 
+/** Whether a category has other values than an Undo expects, like `refuseLateChange` on the server.
+ * @example isChangedSince(work, { name: 'Jobs' }) // => true
+ */
+function isChangedSince(
+  category: CategoryWithCount,
+  { name, color, parentId }: z.infer<typeof UpdateCategorySchema> = {},
+): boolean {
+  return (
+    (name !== undefined && name !== category.name) ||
+    (color !== undefined && color !== category.color) ||
+    (parentId !== undefined && parentId !== category.parentId)
+  )
+}
+
 const update = os
   .input(
-    z.object({ id: z.number().int().positive(), data: UpdateCategorySchema }),
+    z.object({
+      id: z.number().int().positive(),
+      data: UpdateCategorySchema,
+      expected: UpdateCategorySchema.optional(),
+    }),
   )
   .output(CategorySchema)
   .handler(({ input }) => {
     const existing = requireCategory(input.id)
+    if (isChangedSince(existing, input.expected))
+      throw new ORPCError('CONFLICT', {
+        message:
+          'This category was changed somewhere else meanwhile. Cancel, and open it again.',
+        data: { reason: CATEGORY_CHANGED_SINCE },
+      })
     if (
       existing.isDefault &&
       input.data.name !== undefined &&
@@ -201,6 +229,7 @@ const remove = os
     z.object({
       id: z.number().int().positive(),
       targetCategoryId: z.number().int().positive().optional(),
+      expected: UpdateCategorySchema.optional(),
     }),
   )
   .output(
@@ -208,6 +237,7 @@ const remove = os
       success: z.boolean(),
       movedToCategoryId: z.number(),
       promotedCategoryIds: z.array(z.number()),
+      deleted: DeletedCategorySchema,
     }),
   )
   .handler(({ input }) => {
@@ -217,6 +247,17 @@ const remove = os
         message: 'Cannot delete the default category',
       })
     }
+
+    if (
+      input.expected &&
+      (isChangedSince(existing, input.expected) ||
+        existing.recordCount > 0 ||
+        categories.some((category) => category.parentId === input.id))
+    )
+      throw new ORPCError('CONFLICT', {
+        message: 'The category is in use by now',
+        data: { reason: CATEGORY_CHANGED_SINCE },
+      })
 
     const movedToCategoryId =
       input.targetCategoryId ??
@@ -235,12 +276,69 @@ const remove = os
           ? { ...category, parentId: null }
           : category,
       )
-    return { success: true, movedToCategoryId, promotedCategoryIds }
+    return {
+      success: true,
+      movedToCategoryId,
+      promotedCategoryIds,
+      deleted: {
+        receiptId: nextReceiptId++,
+        id: existing.id,
+        name: existing.name,
+        color: existing.color,
+        parentId: existing.parentId,
+        createdAt: existing.createdAt,
+        destinationId: movedToCategoryId,
+        childIds: promotedCategoryIds,
+        skillIds: [],
+        todoIds: [],
+        lines: Array.from(
+          { length: existing.completionCount },
+          (_, index): [number, null] => [existing.id * 1000 + index, null],
+        ),
+        lineCount: existing.completionCount,
+      },
+    }
+  })
+
+const restore = os
+  .input(DeletedCategorySchema)
+  .output(RestoredCategorySchema)
+  .handler(({ input }) => {
+    if (categories.some((category) => category.id === input.id))
+      throw new ORPCError('CONFLICT', {
+        message: `${input.name} is not deleted any more`,
+        data: { reason: CATEGORY_CHANGED_SINCE },
+      })
+    const restored: CategoryWithCount = {
+      id: input.id,
+      name: input.name,
+      color: input.color,
+      parentId: input.parentId,
+      recordCount: input.lines.length,
+      completionCount: input.lines.length,
+      isDefault: false,
+      userId: 1,
+      _count: { todos: 0 },
+      createdAt: input.createdAt,
+      updatedAt: input.createdAt,
+    }
+    categories = [...categories, restored]
+      .map((category) =>
+        input.childIds.includes(category.id)
+          ? { ...category, parentId: input.id }
+          : category,
+      )
+      .sort((left, right) => left.id - right.id)
+    return {
+      name: input.name,
+      lineCount: input.lineCount,
+      lines: input.lines,
+    }
   })
 
 /** Same keys as `src/server/router.ts`, minus the database-backed and Clerk halves. */
 const testRouter = {
-  category: { list, create, update, delete: remove },
+  category: { list, create, update, delete: remove, restore },
 }
 
 const handler = new RPCHandler(testRouter)

@@ -7,8 +7,13 @@ import appIcon from './app-icon.png'
 import { NavLink } from './NavLink'
 import { SITE_WIDTH_CLASS } from './siteWidth'
 
-/** Name and main links of the public pages. The site layout renders it above every one of them. */
-export function SiteHeader() {
+/**
+ * Name and main links of the public pages. The site layout renders it above every one of them, and
+ * {@link SiteMessage} above the message of an error page.
+ * @param isSignedIn - Whether the last link leads to the Dashboard and not to the sign-in.
+ * @example <SiteHeader />
+ */
+export function SiteHeader({ isSignedIn = false }: { isSignedIn?: boolean }) {
   return (
     <header className="border-b">
       <div
@@ -40,8 +45,11 @@ export function SiteHeader() {
           <NavLink href="/help" className="max-sm:px-2.5">
             Help
           </NavLink>
-          <NavLink href="/login" className="max-sm:px-2.5">
-            Sign in
+          <NavLink
+            href={isSignedIn ? '/home' : '/login'}
+            className="max-sm:px-2.5"
+          >
+            {isSignedIn ? 'Dashboard' : 'Sign in'}
           </NavLink>
         </nav>
       </div>

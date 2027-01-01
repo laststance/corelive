@@ -126,6 +126,14 @@ describe('AppUpdateSettings', () => {
       expect(checkForUpdatesMock).toHaveBeenCalledTimes(1)
     })
     expect(screen.getByText('Checking for updates…')).toBeVisible()
+
+    // Act: a second press while it runs.
+    const button = screen.getByRole('button', { name: 'Checking…' })
+    await user.click(button)
+
+    // Assert: the button keeps the focus, so the Tab key goes on from here.
+    expect(checkForUpdatesMock).toHaveBeenCalledTimes(1)
+    expect(button).toHaveFocus()
   })
 
   test('allows another update check after the installed app reports that no update is available', async () => {

@@ -21,11 +21,11 @@ export function JournalSearchButton() {
     <Button
       type="button"
       variant="ghost"
-      className="max-sm:pointer-coarse:w-11 max-sm:w-9 max-sm:px-0"
+      className="max-[389px]:pointer-coarse:w-11 max-sm:px-2 max-[389px]:w-9 max-[389px]:px-0"
       onClick={focusJournalSearch}
     >
       <Search aria-hidden="true" />
-      <span className="max-sm:sr-only">Search</span>
+      <span className="max-[389px]:sr-only">Search</span>
       {areSingleKeysOn ? (
         <Kbd aria-hidden="true" className="pointer-coarse:hidden max-lg:hidden">
           /

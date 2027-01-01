@@ -274,7 +274,7 @@ describe('ShortcutManager new-task shortcut', () => {
     expect(harness.showLiveEditor).toHaveBeenCalledTimes(1)
     expect(shell.openExternal).not.toHaveBeenCalled()
     expect(notificationManager.showNotification).toHaveBeenCalledWith(
-      'New Task',
+      'New Line',
       'Opening LiveEditor',
       { silent: true },
     )

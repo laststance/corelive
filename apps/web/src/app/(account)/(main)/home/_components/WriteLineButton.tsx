@@ -17,11 +17,12 @@ import { openLiveEditor } from '@/lib/openLiveEditor'
  * The main button of the Dashboard: it opens LiveEditor on this Mac, because lines are written there.
  *
  * A browser never says whether the app has opened. So the press also shows what to do next, and where to get
- * CoreLive when nothing opened. On a phone or a PC it only says that. {@link DashboardContent} puts it at the
+ * CoreLive when nothing opened. On a PC it only says that, and a phone does not have it. {@link DashboardContent} puts it at the
  * end of the page header.
+ * @param isQuiet - A new account has another button to press first: the one that gets CoreLive.
  * @example <WriteLineButton />
  */
-export function WriteLineButton() {
+export function WriteLineButton({ isQuiet = false }: { isQuiet?: boolean }) {
   const [isOpen, setIsOpen] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const textId = useId()
@@ -32,15 +33,17 @@ export function WriteLineButton() {
       <PopoverTrigger asChild>
         <Button
           type="button"
-          // On a phone only the picture of the button fits beside the title.
-          className="max-sm:pointer-coarse:w-11 max-sm:w-9 max-sm:px-0 sm:ml-2"
+          variant={isQuiet ? 'outline' : 'default'}
+          // Nobody can write a line on a phone, and the header of a narrow window has no room for it.
+          className="ml-2 max-sm:hidden"
+          aria-label="Write a line in CoreLive"
           onClick={() => {
             if (isMac()) openLiveEditor()
           }}
         >
           <PenLine aria-hidden="true" />
-          <span className="max-sm:sr-only">
-            Write a line<span className="max-lg:sr-only"> in CoreLive</span>
+          <span>
+            Write a line<span className="max-lg:hidden"> in CoreLive</span>
           </span>
         </Button>
       </PopoverTrigger>

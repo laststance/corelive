@@ -19,11 +19,11 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 
 import { DailyCompletionsFrame } from './DailyCompletionsFrame'
-import { describeDayCount } from './describeDayCount'
-import { getDayState } from './getDayState'
+import { describeActivityDay } from './getDayState'
 import type { ActivityDay } from './recentActivity'
 
 const CHART_CONFIG = {
@@ -32,17 +32,20 @@ const CHART_CONFIG = {
 
 type DayControlsProps = {
   days: ActivityDay[]
+  /** The category that the page shows, when it is not all of them. */
+  categoryName?: string
   onOpenDay: (date: string) => void
 }
 
 /**
- * Gives each rest day its own pointer target spanning its categorical band.
+ * Gives each day without a line its own pointer target spanning its categorical band.
  * {@link DailyCompletionsChart} mounts the markers inside the measured chart.
- * @example <RestDayMarkers days={days} onOpenDay={openDay} />
+ * @example <EmptyDayMarkers days={days} onOpenDay={openDay} />
  */
-function RestDayMarkers({ days, onOpenDay }: DayControlsProps) {
+function EmptyDayMarkers({ days, categoryName, onOpenDay }: DayControlsProps) {
   const x = useXAxisScale()
   const baseline = useYAxisScale()?.(0)
+  const today = useLocalDayKey()
   if (!x || baseline === undefined) return null
 
   return days
@@ -56,7 +59,11 @@ function RestDayMarkers({ days, onOpenDay }: DayControlsProps) {
         <g
           key={date}
           className="cursor-pointer"
-          aria-label={`Rest day, ${formatCalendarDay(date)}`}
+          aria-label={
+            categoryName === undefined && date !== today
+              ? `Rest day, ${formatCalendarDay(date)}`
+              : `${describeActivityDay(0, { isToday: date === today, categoryName })}, ${formatCalendarDay(date)}`
+          }
           onClick={() => onOpenDay(date)}
         >
           {/* Adjacent days share an edge. Extra vertical space makes a narrow day easier to tap. */}
@@ -103,8 +110,13 @@ function ReportActiveDay({
  * @example
  * <DailyCompletionsChart days={activity.days} onOpenDay={openDay} />
  */
-export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
+export function DailyCompletionsChart({
+  days,
+  categoryName,
+  onOpenDay,
+}: DayControlsProps) {
   const activeDayRef = useRef<string | null>(null)
+  const today = useLocalDayKey()
   const [rememberActiveDay] = useState(() => (date: string | null): void => {
     activeDayRef.current = date
   })
@@ -155,10 +167,11 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
                 labelFormatter={(date) =>
                   typeof date === 'string' ? formatCalendarDay(date) : null
                 }
-                formatter={(value) =>
-                  value === 0
-                    ? 'rest day'
-                    : `${describeDayCount(Number(value))}, ${getDayState(Number(value)).name}`
+                formatter={(value, _name, { payload }) =>
+                  describeActivityDay(Number(value), {
+                    isToday: payload?.date === today,
+                    categoryName,
+                  })
                 }
                 hideIndicator
               />
@@ -176,7 +189,11 @@ export function DailyCompletionsChart({ days, onOpenDay }: DayControlsProps) {
             }}
             isAnimationActive={false}
           />
-          <RestDayMarkers days={days} onOpenDay={onOpenDay} />
+          <EmptyDayMarkers
+            days={days}
+            categoryName={categoryName}
+            onOpenDay={onOpenDay}
+          />
           <ReportActiveDay onChange={rememberActiveDay} />
         </BarChart>
       </ChartContainer>

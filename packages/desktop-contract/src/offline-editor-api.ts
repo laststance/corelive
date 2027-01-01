@@ -34,9 +34,15 @@ export interface OfflineDetailsPage {
   total: number
   records: { entry: OutboxEntry; completion: OfflineCompletion }[]
 }
+/** The most rows in one answer. Details asks several times for a longer list. */
+export const HISTORY_LIMIT = 1000
 export interface OfflineUndoPage {
   total: number
   completions: OfflineCompletion[]
+  /** Those of {@link completions} that CoreLive Dashboard does not have. Without an account it means nothing. */
+  waitingIds: string[]
+  /** Lines that were opened again and that CoreLive Dashboard still shows as finished. */
+  openedCount: number
 }
 /** The length of the year in "Your year", today included. */
 export const FINISHED_YEAR_DAYS = 365
@@ -153,8 +159,10 @@ export interface OfflineEditorAPI {
   signIn: () => Promise<void>
   /** Shows the Settings window, which keeps every setting that LiveEditor has no room for. */
   openSettings: () => Promise<void>
-  /** Shows the folder with the files of this Mac in Finder, for a writer whose notes did not open. */
-  showFiles: () => Promise<void>
+  /** Opens the help in the browser of the Mac. */
+  openDocumentation: () => Promise<void>
+  /** Shows files in Finder: the ones with the writing of this Mac, or the one that was exported last. */
+  showFiles: (which?: 'export') => Promise<void>
   /** Sync details page data (rows, History, C34 summary); read-only. */
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
   copyWriting: (generation: number, text: string) => Promise<boolean>
@@ -171,6 +179,8 @@ export interface OfflineEditorAPI {
   onRevealed: (listener: () => void) => () => void
   /** The writer chose View ▸ Your Year. `canClose` is true when LiveEditor is in front, so the key also closes the year. */
   onOpenYear: (listener: (canClose: boolean) => void) => () => void
+  /** The writer chose View ▸ Details; see {@link onOpenYear}. */
+  onOpenDetails: (listener: (canClose: boolean) => void) => () => void
   replyFlush: (request: OfflineFlushRequest, saved: boolean) => Promise<boolean>
 }
 
@@ -286,7 +296,11 @@ export interface OfflineIPCChannels {
   }
   'offline-editor-sign-in': { request: void; response: void }
   'offline-editor-open-settings': { request: void; response: void }
-  'offline-editor-show-files': { request: void; response: void }
+  'offline-editor-open-documentation': { request: void; response: void }
+  'offline-editor-show-files': {
+    request: 'export' | undefined
+    response: void
+  }
   'offline-editor-sync-details': {
     request: number
     response: OfflineSyncDetails
@@ -360,7 +374,8 @@ const SETTINGS_CATEGORY_COMMAND_TYPES: ReadonlySet<string> = new Set([
 const generation = z.number().int().nonnegative()
 const pageOffset = z.number().int().nonnegative()
 const pageLimit = z.number().int().min(1).max(100)
-const pagination = z.tuple([generation, pageOffset, pageLimit])
+const listLimit = z.number().int().min(1).max(HISTORY_LIMIT)
+const pagination = z.tuple([generation, pageOffset, listLimit])
 const timezone = z.string().min(1).max(100)
 export const FinishedYearQuerySchema = z.strictObject({
   lastDay: z.iso.date(),
@@ -382,7 +397,7 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-undo-history': z.tuple([
     generation,
     pageOffset,
-    pageLimit,
+    listLimit,
     z.string().max(255),
   ]),
   'offline-editor-recovery-copies': pagination,
@@ -390,7 +405,8 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-year-day': z.tuple([generation, FinishedDayQuerySchema]),
   'offline-editor-sign-in': z.tuple([]),
   'offline-editor-open-settings': z.tuple([]),
-  'offline-editor-show-files': z.tuple([]),
+  'offline-editor-open-documentation': z.tuple([]),
+  'offline-editor-show-files': z.tuple([z.literal('export').optional()]),
   'offline-editor-sync-details': z.tuple([generation]),
   'offline-editor-copy': z.tuple([generation, z.string()]),
   'offline-editor-export': z.tuple([generation]),

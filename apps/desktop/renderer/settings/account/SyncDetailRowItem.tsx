@@ -4,6 +4,7 @@ import type {
 } from '@corelive/desktop-contract/category-sync'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import {
   categoryRefusalCopy,
@@ -112,7 +113,8 @@ export function SyncDetailRowItem({ row, onAction }: SyncDetailRowItemProps) {
   }
 
   const closeRename = (): void => {
-    setRenaming(false)
+    // The button is there again only after the form has gone.
+    flushSync(() => setRenaming(false))
     setError(null)
     renameButtonRef.current?.focus()
   }

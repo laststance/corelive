@@ -48,6 +48,7 @@ function renderEditor(settings: { liveEditorCompactHeader: boolean }): void {
           error={null}
           shortcut=""
           onOpenSettings={async () => true}
+          onOpenHelp={async () => true}
         />
       }
       textareaProps={{ value: 'Water the plants', onChange: vi.fn() }}
@@ -96,10 +97,10 @@ test('with "Compact Header" on, every control of the header is 32px high, 2px fr
   expect(readHeights()).toEqual({
     'Writing category: General': '32px',
     Details: '32px',
-    'Window options': '32px',
+    'Options and help': '32px',
     'Close LiveEditor': '32px',
   })
-  for (const name of ['Window options', 'Close LiveEditor'])
+  for (const name of ['Options and help', 'Close LiveEditor'])
     expect(getComputedStyle(screen.getByRole('button', { name })).width).toBe(
       '32px',
     )
@@ -139,11 +140,13 @@ test('the menu that opens from a compact header keeps its normal size', async ()
   renderEditor({ liveEditorCompactHeader: true })
 
   // Act
-  await userEvent.click(screen.getByRole('button', { name: 'Window options' }))
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Options and help' }),
+  )
 
   // Assert
   const settings = within(
-    screen.getByRole('dialog', { name: 'Window options' }),
+    screen.getByRole('dialog', { name: 'Options and help' }),
   ).getByRole('button', { name: /^Settings…/ })
   expect(settings).toBeVisible()
   expect(getComputedStyle(settings).height).not.toBe('32px')

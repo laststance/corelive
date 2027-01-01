@@ -184,10 +184,9 @@ export function AgentRowItem({
         )}
         {connection.state === 'missing' && (
           <Button
-            variant="link"
+            variant="outline"
             size="sm"
             aria-label={`Install page of ${name}`}
-            className="px-0 has-[>svg]:px-0"
             onClick={() => void api.agents.openInstallPage(agent.id)}
           >
             Install page

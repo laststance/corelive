@@ -79,13 +79,14 @@ export function DailyLinesSetting({
         .map((line) => line.trimEnd())
         .filter((line) => line !== ''),
     )
-    if (
-      lines.length > DAILY_LINES_MAX ||
-      lines.some((line) => line.length > DAILY_LINE_MAX_LENGTH)
-    ) {
+    const tooLong = lines.find((line) => line.length > DAILY_LINE_MAX_LENGTH)
+    if (tooLong !== undefined || lines.length > DAILY_LINES_MAX) {
       setMessage({
         kind: 'refused',
-        text: `Use up to ${DAILY_LINES_MAX} lines of up to ${DAILY_LINE_MAX_LENGTH} characters.`,
+        text:
+          tooLong !== undefined
+            ? `The line “${tooLong.trimStart().slice(0, 24)}…” has ${tooLong.length} characters. Use up to ${DAILY_LINE_MAX_LENGTH}.`
+            : `Use up to ${DAILY_LINES_MAX} lines of up to ${DAILY_LINE_MAX_LENGTH} characters.`,
       })
       return
     }

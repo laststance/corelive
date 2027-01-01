@@ -60,7 +60,8 @@ export function CodeLine({
   }
 
   return (
-    <div className="mt-2">
+    // The Mac app lets nobody select its labels, and this text only when the button could not copy it.
+    <div className="mt-2" data-copy-failed={result === 'failed' || undefined}>
       <div className="bg-muted/40 flex items-start gap-2 rounded-lg border p-1.5 pl-3 text-foreground">
         <code className="type-data min-w-0 flex-1 self-center py-1 leading-5">
           {(children.match(/[^\n]*\n|[^\n]+$/g) ?? []).map((line, index) => {

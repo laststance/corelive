@@ -43,10 +43,10 @@ export const MAC_SETTINGS: ReferencePage = {
       title: 'Application',
       entries: [
         {
-          name: 'Hide app icon',
-          words: 'dock',
-          text: 'Takes the CoreLive icon out of the Dock. The menus of CoreLive at the top of the screen are gone too. Open it with your shortcut or with its icon at the top right.',
-          starts: 'Off',
+          name: 'Show in Dock',
+          words: 'dock hide app icon',
+          text: 'Shows the CoreLive icon in the Dock. When it is off, the menus of CoreLive at the top of the screen are gone too. Then open it with your shortcut or with its icon at the top right.',
+          starts: 'On',
         },
         {
           name: 'Show in menu bar',
@@ -64,34 +64,6 @@ export const MAC_SETTINGS: ReferencePage = {
           name: 'Move to Applications',
           words: 'install dmg downloads',
           text: 'Appears when CoreLive is not in the Applications folder. CoreLive moves there, and opens again. **Start at login**, the Chrome extension, updates and AI agents need it there.',
-        },
-        {
-          name: 'Chrome extension',
-          words: 'browser web page',
-          text: 'Lets the CoreLive extension in Chrome add the page you read to your finished lines. CoreLive has to be in the Applications folder.',
-          starts: 'Off',
-        },
-        {
-          name: 'How to add it to Chrome',
-          text: 'Opens the steps for the extension. It is there when CoreLive is in the Applications folder.',
-        },
-        {
-          name: 'Show extension folder',
-          text: 'Shows the folder with the extension in Finder. You drop this folder into Chrome once.',
-        },
-        {
-          name: 'Documentation: Open',
-          covers: ['Open'],
-          text: 'Opens this help in your browser.',
-          words: 'documentation help website',
-        },
-        {
-          name: 'Reset size',
-          text: `Makes the Settings window ${SETTINGS_POPOVER_DEFAULT_WIDTH_PX} by ${SETTINGS_POPOVER_DEFAULT_HEIGHT_PX} again. Drag an edge of the window to change its size.`,
-        },
-        {
-          name: 'Open config.json',
-          text: 'Opens the file with your window and shortcut settings. You do not need it, because Settings changes the same values.',
         },
       ],
     },
@@ -122,10 +94,6 @@ export const MAC_SETTINGS: ReferencePage = {
           text: 'Any other color for your writing. It stays the same in light and in dark, so check that you can read it in both.',
         },
         {
-          name: 'Reset text',
-          text: 'Brings back the first font, size and color. It appears after you changed one of them.',
-        },
-        {
           name: 'Window opacity',
           words: 'transparent see through',
           text: `How solid the LiveEditor window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%. The slider in the ⋯ menu of LiveEditor is the same setting.`,
@@ -145,7 +113,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Hide when switching apps',
-          text: 'Hides LiveEditor when you click another app. Your writing is saved first, and the window comes back when you return to CoreLive.',
+          text: 'Hides LiveEditor when you click another app. Your writing is saved first, and the window comes back when you return to CoreLive. **Keep on top** is off while this is on.',
           starts: 'Off',
         },
         {
@@ -166,7 +134,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Reset',
-          text: 'Appears beside the value of a slider after you changed it, and brings back the first value. For **Clear delay**, **Clear finished lines** has to be on.',
+          text: 'Appears beside a setting after you changed it, and brings back its first value. Fonts, colors, sliders and the first shortcut have it. For **Clear delay**, **Clear finished lines** has to be on.',
         },
       ],
     },
@@ -218,14 +186,14 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Mode',
           words: 'dark light theme night',
-          text: 'Light, dark, or the same as your Mac. System belongs to the Default palette only.',
+          text: 'Light, dark, or the same as your Mac.',
           choices: ['Light', 'Dark', 'System'],
           starts: 'System',
         },
         {
           name: 'Palette',
           words: 'theme color',
-          text: 'The colors of LiveEditor and Settings.',
+          text: 'The colors of LiveEditor, Your year and Settings.',
           choices: Object.values(THEME_FAMILY_LABEL),
           starts: 'Default',
         },
@@ -237,7 +205,7 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Shortcut',
           words: 'hotkey global keyboard open toggle show hide backspace',
-          text: 'The keys that show and hide LiveEditor from any app. Click, then press the keys. [[esc]] cancels, and [[delete]] turns the shortcut off.',
+          text: 'The keys that show and hide LiveEditor from any app. Click, then press the keys. One key alone works too, such as the right [[⌥]]. [[esc]] cancels, and [[delete]] turns the shortcut off. Keys that macOS needs, such as those of Spotlight, are refused.',
           starts: '⌥ Space',
         },
         {
@@ -331,6 +299,25 @@ export const MAC_SETTINGS: ReferencePage = {
       ],
     },
     {
+      title: 'Chrome',
+      entries: [
+        {
+          name: 'Chrome extension',
+          words: 'browser web page',
+          text: 'Lets the CoreLive extension in Chrome add the page you read to your finished lines. CoreLive has to be in the Applications folder.',
+          starts: 'Off',
+        },
+        {
+          name: 'How to add it to Chrome',
+          text: 'Opens the steps for the extension. They also open when you turn on the switch. It is there when CoreLive is in the Applications folder.',
+        },
+        {
+          name: 'Show extension folder',
+          text: 'Shows the folder with the extension in Finder. You drop this folder into Chrome once.',
+        },
+      ],
+    },
+    {
       title: 'Updates',
       entries: [
         {
@@ -340,6 +327,31 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Restart to update',
           text: 'Appears when a new version is downloaded. It restarts CoreLive with that version.',
+        },
+      ],
+    },
+    {
+      title: 'Advanced',
+      text: 'Most people never need these.',
+      entries: [
+        {
+          name: 'Reset size',
+          text: `Makes the Settings window ${SETTINGS_POPOVER_DEFAULT_WIDTH_PX} by ${SETTINGS_POPOVER_DEFAULT_HEIGHT_PX} again. Drag an edge of the window to change its size.`,
+        },
+        {
+          name: 'Open config.json',
+          text: 'Opens the file with your window and shortcut settings. You do not need it, because Settings changes the same values.',
+        },
+      ],
+    },
+    {
+      title: 'Help',
+      entries: [
+        {
+          name: 'Documentation: Open',
+          covers: ['Open'],
+          text: 'Opens this help in your browser.',
+          words: 'documentation help website',
         },
       ],
     },
@@ -421,10 +433,18 @@ export const MAC_SETTINGS: ReferencePage = {
       isRare: true,
       entries: [
         {
+          name: 'Search settings',
+          text: 'Shows only the sections that have your words. Press Return to open the first one. In a narrow window there is only the list.',
+          words: 'find search',
+        },
+        {
           name: 'The list of sections',
           covers: [
             'Application',
             'LiveEditor',
+            'Chrome',
+            'Advanced',
+            'Help',
             'Finished lines',
             'Appearance',
             'Shortcuts & sound',
@@ -438,6 +458,9 @@ export const MAC_SETTINGS: ReferencePage = {
           choices: [
             'Application',
             'LiveEditor',
+            'Chrome',
+            'Advanced',
+            'Help',
             'Finished lines',
             'Daily lines',
             'Appearance',

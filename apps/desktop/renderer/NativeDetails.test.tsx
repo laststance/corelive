@@ -70,6 +70,7 @@ function openDetails() {
       error={null}
       feedback={null}
       onDismiss={vi.fn()}
+      onWrite={vi.fn()}
     />,
   )
   return { command, user: userEvent.setup() }

@@ -4,7 +4,7 @@ import { getDayState } from './getDayState'
 
 test.each([
   [0, 'rest day', 'Rest days are days too.'],
-  [1, 'started', 'One finished line. It counts.'],
+  [1, 'quiet day', 'One finished line. It counts.'],
   [2, 'good day', 'A few finished lines. Each one counts.'],
   [4, 'full day', 'Many finished lines in one day.'],
   [7, 'very full day', 'So much in one day.'],

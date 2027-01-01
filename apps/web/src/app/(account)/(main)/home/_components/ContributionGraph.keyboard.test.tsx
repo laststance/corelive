@@ -63,7 +63,9 @@ test('one Tab stop reaches the newest day and arrow keys walk back a week', asyn
   )
   expect(grid.querySelectorAll('[tabindex="0"]')).toHaveLength(1)
 
-  // Act
+  // Act: the switch between the year and the last days comes first.
+  await userEvent.tab()
+  expect(screen.getByRole('radio', { name: 'Year' })).toHaveFocus()
   await userEvent.tab()
   expect(newestDay).toHaveFocus()
   fireEvent.keyDown(newestDay, { key: 'ArrowLeft' })
@@ -189,4 +191,51 @@ test('after a retry that worked the focus is on the heading of Activity', async 
   await waitFor(() =>
     expect(screen.getByRole('heading', { name: 'Activity' })).toHaveFocus(),
   )
+})
+
+// Value: protects=a day that had lines is never called a rest day; fails_when=Activity shows one category and names days by its part of the lines; no_claim=the colors, which count the same part.
+test('beside one category, a day without its lines is no rest day', () => {
+  // Arrange: December 30 has two lines of Work and none of Health.
+  window.history.replaceState(null, '', '/home?category=2')
+  const work = { id: 1, name: 'Work', color: 'blue', count: 2, parentId: null }
+  render(
+    <ContributionGraph
+      activity={{
+        ...ACTIVITY,
+        dataByDate: new Map([
+          ['2026-12-30', { date: '2026-12-30', count: 2, categories: [work] }],
+        ]),
+      }}
+      categories={[
+        { id: 1, name: 'Work', color: 'blue', parentId: null },
+        { id: 2, name: 'Health', color: 'green', parentId: null },
+      ]}
+    />,
+  )
+
+  // Assert
+  expect(
+    screen.getByLabelText('December 30, 2026, no finished line in Health'),
+  ).toBeVisible()
+  expect(screen.queryByLabelText(/rest day/)).toBeNull()
+  expect(screen.queryByText('rest day')).toBeNull()
+})
+
+// Value: protects=the way back from one category where its number stands; fails_when=Activity names a category and only the Journal far below can leave it; no_claim=the lines that the Journal loads then.
+test('"All categories" beside Activity goes back to all categories and keeps the focus in Activity', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?search=milk&category=1')
+  render(
+    <ContributionGraph
+      activity={ACTIVITY}
+      categories={[{ id: 1, name: 'Work', color: 'blue', parentId: null }]}
+    />,
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'All categories' }))
+
+  // Assert
+  expect(window.location.search).toBe('?search=milk')
+  expect(screen.getByRole('heading', { name: 'Activity' })).toHaveFocus()
 })

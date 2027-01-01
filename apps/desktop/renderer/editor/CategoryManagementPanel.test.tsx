@@ -203,6 +203,8 @@ test('after a refused name, Create sends a new command', async () => {
     'There\'s already a category called "Work" here.',
   )
   await user.type(screen.getByRole('textbox', { name: 'Name' }), ' 2')
+  // It was about the name before.
+  expect(screen.queryByRole('alert')).toBeNull()
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Create' }))
@@ -257,18 +259,43 @@ test('the list to move the writing to tells two categories of one name apart', (
   ])
 })
 
-test('a name takes at most 255 characters, which is what main accepts', async () => {
+test('a name that is too long says so while it is typed, and is not sent', async () => {
   // Arrange
   const { sent, user } = openForm({ kind: 'create', initialName: '' })
   const field = screen.getByRole('textbox', { name: 'Name' })
   await user.click(field)
 
   // Act
-  await user.paste('n'.repeat(300))
+  await user.paste('n'.repeat(31))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    '31 characters. A name has at most 30.',
+  )
+  expect(field).toHaveAccessibleDescription(
+    '31 characters. A name has at most 30.',
+  )
+  expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
+
+  // Act
+  await user.keyboard('{Backspace}')
   await user.click(screen.getByRole('button', { name: 'Create' }))
 
   // Assert
-  expect(sent).toMatchObject([{ name: 'n'.repeat(255) }])
+  expect(sent).toMatchObject([{ name: 'n'.repeat(30) }])
+})
+
+test('a name takes at most 255 characters, which is what main accepts', async () => {
+  // Arrange
+  const { user } = openForm({ kind: 'create', initialName: '' })
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  await user.click(field)
+
+  // Act
+  await user.paste('n'.repeat(300))
+
+  // Assert
+  expect(field).toHaveValue('n'.repeat(255))
 })
 
 test('taking the mark back after it failed is sent too, because the failed one may still arrive', async () => {
@@ -459,11 +486,18 @@ test('a long text from the search field fits into the name', async () => {
     initialName: 'n'.repeat(300),
   })
 
+  // Assert
+  const field = screen.getByRole('textbox', { name: 'Name' })
+  expect(field).toHaveValue('n'.repeat(255))
+  expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
+
   // Act
+  await user.clear(field)
+  await user.type(field, 'Short')
   await user.click(screen.getByRole('button', { name: 'Create' }))
 
   // Assert
-  expect(sent).toMatchObject([{ name: 'n'.repeat(255) }])
+  expect(sent).toMatchObject([{ name: 'Short' }])
 })
 
 // Value: protects=where another window put a category; fails_when=its first place was deleted and the form writes "Top level" over the new one; no_claim=none beyond protects.

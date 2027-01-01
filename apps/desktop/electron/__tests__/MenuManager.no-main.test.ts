@@ -49,8 +49,8 @@ function lastBuiltTemplate(): MenuItemConstructorOptions[] {
  * @param items - A menu template (or a nested submenu) array.
  * @returns Every defined `label` found, depth-first.
  * @example
- * collectLabels([{ label: 'File', submenu: [{ label: 'New Task' }] }])
- * // => ['File', 'New Task']
+ * collectLabels([{ label: 'File', submenu: [{ label: 'New Line' }] }])
+ * // => ['File', 'New Line']
  */
 function collectLabels(items: MenuItemConstructorOptions[]): string[] {
   const labels: string[] = []
@@ -266,12 +266,12 @@ describe('MenuManager builds the application menu without a main window', () => 
     expect(stubWindowManager.openSettings).toHaveBeenCalledTimes(1)
   })
 
-  test('File > New Task shows the desktop LiveEditor panel once and never opens the browser', () => {
+  test('File > New Line shows the desktop LiveEditor panel once and never opens the browser', () => {
     // Arrange
     const menuManager = new MenuManager()
     const stubWindowManager = createStubWindowManager()
     menuManager.initialize(stubWindowManager, {} as unknown as ConfigManager)
-    const newTaskItem = findItemByLabel(lastBuiltTemplate(), 'New Task')
+    const newTaskItem = findItemByLabel(lastBuiltTemplate(), 'New Line')
 
     // Act: invoke the real template item's click handler.
     ;(newTaskItem?.click as () => void)?.()
@@ -281,12 +281,12 @@ describe('MenuManager builds the application menu without a main window', () => 
     expect(shell.openExternal).not.toHaveBeenCalled()
   })
 
-  test('File > New Task with the panel already visible keeps it open instead of toggling it hidden', () => {
+  test('File > New Line with the panel already visible keeps it open instead of toggling it hidden', () => {
     // Arrange: a visible panel must stay visible; toggle/hide would close it.
     const menuManager = new MenuManager()
     const stubWindowManager = createStubWindowManager()
     menuManager.initialize(stubWindowManager, {} as unknown as ConfigManager)
-    const newTaskItem = findItemByLabel(lastBuiltTemplate(), 'New Task')
+    const newTaskItem = findItemByLabel(lastBuiltTemplate(), 'New Line')
 
     // Act
     ;(newTaskItem?.click as () => void)?.()
@@ -344,9 +344,9 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
   const { detail } = vi.mocked(dialog.showMessageBox).mock
     .lastCall![0] as unknown as { detail: string }
   expect(detail.split('\n')).toEqual([
-    'Shift + Option + Space: Toggle LiveEditor',
-    'Right ⌥: Toggle LiveEditor',
-    'Command + N: New Task',
+    'Shift + Option + Space: Show or Hide LiveEditor',
+    'Right ⌥: Show or Hide LiveEditor',
+    'Command + N: New Line',
     'Command + ,: Settings...',
     'Command + H: Hide CoreLive',
     'Command + Q: Quit CoreLive',
@@ -354,6 +354,7 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
     'Command + S: Save to File',
     'Shift + Command + S: Save to File As…',
     'Command + Y: Your Year',
+    'Command + D: Details',
     'Command + R: Reload',
     'Command + Shift + R: Force Reload',
     'Option + Command + I: Toggle Developer Tools',

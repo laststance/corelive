@@ -64,7 +64,10 @@ vi.mock('next/navigation', () => ({
 const { failure } = vi.hoisted(() => ({
   failure: { current: null as object | null },
 }))
+const { queryClient } = vi.hoisted(() => ({ queryClient: { current: {} } }))
 vi.mock('@tanstack/react-query', () => ({
+  // The news and the typed name belong to the client of the account.
+  useQueryClient: () => queryClient.current,
   useQuery: () => failure.current ?? { data: { categories: CATEGORIES } },
 }))
 vi.mock('@/lib/orpc/client-query', () => ({
@@ -85,6 +88,7 @@ vi.mock('@/hooks/useSelectedCategory', () => ({
 }))
 
 afterEach(() => {
+  queryClient.current = {}
   cleanup()
   window.history.replaceState(null, '', '/')
   vi.clearAllMocks()
@@ -131,7 +135,7 @@ test('choosing a category on Home brings the journal into view and focuses it', 
   expect(scrollIntoView).toHaveBeenCalledTimes(1)
 })
 
-test('sidebar links from Skill Tree open the child journal and preserve its search', () => {
+test('sidebar links from Skill Tree open all lines of the category that their number counts', () => {
   // Arrange
   window.history.replaceState(
     null,
@@ -152,10 +156,7 @@ test('sidebar links from Skill Tree open the child journal and preserve its sear
   // Assert
   expect(child).toBeVisible()
   expect(select).toHaveBeenCalledExactlyOnceWith(2)
-  expect(child).toHaveAttribute(
-    'href',
-    '/home?search=Release&category=2#journal',
-  )
+  expect(child).toHaveAttribute('href', '/home?category=2#journal')
   expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
 })
 
@@ -198,7 +199,7 @@ test('sidebar category creation does not submit Japanese input while composition
     </SidebarProvider>,
   )
   await user.click(screen.getByRole('button', { name: 'Add category' }))
-  const name = screen.getByRole('textbox', { name: 'Category name' })
+  const name = screen.getByRole('textbox', { name: 'Name' })
   fireEvent.change(name, { target: { value: 'Design' } })
   // Act
   fireEvent.keyDown(name, { key: 'Enter', keyCode: 229, isComposing: true })
@@ -235,8 +236,9 @@ test('categories that could not load say so and can be asked for again', async (
   )
 
   // Assert
-  expect(screen.getByRole('status')).toHaveTextContent(
-    'Categories could not load.',
+  expect(screen.getByText('Categories could not load.')).toHaveAttribute(
+    'role',
+    'status',
   )
   expect(refetch).toHaveBeenCalledTimes(1)
   failure.current = null

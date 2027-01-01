@@ -6,7 +6,7 @@ import { WrongHelpAddress } from './(site)/help/_components/WrongHelpAddress'
 import { ARTICLES, REFERENCE_SUMMARIES } from './(site)/help/_content'
 
 export const metadata: Metadata = {
-  title: { absolute: 'Page not found | CoreLive' },
+  title: { absolute: 'There is no page at this address | CoreLive' },
 }
 
 /** All pages of the help, for an address that looks like one of them. */
@@ -29,5 +29,10 @@ const HELP_PAGES = [
  * // https://www.corelive.app/skil-tree
  */
 export default function NotFound() {
-  return <WrongAddress help={<WrongHelpAddress pages={HELP_PAGES} />} />
+  return (
+    <WrongAddress
+      help={<WrongHelpAddress pages={HELP_PAGES} />}
+      pages={HELP_PAGES}
+    />
+  )
 }

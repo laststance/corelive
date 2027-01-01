@@ -133,8 +133,8 @@ test.each([
   {
     title: 'a new item in the menu bar',
     file: 'apps/desktop/electron/MenuManager.ts',
-    from: "label: 'New Task',",
-    to: "label: 'Print…', accelerator: 'CmdOrCtrl+P' }, {\n          label: 'New Task',",
+    from: "label: 'New Line',",
+    to: "label: 'Print…', accelerator: 'CmdOrCtrl+P' }, {\n          label: 'New Line',",
     problems: ['menus: the help does not have File > Print….'],
   },
   {
@@ -161,8 +161,8 @@ test.each([
   {
     title: 'a new button in Details',
     file: 'apps/desktop/renderer/NativeDetails.tsx',
-    from: 'Export writing\n      </Button>',
-    to: 'Export writing\n      </Button>\n      <Button>Print writing</Button>',
+    from: 'Write a line\n          </Button>',
+    to: 'Write a line\n          </Button>\n          <Button>Print writing</Button>',
     problems: ['live-editor: the help does not have “Print writing”.'],
   },
   {

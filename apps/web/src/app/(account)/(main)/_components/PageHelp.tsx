@@ -24,7 +24,7 @@ import { useSingleKeysOn } from '@/lib/singleKeys'
 /** What each heatmap color stands for; the ranges are the ones of {@link getDayState}. */
 export const DAY_LEVELS = [
   { count: '0', name: 'rest day' },
-  { count: '1', name: 'started' },
+  { count: '1', name: 'quiet day' },
   { count: '2–3', name: 'good day' },
   { count: '4–6', name: 'full day' },
   { count: '7+', name: 'very full day' },
@@ -32,14 +32,18 @@ export const DAY_LEVELS = [
 
 const OPEN_HELP_EVENT = 'corelive-open-help'
 
-/** What the page shows that is open. */
-export type HelpSubject = 'days' | 'skills' | 'settings'
+/** What the page shows that is open; `failure` is a page that did not open. */
+export type HelpSubject = 'days' | 'skills' | 'settings' | 'failure'
 
 /** The article of the full help about each page. */
 const ARTICLES: Record<HelpSubject, { href: string; name: string }> = {
   days: { href: '/help/dashboard', name: 'More about the Dashboard' },
   skills: { href: '/help/skill-tree', name: 'More about Skill Tree' },
   settings: { href: '/help/account', name: 'More about your account' },
+  failure: {
+    href: '/help/page-does-not-open',
+    name: 'More about a page that does not open',
+  },
 }
 
 const HELP_LINK =
@@ -162,6 +166,10 @@ function KeyList({ about }: { about: HelpSubject }) {
           .with('days', () => !('isAboutSkills' in entry))
           .with('skills', () => !('isAboutDays' in entry))
           .with('settings', () => true)
+          .with(
+            'failure',
+            () => !('isAboutDays' in entry) && !('isAboutSkills' in entry),
+          )
           .exhaustive(),
       ).map(({ keys, action, ...rest }) => (
         <div
@@ -193,16 +201,19 @@ function KeyList({ about }: { about: HelpSubject }) {
  *
  * {@link PageHeader} renders it, so help is one press away on every page.
  * @param about - What the page shows. It chooses the keys, the colors, and the article of the full help.
- * @param children - Questions about the page that is open. On Settings they come first, because nobody asks there
- * what a finished line is.
+ * @param children - Questions about the page that is open. On Settings and on a failed page they come first,
+ * because nobody asks there what a finished line is.
  * @example <PageHelp />
  */
 export function PageHelp({
   about = 'days',
   children,
+  group,
 }: {
   about?: HelpSubject
   children?: ReactNode
+  /** More questions about the page, under a title of their own. */
+  group?: { title: string; questions: ReactNode }
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -221,6 +232,7 @@ export function PageHelp({
     return (): void => window.removeEventListener(OPEN_HELP_EVENT, open)
   })
 
+  const comesFirst = about === 'settings' || about === 'failure'
   const pageQuestions =
     children || about === 'days' ? (
       <HelpGroup title="This page">
@@ -254,11 +266,12 @@ export function PageHelp({
         ref={buttonRef}
         type="button"
         variant="ghost"
-        className="max-sm:pointer-coarse:w-11 max-sm:w-9 max-sm:px-0"
+        // A phone has room for the word, a very narrow one has not.
+        className="max-[389px]:pointer-coarse:w-11 max-sm:px-2 max-[389px]:w-9 max-[389px]:px-0"
         onClick={() => setIsOpen(true)}
       >
         <CircleHelp aria-hidden="true" />
-        <span className="max-sm:sr-only">Help</span>
+        <span className="max-[389px]:sr-only">Help</span>
       </Button>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent
@@ -299,7 +312,7 @@ export function PageHelp({
             </p>
           </DialogHeader>
           <div className="flex flex-col">
-            {about === 'settings' ? pageQuestions : null}
+            {comesFirst ? pageQuestions : null}
             <HelpGroup title="Finished lines">
               <HelpTopic question="What is a finished line?">
                 A line that you finished with <Kbd>⌘</Kbd> <Kbd>Enter</Kbd> in
@@ -320,7 +333,10 @@ export function PageHelp({
                 there, and this page follows by itself.
               </HelpTopic>
             </HelpGroup>
-            {about === 'settings' ? null : pageQuestions}
+            {comesFirst ? null : pageQuestions}
+            {group ? (
+              <HelpGroup title={group.title}>{group.questions}</HelpGroup>
+            ) : null}
             {/* A phone has no keys; a tablet with a keyboard is no touch screen first. */}
             {isTouch ? null : (
               <section className="space-y-1.5 border-b pb-4 pt-5">

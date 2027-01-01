@@ -38,26 +38,44 @@ interface EditorWindowSettings {
  * @param error - Why the last change did not hold; it stands under the controls.
  * @param shortcut - The accelerator that brings LiveEditor back, or an empty string.
  * @param onOpenSettings - Shows the Settings window; false when it did not open.
- * @example <WindowOptions windowSettings={windowSettings} error={null} shortcut="Alt+Space" onOpenSettings={openSettings} />
+ * @param onOpenHelp - Shows the help in the browser; false when it did not open.
+ * @example <WindowOptions windowSettings={windowSettings} error={null} shortcut="Alt+Space" onOpenSettings={openSettings} onOpenHelp={openHelp} />
  */
 export function WindowOptions({
   windowSettings,
   error,
   shortcut,
   onOpenSettings,
+  onOpenHelp,
 }: {
   windowSettings: EditorWindowSettings
   error: string | null
   shortcut: string
   onOpenSettings: () => Promise<boolean>
+  onOpenHelp: () => Promise<boolean>
 }) {
   const id = useId()
   const [isOpen, setIsOpen] = useState(false)
-  const [isSettingsRefused, setIsSettingsRefused] = useState(false)
+  /** The window that did not open. */
+  const [refused, setRefused] = useState<'Settings' | 'Help' | null>(null)
   const { opacity } = windowSettings
+  const leave = (
+    name: 'Settings' | 'Help',
+    open: () => Promise<boolean>,
+  ): void => {
+    setRefused(null)
+    void open().then((isShown) => {
+      // The reason stands beside the button, so this stays open with it.
+      if (isShown) setIsOpen(false)
+      else setRefused(name)
+    })
+  }
   const keys = [
     ['Finish the line', finishKeys()],
     ['Undo', '⌘Z'],
+    ['Redo', '⇧⌘Z'],
+    ['Details', '⌘D'],
+    ['Search finished lines', '⌘F'],
     ['Your year', '⌘Y'],
     ...(shortcut
       ? [
@@ -74,8 +92,8 @@ export function WindowOptions({
         <Button
           variant="ghost"
           size="icon"
-          aria-label="Window options"
-          title="Window options"
+          aria-label="Options and help"
+          title="Options and help"
           className="data-[state=open]:bg-accent"
         >
           <Ellipsis aria-hidden="true" />
@@ -84,7 +102,7 @@ export function WindowOptions({
       <PopoverContent
         align="end"
         collisionPadding={8}
-        aria-label="Window options"
+        aria-label="Options and help"
         className="w-72 max-w-[calc(100vw-1rem)] space-y-4 p-4 text-sm"
       >
         <div className="flex items-center justify-between gap-4">
@@ -134,23 +152,24 @@ export function WindowOptions({
           <Button
             variant="ghost"
             className="w-full justify-between px-2"
-            onClick={() => {
-              setIsSettingsRefused(false)
-              void onOpenSettings().then((isShown) => {
-                // The reason stands beside the button, so this stays open with it.
-                if (isShown) setIsOpen(false)
-                else setIsSettingsRefused(true)
-              })
-            }}
+            onClick={() => leave('Settings', onOpenSettings)}
           >
             Settings…
             <kbd className="pointer-coarse:hidden font-sans text-xs font-normal text-muted-foreground">
               ⌘,
             </kbd>
           </Button>
-          {isSettingsRefused && (
+          <Button
+            variant="ghost"
+            className="w-full justify-start px-2"
+            title="Opens in your browser"
+            onClick={() => leave('Help', onOpenHelp)}
+          >
+            Help
+          </Button>
+          {refused && (
             <p role="alert" className="px-2 pt-1 text-destructive">
-              Could not open Settings. Your writing is saved. Please try again.
+              Could not open {refused}. Your writing is saved. Please try again.
             </p>
           )}
         </div>

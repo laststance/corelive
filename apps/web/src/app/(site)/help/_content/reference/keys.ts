@@ -60,6 +60,11 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       },
       { keys: ['Enter'], text: 'Starts a new line.' },
       {
+        keys: ['⌘F'],
+        text: 'Opens **Details**, and searches your finished lines.',
+        words: 'find search',
+      },
+      {
         keys: ['esc'],
         text: 'Closes **Details**, a menu or a small window, and goes back to where you were.',
       },
@@ -98,6 +103,11 @@ export const KEY_GROUPS: readonly KeyGroup[] = [
       {
         keys: ['↑', '↓'],
         text: 'Goes to the section above or below, in the list on the left.',
+      },
+      {
+        keys: ['⌘F'],
+        text: 'Goes to the search above the list. Type a word of a setting, and press Return.',
+        words: 'find search',
       },
     ],
   },

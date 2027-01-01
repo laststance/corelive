@@ -1,6 +1,7 @@
 'use client'
 
 import { ORPCError } from '@orpc/client'
+import { useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import type * as React from 'react'
 import {
@@ -10,6 +11,7 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from 'react'
+import { match } from 'ts-pattern'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -24,6 +26,7 @@ import {
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import { getColorDotClass } from '@/lib/category-colors'
+import { setCategoryNotice } from '@/lib/categoryNotice'
 import { pickUnusedCategoryColor } from '@/lib/pickUnusedCategoryColor'
 import { cn } from '@/lib/utils'
 import {
@@ -31,6 +34,11 @@ import {
   type CategoryColor,
   type CategoryWithCount,
 } from '@/server/schemas/category'
+
+import { categoryFormError } from './categoryFormError'
+
+/** The longest name of a category. */
+const NAME_LENGTH = 30
 
 /**
  * Blocks composition control keys before forms or cmdk treat them as commands.
@@ -71,13 +79,13 @@ export function CategoryParentSelect({
     >
       <SelectTrigger
         id={id}
-        aria-label={id ? undefined : 'Parent category'}
+        aria-label={id ? undefined : 'Inside'}
         className="w-full"
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="root">None — main category</SelectItem>
+        <SelectItem value="root">Top level</SelectItem>
         {categories
           .filter((category) => category.id > 0 && category.parentId === null)
           .map((category) => (
@@ -94,19 +102,16 @@ export function CategoryParentSelect({
  * The name of a category with its label and, right below, the reason why it cannot be saved.
  * Creating and editing a category use it, so both check and explain in the same way.
  * @param error - What is wrong with the name, or why it was not saved, or nothing.
- * @param isNameWrong - False when a good name could not be saved; then the field is not red.
  * @example <CategoryNameField label="Name" value="Work" error={null} onNameChange={setName} />
  */
 export function CategoryNameField({
   label,
   error,
-  isNameWrong = error !== null,
   onNameChange,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, 'id' | 'onChange'> & {
   label: string
   error: string | null
-  isNameWrong?: boolean
   onNameChange: (name: string) => void
 }) {
   const id = useId()
@@ -117,14 +122,20 @@ export function CategoryNameField({
         {...props}
         id={id}
         autoComplete="off"
-        maxLength={30}
-        aria-invalid={error && isNameWrong ? true : undefined}
+        maxLength={NAME_LENGTH}
+        aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         onChange={(event) => onNameChange(event.target.value)}
       />
       {error ? (
         <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
           {error}
+        </p>
+      ) : null}
+      {/* The field takes no more, and a pasted name would end without a word. */}
+      {String(props.value).length >= NAME_LENGTH ? (
+        <p className="type-small text-muted-foreground">
+          A name has {NAME_LENGTH} characters at most.
         </p>
       ) : null}
     </div>
@@ -188,7 +199,7 @@ export function CategoryColorPicker({
  * Checks local form input before submitting, leaving spelling and case untouched.
  * @returns A human-readable issue or null when the server can validate the write.
  * @example
- * categoryNameError('Work', null, categories) // 'A main category named "Work" already exists.'
+ * categoryNameError('Work', null, categories) // 'There is a category called Work at the top level already.'
  */
 export function categoryNameError(
   name: string,
@@ -198,7 +209,7 @@ export function categoryNameError(
 ): string | null {
   const trimmed = name.trim()
   if (!trimmed) return 'Enter a category name.'
-  if (trimmed.length > 30) return 'Use 30 characters or fewer.'
+  if (trimmed.length > NAME_LENGTH) return 'Use 30 characters or fewer.'
   if (
     categories.some(
       (category) =>
@@ -207,27 +218,31 @@ export function categoryNameError(
         (category.parentId ?? null) === parentId,
     )
   )
-    return `A ${parentId === null ? 'main category' : 'subcategory'} named "${trimmed}" already exists.`
+    return parentId === null
+      ? `There is a category called ${trimmed} at the top level already.`
+      : `There is a category called ${trimmed} in there already.`
   return null
 }
 
 /**
- * Displays server conflict messages while keeping transport errors actionable.
- * @returns User-facing explanation without implying an uncertain write rolled back.
- * @example
- * categoryFormError(new Error('fetch')) // 'Could not confirm the change. Check the refreshed list and retry.'
+ * Whether the server refused the name itself, so that the field turns red. A good name that could not be
+ * saved stays as it is. Creating and editing a category ask it.
+ * @example isNameRefusal(new ORPCError('CONFLICT')) // => true
  */
-export function categoryFormError(error: unknown): string {
-  return error instanceof ORPCError
-    ? error.message
-    : 'Could not confirm the change. Check the refreshed list and retry.'
+export function isNameRefusal(error: unknown): boolean {
+  return (
+    error instanceof ORPCError &&
+    (error.code === 'CONFLICT' || error.code === 'BAD_REQUEST')
+  )
 }
 
 /**
  * Shared create form preserves input on failure and only reports a confirmed server category.
  * The "+" in the sidebar and "Manage categories" show the same form.
  * @param draftRef - Keeps a typed name while the form is closed, for a form that goes away with its popover.
- * @param onCreated - The sidebar closes its popover; management opens a fresh form.
+ * @param onCreated - The sidebar closes its popover; management goes back to its button.
+ * @param onCancel - Throws the typed name away and closes the form.
+ * @param isAskedToFinish - Something else was pressed while a name is typed; the form then says what is missing.
  * @example
  * <CategoryCreationForm categories={categories} onCreated={closePopover} />
  */
@@ -237,16 +252,27 @@ export function CategoryCreationForm({
   autoFocus = initialParentId !== null,
   draftRef,
   onCreated,
+  onCancel,
+  isAskedToFinish = false,
 }: {
   categories: CategoryWithCount[]
   initialParentId?: number | null
   autoFocus?: boolean
   draftRef?: RefObject<string | null>
   onCreated: (category: CategoryWithCount) => void
+  onCancel?: () => void
+  isAskedToFinish?: boolean
 }) {
   const formId = useId()
-  const { createMutation } = useCategoryMutations()
+  const queryClient = useQueryClient()
   const isOpenRef = useRef(true)
+  const { createMutation } = useCategoryMutations({
+    // A form that was closed meanwhile cannot say it.
+    isExplaining: () => isOpenRef.current,
+  })
+  const formRef = useRef<HTMLFormElement>(null)
+  /** Cancel was pressed while the name was on its way; a late failure must not bring it back. */
+  const isThrownAway = useRef(false)
   useInitialEffect(() => {
     isOpenRef.current = true
     return (): void => {
@@ -267,15 +293,32 @@ export function CategoryCreationForm({
   )
   // Another tab can delete the chosen parent or move it below another category meanwhile.
   const isParentAvailable = form.parentId === null || parent !== undefined
+  /** The color that is on its way; the list has the new category already and would suggest the next one. */
+  const [sentColor, setSentColor] = useState<CategoryColor | null>(null)
   const color =
-    form.pickedColor ?? parent?.color ?? pickUnusedCategoryColor(categories)
-  const error = createMutation.isPending
-    ? ''
-    : (isParentAvailable ? '' : 'Choose an available main category.') ||
-      form.error ||
+    (createMutation.isPending ? sentColor : null) ??
+    form.pickedColor ??
+    parent?.color ??
+    pickUnusedCategoryColor(categories)
+  const nameError = createMutation.isPending
+    ? null
+    : (!form.isNameFine && form.error) ||
       (form.name.trim()
         ? categoryNameError(form.name, form.parentId, categories)
         : null)
+  /** What is not about the name stands beside the buttons. */
+  const failure = match({
+    isPending: createMutation.isPending,
+    isParentAvailable,
+  })
+    .with({ isPending: true }, () => null)
+    .with(
+      { isParentAvailable: false },
+      () =>
+        'The category under “Inside” cannot be used any more. Choose another one.',
+    )
+    .otherwise(() => (form.isNameFine && form.error) || null)
+  const error = nameError ?? failure
   const submit = async (): Promise<void> => {
     const validation = categoryNameError(form.name, form.parentId, categories)
     if (validation || createMutation.isPending || !isParentAvailable) {
@@ -283,6 +326,7 @@ export function CategoryCreationForm({
       return
     }
     setForm((current) => ({ ...current, error: '', isNameFine: false }))
+    setSentColor(color)
     // It is on its way, so the next form starts empty. After a failure it waits again.
     if (draftRef) draftRef.current = null
     try {
@@ -293,6 +337,18 @@ export function CategoryCreationForm({
       })
       // Server IDs alone can be used as writing destinations. A form that was closed meanwhile has no
       // say any more: a new one may be open in its place.
+      setCategoryNotice(queryClient, {
+        text: `${category.name} is added.`,
+        undo: {
+          kind: 'create',
+          id: category.id,
+          after: {
+            name: category.name,
+            color: category.color,
+            parentId: category.parentId,
+          },
+        },
+      })
       if (category.id > 0 && isOpenRef.current) {
         onCreated({
           ...category,
@@ -309,20 +365,29 @@ export function CategoryCreationForm({
       }
     } catch (failure) {
       // Somebody who has typed or emptied the next form meanwhile has decided.
-      if (draftRef) draftRef.current ??= form.name
+      if (draftRef && !isThrownAway.current) draftRef.current ??= form.name
       setForm((current) => ({
         ...current,
         error: categoryFormError(failure),
-        isNameFine: !(
-          failure instanceof ORPCError &&
-          (failure.code === 'CONFLICT' || failure.code === 'BAD_REQUEST')
-        ),
+        isNameFine: !isNameRefusal(failure),
       }))
+      // The fields were off while it was sent, so the focus has no place. The name can be typed on.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body)
+          formRef.current
+            ?.querySelector<HTMLElement>('[data-new-category-name]')
+            ?.focus()
+      })
     }
   }
 
   return (
     <form
+      ref={formRef}
+      // On its way to the server, nothing is lost by going on.
+      data-unsaved={
+        form.name.trim() && !createMutation.isPending ? '' : undefined
+      }
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
@@ -341,12 +406,11 @@ export function CategoryCreationForm({
       }}
     >
       <CategoryNameField
-        label="Category name"
+        label="Name"
         data-new-category-name
         autoFocus={autoFocus}
         value={form.name}
-        error={error}
-        isNameWrong={!form.isNameFine}
+        error={nameError}
         disabled={createMutation.isPending}
         onNameChange={(name) => {
           if (draftRef) draftRef.current = name
@@ -359,7 +423,17 @@ export function CategoryCreationForm({
         }}
       />
       <div className="space-y-1.5">
-        <Label htmlFor={`${formId}-parent`}>Parent category</Label>
+        <p className="text-sm font-medium">Color</p>
+        <CategoryColorPicker
+          value={color}
+          disabled={createMutation.isPending}
+          onChange={(pickedColor) =>
+            setForm((current) => ({ ...current, pickedColor }))
+          }
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor={`${formId}-parent`}>Inside</Label>
         <CategoryParentSelect
           id={`${formId}-parent`}
           categories={categories}
@@ -375,28 +449,43 @@ export function CategoryCreationForm({
           }
         />
       </div>
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium">Color</p>
-        <CategoryColorPicker
-          value={color}
-          disabled={createMutation.isPending}
-          onChange={(pickedColor) =>
-            setForm((current) => ({ ...current, pickedColor }))
+      {failure ? (
+        <p role="alert" className="text-sm text-destructive">
+          {failure}
+        </p>
+      ) : null}
+      {isAskedToFinish && form.name.trim() && !error ? (
+        <p role="alert" className="text-sm text-destructive">
+          This category is not created yet. Create or cancel it first.
+        </p>
+      ) : null}
+      <div className="flex gap-2">
+        {onCancel ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="flex-1"
+            onClick={() => {
+              isThrownAway.current = true
+              onCancel()
+            }}
+          >
+            Cancel
+          </Button>
+        ) : null}
+        <Button
+          type="submit"
+          className="flex-1"
+          disabled={
+            !form.name.trim() ||
+            !isParentAvailable ||
+            Boolean(categoryNameError(form.name, form.parentId, categories)) ||
+            createMutation.isPending
           }
-        />
+        >
+          {createMutation.isPending ? 'Creating…' : 'Create'}
+        </Button>
       </div>
-      <Button
-        type="submit"
-        className="w-full"
-        disabled={
-          !form.name.trim() ||
-          !isParentAvailable ||
-          Boolean(categoryNameError(form.name, form.parentId, categories)) ||
-          createMutation.isPending
-        }
-      >
-        {createMutation.isPending ? 'Creating…' : 'Create'}
-      </Button>
     </form>
   )
 }

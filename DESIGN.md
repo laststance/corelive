@@ -127,7 +127,7 @@ components:
   note-field:
     textColor: '{colors.ink}'
     typography: '{typography.note}'
-    padding: '16px 20px'
+    padding: '16px 24px'
   heatmap-cell:
     backgroundColor: '{colors.day-0}'
     size: '12px to 32px'
@@ -176,7 +176,7 @@ The palette is black, white, and the grays between them, plus one warm ramp for 
 | Finished lines on the day | Level | Name          |
 | ------------------------- | ----- | ------------- |
 | 0                         | 0     | rest day      |
-| 1                         | 1     | started       |
+| 1                         | 1     | quiet day     |
 | 2 to 3                    | 2     | good day      |
 | 4 to 6                    | 3     | full day      |
 | 7 or more                 | 4     | very full day |
@@ -216,13 +216,15 @@ There is one family for everything people read, and a second one for numbers tha
 
 ## Layout
 
-Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 20px from the edge: the name of the category, the note, the lists, and the line below.
+Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card has 24px of padding. In LiveEditor, every text starts 24px from the edge: the name of the category, the note, the lists, and the line below.
 
 The Dashboard has a sidebar and one column that is at most 1180px wide, with 16px on each side and 24px from `sm`. Titles, text, and lines share one left edge. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
 
-The Dashboard answers three questions from top to bottom: what I finished today, what my year looks like, and where a line from before is. Its sections are Today, Activity, the last 7 or 30 days, and the Journal. The list of lines comes before every chart, because the words of a person say more than a number.
+The Dashboard answers three questions: what I finished today, what my year looks like, and where a line from before is. What a person finished is one record at the left: Today, and the Journal with the days before. Activity stands beside it, 364px wide, and stays while they read on. Under 896px of room, Activity stands between Today and the Journal. The words of a person come before every chart, because they say more than a number. No line stands on the page twice, and a new account sees its first steps and its empty year, nothing else.
 
-LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 640 by 560px with its sections at the left. Under 520px, a menu at the top takes their place.
+Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines.
+
+LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 740 by 680px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place.
 
 ### Named Rules
 
@@ -274,17 +276,27 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it. The mark keeps its width, because in a text field each row starts at the same edge: without the width, the place before the mark and the place before the words would look the same, and letters would go to the wrong one. The mark is a picture. A click on it puts the caret before the first word, and **Undo** opens the line again.
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window. With **Compact Header** the row uses the small control of 32px and is 37px high in place of 49px.
 
-One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back.
+One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
 
-A finished line is closed. Someone who goes on typing at its end gets a new line. **Finish again** after Undo gives a line its old time, because a line belongs to its day.
+Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
+
+A finished line is closed. Someone who goes on typing at its end gets a new line, and so does text that comes without a key, such as dictated words or a paste. **Finish again** after Undo gives a line its old time, because a line belongs to its day. Somebody can still change the words of a finished line in the note. Its record keeps the words that were finished.
+
+Command+Z right after a finish opens the line again, and Shift+Command+Z finishes it again. Whoever has typed since then means the typing, which belongs to the browser as in every text field. These keys do nothing in Details.
+
+### Details
+
+**Back to note** stands where the note has its category, because the lists have the lines of all categories. What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it. The result of an action names the line, and stands in the place of the line below the note. The heading "Finished lines" is only read aloud when no other list stands above it, so the newest line stands high. Times are written as the Mac writes them. A button in a dialog has the name of what it does.
 
 ### Settings
 
-Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
+The window stays while LiveEditor is used, because there the effect of a setting is seen. It is a window of the Mac: its red button, Command+W and Escape put it away, and so does a click on another app. Escape first cancels a form or a search that is open. Its labels cannot be selected, and its scroll bar is thin. The sections stand under four captions: CoreLive, Writing, Connections and More. A search above them, which Command+F reaches, leaves the sections that have the words. Account is the last one, and what almost nobody needs is in Advanced. A section begins with one plain sentence for somebody who does not know what its name means.
+
+Each section has groups with a heading and at most 5 controls. Names have a capital letter at the start only. A row has the name and one sentence at the left and the control at the right (`SettingRow`). A slider has its value in words above it (`SliderRow`). A setting that was changed has its own **Reset** beside it, and there is no button that resets several at once. A control that has no effect is off, and its sentence says what turns it on. A failed change says so in its own row. Every change is saved at once, except Daily lines, which writes into the note and waits for **Save**.
 
 ### The note on the start page
 
@@ -305,6 +317,14 @@ An article with four parts or more has a list of them, and so has a shorter one 
 In the list of all pages, each topic opens and closes, and only the topic of the open page is open at first.
 
 The first text that names a place in Settings has a quiet line below it that says how Settings opens (`settingsHint.ts` adds it). **Open it in full size** is only below a picture that is drawn smaller than it is.
+
+### Error pages
+
+A wrong address and a failed page stand in the frame of the website (`SiteMessage`), so the start page, Help and the sign-in are where they always are. A failed page of the Dashboard stands beside the sidebar. `global-error.tsx` draws the name and the message in the same measures by hand, because the styles and the router may be what failed.
+
+The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, so nothing moves. A wrong address offers the page that was probably meant, and the search of the help.
+
+Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. A plain link, such as one to a place in another article, still ends on the error page of the browser.
 
 ### Steps, pictures and troubles in the help
 
@@ -328,7 +348,7 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
 
-Where 53 weeks have no room beside each other, they stand in bands below each other: one on a wide screen, two on a tablet, three or four on a phone. No day is ever outside the screen.
+Where 53 weeks have no room beside each other, they stand in bands below each other: three beside the Journal and on a phone, two on a tablet. **Your year** in LiveEditor does the same. No day is ever outside the screen.
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
 
@@ -341,6 +361,12 @@ The circle has the color of the heatmap, because it counts the same lines: 0, 1�
 Skills start as a copy of the categories. The page says so in one sentence and invites a person to rename them to what they got better at.
 
 Every change says what it did, with Undo beside it, in the list where it was made, and on the page once that list is closed. The message takes the place of the sentence that stands there, so nothing moves. Adding all lines by category keeps its Undo after later changes. A skill counts the lines of the skills inside it too, like a category does in the sidebar. A line that leaves a skill goes back to the lines without one, and is never deleted.
+
+### Categories
+
+"Manage categories" is one list. A press on a category opens everything about it in its place, in words: name, color, **Inside**, **Add subcategory**, **Delete**. One form is open at a time, and only Save and Cancel close one with a change in it.
+
+Every change says what it did, with **Undo** beside it: in the window, and at the end of the sidebar, outside of what scrolls. After an Undo, the change before it stands there with its own. **Delete** asks where the lines go, and its Undo brings the category back with its lines, its place and its subcategories. A failure stands beside its control, once, and says what is safe. Without a connection nothing waits: the change is refused at once.
 
 ### Charts
 
@@ -382,7 +408,7 @@ Motion shows what changed and then stops. Today Ember, an optional cell above th
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
 - A line that is done is a **finished line**, on every screen. The app never calls it a task, a keep, a win, or an entry.
-- The heatmap says "2 finished lines, good day". A day without one is a "rest day".
+- The heatmap says "2 finished lines, good day". A day without one is a "rest day". Beside one category it gives only the number ("no finished line in Work"), because the day can have been full with other lines.
 - The first screen says "Write one thing. ⌘ return finishes it." In the app, a key has the name that is printed on it.
 - An error says what happened, what is safe, and what to press. It promises only what someone has checked.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.

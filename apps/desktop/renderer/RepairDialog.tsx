@@ -22,6 +22,7 @@ import { useState } from 'react'
 
 import { lineClock } from './clock'
 import type { DurableEditorStore } from './editor/DurableEditorStore'
+import { lineName } from './lineName'
 import { SelectField } from './SelectField'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
@@ -58,9 +59,7 @@ export function completionTime(timestamp: number, timezone?: string): string {
  */
 export function nameCategory(categories: LocalCategory[], id: string): string {
   const category = categories.find((entry) => entry.id === id)
-  return category
-    ? getCategoryPath(category, categories)
-    : `Removed category ${id}`
+  return category ? getCategoryPath(category, categories) : 'a deleted category'
 }
 
 /** Confirms category, time or version changes before invoking one durable command; alternate writing remains preserved.
@@ -139,7 +138,7 @@ export function RepairDialog({
       if (await store.command(command)) {
         const result =
           repair.kind === 'move'
-            ? `Moved to ${nameCategory(main.workspace.categories, shownDestination)}.`
+            ? `${lineName(repair.completion.title)} is in ${nameCategory(main.workspace.categories, shownDestination)} now.`
             : 'Change saved on this Mac.'
         onFeedback(
           main.sync.state === 'local-only'
@@ -357,13 +356,12 @@ function RepairFields({
       {repair.kind === 'time' && (
         <div className="space-y-3 text-sm">
           <p>
-            Original:{' '}
+            Finished at first:{' '}
             {completionTime(
               repair.completion.originalCompletedAt,
               repair.completion.timezone,
             )}
           </p>
-          <p>Recorded time zone: {repair.completion.timezone}</p>
           <label className="block space-y-1">
             Corrected time ({Intl.DateTimeFormat().resolvedOptions().timeZone}
             )
@@ -401,7 +399,7 @@ function RepairFields({
               <p>
                 {categoryName(repair.completion.remote.categoryId)} ·{' '}
                 {completionTime(repair.completion.remote.completedAt)}
-                {repair.completion.remote.cancelled ? ' · Cancelled' : ''}
+                {repair.completion.remote.cancelled ? ' · Open again' : ''}
               </p>
             )}
           </section>
@@ -455,11 +453,16 @@ function RepairActions({
           }
           onClick={() => void submit()}
         >
+          {/* The button says what it does. */}
           {pending
             ? 'Saving…'
-            : repair.kind === 'move' && !repair.isRefused
-              ? 'Move'
-              : 'Confirm'}
+            : repair.kind === 'time'
+              ? 'Save time'
+              : repair.kind === 'move'
+                ? 'Move'
+                : repair.kind === 'recovery'
+                  ? 'Restore writing'
+                  : 'Move writing'}
         </Button>
       )}
       <Button variant="outline" disabled={pending} onClick={onClose}>
@@ -483,14 +486,14 @@ function RepairDescription({
     // A web address has no space to break at.
     <DialogDescription className="wrap-anywhere min-w-0">
       {repair.kind === 'category'
-        ? `Move writing from ${categoryName(repair.source.id)}. Existing writing in the destination will be kept.`
+        ? `This moves the writing of ${categoryName(repair.source.id)} to the end of another note. What is in that note stays.`
         : repair.kind === 'time'
-          ? 'Review the original time before confirming a correction. The original timestamp stays in the record.'
+          ? 'Say when you finished the line. The first time stays in its record.'
           : repair.kind === 'recovery'
-            ? 'Append this copy to a saved category. Existing writing will be kept.'
+            ? 'This adds the copy to the end of a note. What is in the note stays.'
             : repair.kind === 'move'
               ? `${repair.isRefused ? 'Choose the category for' : 'Move'} “${repair.completion.title}”${repair.isRefused ? '' : ' to another category'}. Its time and your notes stay as they are.`
-              : 'Choose the version to keep. The other text stays in Recovery copies.'}
+              : 'Choose the version to keep. The other text stays under “Recovery copies”.'}
     </DialogDescription>
   )
 }

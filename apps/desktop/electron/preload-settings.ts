@@ -120,6 +120,7 @@ export function createSettingsBridge(): SettingsWindowAPI {
       resetPopoverSize: async () => typedInvoke('settings:resetPopoverSize'),
       openDocumentation: async (): Promise<void> =>
         typedInvoke('settings:openDocumentation'),
+      close: async (): Promise<void> => typedInvoke('settings:close'),
       lastSection: async (section) =>
         typedInvoke('settings:lastSection', section),
       getChromeExtension: async () =>

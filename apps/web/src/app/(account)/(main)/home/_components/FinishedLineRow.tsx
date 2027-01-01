@@ -39,7 +39,7 @@ export function FinishedLineRow({
           {entry.title}
         </span>
         {entry.category ? (
-          <span className="type-small flex min-w-0 shrink-0 items-start gap-1.5 leading-[22px] text-muted-foreground sm:max-w-64">
+          <span className="type-small flex min-w-0 shrink-0 items-start gap-1.5 leading-[22px] text-muted-foreground sm:max-w-[min(16rem,40%)]">
             <span
               aria-hidden="true"
               className={cn(
