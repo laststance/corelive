@@ -24,14 +24,14 @@ const isIn = (target: EventTarget | null, selector: string): boolean =>
 /** Whether somebody pressed a key after the last press of the pointer. */
 const lastInput = { isKey: true }
 
-/** Gives the focus to the heading of a view, where the keyboard starts.
+/** Gives the focus to where the keyboard starts: the heading of a view, or the first control of ⋯.
  *
  * Its ring is for somebody who uses the keyboard. Chromium would also draw it after a click, because the focus was in
  * a field before.
- * @example focusHeading(heading.current)
+ * @example focusStart(heading.current)
  */
-export function focusHeading(heading: HTMLElement | null): void {
-  heading?.focus({ preventScroll: true, focusVisible: lastInput.isKey })
+export function focusStart(start: HTMLElement | null): void {
+  start?.focus({ preventScroll: true, focusVisible: lastInput.isKey })
 }
 
 /**
@@ -63,8 +63,7 @@ export function useNoteKeyboard(
   // The heading is read from the ref, because a view can have closed in this very moment.
   const [goBack] = useState(() => (): void => {
     if (isLeavingNote()) return
-    if (standing.current)
-      focusHeading(document.getElementById(standing.current))
+    if (standing.current) focusStart(document.getElementById(standing.current))
     else note.current?.focus({ preventScroll: true })
   })
 
@@ -124,14 +123,20 @@ export function useNoteKeyboard(
 /**
  * Gives the keyboard back at the moment a menu closes, and not when it has faded out.
  *
- * The menus of the header use it. Letters that follow Escape at once would go into the menu that is on its way out.
+ * The menus of the header use it, and the one of a finished line. Keys that follow Escape at once would go into the menu
+ * that is on its way out, and Return would choose there.
+ * @param goBackTo - Gives the focus to something else than the note, or the view over it.
  * @returns What the content of the menu needs so that it does not move the focus a second time.
  * @example const closing = useMenuFocus(isOpen); return <PopoverContent {...closing} />
  */
-export function useMenuFocus(isOpen: boolean): {
+export function useMenuFocus(
+  isOpen: boolean,
+  goBackTo?: () => void,
+): {
   onCloseAutoFocus?: (event: Event) => void
 } {
-  const goBack = useContext(GoBackContext)
+  const goBackToNote = useContext(GoBackContext)
+  const goBack = goBackTo ?? goBackToNote
   const wasOpen = useRef(isOpen)
   useLayoutEffect(() => {
     const isClosing = wasOpen.current && !isOpen

@@ -21,7 +21,7 @@ import type { DurableEditorStore } from '../editor/DurableEditorStore'
 import { finishKeys } from '../editor/isApplePlatform'
 import { FinishedLineRow, type LineActions } from '../FinishedLineRow'
 import { ActionMessage, type ActionFeedback } from '../NativeFooter'
-import { focusHeading } from '../noteKeyboard'
+import { focusStart } from '../noteKeyboard'
 import {
   useOpenedRows,
   type LineRow,
@@ -129,7 +129,7 @@ export function YourYear({
   const title = useRef<HTMLHeadingElement>(null)
   const dayTitle = useRef<HTMLHeadingElement>(null)
   const width = useWidth(content)
-  useEffect(() => focusHeading(title.current), [])
+  useEffect(() => focusStart(title.current), [])
   // The lines of another day under this heading would tell a wrong story.
   const lines = day.value?.day === openDay ? day.value : null
   useLayoutEffect(() => {
