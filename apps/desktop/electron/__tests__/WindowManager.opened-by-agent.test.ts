@@ -764,11 +764,13 @@ test('an empty LiveEditor whose page has died comes back behind, with a page, wh
   // Arrange
   const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
   const liveEditor = writeInLiveEditor(windows)
-  ;(liveEditor as unknown as Electron.BrowserWindow).webContents.emit(
-    'render-process-gone',
-    {},
-    { reason: 'crashed' },
-  )
+  // The first time, the page comes back by itself. The second time within a minute, it does not.
+  for (let death = 0; death < 2; death++)
+    (liveEditor as unknown as Electron.BrowserWindow).webContents.emit(
+      'render-process-gone',
+      {},
+      { reason: 'crashed' },
+    )
   windows.openSettings()
   const settings = find('settings.html')
   settings.finishLoading()
