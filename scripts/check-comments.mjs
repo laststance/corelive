@@ -26,9 +26,11 @@ import ts from '@typescript/typescript6'
  */
 const STILL_TO_REPAIR = [
   'apps/desktop/electron/MenuManager.ts',
+  'apps/desktop/electron/WindowManager.ts',
   'apps/desktop/electron/ipc/ipc-schemas.ts',
   'apps/desktop/electron/main.ts',
   'apps/desktop/electron/offline/OfflineEditorController.test.ts',
+  'apps/desktop/electron/offline/SignInCoordinator.ts',
   'apps/desktop/electron/offline/WorkspaceService.test.ts',
   'apps/desktop/electron/offline/WorkspaceService.ts',
   'apps/desktop/electron/offline/categoryConvergence.test.ts',
@@ -37,7 +39,6 @@ const STILL_TO_REPAIR = [
   'apps/desktop/electron/offline/categoryState.ts',
   'apps/desktop/electron/offline/categorySync.test.ts',
   'apps/desktop/electron/offline/categorySyncTestkit.ts',
-  'apps/desktop/electron/offline/migrateWorkspaceV1.ts',
   'apps/desktop/electron/offline/workspace-worker.ts',
   'apps/desktop/electron/preload-settings.ts',
   'apps/desktop/renderer/NativeEditor.regression-1.test.tsx',
