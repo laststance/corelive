@@ -40,6 +40,11 @@ export const DASHBOARD: ReferencePage = {
           fromData: ['Category.tsx: category.name'],
         },
         {
+          name: 'Categories',
+          covers: ['Categories', 'Categories all years'],
+          text: 'On [EXP+](/help/exp), the list is folded behind this name, because the page shows the same names and numbers. A click opens it, and it stays open there.',
+        },
+        {
           name: '+',
           covers: ['Add category'],
           text: 'Opens a small form for a new category.',

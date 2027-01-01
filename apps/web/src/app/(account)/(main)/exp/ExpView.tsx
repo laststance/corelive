@@ -152,7 +152,8 @@ export function ExpView() {
                   </Button>
                 }
               >
-                What today added could not load.{describeTry(lastTry)}
+                What today added could not load. The totals are right.
+                {describeTry(lastTry)}
               </DayLine>
             ))
             .with({ todayState: 'outdated' }, () => (

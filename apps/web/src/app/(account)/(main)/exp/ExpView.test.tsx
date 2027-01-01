@@ -393,7 +393,9 @@ test('when today cannot load, the totals stay, and Retry today brings it', async
   const user = userEvent.setup()
   await openPage()
   const retry = await screen.findByRole('button', { name: 'Retry today' })
-  expect(screen.getByText('What today added could not load.')).toBeVisible()
+  expect(
+    screen.getByText('What today added could not load. The totals are right.'),
+  ).toBeVisible()
   expect(readCircles()).toContain('Work, 4 finished lines')
 
   // Act
@@ -421,12 +423,16 @@ test('while today is asked for again, the page still says what is missing', asyn
 
   // Assert
   expect(await screen.findByRole('button', { name: 'Retrying…' })).toHaveFocus()
-  expect(screen.getByText('What today added could not load.')).toBeVisible()
+  expect(
+    screen.getByText('What today added could not load. The totals are right.'),
+  ).toBeVisible()
 
   // Act: the next answer is no better, and the page asks again by itself.
   answer()
   expect(
-    await screen.findByText(/^What today added could not load\. Last try: /),
+    await screen.findByText(
+      /^What today added could not load\. The totals are right\. Last try: /,
+    ),
   ).toBeVisible()
   void client.invalidateQueries()
 
