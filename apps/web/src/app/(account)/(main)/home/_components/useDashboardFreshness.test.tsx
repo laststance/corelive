@@ -447,6 +447,112 @@ describe('useDashboardFreshness', () => {
     }
   })
 
+  // Value: protects=one line with one text on the Dashboard; fails_when=an open day outside of the shown year gets other words and the journal below keeps the old ones, or an unchanged day reads it again; no_claim=which days the heatmap covers.
+  test('the journal gets the new words of an open day that is older than the shown year', async () => {
+    // Arrange
+    const client = mountFreshness()
+    const readJournal = vi.fn(async () => ({ entries: [] }))
+    const readDay = vi
+      .fn()
+      .mockResolvedValueOnce({ tasks: [{ title: 'Fix the menu' }] })
+      .mockResolvedValueOnce({ tasks: [{ title: 'Fix the menu' }] })
+      .mockResolvedValue({ tasks: [{ title: 'Fix the door' }] })
+    const stops = [
+      new QueryObserver(client, {
+        queryKey: orpc.completed.heatmap.key(),
+        queryFn: async () => ({ contentHash: '9f86d0' }),
+      }),
+      new QueryObserver(client, {
+        queryKey: orpc.completed.journal.key(),
+        queryFn: readJournal,
+      }),
+      new QueryObserver(client, {
+        queryKey: orpc.completed.dayDetail.key(),
+        queryFn: readDay,
+      }),
+    ].map((observer) => observer.subscribe(() => undefined))
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+
+    // Act: nothing has changed.
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS))
+
+    // Assert
+    expect(readDay).toHaveBeenCalledTimes(2)
+    expect(readJournal).toHaveBeenCalledTimes(1)
+
+    // Act: a Mac has given the line other words.
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS))
+
+    // Assert
+    expect(readJournal).toHaveBeenCalledTimes(2)
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 2))
+
+    // Assert
+    expect(readJournal).toHaveBeenCalledTimes(2)
+    for (const stop of stops) stop()
+    client.clear()
+  })
+
+  test('opening a day is no reason to read the journal again', async () => {
+    // Arrange
+    const client = mountFreshness()
+    const readJournal = vi.fn(async () => ({ entries: [] }))
+    const stopJournal = new QueryObserver(client, {
+      queryKey: orpc.completed.journal.key(),
+      queryFn: readJournal,
+    }).subscribe(() => undefined)
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS))
+
+    // Act
+    const stopDay = new QueryObserver(client, {
+      queryKey: orpc.completed.dayDetail.key(),
+      queryFn: async () => ({ tasks: [{ title: 'Fix the menu' }] }),
+    }).subscribe(() => undefined)
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 2))
+
+    // Assert
+    expect(readJournal).toHaveBeenCalledTimes(1)
+    stopDay()
+    stopJournal()
+    client.clear()
+  })
+
+  test('a line of the shown year with other words reads the journal once, not twice', async () => {
+    // Arrange
+    const client = mountFreshness()
+    const readJournal = vi.fn(async () => ({ entries: [] }))
+    const readOnceMore = (before: unknown, after: unknown) =>
+      vi.fn().mockResolvedValueOnce(before).mockResolvedValue(after)
+    const stops = [
+      new QueryObserver(client, {
+        queryKey: orpc.completed.heatmap.key(),
+        queryFn: readOnceMore({ contentHash: '9f86d0' }, { contentHash: 'a1' }),
+      }),
+      new QueryObserver(client, {
+        queryKey: orpc.completed.journal.key(),
+        queryFn: readJournal,
+      }),
+      new QueryObserver(client, {
+        queryKey: orpc.completed.dayDetail.key(),
+        queryFn: readOnceMore(
+          { tasks: [{ title: 'Fix the menu' }] },
+          { tasks: [{ title: 'Fix the door' }] },
+        ),
+      }),
+    ].map((observer) => observer.subscribe(() => undefined))
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(INTERVAL_MS * 3))
+
+    // Assert
+    expect(readJournal).toHaveBeenCalledTimes(2)
+    for (const stop of stops) stop()
+    client.clear()
+  })
+
   test('refreshes again on the next trigger after a rejected refresh', async () => {
     // Arrange
     const client = mountFreshness()
