@@ -278,6 +278,154 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     )
   })
 
+  // Value: protects=the words of a finished line that somebody corrected, and those of its record; fails_when=Undo adds the old words beside the corrected line, or opens another line in their place; no_claim=where a correction ends and another line starts, which isCorrection.test.ts has.
+  describe('Undo in Details, after the words of a finished line were changed in the note', () => {
+    /** Finishes a line between two others, writes on below it, and comes back behind its words.
+     * Right after a finish, the next letter there would start a new line. */
+    const finishAndComeBack = async (words: string): Promise<void> => {
+      await editor.write(`One\n${words}\nLas`)
+      await editor.finish(words)
+      await editor.select(`One\n- [x] ${words}\nLas`.length)
+      await editor.press('t')
+      await editor.select(`One\n- [x] ${words}`.length)
+    }
+
+    test('opens the corrected line in its place, and "Finish again" gives it its old time', async () => {
+      // Arrange
+      await finishAndComeBack('Email the landlort')
+      const before = (await readRecords())[0] as unknown[]
+      await editor.press('Backspace', 'd')
+      await waitForSave()
+      expect(await countRecords('Email the landlort')).toBe(1)
+
+      // Act
+      await undoInDetails(0)
+
+      // Assert
+      expect(await editor.text()).toBe('One\nEmail the landlord\nLast')
+      await editor.page
+        .getByText(
+          '“Email the landlord” is open again in General. You finished it as “Email the landlort”.',
+        )
+        .waitFor()
+
+      // Act
+      await editor.page.getByRole('button', { name: 'Finish again' }).click()
+      await editor.page
+        .getByText('Finished again, with its old time.')
+        .waitFor()
+      await closeDetails()
+
+      // Assert
+      expect(await editor.text()).toBe('One\n- [x] Email the landlord\nLast')
+      const after = (await readRecords())[0] as unknown[]
+      expect(after.slice(1)).toEqual(['Email the landlord', ...before.slice(2)])
+      expect(await countRecords('Email the landlort')).toBe(0)
+    })
+
+    test('opens the line after a letter was typed there and taken back', async () => {
+      // Arrange
+      await finishAndComeBack('Call Ada')
+      await editor.press('x')
+      await waitForSave()
+      await editor.press('Backspace')
+      await waitForSave()
+
+      // Act
+      await undoInDetails(0)
+      await closeDetails()
+
+      // Assert
+      expect(await editor.text()).toBe('One\nCall Ada\nLast')
+    })
+
+    test('opens each of two lines that had the same words, when one of them is corrected', async () => {
+      // Arrange
+      await editor.write('Water the rose\nWater the rose\nLas')
+      await editor.finish('Water the rose')
+      await editor.finish('Water the rose')
+      await editor.select((await editor.text()).length)
+      await editor.press('t')
+      await editor.select('- [x] Water the rose\n- [x] Water the rose'.length)
+      await editor.press('x', 'Backspace', 's')
+      await waitForSave()
+
+      // Act: the lower one was finished last, so it is the first one in the list.
+      await undoInDetails(0)
+      await closeDetails()
+      expect(await editor.text()).toBe(
+        '- [x] Water the rose\nWater the roses\nLast',
+      )
+      await undoInDetails(0)
+      await closeDetails()
+
+      // Assert
+      expect(await editor.text()).toBe('Water the rose\nWater the roses\nLast')
+    })
+
+    test.each<[what: string, now: string, act: () => Promise<void>]>([
+      [
+        'replaced by others as a whole',
+        'Coffee',
+        async (): Promise<void> => {
+          await editor.select(10, 13)
+          await editor.page.keyboard.insertText('Coffee')
+        },
+      ],
+      [
+        'deleted but for one letter, and written anew',
+        'Toast',
+        async (): Promise<void> =>
+          editor.press('Backspace', 'Backspace', 'o', 'a', 's', 't'),
+      ],
+      [
+        'deleted after others were written behind them, and after a restart',
+        'Coffee',
+        async (): Promise<void> => {
+          await editor.page.keyboard.insertText('Coffee')
+          await waitForSave()
+          await editor.page.reload()
+          await editor.note.waitFor()
+          await editor.select(10, 13)
+          await editor.press('Backspace')
+        },
+      ],
+      [
+        'replaced together with their mark',
+        'Teapot',
+        async (): Promise<void> => {
+          await editor.select(4, 13)
+          await editor.paste('- [x] Teapot')
+        },
+      ],
+      [
+        'changed together with the line break behind them',
+        'Tea!',
+        async (): Promise<void> => {
+          await editor.select(13, 14)
+          await editor.paste('!\n')
+        },
+      ],
+    ])(
+      'writes the finished words beside them when they were %s',
+      async (_what, now, act) => {
+        // Arrange
+        await finishAndComeBack('Tea')
+
+        // Act
+        await act()
+        await waitForSave()
+        expect(await editor.text()).toBe(`One\n- [x] ${now}\nLast`)
+        await undoInDetails(0)
+        await closeDetails()
+
+        // Assert
+        expect(await editor.text()).toBe(`One\nTea\n- [x] ${now}\nLast`)
+        expect((await tiedRows()).some(Boolean)).toBe(false)
+      },
+    )
+  })
+
   // Value: protects=what was done and when; fails_when=a click on a check mark or a box does more than place the caret, so that it reaches a record; no_claim=where the caret stands then, which the random comparison with 0.35.0 covers.
   describe('a click on a check mark changes no line and no record', () => {
     test('at a finished line, also when an agent changes the order meanwhile', async () => {
