@@ -422,7 +422,8 @@ function TodayUnavailable({
 export function TodayPlaceholder() {
   return (
     <div aria-hidden="true" className="space-y-5">
-      <Skeleton className="h-9 w-56" />
+      {/* On a very narrow phone the name of the day has a line of its own. */}
+      <Skeleton className="h-9 w-56 max-[340px]:h-[58px]" />
       <div className="divide-y border-t">
         {Array.from({ length: SHOWN_LINES }, (_, index) => (
           // The height of one FinishedLineRow, which has a second line on a phone.

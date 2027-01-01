@@ -53,8 +53,10 @@ async function inParts<Answer>(
 /**
  * Puts the lines back that nobody has touched since the deletion.
  *
- * A line gets its old revision too. A Mac that has not heard of the deletion then goes on as if nothing had
- * happened; with a new revision, its next edit of the line would ask the person for a decision.
+ * Each line gets a new revision, as the deletion gave it one. A revision is the name of one state, and two
+ * Macs can know a line from different moments: with an old number again, the edit of one could pass for an
+ * edit of the other's state and write over it. So a Mac whose copy is older is refused once, and its edit
+ * goes on top of what is here now.
  * @returns How many lines are back.
  * @example await restoreLines(tx, userId, deleted) // => 86
  */
@@ -104,7 +106,7 @@ async function restoreLines(
         .update(completionSyncStateTable)
         .set({
           categoryId: id,
-          revision: sql`${completionSyncStateTable.revision} - 1`,
+          revision: sql`${completionSyncStateTable.revision} + 1`,
         })
         .where(
           and(
@@ -121,8 +123,8 @@ async function restoreLines(
  * Takes the deletion of a category back: the category with its old number, place, color and parent, its
  * subcategories, and every line that is still where the deletion put it.
  *
- * The Undo beside "Work is deleted." calls it. The old number matters: a Mac that has not asked the
- * server since then finds everything as it was. A Mac that has asked gets the category like a new one.
+ * The Undo beside "Work is deleted." calls it. The category keeps its number: a Mac that has not asked the
+ * server since then finds its category as it was, and a Mac that has asked gets it like a new one.
  * @throws `CONFLICT` when the category is back already, or when another one has its name by now.
  * @example await orpcClient.category.restore(deleted) // => { lineCount: 86 }
  */
@@ -162,38 +164,58 @@ export const restoreCategory = authMiddleware
           input.parentId !== null && isMain(input.parentId)
             ? input.parentId
             : null
-        const verdict = validateCategoryAction(categories, {
-          type: 'create',
-          name: input.name,
-          parentId,
-        })
+        // Two levels at most: one that holds others, or that somebody has moved meanwhile, stays where it is.
+        const children = categories.filter(
+          ({ id }) =>
+            parentId === null &&
+            input.childIds.includes(id) &&
+            isMain(id) &&
+            !categories.some((category) => category.parentId === id),
+        )
+        const verdict = validateCategoryAction(
+          // They go back inside, so their names are free again.
+          categories.filter((category) => !children.includes(category)),
+          { type: 'create', name: input.name, parentId },
+        )
         if (!verdict.ok)
           throw new ORPCError('CONFLICT', {
             message: `Another category is called ${input.name} by now. Rename it, then press Undo again.`,
           })
+        const hasNameOfChild = children.some(
+          (child) => child.name === input.name,
+        )
         await tx.insert(categoryTable).values({
           id: input.id,
           userId,
-          name: input.name,
+          // Until that child is inside, the name is taken at the top level. Nobody can type one this long.
+          name: hasNameOfChild
+            ? `__corelive_internal_restoring_category_${input.id}__`
+            : input.name,
           color: input.color,
           parentId,
           createdAt: input.createdAt,
         })
-        // Two levels at most: one that holds others, or that somebody has moved meanwhile, stays where it is.
-        const childIds = input.childIds.filter(
-          (id) =>
-            parentId === null &&
-            isMain(id) &&
-            !categories.some((category) => category.parentId === id),
-        )
-        if (childIds.length > 0)
+        if (children.length > 0)
           await tx
             .update(categoryTable)
             .set({ parentId: input.id })
             .where(
               and(
                 eq(categoryTable.userId, userId),
-                inArray(categoryTable.id, childIds),
+                inArray(
+                  categoryTable.id,
+                  children.map((child) => child.id),
+                ),
+              ),
+            )
+        if (hasNameOfChild)
+          await tx
+            .update(categoryTable)
+            .set({ name: input.name })
+            .where(
+              and(
+                eq(categoryTable.userId, userId),
+                eq(categoryTable.id, input.id),
               ),
             )
         const lineCount = await restoreLines(tx, userId, input)

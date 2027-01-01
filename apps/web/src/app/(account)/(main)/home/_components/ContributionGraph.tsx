@@ -94,23 +94,23 @@ export function getNextHeatmapDay(
  * move by day and week, and Enter opens the day.
  *
  * @param activity - The shared annual heatmap query.
- * @param footer - Stands below the legend, such as the "Year in review" button of December.
+ * @param titleAction - Stands beside the number of lines, such as "Year in review" in December.
  * @param recentDays - Stands in place of the year when the person has chosen the last days. An open day stays open.
  * @param years - Steps to the years before; without it there are no step buttons.
  * @param isRetriedAbove - One "Retry all" above stands for this section too.
  * @example
- * <ContributionGraph activity={heatmap} footer={<Button>Year in review</Button>} />
+ * <ContributionGraph activity={heatmap} titleAction={<Button variant="link">Year in review</Button>} />
  */
 export const ContributionGraph = function ContributionGraph({
   activity,
-  footer,
+  titleAction,
   recentDays,
   years,
   isRetriedAbove = false,
   isNewAccount = false,
 }: {
   activity: ReturnType<typeof useHeatmapData>
-  footer?: React.ReactNode
+  titleAction?: React.ReactNode
   recentDays?: React.ReactNode
   /** An account without any line sees its empty year and what will fill it, and nothing to press. */
   isNewAccount?: boolean
@@ -273,9 +273,14 @@ export const ContributionGraph = function ContributionGraph({
                     {describeDayCount(total)}
                   </p>
                 ) : null}
+                {titleAction}
               </div>
             }
-            description={match({ isNewAccount, isPast, showsGrid })
+            description={match({
+              isNewAccount,
+              isPast,
+              hasDays: showsGrid || isLoading,
+            })
               .with(
                 { isNewAccount: true },
                 () => 'A day gets its color when you finish a line.',
@@ -286,7 +291,7 @@ export const ContributionGraph = function ContributionGraph({
                   `${formatCalendarDay(firstDay)} – ${formatCalendarDay(lastDay)}`,
               )
               // Without the grid there is no day to choose.
-              .with({ showsGrid: false }, () => 'The last 365 days')
+              .with({ hasDays: false }, () => 'The last 365 days')
               .otherwise(
                 () => 'The last 365 days. Choose a day to read its lines.',
               )}
@@ -295,7 +300,8 @@ export const ContributionGraph = function ContributionGraph({
                 className={cn(
                   'flex flex-wrap items-center gap-2',
                   // The buttons stand in a row of their own, so it is there before them.
-                  isLoading && 'pointer-coarse:min-h-11 min-h-9 min-w-40',
+                  isLoading &&
+                    'pointer-coarse:min-h-[50px] max-[360px]:pointer-coarse:min-h-[102px] min-h-9 min-w-72',
                 )}
               >
                 {hasData && !isNewAccount ? (
@@ -360,7 +366,6 @@ export const ContributionGraph = function ContributionGraph({
               <HeatmapLegend />
             </div>
           ) : null}
-          {footer}
         </HomeSection>
       )}
       <DayDetailDialog

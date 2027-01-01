@@ -3,6 +3,7 @@
  * @module server/procedures/category
  * @example await orpcClient.category.create({ name: 'CoreLive', parentId: 1 })
  */
+import { CategoryColorSchema } from '@corelive/desktop-contract/category'
 import {
   normalizeCategoryName,
   validateCategoryAction,
@@ -597,7 +598,9 @@ export async function removeCategoryInTransaction(
     deleted: {
       id,
       name: existing.name,
-      color: existing.color,
+      // The column takes any text, so an old row can hold another color. It comes back blue, like the
+      // default, because a color that the list does not know would hide every category.
+      color: CategoryColorSchema.catch('blue').parse(existing.color),
       parentId: existing.parentId,
       createdAt: existing.createdAt,
       destinationId: targetId,

@@ -429,6 +429,18 @@ describeIfDb(
         success: true,
         movedToCategoryId: general.id,
         promotedCategoryIds: [corelive.id, client.id],
+        deleted: {
+          id: work.id,
+          name: 'Work',
+          color: 'rose',
+          parentId: null,
+          createdAt: work.createdAt,
+          destinationId: general.id,
+          childIds: [corelive.id, client.id],
+          skillIds: [],
+          todoIds: [legacy!.id],
+          lines: [[direct!.id, null]],
+        },
       })
       const [storedTodo] = await db
         .select()
@@ -516,6 +528,18 @@ describeIfDb(
           success: true,
           movedToCategoryId: targetId,
           promotedCategoryIds: [corelive.id, client.id, sameNamedChild.id],
+          deleted: {
+            id: work.id,
+            name: 'Work',
+            color: 'rose',
+            parentId: null,
+            createdAt: work.createdAt,
+            destinationId: targetId,
+            childIds: [corelive.id, client.id, sameNamedChild.id],
+            skillIds: [],
+            todoIds: [],
+            lines: [[direct!.id, null]],
+          },
         })
         const { categories } = await call(listCategories, undefined, options)
         expect(categories.some((category) => category.id === work.id)).toBe(

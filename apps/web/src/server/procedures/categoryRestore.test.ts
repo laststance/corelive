@@ -128,9 +128,157 @@ describeIfDb('the way back for a deleted category', () => {
     expect(await readSidebar(options)).toEqual(before)
   })
 
-  test('a Mac that did not hear of the deletion can change a line afterwards without a question', async () => {
-    // Arrange
+  test('a category comes back also when one of its subcategories has its name', async () => {
+    // Arrange: the deletion put the subcategory to the top level, where the name was free then.
+    const { options } = await createAccount()
+    const work = await call(createCategory, { name: 'Work' }, options)
+    await call(createCategory, { name: 'Work', parentId: work.id }, options)
+    const before = await readSidebar(options)
+    const { deleted } = await call(deleteCategory, { id: work.id }, options)
+
+    // Act
+    await call(restoreCategory, deleted, options)
+
+    // Assert
+    expect(await readSidebar(options)).toEqual(before)
+  })
+
+  // Value: protects=an edit of one Mac is never overwritten by another one without a word; fails_when=Undo gives a line a revision that it had before, so a stale Mac passes the check; no_claim=what the Mac shows the person, which its own tests have.
+  test('after Undo, a Mac with an old copy cannot write over the edit of another Mac', async () => {
+    // Arrange: both Macs know the line. Mac A also heard of the deletion, which gave the line revision 2.
     const { options, generalId } = await createAccount()
+    const work = await call(createCategory, { name: 'Work' }, options)
+    const line = finishLine(work.id, 'Send the invoice')
+    await call(syncApply, { operations: [line] }, options)
+    const { deleted } = await call(deleteCategory, { id: work.id }, options)
+    await call(restoreCategory, deleted, options)
+    const renameOnMacB = {
+      ...line,
+      kind: 'correctTime' as const,
+      title: 'Send the invoice to Ada',
+    }
+
+    // Act: Mac B renames the line. When the server says that its copy is old, it sends the edit again on top.
+    const first = await call(
+      syncApply,
+      {
+        operations: [
+          {
+            ...renameOnMacB,
+            operationId: randomUUID(),
+            revision: 2,
+            expectedRemoteRevision: 1,
+          },
+        ],
+      },
+      options,
+    )
+    const known = first.receipts[0]!.projection!.revision
+    if (first.receipts[0]!.status === 'rejected')
+      await call(
+        syncApply,
+        {
+          operations: [
+            {
+              ...renameOnMacB,
+              operationId: randomUUID(),
+              revision: known + 1,
+              expectedRemoteRevision: known,
+            },
+          ],
+        },
+        options,
+      )
+    // Mac A still has the old title, and changes the time.
+    const fromMacA = await call(
+      syncApply,
+      {
+        operations: [
+          {
+            ...line,
+            operationId: randomUUID(),
+            kind: 'correctTime',
+            categoryId: generalId,
+            completedAt: finishedAt - 60_000,
+            revision: 3,
+            expectedRemoteRevision: 2,
+          },
+        ],
+      },
+      options,
+    )
+
+    // Assert
+    expect(fromMacA.receipts[0]).toMatchObject({
+      status: 'rejected',
+      reason: 'conflict',
+      projection: { title: 'Send the invoice to Ada', categoryId: work.id },
+    })
+  })
+
+  // Value: protects=a Mac that did not hear of the deletion and the Undo hears of both with its next edit; fails_when=the edit is taken on top of a state that the Mac does not know, or the answer does not say what is there now; no_claim=that the Mac sends the edit again by itself, which WorkspaceService.test.ts has.
+  test('the next edit of a Mac that did not hear of the deletion is refused once, and works on top of the new state', async () => {
+    // Arrange
+    const { options } = await createAccount()
+    const work = await call(createCategory, { name: 'Work' }, options)
+    const line = finishLine(work.id, 'Send the invoice')
+    await call(syncApply, { operations: [line] }, options)
+    const { deleted } = await call(deleteCategory, { id: work.id }, options)
+    await call(restoreCategory, deleted, options)
+    const edit = {
+      ...line,
+      kind: 'correctTime' as const,
+      completedAt: finishedAt - 60_000,
+    }
+
+    // Act
+    const refused = await call(
+      syncApply,
+      {
+        operations: [
+          {
+            ...edit,
+            operationId: randomUUID(),
+            revision: 2,
+            expectedRemoteRevision: 1,
+          },
+        ],
+      },
+      options,
+    )
+    const sentAgain = await call(
+      syncApply,
+      {
+        operations: [
+          {
+            ...edit,
+            operationId: randomUUID(),
+            revision: 4,
+            expectedRemoteRevision: 3,
+          },
+        ],
+      },
+      options,
+    )
+
+    // Assert: the line is in its category with its words, two steps further.
+    expect(refused.receipts[0]).toMatchObject({
+      status: 'rejected',
+      reason: 'conflict',
+      projection: {
+        revision: 3,
+        categoryId: work.id,
+        title: 'Send the invoice',
+        completedAt: finishedAt,
+      },
+    })
+    expect(sentAgain.receipts[0]).toMatchObject({ status: 'applied' })
+  })
+
+  // Value: protects=two ways to the same place are no conflict; fails_when=a Mac that moves the line back itself is asked although Undo did the same; no_claim=a Mac that only knows the line from before the deletion.
+  test('a Mac that heard of the deletion and moves the line back itself is not asked, because Undo did the same', async () => {
+    // Arrange
+    const { options } = await createAccount()
     const work = await call(createCategory, { name: 'Work' }, options)
     const line = finishLine(work.id, 'Send the invoice')
     await call(syncApply, { operations: [line] }, options)
@@ -146,9 +294,8 @@ describeIfDb('the way back for a deleted category', () => {
             ...line,
             operationId: randomUUID(),
             kind: 'relocate',
-            categoryId: generalId,
-            revision: 2,
-            expectedRemoteRevision: 1,
+            revision: 3,
+            expectedRemoteRevision: 2,
           },
         ],
       },
@@ -156,7 +303,10 @@ describeIfDb('the way back for a deleted category', () => {
     )
 
     // Assert
-    expect(receipts[0]).toMatchObject({ status: 'applied' })
+    expect(receipts[0]).toMatchObject({
+      status: 'applied',
+      projection: { revision: 3, categoryId: work.id },
+    })
   })
 
   test('a line that a Mac has changed since the deletion stays where the Mac has put it', async () => {

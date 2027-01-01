@@ -22,6 +22,7 @@ import { useActivityRange } from './activityRange'
 import { CompletedTodos } from './CompletedTodos'
 import { ContributionGraph, HeatmapPlaceholder } from './ContributionGraph'
 import { HomeSection } from './HomeSection'
+import { INLINE_BUTTON_CLASS } from './inlineButton'
 import { openDay } from './openDay'
 import { RecentActivityCard } from './RecentActivityCard'
 import { SundayDigestCard } from './SundayDigestCard'
@@ -249,27 +250,21 @@ export const Dashboard = function Dashboard() {
                   shiftIsoDate(today.day, -(yearsBack + 1) * HOME_HEATMAP_DAYS),
               onChange: setYearsBack,
             }}
-            footer={
+            titleAction={
               // Beside an earlier year, it would open another one than the one on screen.
               showsYearReviewButton && yearsBack === 0 ? (
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <Button
-                    ref={yearReviewButtonRef}
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setIsYearReady(false)
-                      setIsYearReviewOpen(true)
-                    }}
-                  >
-                    Year in review
-                  </Button>
-                  {isYearReady ? (
-                    <p className="type-small text-muted-foreground">
-                      Your year {reviewDay.slice(0, 4)} is ready to read.
-                    </p>
-                  ) : null}
-                </div>
+                <Button
+                  ref={yearReviewButtonRef}
+                  type="button"
+                  variant="link"
+                  className={INLINE_BUTTON_CLASS}
+                  onClick={() => {
+                    setIsYearReady(false)
+                    setIsYearReviewOpen(true)
+                  }}
+                >
+                  {isYearReady ? 'New: ' : null}Year in review
+                </Button>
               ) : null
             }
           />

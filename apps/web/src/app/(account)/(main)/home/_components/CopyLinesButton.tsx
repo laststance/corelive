@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { DayDetailTask } from '@/server/schemas/completed'
 
+import { INLINE_BUTTON_CLASS } from './inlineButton'
+
 /** Puts lines that still have to be read into the clipboard.
  *
  * Safari takes them only from a promise that is handed over in the press itself.
@@ -47,10 +49,7 @@ export function CopyLinesButton({
       <Button
         type="button"
         variant={isInline ? 'link' : 'outline'}
-        className={cn(
-          isInline &&
-            'type-small pointer-coarse:h-11 h-6 px-0 font-normal underline',
-        )}
+        className={cn(isInline && INLINE_BUTTON_CLASS)}
         aria-disabled={state === 'copying'}
         onClick={async () => {
           if (state === 'copying') return

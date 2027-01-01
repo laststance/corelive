@@ -71,7 +71,7 @@ const MAX_RESTORED_ROWS = 200_000
 export const DeletedCategorySchema = z.object({
   id: IdSchema,
   name: z.string().trim().min(1).max(30),
-  color: z.string().max(40),
+  color: CategoryColorSchema,
   parentId: IdSchema.nullable(),
   /** Decides the place in the list. */
   createdAt: z.date(),

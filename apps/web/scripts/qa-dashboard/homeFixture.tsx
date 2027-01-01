@@ -1,4 +1,3 @@
-import { CategoryColorSchema } from '@corelive/desktop-contract/category'
 import { ORPCError, os } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { z } from 'zod'
@@ -270,7 +269,7 @@ export function installHomeFixture(parameters: URLSearchParams): {
           seedCategory({
             id: input.id,
             name: input.name,
-            color: CategoryColorSchema.parse(input.color),
+            color: input.color,
             parentId: input.parentId ?? undefined,
           }),
         )

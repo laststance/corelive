@@ -1,4 +1,3 @@
-import { CategoryColorSchema } from '@corelive/desktop-contract/category'
 import { ORPCError, os } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { http, HttpResponse } from 'msw'
@@ -271,7 +270,7 @@ const restore = os
     const restored: CategoryWithCount = {
       id: input.id,
       name: input.name,
-      color: CategoryColorSchema.parse(input.color),
+      color: input.color,
       parentId: input.parentId,
       recordCount: input.lines.length,
       completionCount: input.lines.length,
