@@ -15,6 +15,21 @@
 - Times follow the clock of your Mac, with 12 or 24 hours.
 - **New Task** in the File menu is **New Line**, and **Hide app icon** is **Show in Dock**.
 
+## [0.36.0] - 2027-01-01
+
+### Added
+
+- **Compact Header** in Settings ▸ LiveEditor makes the row of buttons above the note lower, 37 px in place of 49, so the note has more room. The text keeps its size. It is off until you turn it on.
+
+### Changed
+
+- With an account, the line about CoreLive Dashboard below the note shows only when it has news: when finished lines wait to be sent, or when you have to sign in again. "Synced with CoreLive Dashboard" and "Syncing…" are gone.
+
+### Fixed
+
+- A Mac with a connection no longer says "Offline" when a finished line waits for your decision, and "Offline" no longer blinks at each new try.
+- One broken switch in the settings no longer makes all your notes unreadable. The switch goes back to its first value.
+
 ## [0.35.0] - 2027-01-01
 
 ### Added

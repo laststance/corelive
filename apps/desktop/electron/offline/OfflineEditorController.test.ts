@@ -1006,6 +1006,36 @@ test('a payload account that differs from the verified identity is ignored and l
   expect(syncCalls(fixture.transport)).toBe(0)
 })
 
+// Value: protects=true words about the connection; fails_when=one line that CoreLive Dashboard refused makes a connected Mac say that it is offline; no_claim=the words themselves, which NativeEditor.regression-1 has.
+test('a line that waits for a decision does not make a connected Mac offline', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  fixture.transport.apply.mockImplementation(async ({ operations }) => ({
+    receipts: operations.map(({ operationId, completionId, revision }) => ({
+      operationId,
+      completionId,
+      revision,
+      status: 'rejected' as const,
+      projection: null,
+      reason: 'category-removed' as const,
+    })),
+  }))
+  await fixture.controller.initialize()
+  await completeOneLine(fixture.controller)
+  await fixture.controller.authenticated('account-a')
+
+  // Act
+  await fixture.controller.connect(pendingPromptId(fixture.controller))
+
+  // Assert
+  await waitForState(() =>
+    expect(fixture.controller.getSnapshot()).toMatchObject({
+      workspace: { blockedCount: 1 },
+      sync: { state: 'synced', waitingCount: 1 },
+    }),
+  )
+})
+
 test('connecting a Mac with no pending keeps shows no first-upload notice', async () => {
   // Arrange
   const fixture = await createFixture()

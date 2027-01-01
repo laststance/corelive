@@ -11,6 +11,7 @@ import { SyncDetailsPage } from './account/SyncDetailsPage'
 import { AgentsSection } from './agents/AgentsSection'
 import { CopyText } from './agents/CopyText'
 import { AppUpdateSettings } from './AppUpdateSettings'
+import { CompactHeaderSetting } from './CompactHeaderSetting'
 import { DailyLinesSetting } from './DailyLinesSetting'
 import {
   EditorTextSettings,
@@ -375,6 +376,7 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   />
                 </SettingsGroup>
                 <SettingsGroup title="Around the note">
+                  <CompactHeaderSetting />
                   <LiveEditorStatusSetting />
                   <TodayEmberSetting />
                 </SettingsGroup>

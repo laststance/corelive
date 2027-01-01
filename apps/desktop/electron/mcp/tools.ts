@@ -82,6 +82,7 @@ const editorPatch = z
   .strictObject({
     liveEditorShowStatusBar: z.boolean(),
     showTodayEmber: z.boolean(),
+    liveEditorCompactHeader: z.boolean(),
     liveEditorFontFamily: z.enum(LIVE_EDITOR_FONT_FAMILY_IDS),
     liveEditorFontSizePx: z
       .number()

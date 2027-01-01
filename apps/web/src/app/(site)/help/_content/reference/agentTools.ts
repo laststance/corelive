@@ -264,7 +264,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'update_editor_preferences',
         title: 'Change how writing looks and behaves',
-        text: 'Changes the font, its size and color, the theme, the status lines, Today Ember, and what happens to finished lines.',
+        text: 'Changes the font, its size and color, the theme, Compact Header, the status lines, Today Ember, and what happens to finished lines.',
         ask: 'Make the text 18 px and use the Graphite theme.',
       },
       {

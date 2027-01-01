@@ -132,6 +132,7 @@ export function SharedEditorSurface({
       <EditorHeader
         categoryPicker={categoryPicker}
         nativeHeader={nativeHeader}
+        isCompact={settings.liveEditorCompactHeader}
         windowOptions={windowOptions}
         closeWindow={closeWindow}
         closeHint={closeHint}
@@ -202,11 +203,13 @@ function getNotePlaceholder(
 
 /** The one row of controls: what is open at the left, where to go at the right.
  * Everything between the controls moves the window, so only the controls themselves are excluded.
- * @example <EditorHeader categoryPicker={picker} nativeHeader={actions} windowOptions={options} closeWindow={close} />
+ * @param isCompact - Whether "Compact Header" is on. The rules for it stand in `styles.css`, so no control has to know.
+ * @example <EditorHeader categoryPicker={picker} nativeHeader={actions} isCompact={false} windowOptions={options} closeWindow={close} />
  */
 function EditorHeader({
   categoryPicker,
   nativeHeader,
+  isCompact,
   windowOptions,
   closeWindow,
   closeHint = 'Close LiveEditor',
@@ -217,11 +220,12 @@ function EditorHeader({
   | 'windowOptions'
   | 'closeWindow'
   | 'closeHint'
->) {
+> & { isCompact: boolean }) {
   return (
     <header
       className="flex shrink-0 select-none items-center justify-between gap-2 border-b border-border py-1.5 pl-3 pr-2"
       style={DRAG_REGION_STYLE}
+      data-compact-header={isCompact}
     >
       {/* A stretching no-drag wrapper would block window movement through blank space. */}
       <div className="flex min-w-0" style={NO_DRAG_REGION_STYLE}>

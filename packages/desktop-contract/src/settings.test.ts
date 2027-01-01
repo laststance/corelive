@@ -47,3 +47,39 @@ describe('LiveEditor status visibility', () => {
     })
   })
 })
+
+describe('the switches of LiveEditor', () => {
+  const SWITCHES = [
+    ['liveEditorShowStatusBar', true],
+    ['showTodayEmber', false],
+    ['liveEditorCompactHeader', false],
+    ['liveEditorClearOnComplete', false],
+  ] as const
+
+  // Value: protects=the notes, which are in the same file as the settings; fails_when=one switch with a broken value makes the whole file unreadable; no_claim=broken notes, which the checksum of the file finds.
+  test.each(SWITCHES)(
+    'a stored %s that is no switch goes back to its first value and keeps the other settings',
+    (key, first) => {
+      for (const broken of ['yes', null, 1]) {
+        // Act
+        const settings = UserSettingsStateSchema.parse({
+          [key]: broken,
+          liveEditorFontSize: 22,
+        })
+
+        // Assert
+        expect(settings).toMatchObject({ [key]: first, liveEditorFontSize: 22 })
+      }
+    },
+  )
+
+  // Value: protects=a saved choice from a malformed change; fails_when=the repair of stored values turns "yes" into off and saves it; no_claim=none beyond protects.
+  test.each(SWITCHES)('a change of %s to "yes" is refused', (key) => {
+    // Act
+    const change = UserSettingsPatchSchema.safeParse({ [key]: 'yes' })
+
+    // Assert
+    expect(change.success).toBe(false)
+    expect(change.error?.issues[0]?.path).toEqual([key])
+  })
+})

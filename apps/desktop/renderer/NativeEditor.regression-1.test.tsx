@@ -1472,6 +1472,68 @@ test('an attached Mac that is waiting reports its pending completion updates', a
   )
 })
 
+// Value: protects=a quiet note while nothing is wrong; fails_when=the line below the note talks about CoreLive Dashboard although every line is there, or blinks at each look; no_claim=how often a look happens.
+test.each(['synced', 'syncing', 'waiting'] as const)(
+  'an account says nothing below the note while no line waits (%s)',
+  async (state) => {
+    // Arrange / Act
+    mountEditor('ready', false, false, true, 'light', {
+      state,
+      waitingCount: 0,
+      lastSyncedAt: null,
+      boundEmail: 'owner@example.com',
+    })
+    await screen.findByRole('textbox', { name: 'Write one thing' })
+
+    // Assert
+    const status = screen.getByLabelText('Writing status')
+    expect(status).toHaveTextContent(/^Saved on this Mac$/)
+    expect(status.querySelectorAll('p')).toHaveLength(1)
+  },
+)
+
+// Value: protects=knowing that lines are not on CoreLive Dashboard yet; fails_when=the count is missing, the words say "Offline" with a connection, or a line that is sent at once moves the words below the note; no_claim=why they wait, which Details says.
+test.each(['synced', 'syncing'] as const)(
+  'with a connection, lines are counted when they wait for long, and nothing says offline (%s)',
+  async (state) => {
+    // Arrange
+    const user = { boundEmail: 'owner@example.com', lastSyncedAt: null }
+    const { host, publish } = mountEditor(
+      'ready',
+      false,
+      false,
+      true,
+      'light',
+      { ...user, state, waitingCount: 2 },
+    )
+    await screen.findByRole('textbox', { name: 'Write one thing' })
+    const status = screen.getByLabelText('Writing status')
+
+    // Assert: most lines are sent within a second
+    expect(status).toHaveTextContent(/^Saved on this Mac$/)
+
+    // Assert
+    await waitFor(
+      () => expect(status).toHaveTextContent('2 changes wait to sync'),
+      { timeout: 4_000 },
+    )
+    expect(status).not.toHaveTextContent(/offline/i)
+
+    // Act
+    const snapshot = await host.snapshot()
+    if (snapshot.phase !== 'ready') throw new Error('Editor is not ready')
+    act(() =>
+      publish({
+        ...snapshot,
+        sync: { ...user, state: 'synced', waitingCount: 0 },
+      }),
+    )
+
+    // Assert
+    expect(status).toHaveTextContent(/^Saved on this Mac$/)
+  },
+)
+
 // Regression: /ship CodeRabbit review on PR #222 2026-11-03 — migration "historical" placeholder categories were selectable and editable in the editor picker
 test('the category picker and Manage categories leave out migration placeholder categories', async () => {
   // Arrange

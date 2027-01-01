@@ -278,7 +278,7 @@ This is the center of the app, and it is the window: no border and no box. The c
 
 **Nothing moves when a line is finished.** Its check mark hangs in the left margin, so its words stand where they were typed, and the second row of a long line has the same edge as the first. A `- [ ] ` has an empty box there. The text itself keeps `- [x] ` and `- [ ] `, without any width. Both signs are quiet, 16px at most, and only pictures: the keys and **Finish the line** finish a line, and **Undo** opens it again. A plain open line has no sign, because a note is no checklist.
 
-One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window.
+One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window. With **Compact Header** the row uses the small control of 32px and is 37px high in place of 49px.
 
 One line of text stands below the note, 40px high at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
 

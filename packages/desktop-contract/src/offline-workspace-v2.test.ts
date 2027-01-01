@@ -80,6 +80,49 @@ describe('v2 device workspace contract', () => {
     })
   })
 
+  // Value: protects=the notes of everyone who updates, and the header they know; fails_when=a file without the key does not
+  // open, loses another setting, or opens with Compact Header on; no_claim=how LiveEditor draws the header.
+  test('a workspace saved before Compact Header existed opens with it off', () => {
+    // Arrange: exactly the settings that 0.35.0 wrote
+    const saved = {
+      ...minimalWorkspace(),
+      preferences: {
+        revision: 3,
+        settings: {
+          liveEditorShowStatusBar: false,
+          showTodayEmber: true,
+          liveEditorFontFamily: 'serif',
+          liveEditorFontSize: 20,
+          liveEditorTextColor: 'var(--primary)',
+          liveEditorClearOnComplete: true,
+          liveEditorClearDelayMs: 1000,
+          liveEditorToastDurationMs: 8000,
+        },
+        theme: 'dark',
+      },
+    }
+
+    // Act
+    const workspace = OfflineWorkspaceSchema.parse(saved)
+
+    // Assert
+    expect(workspace.preferences).toEqual({
+      revision: 3,
+      settings: {
+        liveEditorShowStatusBar: false,
+        showTodayEmber: true,
+        liveEditorCompactHeader: false,
+        liveEditorFontFamily: 'serif',
+        liveEditorFontSize: 20,
+        liveEditorTextColor: 'var(--primary)',
+        liveEditorClearOnComplete: true,
+        liveEditorClearDelayMs: 1000,
+        liveEditorToastDurationMs: 8000,
+      },
+      theme: 'dark',
+    })
+  })
+
   // Value: protects=a note cannot be flooded by a list the form never allows; fails_when=a list beyond the limits is
   // accepted; no_claim=none beyond protects.
   test.each([
