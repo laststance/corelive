@@ -1,12 +1,15 @@
 /** What stands below a field of the sign-up form all the time, because a placeholder goes with the first letter. */
 export const SIGN_UP_NOTES: Readonly<Record<string, string>> = {
-  username: 'You can sign in with it. 4 or more letters, digits, - or _.',
+  username: '4 or more letters, digits, - or _.',
   emailAddress: 'We send a code to it.',
   password: '8 or more characters.',
 }
 
 /** What only the service can check, so it never gets a check mark. */
 export const PASSWORD_REMARK = 'Known stolen ones are refused.'
+
+/** What the name is for. It gets no check mark either, because the name can be taken. */
+export const USERNAME_REMARK = 'You can sign in with it.'
 
 /** Says which part of an email address is missing.
  * @example checkAddress('hana@') // => 'The part after @ is missing.'

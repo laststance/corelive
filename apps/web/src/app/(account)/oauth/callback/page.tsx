@@ -75,7 +75,7 @@ async function requestDesktopReturn(
     // An expired browser session needs a new sign-in, not repeated ticket requests.
     if (response.status === 401) {
       throw new Error(
-        'Your browser sign-in expired. Start sign-in again from CoreLive. Or sign in again here, and CoreLive opens by itself.',
+        'This browser is not signed in. Sign in here, and CoreLive opens by itself. Or start the sign-in again from CoreLive.',
         { cause: 401 },
       )
     }
@@ -163,7 +163,8 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         errorDescription,
       })
       setErrorMessage(
-        `${isStoppedByChoice(error) ? 'The sign-in was stopped' : 'The sign-in was refused'}. You can try it here once more, or go back to CoreLive.`,
+        // The title says already that somebody stopped it.
+        `${isStoppedByChoice(error) ? '' : 'The sign-in was refused. '}You can try it here once more, or go back to CoreLive.`,
       )
       return
     }
@@ -283,20 +284,21 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
             <p className="text-foreground">
               {returnRefreshed
                 ? 'It is ready again. Press Open CoreLive.'
-                : 'CoreLive should be open now, and you can close this tab. If it did not open, press the button.'}
+                : 'CoreLive should be open now. If it did not open, press the button.'}
             </p>
             <p>
               Is this Mac new for your account? Then press{' '}
               <span className="font-medium text-foreground">
                 Connect this Mac
               </span>{' '}
-              in CoreLive, in Settings ▸ Account. Nothing is sent before that.
+              in CoreLive, in Settings{'\u00a0'}▸{'\u00a0'}Account. Nothing is
+              sent before that.
             </p>
             {email ? (
               <p className="wrap-anywhere">
                 CoreLive for Mac uses the account{' '}
                 <span className="font-medium text-foreground">{email}</span>. If
-                this is not yours, sign out in CoreLive ▸ Settings ▸ Account.
+                this is not yours, sign out there.
               </p>
             ) : null}
           </AuthNotice>

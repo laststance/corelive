@@ -34,7 +34,7 @@ function codeHelp(withoutMailbox: string): HelpTopic {
       {
         question: 'The code does not arrive.',
         answer:
-          'Look into the spam folder. Then send a new code, which is possible every half minute.',
+          'Look whether the address above is right, and look into the spam folder. Then send a new code, which is possible every half minute.',
       },
       {
         question: 'The code is refused.',
