@@ -107,6 +107,21 @@ if (!host) {
   abort(`接続先ホスト "${host}" はローカル許可リストに含まれません`)
 }
 
+// Many projects call their address DATABASE_URL, and a value from the shell wins over the .env file. So a local host
+// is not enough: on this machine only the port tells whether the database is CoreLive's. `pg` reads `?port=` before the
+// port of the URL, and with neither it follows PGPORT.
+const ports = [...parsed.searchParams.getAll('port'), parsed.port].filter(
+  Boolean,
+)
+const isCoreLivePort =
+  ports.length > 0 &&
+  ports.every((port) => port === String(LOCAL_POSTGRES_HOST_PORT))
+if (!isCoreLivePort) {
+  abort(
+    `接続先のポートが ${LOCAL_POSTGRES_HOST_PORT} ではありません。別プロジェクトの DATABASE_URL がシェルに残っていないか確認してください。`,
+  )
+}
+
 // ここまで来たらローカルと確証できた → 破壊操作を許可
 // eslint-disable-next-line no-console -- ゲートが実際に走り host を許可した確認をCI/ローカルログに残すための意図的な情報出力
 console.log(

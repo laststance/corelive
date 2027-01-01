@@ -66,10 +66,35 @@ describe('assert-local-db gate (fail-closed local-DB chokepoint)', () => {
 
   test('still allows a ?host= that is itself local (does not over-block)', () => {
     // Arrange / Act
-    const exitCode = runGate('postgresql://localhost/db?host=127.0.0.1')
+    const exitCode = runGate('postgresql://localhost:5491/db?host=127.0.0.1')
     // Assert — every host the driver could dial is local, so it is permitted.
     expect(exitCode).toBe(0)
   })
+
+  test.each([
+    ['another port', 'postgresql://localhost:5432/another_project'],
+    ['no port, where pg follows PGPORT', 'postgresql://localhost/db'],
+    [
+      'a ?port= that pg reads first',
+      'postgresql://localhost:5491/db?port=5432',
+    ],
+    [
+      'a container of another project',
+      'postgresql://postgres:5432/another_project',
+    ],
+    [
+      'a ?hostname= that pg ignores',
+      'postgresql://localhost:5432/another_project?hostname=postgres',
+    ],
+  ])(
+    'aborts on the local database of another project: %s',
+    (_reason, databaseUrl) => {
+      // Arrange / Act — a shell that still holds the DATABASE_URL of another project wins over the .env file.
+      const exitCode = runGate(databaseUrl)
+      // Assert — a migration or a reset must not touch that database.
+      expect(exitCode).toBe(1)
+    },
+  )
 
   test('aborts on a backslash URL where the two parsers disagree on the authority', () => {
     // Arrange / Act
