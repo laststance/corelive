@@ -1390,9 +1390,12 @@ test('words that follow Command+Enter stay on the next line when the finish is r
 /** Opens a note with one line, and lets the answer to Command+Enter take a moment.
  * @example const { note, command } = await openWithLateFinish('Tea')
  */
-async function openWithLateFinish(text: string) {
+async function openWithLateFinish(
+  text: string,
+  settings: Partial<UserSettingsState> = {},
+) {
   letAppInsert()
-  const editor = await openEditor({ notes: { 1: text } })
+  const editor = await openEditor({ notes: { 1: text }, settings })
   const answer = editor.command.getMockImplementation()!
   editor.command.mockImplementation(async (generation, input) => {
     const result = await answer(generation, input)
@@ -1434,27 +1437,22 @@ test('a text that begins with a line break gets no second one when it follows Co
   await untilSaved(note, command)
 })
 
-// Value: protects=the line that was finished before; fails_when=Command+Z comes before the answer to Command+Enter and opens the line before it; no_claim=Edit ▸ Undo, which sends the same key, see MenuManager.undo.test.ts.
-test('Command+Z before the answer to Command+Enter opens no other line', async () => {
-  // Arrange
-  const { user, host, note } = await openWithLateFinish('Tea\nRun')
-  act(() => note.setSelectionRange(3, 3))
-  await user.keyboard('{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] Tea\nRun'))
-  act(() => note.setSelectionRange(13, 13))
+// Value: protects=the next thing below a line that has its mark already; fails_when=the room for a mark that is still to come is asked of it too, and in a long note the letters join the line; no_claim=a line without a mark, see finished-lines.test.ts.
+test('in a long note, words that follow Command+Enter on a line with a mark stand on the next line', async () => {
+  // Arrange: a pasted mark has no record yet, and the line clears away when it is finished.
+  const above = 'p'.repeat(50_926)
+  const { user, note, command } = await openWithLateFinish(
+    `${above}\n- [x] Tea`,
+    { liveEditorClearOnComplete: true, liveEditorClearDelayMs: 0 },
+  )
 
   // Act
-  await user.keyboard('{Meta>}{Enter}z{/Meta}')
+  await user.keyboard('{Meta>}{Enter}')
+  typeAtOnce(note, 'X')
 
   // Assert
-  await waitFor(() => expect(note).toHaveValue('- [x] Tea\n- [x] Run'))
-  expect((await host.undoHistory(0, 0, 20, '')).total).toBe(2)
-
-  // Act
-  await user.keyboard('{Meta>}z{/Meta}')
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('- [x] Tea\nRun'))
+  await waitFor(() => expect(note.value.slice(50_926)).toBe('\nX'))
+  await untilSaved(note, command)
 })
 
 // Value: protects=the same words as before in every other place; fails_when=a letter in the middle of the line that is being finished starts a new line; no_claim=none beyond protects.

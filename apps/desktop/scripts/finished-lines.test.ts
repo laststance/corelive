@@ -661,6 +661,17 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       '- [x] A %\n- [x] B\nX',
     ],
     [
+      'a letter, 62 pasted ones and a letter',
+      65,
+      'Tea %',
+      async (): Promise<void> => {
+        await editor.press('Meta+Enter', 'X')
+        await editor.paste('Y'.repeat(62))
+        await editor.press('Z')
+      },
+      `Tea %X${'Y'.repeat(62)}Z`,
+    ],
+    [
       'a Japanese word that gets longer after the answer',
       8,
       'Tea %',

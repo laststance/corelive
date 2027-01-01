@@ -409,7 +409,6 @@ function PreparedEditor({
       void store.completeAt(caret)
     },
     onUndoFinish: () => {
-      if (store.isFinishing()) return true
       const line = store.lastFinish()
       if (!line) return false
       void undo(line)

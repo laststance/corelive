@@ -27,8 +27,9 @@ export interface EditorSelection {
 }
 
 /** How many letters a note has to have free before a line that is still being finished gets a new line below it.
- * Its mark comes later, and letters that take its place would make a note that cannot be saved. */
-const ROOM_FOR_MARKS = 64
+ * Its mark comes later, and letters that take its place would make a note that cannot be saved. Nobody writes or
+ * pastes this many in the moment before the answer. */
+const ROOM_BEFORE_ANSWER = 10_000
 
 /** Tells whether Command+Enter would finish a line now, so that nothing offers it where it would not.
  * @example canFinishAt('- [x] Ship it', 13, 13) // => false
@@ -112,8 +113,9 @@ export function useEditorInput(options: {
       options.isAfterFinish?.() === true &&
       isAtFinishedEnd(value, selectionStart)
     const free = maxLength < 0 ? Infinity : maxLength - value.length - length
-    if (isFinishing && free < ROOM_FOR_MARKS) return 'same-line'
-    if (!isFinishing && !isFinished) return 'same-line'
+    // A line with its mark takes no more room.
+    if (!isFinished && !(isFinishing && free >= ROOM_BEFORE_ANSWER))
+      return 'same-line'
     if (free < 1) return 'no-room'
     // Without the place of the edit, rows with the same text would lose their finished mark.
     pendingEdit.current = { start: selectionStart, end: selectionEnd }

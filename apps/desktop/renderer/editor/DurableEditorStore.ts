@@ -165,11 +165,8 @@ export class DurableEditorStore {
   private deferred: Extract<OfflineEditorSnapshot, { phase: 'ready' }> | null =
     null
   private readonly uncertain = new Map<string, PendingCommand>()
-  /** The rows whose finish has no answer yet, each with its note and the version of it when it was asked for. */
-  private readonly completing = new Map<
-    string,
-    { buffer: Buffer; version: number }
-  >()
+  /** The rows whose finish has no answer yet, each with the version of its note when it was asked for. */
+  private readonly completing = new Map<string, number>()
   private tail: Promise<unknown> = Promise.resolve()
   private queued = 0
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -463,7 +460,7 @@ export class DurableEditorStore {
       completedAt: Date.now(),
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
-    this.completing.set(row.id, { buffer, version })
+    this.completing.set(row.id, version)
     this.cancelAutosave()
     try {
       return await this.enqueue(async () => {
@@ -610,16 +607,7 @@ export class DurableEditorStore {
     return (
       row !== undefined &&
       row.text === above.at(-1) &&
-      this.completing.get(row.id)?.version === version
-    )
-  }
-
-  /** Whether a finish in the open note has no answer yet. Until then, Command+Z would take back the one before it.
-   * @example if (store.isFinishing()) event.preventDefault()
-   */
-  isFinishing(): boolean {
-    return [...this.completing.values()].some(
-      ({ buffer }) => buffer === this.current,
+      this.completing.get(row.id) === version
     )
   }
 
