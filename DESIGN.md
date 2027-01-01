@@ -315,9 +315,9 @@ What a press did stands at the lower edge of the window with the next step: "“
 
 A visitor can use it without an account. It is a window of CoreLive, as wide as the page, and everything that a finished line changes stands in it: the note, today beside it, and the year below both. In the app the year is a view of its own. Here it is in the same window, so that a visitor sees with one look where the line goes.
 
-The top row has the names of LiveEditor. It is a picture, so it stands in the quiet color and nothing in it can be pressed. The note has the text field and the strike of the app, at 24px and with a 2px strike. Below it stands the save line, with what to do at the left and **Finish the line** at the right. **Undo** and **Redo** appear at its left, so the button stays at the edge. The Tab key reaches **Finish the line** first. Under `md` the button stands above the words.
+The top row has the names of LiveEditor. It is a picture, and nothing in it can be pressed, so all but the category stand in the quiet color. The note has the text field and the strike of the app, at 24px and with a 2px strike. Below it stands the save line, with what to do at the left and **Finish the line** at the right. **Undo** and **Redo** appear at its left, so the button stays at the edge. The Tab key reaches **Finish the line** first. Under `md` the button stands above the words.
 
-The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and nothing else on the page moves: a longer list scrolls by itself and never scrolls the page. The headline above the window is never struck, because a struck headline reads as deleted text.
+The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and a pressed button stays under the finger: from the sixth line on, the list scrolls by itself, and it never scrolls the page. Under `lg` a longer list moves the year down. The headline above the window is never struck, because a struck headline reads as deleted text.
 
 ### The blocks of the help
 
@@ -331,7 +331,7 @@ A version that a person reads has the word behind it, "0.37.0 Alpha" (`withStage
 
 ### Keys
 
-A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
+A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app and in the note on the start page, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
 
 ### Answers on public pages
 
