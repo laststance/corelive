@@ -309,27 +309,39 @@ describe.skipIf(
     },
   )
 
-  // Value: protects=the last place of a full note; fails_when=a line break takes it, and the letter is lost; no_claim=a note that is full already.
-  test('in a note with one place left, a letter behind the last finished line is written', async () => {
-    // Arrange
-    const limit = await note.evaluate(
-      (field: HTMLTextAreaElement) => field.maxLength,
-    )
-    // Short rows, because the browser needs seconds to lay out one of this length.
-    const rows = `${'x'.repeat(99)}\n`.repeat(limit / 100)
-    await write(`${rows.slice(0, limit - 10)}\n- [x] A`)
-    await select(1)
-    await page.keyboard.type('x')
-    await select(limit - 1)
+  // Value: protects=the last places of a full note; fails_when=a line break takes one, and a letter is lost; no_claim=a text that is too long for the note anyway.
+  test.each([
+    ['a typed letter', 'Z', async (): Promise<void> => page.keyboard.type('Z')],
+    [
+      'a dictated text',
+      'Dictated words',
+      async (): Promise<void> => page.keyboard.insertText('Dictated words'),
+    ],
+  ])(
+    'in a note that has room for just that, %s behind the last finished line is written',
+    async (_what, text, bring) => {
+      // Arrange
+      const limit = await note.evaluate(
+        (field: HTMLTextAreaElement) => field.maxLength,
+      )
+      const end = limit - text.length
+      // Short rows, because the browser needs seconds to lay out one of this length.
+      const rows = `${'x'.repeat(99)}\n`.repeat(limit / 100)
+      await write(`${rows.slice(0, end - 9)}\n- [x] A`)
+      await select(1)
+      await page.keyboard.type('x')
+      await select(end)
 
-    // Act
-    await page.keyboard.type('Z')
+      // Act
+      await bring()
 
-    // Assert
-    const text = await note.inputValue()
-    expect(text.slice(limit - 9)).toBe('\n- [x] AZ')
-    await write('')
-  })
+      // Assert
+      const written = await note.inputValue()
+      expect(written.slice(end - 8)).toBe(`\n- [x] A${text}`)
+      expect(await caret()).toEqual([limit, limit])
+      await write('')
+    },
+  )
 
   test('after Command+Return in the middle of a line, the next letters begin a new line', async () => {
     // Arrange
@@ -504,8 +516,46 @@ describe.skipIf(
         .toBe('- [x] Water the plants\nDictated words and more')
     })
 
-    // Value: protects=the order of letters; fails_when=a second text that follows at once lands inside the first one; no_claim=how a dictation app cuts its text.
-    test('two texts that come at once stand one behind the other', async () => {
+    // Value: protects=the order of letters; fails_when=a text that follows at once lands inside the one before it, or a single sign behind the caret; no_claim=how a dictation app cuts its text.
+    test.each<[texts: string[], note: string]>([
+      [['→'], '→ more'],
+      [['→', '→'], '→→ more'],
+      [['Dictated words', ' and'], 'Dictated words and more'],
+      [['One', ' two', ' three', '!', ' 😀'], 'One two three! 😀 more'],
+      [['aaa', 'a', 'aa'], 'aaaaaa more'],
+      [['First', '\nNext', ' and'], 'First\nNext and more'],
+      [['One\ntwo', ' three'], 'One\ntwo three more'],
+    ])(
+      '%j, one right after the other, stand in their order on the next line',
+      async (texts, written) => {
+        // Arrange: the caret stands at the end of the line, in the middle of it, and behind a finish that is not saved yet.
+        for (const [caret, isSaved] of [
+          [16, true],
+          [5, true],
+          [16, false],
+          [5, false],
+        ] as const) {
+          await write('Water the plants\nLast')
+          await select(caret)
+          await page.keyboard.press('Meta+Enter')
+          if (isSaved)
+            await expect
+              .poll(async () => note.inputValue())
+              .toBe('- [x] Water the plants\nLast')
+
+          // Act
+          await Promise.all(texts.map(insert))
+          await page.keyboard.type(' more')
+
+          // Assert
+          await expect
+            .poll(async () => note.inputValue())
+            .toBe(`- [x] Water the plants\n${written}\nLast`)
+        }
+      },
+    )
+
+    test('Backspace right after a dictated text takes its last letter', async () => {
       // Arrange
       await write('Water the plants')
       await page.keyboard.press('Meta+Enter')
@@ -514,12 +564,15 @@ describe.skipIf(
         .toBe('- [x] Water the plants')
 
       // Act
-      await Promise.all([insert('Dictated words'), insert(' and more')])
+      await Promise.all([
+        insert('Dictated words'),
+        page.keyboard.press('Backspace'),
+      ])
 
       // Assert
       await expect
         .poll(async () => note.inputValue())
-        .toBe('- [x] Water the plants\nDictated words and more')
+        .toBe('- [x] Water the plants\nDictated word')
     })
   })
 

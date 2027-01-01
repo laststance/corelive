@@ -206,6 +206,23 @@ test('a dictated text at the end of a finished line goes in whole, with its new 
   vi.useRealTimers()
 })
 
+// Value: protects=the order of two texts that dictation sends one right after the other; fails_when=the second one arrives before the caret stands behind the first, and lands inside its last word; no_claim=how fast a dictation app sends, and the browser's own insert, which was tried in the real app.
+test('a second dictated text that comes at once finds the caret behind the first one', () => {
+  // Arrange: Chromium puts the caret where the first text alone would end
+  const { field } = openField(false, FINISHED)
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+  fireEvent(field, typed('Dictated words'))
+  const text = `${FINISHED}\nDictated words`
+  field.value = text
+  field.setSelectionRange(text.length - 1, text.length - 1)
+
+  // Act
+  fireEvent(field, typed(' and more'))
+
+  // Assert
+  expect(field.selectionStart).toBe(text.length)
+})
+
 test('a dictated text anywhere else goes in as the browser does it', () => {
   // Arrange
   const { field } = openField(false, 'Water the plants')
