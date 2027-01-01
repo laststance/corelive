@@ -1382,8 +1382,6 @@ export class WorkspaceService {
               isConflict: conflicts.has(completion.id),
             },
           )
-        if (conflicts.has(completion.id))
-          endEmptyQuestion(state, completion, wireCopy)
         if (
           pending.has(completion.id) ||
           (!completion.restored && completion.undoUntil >= this.now()) ||
@@ -1403,6 +1401,7 @@ export class WorkspaceService {
         state.retiredCompletions[completion.id] = toRetired(completion, remote)
         delete state.completions[completion.id]
       }
+      endEmptyQuestions(state, wire.identities)
       // Keep the small occurrence link on unchanged visible rows; retiring payloads must not enable duplicate keeps.
       state.revision++
       return state
@@ -2787,22 +2786,29 @@ function isAlreadySo(
 }
 
 /**
- * Takes back the question about a task when the dashboard has it exactly as this Mac has it now.
+ * Takes back each question about a task that the dashboard has exactly as this Mac has it now.
  *
  * 0.40.0 and older also asked then, and such a question can still be in the file.
  *
- * @example endEmptyQuestion(state, completion, checkpoint.identities[completion.id])
+ * @param identities - The dashboard's copies, as the sync has just brought them.
+ * @example endEmptyQuestions(state, wire.identities)
  */
-function endEmptyQuestion(
+function endEmptyQuestions(
   state: OfflineWorkspace,
-  completion: OfflineCompletion,
-  theirs: CompletionProjection | null | undefined,
+  identities: Record<string, CompletionProjection | null>,
 ): void {
-  if (!isAlreadySo(state, completion, theirs)) return
-  for (const [id, { operation, failure }] of Object.entries(state.outbox))
-    if (operation.completionId === completion.id && failure === 'conflict')
-      delete state.outbox[id]
-  completion.revision = theirs.revision
+  for (const [id, { operation, failure }] of Object.entries(state.outbox)) {
+    const completion = state.completions[operation.completionId]
+    const theirs = identities[operation.completionId]
+    if (
+      failure !== 'conflict' ||
+      !completion ||
+      !isAlreadySo(state, completion, theirs)
+    )
+      continue
+    delete state.outbox[id]
+    completion.revision = theirs.revision
+  }
 }
 
 /** Whether this Mac has a local category for one of the dashboard's.
