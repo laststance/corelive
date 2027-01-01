@@ -11,6 +11,7 @@ import {
 import { expect, onTestFinished, test } from 'vitest'
 
 import { AtomicWorkspaceFile } from './AtomicWorkspaceFile'
+import { deriveChanges } from './categoryChanges'
 import {
   describeList,
   hasOrder,
@@ -215,15 +216,6 @@ test.for<[string, CategoryLists, string[]]>([
       'General / A (blue)',
       'Reading (blue)',
     ],
-  ],
-  [
-    'two new ones get the names of a deleted one and of one that moves into the first',
-    {
-      website: list({ 2: ['A'], 3: ['B'] }),
-      wanted: list({ 3: ['B', 5], 4: ['B'], 5: ['A'] }),
-      deletedInto: new Map([[2, 4]]),
-    },
-    ['A (blue)', 'A / B (blue)', 'B (blue)', 'General (blue)'],
   ],
   [
     'a deletion waits while it would take the name of a new category that goes with the next sync',
@@ -521,3 +513,52 @@ test('the Mac asks about a ring of more names than the website takes in one chan
   expect(questions).toHaveLength(17)
   expect(questions[0]).toMatchObject({ type: 'name-taken', field: 'name' })
 })
+
+test('finished lines go where the person sent them, also when the Mac has to ask for a name before', async () => {
+  // Arrange: "A" went into a new "B", and the old "B" went into a new "A".
+  const lists: CategoryLists = {
+    website: list({ 2: ['A'], 3: ['B'] }),
+    wanted: list({ 3: ['B', 5], 4: ['B'], 5: ['A'] }),
+    deletedInto: new Map([[2, 4]]),
+  }
+
+  // Act
+  const { state, website, questions } = await syncLists(lists)
+
+  // Assert: the lines of "A" would stay in "A" if the new one went on as the old one.
+  expect(questions).toMatchObject([
+    { type: 'name-taken', categoryPath: 'B', field: 'name' },
+  ])
+  expect(describeList(website)).toEqual([
+    'A (blue)',
+    'B (blue)',
+    'General (blue)',
+  ])
+  expect(state.binding?.serverCategoryIds[categoryUuid(5)]).toBeUndefined()
+})
+
+test('a chain of 500 names, each the old one of the next category, is ordered long before the files would wait for it', () => {
+  // Arrange: only the last one can go at first. Without an index of the names, this took 20 seconds.
+  const withNames = (shift: number): CategoryLists['website'] =>
+    list(
+      Object.fromEntries(
+        Array.from({ length: 499 }, (_, index) => [
+          index + 2,
+          [`Name ${index + shift}`],
+        ]),
+      ),
+    )
+  const state = workspaceOf(
+    { website: withNames(0), wanted: withNames(1), deletedInto: new Map() },
+    { accountId, serverId: (index) => index },
+  )
+  const start = performance.now()
+
+  // Act
+  const changes = deriveChanges(state, state.binding!, () => true)
+
+  // Assert
+  expect(changes).toHaveLength(499)
+  expect(changes[0]).toMatchObject({ type: 'rename', name: 'Name 499' })
+  expect(performance.now() - start).toBeLessThan(10_000)
+}, 60_000)

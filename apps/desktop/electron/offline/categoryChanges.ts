@@ -94,10 +94,10 @@ export function isInRing(
       const there = binding.base[each]!
       return there.parentLocalId === parentId && isSameName(there.name, name)
     })
-    if (namesake === undefined) return null
-    return isDeletedHere(namesake)
+    // One that is still wanted is no part of a ring. The Mac asks then, or its lines would not go where they should.
+    return namesake !== undefined && isDeletedHere(namesake)
       ? findDestination(state, binding, namesake)
-      : state.categories.find((each) => each.id === namesake)!.parentId
+      : null
   }
   if (!isDeletedHere(oldId)) return false
   let needed = findDestination(state, binding, oldId)
@@ -106,8 +106,38 @@ export function isInRing(
   return needed === newId
 }
 
+/** Who has which name in which place, made once for each list. A long chain of names is slow without it. */
+const HOLDERS = new WeakMap<List, Map<string, string>>()
+
+/** Finds the category that has a name in a place of a list.
+ * @example findHolder(list, { name: 'Work', parentLocalId: null }) // => the id of "Work", or undefined
+ */
+function findHolder(
+  list: List,
+  { name, parentLocalId }: Pick<Entry, 'name' | 'parentLocalId'>,
+): string | undefined {
+  const keyOf = (each: Pick<Entry, 'name' | 'parentLocalId'>): string =>
+    `${each.parentLocalId} ${normalizeCategoryName(each.name)}`
+  let holders = HOLDERS.get(list)
+  if (!holders) {
+    // The first one counts when two have the same.
+    holders = new Map(
+      [...list].reverse().map(([id, each]) => [keyOf(each), id]),
+    )
+    HOLDERS.set(list, holders)
+  }
+  return holders.get(keyOf({ name, parentLocalId }))
+}
+
 /** Whether the dashboard would take a change on this list. */
 function isAllowedOn(list: List, change: Change): boolean {
+  const there = list.get(change.id)
+  if (change.field !== 'create' && !there) return false
+  if (change.field === 'name') {
+    const { parentLocalId } = there!
+    const holder = findHolder(list, { name: change.value!, parentLocalId })
+    if (holder !== undefined && holder !== change.id) return false
+  }
   const countProblems = (each: List): number =>
     validateCategorySet(
       [...each].map(([id, { name, parentLocalId }]) => ({
@@ -181,15 +211,12 @@ function findRing(wanted: Change[], list: List): Change[] {
     let next: Change | undefined = first
     while (next && !ring.includes(next)) {
       ring.push(next)
-      const name = String(next.value)
       const { parentLocalId }: Entry = list.get(next.id)!
-      next = renames.find(({ id }): boolean => {
-        const holder = list.get(id)!
-        return (
-          holder.parentLocalId === parentLocalId &&
-          isSameName(holder.name, name)
-        )
+      const holder = findHolder(list, {
+        name: String(next.value),
+        parentLocalId,
       })
+      next = renames.find(({ id }) => id === holder)
     }
     if (next === first && ring.length > 1 && ring.length <= LONGEST_RING)
       return ring
@@ -290,15 +317,6 @@ export function deriveChanges(
     )
   }
 
-  /** Finds the category that has the name and the place of a new one on a list. */
-  const findOld = (
-    list: List,
-    { name, parentLocalId }: Entry,
-  ): string | undefined =>
-    [...list].find(
-      ([, there]) =>
-        there.parentLocalId === parentLocalId && isSameName(there.name, name),
-    )?.[0]
   /**
    * Whether the old one has the same name and place on this Mac too. Then the two shall become one, unless the
    * dashboard gave it that name or place back.
@@ -318,7 +336,7 @@ export function deriveChanges(
 
   const canGo = (list: List, change: Change): boolean => {
     if (change.field !== 'create') return isAllowedOn(list, change)
-    if (isWantedTwice(change.id, change.value, findOld(list, change.value)))
+    if (isWantedTwice(change.id, change.value, findHolder(list, change.value)))
       return true
     // If the change before it is refused, a new category would become one with the old one of its name. So its
     // name and its place have to be free on the dashboard already.
@@ -395,7 +413,7 @@ export function deriveChanges(
 
   // New categories that wait, because an old one on the dashboard has their name.
   const waiting = entries.flatMap(({ id, entry }) => {
-    const oldId = isNew(id) ? findOld(last, entry) : undefined
+    const oldId = isNew(id) ? findHolder(last, entry) : undefined
     if (oldId === undefined && isNew(id)) clearMarker(binding, id, 'name')
     return oldId === undefined ? [] : [{ id, name: entry.name, oldId }]
   })
@@ -434,7 +452,7 @@ export function deriveChanges(
       const { id, field, value } = change
       const isWaiting =
         field === 'create'
-          ? isNew(value.parentLocalId) || findOld(last, value) !== undefined
+          ? isNew(value.parentLocalId) || findHolder(last, value) !== undefined
           : isNew(id) ||
             ((field === 'parentLocalId' || field === 'delete') && isNew(value))
       return !isWaiting && !isAllowedOn(after, change) && !isDeclined(change)
