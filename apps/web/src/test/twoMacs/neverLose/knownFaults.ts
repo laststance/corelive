@@ -432,4 +432,20 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
       syncMacBook,
     ],
   },
+  {
+    what: 'finished lines go through a category that was never sent, and the next one comes back (#390)',
+    acts: [
+      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: null },
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Home' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Books', inside: null },
+      { on: 'MacBook', do: 'delete', category: 'Home', into: 'Books' },
+      { on: 'MacBook', do: 'delete', category: 'Books', into: 'Garden' },
+      { on: 'MacBook', do: 'delete', category: 'Garden', into: 'General' },
+      { on: 'website', do: 'rename', category: 'Garden', to: 'Reading' },
+      syncMacBook,
+    ],
+  },
 ]

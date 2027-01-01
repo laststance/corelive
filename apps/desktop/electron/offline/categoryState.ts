@@ -471,8 +471,7 @@ export function dropCategoryOperations(
  * Re-adds a category that was deleted here, empty, under a new local id, because somebody keeps it.
  *
  * `categoryMoves` still says where the writing went. `deletionReceipts` says where the dashboard has the finished
- * lines: in the category that is here again. One that had been deleted into it before, and whose deletion still waits,
- * goes where that deletion is sent. One that is done there has brought its lines into this one.
+ * lines: in the category that is here again.
  *
  * @returns The category as it stands here now.
  * @example keepOnDashboard(state, deletedLocalId, ctx).name // => 'Garden'
@@ -513,15 +512,6 @@ export function keepOnDashboard(
   binding.base[newId] = {
     ...base,
     parentLocalId: parentExists ? base.parentLocalId : null,
-  }
-  for (const [source, into] of Object.entries(state.categoryMoves)) {
-    if (
-      into !== deletedLocalId ||
-      binding.serverCategoryIds[source] === undefined
-    )
-      continue
-    const destination = findDestination(state, binding, source)
-    if (destination !== null) binding.deletionReceipts[source] ??= destination
   }
   binding.deletionReceipts[deletedLocalId] = newId
   // Subcategories that the dashboard still has in it come back into it. One that went somewhere else here stays there,

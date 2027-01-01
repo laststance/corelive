@@ -22,6 +22,7 @@ import {
   sendPending,
 } from './categorySyncTestkit'
 import { buildDeviceWorkspace, categoryUuid } from './deviceWorkspaceFixture'
+import { categoryThatTookOver } from './effectiveCategory'
 import { createFakeDashboard } from './fakeDashboard'
 import { WorkspaceCommandError } from './WorkspaceCommandError'
 import { WorkspaceService } from './WorkspaceService'
@@ -1656,11 +1657,15 @@ describe('a category that is made again with the name of an old one (#370)', () 
     // Act
     await runPass(fx.service, fx.dashboard, accountId)
 
-    // Assert
+    // Assert: this Mac has sent Home into Garden, where the writing of Work is. So the website has the line there.
+    expect(fx.dashboard.deletions()).toEqual([
+      { sourceId: 5, destinationId: 3 },
+      { sourceId: 3, destinationId: 4 },
+    ])
     const { completions } = await fx.service.undoable({ offset: 0, limit: 10 })
     expect(
       completions.map(({ title, categoryId }) => [title, categoryId]),
-    ).toEqual([['Report', general]])
+    ).toEqual([['Report', garden]])
   })
 
   test('two categories that were deleted into each other, here and on the website, do not stop the sync', async () => {
@@ -4373,6 +4378,282 @@ describe('a category never leaves the lists (#384)', () => {
       'General',
       'General/Home',
     ])
+  })
+
+  /** Gives a category to a deletion here, by the id of the website or of this Mac. */
+  const deleteInto = async (
+    fx: Awaited<ReturnType<typeof startWith>>,
+    ...pairs: [from: string, into: string][]
+  ): Promise<void> => {
+    for (const [categoryId, destinationId] of pairs)
+      await fx.command({ type: 'categoryDelete', categoryId, destinationId })
+  }
+
+  /**
+   * Names the category of the website in which the lines of an old one stand now, there and as this Mac shows it.
+   * The website moves them with each deletion, in the order in which they came.
+   */
+  async function findLinesOf(
+    fx: Awaited<ReturnType<typeof startWith>>,
+    [localId, serverId]: [localId: string, serverId: number],
+  ): Promise<{ website?: string; mac?: string }> {
+    const state = await fx.file.read()
+    const nameOf = (id: number | undefined): string | undefined =>
+      fx.dashboard.categories().find((category) => category.id === id)?.name
+    const place = fx.dashboard
+      .deletions()
+      .reduce(
+        (now, { sourceId, destinationId }) =>
+          now === sourceId ? destinationId : now,
+        serverId,
+      )
+    return {
+      website: nameOf(place),
+      mac: nameOf(
+        state.binding?.serverCategoryIds[categoryThatTookOver(state, localId)],
+      ),
+    }
+  }
+
+  test('older lines go through a category that was never sent, and the next one comes back (#390)', async () => {
+    // Arrange: Home goes into the new Plans, Plans into Garden, and Garden into General. Elsewhere Garden is renamed.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Garden'),
+    ])
+    const [general, home, garden] = [1, 2, 3].map(fx.localOf) as [
+      string,
+      string,
+      string,
+    ]
+    const plans = categoryUuid(60)
+    await fx.add(plans, { name: 'Plans', parentId: null, text: 'Milk' })
+    await deleteInto(fx, [home, plans], [plans, garden], [garden, general])
+    fx.dashboard.webRename(3, 'Reading')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'General',
+      mac: 'General',
+    })
+  })
+
+  test('older lines go through a category that another Mac has deleted, and the next one comes back (#390)', async () => {
+    // Arrange: Home goes into Work, Work into Garden, and Garden into General. Elsewhere Work is gone, and Garden has
+    // another name.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Work'),
+      remoteCategory(4, 'Garden'),
+    ])
+    const [general, home, work, garden] = [1, 2, 3, 4].map(fx.localOf) as [
+      string,
+      string,
+      string,
+      string,
+    ]
+    await deleteInto(fx, [home, work], [work, garden], [garden, general])
+    fx.dashboard.webDelete(3, 1)
+    fx.dashboard.webRename(4, 'Reading')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'General',
+      mac: 'General',
+    })
+  })
+
+  test('older lines stay where their deletion brought them when the person keeps the category in between (#390)', async () => {
+    // Arrange: Home goes into Work, and Work into General. The website refuses Work, because its Books would meet a
+    // main Books.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Work'),
+      remoteCategory(4, 'Books', { parentId: 3 }),
+    ])
+    const [general, home, work] = [1, 2, 3].map(fx.localOf) as [
+      string,
+      string,
+      string,
+    ]
+    await deleteInto(fx, [home, work], [work, general])
+    fx.dashboard.webCreate('Books')
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    const { rows } = await fx.service.syncDetails()
+
+    // Act
+    await fx.command({
+      type: 'syncDetailAction',
+      rowId: rows.find(({ type }) => type === 'delete-blocked')!.id,
+      action: 'keep-dashboard-value',
+    })
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'General',
+      mac: 'General',
+    })
+  })
+
+  test('older lines follow the last deletion when the sync breaks off after a category came back (#390)', async () => {
+    // Arrange: Home goes into Work, and Work into Garden. Elsewhere Work is renamed. The Mac reads that, and the
+    // connection breaks. Then Garden goes into General, and elsewhere Garden is renamed.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Work'),
+      remoteCategory(4, 'Garden'),
+    ])
+    const [general, home, work, garden] = [1, 2, 3, 4].map(fx.localOf) as [
+      string,
+      string,
+      string,
+      string,
+    ]
+    await deleteInto(fx, [home, work], [work, garden])
+    fx.dashboard.webRename(3, 'Jobs')
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    await deleteInto(fx, [garden, general])
+    fx.dashboard.webRename(4, 'Reading')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'General',
+      mac: 'General',
+    })
+  })
+
+  test('older lines follow a deletion that waited while the category behind it was deleted and came back (#390)', async () => {
+    // Arrange: Home goes into Work, Work into Garden, and Garden into Travel. Home and Garden wait, because their
+    // subcategories would meet main categories. Work comes back, because it has another name elsewhere.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Work'),
+      remoteCategory(4, 'Garden'),
+      remoteCategory(5, 'Travel'),
+      remoteCategory(6, 'Books', { parentId: 2 }),
+      remoteCategory(7, 'Notes', { parentId: 4 }),
+    ])
+    const [general, home, work, garden, travel] = [1, 2, 3, 4, 5].map(
+      fx.localOf,
+    ) as [string, string, string, string, string]
+    await deleteInto(fx, [home, work], [work, garden], [garden, travel])
+    const books = fx.dashboard.webCreate('Books')
+    const notes = fx.dashboard.webCreate('Notes')
+    fx.dashboard.webRename(3, 'Jobs')
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    await deleteInto(fx, [travel, general])
+    fx.dashboard.webRename(5, 'Trips')
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    const waiting = (await fx.service.syncDetails()).rows.map(
+      ({ type }) => type,
+    )
+
+    // Act: nothing stands in their way any more.
+    fx.dashboard.webRename(books, 'Novels')
+    fx.dashboard.webRename(notes, 'Ideas')
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(waiting).toEqual(['delete-blocked', 'delete-blocked'])
+    expect((await fx.service.syncDetails()).rows).toEqual([])
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'General',
+      mac: 'General',
+    })
+  })
+
+  test('older lines stand in a category that comes back after the answer to their deletion got lost (#390)', async () => {
+    // Arrange: Home goes into Work, and only that answer is lost. Then Work goes into General, and elsewhere Work is
+    // renamed.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Work'),
+    ])
+    const [general, home, work] = [1, 2, 3].map(fx.localOf) as [
+      string,
+      string,
+      string,
+    ]
+    await deleteInto(fx, [home, work])
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    for (const id of Object.keys((await fx.file.read()).categoryOutbox))
+      fx.dashboard.loseResponseFor.add(id)
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await deleteInto(fx, [work, general])
+    fx.dashboard.webRename(3, 'Jobs')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'Jobs',
+      mac: 'Jobs',
+    })
+  })
+
+  test('older lines stand in a category that the person keeps after the answer to their deletion got lost (#390)', async () => {
+    // Arrange: Home goes into Work, and only that answer is lost. Then Work goes into General, and the website refuses
+    // that, because its Books would meet a main Books.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Work'),
+      remoteCategory(4, 'Books', { parentId: 3 }),
+    ])
+    const [general, home, work] = [1, 2, 3].map(fx.localOf) as [
+      string,
+      string,
+      string,
+    ]
+    await deleteInto(fx, [home, work])
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    for (const id of Object.keys((await fx.file.read()).categoryOutbox))
+      fx.dashboard.loseResponseFor.add(id)
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await deleteInto(fx, [work, general])
+    fx.dashboard.webCreate('Books')
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    const { rows } = await fx.service.syncDetails()
+
+    // Act
+    await fx.command({
+      type: 'syncDetailAction',
+      rowId: rows.find(({ type }) => type === 'delete-blocked')!.id,
+      action: 'keep-dashboard-value',
+    })
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(await findLinesOf(fx, [home, 2])).toEqual({
+      website: 'Work',
+      mac: 'Work',
+    })
   })
 })
 

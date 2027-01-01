@@ -737,6 +737,9 @@ function applyApplied(
       for (const base of Object.values(binding.base))
         if (base.parentLocalId === operation.localId) base.parentLocalId = null
       dropBinding(binding, operation.localId)
+      // Older finished lines went there with it. The category in between, where the person sent them first, can come
+      // back later.
+      binding.deletionReceipts[operation.localId] = operation.destinationLocalId
       return
     }
   }
