@@ -396,7 +396,7 @@ The forms are ours (`components/auth/`), on the calls that Clerk documents. Only
 
 ### The sign-in window of the Mac app
 
-300 by 400px. The strip at the top has the name in its middle, like the title bar of macOS. It moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme runs, and with reduced motion it stands still.
+300 by 400px. The strip at the top has the name in its middle, like the title bar of macOS. It moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme pulses, and with reduced motion it stands still. All its cells have one tone, so that it does not look like a progress bar.
 
 ### News about the app
 
