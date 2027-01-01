@@ -30,8 +30,9 @@ describe('GlobalError (root-layout error boundary)', () => {
         name: 'This site could not open',
       }),
     ).toBeVisible()
+    // Not one page failed, but all of them.
     expect(
-      screen.getByText('CoreLive had a problem on this page.'),
+      screen.getByText('CoreLive had a problem with the whole site.'),
     ).toBeVisible()
   })
 

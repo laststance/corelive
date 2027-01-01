@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useRef, useState } from 'react'
+import { useRef, useState, useSyncExternalStore } from 'react'
 
 import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
 import { Button } from '@/components/ui/button'
@@ -19,7 +19,11 @@ import { createReportUrl } from '@/lib/createReportUrl'
 import { isConnectionError } from '@/lib/isConnectionError'
 import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
 import { log } from '@/lib/logger'
-import { readWaitingPress } from '@/lib/waitingPress'
+import {
+  giveUpWaitingPress,
+  readWaitingPress,
+  subscribeToWaitingPress,
+} from '@/lib/waitingPress'
 
 import { PAGE_FAILURE_TITLE } from './failureTitles'
 
@@ -110,7 +114,14 @@ export function usePageFailure(
   useInitialEffect(() => keepTitle(`${PAGE_FAILURE_TITLE} | ${product}`))
 
   const failure: PageFailure = {
-    recovery,
+    recovery: {
+      ...recovery,
+      tryAgain: (): void => {
+        // The last press counts.
+        giveUpWaitingPress()
+        recovery.tryAgain()
+      },
+    },
     cause: isConnectionLost
       ? 'connection'
       : // Only the server gives an error its code.
@@ -168,9 +179,14 @@ export function PageFailureText({
   failure: PageFailure
   hasLines?: boolean
 }) {
+  const isLinkWaiting = useSyncExternalStore(
+    subscribeToWaitingPress,
+    () => readWaitingPress() !== null,
+    () => false,
+  )
   return (
     <div role="alert" data-page-failure className="space-y-2">
-      <p>{describeFailure(recovery, cause)}</p>
+      <p>{describeFailure(recovery, cause, isLinkWaiting)}</p>
       <p>
         {hasLines
           ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'

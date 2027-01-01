@@ -3,6 +3,8 @@ import { fileURLToPath } from 'node:url'
 
 import { codeInspectorPlugin } from 'code-inspector-plugin'
 
+import addressNames from './src/app/known-address/names.json' with { type: 'json' }
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const codeInspectorInjectTargets = [
   path.join(
@@ -14,6 +16,9 @@ const codeInspectorInjectTargets = [
   ),
 ]
 const isProductionBuild = process.env.NODE_ENV === 'production'
+/** Names of these pages are no reason to open them at once; `WrongAddress` asks. Skill Tree is being replaced, and
+ * whoever wants to sign out does not expect Settings. */
+const PAGES_TO_ASK_ABOUT = ['/skill-tree', '/settings#account']
 
 /**
  * Builds shared code-inspector options for Next.js dev bundlers.
@@ -55,6 +60,25 @@ const nextConfig = {
         permanent: false,
       },
     ]
+  },
+  /**
+   * Sends an address that is a name we know, whatever its capital letters, to `app/known-address`, which leads to
+   * the page. `fallback` comes after all pages. A rule in `redirects` comes before them and ignores capital letters,
+   * so it would lead `/download` to itself, and it would hand on the query of a foreign address.
+   * @example (await nextConfig.rewrites()).fallback[0].destination // '/known-address/:name'
+   */
+  async rewrites() {
+    const names = Object.entries(addressNames)
+      .filter(([, page]) => !PAGES_TO_ASK_ABOUT.includes(page))
+      .map(([name]) => name.slice(1))
+    return {
+      fallback: [
+        {
+          source: `/:name(${names.join('|')})`,
+          destination: '/known-address/:name',
+        },
+      ],
+    }
   },
   // Stable in Next.js 16 — auto-memoizes components via babel-plugin-react-compiler.
   reactCompiler: true,
