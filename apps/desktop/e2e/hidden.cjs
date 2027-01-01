@@ -31,10 +31,10 @@ const outside = {
   dialogs: [],
   /** Lists the items of the menu bar that can be chosen now, each with the key beside it, such as `⇧⌘S`. */
   listMenu: () =>
-    Menu.getApplicationMenu().items.flatMap(({ label: menu, submenu }) =>
-      submenu.items
-        .filter(({ enabled, visible }) => enabled && visible)
-        .map((item) => ({
+    Menu.getApplicationMenu()
+      .items.filter(canBeChosen)
+      .flatMap(({ label: menu, submenu }) =>
+        submenu.items.filter(canBeChosen).map((item) => ({
           menu,
           label: item.label,
           shortcut: (item.accelerator ?? '')
@@ -43,7 +43,7 @@ const outside = {
             .join(''),
           item,
         })),
-    ),
+      ),
   /** Chooses an item, because a hidden app has no menu bar that a pointer or a key could reach. */
   choose: ({ role, click }) => {
     const window = front()
@@ -53,6 +53,7 @@ const outside = {
   },
 }
 globalThis.outside = outside
+const canBeChosen = ({ enabled, visible }) => enabled && visible
 const KEY_SIGNS = { CmdOrCtrl: '⌘', Command: '⌘', Shift: '⇧', Alt: '⌥' }
 
 // The Dock and the front app

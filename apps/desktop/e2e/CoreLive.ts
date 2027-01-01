@@ -280,7 +280,7 @@ export class CoreLive {
     return (await this.findInDetails('Recovery copies')).allInnerTexts()
   }
 
-  /** Presses Undo beside a finished line in Details, and goes back to the note.
+  /** Presses Undo beside a finished line in Details, the newest one with these words, and goes back to the note.
    * @example await app.takeBackInDetails('Water the plants')
    */
   async takeBackInDetails(words: string): Promise<void> {
@@ -288,6 +288,7 @@ export class CoreLive {
       await this.findInDetails('Finished lines')
     )
       .filter({ hasText: words })
+      .first()
       .getByRole('button', { name: 'Undo' })
       .click()
     await this.closeDetails()
@@ -408,9 +409,19 @@ export class CoreLive {
     return found
   }
 
+  /** Quits CoreLive with ⌘Q, and waits until it has ended.
+   * @throws When it crashed, or when a person would have seen something that the test did not expect.
+   * @example await app.quit()
+   */
+  async quit(): Promise<void> {
+    await this.expectNothingElse()
+    await this.pressMenuKey('⌘Q')
+    await this.hasQuit()
+  }
+
   /** Waits until CoreLive has ended by itself, after Quit.
    * @throws When it crashed on the way.
-   * @example await app.pressMenuKey('⌘Q'); await app.hasQuit()
+   * @example await app.chooseMenu('CoreLive', 'Quit CoreLive'); await app.hasQuit()
    */
   async hasQuit(): Promise<void> {
     if (this.isRunning()) await once(this.process, 'exit')
@@ -418,6 +429,24 @@ export class CoreLive {
     const { exitCode, signalCode } = this.process
     if (exitCode !== 0)
       throw new Error(`CoreLive crashed: ${exitCode ?? signalCode}`)
+  }
+
+  /** Makes sure that no dialog is open that the test did not read, and that the Dock has no icon.
+   * @example await this.expectNothingElse()
+   */
+  private async expectNothingElse(): Promise<void> {
+    const dialogs = await this.electron.evaluate(() =>
+      globalThis.outside.dialogs.map(({ options }) => options),
+    )
+    if (dialogs.length > 0)
+      throw new Error(`CoreLive shows a dialog: ${JSON.stringify(dialogs)}`)
+    const type = execFileSync(
+      '/usr/bin/lsappinfo',
+      ['info', '-only', 'ApplicationType', String(this.process.pid)],
+      { encoding: 'utf8' },
+    )
+    if (!type.includes('"BackgroundOnly"'))
+      throw new Error(`CoreLive has an icon in the Dock. ${type}`)
   }
 
   /** Ends the process without a warning, as a crash or an empty battery does.
@@ -462,40 +491,22 @@ export class CoreLive {
     )
   }
 
-  /** Quits CoreLive after a test, and makes sure that it ended well.
-   * @throws When it crashed, does not quit, shows a dialog that the test did not read, or has an icon in the Dock.
+  /** Quits CoreLive after a test when the test did not.
+   * @throws What {@link quit} throws, or that CoreLive does not quit. Its windows stay open for a picture then.
    * @example await app.end()
    */
   async end(): Promise<void> {
     if (this.hasEnded) return
-    if (this.isRunning()) {
-      const limit = new AbortController()
-      await Promise.race([
-        this.quitAfterTest(),
-        delay(QUIT_LIMIT_MS, null, { signal: limit.signal }).then(() => {
-          throw new Error('CoreLive did not quit.')
-        }),
-      ])
-      limit.abort()
-    }
-    await this.hasQuit()
-  }
-
-  /** Quits for {@link end}. What a person would have seen and the test did not expect keeps the windows open for a picture. */
-  private async quitAfterTest(): Promise<void> {
-    const dialogs = await this.electron.evaluate(() =>
-      globalThis.outside.dialogs.map(({ options }) => options),
-    )
-    if (dialogs.length > 0)
-      throw new Error(`CoreLive shows a dialog: ${JSON.stringify(dialogs)}`)
-    const type = execFileSync(
-      '/usr/bin/lsappinfo',
-      ['info', '-only', 'ApplicationType', String(this.process.pid)],
-      { encoding: 'utf8' },
-    )
-    if (!type.includes('"BackgroundOnly"'))
-      throw new Error(`CoreLive has an icon in the Dock. ${type}`)
-    await this.electron.close()
+    // It ended without being asked.
+    if (!this.isRunning()) return this.hasQuit()
+    const limit = new AbortController()
+    await Promise.race([
+      this.quit(),
+      delay(QUIT_LIMIT_MS, null, { signal: limit.signal }).then(() => {
+        throw new Error('CoreLive did not quit.')
+      }),
+    ])
+    limit.abort()
   }
 
   /** Ends the process when it still runs, so that a failed test leaves none behind.

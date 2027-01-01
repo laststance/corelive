@@ -62,8 +62,7 @@ test.for(versions)(
       }
       await app.closeDetails()
       await app.openCategory('Work')
-      await app.pressMenuKey('⌘Q')
-      await app.hasQuit()
+      await app.quit()
     }
   },
 )

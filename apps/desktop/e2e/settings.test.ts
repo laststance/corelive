@@ -36,8 +36,7 @@ test('LiveEditor follows “Clear finished lines” at once and after a restart'
     ])
 
   // Act and assert: the same after a restart
-  await app.pressMenuKey('⌘Q')
-  await app.hasQuit()
+  await app.quit()
   const again = await mac.openCoreLive()
   await again.press('Meta+ArrowDown')
   await again.type('\nPay the rent')

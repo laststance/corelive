@@ -46,6 +46,19 @@ test('the same words finished twice are two finished lines', async ({
       { words: 'Drink a glass of water', category: 'General' },
       { words: 'Drink a glass of water', category: 'General' },
     ])
+
+  // Act: after a restart, one of them is taken back
+  await app.quit()
+  const again = await mac.openCoreLive()
+  await again.takeBackInDetails('Drink a glass of water')
+
+  // Assert
+  await expect
+    .poll(async () => again.note.inputValue())
+    .toBe('- [x] Drink a glass of water\nDrink a glass of water')
+  await expect
+    .poll(async () => again.readFinishedLines())
+    .toEqual([{ words: 'Drink a glass of water', category: 'General' }])
 })
 
 test('Command+Z opens the finished line again, and Shift+Command+Z finishes it again', async ({

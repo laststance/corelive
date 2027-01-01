@@ -75,7 +75,7 @@ try {
   try {
     await write(app)
   } finally {
-    await app.end()
+    await app.end().finally(() => app.kill())
   }
   const kept = join(import.meta.dirname, version)
   rmSync(kept, { recursive: true, force: true })

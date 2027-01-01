@@ -12,6 +12,7 @@ test('every letter is there after CoreLive was quit right after typing', async (
 
   // Act
   await app.type(writing)
+  // Without the checks of `quit`, which would give CoreLive time to save.
   await app.pressMenuKey('⌘Q')
   await app.hasQuit()
 
@@ -63,6 +64,10 @@ test.for([0, 10, 30])(
     const text = await second.note.inputValue()
     expect(text).toContain('- [x] Water the plants\nCall the dentist')
     expect('- [x] Water the plants\nCall the dentist on Monday').toContain(text)
+    await expect
+      .poll(async () => second.readFinishedLines())
+      .toEqual([{ words: 'Water the plants', category: 'General' }])
+    await second.closeDetails()
 
     // Act: the same again, with the writing that came back
     await second.press('Meta+ArrowDown')
@@ -70,8 +75,8 @@ test.for([0, 10, 30])(
 
     // Assert
     const third = await mac.openCoreLive()
-    expect(await third.note.inputValue()).toContain(
-      '- [x] Water the plants\nCall the dentist',
+    expect(await third.note.inputValue()).toMatch(
+      /^- \[x\] Water the plants\nCall the dentist[ onMday]*(?:\n[Buy stamps]*)?$/,
     )
     await expect
       .poll(async () => third.readFinishedLines())
