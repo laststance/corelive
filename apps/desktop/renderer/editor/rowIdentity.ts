@@ -1,123 +1,170 @@
-export type TextEditRange = Readonly<{
-  /** Inclusive character offset before the textarea edit. */
-  start: number
-  /** Exclusive character offset before the textarea edit. */
-  end: number
-  /** Undo or Redo came while this was selected. Both change a place of their own, so a selected line can be untouched. */
-  isHistory?: boolean
-}>
+/** A part of a text, as a text field names its selection: `end` is the place behind the last character. */
+export type TextRange = Readonly<{ start: number; end: number }>
 
-type ExactSplice = {
-  range: TextEditRange
-  inserted: string
-  removed: string
-  newlineDelta: number
+/** What was selected in the text field when an edit came. */
+export type TextEditRange = TextRange &
+  Readonly<{
+    /** Undo or Redo came while this was selected. Both change a place of their own, so a selected line can be untouched. */
+    isHistory?: boolean
+  }>
+
+/** The one place that an edit changed: what stood from `start` to `end` is now what stands from `start` to `nextEnd`. */
+type Splice = Readonly<{ start: number; end: number; nextEnd: number }>
+
+type RowMap = (index: number) => number | null
+
+/** Counts the equal characters at the start of two texts.
+ * @example countEqualStart('Tea', 'Team') // => 3
+ */
+function countEqualStart(text: string, other: string): number {
+  let count = 0
+  while (count < text.length && text[count] === other[count]) count++
+  return count
 }
 
-/** Verifies the browser's captured selection against both strings once per edit.
- * @example const splice = exactSplice(previousText, nextText, selection)
+/** Counts the equal characters at the end of two texts.
+ * @example countEqualEnd('Tea', 'Sea') // => 2
  */
-function exactSplice(
+function countEqualEnd(text: string, other: string): number {
+  let count = 0
+  while (
+    count < text.length &&
+    count < other.length &&
+    text[text.length - count - 1] === other[other.length - count - 1]
+  )
+    count++
+  return count
+}
+
+/** Checks that only the selected part changed, as with typing, pasting and cutting.
+ * @returns Null when the edit was elsewhere, such as Backspace, which takes the letter before the caret.
+ * @example findSelected('Tea', 'Team', { start: 3, end: 3 }) // => { start: 3, end: 3, nextEnd: 4 }
+ */
+function findSelected(
   previousText: string,
   nextText: string,
-  range?: TextEditRange,
-): ExactSplice | null {
-  if (
-    !range ||
-    range.start < 0 ||
-    range.start > range.end ||
-    range.end > previousText.length
+  { start, end }: TextRange,
+): Splice | null {
+  const nextEnd = nextText.length - previousText.length + end
+  const isOnlyChange =
+    start >= 0 &&
+    start <= end &&
+    end <= previousText.length &&
+    nextEnd >= start &&
+    previousText.slice(0, start) === nextText.slice(0, start) &&
+    previousText.slice(end) === nextText.slice(nextEnd)
+  return isOnlyChange ? { start, end, nextEnd } : null
+}
+
+/** Finds an edit that left the caret behind it: a letter that Backspace took, a cut that Redo repeated.
+ * @returns Null when something behind the caret changed.
+ * @example findBeforeCaret('Team', 'Tea', 3) // => { start: 3, end: 4, nextEnd: 3 }
+ */
+function findBeforeCaret(
+  previousText: string,
+  nextText: string,
+  caret: number,
+): Splice | null {
+  const end = previousText.length - nextText.length + caret
+  if (end < 0 || previousText.slice(end) !== nextText.slice(caret)) return null
+  const start = countEqualStart(
+    previousText.slice(0, end),
+    nextText.slice(0, caret),
   )
-    return null
-  const length =
-    nextText.length - (previousText.length - range.end + range.start)
-  const end = range.start + length
-  if (
-    length < 0 ||
-    previousText.slice(0, range.start) !== nextText.slice(0, range.start) ||
-    previousText.slice(range.end) !== nextText.slice(end)
-  )
-    return null
-  const inserted = nextText.slice(range.start, end)
-  const removed = previousText.slice(range.start, range.end)
+  return { start, end, nextEnd: caret }
+}
+
+/** Finds an edit by its text alone. Of two equal lines, nobody can tell which one went away, so the part that
+ * it returns has every place where the edit can have been.
+ * @example findAnywhere('Tea\nTea\nB', 'Tea\nB') // => { start: 0, end: 8, nextEnd: 4 }
+ */
+function findAnywhere(previousText: string, nextText: string): Splice {
+  const shorter = Math.min(previousText.length, nextText.length)
+  const equalStart = countEqualStart(previousText, nextText)
+  const equalEnd = countEqualEnd(previousText, nextText)
+  const kept = Math.min(equalEnd, shorter - equalStart)
   return {
-    range,
-    inserted,
-    removed,
-    newlineDelta: inserted.split('\n').length - removed.split('\n').length,
+    start: Math.min(equalStart, shorter - equalEnd),
+    end: previousText.length - kept,
+    nextEnd: nextText.length - kept,
   }
 }
 
-/** Maps one row in constant time after the shared edit's offsets have been computed.
- * @example mapExactRow(2, 10, 15, splice)
+/** Tells for each row of a text where it stands after an edit, in constant time for each one.
+ * A row that the edit touched has no place. One whose line breaks are both there still is the same row.
+ * @example mapRows('Old\nTea', 'Tea', { start: 0, end: 4, nextEnd: 0 })(1) // => 0
  */
-function mapExactRow(
-  index: number,
-  start: number,
-  end: number,
-  splice: ExactSplice,
-): number | null {
-  if (splice.range.end < start) return index + splice.newlineDelta
-  if (splice.range.end === start)
-    return !splice.removed.endsWith('\n') || splice.inserted.endsWith('\n')
-      ? index + splice.newlineDelta
-      : null
-  if (splice.range.start > end) return index
-  if (splice.range.start === end)
-    return splice.inserted.startsWith('\n') ? index : null
-  return null
+function mapRows(
+  previousText: string,
+  nextText: string,
+  { start, end, nextEnd }: Splice,
+): RowMap {
+  let offset = 0
+  const rows = previousText.split('\n').map((line) => {
+    const row = { start: offset, end: offset + line.length }
+    offset = row.end + 1
+    return row
+  })
+  const addedRows =
+    nextText.slice(start, nextEnd).split('\n').length -
+    previousText.slice(start, end).split('\n').length
+  const startsRow = nextEnd === 0 || nextText[nextEnd - 1] === '\n'
+  const endsRow = start === nextText.length || nextText[start] === '\n'
+  return (index) => {
+    const row = rows[index]
+    if (!row) return null
+    if (end < row.start || (end === row.start && startsRow))
+      return index + addedRows
+    if (start > row.end || (start === row.end && endsRow)) return index
+    return null
+  }
 }
 
-/** Builds a linear-time index for one textarea edit; each occurrence lookup is then constant time.
- * Both native draft identities and web Undo tracking use this exact splice/fallback policy.
- * @example const remap = createLineRemapper('a\nb', 'new\na\nb', { start: 0, end: 0 }); remap(1)
+/**
+ * Tells which row of a text is which one after an edit, so that a finished line keeps its record.
+ *
+ * {@link editDraftRows} calls it for each edit of the note. Each way to find the place is checked against both
+ * texts, so a wrong hint leads to the next way and not to a wrong row.
+ * @param range - What was selected before the edit.
+ * @param after - What is selected after the edit. Undo and a drop select what they brought.
+ * @returns A function from the old index of a row to the new one, or to null when the row is not there any more.
+ * @example createLineRemapper('a\nb', 'new\na\nb', { start: 0, end: 0 })(1) // => 2
  */
 export function createLineRemapper(
   previousText: string,
   nextText: string,
-  range?: TextEditRange,
-): (index: number) => number | null {
-  if (previousText === nextText) return (index) => index
-  const previous = previousText.split('\n')
-  const next = nextText.split('\n')
-  const splice = exactSplice(previousText, nextText, range)
-  if (splice) {
-    let offset = 0
-    const starts = previous.map((line) => {
-      const start = offset
-      offset += line.length + 1
-      return start
+  range?: TextRange,
+  after?: TextRange,
+): RowMap {
+  const selected = range && findSelected(previousText, nextText, range)
+  if (selected) return mapRows(previousText, nextText, selected)
+  if (!after || after.start === after.end)
+    return mapRows(
+      previousText,
+      nextText,
+      (after && findBeforeCaret(previousText, nextText, after.end)) ??
+        findAnywhere(previousText, nextText),
+    )
+  // Undo of a drag keeps the length, and changes two places. Any other one brought its text back to one place.
+  const replaced =
+    previousText.length === nextText.length
+      ? null
+      : findSelected(nextText, previousText, after)
+  if (replaced)
+    return mapRows(previousText, nextText, {
+      start: after.start,
+      end: replaced.nextEnd,
+      nextEnd: after.end,
     })
-    return (index) =>
-      mapExactRow(
-        index,
-        starts[index] ?? previousText.length,
-        (starts[index] ?? previousText.length) + (previous[index]?.length ?? 0),
-        splice,
-      )
-  }
-  const occurrences = new Map<string, number>()
-  for (const line of next)
-    occurrences.set(line, (occurrences.get(line) ?? 0) + 1)
-  let prefix = 0
-  while (
-    prefix < previous.length &&
-    prefix < next.length &&
-    previous[prefix] === next[prefix]
-  )
-    prefix++
-  let suffix = 0
-  while (
-    suffix < previous.length - prefix &&
-    suffix < next.length - prefix &&
-    previous[previous.length - suffix - 1] === next[next.length - suffix - 1]
-  )
-    suffix++
+  // First the dragged text leaves one place, then it comes to the other one.
+  const without = nextText.slice(0, after.start) + nextText.slice(after.end)
+  const leave = createLineRemapper(previousText, without)
+  const arrive = createLineRemapper(without, nextText, {
+    start: after.start,
+    end: after.start,
+  })
   return (index) => {
-    const line = previous[index]
-    if (line !== undefined && (occurrences.get(line) ?? 0) > 1) return null
-    if (index < prefix) return index
-    if (index < previous.length - suffix) return null
-    return index + next.length - previous.length
+    const between = leave(index)
+    return between === null ? null : arrive(between)
   }
 }

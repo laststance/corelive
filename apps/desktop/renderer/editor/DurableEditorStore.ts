@@ -27,7 +27,7 @@ import {
 } from './draftEdits'
 import type { EditorSelection } from './editorInput'
 import { isRefusedBySchema } from './isRefusedBySchema'
-import type { TextEditRange } from './rowIdentity'
+import type { TextEditRange, TextRange } from './rowIdentity'
 
 type Buffer = {
   ownerId: string
@@ -291,9 +291,11 @@ export class DurableEditorStore {
   }
 
   /** Applies a browser edit immediately and schedules the existing 400ms autosave delay.
-   * @example store.edit(nextText, capturedSelection)
+   * @param range - What was selected before the edit.
+   * @param after - What is selected after it.
+   * @example store.edit(nextText, capturedSelection, { start: 3, end: 3 })
    */
-  edit(text: string, range?: TextEditRange): void {
+  edit(text: string, range?: TextEditRange, after?: TextRange): void {
     const buffer = this.current
     if (
       !buffer ||
@@ -303,7 +305,12 @@ export class DurableEditorStore {
       return
     this.finishedSinceTyping = []
     this.reopened = []
-    const change = editDraftRows(buffer.rows, text, range, ++buffer.version)
+    const change = editDraftRows(
+      buffer.rows,
+      text,
+      { range, after },
+      ++buffer.version,
+    )
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
     this.coalesce(buffer)

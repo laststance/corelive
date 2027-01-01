@@ -410,10 +410,10 @@ function PreparedEditor({
     isAfterFinish: () => store.isAfterFinish(),
     isFinishingAt: (caret) => store.isFinishingAt(caret),
     hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
-    onChange: (text, range) => {
+    onChange: (text, range, after) => {
       // Whoever writes has read the answer to the last key.
       if (feedback?.expiresAt !== undefined) setFeedback(null)
-      store.edit(text, range)
+      store.edit(text, range, after)
     },
     onKeep: (field, caret) => {
       if (state.exitPending) return

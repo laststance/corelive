@@ -93,10 +93,12 @@ test('the new line comes with the place of the edit, so other rows keep their fi
   fireEvent.keyDown(field, { key: 'Enter', metaKey: true })
 
   // Assert
-  expect(change).toHaveBeenCalledExactlyOnceWith('A \n sentence', {
-    start: 2,
-    end: 7,
-  })
+  expect(change).toHaveBeenCalledExactlyOnceWith(
+    'A \n sentence',
+    { start: 2, end: 7 },
+    // The test DOM puts the caret at the end, where a browser leaves it behind the line break.
+    { start: 12, end: 12 },
+  )
 })
 
 test('Command+Enter still finishes the line in an ordinary category', () => {

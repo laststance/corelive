@@ -1,7 +1,11 @@
 import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
 
 import type { EditorSelection } from './editorInput'
-import { createLineRemapper, type TextEditRange } from './rowIdentity'
+import {
+  createLineRemapper,
+  type TextEditRange,
+  type TextRange,
+} from './rowIdentity'
 
 export interface DraftEdit {
   version: number
@@ -48,47 +52,37 @@ export function diffDraftRows(
   return edits
 }
 
-/** Finds finished lines that were only selected while Undo or Redo changed another place.
- * It compares both ways, because a line must not get the record of another one with the same words.
- * @example const find = createSelectedFinder('- [x] Tea\nB', '- [x] Tea\nBx'); find(0) // => 0
- */
-function createSelectedFinder(
-  oldText: string,
-  text: string,
-): (index: number) => number | null {
-  const compare = createLineRemapper(oldText, text)
-  const compareBack = createLineRemapper(text, oldText)
-  return (index) => {
-    const next = compare(index)
-    return next !== null && compareBack(next) === index ? next : null
-  }
-}
-
-/** Gives unchanged occurrences their existing identities and ambiguous edited rows fresh identities.
- * Uses the same exact browser-splice remapping as the web completion controller.
- * @example const change = editDraftRows(rows, nextText, selection, version)
+/** Gives the rows that an edit did not touch their identities, and all other ones new identities.
+ * @param range - What was selected before the edit, when the text field knows it.
+ * @param after - What is selected after the edit.
+ * @example const change = editDraftRows(rows, nextText, { range, after }, version)
  */
 export function editDraftRows(
   previous: DraftRow[],
   text: string,
-  range: TextEditRange | undefined,
+  { range, after }: { range?: TextEditRange; after?: TextRange },
   version: number,
   nextId: () => string = () => crypto.randomUUID(),
 ) {
   const oldText = previous.map((row) => row.text).join('\n')
   const lines = text.split('\n')
   const kept = new Map<number, DraftRow>()
-  const remap = createLineRemapper(oldText, text, range)
-  const findSelected = range?.isHistory
-    ? createSelectedFinder(oldText, text)
-    : null
+  const isHistory = range?.isHistory === true
+  const remap = createLineRemapper(
+    oldText,
+    text,
+    isHistory ? undefined : range,
+    after,
+  )
+  const remapSelected = isHistory
+    ? createLineRemapper(oldText, text, range)
+    : remap
   for (const [index, row] of previous.entries()) {
-    let next = remap(index)
-    // An open line gets a new id as before, so a finish that is still under way does not go on in it.
-    if (next === null && findSelected && row.completionId)
-      next = findSelected(index)
-    if (next !== null && lines[next] === row.text && !kept.has(next))
-      kept.set(next, row)
+    const next = remap(index)
+    if (next === null || lines[next] !== row.text || kept.has(next)) continue
+    // An open line that was selected during Undo gets a new id, so a finish that is still under way does not go on in it.
+    if (!row.completionId && remapSelected(index) !== next) continue
+    kept.set(next, row)
   }
   const rows = lines.map(
     (line, index) => kept.get(index) ?? { id: nextId(), text: line },

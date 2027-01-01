@@ -18,7 +18,7 @@ import {
   type SyntheticEvent,
 } from 'react'
 
-import type { TextEditRange } from './rowIdentity'
+import type { TextEditRange, TextRange } from './rowIdentity'
 
 export interface EditorSelection {
   start: number
@@ -54,7 +54,12 @@ export function canFinishAt(text: string, start: number, end: number): boolean {
 export function useEditorInput(options: {
   ref: RefObject<HTMLTextAreaElement | null>
   value: string
-  onChange: (text: string, editRange?: TextEditRange) => void
+  /** Gets the text, what was selected before the edit, and what is selected after it. */
+  onChange: (
+    text: string,
+    editRange: TextEditRange | undefined,
+    after: TextRange,
+  ) => void
   /** @param caret - A place in the line that is meant; it can be another one than that of the caret. */
   onKeep: (textarea: HTMLTextAreaElement, caret: number) => void
   /** Command+Z was pressed. Answers whether it took back a finish; else the browser undoes typing. */
@@ -246,9 +251,11 @@ export function useEditorInput(options: {
         const { inputType } = event.nativeEvent as globalThis.InputEvent
         const isHistory =
           inputType === 'historyUndo' || inputType === 'historyRedo'
+        const { value, selectionStart, selectionEnd } = event.currentTarget
         options.onChange(
-          event.currentTarget.value,
+          value,
           editRange && isHistory ? { ...editRange, isHistory } : editRange,
+          { start: selectionStart, end: selectionEnd },
         )
         selection(event)
       },
