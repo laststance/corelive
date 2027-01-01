@@ -15,6 +15,7 @@ const FOLDERS = [
   'apps/desktop/renderer',
   'apps/web/src/app/(account)/(main)',
   'apps/web/src/components',
+  'apps/web/src/hooks',
   'packages/desktop-contract/src',
   'packages/live-editor/src/ui',
 ]

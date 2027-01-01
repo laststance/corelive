@@ -9,7 +9,10 @@ function readAddress(address: string): string {
   }
 }
 
-/** Takes the words out of an address, without the part that all pages of the help have.
+/** Somebody can paste a whole page into the address bar, and each word is compared with the whole help. */
+const WORDS_OF_AN_ADDRESS = 8
+
+/** Takes the first words out of an address, without the part that all pages of the help have.
  * @example readWords('/help/undo-a-line') // => ['undo', 'a', 'line']
  */
 export const readWords = (pathname: string): string[] =>
@@ -17,7 +20,7 @@ export const readWords = (pathname: string): string[] =>
     readAddress(pathname)
       .replace(/^\/help(\/reference)?\b/, '')
       .replace(/[/-]/g, ' '),
-  )
+  ).slice(0, WORDS_OF_AN_ADDRESS)
 
 /** Tells whether a typed word means a word of an address. "nothing" is no longer form of "not". */
 const isMeant = (word: string, typed: string): boolean =>

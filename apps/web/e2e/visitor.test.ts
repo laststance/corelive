@@ -85,3 +85,104 @@ test('a search in the help finds the page with the answer', async ({
     })
     .waitFor()
 })
+
+/** The scripts of the website, which a slow or broken connection brings late or never. */
+const SCRIPTS = /\/_next\/static\/.*\.js/
+
+// Value: protects=somebody on a slow connection sees at once what to do, and hits what they aim at; fails_when=the page waits for its scripts, or the guess pushes something away when they arrive; no_claim=how long the scripts take.
+test('a wrong address is of use before its scripts arrive, and nothing moves when they do', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/privacy')
+  const scripts = Promise.withResolvers<void>()
+  await page.route(SCRIPTS, async (route) => {
+    await scripts.promise
+    await route.continue()
+  })
+  /** Where everything stands that somebody can press, without the guess itself. */
+  const readPlaces = async () =>
+    page.locator('a, button').evaluateAll((controls) =>
+      controls
+        .map((control) => {
+          const { x, y, width, height } = control.getBoundingClientRect()
+          return { name: control.textContent, x, y, width, height }
+        })
+        .filter(({ name }) => name !== 'Sign in to open Settings'),
+    )
+
+  // Act
+  await page.goto('/setings', { waitUntil: 'commit' })
+
+  // Assert
+  await page.getByText(/^Check the address for a typing mistake\./).waitFor()
+  await page.getByRole('button', { name: 'Search the help' }).waitFor()
+  const start = page.getByRole('link', { name: 'Start page' })
+  await expect.poll(async () => start.getAttribute('href')).toBe('/')
+  const places = await readPlaces()
+
+  // Act
+  scripts.resolve()
+
+  // Assert
+  await page.getByRole('link', { name: 'Sign in to open Settings' }).waitFor()
+  expect(await readPlaces()).toEqual(places)
+})
+
+// Value: protects=somebody whose scripts get lost still finds help; fails_when=the field for the search does nothing without them; no_claim=the search itself.
+test('at a wrong address whose scripts never arrive, the search leads to all questions', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/privacy')
+  await page.route(SCRIPTS, async (route) => route.abort())
+  await page.goto('/setings')
+
+  // Act
+  await page.getByRole('button', { name: 'Search the help' }).click()
+
+  // Assert
+  await page.waitForURL(/\/help\?#questions$/)
+  await page.getByRole('heading', { name: 'Help', level: 1 }).waitFor()
+})
+
+// Value: protects=somebody with an old tab is not sent to look for a fault in their connection, and whoever changes their mind gets the page that they had; fails_when=a refused script is called a lost connection, a failed page offers no Cancel, or it waits for good after it; no_claim=why the server refuses a script.
+test('a page whose script is refused says so, and opens by itself after a waiting link was given up', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/privacy')
+  const header = page.getByRole('banner')
+  await page.route(SCRIPTS, async (route) => route.fulfill({ status: 404 }))
+
+  // Act
+  await header.getByRole('link', { name: 'Help' }).click()
+
+  // Assert
+  await page
+    .getByText(
+      'A part of this page did not arrive. “Try again” loads the page anew.',
+    )
+    .waitFor()
+
+  // Act
+  await page.unroute(SCRIPTS)
+  await page.context().setOffline(true)
+  await header.getByRole('link', { name: 'Sign in' }).click()
+  await page
+    .getByText(/^“Sign in” opens when the connection is back\./)
+    .waitFor()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // Assert
+  await page
+    .getByText('This page opens by itself when the connection is back.')
+    .waitFor()
+
+  // Act
+  await page.context().setOffline(false)
+
+  // Assert
+  await page.getByRole('heading', { name: 'Help', level: 1 }).waitFor()
+  expect(new URL(page.url()).pathname).toBe('/help')
+})

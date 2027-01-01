@@ -743,8 +743,8 @@ export const TOPICS: readonly Topic[] = [
             text: 'One page failed. Press **Try again**. If it fails again, open another page, or close the tab and open the page in a new one. A private window shows whether an extension of your browser is the cause.',
           },
           {
-            title: 'The page says that the connection was lost',
-            text: 'A part of the page did not arrive. Press **Try again** when other websites open.',
+            title: '“A part of this page did not arrive”',
+            text: 'The connection broke off, or CoreLive got a new version while the page was open. Press **Try again**. It loads the page anew.',
           },
           {
             title: '“This website does not answer right now”',

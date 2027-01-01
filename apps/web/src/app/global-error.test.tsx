@@ -119,6 +119,41 @@ describe('GlobalError (root-layout error boundary)', () => {
     expect(screen.queryByRole('link', { name: /^CoreLive/ })).toBeNull()
   })
 
+  // Value: protects=nobody looks for a fault in a connection that is fine, and nobody presses in vain while nothing answers; fails_when=a script that did not arrive is called a lost connection, or the website is asked only after a press; no_claim=why it did not arrive.
+  test.each([
+    [
+      'answers',
+      async () => new Response(),
+      'A part of this page did not arrive. “Try again” loads the page anew.',
+    ],
+    [
+      'is silent',
+      async () => Promise.reject(new TypeError('Down')),
+      'This website does not answer right now.',
+    ],
+  ])(
+    'a lost script while the website %s is called what it is',
+    async (_, ask, sentence) => {
+      // Arrange
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      const website = vi.fn(ask)
+      vi.stubGlobal('fetch', website)
+
+      // Act
+      render(
+        <GlobalError
+          error={new Error('Loading chunk 12 failed')}
+          retry={vi.fn()}
+        />,
+      )
+      await waitFor(() => expect(website).toHaveBeenCalled())
+
+      // Assert
+      expect(await screen.findByText(sentence)).toBeVisible()
+      expect(screen.queryByText(/The connection was lost/)).toBeNull()
+    },
+  )
+
   test('reloads a fresh bundle when "Try again" is pressed', async () => {
     // Arrange: the root layout is universal, so a retry draws the SAME
     // failing layout and a "go home" nav can't escape it either — only a full

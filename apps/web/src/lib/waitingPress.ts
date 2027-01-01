@@ -37,6 +37,17 @@ export function subscribeToWaitingPress(onChange: () => void): () => void {
   return (): void => void listeners.delete(onChange)
 }
 
+const givenUpListeners = new Set<() => void>()
+
+/** Tells when somebody has given a waiting link up. A link that has opened is no longer waiting either, and says nothing
+ * here. A failed page opens itself after it.
+ * @example useEffect(() => subscribeToGivenUpPress(() => openAgain()), [])
+ */
+export function subscribeToGivenUpPress(onGivenUp: () => void): () => void {
+  givenUpListeners.add(onGivenUp)
+  return (): void => void givenUpListeners.delete(onGivenUp)
+}
+
 /** Gives up the link that waits, because somebody has chosen something else since.
  * Next.js holds a page for it, and lets go as soon as the address is written anew, also when it is the same one.
  * @example giveUpWaitingPress() // "Try again" on a failed page
@@ -45,6 +56,7 @@ export function giveUpWaitingPress(): void {
   if (waiting === null) return
   setWaitingPress(null)
   window.history.replaceState(null, '', window.location.href)
+  givenUpListeners.forEach((listener) => listener())
 }
 
 /** Opens a page in a new document as soon as the website answers, and says meanwhile that it waits.
