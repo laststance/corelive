@@ -139,7 +139,7 @@ I do not use or transfer user data to determine creditworthiness or for lending 
 
 ### Privacy policy URL
 
-The page says when people and AI read lines, in the words of the description above. The store also asks for a sentence that the use of the data follows its [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use). The page does not have that sentence yet, because only the owner can promise it. Settle it before the first review.
+The page says when people and AI read lines, in the words of the description above. Its answer about the extension says that the use of the data follows the [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use), which the store asks for.
 
 ```text
 https://www.corelive.app/privacy

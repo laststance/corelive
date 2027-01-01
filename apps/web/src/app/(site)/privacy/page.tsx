@@ -21,12 +21,16 @@ const CHANGES = [
   {
     iso: '2027-01-01',
     day: 'January 1, 2027',
-    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores. It also says when people and AI read your lines.',
+    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores. It also says when people and AI read your lines, and which requirements the use of the data from the Chrome extension follows.',
   },
 ] as const
 
 /** Every change of this page, for whoever wants to know what is different. */
 const HISTORY_URL = `${REPOSITORY_URL}/commits/main/apps/web/src/app/(site)/privacy/page.tsx`
+
+/** The rules of the Chrome Web Store for whoever takes data from a browser. */
+const STORE_POLICY_URL =
+  'https://developer.chrome.com/docs/webstore/program-policies/limited-use'
 
 /** The companies that see something, each with what it does and what it knows. */
 const COMPANIES = [
@@ -81,8 +85,21 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       },
       {
         question: 'What does the Chrome extension take?',
-        answer:
-          'Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. It reads nothing else on the page, and it does not know which other pages you visit. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one. Chrome itself keeps only the category that you chose last.',
+        answer: (
+          <>
+            {
+              'Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. It reads nothing else on the page, and it does not know which other pages you visit. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one. Chrome itself keeps only the category that you chose last.'
+            }
+            <p className="mt-1.5">
+              The use of the data that the extension takes follows the{' '}
+              <a href={STORE_POLICY_URL} className={TEXT_LINK_CLASS}>
+                Chrome Web Store User Data Policy, including the Limited Use
+                requirements
+              </a>
+              .
+            </p>
+          </>
+        ),
       },
       {
         question: 'What about AI agents?',
