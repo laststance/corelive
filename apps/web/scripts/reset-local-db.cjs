@@ -18,8 +18,7 @@ const { LOCAL_FALLBACK_DATABASE_URL } = require('./local-db-port.cjs')
 
 // Same resolution order (and fallback) as assert-local-db.cjs and drizzle.config.ts, so the URL judged
 // by the gate is the URL this script connects to.
-const connectionString =
-  process.env.POSTGRES_PRISMA_URL || LOCAL_FALLBACK_DATABASE_URL
+const connectionString = process.env.DATABASE_URL || LOCAL_FALLBACK_DATABASE_URL
 
 /**
  * Empties the connected database of every CoreLive-owned schema.

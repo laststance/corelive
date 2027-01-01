@@ -71,6 +71,13 @@
       "when": 1798754777074,
       "tag": "0009_skill_category",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798776968593,
+      "tag": "0010_drop_prisma_migrations",
+      "breakpoints": true
     }
   ]
 }

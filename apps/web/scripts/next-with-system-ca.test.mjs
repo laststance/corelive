@@ -67,4 +67,31 @@ describe('next-with-system-ca TLS env sanitization', () => {
     expect(result.error).toBeUndefined()
     expect(result.status).toBe(0)
   })
+
+  test.each(['dev', 'start'])(
+    'stops `next %s` and names DATABASE_URL when the settings have no address of the database',
+    (command) => {
+      // Arrange — an empty value wins over the .env file, so the developer's own file does not matter.
+      const launcherPath = path.join(
+        repositoryRoot,
+        'scripts/next-with-system-ca.mjs',
+      )
+
+      // Act
+      const result = spawnSync(
+        process.execPath,
+        // Without the check a server would run on. Port 0 and the time limit end that run as a failure.
+        [launcherPath, command, '-p', '0'],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, DATABASE_URL: '' },
+          timeout: 20_000,
+        },
+      )
+
+      // Assert
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain('DATABASE_URL')
+    },
+  )
 })
