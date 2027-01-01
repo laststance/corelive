@@ -31,15 +31,14 @@ import type {
   OfflineWorkspace,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
+import { deriveChanges } from './categoryChanges'
 import {
   baseFieldValue,
   clearMarker,
-  createKey,
   dropBinding,
   dropCategoryOperations,
   entryTouches,
   fieldValue,
-  findDestination,
   getMarker,
   liveCategories,
   operationField,
@@ -52,9 +51,9 @@ import {
   setBaseFieldValue,
   setFieldValue,
   setMarker,
+  SUPPRESSING_KINDS,
   type CategoryContext,
 } from './categoryState'
-import { waitsForName } from './waitsForName'
 
 /** What the server told the desktop about one account's categories. */
 export interface CategoryMergeInput {
@@ -66,14 +65,6 @@ export interface CategoryMergeInput {
 
 /** Hop bound of the deletion chain walk (EA11c). */
 const MAX_CHAIN_HOPS = 1000
-
-/** Marker kinds that keep a locally-held value declined while both sides stay unchanged (C18, EA8). */
-const SUPPRESSING_KINDS = new Set([
-  'name-taken',
-  'digest-mismatch',
-  'delete-blocked',
-  'parked',
-])
 
 /**
  * Whether any category operation is in flight or uncertain; the merge waits for receipts (C19).
@@ -127,7 +118,13 @@ export function mergeCategories(
   mirrorServerDeletions(state, binding, serverById, input.deletions, context)
   syncFields(state, binding, serverById)
   validateMergedSet(state, binding)
-  deriveOperations(state, binding, serverById, context)
+  const isListed = (localId: string): boolean =>
+    serverById.has(binding.serverCategoryIds[localId] ?? -1)
+  replaceQueuedOperations(
+    state,
+    deriveChanges(state, binding, isListed),
+    context.nextId,
+  )
   return true
 }
 
@@ -455,315 +452,6 @@ function pickCulprit(
       ? category.name !== base.name || parentEdited
       : parentEdited
   })
-}
-
-interface RenameCandidate {
-  localId: string
-  name: string
-  expectedName: string
-  parentKey: string
-}
-
-/**
- * Re-derives the not-yet-sent operations from local vs `base` and replaces the queued set (C19).
- *
- * Unchanged derivations keep their `operationId`; sent operations and still-declined parked ones
- * are kept as they are; everything else queued is replaced.
- *
- * @example deriveOperations(state, binding, serverById, ctx)
- */
-function deriveOperations(
-  state: OfflineWorkspace,
-  binding: AccountBinding,
-  serverById: Map<number, EditorCategory>,
-  context: CategoryContext,
-): void {
-  const live = liveCategories(state)
-  const pendingDeleted = derivePendingDeleted(state, binding, serverById)
-  const operationId = (): string => context.nextId()
-
-  // Order of id allocation is part of the contract: creates, field edits, deletes, then renames.
-  const creates = deriveCreates(
-    live.filter((category) => !waitsForName(category, state, binding)),
-    binding,
-    operationId,
-  )
-  const { renames, recolors, reparents } = deriveFieldEdits(
-    live,
-    binding,
-    serverById,
-    pendingDeleted,
-    operationId,
-  )
-  const deletes = deriveDeletes(state, binding, pendingDeleted, operationId)
-
-  const derived = [
-    ...creates,
-    ...orderRenames(renames, operationId),
-    ...recolors,
-    ...reparents,
-    ...deletes,
-  ]
-  replaceQueuedOperations(state, derived, operationId)
-}
-
-/**
- * Finds bound categories that were deleted locally while the server still has them.
- *
- * @returns Local ids whose server category still exists but whose local row is gone.
- * @example derivePendingDeleted(state, binding, serverById) // => Set { 'local-b' }
- */
-function derivePendingDeleted(
-  state: OfflineWorkspace,
-  binding: AccountBinding,
-  serverById: Map<number, EditorCategory>,
-): Set<string> {
-  return new Set(
-    Object.entries(binding.serverCategoryIds)
-      .filter(
-        ([localId, serverId]) =>
-          serverById.has(serverId) &&
-          !state.categories.some((category) => category.id === localId),
-      )
-      .map(([localId]) => localId),
-  )
-}
-
-/**
- * Derives `create` operations for locally-created categories, roots before children so a parent
- * create precedes its dependents.
- *
- * @returns Create operations; a category whose unchanged create is suppressed by a marker is skipped.
- * @example deriveCreates(live, binding, nextId)
- */
-function deriveCreates(
-  live: LocalCategory[],
-  binding: AccountBinding,
-  operationId: () => string,
-): CategoryOperation[] {
-  const creates: CategoryOperation[] = []
-  const unbound = live.filter(
-    (category) =>
-      binding.serverCategoryIds[category.id] === undefined &&
-      !category.isDefault,
-  )
-  for (const category of [
-    ...unbound.filter((entry) => entry.parentId === null),
-    ...unbound.filter((entry) => entry.parentId !== null),
-  ]) {
-    const marker = getMarker(binding, category.id, 'create')
-    if (marker) {
-      if (marker.localValue === createKey(category)) continue
-      clearMarker(binding, category.id, 'create')
-    }
-    creates.push({
-      operationId: operationId(),
-      type: 'create',
-      localId: category.id,
-      name: category.name,
-      color: category.color,
-      parentLocalId: category.parentId,
-      isDefault: false,
-    })
-  }
-  return creates
-}
-
-/**
- * Whether a differing field must not produce an operation: a marker already declined this exact
- * change, or the server promotes a locally deleted parent's children itself.
- *
- * @example isFieldEditSuppressed(binding, category, 'name', 'B', 'A', pendingDeleted)
- */
-function isFieldEditSuppressed(
-  binding: AccountBinding,
-  category: LocalCategory,
-  field: (typeof CATEGORY_FIELDS)[number],
-  localValue: string | null,
-  baseValue: string | null,
-  pendingDeleted: Set<string>,
-): boolean {
-  const marker = getMarker(binding, category.id, field)
-  if (
-    marker &&
-    SUPPRESSING_KINDS.has(marker.kind) &&
-    marker.localValue === localValue &&
-    marker.serverValue === baseValue
-  )
-    return true
-  // The server promotes a locally deleted parent's children itself; no reparent is needed.
-  return (
-    field === 'parentLocalId' &&
-    localValue === null &&
-    baseValue !== null &&
-    pendingDeleted.has(baseValue)
-  )
-}
-
-/**
- * Derives rename candidates, recolors and reparents from bound categories that differ from `base`.
- *
- * @returns Renames (ordered later by {@link orderRenames}), recolor and reparent operations.
- * @example deriveFieldEdits(live, binding, serverById, pendingDeleted, nextId)
- */
-function deriveFieldEdits(
-  live: LocalCategory[],
-  binding: AccountBinding,
-  serverById: Map<number, EditorCategory>,
-  pendingDeleted: Set<string>,
-  operationId: () => string,
-): {
-  renames: RenameCandidate[]
-  recolors: CategoryOperation[]
-  reparents: CategoryOperation[]
-} {
-  const renames: RenameCandidate[] = []
-  const recolors: CategoryOperation[] = []
-  const reparents: CategoryOperation[] = []
-  for (const category of live) {
-    const base = binding.base[category.id]
-    const serverId = binding.serverCategoryIds[category.id]
-    if (serverId === undefined || !base || !serverById.has(serverId)) continue
-    for (const field of CATEGORY_FIELDS) {
-      const localValue = fieldValue(category, field)
-      const baseValue = baseFieldValue(base, field)
-      if (localValue === baseValue) continue
-      if (
-        isFieldEditSuppressed(
-          binding,
-          category,
-          field,
-          localValue,
-          baseValue,
-          pendingDeleted,
-        )
-      )
-        continue
-      if (field === 'name' && localValue !== null && baseValue !== null)
-        renames.push({
-          localId: category.id,
-          name: localValue,
-          expectedName: baseValue,
-          parentKey: String(base.parentLocalId),
-        })
-      else if (field === 'color' && localValue !== null && baseValue !== null)
-        recolors.push({
-          operationId: operationId(),
-          type: 'recolor',
-          localId: category.id,
-          color: category.color,
-          expected: { color: base.color },
-        })
-      else if (field === 'parentLocalId')
-        reparents.push({
-          operationId: operationId(),
-          type: 'reparent',
-          localId: category.id,
-          parentLocalId: localValue,
-          expected: { parentLocalId: baseValue },
-        })
-    }
-  }
-  return { renames, recolors, reparents }
-}
-
-/**
- * Derives `delete` operations for locally deleted categories that resolve to a live destination.
- *
- * @returns Delete operations; an unchanged delete suppressed by a marker is skipped.
- * @example deriveDeletes(state, binding, pendingDeleted, nextId)
- */
-function deriveDeletes(
-  state: OfflineWorkspace,
-  binding: AccountBinding,
-  pendingDeleted: Set<string>,
-  operationId: () => string,
-): CategoryOperation[] {
-  const deletes: CategoryOperation[] = []
-  for (const localId of pendingDeleted) {
-    const destinationLocalId = findDestination(state, binding, localId)
-    if (destinationLocalId === null || destinationLocalId === localId) continue
-    const marker = getMarker(binding, localId, 'delete')
-    if (marker) {
-      // The dashboard had no such destination then. One that is bound is there now.
-      const isThereAgain =
-        marker.kind === 'invalid-parent' &&
-        binding.serverCategoryIds[destinationLocalId] !== undefined
-      if (marker.localValue === destinationLocalId && !isThereAgain) continue
-      clearMarker(binding, localId, 'delete')
-    }
-    deletes.push({
-      operationId: operationId(),
-      type: 'delete',
-      localId,
-      destinationLocalId,
-    })
-  }
-  return deletes
-}
-
-/**
- * Orders derived renames so a name is freed before another category takes it, and turns a name
- * cycle (for example a swap) into one `renameSet` (EA7).
- *
- * @param renames - Local renames, each with the server name it expects.
- * @returns Operations ready for the outbox.
- * @example orderRenames([{ localId: 'a', name: 'B', expectedName: 'A', parentKey: 'null' }, ...], nextId)
- */
-function orderRenames(
-  renames: RenameCandidate[],
-  operationId: () => string,
-): CategoryOperation[] {
-  const baseKey = (rename: RenameCandidate): string =>
-    `${rename.parentKey}\u0000${normalizeCategoryName(rename.expectedName)}`
-  const targetKey = (rename: RenameCandidate): string =>
-    `${rename.parentKey}\u0000${normalizeCategoryName(rename.name)}`
-  // The rename that must run first because it frees the name this one wants.
-  const dependency = (rename: RenameCandidate): RenameCandidate | undefined =>
-    renames.find(
-      (other) => other !== rename && baseKey(other) === targetKey(rename),
-    )
-  const emitted = new Set<string>()
-  const output: CategoryOperation[] = []
-  const single = (rename: RenameCandidate): void => {
-    emitted.add(rename.localId)
-    output.push({
-      operationId: operationId(),
-      type: 'rename',
-      localId: rename.localId,
-      name: rename.name,
-      expected: { name: rename.expectedName },
-    })
-  }
-  const visit = (rename: RenameCandidate, stack: RenameCandidate[]): void => {
-    if (emitted.has(rename.localId)) return
-    const frame = [...stack, rename]
-    const waitsFor = dependency(rename)
-    if (waitsFor && !emitted.has(waitsFor.localId)) {
-      const at = frame.indexOf(waitsFor)
-      if (at !== -1) {
-        const cycle = frame.slice(at)
-        if (cycle.length >= 2 && cycle.length <= 16) {
-          for (const member of cycle) emitted.add(member.localId)
-          output.push({
-            operationId: operationId(),
-            type: 'renameSet',
-            items: cycle.map((member) => ({
-              localId: member.localId,
-              name: member.name,
-              expected: { name: member.expectedName },
-            })),
-          })
-        } else for (const member of cycle) single(member)
-        return
-      }
-      visit(waitsFor, frame)
-      if (emitted.has(rename.localId)) return
-    }
-    single(rename)
-  }
-  for (const rename of renames) visit(rename, [])
-  return output
 }
 
 /**

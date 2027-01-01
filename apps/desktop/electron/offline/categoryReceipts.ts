@@ -20,6 +20,7 @@ import type {
   OfflineWorkspace,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
+import { isInRing, isSameName } from './categoryChanges'
 import {
   baseFieldValue,
   createKey,
@@ -27,7 +28,6 @@ import {
   dropCategoryOperations,
   retireIntoCategory,
   fieldValue,
-  findDestination,
   operationField,
   operationLocalIds,
   operationMarkerId,
@@ -40,7 +40,6 @@ import {
   type CategoryContext,
 } from './categoryState'
 import { selectUploads } from './completionUpload'
-import { isNeededBy } from './waitsForName'
 
 type CategoryReceipt = Extract<SyncOutcome, { kind: 'category' }>
 
@@ -139,12 +138,12 @@ function wireOperation(
 }
 
 /**
- * Lists category work the loop may act on: uncertain entries to recover and queued ones whose
- * ids all have server ids and that do not depend on an uncertain operation (D4 dependency rule).
+ * Lists category work the loop may act on: uncertain entries to recover, and the queued ones up to the first
+ * that cannot go yet (D4 dependency rule). None overtakes another, because it can need its effect (#412).
  *
  * @param state - Workspace snapshot.
  * @param limit - Maximum sendable entries.
- * @returns Uncertain entries and sendable queued entries.
+ * @returns Uncertain entries and the sendable queued entries, in their order.
  * @example const { uncertain, sendable } = categoryWork(state, 16)
  */
 export function categoryWork(
@@ -157,19 +156,18 @@ export function categoryWork(
     uncertain.flatMap((entry) => operationLocalIds(entry.operation)),
   )
   const binding = state.binding
-  const sendable = binding
-    ? entries
-        .filter(
-          (entry) =>
-            entry.state === 'queued' &&
-            wireOperation(binding, entry.operation) !== null &&
-            // Only dependents of an uncertain operation wait for it (EA4).
-            !operationLocalIds(entry.operation).some((id) =>
-              blockedIds.has(id),
-            ),
-        )
-        .slice(0, limit)
-    : []
+  const sendable: CategoryOutboxEntry[] = []
+  for (const entry of binding ? entries : []) {
+    if (entry.state !== 'queued' || sendable.length === limit) continue
+    // It needs the id of a new category, or the answer to an uncertain operation. The ones after it can need
+    // its effect, so they wait with it (EA4, #412).
+    if (
+      !wireOperation(binding!, entry.operation) ||
+      operationLocalIds(entry.operation).some((id) => blockedIds.has(id))
+    )
+      break
+    sendable.push(entry)
+  }
   return { uncertain, sendable }
 }
 
@@ -199,6 +197,8 @@ export function freezeCategoryBatch(
     if (entry?.state !== 'queued') continue
     const wire = wireOperation(binding, entry.operation)
     if (!wire) continue
+    // The person has changed it again since the last merge. The next merge makes the right one (#412).
+    if (isOutdated(state, entry.operation)) break
     // A dependent never shares a batch with what it waits on (D4).
     const ids = operationLocalIds(entry.operation)
     if (ids.some((localId) => blockedIds.has(localId))) continue
@@ -206,11 +206,42 @@ export function freezeCategoryBatch(
     entry.state = 'sent'
     entry.frozenRevisions = frozenRevisions(state, entry.operation)
     frozen.push(id)
-    // Same-category operations in one batch are fine; creates are the only producers of ids.
-    if (entry.operation.type === 'create')
-      for (const localId of ids) blockedIds.add(localId)
   }
   return frozen
+}
+
+/** Whether a name, a color or a place in the queue is no longer the one that this Mac has. */
+function isOutdated(
+  state: OfflineWorkspace,
+  operation: CategoryOperation,
+): boolean {
+  const isOther = (
+    localId: string,
+    field: CategoryField,
+    value: string | null,
+  ): boolean => {
+    const category = state.categories.find(({ id }) => id === localId)
+    return category !== undefined && fieldValue(category, field) !== value
+  }
+  switch (operation.type) {
+    case 'rename':
+      return isOther(operation.localId, 'name', operation.name)
+    case 'recolor':
+      return isOther(operation.localId, 'color', operation.color)
+    case 'reparent':
+      return isOther(
+        operation.localId,
+        'parentLocalId',
+        operation.parentLocalId,
+      )
+    case 'renameSet':
+      return operation.items.some(({ localId, name }) =>
+        isOther(localId, 'name', name),
+      )
+    case 'create':
+    case 'delete':
+      return false
+  }
 }
 
 /** Local revision of each touched field at freeze time (EA5). */
@@ -485,12 +516,11 @@ function applyAdopted(
   if (operation.type !== 'create') return
   const reverse = serverToLocalMap(binding)
   const holder = reverse.get(receipt.serverId)
-  if (holder && !state.categories.some((category) => category.id === holder)) {
-    // The dashboard still has the category that was deleted here, and took the new one for it.
-    const firstId = operation.localId
-    const needed = findDestination(state, binding, holder)
-    // Its deletion can go first. Then a later merge sends the new one again, as one of its own.
-    if (!isNeededBy(state, { binding, firstId }, needed)) return
+  if (holder && !state.categories.some(({ id }) => id === holder)) {
+    // The dashboard still has the category that was deleted here, and took the new one for it. When its deletion
+    // can go first, a later merge sends the new one again, as one of its own.
+    const pair = { oldId: holder, newId: operation.localId }
+    if (!isInRing(state, binding, pair)) return
     // Neither could go first, so the new one goes on in the place of the old one. What waits for it is asked again.
     dropCategoryOperations(state, holder)
     dropCategoryOperations(state, operation.localId)
@@ -498,9 +528,16 @@ function applyAdopted(
       if (base.parentLocalId === holder) base.parentLocalId = operation.localId
     dropBinding(binding, holder)
   } else if (holder && holder !== operation.localId) {
-    // The Dashboard category is already bound to another local one: this create was a duplicate.
     dropCategoryOperations(state, operation.localId)
-    retireIntoCategory(state, operation.localId, holder, context.nextId)
+    const local = state.categories.find(({ id }) => id === operation.localId)
+    const isSame =
+      !local ||
+      (local.parentId === operation.parentLocalId &&
+        isSameName(local.name, operation.name))
+    // The Dashboard category is already bound to another local one: this create was a duplicate. But when it got
+    // another name or place while the answer was lost, it is one of its own now.
+    if (isSame)
+      retireIntoCategory(state, operation.localId, holder, context.nextId)
     return
   }
   binding.serverCategoryIds[operation.localId] = receipt.serverId
@@ -543,6 +580,14 @@ function applyConflict(
   const category = state.categories.find((item) => item.id === localId)
   const base = binding.base[localId]
   if (base) setBaseFieldValue(base, fieldKey, serverValue)
+  // Somebody else made the same change already, so there is nothing to ask. A parent that this Mac does not know
+  // yet is another one.
+  const isKnown =
+    !('parentId' in current) ||
+    current.parentId === null ||
+    reverse.has(current.parentId)
+  if (isKnown && serverValue === markerLocalValue(state, entry.operation))
+    return
   if (category && mayRevert(state, entry, localId, fieldKey)) {
     setMarker(binding, localId, fieldKey, {
       kind: 'conflict',

@@ -120,19 +120,20 @@ export class TestMac {
     )
   }
 
-  /** A new Mac of this person, with one empty note.
+  /** A new Mac of this person, with one empty note or with what it already has.
    * @example const mac = await TestMac.unpack(person)
    */
   static async unpack(
     person: Person,
     source: ClockAndIds = REAL_CLOCK_AND_IDS,
+    workspace = buildDeviceWorkspace(),
   ): Promise<TestMac> {
     const mac = new TestMac(
       person,
       await mkdtemp(join(tmpdir(), 'corelive-two-macs-')),
       source,
     )
-    await mac.service.file.initialize(buildDeviceWorkspace())
+    await mac.service.file.initialize(workspace)
     return mac
   }
 
