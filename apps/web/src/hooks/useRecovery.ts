@@ -141,23 +141,29 @@ export function useRecovery({
 }
 
 /** Says what happens, or why the page could not open.
- * @param cause - What is known about the failure itself. Only an answer of the server proves the connection.
+ * @param cause - What is known about the failure itself. Only an answer of the server proves the connection. `site`
+ * is as little known as `unknown`, but no page is left.
+ * @param isLinkWaiting - Whether a pressed link waits for the connection. It opens then, and this page does not.
  * @example describeFailure(recovery, 'server') // => 'CoreLive had a problem. It is not your connection.'
  */
 export function describeFailure(
   { state, lastTry }: Pick<Recovery, 'state' | 'lastTry'>,
-  cause: 'connection' | 'server' | 'unknown',
+  cause: 'connection' | 'server' | 'unknown' | 'site',
+  isLinkWaiting = false,
 ): string {
+  const promise = (text: string): string => (isLinkWaiting ? '' : ` ${text}`)
   if (state === 'returning')
-    return 'The connection is back. The page opens in a moment.'
+    return `The connection is back.${promise('The page opens in a moment.')}`
   if (state === 'offline')
-    return 'You are offline. This page opens by itself when the connection is back.'
+    return `You are offline.${promise('This page opens by itself when the connection is back.')}`
   if (lastTry?.result === 'silent')
-    return 'This website does not answer right now. This page opens by itself when it does.'
+    return `This website does not answer right now.${promise('This page opens by itself when it does.')}`
   if (cause === 'connection')
     return 'The connection was lost while it loaded. Check your connection, then try again.'
-  return cause === 'server'
-    ? 'CoreLive had a problem. It is not your connection.'
+  if (cause === 'server')
+    return 'CoreLive had a problem. It is not your connection.'
+  return cause === 'site'
+    ? 'CoreLive had a problem with the whole site.'
     : 'CoreLive had a problem on this page.'
 }
 

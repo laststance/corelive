@@ -9,8 +9,6 @@ import { db } from '@/db'
 import {
   categoryTable,
   completedTable,
-  nodeAssignmentTable,
-  skillTreeTable,
   todoTable,
   userTable,
 } from '@/db/schema'
@@ -20,7 +18,6 @@ import { DEFAULT_CATEGORY_SEED } from '../schemas/category'
 
 import { createCategory, listCategories, updateCategory } from './category'
 import { describeIfDb } from './describeIfDb'
-import { assignTask, getMyTree, unassignTask } from './skillTree'
 
 /**
  * Real-database coverage for the places that turn a PostgreSQL constraint
@@ -69,23 +66,6 @@ function freshClerkId(): string {
 }
 
 /**
- * Reads the user row the auth middleware created for a Clerk id.
- * @param clerkId - Clerk identity to look up.
- * @returns The user row.
- * @throws when no row exists.
- * @example
- * const { id } = await readUser('test_catch_1')
- */
-async function readUser(clerkId: string) {
-  const [user] = await db
-    .select()
-    .from(userTable)
-    .where(eq(userTable.clerkId, clerkId))
-  if (!user) throw new Error(`No user row for ${clerkId}`)
-  return user
-}
-
-/**
  * Counts one user's categories.
  * @param userId - Owner whose categories to count.
  * @returns The number of category rows.
@@ -107,9 +87,7 @@ afterEach(async () => {
       .from(userTable)
       .where(eq(userTable.clerkId, clerkId))
     if (!user) continue
-    // FK-safe teardown: children before the user. SkillTree deletion cascades to
-    // nodes, edges and assignments.
-    await db.delete(skillTreeTable).where(eq(skillTreeTable.userId, user.id))
+    // FK-safe teardown: children before the user.
     await db.delete(completedTable).where(eq(completedTable.userId, user.id))
     await db.delete(todoTable).where(eq(todoTable.userId, user.id))
     await db.delete(categoryTable).where(eq(categoryTable.userId, user.id))
@@ -117,44 +95,6 @@ afterEach(async () => {
   }
   createdClerkIds.clear()
 })
-
-/**
- * Creates a user with a skill tree, plus one completed todo the user could assign.
- * @param clerkId - Clerk identity to provision.
- * @returns The user id, two node ids, and the completed todo's id.
- * @example
- * const { nodeIds, todoId } = await arrangeAssignableTodo(clerkId)
- */
-async function arrangeAssignableTodo(clerkId: string) {
-  // The tree starts with the categories, and the callers need two skills.
-  await call(
-    createCategory,
-    { name: 'Reading', color: 'blue' },
-    authContext(clerkId),
-  )
-  const tree = await call(getMyTree, undefined, authContext(clerkId))
-  const user = await readUser(clerkId)
-  const [category] = await db
-    .select()
-    .from(categoryTable)
-    .where(eq(categoryTable.userId, user.id))
-  const [todo] = await db
-    .insert(todoTable)
-    .values({
-      text: 'ship the migration',
-      completed: true,
-      completedAt: new Date('2026-06-03T14:30:00.000Z'),
-      userId: user.id,
-      categoryId: category!.id,
-    })
-    .returning()
-  const [firstNode, secondNode] = tree.nodes
-  return {
-    userId: user.id,
-    nodeIds: [firstNode!.id, secondNode!.id] as const,
-    todoId: todo!.id,
-  }
-}
 
 describeIfDb('constraint-violation catch sites (real PostgreSQL)', () => {
   test('answers CONFLICT "already exists" when a category name is created twice', async () => {
@@ -232,155 +172,5 @@ describeIfDb('constraint-violation catch sites (real PostgreSQL)', () => {
         settled.value.categories.map((category) => category.name),
     ).toEqual(['General'])
     expect(await countCategories(user!.id)).toBe(1)
-  })
-
-  test('returns the tree another request created first when the first skill tree load races an import', async () => {
-    // Arrange — a second transaction has inserted this user's tree but not committed.
-    const clerkId = freshClerkId()
-    await call(listCategories, undefined, authContext(clerkId))
-    const user = await readUser(clerkId)
-
-    // Act — the template import parks on the userId unique index and then rolls back.
-    const settled = await settleBehindHeldTransaction({
-      holdLocks: async (tx) => {
-        await tx
-          .insert(skillTreeTable)
-          .values({ userId: user.id, name: 'Winner' })
-      },
-      startCall: async () => call(getMyTree, undefined, authContext(clerkId)),
-    })
-
-    // Assert — the caller gets the committed winner; the loser's half-imported nodes are gone.
-    const storedTrees = await db
-      .select()
-      .from(skillTreeTable)
-      .where(eq(skillTreeTable.userId, user.id))
-    expect(storedTrees).toHaveLength(1)
-    expect(settled).toMatchObject({
-      value: { id: storedTrees[0]!.id, name: 'Winner', nodes: [] },
-    })
-  })
-
-  test('answers NOT_FOUND "Todo no longer exists" when another assignment for the todo commits first', async () => {
-    // Arrange
-    const clerkId = freshClerkId()
-    const { nodeIds, todoId } = await arrangeAssignableTodo(clerkId)
-
-    // Act — a second transaction holds an uncommitted assignment for the same todo, so
-    // assignTask's insert parks on the unique todoId index and then violates it.
-    const settled = await settleBehindHeldTransaction({
-      holdLocks: async (tx) => {
-        await tx
-          .insert(nodeAssignmentTable)
-          .values({ nodeId: nodeIds[0], todoId, todoText: 'held' })
-      },
-      startCall: async () =>
-        call(assignTask, { nodeId: nodeIds[1], todoId }, authContext(clerkId)),
-    })
-
-    // Assert
-    expect(settled).toMatchObject({
-      error: { code: 'NOT_FOUND', message: 'Todo no longer exists' },
-    })
-  })
-
-  test('answers NOT_FOUND "Todo no longer exists" when the todo is deleted while the assignment is being written', async () => {
-    // Arrange
-    const clerkId = freshClerkId()
-    const { nodeIds, todoId } = await arrangeAssignableTodo(clerkId)
-
-    // Act — a second transaction deleted the todo but has not committed: ownership still sees it,
-    // then the assignment insert parks on the foreign key and violates it once the delete commits.
-    const settled = await settleBehindHeldTransaction({
-      holdLocks: async (tx) => {
-        await tx.delete(todoTable).where(eq(todoTable.id, todoId))
-      },
-      startCall: async () =>
-        call(assignTask, { nodeId: nodeIds[0], todoId }, authContext(clerkId)),
-    })
-
-    // Assert
-    expect(settled).toMatchObject({
-      error: { code: 'NOT_FOUND', message: 'Todo no longer exists' },
-    })
-  })
-
-  test('returns null when a concurrent unassign removes the assignment first', async () => {
-    // Arrange — an assignment exists.
-    const clerkId = freshClerkId()
-    const { nodeIds, todoId } = await arrangeAssignableTodo(clerkId)
-    await db
-      .insert(nodeAssignmentTable)
-      .values({ nodeId: nodeIds[0], todoId, todoText: 'ship the migration' })
-
-    // Act — a second transaction deletes it but has not committed: unassignTask still sees the
-    // row, then its DELETE parks on the row lock and finds nothing left once that commits.
-    const settled = await settleBehindHeldTransaction({
-      holdLocks: async (tx) => {
-        await tx
-          .delete(nodeAssignmentTable)
-          .where(eq(nodeAssignmentTable.todoId, todoId))
-      },
-      startCall: async () =>
-        call(
-          unassignTask,
-          { nodeId: nodeIds[0], todoId },
-          authContext(clerkId),
-        ),
-    })
-
-    // Assert — the already-gone row is a clean null, not a 500.
-    expect(settled).toEqual({ value: null })
-  })
-
-  test('keeps an assignment that a concurrent call moved to another node before the unassign ran its delete, answering null', async () => {
-    // Arrange — the todo is assigned to the first node.
-    const clerkId = freshClerkId()
-    const { nodeIds, todoId } = await arrangeAssignableTodo(clerkId)
-    await db
-      .insert(nodeAssignmentTable)
-      .values({ nodeId: nodeIds[0], todoId, todoText: 'ship the migration' })
-
-    // Act — a second transaction moves the assignment to the second node but has not committed:
-    // unassignTask still reads it on the first node, then its DELETE parks on the row lock and, once
-    // that commits, must no longer match, because the row now belongs to the other node.
-    const settled = await settleBehindHeldTransaction({
-      holdLocks: async (tx) => {
-        await tx
-          .update(nodeAssignmentTable)
-          .set({ nodeId: nodeIds[1] })
-          .where(eq(nodeAssignmentTable.todoId, todoId))
-      },
-      startCall: async () =>
-        call(
-          unassignTask,
-          { nodeId: nodeIds[0], todoId },
-          authContext(clerkId),
-        ),
-    })
-
-    // Assert — nothing was deleted: the moved assignment is still there.
-    expect(settled).toEqual({ value: null })
-    const remaining = await db
-      .select({ nodeId: nodeAssignmentTable.nodeId })
-      .from(nodeAssignmentTable)
-      .where(eq(nodeAssignmentTable.todoId, todoId))
-    expect(remaining).toEqual([{ nodeId: nodeIds[1] }])
-  })
-
-  test('returns null when the todo has no assignment to remove', async () => {
-    // Arrange
-    const clerkId = freshClerkId()
-    const { nodeIds, todoId } = await arrangeAssignableTodo(clerkId)
-
-    // Act
-    const result = await call(
-      unassignTask,
-      { nodeId: nodeIds[0], todoId },
-      authContext(clerkId),
-    )
-
-    // Assert
-    expect(result).toBeNull()
   })
 })

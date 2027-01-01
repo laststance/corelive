@@ -4,7 +4,9 @@ import { findNearestPage, readAddress } from './WrongAddress'
 
 // Value: protects=one press after a typing mistake; fails_when=a near address gets no page, or a far one gets a page that nobody meant; no_claim=addresses that are added later.
 test.each([
-  ['/skil-tree', '/skill-tree'],
+  ['/skil-tree', '/exp'],
+  ['/skills', '/exp'],
+  ['/exp+', '/exp'],
   ['/Settings/', '/settings'],
   ['/hom', '/home'],
   ['/downlaod', '/download'],

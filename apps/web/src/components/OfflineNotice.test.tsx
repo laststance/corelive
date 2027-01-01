@@ -5,6 +5,9 @@ import { OfflineNotice } from './OfflineNotice'
 
 const address = vi.hoisted(() => ({ pathname: '/help' }))
 vi.mock('next/navigation', () => ({ usePathname: () => address.pathname }))
+/** What Next.js has found out with a request of its own. */
+const website = vi.hoisted(() => ({ isSilent: false }))
+vi.mock('next/offline', () => ({ useOffline: () => website.isSilent }))
 
 /** Plays a connection that goes or comes back. */
 function setOnline(isOnline: boolean): void {
@@ -14,6 +17,7 @@ function setOnline(isOnline: boolean): void {
 
 beforeEach(() => {
   address.pathname = '/help'
+  website.isSilent = false
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -45,8 +49,8 @@ test('a pressed link is named until its page opens', () => {
   // Arrange
   const show = () => (
     <>
-      <a href="/skill-tree" onClick={(event) => event.preventDefault()}>
-        Skill Tree
+      <a href="/exp" onClick={(event) => event.preventDefault()}>
+        EXP+
       </a>
       <OfflineNotice />
     </>
@@ -55,11 +59,11 @@ test('a pressed link is named until its page opens', () => {
   setOnline(false)
 
   // Act
-  fireEvent.click(screen.getByRole('link', { name: 'Skill Tree' }))
+  fireEvent.click(screen.getByRole('link', { name: 'EXP+' }))
 
   // Assert
   expect(
-    screen.getByText('“Skill Tree” opens when the connection is back.'),
+    screen.getByText('“EXP+” opens when the connection is back.'),
   ).toBeVisible()
 
   // Act
@@ -67,11 +71,11 @@ test('a pressed link is named until its page opens', () => {
 
   // Assert
   expect(
-    screen.getByText('The connection is back. “Skill Tree” opens now.'),
+    screen.getByText('The connection is back. “EXP+” opens now.'),
   ).toBeVisible()
 
   // Act
-  address.pathname = '/skill-tree'
+  address.pathname = '/exp'
   act(() => rerender(show()))
 
   // Assert
@@ -100,4 +104,35 @@ test.each([
   // Assert
   expect(screen.queryByText(/opens when/)).toBeNull()
   window.history.replaceState(null, '', '/')
+})
+
+// Value: protects=the notice says what a pressed link waits for; fails_when=a silent website is blamed on a connection that is there; no_claim=how Next.js finds out.
+test('a link that waits for a silent website does not blame the connection', () => {
+  // Arrange
+  const show = () => (
+    <>
+      <a href="/privacy" onClick={(event) => event.preventDefault()}>
+        Privacy
+      </a>
+      <OfflineNotice />
+    </>
+  )
+  website.isSilent = true
+  const { rerender } = render(show())
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'Privacy' }))
+
+  // Assert
+  expect(
+    screen.getByText('“Privacy” opens when this website answers.'),
+  ).toBeVisible()
+
+  // Act
+  website.isSilent = false
+  rerender(show())
+
+  // Assert
+  expect(screen.getByText('“Privacy” opens now.')).toBeVisible()
+  expect(screen.queryByText(/connection/)).toBeNull()
 })

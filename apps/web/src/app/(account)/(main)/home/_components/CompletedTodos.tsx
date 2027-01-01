@@ -28,7 +28,6 @@ import {
   JOURNAL_SEARCH_ELEMENT_ID,
 } from '@/lib/showJournal'
 import { splitSearchWords } from '@/lib/splitSearchWords'
-import { toLocalDayKey } from '@/lib/toLocalDayKey'
 import { resolveCompletedJournalDateRange } from '@/lib/utils/resolveCompletedJournalDateRange'
 import {
   CompletedJournalSearchSchema,
@@ -43,6 +42,7 @@ import {
 import { CopyLinesButton } from './CopyLinesButton'
 import { describeDayCount } from './describeDayCount'
 import { describeScope } from './describePeriod'
+import { groupEntriesByDay } from './groupEntriesByDay'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { INLINE_BUTTON_CLASS } from './inlineButton'
 import {
@@ -484,25 +484,6 @@ function JournalDay({
       </div>
     </div>
   )
-}
-
-/**
- * Groups journal entries under the local calendar day they were completed on, newest day first.
- * {@link CompletedTodosContent} calls it for the pages loaded so far.
- * @param entries - Loaded entries, newest first.
- * @returns Pairs of a YYYY-MM-DD day and its entries.
- * @example groupEntriesByDay(entries) // => [['2026-12-30', [entry]], ['2026-12-29', [entry, entry]]]
- */
-function groupEntriesByDay(
-  entries: DayDetailTask[],
-): [day: string, entries: DayDetailTask[]][] {
-  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const entriesByDay = new Map<string, DayDetailTask[]>()
-  for (const entry of entries) {
-    const day = toLocalDayKey(entry.completedAt, browserZone)
-    entriesByDay.set(day, [...(entriesByDay.get(day) ?? []), entry])
-  }
-  return [...entriesByDay].sort(([left], [right]) => right.localeCompare(left))
 }
 
 /**
