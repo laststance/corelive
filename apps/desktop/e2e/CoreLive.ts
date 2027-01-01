@@ -1,7 +1,7 @@
 // fallow-ignore-file unused-class-member -- the tests reach the methods through the fixture `mac`
 import { execFileSync, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdirSync, readdirSync, statSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -393,6 +393,31 @@ export class CoreLive {
     await place.click()
     await place.waitFor({ state: 'hidden' })
     await this.closeDetails()
+  }
+
+  /** Waits until this Mac has put a finished line away. Until then the line goes along with its note.
+   * No window shows that, so it is read from the file. CoreLive does it with a sync, when the line is 5 seconds old.
+   * @example await app.putsAway('Water the plants')
+   */
+  async putsAway(words: string): Promise<void> {
+    const file = join(this.data, 'offline/workspaces/device.json')
+    const isPutAway = (): boolean => {
+      const { payload } = JSON.parse(readFileSync(file, 'utf8')) as {
+        payload: string
+      }
+      const { retiredCompletions } = JSON.parse(payload) as {
+        retiredCompletions: Record<string, { title?: string }>
+      }
+      return Object.values(retiredCompletions).some(
+        ({ title }) => title === words,
+      )
+    }
+    const limit = Date.now() + 3 * APPEAR_LIMIT_MS
+    while (!isPutAway()) {
+      if (Date.now() > limit)
+        throw new Error(`The Mac has not put "${words}" away.`)
+      await this.comeBack()
+    }
   }
 
   /** Gives the writing of a deleted category another place in Details, and goes back to the note.

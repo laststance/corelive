@@ -53,7 +53,10 @@ const USUAL: Record<MacKind, number> = {
 const KINDS = Object.keys(USUAL) as MacKind[]
 
 /** What one person likes to do. Somebody who only ever renames and syncs finds other faults than an average. */
-type Habits = Record<MacKind, number>
+type Habits = Record<MacKind, number> & {
+  /** How often an act follows right after the one before. */
+  haste: number
+}
 
 export function makeHabits(random: Random): Habits {
   const entries = KINDS.map((kind) => [
@@ -61,10 +64,11 @@ export function makeHabits(random: Random): Habits {
     USUAL[kind] * random.pick([0, 1, 1, 3]),
   ])
   return {
-    ...(Object.fromEntries(entries) as Habits),
+    ...(Object.fromEntries(entries) as Record<MacKind, number>),
     // Without these nothing can go wrong.
     write: USUAL.write,
     sync: USUAL.sync,
+    haste: random.pick([0, 0, 0.5, 0.9]),
   }
 }
 
@@ -275,6 +279,17 @@ function makeMeanwhile(
  * @returns An act that fits now, although CoreLive can still refuse it.
  */
 export function makeAct(
+  world: World,
+  devices: readonly Device[],
+  habits: Habits,
+  random: Random,
+): Act {
+  const act = makeNextAct(world, devices, habits, random)
+  return random.chance(habits.haste) ? { ...act, soon: true } : act
+}
+
+/** Makes up what comes next, without saying when. */
+function makeNextAct(
   world: World,
   devices: readonly Device[],
   habits: Habits,

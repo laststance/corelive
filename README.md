@@ -112,7 +112,7 @@ To see whether a test of the Mac app or of the website fails by chance, start th
 
 `pnpm test:never-lose` makes up what a person does on one Mac, on two Macs and on the website: writing, finishing, Undo, categories, and syncs that break off. It uses the real files, the real sync and a PostgreSQL. After each step it looks whether every word is still there. CI runs 250 such sequences on every pull request.
 
-A failure prints the shortest way to the fault, step by step, and the seed that repeats it: `NEVER_LOSE_SEED=7 pnpm test:never-lose`. `apps/web/src/test/twoMacs/neverLose/knownFaults.ts` has the faults that are not repaired yet. When one is repaired, its test fails until the entry moves to the cases that have to stay right.
+A failure prints the shortest way to the fault, step by step, and the seed that repeats it: `NEVER_LOSE_SEED=7 pnpm test:never-lose`. `apps/web/src/test/twoMacs/neverLose/knownFaults.ts` has the faults that are not repaired yet. When one is repaired, its test fails until the entry moves to the cases that have to stay right. A change in how the sequences are made gives every seed another meaning, so keep the steps and not the seed.
 
 For more sequences, start the workflow `Never lose writing` by hand.
 
