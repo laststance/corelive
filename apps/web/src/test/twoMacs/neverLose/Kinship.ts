@@ -36,20 +36,30 @@ export class Kinship {
     return isAgain
   }
 
+  /** All places that the deletions lead to from these, with these themselves. */
+  private followDeletions(places: readonly number[]): Set<number> {
+    const reached = new Set(places.map((place) => this.root(place)))
+    // A set that grows while it is read also hands out the new ones.
+    for (const place of reached)
+      for (const [from, into] of this.deletions)
+        if (this.isSame(from, place)) reached.add(this.root(into))
+    return reached
+  }
+
   /** Whether the person's deletions lead from one of the places to another.
    * @param fallback - General, which takes the writing when two categories were deleted into each other.
    * @example kinship.leadsTo([work], general, general) // => true after Work was deleted into General
    */
-  leadsTo(places: number[], to: number, fallback: number): boolean {
-    const reached = new Set(places.map((place) => this.root(place)))
-    let isCircle = false
-    for (const place of reached)
-      for (const [from, into] of this.deletions)
-        if (this.isSame(from, place)) {
-          isCircle ||= reached.has(this.root(into))
-          // A set that grows while it is read also hands out the new ones.
-          reached.add(this.root(into))
-        }
-    return reached.has(this.root(to)) || (isCircle && this.isSame(to, fallback))
+  leadsTo(places: readonly number[], to: number, fallback: number): boolean {
+    const reached = this.followDeletions(places)
+    if (reached.has(this.root(to))) return true
+    return (
+      this.isSame(to, fallback) &&
+      this.deletions.some(
+        ([from, into]) =>
+          reached.has(this.root(from)) &&
+          this.followDeletions([into]).has(this.root(from)),
+      )
+    )
   }
 }

@@ -1,5 +1,5 @@
 /** What CoreLive promises a person about their writing. */
-type Promised =
+export type Promised =
   /** CoreLive opens with the files as they are on the disk. */
   | 'it opens'
   /** Every word that was written and not deleted stands somewhere. */
@@ -13,7 +13,8 @@ type Promised =
   | 'a late Undo asks'
   | 'a late deletion asks'
   /** After a sync without a question, the Mac and the website show the same. */
-  | 'all agree'
+  | 'all have the same categories'
+  | 'all have the same finished lines'
   | 'a question takes an answer'
   /** A sync ends, and nothing waits for ever. */
   | 'sync comes to rest'

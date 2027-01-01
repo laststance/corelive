@@ -15,7 +15,7 @@ type WebsiteLine = WebsiteLook['lines'][number]
 interface LastChange {
   step: number
   by: Device
-  what: string
+  what: 'finished' | 'changed' | 'taken back'
 }
 
 export class LateChanges {
@@ -53,10 +53,10 @@ export class LateChanges {
     if (side) this.checkDeletions(before, after, side)
   }
 
-  /** Whether the person has changed this line on another device than this one. */
-  isChangedElsewhere(lineId: string, here: Device): boolean {
+  /** What the person has done last with a line on another device than this one, or null. */
+  newsOfLine(lineId: string, here: Device): LastChange['what'] | null {
     const last = this.lines.get(lineId)
-    return last !== undefined && last.by !== here
+    return last && last.by !== here ? last.what : null
   }
 
   private checkDeletions(
@@ -78,19 +78,23 @@ export class LateChanges {
   /** What a Mac has not heard yet about a category of the website, or null. */
   private newsOf(
     category: WebsiteLook['categories'][number],
-    { lines }: WebsiteLook,
+    { categories, lines }: WebsiteLook,
     { name, seen }: MacSide,
   ): string | null {
     const known = seen.categories.find(({ id }) => id === category.id)
     if (!known) return null
     if (known.name !== category.name)
       return `it had got this name in the place of "${known.name}"`
-    if (known.parentId !== category.parentId && category.parentId !== null)
-      return 'it had been moved into another category'
+    // One whose main category was deleted becomes a main one. Nobody has chosen that.
+    const isLeftAlone =
+      known.parentId === category.parentId ||
+      (category.parentId === null &&
+        !categories.some(({ id }) => id === known.parentId))
+    if (!isLeftAlone) return 'it had been moved to another place'
     const line = lines.find(
       ({ id, categoryId }) =>
         categoryId === category.id &&
-        this.isChangedElsewhere(id, name) &&
+        this.newsOfLine(id, name) &&
         !seen.lines.some((each) => each.id === id),
     )
     return line ? `"${line.title}" had been finished in it` : null

@@ -8,13 +8,29 @@
  */
 import type { Act } from './acts'
 import type { Fault } from './runSequence'
+import type { Promised } from './Violation'
+import type { Sign } from './World'
 
 interface KnownFault {
   issue: number
   what: string
-  /** Whether a fault is this one. It names as little as it can, so that a new fault does not hide behind it. */
-  isIt: (fault: Fault) => boolean
+  /** The promises that it breaks, and what was there on the way. Any one of each makes a fault this one. */
+  promised: readonly Promised[]
+  signs?: readonly Sign[]
   acts: readonly Act[]
+}
+
+/** Whether a fault is a known one. An entry says as little as it can, or a new fault could hide behind it.
+ * @example KNOWN_FAULTS.find((known) => isKnown(fault, known))?.issue // => 364
+ */
+export function isKnown(
+  { violation, signs }: Fault,
+  known: Pick<KnownFault, 'promised' | 'signs'>,
+): boolean {
+  return (
+    known.promised.includes(violation.promised) &&
+    (!known.signs || known.signs.some((sign) => signs.has(sign)))
+  )
 }
 
 const makeWork: Act = {
@@ -29,14 +45,14 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 370,
     what: 'a category that gets an old name again melts into the old one',
-    isIt: ({ signs, violation }) =>
-      signs.has('a name that is used again') &&
-      [
-        'it opens',
-        'no word is lost',
-        'nothing moves by itself',
-        'all agree',
-      ].includes(violation.promised),
+    promised: [
+      'it opens',
+      'no word is lost',
+      'nothing moves by itself',
+      'all have the same categories',
+      'all have the same finished lines',
+    ],
+    signs: ['a name that is used again'],
     acts: [
       makeWork,
       syncMacBook,
@@ -50,8 +66,8 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 370,
     what: 'CoreLive does not open when two categories were deleted into each other in two places',
-    isIt: ({ signs, violation }) =>
-      signs.has('deletions in two places') && violation.promised === 'it opens',
+    promised: ['it opens'],
+    signs: ['deletions in two places'],
     acts: [
       makeWork,
       { on: 'MacBook', do: 'make', name: 'Books', inside: null },
@@ -64,7 +80,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 364,
     what: 'a late deletion takes a category that was changed elsewhere',
-    isIt: ({ violation }) => violation.promised === 'a late deletion asks',
+    promised: ['a late deletion asks'],
     acts: [
       makeWork,
       syncMacBook,
@@ -76,7 +92,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 364,
     what: 'a late Undo takes a line back that was moved elsewhere',
-    isIt: ({ violation }) => violation.promised === 'a late Undo asks',
+    promised: ['a late Undo asks'],
     acts: [
       makeWork,
       { on: 'MacBook', do: 'write', words: 'Tea', in: 'General' },
@@ -92,7 +108,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 364,
     what: 'the second try after a deleted category replaces a choice that was made elsewhere',
-    isIt: ({ violation }) => violation.promised === 'a late change asks',
+    promised: ['a late change asks'],
     acts: [
       makeWork,
       { on: 'MacBook', do: 'make', name: 'Garden', inside: null },
@@ -110,11 +126,13 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 384,
     what: 'a new subcategory leaves the list when its main category was moved meanwhile',
-    isIt: ({ signs, violation }) =>
-      signs.has('a third level') &&
-      ['no word is lost', 'all agree', 'nothing moves by itself'].includes(
-        violation.promised,
-      ),
+    promised: [
+      'no word is lost',
+      'nothing moves by itself',
+      'all have the same categories',
+      'all have the same finished lines',
+    ],
+    signs: ['a third level'],
     acts: [
       makeWork,
       syncMacBook,
@@ -127,10 +145,11 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 388,
     what: 'a new subcategory never comes to the website when its main category has just become one',
-    isIt: ({ signs, violation }) =>
-      signs.has('a category that was refused in silence') &&
-      !signs.has('a third level') &&
-      violation.promised === 'all agree',
+    promised: [
+      'all have the same categories',
+      'all have the same finished lines',
+    ],
+    signs: ['a category that was refused in silence'],
     acts: [
       { on: 'MacBook', do: 'make', name: 'Home', inside: 'General' },
       syncMacBook,
@@ -142,9 +161,8 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 389,
     what: 'Undo on a copied Mac does not reach a line that was not sent yet',
-    isIt: ({ signs, violation }) =>
-      signs.has('a copy of lines that were not sent yet') &&
-      violation.promised === 'an undone line stays open',
+    promised: ['an undone line stays open'],
+    signs: ['a copy of lines that were not sent yet'],
     acts: [
       { on: 'MacBook', do: 'write', words: 'Rent', in: 'General' },
       { on: 'MacBook', do: 'finish', words: 'Rent' },
@@ -155,9 +173,8 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 390,
     what: 'older lines stay in the other category after a refused deletion is given up',
-    isIt: ({ signs, violation }) =>
-      signs.has('a deletion that was given up') &&
-      violation.promised === 'all agree',
+    promised: ['all have the same finished lines'],
+    signs: ['a deletion that was given up'],
     acts: [
       makeWork,
       { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
@@ -171,8 +188,7 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 395,
     what: 'Details asks for the category of a line that was undone, and takes no answer',
-    isIt: ({ violation }) =>
-      violation.promised === 'a question takes an answer',
+    promised: ['a question takes an answer'],
     acts: [
       makeWork,
       { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
@@ -186,15 +202,16 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 366,
     what: 'a Mac never hears of a change of a line that it has settled',
-    isIt: ({ signs, violation }) =>
-      (signs.has('the Undo of a deletion on the website') ||
-        signs.has('a category that was deleted in two places') ||
-        signs.has('a line that another Mac has changed')) &&
-      [
-        'all agree',
-        'an undone line stays open',
-        'nothing moves by itself',
-      ].includes(violation.promised),
+    promised: [
+      'all have the same finished lines',
+      'an undone line stays open',
+      'nothing moves by itself',
+    ],
+    signs: [
+      'the Undo of a deletion on the website',
+      'a category that was deleted in two places',
+      'a line that another Mac has changed',
+    ],
     acts: [
       makeWork,
       { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },

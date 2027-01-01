@@ -92,8 +92,9 @@ export class MacSide {
   readonly written = new Map<string, Written>()
   /** The mark of each category that this Mac has or had. */
   readonly marks = new Map<string, number>()
-  /** The step of the last sync in which this Mac heard of the website, and what stood there then. */
+  /** The step of the last complete sync. Only then a Mac hears what became of its finished lines. */
   seenStep = -1
+  /** What stood on the website when this Mac last reached it. Every sync begins with the categories. */
   seen: WebsiteLook = { categories: [], lines: [] }
   /** What this Mac showed of a finished line before the person changed it here; since the last sync. */
   readonly changedHere = new Map<string, ShownRecord>()
@@ -225,7 +226,11 @@ export class MacSide {
    */
   expect(
     words: string,
-    wanted: { state?: 'open' | 'finished'; categoryId?: string } = {},
+    wanted: {
+      state?: 'open' | 'finished'
+      categoryId?: string
+      completedAt?: number
+    } = {},
   ): void {
     const line = this.line(words)
     const record = this.record(words)
@@ -237,7 +242,7 @@ export class MacSide {
       recordId: record?.id ?? before?.recordId,
       notes: line ? [this.markOf(line.categoryId)] : (before?.notes ?? []),
       places: record && categoryId ? [this.markOf(categoryId)] : [],
-      times: record ? [record.completedAt] : [],
+      times: record ? [wanted.completedAt ?? record.completedAt] : [],
     })
   }
 

@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest'
 
 import { describeIfDb } from '@/server/procedures/describeIfDb'
 
-import { KEPT, KNOWN_FAULTS } from './knownFaults'
+import { isKnown, KEPT, KNOWN_FAULTS } from './knownFaults'
 import {
   describeFault,
   fewAtOnce,
@@ -26,6 +26,13 @@ const onlySeed = process.env.NEVER_LOSE_SEED
 const longRun = process.env.NEVER_LOSE_SEQUENCES
 const firstSeed = Number(onlySeed ?? process.env.NEVER_LOSE_FIRST_SEED ?? 1)
 const sequences = onlySeed ? 1 : Number(longRun ?? 400)
+if (
+  !Number.isInteger(firstSeed) ||
+  !(Number.isInteger(sequences) && sequences > 0)
+)
+  throw new Error(
+    'The seed and the number of sequences have to be whole numbers',
+  )
 /** No new sequence begins after this time. A slow computer then does fewer of the same ones. */
 const timeLimit = longRun ? 300 * MINUTE : MINUTE
 
@@ -52,7 +59,7 @@ describeIfDb('a person with one Mac, two Macs or the website too', () => {
       // Somebody who repeats one seed wants to see its fault, also a known one.
       const known = onlySeed
         ? undefined
-        : KNOWN_FAULTS.find(({ isIt }) => isIt(fault))
+        : KNOWN_FAULTS.find((each) => isKnown(fault, each))
       const name = known ? `#${known.issue}` : 'NEW'
       met.set(name, (met.get(name) ?? 0) + 1)
       if (longRun)
@@ -81,17 +88,14 @@ describeIfDb('a person with one Mac, two Macs or the website too', () => {
     expect(fault && describeFault(fault)).toBeNull()
   })
 
-  test.each(KNOWN_FAULTS)(
-    'still meets #$issue: $what',
-    async ({ issue, acts, isIt }) => {
-      // Act
-      const fault = await repeat(acts)
+  test.each(KNOWN_FAULTS)('still meets #$issue: $what', async (known) => {
+    // Act
+    const fault = await repeat(known.acts)
 
-      // Assert
-      expect(
-        fault !== null && isIt(fault),
-        `#${issue} does not happen any more. Move it from KNOWN_FAULTS to KEPT in knownFaults.ts, so that it cannot come back unseen.`,
-      ).toBe(true)
-    },
-  )
+    // Assert
+    expect(
+      fault && isKnown(fault, known),
+      `#${known.issue} does not happen any more. Move it from KNOWN_FAULTS to KEPT in knownFaults.ts, so that it cannot come back unseen.`,
+    ).toBe(true)
+  })
 })

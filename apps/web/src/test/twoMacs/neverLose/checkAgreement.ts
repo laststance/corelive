@@ -32,7 +32,7 @@ export function checkAgreement(side: MacSide, website: WebsiteLook): void {
     [...paths.values()].toSorted().join(', ')
   if (list(here) !== list(there))
     throw new Violation(
-      'all agree',
+      'all have the same categories',
       `after a complete sync the ${name} has the categories ${list(here)}, and the website has ${list(there)}`,
     )
 
@@ -51,7 +51,7 @@ export function checkAgreement(side: MacSide, website: WebsiteLook): void {
     const theirs = counted.get(id) ?? 'no such finished line'
     if (mine !== theirs)
       throw new Violation(
-        'all agree',
+        'all have the same finished lines',
         `after a complete sync the ${name} has ${mine}, and the website has ${theirs}`,
       )
   }

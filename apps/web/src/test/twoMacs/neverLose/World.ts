@@ -279,12 +279,10 @@ export class World {
       state: act.do === 'undo' ? 'open' : 'finished',
     }
     if (act.do === 'undo') side.lastUndone = await mac.undo(record.id)
-    else if (act.do === 'correct the time')
-      await mac.correctTime(
-        record.id,
-        record.completedAt - act.daysEarlier * DAY,
-      )
-    else {
+    else if (act.do === 'correct the time') {
+      wanted.completedAt = record.completedAt - act.daysEarlier * DAY
+      await mac.correctTime(record.id, wanted.completedAt)
+    } else {
       wanted.categoryId = need(side.find(act.to)).id
       await mac.move(record.id, act.to)
     }
@@ -447,7 +445,6 @@ export class World {
     if (brokenMeanwhile) throw brokenMeanwhile as Error
     if (trouble === 'offline') return
     await this.noteWebsite(side.name)
-    side.seenStep = this.step
     side.seen = this.website
     const isComplete = !trouble && ends.at(-1) === 'idle'
     if (!trouble && !isComplete)
@@ -459,6 +456,7 @@ export class World {
     // A lost word is worse than two lists that differ, so it is looked for first.
     side.checkWriting()
     if (isComplete) {
+      side.seenStep = this.step
       side.changedHere.clear()
       side.changedCategories.clear()
       side.hasDeleted = false
@@ -544,9 +542,10 @@ export class World {
     }
     for (const { look, name } of this.macs.values())
       if (
-        look.finished.some(({ id }) =>
-          this.lateChanges.isChangedElsewhere(id, name),
-        )
+        look.finished.some(({ id }) => {
+          const news = this.lateChanges.newsOfLine(id, name)
+          return news === 'changed' || news === 'taken back'
+        })
       )
         this.met.add('a line that another Mac has changed')
   }
