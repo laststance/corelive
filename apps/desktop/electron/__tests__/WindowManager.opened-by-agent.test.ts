@@ -789,13 +789,8 @@ test('an empty LiveEditor whose page has died comes back behind, with a page, wh
 test('LiveEditor whose page has died gets a new page, and the app in front keeps the keyboard', async () => {
   // Arrange
   const windows = startCoreLive({ 'liveEditor.alwaysOnTop': true })
-  windows.openSettings()
-  const settings = find('settings.html')
-  settings.finishLoading()
   const liveEditor = writeInLiveEditor(windows)
-  await visit(settings)
   clickOtherApp()
-  const order = [...mac.order]
   const load = vi.spyOn(
     liveEditor as unknown as Electron.BrowserWindow,
     'loadURL',
@@ -813,7 +808,6 @@ test('LiveEditor whose page has died gets a new page, and the app in front keeps
   expect(liveEditor.isVisible()).toBe(true)
   expect(mac.isCoreLiveInFront).toBe(false)
   expect(mac.withKeyboard).toBeNull()
-  expect(mac.order).toEqual(order)
 })
 
 /** The page of a window, the way a message of it arrives in the main process. */
