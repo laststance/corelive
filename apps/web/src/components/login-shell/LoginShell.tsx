@@ -5,6 +5,7 @@ import {
   getLiveEditorSettingsAPI,
   isElectronEnvironment,
 } from '@corelive/desktop-contract/client'
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import { ChevronLeft } from 'lucide-react'
 import Link from 'next/link'
 import {
@@ -320,10 +321,12 @@ function WindowFrame({
 
   return (
     <main className="flex h-screen w-full flex-col bg-background">
-      <div
-        aria-hidden="true"
-        className="h-10 shrink-0 [-webkit-app-region:drag]"
-      />
+      {/* The name stands beside the traffic lights, as the title of a window of macOS does. */}
+      <p className="flex h-10 shrink-0 items-center justify-center type-small font-semibold [-webkit-app-region:drag]">
+        <span>
+          CoreLive <StageLabel />
+        </span>
+      </p>
       {/* Somebody who enlarges the text has to scroll. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
         <div hidden={isHelpOpen}>

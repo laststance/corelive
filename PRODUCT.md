@@ -6,6 +6,12 @@
 
 web
 
+## Stage
+
+CoreLive is an alpha. It changes often, and a change can break something that worked before. Breaking changes are welcome, and an older Mac app may stop syncing until it is updated. What a person wrote is never lost.
+
+People read "Alpha" beside the name and behind each version. `packages/desktop-contract/src/release-stage.ts` holds the word. The version itself stays `X.Y.Z`, because a suffix would cut installed apps off from updates.
+
 ## Users
 
 CoreLive is for one person on a Mac who finishes many small things in a day and forgets most of them by the evening. That person writes lines while working, finishes them one at a time, and wants to see later that the day was not empty.

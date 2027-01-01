@@ -182,7 +182,7 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
   const isInSafari = useIsSafari()
   // Without scripts the page describes the disk image, so Safari gets that one then.
   const address = isInSafari ? '/download/mac' : '/download/mac?file=dmg'
-  const version = describeDownload(release, isInSafari ? 'zip' : 'dmg')
+  const downloadText = describeDownload(release, isInSafari ? 'zip' : 'dmg')
   // Without scripts, and before they run, everyone with a mouse gets the button for a Mac.
   const isOnMac = useSyncExternalStore(subscribeToNothing, isMac, () => true)
   const [isPressed, setIsPressed] = useState(false)
@@ -249,8 +249,8 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
           ) : (
             <>
               <NeededMac />
-              {version && (
-                <p className="mt-1 text-muted-foreground">{version}</p>
+              {downloadText && (
+                <p className="mt-1 text-muted-foreground">{downloadText}</p>
               )}
             </>
           )}

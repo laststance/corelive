@@ -2,6 +2,8 @@
 
 CoreLive is the done notepad for Mac: press ⌘ Enter, and the line stays in your note and in your year, without an account.
 
+CoreLive is in alpha: it changes often, and a new version can work differently. Your notes stay in a file on your Mac. [What Alpha means](https://www.corelive.app/help/alpha), and how to keep a copy.
+
 You need no account and no connection. **Your year** shows the lines you finished on each of the last 365 days.
 
 ## Install

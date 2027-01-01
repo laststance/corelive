@@ -94,7 +94,7 @@ jobs:
         run: |
           test -f apps/desktop/dist-electron/renderer/index.html
           pnpm exec playwright-core install --no-shell chromium
-          pnpm exec vitest run --config vitest.config.tools.ts apps/desktop/scripts/finished-lines.test.ts apps/desktop/scripts/finished-line-keys.test.ts
+          pnpm exec vitest run --config vitest.config.tools.ts apps/desktop/scripts/finished-lines.test.ts apps/desktop/scripts/finished-line-keys.test.ts apps/desktop/scripts/update-line.test.ts
 
       - name: Upload build artifacts
         if: github.event_name == 'push' && github.ref_type == 'tag'
@@ -176,7 +176,7 @@ jobs:
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" "${release_files[@]}" --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" "${release_files[@]}" --generate-notes
+            gh release create "${GITHUB_REF_NAME}" "${release_files[@]}" --generate-notes --title "${GITHUB_REF_NAME} $(sed -n "s/^export const RELEASE_STAGE: string = '\(.*\)'$/\1/p" packages/desktop-contract/src/release-stage.ts)"
           fi
 
   security-scan:

@@ -1,6 +1,7 @@
 'use client'
 
 import { useUser } from '@clerk/nextjs'
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import {
   BookOpen,
   ChevronDown,
@@ -291,6 +292,10 @@ export const AppSidebar = function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
+          {/* The head belongs to the account, so the name has its place here. */}
+          <p className="px-2 pb-1 type-small font-medium text-muted-foreground">
+            CoreLive <StageLabel />
+          </p>
         </SidebarFooter>
       </Sidebar>
       <CategoryManageDialog
