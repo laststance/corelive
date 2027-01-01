@@ -6,12 +6,15 @@ import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy
 import { uniqueTaskLines } from '@corelive/live-editor/checkbox-lines'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useId, useRef, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { z } from 'zod'
 
 import { categoryRefusalCopy } from '../editor/categoryCopy'
 import { SelectField } from '../SelectField'
 
+import { describeUnsaved } from './describeUnsaved'
+import { useStayAtEscape } from './hooks/useStayAtEscape'
+import { useSettingsSectionSelected } from './SettingsNavigation'
 import { useSettings } from './SettingsProvider'
 
 const STORAGE_KEY = 'corelive-daily-lines'
@@ -22,6 +25,10 @@ const EditedSchema = z.object({
 })
 type Edited = z.infer<typeof EditedSchema>
 const UNCHANGED: Edited = { text: null, categoryId: null }
+
+/** What stands beside the buttons. */
+type Message =
+  { kind: 'saved' | 'off' | 'waits' } | { kind: 'refused'; text: string }
 
 /** Keeps a list that waits for Save, so that a restart for an update or a quit does not lose it.
  * @example keepEdited(UNCHANGED) // after Save
@@ -69,26 +76,22 @@ export function DailyLinesSetting({
   const formId = useId()
   const field = useRef<HTMLTextAreaElement>(null)
   const [edited, setEdited] = useState(readEdited)
-  const [message, setMessage] = useState<{
-    kind: 'saved' | 'refused'
-    text: string
-  } | null>(null)
+  const [message, setMessage] = useState<Message | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const isSelected = useSettingsSectionSelected('Daily lines')
   const isReady = snapshot.phase === 'ready'
-  const savedText = isReady ? snapshot.dailyLines.lines.join('\n') : ''
+  const saved = isReady ? snapshot.dailyLines : { categoryId: null, lines: [] }
+  const savedText = saved.lines.join('\n')
   // The mark in the list of sections also counts for a list from before the restart.
   useCycleEffect(() => {
     if (isReady && edited.text !== null) onChanged?.(edited.text !== savedText)
     // Later changes say so themselves.
   }, [isReady])
-  // The note does not exist yet, so there is nothing to add lines to.
-  if (snapshot.phase !== 'ready') return null
 
-  const live = snapshot.categories.filter(
+  const live = (isReady ? snapshot.categories : []).filter(
     (category) => !category.removed && !category.historical,
   )
   const { ordered, paths } = createCategoryHierarchy(live)
-  const saved = snapshot.dailyLines
   /** The id when the category is still there: it can be deleted while the form is open. */
   const ifLive = (id: string | null | undefined): string | undefined =>
     live.find((category) => category.id === id)?.id
@@ -99,6 +102,11 @@ export function DailyLinesSetting({
   const text = edited.text ?? savedText
   const categoryId = ifLive(edited.categoryId) ?? savedCategoryId
   const isChanged = text !== savedText || categoryId !== savedCategoryId
+  const explain = useCallback(() => setMessage({ kind: 'waits' }), [])
+  // Escape would put the window away, and the lines would look saved.
+  useStayAtEscape(isReady && isSelected && isChanged, explain)
+  // The note does not exist yet, so there is nothing to add lines to.
+  if (!isReady) return null
 
   /** Takes over what the writer changed, and says whether it still differs from what is saved.
    * @example edit({ text: 'Take the vitamins' })
@@ -153,13 +161,7 @@ export function DailyLinesSetting({
       // Without the saved list to follow, the form keeps what was typed.
       if (!outcome.isUnread) setEdited(UNCHANGED)
       keepEdited(UNCHANGED)
-      setMessage({
-        kind: 'saved',
-        text:
-          lines.length === 0
-            ? 'Saved. Daily lines are off.'
-            : `Saved. Your lines go to ${paths.get(categoryId) ?? 'your note'}.`,
-      })
+      setMessage({ kind: lines.length === 0 ? 'off' : 'saved' })
       // Save is off now, so the focus goes back to the lines when they are writable again.
       requestAnimationFrame(() => field.current?.focus())
       onChanged?.(false)
@@ -174,6 +176,26 @@ export function DailyLinesSetting({
     setMessage(null)
     onChanged?.(false)
     field.current?.focus()
+  }
+
+  /** Writes the sentence beside the buttons. It names the category that the list above it shows, because the one
+   * of the last save can be renamed or deleted since.
+   * @example describe({ kind: 'off' }) // => 'Saved. Daily lines are off.'
+   */
+  const describe = (said: Message | null): string | undefined => {
+    switch (said?.kind) {
+      case 'refused':
+        return said.text
+      case 'off':
+        return 'Saved. Daily lines are off.'
+      case 'waits':
+        return describeUnsaved('Save')
+      case 'saved':
+        return `Saved. Your lines go to ${paths.get(categoryId) ?? 'your note'}.`
+      case undefined:
+        // The other settings are saved at once, so this one has to say that it waits.
+        return isChanged ? 'Not saved yet.' : undefined
+    }
   }
 
   return (
@@ -247,8 +269,7 @@ export function DailyLinesSetting({
               : 'type-small text-muted-foreground'
           }
         >
-          {/* The other settings are saved at once, so this one has to say that it waits. */}
-          {message?.text ?? (isChanged ? 'Not saved yet.' : undefined)}
+          {describe(message)}
         </p>
       </div>
     </form>

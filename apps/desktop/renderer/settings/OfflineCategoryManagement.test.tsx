@@ -280,7 +280,7 @@ test('a deletion that cannot work says why in the form, and deletes nothing', as
 
   // Assert
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'A category called "Deep work" already exists at the top level.',
+    'There is a category called Deep work at the top level already.',
   )
   expect(screen.getByRole('button', { name: 'Edit Work' })).toBeVisible()
   expect(command).not.toHaveBeenCalled()
@@ -308,7 +308,7 @@ test('keeps the form open and shows the duplicate-name copy inline when main ref
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<OfflineCategoryManagement />, {
-    categories: [GENERAL_CATEGORY, WORK],
+    categories: [GENERAL_CATEGORY],
   })
   fake.api.categories.command.mockResolvedValueOnce({
     ok: false,
@@ -322,7 +322,7 @@ test('keeps the form open and shows the duplicate-name copy inline when main ref
 
   // Assert
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    `There's already a category called "Work" here.`,
+    'There is a category called Work at the top level already.',
   )
   expect(screen.getByLabelText('Name')).toHaveValue('Work')
 })

@@ -190,7 +190,7 @@ describe('SharedCategoryPicker', () => {
 
     // Assert
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'There\'s already a category called "Work" here.',
+      'There is a category called Work at the top level already.',
     )
     expect(screen.getByLabelText('Name')).toHaveValue('Work')
     expect(screen.getByRole('form', { name: 'New category' })).toBeVisible()

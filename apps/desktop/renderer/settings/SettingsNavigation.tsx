@@ -202,8 +202,8 @@ export function SettingsNavigation({
           <label
             hidden={section === null}
             style={NO_DRAG_REGION_STYLE}
-            // The buttons of the window stand before it.
-            className="relative ml-[68px] inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden"
+            // The buttons of the window stand before it, and Help after it. A long name gets cut before Help has to go below.
+            className="relative ml-[68px] inline-flex max-w-fit min-w-0 grow basis-32 items-center rounded-lg bg-muted min-[520px]:hidden"
           >
             <CurrentIcon
               aria-hidden="true"
@@ -211,7 +211,7 @@ export function SettingsNavigation({
             />
             <select
               aria-label="Current settings section"
-              className="min-h-9 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pr-8 pl-9 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+              className="min-h-9 w-full min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pr-8 pl-9 text-sm font-medium text-ellipsis focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
               value={current}
               onChange={(event) => {
                 const next = SECTIONS[event.currentTarget.selectedIndex]
@@ -230,7 +230,7 @@ export function SettingsNavigation({
             />
           </label>
           <div
-            className="relative max-[519px]:basis-full min-[520px]:mb-1"
+            className="relative max-[519px]:order-1 max-[519px]:basis-full min-[520px]:mb-1"
             style={NO_DRAG_REGION_STYLE}
           >
             <Search
@@ -261,7 +261,7 @@ export function SettingsNavigation({
           </div>
           {found && (
             <div
-              className="flex flex-col gap-0.5 max-[519px]:max-h-[60dvh] max-[519px]:basis-full max-[519px]:overflow-y-auto"
+              className="flex flex-col gap-0.5 max-[519px]:order-1 max-[519px]:max-h-[60dvh] max-[519px]:basis-full max-[519px]:overflow-y-auto"
               style={NO_DRAG_REGION_STYLE}
             >
               <p
@@ -331,7 +331,8 @@ export function SettingsNavigation({
             })}
           <Button
             variant="ghost"
-            className="mt-auto h-8 shrink-0 justify-start gap-1.5 px-2.5 font-normal text-muted-foreground max-[519px]:hidden pointer-coarse:h-11"
+            // In a narrow window it stands beside the menu, above the search.
+            className="h-8 shrink-0 justify-start gap-1.5 px-2.5 font-normal text-muted-foreground max-[519px]:ml-auto min-[520px]:mt-auto pointer-coarse:h-11"
             style={NO_DRAG_REGION_STYLE}
             title="Opens in your browser"
             onClick={() => openHelp(null)}

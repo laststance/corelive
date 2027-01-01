@@ -466,7 +466,7 @@ describe('LiveEditorSettings', () => {
     // Assert
     const general = screen.getByRole('region', { name: 'General' })
     expect(await within(general).findByRole('alert')).toHaveTextContent(
-      'Could not open the file. Please try again.',
+      'There is no such file yet, and CoreLive could not write one. Make room on your disk, and try again.',
     )
     const box = screen.getByLabelText('Shortcut')
     fireEvent.click(box)
@@ -596,7 +596,9 @@ describe('LiveEditorSettings', () => {
     ).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Open config.json' }))
     expect(
-      await screen.findByText('Could not open the file. Please try again.'),
+      await screen.findByText(
+        'There is no such file yet, and CoreLive could not write one. Make room on your disk, and try again.',
+      ),
     ).toBeVisible()
 
     // Act: the Settings window regains focus and the native reads now succeed.
@@ -618,7 +620,9 @@ describe('LiveEditorSettings', () => {
     expect(screen.getByText('70%')).toBeVisible()
     expect(screen.getByLabelText('Shortcut')).toHaveTextContent('⌥ space')
     expect(
-      screen.getByText('Could not open the file. Please try again.'),
+      screen.getByText(
+        'There is no such file yet, and CoreLive could not write one. Make room on your disk, and try again.',
+      ),
     ).toBeVisible()
     expect(getOpacityMock).toHaveBeenCalledTimes(2)
     expect(getShortcutMock).toHaveBeenCalledTimes(2)
