@@ -76,7 +76,9 @@ describe('GlobalError (root-layout error boundary)', () => {
 
     // Assert
     expect(
-      screen.getByText(/^Last try at \d\d:\d\d:\d\d\. It failed again\./),
+      screen.getByText(
+        /^Last try at \d{1,2}:\d\d:\d\d( [AP]M)?\. It failed again\./,
+      ),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus()
 

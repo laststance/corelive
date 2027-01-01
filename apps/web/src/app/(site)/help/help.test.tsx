@@ -1330,7 +1330,7 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.getByText(/Did you look for/)).toHaveTextContent('Settings')
+  expect(screen.getByText(/Did you mean/)).toHaveTextContent('Settings')
   cleanup()
 
   // Act: one word of a longer address says nothing about what a person wanted
@@ -1338,7 +1338,7 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.queryByText(/Did you look for/)).toBeNull()
+  expect(screen.queryByText(/Did you mean/)).toBeNull()
   cleanup()
 
   // Act
@@ -1346,7 +1346,7 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.queryByText(/Did you look for/)).toBeNull()
+  expect(screen.queryByText(/Did you mean/)).toBeNull()
 })
 
 // Value: protects=every reader; fails_when=a place of an article draws the marks of a text as they are, such as the stars of

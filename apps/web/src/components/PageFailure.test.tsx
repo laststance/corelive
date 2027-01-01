@@ -198,7 +198,7 @@ test('a try without any answer ends, and the button can be pressed again', async
   )
   expect(
     screen.getByText(
-      /^Last try at \d\d:\d\d:\d\d\. It takes longer than usual\.$/,
+      /^Last try at \d{1,2}:\d\d:\d\d( [AP]M)?\. It takes longer than usual\.$/,
     ),
   ).toBeVisible()
 })
@@ -363,6 +363,48 @@ test('a link that waits goes before the failed page', async () => {
   setWaitingPress(null)
 })
 
+// Value: protects=the last press counts, also when the website answers long after "Try again"; fails_when=the failed page loads itself and throws the pressed link away; no_claim=that Next.js opens the link.
+test('a link pressed after an unanswered try goes before the failed page', async () => {
+  // Arrange
+  vi.useFakeTimers()
+  const reload = vi
+    .spyOn(window.location, 'reload')
+    .mockImplementation(() => undefined)
+  const website = vi.fn().mockRejectedValue(new TypeError('Down'))
+  vi.stubGlobal('fetch', website)
+  render(
+    <RouteError error={new Error('Loading chunk 12 failed')} retry={vi.fn()} />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+  await act(async () => vi.advanceTimersByTimeAsync(20_000))
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This website does not answer right now.',
+  )
+
+  // Act
+  act(() => setWaitingPress('“Help”'))
+  website.mockResolvedValue(new Response())
+  await act(async () => vi.advanceTimersByTimeAsync(30_000))
+
+  // Assert
+  expect(reload).not.toHaveBeenCalled()
+  act(() => setWaitingPress(null))
+})
+
+// Value: protects=the help speaks of the very failure; fails_when=a page that lost its connection leads to the advice for a page that failed by itself; no_claim=the words of the help.
+test('a page that lost the connection leads to the help about that', () => {
+  // Act
+  render(
+    <RouteError error={new Error('Loading chunk 12 failed')} retry={vi.fn()} />,
+  )
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'What you can do' })).toHaveAttribute(
+    'href',
+    '/help/page-does-not-open#the-page-says-that-the-connection-was-lost',
+  )
+})
+
 // Value: protects=no way out leads to the error page of the browser; fails_when=a website that does not answer still offers its start page; no_claim=why nothing answers.
 test('a website that does not answer has no way out to another of its pages', async () => {
   // Arrange
@@ -466,6 +508,9 @@ test('while a link waits, the failed page does not promise to open itself', asyn
   expect(screen.getByRole('alert')).toHaveTextContent('You are offline.')
   expect(screen.getByRole('alert')).not.toHaveTextContent(/opens/)
   expect(screen.getByRole('status')).not.toHaveTextContent(/opens/)
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Press “Try again” to stay on this page.',
+  )
 
   // Act: the network is there, and the website is not yet.
   online.mockReturnValue(true)
