@@ -8,8 +8,11 @@ import appIcon from './app-icon.png'
 import { NavLink } from './NavLink'
 import { SITE_WIDTH_CLASS } from './siteWidth'
 
-/** On a phone the links stand closer, so that the name keeps its place beside them. */
-const LINK_CLASS = 'px-1.5 min-[24.375rem]:px-2.5 sm:px-4'
+/**
+ * On a phone the links stand closer, so that the name keeps its place beside them. Only their colors
+ * change slowly: a room that shrinks slowly would push the last link out of a window that gets narrow.
+ */
+const LINK_CLASS = 'px-1.5 transition-colors min-[24.375rem]:px-2.5 sm:px-4'
 
 /**
  * Name and main links of the public pages. The site layout renders it above every one of them, and
