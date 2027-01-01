@@ -76,7 +76,7 @@ export class MenuManager {
     /** Asks for the move to the Applications folder; false when CoreLive is there already. */
     private readonly offerMove: () => boolean = () => false,
     private readonly openDetails: () => void = () => undefined,
-    /** Opens Settings ▸ Updates, which has the answer of a check and the buttons of an update. */
+    /** Opens Settings ▸ General, which has the answer of a check and the buttons of an update. */
     private readonly openUpdates: () => void = () => undefined,
     /** What the menu does with a line of LiveEditor. */
     private readonly lines: { finish: () => void; add: () => void } = {
@@ -442,7 +442,7 @@ export class MenuManager {
   }
 
   /** Looks for an update when somebody chose it in the menu.
-   * The answer stands in Settings ▸ Updates: a dialog could come seconds later, over somebody who writes again.
+   * The answer stands in Settings ▸ General: a dialog could come seconds later, over somebody who writes again.
    * @returns Resolves after the check.
    * @example await menuManager.checkForUpdates()
    */

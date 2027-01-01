@@ -251,40 +251,45 @@ export const AppUpdateSettings = function AppUpdateSettings({
     // The "App Updates" card title collapsed into the Updates section <h2>
     // (design-review D1 flatten); the running-version line stays as a lead-in.
     <div className={cn('flex flex-col gap-3', className)}>
-      <p className="text-sm text-muted-foreground">
-        {appVersion
-          ? `You're running CoreLive ${withStage(appVersion)}.`
-          : 'Check for the latest CoreLive release.'}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            if (!isBusy) void handleCheckForUpdates()
-          }}
-          // Turned off, it would lose the focus to the page.
-          aria-disabled={isBusy}
-          aria-busy={isChecking}
-        >
-          <RefreshCw className={cn(isChecking && 'animate-spin')} aria-hidden />
+      <div className="settings-action-row flex items-center justify-between gap-4">
+        <p>
+          {appVersion
+            ? `You're running CoreLive ${withStage(appVersion)}.`
+            : 'Check for the latest CoreLive release.'}
+        </p>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (!isBusy) void handleCheckForUpdates()
+            }}
+            // Turned off, it would lose the focus to the page.
+            aria-disabled={isBusy}
+            aria-busy={isChecking}
+          >
+            <RefreshCw
+              className={cn(isChecking && 'animate-spin')}
+              aria-hidden
+            />
 
-          {isChecking
-            ? 'Checking…'
-            : downloadProgress
-              ? 'Downloading…'
-              : 'Check for updates'}
-        </Button>
+            {isChecking
+              ? 'Checking…'
+              : downloadProgress
+                ? 'Downloading…'
+                : 'Check for updates'}
+          </Button>
 
-        {update ? (
-          <UpdateButton
-            update={update}
-            onDownload={() => void handleDownload(update.version)}
-            onRestart={() => void handleRestartToUpdate()}
-            onLeave={() => status.current?.focus()}
-          />
-        ) : null}
+          {update ? (
+            <UpdateButton
+              update={update}
+              onDownload={() => void handleDownload(update.version)}
+              onRestart={() => void handleRestartToUpdate()}
+              onLeave={() => status.current?.focus()}
+            />
+          ) : null}
+        </div>
       </div>
 
       {statusMessage ? (

@@ -144,7 +144,7 @@ export interface LiveEditorTextColorPreset {
 export const LIVE_EDITOR_TEXT_COLOR_PRESETS: readonly LiveEditorTextColorPreset[] =
   [
     { id: 'default', label: 'Default', cssValue: 'var(--foreground)' },
-    { id: 'muted', label: 'Muted', cssValue: 'var(--muted-foreground)' },
+    { id: 'muted', label: 'Soft', cssValue: 'var(--muted-foreground)' },
     { id: 'accent', label: 'Accent', cssValue: 'var(--primary)' },
   ]
 

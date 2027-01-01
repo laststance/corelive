@@ -270,7 +270,7 @@ export interface SettingsWindowAPI {
   place: AppPlaceAPI
   updater: ElectronUpdaterAPI
   settings: ElectronSettingsAPI
-  /** Settings ▸ AI agents. The page names an agent by its id, and never a path or a command. */
+  /** Settings ▸ Connections. The page names an agent by its id, and never a path or a command. */
   agents: {
     list: () => Promise<AgentList>
     /** Connects (true) or disconnects (false) one agent. */
@@ -390,6 +390,8 @@ const SETTINGS_CATEGORY_COMMAND_TYPES: ReadonlySet<string> = new Set([
   'categorySetNotesOnly',
   'categoryReparent',
   'categoryDelete',
+  // "Open it" after a category was made here.
+  'select',
   'dailyLinesSet',
   'syncDetailAction',
 ])

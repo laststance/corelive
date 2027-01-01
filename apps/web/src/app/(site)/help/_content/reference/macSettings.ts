@@ -40,7 +40,7 @@ export const MAC_SETTINGS: ReferencePage = {
   unit: ['setting or button', 'settings and buttons'],
   groups: [
     {
-      title: 'Application',
+      title: 'General',
       entries: [
         {
           name: 'Show in Dock',
@@ -65,11 +65,47 @@ export const MAC_SETTINGS: ReferencePage = {
           words: 'install dmg downloads',
           text: 'Appears when CoreLive is not in the Applications folder. CoreLive moves there, and opens again. **Start at login**, the Chrome extension, updates and AI agents need it there.',
         },
+        {
+          name: 'Check for updates',
+          text: 'Looks for a new version now. CoreLive also looks by itself, a few seconds after it opens and then every 4 hours.',
+        },
+        {
+          name: 'Download',
+          text: 'Appears when there is a new version. Nothing is downloaded before you click it.',
+        },
+        {
+          name: 'Restart',
+          text: 'Appears when the new version is ready. It saves your writing, and opens CoreLive again with that version. CoreLive also installs it when you quit.',
+        },
+        {
+          name: 'Size of this window',
+          covers: ['Size of this window', 'Reset size'],
+          text: `**Reset size** makes the Settings window ${SETTINGS_POPOVER_DEFAULT_WIDTH_PX} by ${SETTINGS_POPOVER_DEFAULT_HEIGHT_PX} again. Drag an edge of the window to change its size.`,
+        },
+        {
+          name: 'Settings file',
+          covers: ['Settings file', 'Open config.json'],
+          text: '**Open config.json** opens the file with your window and shortcut settings. You do not need it, because Settings changes the same values.',
+        },
       ],
     },
     {
-      title: 'LiveEditor',
+      title: 'Appearance',
       entries: [
+        {
+          name: 'Mode',
+          words: 'dark light theme night',
+          text: 'Light, dark, or the same as your Mac.',
+          choices: ['Light', 'Dark', 'System'],
+          starts: 'System',
+        },
+        {
+          name: 'Palette',
+          words: 'theme color',
+          text: 'The colors of LiveEditor, Your year and Settings.',
+          choices: Object.values(THEME_FAMILY_LABEL),
+          starts: 'Default',
+        },
         {
           name: 'Font',
           text: 'The font of your writing.',
@@ -84,14 +120,14 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Text color',
-          text: 'The color of your writing. These follow the theme. Accent is there with each palette except Default.',
+          text: 'The color of your writing. These fit every palette. Accent is there with each palette except Default.',
           choices: labelsOf(LIVE_EDITOR_TEXT_COLOR_PRESETS),
           starts: 'Default',
         },
         {
           name: 'Custom',
           covers: ['Custom', 'Custom LiveEditor text color'],
-          text: 'Any other color for your writing. It stays the same in light and in dark, so check that you can read it in both.',
+          text: 'Any other color for your writing. It stays the same in light and in dark. CoreLive says so when it is hard to read in one of them.',
         },
         {
           name: 'Window opacity',
@@ -99,6 +135,11 @@ export const MAC_SETTINGS: ReferencePage = {
           text: `How solid the LiveEditor window is, from ${LIVE_EDITOR_OPACITY_MIN * 100}% to 100%. The slider in the ⋯ menu of LiveEditor is the same setting.`,
           starts: '100%',
         },
+      ],
+    },
+    {
+      title: 'LiveEditor',
+      entries: [
         {
           name: 'Show on all desktops',
           words: 'spaces fullscreen follow',
@@ -133,15 +174,6 @@ export const MAC_SETTINGS: ReferencePage = {
           starts: 'Off',
         },
         {
-          name: 'Reset',
-          text: 'Appears beside a setting after you changed it, and brings back its first value. Fonts, colors, sliders and the first shortcut have it. For **Clear delay**, **Clear finished lines** has to be on.',
-        },
-      ],
-    },
-    {
-      title: 'Finished lines',
-      entries: [
-        {
           name: 'Clear finished lines',
           words: 'remove hide completed automatically',
           text: 'Takes a finished line out of the note after a short time. The line is still in **Details** and in **Your year**.',
@@ -157,6 +189,35 @@ export const MAC_SETTINGS: ReferencePage = {
           text: `How long **Undo** stays below the note after you finish a line, from ${seconds(LIVE_EDITOR_TOAST_DURATION_MIN_MS)} to ${seconds(LIVE_EDITOR_TOAST_DURATION_MAX_MS)} seconds. In **Details** you can undo at any time.`,
           starts: `${seconds(DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS)} seconds`,
         },
+      ],
+    },
+    {
+      title: 'Shortcuts & sound',
+      entries: [
+        {
+          name: 'Shortcut',
+          words: 'hotkey global keyboard open toggle show hide backspace',
+          text: 'The keys that show and hide LiveEditor from any app. Click, then press the keys. [[⌘]], [[⌥]], [[⌃]] or [[⇧]] alone works too, and so does F1 to F24. [[esc]] cancels, and [[delete]] turns the shortcut off. Keys that macOS needs, such as those of Spotlight, are refused, and the button waits for other ones.',
+          starts: '⌥ Space',
+        },
+        {
+          name: 'Second shortcut',
+          text: 'More keys for the same thing. They have to differ from the first ones.',
+          starts: 'Not set',
+        },
+        {
+          name: 'Sound when LiveEditor opens',
+          words: 'mute silent audio noise',
+          text: 'Plays a short sound when a shortcut shows or hides LiveEditor.',
+          starts: 'On',
+        },
+        {
+          name: 'Which sound',
+          text: 'Which sound it is. **Shuffle all** plays another one each time.',
+          choices: ['Shuffle all', ...labelsOf(SHORTCUT_OPEN_SOUND_CUES)],
+          starts: 'Shuffle all',
+        },
+        { name: 'Preview', text: 'Plays the chosen sound.' },
       ],
     },
     {
@@ -181,54 +242,6 @@ export const MAC_SETTINGS: ReferencePage = {
       ],
     },
     {
-      title: 'Appearance',
-      entries: [
-        {
-          name: 'Mode',
-          words: 'dark light theme night',
-          text: 'Light, dark, or the same as your Mac.',
-          choices: ['Light', 'Dark', 'System'],
-          starts: 'System',
-        },
-        {
-          name: 'Palette',
-          words: 'theme color',
-          text: 'The colors of LiveEditor, Your year and Settings.',
-          choices: Object.values(THEME_FAMILY_LABEL),
-          starts: 'Default',
-        },
-      ],
-    },
-    {
-      title: 'Shortcuts & sound',
-      entries: [
-        {
-          name: 'Shortcut',
-          words: 'hotkey global keyboard open toggle show hide backspace',
-          text: 'The keys that show and hide LiveEditor from any app. Click, then press the keys. One key alone works too, such as the right [[⌥]]. [[esc]] cancels, and [[delete]] turns the shortcut off. Keys that macOS needs, such as those of Spotlight, are refused.',
-          starts: '⌥ Space',
-        },
-        {
-          name: 'Second shortcut',
-          text: 'More keys for the same thing. They have to differ from the first ones.',
-          starts: 'Not set',
-        },
-        {
-          name: 'Sound when LiveEditor opens',
-          words: 'mute silent audio noise',
-          text: 'Plays a short sound when a shortcut shows or hides LiveEditor.',
-          starts: 'On',
-        },
-        {
-          name: 'Which sound',
-          text: 'Which sound it is. **Shuffle all** plays another one each time.',
-          choices: ['Shuffle all', ...labelsOf(SHORTCUT_OPEN_SOUND_CUES)],
-          starts: 'Shuffle all',
-        },
-        { name: 'Preview', text: 'Plays the chosen sound.' },
-      ],
-    },
-    {
       title: 'Categories',
       text: 'LiveEditor has the same form. **Manage categories…** in its menu opens it.',
       entries: [
@@ -249,14 +262,21 @@ export const MAC_SETTINGS: ReferencePage = {
           choices: ['Top level'],
           starts: 'Top level',
           isOnlyPrompt: true,
-          fromData: ['CategoryManagementPanel.tsx: category.name'],
+          fromData: ['CategoryManagementPanel.tsx: category'],
         },
         {
           name: 'For notes',
           text: 'Makes this a place for notes. [[⌘ Enter]] starts a new line there, and no line is finished.',
           starts: 'Off',
         },
-        { name: 'Create', text: 'Makes the category.' },
+        {
+          name: 'Create',
+          text: 'Makes the category. LiveEditor stays at the note that is open there.',
+        },
+        {
+          name: 'Open it',
+          text: 'Appears after you made a category. It opens its note in LiveEditor.',
+        },
         {
           name: 'Move its writing to, then delete',
           text: 'The category that gets the writing and the finished lines of the one you delete.',
@@ -266,13 +286,17 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Delete category',
-          text: 'Deletes the category after its writing has moved. General cannot be deleted.',
+          text: 'Deletes the category, and its writing moves. Its subcategories go to the top level, and **Daily lines** follow the writing. General cannot be deleted.',
+        },
+        {
+          name: 'Undo',
+          text: 'Appears after you deleted a category, and brings it back with its note, its place and its subcategories. It is there until you make another change, open another section or close Settings.',
         },
       ],
     },
     {
-      title: 'AI agents',
-      text: 'One line for each agent, with its state.',
+      title: 'Connections',
+      text: 'AI agents have one line each, with their state. The extension for Chrome stands below them.',
       entries: [
         {
           name: 'Connect',
@@ -296,11 +320,6 @@ export const MAC_SETTINGS: ReferencePage = {
           also: ['Copied'],
           text: 'Copies the text beside it: the first question for a new agent, a command for Terminal, or the command below “Another agent”.',
         },
-      ],
-    },
-    {
-      title: 'Chrome',
-      entries: [
         {
           name: 'Chrome extension',
           words: 'browser web page',
@@ -314,48 +333,6 @@ export const MAC_SETTINGS: ReferencePage = {
         {
           name: 'Show extension folder',
           text: 'Shows the folder with the extension in Finder. You drop this folder into Chrome once.',
-        },
-      ],
-    },
-    {
-      title: 'Updates',
-      entries: [
-        {
-          name: 'Check for updates',
-          text: 'Looks for a new version now. CoreLive also looks by itself, a few seconds after it opens and then every 4 hours.',
-        },
-        {
-          name: 'Download',
-          text: 'Appears when there is a new version. Nothing is downloaded before you click it.',
-        },
-        {
-          name: 'Restart',
-          text: 'Appears when the new version is ready. It saves your writing, and opens CoreLive again with that version. CoreLive also installs it when you quit.',
-        },
-      ],
-    },
-    {
-      title: 'Advanced',
-      text: 'Most people never need these.',
-      entries: [
-        {
-          name: 'Reset size',
-          text: `Makes the Settings window ${SETTINGS_POPOVER_DEFAULT_WIDTH_PX} by ${SETTINGS_POPOVER_DEFAULT_HEIGHT_PX} again. Drag an edge of the window to change its size.`,
-        },
-        {
-          name: 'Open config.json',
-          text: 'Opens the file with your window and shortcut settings. You do not need it, because Settings changes the same values.',
-        },
-      ],
-    },
-    {
-      title: 'Help',
-      entries: [
-        {
-          name: 'Documentation: Open',
-          covers: ['Open'],
-          text: 'Opens this help in your browser.',
-          words: 'documentation help website',
         },
       ],
     },
@@ -395,7 +372,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Sync details',
-          text: 'Opens the page that lists changes which need a decision, and what happened before.',
+          text: 'Appears when this Mac has an account. It opens the page that lists changes which need a decision, and what happened before.',
           also: ['1 change needs a look', 'changes need a look'],
         },
       ],
@@ -438,46 +415,54 @@ export const MAC_SETTINGS: ReferencePage = {
       entries: [
         {
           name: 'Search settings',
-          text: 'Shows only the sections that have your words. Press Return to open the first one. In a narrow window there is only the list.',
+          text: 'Finds a setting by its name, or by a word like “theme”, “hotkey” or “mute”. Click one, or press Return for the first. CoreLive goes to the setting, and marks it for a moment.',
           words: 'find search',
+          fromData: ['SettingsNavigation.tsx: setting.name'],
+        },
+        {
+          name: 'Look in the help',
+          text: 'Appears when no setting fits your words. It opens this help in your browser.',
+        },
+        {
+          name: 'Help',
+          text: 'Opens this help in your browser. It is at the lower left.',
+          words: 'documentation help website',
+        },
+        {
+          name: 'Read more',
+          text: 'Opens the article about the section in your browser.',
+        },
+        {
+          name: 'Reset',
+          text: 'Appears beside a setting after you changed it, and brings back its first value. Fonts, colors, sliders and the first shortcut have it. For **Clear delay**, **Clear finished lines** has to be on.',
         },
         {
           name: 'The list of sections',
           covers: [
-            'Application',
-            'LiveEditor',
-            'Chrome',
-            'Advanced',
-            'Help',
-            'Finished lines',
+            'General',
             'Appearance',
+            'LiveEditor',
             'Shortcuts & sound',
             'Categories',
-            'AI agents',
-            'Updates',
+            'Connections',
             'Account',
             'Current settings section',
           ],
-          text: 'Changes the section. It is on the left, and at the top when the window is narrow. The section **Daily lines** says “Not saved” until you click **Save** there.',
+          text: 'Changes the section. It is on the left, and at the top when the window is narrow. **Daily lines** and **Categories** say “Not saved” until you click **Save** or **Cancel** there.',
           choices: [
-            'Application',
-            'LiveEditor',
-            'Chrome',
-            'Advanced',
-            'Help',
-            'Finished lines',
-            'Daily lines',
+            'General',
             'Appearance',
+            'LiveEditor',
             'Shortcuts & sound',
+            'Daily lines',
             'Categories',
-            'AI agents',
-            'Updates',
+            'Connections',
             'Account',
           ],
         },
         {
           name: 'Cancel',
-          text: 'Closes a form or a question without a change.',
+          text: 'Closes a form or a question without a change. In **Daily lines** it brings back the saved list. A changed form of a category stays open until you click **Save** or **Cancel**.',
         },
         {
           name: 'Close',

@@ -161,7 +161,7 @@ export function MoveForSettings({
 /**
  * Asks for the move before agents can be connected, because they keep the path of the app.
  *
- * {@link AgentsSection} shows it above its list when main says that this run may not connect them.
+ * {@link AgentsSettings} shows it above its list when main says that this run may not connect them.
  * @example {list.place === 'outside-applications' && <MoveBeforeAgents api={api.place} />}
  */
 export function MoveBeforeAgents({ api }: { api: AppPlaceAPI }) {

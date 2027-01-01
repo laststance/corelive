@@ -2257,7 +2257,7 @@ export class WorkspaceService {
     return verdict.name
   }
 
-  /** Creates a local category offline and selects it (D4, DA8; restores the step 3 auto-select).
+  /** Creates a local category offline and selects it, except in the background (D4, DA8).
    * @example this.categoryCreate(state, command)
    */
   private categoryCreate(
@@ -2284,7 +2284,7 @@ export class WorkspaceService {
       fieldRevisions: { name: 1, color: 1, parentLocalId: 1 },
     })
     state.drafts[command.categoryId] = { revision: 0, rows: this.rows('') }
-    state.selectedCategoryId = command.categoryId
+    if (!command.isInBackground) state.selectedCategoryId = command.categoryId
   }
 
   /** Renames, recolors or reparents a local category; a new edit clears that field's declined marker (C18).

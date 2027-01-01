@@ -54,7 +54,11 @@ describe('PanelToggle', () => {
 
     // Act
     render(
-      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+      <PanelToggle
+        id="keep-on-top"
+        setting={LIVE_EDITOR_PIN_SETTING}
+        label="Keep on top"
+      />,
     )
 
     // Assert: the switch settles to the saved (on) value, not the default-off.
@@ -78,6 +82,7 @@ describe('PanelToggle', () => {
     const user = userEvent.setup()
     render(
       <PanelToggle
+        id="hide-when-switching-apps"
         setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
         label="Hide when switching apps"
       />,
@@ -109,6 +114,7 @@ describe('PanelToggle', () => {
     // Act
     render(
       <PanelToggle
+        id="hide-when-switching-apps"
         setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
         label="Hide when switching apps"
       />,
@@ -129,7 +135,11 @@ describe('PanelToggle', () => {
     })
     const user = userEvent.setup()
     render(
-      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+      <PanelToggle
+        id="keep-on-top"
+        setting={LIVE_EDITOR_PIN_SETTING}
+        label="Keep on top"
+      />,
     )
     const pinSwitch = await screen.findByRole('switch', { name: 'Keep on top' })
     await waitFor(() => expect(pinSwitch).toBeChecked())
@@ -154,7 +164,11 @@ describe('PanelToggle', () => {
     })
     const user = userEvent.setup()
     render(
-      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+      <PanelToggle
+        id="keep-on-top"
+        setting={LIVE_EDITOR_PIN_SETTING}
+        label="Keep on top"
+      />,
     )
     const pinSwitch = await screen.findByRole('switch', { name: 'Keep on top' })
     await waitFor(() => expect(pinSwitch).toBeChecked())
@@ -183,7 +197,11 @@ describe('PanelToggle', () => {
     const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
     const user = userEvent.setup()
     const { rerender } = render(
-      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+      <PanelToggle
+        id="keep-on-top"
+        setting={LIVE_EDITOR_PIN_SETTING}
+        label="Keep on top"
+      />,
     )
     const pinSwitch = await screen.findByRole('switch', { name: 'Keep on top' })
     await waitFor(() => expect(pinSwitch).toBeChecked())
@@ -198,6 +216,7 @@ describe('PanelToggle', () => {
     )
     rerender(
       <PanelToggle
+        id="keep-on-top"
         setting={LIVE_EDITOR_PIN_SETTING}
         label="Keep on top"
         description="Pin LiveEditor above your other windows."
@@ -216,7 +235,11 @@ describe('PanelToggle', () => {
       },
     })
     render(
-      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+      <PanelToggle
+        id="keep-on-top"
+        setting={LIVE_EDITOR_PIN_SETTING}
+        label="Keep on top"
+      />,
     )
     const pinSwitch = await screen.findByRole('switch', { name: 'Keep on top' })
     await waitFor(() => expect(pinSwitch).toBeChecked())
@@ -245,7 +268,11 @@ describe('PanelToggle', () => {
     })
     const user = userEvent.setup()
     render(
-      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+      <PanelToggle
+        id="keep-on-top"
+        setting={LIVE_EDITOR_PIN_SETTING}
+        label="Keep on top"
+      />,
     )
     const pinSwitch = await screen.findByRole('switch', { name: 'Keep on top' })
     await waitFor(() => expect(pinSwitch).toBeChecked())
@@ -267,7 +294,11 @@ describe('PanelToggle', () => {
 
     // Act
     render(
-      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+      <PanelToggle
+        id="keep-on-top"
+        setting={LIVE_EDITOR_PIN_SETTING}
+        label="Keep on top"
+      />,
     )
 
     // Assert: no dead control — the row hides itself (available is computed
@@ -281,7 +312,11 @@ describe('PanelToggle', () => {
 
     // Act
     render(
-      <PanelToggle setting={LIVE_EDITOR_PIN_SETTING} label="Keep on top" />,
+      <PanelToggle
+        id="keep-on-top"
+        setting={LIVE_EDITOR_PIN_SETTING}
+        label="Keep on top"
+      />,
     )
 
     // Assert: nothing renders off-Electron.

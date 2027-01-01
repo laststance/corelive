@@ -341,16 +341,19 @@ test('an article that names a place in Settings says how to open Settings', asyn
   expect(screen.queryByText(/^To open Settings, press/)).toBeNull()
 })
 
-// Value: protects=a person who reads "Settings ▸ Updates" and does not know how Settings opens; fails_when=the way
+// Value: protects=a person who reads "Settings ▸ General" and does not know how Settings opens; fails_when=the way
 // to Settings stands far below the text that names it, or on an article that needs none; no_claim=whether the key
 // itself is right, which `pnpm check:help` looks up on the page of all keys.
 test.each([
   ['delete-account', /^To use CoreLive Dashboard again, click Sign in/],
-  ['remove', /^In Settings\s▸ Application, turn off/],
+  ['remove', /^In Settings\s▸ General, turn off/],
   // One of the lines for what can go wrong.
   ['install', /^You do not see Move to Applications\?/],
   ['window-is-gone', /^Turn off Hide when switching apps/],
-  ['new-mac', /^Fonts, colors, Finished lines and Daily lines come along/],
+  [
+    'new-mac',
+    /^Fonts, colors, Clear finished lines and Daily lines come along/,
+  ],
   // Several of its parts name a place in Settings, and a person reads only one of them.
   ['missing-in-dashboard', /^It is still waiting on your Mac/],
 ])(
@@ -680,7 +683,7 @@ test('the settings page explains each setting with its choices and its first val
   show('/help/reference/mac-settings', await visitReference('mac-settings'))
 
   // Assert
-  const row = document.getElementById('liveeditor-font')!
+  const row = document.getElementById('appearance-font')!
   expect(within(row).getByText('Font')).toBeVisible()
   expect(row).toHaveTextContent('Choices: Monospace, Sans-serif, Serif')
   expect(row).toHaveTextContent('Default: Sans-serif')
@@ -845,8 +848,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 49 questions, 6 lists, 269 names of screens and menus, 98 tools and 28 keys.
-  expect(entries).toHaveLength(450)
+  // 49 questions, 6 lists, 273 names of screens and menus, 98 tools and 28 keys.
+  expect(entries).toHaveLength(454)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',

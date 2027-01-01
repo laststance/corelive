@@ -572,6 +572,8 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     color: CategoryColorSchema,
     parentId: identity.nullable(),
     notesOnly: z.boolean().optional(),
+    /** LiveEditor stays at its note, for a category that is made in Settings. */
+    isInBackground: z.boolean().optional(),
   }),
   commandIdentity.extend({
     type: z.literal('categoryRename'),
