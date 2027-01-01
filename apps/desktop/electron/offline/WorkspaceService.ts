@@ -657,37 +657,18 @@ export class WorkspaceService {
         if (error instanceof WorkspaceFileError) return null
         throw error
       })
-    // Only the sync has written since, and it asks for its answers again.
     if (previous && hasLostNote(state, previous.workspace))
-      await this.restorePrevious()
+      // The current file stays beside it under another name. The sync asks for its answers again.
+      await this.file.restoreRecovery((recovered) => ({
+        ...mendReferences(recovered),
+        revision: state.revision + 1,
+        checkpoint: null,
+      }))
     else
       await this.file.update((current) => ({
         ...mendReferences(current),
         revision: current.revision + 1,
       }))
-  }
-
-  /**
-   * Goes back to the file before the current one, which stays beside it under another name.
-   *
-   * {@link mendFile} calls it for a lost note, and the storage thread when somebody restores the recovery copy.
-   * @example const restored = await service.restorePrevious()
-   */
-  async restorePrevious(): Promise<OfflineWorkspace> {
-    return this.file.restoreRecovery((current) => ({
-      ...mendReferences(current),
-      revision: current.revision + 1,
-      // A previous file generation cannot prove that a retained queued operation was never sent later.
-      checkpoint: null,
-      outbox: Object.fromEntries(
-        Object.entries(current.outbox).map(([id, entry]) => [
-          id,
-          entry.state === 'queued'
-            ? { ...entry, state: 'sent' as const }
-            : entry,
-        ]),
-      ),
-    }))
   }
 
   /**
