@@ -100,6 +100,9 @@ export class MacSide {
   readonly changedHere = new Map<string, ShownRecord>()
   /** The marks of the categories that got another name or place here since the last sync, also by an answer. */
   readonly changedCategories = new Set<number>()
+  /** The marks of the subcategories of the website into which the person has put another category here. Only a main
+   * category can have one, so the person has made them main ones on this Mac. */
+  readonly madeMain = new Set<number>()
   /** The line that the last Undo opened, for Redo. */
   lastUndone: OfflineCompletion | null = null
   look!: MacLook

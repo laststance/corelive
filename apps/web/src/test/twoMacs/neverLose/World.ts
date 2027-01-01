@@ -211,6 +211,7 @@ export class World {
     side.seen = old.seen
     side.lastUndone = old.lastUndone
     for (const mark of old.changedCategories) side.changedCategories.add(mark)
+    for (const mark of old.madeMain) side.madeMain.add(mark)
   }
 
   private async changeLine(
@@ -331,9 +332,10 @@ export class World {
   ): Promise<void> {
     const { mac } = side
     if (act.do === 'make') {
-      if (act.inside !== null) need(side.find(act.inside))
+      const main = act.inside === null ? null : need(side.find(act.inside))
       const id = await mac.createCategory(act.name, act.inside ?? undefined)
       side.markOf(id)
+      if (main) this.noteNewMain(side, side.markOf(main.id))
       return
     }
     const mark = side.markOf(need(side.find(act.category)).id)
@@ -344,10 +346,20 @@ export class World {
     }
     if (act.do === 'rename') await mac.renameCategory(act.category, act.to)
     else {
-      if (act.inside !== null) need(side.find(act.inside))
+      const main = act.inside === null ? null : need(side.find(act.inside))
       await mac.moveCategory(act.category, act.inside)
+      if (main) this.noteNewMain(side, side.markOf(main.id))
     }
     side.changedCategories.add(mark)
+  }
+
+  /** The person has put a category into another one. When that is a subcategory on the website, it is a main one here
+   * now, and the website has to hear of it. */
+  private noteNewMain(side: MacSide, mark: number): void {
+    const there = this.website.categories.find(({ id }) =>
+      this.kinship.isSame(mark, this.websiteMark(id)),
+    )
+    if (there && there.parentId !== null) side.madeMain.add(mark)
   }
 
   /** Remembers where the writing of a deleted category belongs now. */
@@ -512,21 +524,26 @@ export class World {
   ): void {
     for (const old of before.categories) {
       const now = after.categories.find(({ id }) => id === old.id)
-      // Its main category is gone. Or somebody has put another one into it, which is looked at by itself here.
+      const isOld = (mark: number): boolean =>
+        this.kinship.isSame(mark, this.websiteMark(old.id))
+      // Its main category is gone. Or the person has made it a main one here, by putting another one into it.
+      const isMadeMain =
+        [...side.madeMain].some(isOld) &&
+        after.categories.some(({ parentId }) => parentId === old.id)
       const hasMovedUp =
         now?.parentId === null &&
-        (!after.categories.some(({ id }) => id === old.parentId) ||
-          after.categories.some(({ parentId }) => parentId === old.id))
+        (isMadeMain || !after.categories.some(({ id }) => id === old.parentId))
       const isSame =
         now?.name === old.name && (now.parentId === old.parentId || hasMovedUp)
-      const isChangedHere = [...side.changedCategories].some((mark) =>
-        this.kinship.isSame(mark, this.websiteMark(old.id)),
-      )
+      const isChangedHere = [...side.changedCategories].some(isOld)
       if (now && !isSame && !isChangedHere)
         throw new Violation(
           'nothing moves by itself',
           `a sync of the ${side.name} has made "${pathOf(now, after.categories)}" of the category "${pathOf(old, before.categories)}" on the website, and nobody has done that`,
         )
+      if (now?.parentId === null)
+        for (const mark of side.madeMain)
+          if (isOld(mark)) side.madeMain.delete(mark)
     }
   }
 
