@@ -150,6 +150,7 @@ export class TestMac {
    */
   async reopen(): Promise<void> {
     this.service = this.openService()
+    await this.service.mendFile()
     await this.service.dropDerivableEntries()
     await this.doDueWork()
     await this.service.archiveSettled()
@@ -162,6 +163,7 @@ export class TestMac {
   }
 
   /** Reads both files from the disk as CoreLive does at its start, without what this Mac still knows.
+   * It does not mend them first, because CoreLive should never write a file that needs it.
    * @throws When CoreLive could not show them.
    * @example const workspace = await mac.readAfterStart()
    */
