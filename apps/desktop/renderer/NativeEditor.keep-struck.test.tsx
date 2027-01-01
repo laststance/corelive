@@ -107,6 +107,7 @@ function mountEditor(
     draftNow: () => null,
     command: async () => ({ ok: false, reason: 'unused-in-focus-test' }),
     commandNow: () => null,
+    keepUnsaved: async () => undefined,
     retry: async () => undefined,
     details: async () => ({ total: 0, records: [] }),
     finishedLine: async () => null,

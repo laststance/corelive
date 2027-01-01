@@ -720,6 +720,17 @@ test('letters of a note that an agent merges into the open one are saved, and so
   expect(await fixture.saved(CATEGORY_ONE)).toBe(text)
 })
 
+/** The notes and their letters that main would show to a page that starts anew.
+ * @example expect(keptByMain(fixture)).toEqual([[CATEGORY_ONE, 'First!']])
+ */
+function keptByMain({ keepUnsaved }: Fixture): [string, string][] {
+  const [, drafts = []] = keepUnsaved.mock.lastCall ?? []
+  return drafts.map(({ categoryId, rows }) => [
+    categoryId,
+    rows.map(({ text }) => text).join('\n'),
+  ])
+}
+
 /** Refuses the next commands, as a full disk does.
  * @example refuse(fixture, 2)
  */
@@ -1081,7 +1092,7 @@ test('a word begun in an empty note stays whole when an agent merges its categor
 test('when the disk refuses a save, main has the letters of every note', async () => {
   // Arrange
   const fixture = await createFixture('First')
-  const { store, command } = fixture
+  const { store } = fixture
   refuse(fixture, 10)
   type(store, '!')
   await choose(store, CATEGORY_TWO)
@@ -1091,13 +1102,149 @@ test('when the disk refuses a save, main has the letters of every note', async (
   expect(await store.flush()).toBe(false)
 
   // Assert
-  const sent = command.mock.calls.flatMap(([, { type, ...input }]) =>
-    type === 'save' && 'rows' in input
-      ? [input.rows.map(({ text }) => text).join('\n')]
-      : [],
+  expect(keptByMain(fixture)).toEqual([
+    [CATEGORY_ONE, 'First!'],
+    [CATEGORY_TWO, 'Destination writing Pay'],
+  ])
+
+  // Act: the disk takes them
+  fixture.command.mockReset()
+  expect(await store.flush()).toBe(true)
+
+  // Assert: no later page brings them back
+  expect(keptByMain(fixture)).toEqual([])
+})
+
+// Value: protects=the open note, when a chosen one could not be read and is gone by then; fails_when=the letters of the open note go where the chosen category went; no_claim=the words of the message.
+test('a choice that comes too late for a merged category leaves the open note and its letters alone', async () => {
+  // Arrange: main does not tell the rows in time, and an agent merges the chosen category meanwhile
+  const fixture = await createFixture('First', false, [], [], 3)
+  const { store, worker } = fixture
+  await choose(store, CATEGORY_TWO)
+  await worker.call('command', {
+    type: 'categoryDelete',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_THREE,
+    destinationId: CATEGORY_ONE,
+  })
+  fixture.draftNow.mockReturnValueOnce(null)
+
+  // Act
+  const choosing = choose(store, CATEGORY_THREE)
+  type(store, ' Pay')
+  await choosing
+  await store.flush()
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_TWO, 'Destination writing Pay'])
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('First')
+  expect(await fixture.saved(CATEGORY_TWO)).toBe('Destination writing Pay')
+})
+
+// Value: protects=letters for a chosen note into which another one has just gone; fails_when=the older list of main, which still shows the other category, takes the chosen note back there; no_claim=none beyond protects.
+test('a chosen note stays open when main still shows the category that has gone into it', async () => {
+  // Arrange: the first note is empty, and an agent merges the third one into it while the page waits for an answer
+  const fixture = await createFixture('First', true, [], [], 3)
+  const { store, worker, known } = fixture
+  await store.completeAt(0)
+  const { id } = store.lastFinish()!
+  await choose(store, CATEGORY_THREE)
+  type(store, 'Tea')
+  await store.flush()
+  let goOn = (): void => undefined
+  const isLate = new Promise<void>((done) => (goOn = done))
+  fixture.command.mockImplementationOnce(async (generation, command) => {
+    await isLate
+    return fixture.apply(generation, command)
+  })
+  const undoing = store.undo(id)
+  await worker.call('command', {
+    type: 'categoryDelete',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_THREE,
+    destinationId: CATEGORY_ONE,
+  })
+  known.set(
+    CATEGORY_ONE,
+    await worker.call('draft', { categoryId: CATEGORY_ONE }),
   )
-  expect(sent).toContain('First!')
-  expect(sent).toContain('Destination writing Pay')
+  const visiting = choose(store, CATEGORY_TWO)
+
+  // Act
+  const choosing = choose(store, CATEGORY_ONE)
+  type(store, '!')
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_ONE, '!Tea'])
+
+  // Act
+  goOn()
+  await Promise.all([undoing, visiting, choosing])
+  await store.flush()
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_ONE, '!Tea\nFirst'])
+  expect(await fixture.saved(CATEGORY_ONE)).toBe('!Tea\nFirst')
+})
+
+// Value: protects=one line that stays one line; fails_when=the page dies while the disk refuses, somebody changes the note, and the next page shows the line as it was beside the one with the new letters; no_claim=the place of the line.
+test('a changed line that the disk refused comes back once, also when an agent has written in the note since', async () => {
+  // Arrange
+  const fixture = await createFixture('First')
+  const { store, worker, host } = fixture
+  refuse(fixture, 10)
+  type(store, '!')
+  expect(await store.flush()).toBe(false)
+  store.disconnect()
+  const { view } = await worker.call('appendTask', {
+    operationId: randomUUID(),
+    categoryId: CATEGORY_ONE,
+    title: 'Agent line',
+    accountId: null,
+  })
+  const before = await host.snapshot()
+  if (before.phase !== 'ready') throw new Error('Workspace not prepared')
+  const [, unsavedDrafts] = fixture.keepUnsaved.mock.lastCall!
+  fixture.publish({ ...before, workspace: view, unsavedDrafts })
+  const page = new DurableEditorStore(host)
+
+  // Act
+  await page.connect()
+
+  // Assert
+  expect(page.getSnapshot().text).toBe('- [ ] Agent line\nFirst!')
+  page.disconnect()
+})
+
+// Value: protects=letters that main refused because the note had changed, while the disk cannot be read either; fails_when=main does not have them when the page dies; no_claim=none beyond protects.
+test('after a conflict that the page cannot solve, main has the letters of that note too', async () => {
+  // Arrange: an agent has changed the note, and the disk does not read it
+  const fixture = await createFixture('First')
+  const { store } = fixture
+  await choose(store, CATEGORY_TWO)
+  await fixture.worker.call('appendTask', {
+    operationId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+    title: 'Agent line',
+    accountId: null,
+  })
+  fixture.host.draft = async () => {
+    throw new Error('The disk refuses to read')
+  }
+  type(store, ' Pay')
+  await store.flush()
+
+  // Act: another note is refused first
+  await choose(store, CATEGORY_ONE)
+  type(store, '!')
+  refuse(fixture, 10)
+  await store.flush()
+
+  // Assert
+  expect(keptByMain(fixture)).toEqual([
+    [CATEGORY_ONE, 'First!'],
+    [CATEGORY_TWO, 'Destination writing Pay'],
+  ])
 })
 
 // Value: protects=the last letters before a new category; fails_when=they wait for a pause in the typing there, so that a crash takes them away; no_claim=none beyond protects.

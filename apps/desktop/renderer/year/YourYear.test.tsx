@@ -187,6 +187,7 @@ function mountEditor(
       ok: false,
       reason: 'storage-failed',
     })),
+    keepUnsaved: async () => undefined,
     retry: async () => undefined,
     details: async () => ({ total: 0, records: [] }),
     finishedLine: async () => null,

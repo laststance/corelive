@@ -6,7 +6,8 @@
  *
  * Every word is written once and has a number. Whatever happens, each word has to be there once, whole, in the note
  * that was open when it was typed, or in the one that took over its writing, or in a finished line of that category
- * that has left its note.
+ * that has left its note. Only a line of a note that went into another one a moment ago can stand there twice: once with
+ * the letters that were not saved yet, and once with those that somebody typed into it in the other note meanwhile.
  *
  * Value: protects=every letter and the note it belongs to; fails_when=a late answer, a choice, an agent or a full disk
  * drops a letter, doubles it or puts it into another note, or window and disk do not agree in the end; no_claim=the
@@ -74,6 +75,8 @@ test.each(HISTORIES)(
       ['One', categoryUuid(1)],
       ['Destination writing', categoryUuid(2)],
     ])
+    /** Words of a merged note whose last letters were still unsaved when somebody opened the other one. */
+    const mayStandTwice = new Set<string>()
     const waiting: Promise<unknown>[] = []
     const undone = new Set<string>()
     /** Lines that somebody has finished, perhaps without an answer yet. Nobody writes on in them. */
@@ -99,8 +102,19 @@ test.each(HISTORIES)(
       const answer = await fixture.apply(generation, command)
       if (command.type === 'save' && answer.ok)
         unsaved.delete(command.categoryId)
+      // Like main: after a conflict, the page reads the note again and sends another save.
+      else if (
+        command.type === 'save' &&
+        !answer.ok &&
+        answer.reason !== 'revision-conflict'
+      )
+        unsaved.set(command.categoryId, command)
       await gate
       return answer
+    })
+    fixture.keepUnsaved.mockImplementation(async (_, drafts) => {
+      unsaved.clear()
+      for (const draft of drafts) unsaved.set(draft.categoryId, draft)
     })
     let refusedReads = 0
     const read = host.draft
@@ -151,18 +165,21 @@ test.each(HISTORIES)(
       const from = text.lastIndexOf('\n', caret - 1) + 1
       return text.slice(caret === 0 ? 0 : from).split('\n')[0]!
     }
-    /** Types a word letter by letter where the caret is, sometimes with a wrong letter that Backspace takes away. */
-    const write = (): void => {
-      // LiveEditor starts a new line behind a finished one, see `leaveFinishedLine`.
+    /** Starts a new line behind a finished one, as LiveEditor does, see `leaveFinishedLine`. Whoever changes a line while
+     * it is being finished keeps the words, and the record has them too. */
+    const leaveFinishedLine = (): void => {
       const { text: note } = store.getSnapshot()
       const { start } = store.getSelection()
       const line = lineAt(start)
-      if (line.startsWith('- [x] ') || beingFinished.has(line)) {
-        const next = note.indexOf('\n', start)
-        const end = next < 0 ? note.length : next
-        store.setSelection({ start: end, end, direction: 'none' })
-        breakLine()
-      }
+      if (!line.startsWith('- [x] ') && !beingFinished.has(line)) return
+      const next = note.indexOf('\n', start)
+      const end = next < 0 ? note.length : next
+      store.setSelection({ start: end, end, direction: 'none' })
+      breakLine()
+    }
+    /** Types a word letter by letter where the caret is, sometimes with a wrong letter that Backspace takes away. */
+    const write = (): void => {
+      leaveFinishedLine()
       const word = `word${written++}.`
       const typed = random(3) === 0 ? [...'q', '', ...word] : [...word]
       for (const letter of typed) {
@@ -235,6 +252,7 @@ test.each(HISTORIES)(
       const kind = random(20)
       did.push(String(kind))
       if (kind <= 4) {
+        leaveFinishedLine()
         if (random(2)) breakLine()
         write()
       } else if (kind <= 8) {
@@ -242,6 +260,10 @@ test.each(HISTORIES)(
         const categoryId = pick()
         const isLate = random(6) === 0
         const before = openNote()
+        if (store.getSnapshot().unsavedCategoryCount > 0)
+          for (const [word, typedIn] of words)
+            if (typedIn !== categoryId && nowAt(typedIn) === categoryId)
+              mayStandTwice.add(word)
         isTooLate = isLate
         waiting.push(
           store.command({
@@ -411,6 +433,7 @@ test.each(HISTORIES)(
       letIn()
       gate = Promise.resolve()
       await Promise.all(waiting.splice(0))
+      refusedReads = 0
       const isDiskFull = random(2) === 0
       refusals = isDiskFull ? Infinity : 0
       const isSaved = await store.flush()
@@ -418,11 +441,14 @@ test.each(HISTORIES)(
       did.push(
         `  starts anew, saved: ${isSaved}, main keeps ${JSON.stringify([...unsaved.values()].map(({ rows }) => rows))}`,
       )
-      // An exit with everything saved ends what main has kept.
-      if (isSaved) unsaved.clear()
+      // The page has told main that nothing is left.
+      if (isSaved) expect([...unsaved.values()]).toEqual([])
       refusals = 0
       store.disconnect()
       const { unsavedDrafts: _, ...main } = await snapshot()
+      // A deletion that the disk has refused ends with the page that would have sent it again.
+      for (const { id } of main.workspace.categories)
+        if (merged.delete(id)) live.push(id)
       fixture.publish({
         ...main,
         ...(unsaved.size > 0 ? { unsavedDrafts: [...unsaved.values()] } : {}),
@@ -452,7 +478,11 @@ test.each(HISTORIES)(
       for (const [word, category] of words) {
         const inNotes = all.split(word).length - 1
         const inLines = left.filter(({ title }) => title.includes(word))
-        expect(inNotes + inLines.length, `${word} is there once`).toBe(1)
+        const count = inNotes + inLines.length
+        expect(count, `${word} is there`).toBeGreaterThan(0)
+        expect(count, `${word} is there once`).toBeLessThanOrEqual(
+          mayStandTwice.has(word) ? 2 : 1,
+        )
         lettersInNotes += inNotes * word.replaceAll(' ', '').length
         if (inNotes) expect(notes.get(nowAt(category)), word).toContain(word)
         else expect(inLines[0]?.categoryId, word).toBe(nowAt(category))
@@ -461,9 +491,9 @@ test.each(HISTORIES)(
       expect(all.replaceAll(/- \[[ x]\] |\s/g, '').length).toBe(lettersInNotes)
       expect(openNote()).toBe(workspace.selectedCategoryId)
       expect(store.getSnapshot()).toMatchObject({
+        // A finish or an Undo can still say why it was refused, for example because its category is gone.
         text: notes.get(openNote()),
         save: 'saved',
-        error: null,
         unsavedCategoryCount: 0,
       })
     }

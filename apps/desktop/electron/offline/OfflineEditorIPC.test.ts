@@ -144,6 +144,7 @@ function createFixture() {
       revision: 1,
       workspace: null,
     })),
+    keepUnsaved: vi.fn(),
     draftNow: vi.fn(async (_generation: number, categoryId: string) => ({
       categoryId,
       draft: { revision: 3, rows: [{ id: categoryUuid(9), text: 'PRIVATE' }] },
@@ -316,6 +317,23 @@ test('the two channels for which a page stands still serve only the editor, and 
   expect(await askNow(event, command, 1, { type: 'drop' })).toBeNull()
   expect(controller.draftNow).not.toHaveBeenCalled()
   expect(controller.command).not.toHaveBeenCalled()
+})
+
+// Value: protects=unsaved letters that only main still has; fails_when=Settings or a page of an earlier session replaces them; no_claim=what main does with the list, see OfflineEditorController.test.ts.
+test('only the editor of the current session lists what the disk has not taken', async () => {
+  // Arrange
+  const { handler, event, settingsEvent, controller } = createFixture()
+  const keep = handler('offline-editor-keep-unsaved')
+
+  // Act
+  await keep(event, 1, [])
+
+  // Assert
+  expect(controller.keepUnsaved).toHaveBeenCalledExactlyOnceWith(1, [])
+  await expect(keep(settingsEvent, 1, [])).rejects.toThrow()
+  await expect(keep(event, 0, [])).rejects.toThrow()
+  await expect(keep(event, 1, [{ type: 'select' }])).rejects.toThrow()
+  expect(controller.keepUnsaved).toHaveBeenCalledOnce()
 })
 
 // Value: protects=an editor that can be used while the storage gives no answer; fails_when=the page stands still for good; no_claim=what the page does then, see DurableEditorStore.choice.test.ts.

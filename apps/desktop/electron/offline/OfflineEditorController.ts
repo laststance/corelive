@@ -20,7 +20,7 @@ import {
   type OfflineCommandResult,
   type OfflineEditorSnapshot,
   type OfflineSyncStatus,
-  type WorkspaceCommand,
+  type UnsavedDraft,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
 import {
@@ -93,11 +93,8 @@ const NOT_DELETED_MS = 60 * 60 * 1000
 export class OfflineEditorController {
   private readonly registry: OfflineAccountRegistry
   private actorInstance: Actor | null = null
-  /** What could not be saved last, by category. Only a page that saves it, or an exit with all of it saved, ends this. */
-  private readonly failedDrafts = new Map<
-    string,
-    Extract<WorkspaceCommand, { type: 'save' }>
-  >()
+  /** What could not be saved last, by category. A save of that note ends it, a list of the page, or an exit with all of it saved. */
+  private readonly failedDrafts = new Map<string, UnsavedDraft>()
   private readonly loop: SyncLoop
   private registryState: DeviceRegistry | null = null
   private context: AccountContext | null = null
@@ -1121,6 +1118,17 @@ export class OfflineEditorController {
     } finally {
       this.finishCommand()
     }
+  }
+
+  /** Keeps what the disk has not taken, as the page lists it, for a page that starts anew. An empty list ends it.
+   * @example controller.keepUnsaved(generation, drafts)
+   */
+  keepUnsaved(generation: number, drafts: UnsavedDraft[]): void {
+    if (this.context?.generation !== generation) return
+    this.failedDrafts.clear()
+    for (const draft of drafts) this.failedDrafts.set(draft.categoryId, draft)
+    if (this.snapshot.phase === 'ready')
+      this.publishView(this.snapshot.workspace, generation)
   }
 
   /**

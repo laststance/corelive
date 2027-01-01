@@ -17,6 +17,7 @@ import type {
 } from './offline-account'
 import type { OfflinePreferences } from './offline-workspace'
 import {
+  UnsavedDraftSchema,
   WorkspaceCommandSchema,
   type OfflineCommandResult,
   type OfflineCompletion,
@@ -27,6 +28,7 @@ import {
   type OfflineWorkspaceView,
   type OutboxEntry,
   type SyncHistoryItem,
+  type UnsavedDraft,
   type WorkspaceCommand,
 } from './offline-workspace-v2'
 
@@ -156,6 +158,10 @@ export interface OfflineEditorAPI {
     generation: number,
     command: WorkspaceCommand,
   ) => OfflineCommandResult | null
+  /** Tells main all writing that the disk has not taken, and an empty list once it has. Nothing is written by this:
+   * main only keeps it for a page that starts anew.
+   */
+  keepUnsaved: (generation: number, drafts: UnsavedDraft[]) => Promise<void>
   retry: () => Promise<void>
   details: (
     generation: number,
@@ -319,6 +325,10 @@ export interface OfflineIPCChannels {
     request: [number, WorkspaceCommand]
     response: OfflineCommandResult | null
   }
+  'offline-editor-keep-unsaved': {
+    request: [number, UnsavedDraft[]]
+    response: void
+  }
   'offline-editor-retry': { request: void; response: void }
   'offline-editor-details': {
     request: [number, number, number]
@@ -446,6 +456,10 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
   'offline-editor-snapshot': z.tuple([]),
   'offline-editor-command': z.tuple([generation, WorkspaceCommandSchema]),
   'offline-editor-command-now': z.tuple([generation, WorkspaceCommandSchema]),
+  'offline-editor-keep-unsaved': z.tuple([
+    generation,
+    z.array(UnsavedDraftSchema),
+  ]),
   'offline-editor-retry': z.tuple([]),
   'offline-editor-details': pagination,
   'offline-editor-undo-history': z.tuple([

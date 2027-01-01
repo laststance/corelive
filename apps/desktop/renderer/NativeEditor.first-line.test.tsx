@@ -191,6 +191,7 @@ async function openEditor({
     draft: async (_generation, categoryId) =>
       worker.call('draft', { categoryId }),
     draftNow: (_generation, categoryId) => known.get(categoryId) ?? null,
+    keepUnsaved: async () => undefined,
     retry: async () => undefined,
     details: async (_generation, offset, limit) =>
       worker.call('details', { offset, limit }),

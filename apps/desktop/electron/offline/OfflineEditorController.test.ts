@@ -490,6 +490,8 @@ test.each(['after', 'before', 'queued'] as const)(
       draft: async (generation, categoryId) =>
         controller.draft(generation, categoryId),
       draftNow: () => null,
+      keepUnsaved: async (generation, drafts) =>
+        controller.keepUnsaved(generation, drafts),
       retry: async () => undefined,
       details: async (generation, offset, limit) =>
         controller.details(generation, offset, limit),
@@ -699,6 +701,38 @@ test('main keeps what could not be saved for each note, until that note or a who
   // Act / Assert: a page that has saved everything, perhaps under another category, ends it
   requestFlush.mockResolvedValue(true)
   await expect(controller.shutdown()).resolves.toBe(true)
+})
+
+// Value: protects=the letters of a page that dies, and nothing that is saved by then; fails_when=main shows the next page an older save beside or instead of what the page has told it last, or holds back an exit for saved letters; no_claim=when the page tells it, see DurableEditorStore.choice.test.ts.
+test('the last list of the page is what main keeps, and an empty one lets CoreLive quit without a page', async () => {
+  // Arrange: a refused save, whose category has gone into another one since
+  const { controller } = await createFixture({
+    categoryNames: ['Work', 'Personal'],
+  })
+  await controller.initialize()
+  const draft = (category: number, text: string) => ({
+    type: 'save' as const,
+    commandId: randomUUID(),
+    categoryId: categoryUuid(category),
+    baseRevision: 0,
+    rows: [{ id: randomUUID(), text }],
+  })
+  await controller.command(0, draft(1, 'x'.repeat(51001)))
+  const listed = { ...draft(2, 'Tea'), removedIds: [randomUUID()] }
+
+  // Act / Assert
+  controller.keepUnsaved(0, [listed])
+  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: [listed] })
+  expect(controller.canLeaveWithoutRenderer(0)).toBe(false)
+
+  // Act / Assert: a page of another session says nothing about this one
+  controller.keepUnsaved(1, [])
+  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: [listed] })
+
+  // Act / Assert
+  controller.keepUnsaved(0, [])
+  expect(controller.getSnapshot()).not.toHaveProperty('unsavedDrafts')
+  expect(controller.canLeaveWithoutRenderer(0)).toBe(true)
 })
 
 test('normal exit waits for a main-process writing command even when the renderer is unavailable', async () => {

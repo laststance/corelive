@@ -21,6 +21,8 @@ if (process.isMainFrame && isLocalEditorDocument(window.location.href)) {
         typedInvoke('offline-editor-command', generation, command),
       commandNow: (generation, command) =>
         typedInvokeNow('offline-editor-command-now', generation, command),
+      keepUnsaved: async (generation, drafts) =>
+        typedInvoke('offline-editor-keep-unsaved', generation, drafts),
       retry: async () => typedInvoke('offline-editor-retry'),
       details: async (generation, offset, limit) =>
         typedInvoke('offline-editor-details', generation, offset, limit),

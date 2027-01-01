@@ -187,6 +187,13 @@ export class OfflineEditorIPC {
       async (event, generation, command) =>
         this.runCommand(event, generation, command),
     )
+    typedHandle(
+      'offline-editor-keep-unsaved',
+      (event, generation, drafts): void => {
+        this.assertEditor(event, generation)
+        this.controller.keepUnsaved(generation, drafts)
+      },
+    )
     typedHandle('offline-editor-retry', (event) => {
       this.assertEditor(event)
       this.controller.retrySync()

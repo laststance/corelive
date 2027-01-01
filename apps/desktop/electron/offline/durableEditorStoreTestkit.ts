@@ -124,6 +124,10 @@ export async function createFixture(
   )
   /** Without {@link answerNow}, main is too late, and the command goes the usual way. */
   const commandNow = vi.fn<OfflineEditorAPI['commandNow']>(() => null)
+  /** What main keeps for a page that starts anew. */
+  const keepUnsaved = vi.fn<OfflineEditorAPI['keepUnsaved']>(
+    async () => undefined,
+  )
   const host: OfflineEditorAPI = {
     version: 1,
     snapshot: async () => snapshot,
@@ -132,6 +136,7 @@ export async function createFixture(
     draft: async (_generation, categoryId) =>
       worker.call('draft', { categoryId }),
     draftNow,
+    keepUnsaved,
     retry: async () => {
       publish({
         phase: 'ready',
@@ -218,6 +223,7 @@ export async function createFixture(
     command,
     commandNow,
     draftNow,
+    keepUnsaved,
     known,
     apply,
     hold,
