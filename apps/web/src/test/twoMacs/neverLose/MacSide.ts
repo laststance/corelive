@@ -46,6 +46,8 @@ interface MacLook {
   lines: ShownLine[]
   finished: ShownRecord[]
   recoveryCopies: string[]
+  /** The number that the website has for a category, by the id on this Mac. */
+  websiteIds: Record<string, number>
   questions: number
   /** Changes that the website does not have yet. */
   unsent: number
@@ -157,6 +159,7 @@ export class MacSide {
       recoveryCopies: recoveryCopies
         .filter(({ restoredTo }) => restoredTo === undefined)
         .map(({ text }) => text),
+      websiteIds: binding?.serverCategoryIds ?? {},
       questions:
         rows.length +
         Object.values(outbox).filter(({ state }) => state === 'blocked').length,
@@ -206,16 +209,25 @@ export class MacSide {
     if (!this.changedHere.has(shown.id)) this.changedHere.set(shown.id, shown)
   }
 
-  /** Takes what the Mac shows for what the person wanted, right after they did something with the line here. */
-  adopt(words: string): void {
+  /**
+   * Remembers what the person has just done with a line, for all checks that follow.
+   * @param wanted - What has to be true now. Without it, the person takes what the Mac shows after an answer.
+   * @example side.expect('Tea', { state: 'finished', categoryId: work.id })
+   */
+  expect(
+    words: string,
+    wanted: { state?: 'open' | 'finished'; categoryId?: string } = {},
+  ): void {
     const line = this.line(words)
     const record = this.record(words)
     const before = this.written.get(words)
+    const shown = record ? 'finished' : line ? 'open' : 'kept somewhere'
+    const categoryId = wanted.categoryId ?? record?.categoryId
     this.written.set(words, {
-      state: record ? 'finished' : line ? 'open' : 'kept somewhere',
+      state: wanted.state ?? shown,
       recordId: record?.id ?? before?.recordId,
       notes: line ? [this.markOf(line.categoryId)] : (before?.notes ?? []),
-      places: record ? [this.markOf(record.categoryId)] : [],
+      places: record && categoryId ? [this.markOf(categoryId)] : [],
       times: record ? [record.completedAt] : [],
     })
   }
@@ -236,7 +248,14 @@ export class MacSide {
         'nothing stands twice',
         `${has} counts as ${records.length} finished lines`,
       )
-    if (written.state === 'deleted') return
+    if (written.state === 'deleted') {
+      if (lines.length)
+        throw new Violation(
+          'nothing moves by itself',
+          `${has} is back in a note, and the person had deleted it`,
+        )
+      return
+    }
     if (lines.length > 1)
       throw new Violation(
         'nothing stands twice',

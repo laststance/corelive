@@ -228,17 +228,19 @@ export class World {
     const { words } = act
     switch (act.do) {
       case 'write':
-        need(side.find(act.in))
-        if (this.isUsed(words)) throw new DoesNotFit()
-        await mac.write(words, act.in)
-        break
       case 'change': {
-        if (this.isUsed(act.to)) throw new DoesNotFit()
-        const line = need(side.line(words))
-        await mac.rewrite(line.rowId, act.to)
-        this.forgetRow(side, words)
+        const isNew = act.do === 'write'
+        const written = isNew ? words : act.to
+        if (this.isUsed(written)) throw new DoesNotFit()
+        if (isNew) {
+          need(side.find(act.in))
+          await mac.write(written, act.in)
+        } else {
+          await mac.rewrite(need(side.line(words)).rowId, written)
+          this.forgetRow(side, words)
+        }
         await side.refresh()
-        return side.adopt(act.to)
+        return side.expect(written, { state: 'open' })
       }
       case 'take out':
         await mac.rewrite(need(side.line(words)).rowId, null)
@@ -247,13 +249,8 @@ export class World {
         const line = need(side.line(words))
         if (line.isChecked) throw new DoesNotFit()
         await mac.finishRow(line.rowId)
-        break
-      }
-      case 'undo': {
-        const record = need(side.record(words))
-        side.lastUndone = await mac.undo(record.id)
-        side.noteOwnChange(record)
-        break
+        const { categoryId } = line
+        return this.expectLine(side, words, { state: 'finished', categoryId })
       }
       case 'redo': {
         const undone = need(side.lastUndone)
@@ -265,27 +262,44 @@ export class World {
           throw new DoesNotFit()
         await mac.redo(undone)
         side.lastUndone = null
-        break
+        return this.expectLine(side, words, { state: 'finished' })
       }
-      case 'correct the time': {
-        const record = need(side.record(words))
-        await mac.correctTime(
-          record.id,
-          record.completedAt - act.daysEarlier * DAY,
-        )
-        side.noteOwnChange(record)
-        break
-      }
-      case 'move the line': {
-        need(side.find(act.to))
-        const record = need(side.record(words))
-        await mac.move(record.id, act.to)
-        side.noteOwnChange(record)
-        break
-      }
+      default:
+        return this.changeRecord(side, act, need(side.record(words)))
     }
+  }
+
+  /** What a person can do with a line that is finished. */
+  private async changeRecord(
+    side: MacSide,
+    act: Extract<Act, { do: 'undo' | 'correct the time' | 'move the line' }>,
+    record: NonNullable<ReturnType<MacSide['record']>>,
+  ): Promise<void> {
+    const { mac } = side
+    const wanted: Parameters<MacSide['expect']>[1] = {
+      state: act.do === 'undo' ? 'open' : 'finished',
+    }
+    if (act.do === 'undo') side.lastUndone = await mac.undo(record.id)
+    else if (act.do === 'correct the time')
+      await mac.correctTime(
+        record.id,
+        record.completedAt - act.daysEarlier * DAY,
+      )
+    else {
+      wanted.categoryId = need(side.find(act.to)).id
+      await mac.move(record.id, act.to)
+    }
+    side.noteOwnChange(record)
+    await this.expectLine(side, act.words, wanted)
+  }
+
+  private async expectLine(
+    side: MacSide,
+    words: string,
+    wanted: Parameters<MacSide['expect']>[1],
+  ): Promise<void> {
     await side.refresh()
-    side.adopt(words)
+    side.expect(words, wanted)
     this.tellHolders(side, words)
   }
 
@@ -311,7 +325,7 @@ export class World {
     const mine = side.written.get(words)!
     for (const other of this.macs.values()) {
       const theirs = other === side ? undefined : other.written.get(words)
-      if (!theirs || theirs.recordId !== mine.recordId) continue
+      if (!mine.recordId || theirs?.recordId !== mine.recordId) continue
       theirs.isUndoneElsewhere ||= mine.state === 'open'
       theirs.places.push(...mine.places)
       theirs.times.push(...mine.times)
@@ -441,7 +455,7 @@ export class World {
         `the sync of the ${side.name} ends with "${ends.at(-1)}" although it has a connection. ${mac.serverError ?? 'The website has answered everything'}`,
       )
     await side.refresh()
-    this.linkNewCategories(side)
+    this.linkCategories(side)
     this.joinSameNames(side, before)
     // A lost word is worse than two lists that differ, so it is looked for first.
     side.checkWriting()
@@ -499,8 +513,8 @@ export class World {
     }
   }
 
-  /** Categories that came with a sync are the ones with the same name on the other side. */
-  private linkNewCategories(side: MacSide): void {
+  /** Finds the categories that a sync has brought to the Mac or to the website, by their name. */
+  private linkCategories(side: MacSide): void {
     const { categories } = this.website
     for (const category of categories) {
       const mine = side.find(pathOf(category, categories))
@@ -510,6 +524,9 @@ export class World {
       if (isNewHere) side.marks.set(mine.id, this.websiteMark(category.id))
       else if (isNewThere)
         this.websiteMarks.set(category.id, side.markOf(mine.id))
+      // Made in two places with one name: the Mac has taken them for one.
+      else if (side.look.websiteIds[mine.id] === category.id)
+        this.kinship.join(side.markOf(mine.id), this.websiteMark(category.id))
     }
   }
 
@@ -541,12 +558,9 @@ export class World {
       () => `New name ${++this.ids}`,
     )
     if (isDeletionGivenUp) this.met.add('a deletion that was given up')
-    await side.refresh()
     for (const words of answeredLines) {
       const state = side.written.get(words)?.state
-      if (!state || state === 'deleted') continue
-      side.adopt(words)
-      this.tellHolders(side, words)
+      if (state && state !== 'deleted') await this.expectLine(side, words, {})
     }
   }
 
