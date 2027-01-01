@@ -27,6 +27,7 @@ export interface EditorFixtureSpec {
     | 'attached'
     | 'year'
     | 'outside-applications'
+    | 'update'
     | 'recovery'
   /** One-line description printed by `--help`. */
   description: string
@@ -84,6 +85,12 @@ export const EDITOR_FIXTURES: readonly EditorFixtureSpec[] = [
     description:
       'CoreLive runs from the DMG and the first line is finished; the line below the note offers the move',
     readyText: 'CoreLive is not in your Applications folder yet.',
+  },
+  {
+    name: 'update',
+    description:
+      'A newer version was found; the line above the save line offers it after 5 quiet seconds, and Download makes it ready',
+    readyText: 'CoreLive 0.38.0 Alpha is available',
   },
   {
     name: 'recovery',

@@ -2266,8 +2266,8 @@ export const TOPICS: readonly Topic[] = [
           'CoreLive looks for a new version by itself, and asks before it downloads one.',
         steps: [
           'Open Settings with [[⌘,]] or in the ⋯ menu, choose **Updates** on the left, and click **Check for updates**. It also says if you have the newest version.',
-          'If a new version is there, click **Download Now**.',
-          'When the download is done, click **Restart Now**, or **Restart to update** in **Settings ▸ Updates**. CoreLive saves your writing first.',
+          'If a new version is there, click **Download**.',
+          'When CoreLive says that it is ready, click **Restart**. CoreLive saves your writing first, and opens again with the same text.',
         ],
         worked: '**Settings ▸ Updates** shows the new version.',
         stuck: [
@@ -2278,14 +2278,19 @@ export const TOPICS: readonly Topic[] = [
         ],
         notes: [
           'Which version do you have? Press [[⌘,]] in CoreLive, and choose **Updates**. In an older CoreLive, choose **CoreLive ▸ About CoreLive**.',
-          '**CoreLive ▸ Check for Updates...** does the same, but it says nothing if there is no new version.',
+          'LiveEditor says it too, in a line below the note with the same two buttons. The line comes when you have not typed for a moment, and it never takes a key from you. Click × to put it away. It comes again with its next news, or when CoreLive opens the next time.',
+          '**CoreLive ▸ Check for Updates...** leads to the same page. When a new version is there, this item and the CoreLive icon in the menu bar name it.',
+          'In CoreLive 0.36.0 and older, a window comes up and asks. Its buttons are __Download Now__, __Restart Now__ and __Later__. Look at the screen before you type on: the return key presses the blue button.',
           'If CoreLive is not in the Applications folder yet, it first offers to move there, because it can update itself only there. With **Not Now**, everything stays as it is.',
-          'If you click **Later**, CoreLive asks again another time. After the download, it installs the new version when you quit.',
+          'Nothing is downloaded, and CoreLive never restarts, before you click. After the download, it also installs the new version when you quit. If your account may not change the Applications folder, only **Restart** installs it, and macOS asks for the password of an administrator.',
         ],
         picture: 'settings-updates',
         explains: [
           'mac-settings#updates-check-for-updates',
-          'mac-settings#updates-restart-to-update',
+          'mac-settings#updates-download',
+          'mac-settings#updates-restart',
+          'live-editor#around-your-writing-download',
+          'live-editor#around-your-writing-restart',
           'menus#corelive-check-for-updates',
         ],
         related: [
