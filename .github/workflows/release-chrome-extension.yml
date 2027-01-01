@@ -96,6 +96,16 @@ jobs:
           name: chrome-extension
           path: ${{ runner.temp }}/chrome-extension
 
+      # An item that the Mac app does not know would reach no app.
+      - name: Check that the Mac app answers this item
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+        run: |
+          grep -qF "'chrome-extension://$CHROME_EXTENSION_ID/'" apps/desktop/electron/mcp/protocol.ts || {
+            echo "::error::CHROME_EXTENSION_ID is missing, or is not in apps/desktop/electron/mcp/protocol.ts"
+            exit 1
+          }
+
       - name: Read the state of the item, or submit the new version
         env:
           CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
