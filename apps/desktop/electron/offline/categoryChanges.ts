@@ -22,7 +22,6 @@ import type {
 import {
   clearMarker,
   createKey,
-  dropBinding,
   findDestination,
   getMarker,
   liveCategories,
@@ -63,16 +62,42 @@ function applyTo(list: List, { id, field, value }: Change): List {
   return next
 }
 
-const isSameName = (one: string, other: string): boolean =>
+/** Whether the dashboard takes two names for the same one. */
+export const isSameName = (one: string, other: string): boolean =>
   normalizeCategoryName(one) === normalizeCategoryName(other)
 
-/** Lets a new category go on as an old one of the dashboard that was deleted here. */
-function takePlace(binding: AccountBinding, id: string, oldId: string): void {
-  binding.serverCategoryIds[id] = binding.serverCategoryIds[oldId]!
-  binding.base[id] = binding.base[oldId]!
-  for (const entry of Object.values(binding.base))
-    if (entry.parentLocalId === oldId) entry.parentLocalId = id
-  dropBinding(binding, oldId)
+/**
+ * Whether a new category waits for the deletion of the old one of its name, and that deletion in turn for the new
+ * one: because it sends its lines there, or into a category that needs the new one.
+ *
+ * None of them can go first. So the new one goes up as it is, and when the dashboard takes it for the old one, it
+ * goes on as that one.
+ *
+ * @example isInRing(state, binding, plans) // => true after Work was deleted into Plans, and Plans is Work now
+ */
+export function isInRing(
+  state: OfflineWorkspace,
+  binding: AccountBinding,
+  id: string,
+): boolean {
+  const findNeeded = (each: string): string | null => {
+    const category = state.categories.find((entry) => entry.id === each)
+    if (!category || binding.serverCategoryIds[each] !== undefined) return null
+    const { name, parentId } = category
+    if (parentId !== null && binding.serverCategoryIds[parentId] === undefined)
+      return parentId
+    const oldId = Object.keys(binding.base).find((old) => {
+      const there = binding.base[old]!
+      return there.parentLocalId === parentId && isSameName(there.name, name)
+    })
+    const isDeletedHere =
+      oldId !== undefined && !state.categories.some((old) => old.id === oldId)
+    return isDeletedHere ? findDestination(state, binding, oldId) : null
+  }
+  let needed = findNeeded(id)
+  for (let step = 0; needed !== null && needed !== id; step++)
+    needed = step < state.categories.length ? findNeeded(needed) : null
+  return needed === id
 }
 
 /** Whether the dashboard would take a change on this list. */
@@ -239,8 +264,12 @@ export function deriveChanges(
   const isDeclined = (change: Change): boolean => {
     const { id, field, value } = change
     const marker = getMarker(binding, id, field)
+    // The dashboard had no such destination then. It can refuse the deletion for another reason now, and tell it.
+    const isThereAgain =
+      field === 'delete' && marker?.kind === 'invalid-parent' && last.has(value)
     if (
       !marker ||
+      isThereAgain ||
       (PASSING_REFUSALS.has(marker.kind) && isAllowedOn(last, change))
     )
       return false
@@ -351,27 +380,12 @@ export function deriveChanges(
   })
   if (operations.length) return operations
 
-  // Nothing can go. A new category can wait for the deletion of the old one, and that deletion for the category
-  // that gets its lines, and so on. When that leads back to the first one, it goes on as the old one.
-  const findNeeded = (id: string): string | null => {
-    const parentId = entries.find((each) => each.id === id)?.entry.parentLocalId
-    if (!isNew(id) || parentId === undefined) return null
-    if (isNew(parentId)) return parentId
-    const oldId = waiting.find((each) => each.id === id)?.oldId
-    return oldId !== undefined && isDeletedHere(oldId)
-      ? findDestination(state, binding, oldId)
-      : null
-  }
-  const heir = waiting.find(({ id }) => {
-    let needed = findNeeded(id)
-    for (let step = 0; needed !== null && needed !== id; step++)
-      needed = step < entries.length ? findNeeded(needed) : null
-    return needed === id
-  })
-  if (heir) {
-    takePlace(binding, heir.id, heir.oldId)
-    return deriveChanges(state, binding, isListed, nextId)
-  }
+  // Nothing can go.
+  const heir = waiting.find(({ id }) => isInRing(state, binding, id))
+  const create = findWanted(list).find(
+    ({ id, field }) => field === 'create' && id === heir?.id,
+  )
+  if (create) return [toOperation(create, list, nextId())]
 
   // If the old one is still wanted, the dashboard would make the two one. So the person decides, and the changes
   // that wait for it wait too.

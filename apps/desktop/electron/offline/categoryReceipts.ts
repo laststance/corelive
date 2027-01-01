@@ -20,6 +20,7 @@ import type {
   OfflineWorkspace,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
+import { isInRing, isSameName } from './categoryChanges'
 import {
   baseFieldValue,
   createKey,
@@ -479,20 +480,27 @@ function applyAdopted(
   if (operation.type !== 'create') return
   const reverse = serverToLocalMap(binding)
   const holder = reverse.get(receipt.serverId)
-  // The dashboard still has the category that was deleted here, and took the new one for it. Its deletion goes
-  // first now, and then a later merge sends the new one again, as one of its own.
-  if (holder && !state.categories.some(({ id }) => id === holder)) return
-  const local = state.categories.find(({ id }) => id === operation.localId)
-  const isSame =
-    local === undefined ||
-    createKey({ ...operation, parentId: operation.parentLocalId }) ===
-      createKey({ ...local, color: operation.color })
-  // It got another name or place while the answer was lost, so it is no longer the same as the other one.
-  if (holder && !isSame) return
-  if (holder && holder !== operation.localId) {
-    // The Dashboard category is already bound to another local one: this create was a duplicate.
+  if (holder && !state.categories.some(({ id }) => id === holder)) {
+    // The dashboard still has the category that was deleted here, and took the new one for it. When its deletion
+    // can go first, a later merge sends the new one again, as one of its own.
+    if (!isInRing(state, binding, operation.localId)) return
+    // Neither could go first, so the new one goes on in the place of the old one. What waits for it is asked again.
+    dropCategoryOperations(state, holder)
     dropCategoryOperations(state, operation.localId)
-    retireIntoCategory(state, operation.localId, holder, context.nextId)
+    for (const base of Object.values(binding.base))
+      if (base.parentLocalId === holder) base.parentLocalId = operation.localId
+    dropBinding(binding, holder)
+  } else if (holder && holder !== operation.localId) {
+    dropCategoryOperations(state, operation.localId)
+    const local = state.categories.find(({ id }) => id === operation.localId)
+    const isSame =
+      !local ||
+      (local.parentId === operation.parentLocalId &&
+        isSameName(local.name, operation.name))
+    // The Dashboard category is already bound to another local one: this create was a duplicate. But when it got
+    // another name or place while the answer was lost, it is one of its own now.
+    if (isSame)
+      retireIntoCategory(state, operation.localId, holder, context.nextId)
     return
   }
   binding.serverCategoryIds[operation.localId] = receipt.serverId
@@ -535,6 +543,8 @@ function applyConflict(
   const category = state.categories.find((item) => item.id === localId)
   const base = binding.base[localId]
   if (base) setBaseFieldValue(base, fieldKey, serverValue)
+  // Somebody else made the same change already, so there is nothing to ask.
+  if (serverValue === markerLocalValue(state, entry.operation)) return
   if (category && mayRevert(state, entry, localId, fieldKey)) {
     setMarker(binding, localId, fieldKey, {
       kind: 'conflict',
