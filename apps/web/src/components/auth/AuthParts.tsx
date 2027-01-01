@@ -2,18 +2,26 @@
 
 import { ClerkFailed, useClerk, useUser } from '@clerk/nextjs'
 import { Loader2 } from 'lucide-react'
-import { useRef, type ComponentProps, type ReactNode } from 'react'
+import {
+  useRef,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 
 import { Button } from '@/components/ui/button'
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { cn } from '@/lib/utils'
 
-import { NOT_LOADED, type AuthReason } from './authReasons'
+import { NOT_LOADED } from './authReasons'
 import { GoogleMark } from './GoogleMark'
+import { PROOF } from './isProofAsked'
 import { SignInHelp, type HelpTopicName } from './SignInHelp'
 import { reloadWithNames } from './typedNames'
 import type { useAsk } from './useAsk'
 import { useIsScriptBlocked } from './useIsScriptBlocked'
+import { useTabTitle } from './useTabTitle'
 
 /** A link or a small button in the text of the forms. */
 export const AUTH_LINK_CLASS =
@@ -24,10 +32,10 @@ export const AUTH_LINK_CLASS =
  *
  * Every step starts with it, so the keyboard gets its place here: in the first field with a mouse, and at the
  * title on a phone, where the keyboard would cover half of the page before anybody asked for it.
- * @param title - What to do on this step.
+ * @param title - What to do on this step. The tab is named after it too.
  * @param count - How far somebody is, such as "Step 1 of 2". It stands above the title.
  * @param help - The questions that people have on this very step. They stand below the form, folded.
- * @param isFirst - The first step of a page leaves the focus to the page on a phone.
+ * @param isFirst - The first step of a page leaves the focus to the page on a phone, and the tab its name.
  * @example <AuthStep title="Check your email" sentence="We sent a code." help="code"><form /></AuthStep>
  */
 export function AuthStep({
@@ -46,6 +54,7 @@ export function AuthStep({
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  useTabTitle(isFirst ? null : title)
   useInitialEffect(() => {
     const hasMouse = window.matchMedia('(pointer: fine)').matches
     const fields = [...(ref.current?.querySelectorAll('input') ?? [])]
@@ -129,15 +138,18 @@ export function useLastWay(): string | null {
 
 /** "Continue with Google", a sentence about it, and the line with "or" below it.
  * @param reason - Why Google did not work. It stands at the button that it is about.
+ * @param buttonRef - For a sentence elsewhere that offers Google too, and then leads to this button.
  * @example <GoogleChoice asking={asking} onPress={openGoogle} />
  */
 export function GoogleChoice({
   asking,
   reason,
+  buttonRef,
   onPress,
 }: {
   asking: string | null
   reason?: string
+  buttonRef?: RefObject<HTMLButtonElement | null>
   onPress: () => void
 }) {
   const isWaiting = asking === 'google'
@@ -145,6 +157,7 @@ export function GoogleChoice({
   return (
     <>
       <AuthButton
+        ref={buttonRef}
         type="button"
         variant="outline"
         isWaiting={isWaiting}
@@ -178,32 +191,44 @@ export function GoogleChoice({
 }
 
 /**
- * What is said about the whole form, below its button, so that the button stays where it is: a reason, or that it
- * takes long, with a way to stop.
+ * What is said about the whole form, below its button, so that the button stays where it is: a reason, that it is
+ * the turn of the person, or that it takes long, with a way to stop.
  * @param canStop - Whether the wait can be stopped. A request that changes something for good has to be waited for.
- * @example <AuthMessage reason={reasonFor(null)} asks={asks} />
+ * @example <AuthMessage reason={reasonFor(null)?.text} asks={asks} />
  */
 export function AuthMessage({
   reason,
   canStop = true,
   asks: { asking, isSlow, hasStopped, stop },
 }: {
-  reason?: AuthReason
+  reason?: ReactNode
   canStop?: boolean
   asks: ReturnType<typeof useAsk>
 }) {
   const ref = useRef<HTMLDivElement>(null)
+  const isPersonAsked = asking === PROOF
+  // The check comes above the button, and on a phone that can be below the screen.
+  useCycleEffect(() => {
+    // New browsers answer with a promise, which must not become the clean-up of this effect.
+    if (isPersonAsked) void ref.current?.scrollIntoView({ block: 'nearest' })
+  }, [isPersonAsked])
   return (
     <div ref={ref} className="type-small mt-2 min-h-5 text-pretty">
       {reason && !isSlow ? (
-        <div role="alert" className="text-destructive">
-          {reason.text}
+        // A button in it is as high as a finger needs, and may not make the line higher.
+        <div
+          role="alert"
+          className="pointer-coarse:[&_button]:-my-3 text-destructive"
+        >
+          {reason}
         </div>
       ) : null}
       <div role="status" className="text-muted-foreground">
-        {isSlow ? (
+        {isPersonAsked || isSlow ? (
           <>
-            This takes longer than usual.{' '}
+            {isPersonAsked
+              ? 'Answer the question above, and it goes on by itself.'
+              : 'This takes longer than usual.'}{' '}
             {/* The last step signs somebody in, also after they have given up. */}
             {canStop && asking !== 'finish' ? (
               <button
@@ -216,7 +241,7 @@ export function AuthMessage({
                   if (button instanceof HTMLElement) button.focus()
                 }}
               >
-                Stop waiting
+                {isPersonAsked ? 'Stop' : 'Stop waiting'}
               </button>
             ) : null}
           </>

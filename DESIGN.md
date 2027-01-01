@@ -372,6 +372,8 @@ The circle has the color of the heatmap, because it counts the same lines: 0, 1â
 
 "+2 today" stands in ink beside the total, because it is the news of the page, and the circle gets the ink ring that today has in the heatmap. It is never "+0": a category without a line from today says nothing. In a column of less than 20rem it stands below the total, so that the name keeps its room. The line above the circles gives the sum of the day, in H3, and opens the day with these lines, as on the Dashboard. On a day without a line it says "No finished line from today yet.", which is also true when a Mac has not sent its lines. One message stands there at a time, and when today cannot load, it says so, because a missing number would look like a day without work.
 
+The page shows each name and total already, so the list of the sidebar is folded behind **Categories** here. One press opens it, and it stays open on this page. On every other page it is always open. The message with Undo stands outside of it.
+
 A press on a category opens its lines beside it, under their days, with the check mark that a finished line has everywhere. A window under 1024px of width or 540px of height has no room beside a row, so they open in a dialog there, like a day. **Edit category** opens the form of this category from "Manage categories", alone in its window, so a category has one editor.
 
 ### Categories
