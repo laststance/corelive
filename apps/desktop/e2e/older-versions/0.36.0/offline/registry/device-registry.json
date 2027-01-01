@@ -1,6 +1,1 @@
-{
-  "format": 1,
-  "ownerId": "corelive-device-registry",
-  "checksum": "6c1890596b26702562142abf4ecd4fa20e525986376b98699e1c98f1b694c3ea",
-  "payload": "{\"version\":2,\"deviceId\":\"7ec84833-968d-4e9f-82be-a131563cb377\",\"attachedAccountId\":null,\"signOutPending\":false,\"pendingConnect\":null}"
-}
+{"format":1,"ownerId":"corelive-device-registry","checksum":"5b6194b752f77cc579e3da96f39df5f47ebf5ed0706e2024595133d17f4185a9","payload":"{\"version\":2,\"deviceId\":\"9f9f007d-f932-4404-9727-92b19a9d1894\",\"attachedAccountId\":null,\"signOutPending\":false,\"pendingConnect\":null}"}

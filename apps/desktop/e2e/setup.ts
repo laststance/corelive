@@ -1,22 +1,14 @@
-import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs'
-import { homedir, tmpdir } from 'node:os'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import type { TestProject } from 'vitest/node'
 
-import { BUNDLE_ID, makeHiddenCopy } from './hiddenCopy'
+import { makeHiddenCopy, removeHiddenCopy } from './hiddenCopy'
 
-const desktop = resolve(import.meta.dirname, '..')
-const app = join(desktop, 'dist/mac-arm64/CoreLive.app')
-/** Everything that the built app is made of. */
-const sources = [
-  'electron',
-  'renderer',
-  'package.json',
-  '../../packages/desktop-contract/src',
-  '../../packages/live-editor/src',
-]
+const root = resolve(import.meta.dirname, '../../..')
+const app = join(root, 'apps/desktop/dist/mac-arm64/CoreLive.app')
 
 /** Tells whether the built app has every change of the code, so that no test passes on an old one.
  * @example if (!isBuilt()) build()
@@ -25,16 +17,26 @@ function isBuilt(): boolean {
   const asar = join(app, 'Contents/Resources/app.asar')
   if (!existsSync(asar)) return false
   const builtAt = statSync(asar).mtimeMs
+  // Everything that Git knows or would add, without what stays outside the app.
+  const sources = execFileSync(
+    'git',
+    [
+      ...['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+      ...['--', 'apps/desktop', 'assets', 'packages', 'patches'],
+      ...['scripts/build-assets.mjs', 'scripts/electron-builder.mjs'],
+      ...['package.json', 'pnpm-lock.yaml'],
+      ...[':!apps/desktop/e2e', ':!*.test.ts', ':!*.test.tsx', ':!*.md'],
+      ':!apps/desktop/vitest.config.*',
+    ],
+    { cwd: root, encoding: 'utf8' },
+  )
   return sources
-    .map((source) => join(desktop, source))
-    .flatMap((path) =>
-      statSync(path).isFile()
-        ? [path]
-        : readdirSync(path, { recursive: true, encoding: 'utf8' })
-            .filter((name) => !/\.test\.tsx?$/.test(name))
-            .map((name) => join(path, name)),
-    )
-    .every((path) => statSync(path).mtimeMs < builtAt)
+    .split('\0')
+    .filter(Boolean)
+    .every((path) => {
+      const file = statSync(join(root, path), { throwIfNoEntry: false })
+      return file !== undefined && file.mtimeMs < builtAt
+    })
 }
 
 /**
@@ -47,8 +49,11 @@ export default function setup(project: TestProject): () => void {
     // A build here would test another app than the one that the workflow checks and publishes.
     if (process.env.CI)
       throw new Error(`${app} is missing or older than the code.`)
+    // Vitest says "test" here, and the app would not be the one that people get.
+    const { NODE_ENV: _, ...env } = process.env
     execFileSync('pnpm', ['electron:build:unsigned'], {
-      cwd: desktop,
+      cwd: join(root, 'apps/desktop'),
+      env,
       stdio: 'inherit',
     })
   }
@@ -59,14 +64,7 @@ export default function setup(project: TestProject): () => void {
   })
   const folder = mkdtempSync(join(tmpdir(), 'corelive-e2e-'))
   project.provide('program', makeHiddenCopy(app, folder))
-  return (): void => {
-    rmSync(folder, { recursive: true, force: true })
-    // macOS keeps a file with the settings of each app, outside every folder of the run.
-    spawnSync('/usr/bin/defaults', ['delete', BUNDLE_ID])
-    rmSync(join(homedir(), `Library/Preferences/${BUNDLE_ID}.plist`), {
-      force: true,
-    })
-  }
+  return (): void => removeHiddenCopy(folder)
 }
 
 declare module 'vitest' {

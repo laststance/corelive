@@ -1,7 +1,7 @@
 // fallow-ignore-file unused-class-member -- the tests reach the methods through the fixture `mac`
-import { execFileSync } from 'node:child_process'
+import { execFileSync, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, mkdirSync, readdirSync, statSync } from 'node:fs'
+import { mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -62,12 +62,17 @@ export class CoreLive {
   readonly status: Locator
   /** The button with the name of the category whose note is open. */
   readonly category: Locator
+  /** Playwright forgets it once the app has closed. */
+  private readonly process: ChildProcess
+  /** The test has ended it on purpose. */
+  private hasEnded = false
 
   private constructor(
     private readonly electron: ElectronApplication,
     private readonly liveEditor: Page,
     private readonly data: string,
   ) {
+    this.process = electron.process()
     this.note = liveEditor.getByRole('textbox', { name: 'Write one thing' })
     this.status = liveEditor.getByRole('status', { name: 'Writing status' })
     this.category = liveEditor.getByRole('combobox', {
@@ -97,14 +102,11 @@ export class CoreLive {
         PATH: '/usr/bin:/bin',
         LANG: 'en_US.UTF-8',
         HOME: home,
+        // macOS asks this one for the home folder.
         CFFIXED_USER_HOME: home,
       },
     })
     const process = electron.process()
-    const log = (words: Buffer): void =>
-      appendFileSync(join(home, 'app.log'), words)
-    process.stdout?.on('data', log)
-    process.stderr?.on('data', log)
     try {
       return new CoreLive(electron, await electron.firstWindow(), data)
     } catch (error) {
@@ -183,17 +185,11 @@ export class CoreLive {
     )
   }
 
-  /** Waits for a dialog of macOS, and reads it.
+  /** Waits for a question or a message of macOS, and reads it.
    * @example await app.readDialog() // => { message: '“list.txt” was changed by another app.', … }
    */
   async readDialog(): Promise<MessageBoxOptions> {
-    return waitFor(async () =>
-      this.electron.evaluate(() => {
-        const [dialog] = globalThis.outside.dialogs
-        if (!dialog) throw new Error('No dialog is open.')
-        return dialog.options
-      }),
-    )
+    return this.findDialog(['message'])
   }
 
   /** Presses a button of the open dialog.
@@ -216,13 +212,26 @@ export class CoreLive {
    * @example await app.chooseFile('/Users/me/list.txt')
    */
   async chooseFile(path: string): Promise<void> {
-    await this.readDialog()
+    await this.findDialog(['open', 'save'])
     await this.electron.evaluate(
       (_, path) =>
         globalThis.outside.dialogs
           .shift()
           ?.answer({ canceled: false, filePath: path, filePaths: [path] }),
       path,
+    )
+  }
+
+  private async findDialog(kinds: string[]): Promise<MessageBoxOptions> {
+    return waitFor(async () =>
+      this.electron.evaluate((_, kinds) => {
+        const [dialog] = globalThis.outside.dialogs
+        if (!dialog || !kinds.includes(dialog.kind))
+          throw new Error(
+            `The open dialog is ${dialog ? JSON.stringify(dialog) : 'none'}.`,
+          )
+        return dialog.options
+      }, kinds),
     )
   }
 
@@ -279,21 +288,15 @@ export class CoreLive {
   }
 
   /** Makes a category. LiveEditor opens its note.
-   * @param options.isForNotes - Turn "For notes" on, so that no line is finished there.
    * @example await app.createCategory('Work')
    */
-  async createCategory(
-    name: string,
-    { isForNotes = false } = {},
-  ): Promise<void> {
+  async createCategory(name: string): Promise<void> {
     // 0.33.0 and older say "Create category".
     await this.chooseInCategories(/^(?:New|Create) category…$/)
     const form = this.liveEditor.getByRole('form', {
       name: /^(?:New|Create) category$/,
     })
     await form.getByRole('textbox', { name: 'Name' }).fill(name)
-    if (isForNotes)
-      await form.getByRole('checkbox', { name: 'For notes' }).check()
     await form.getByRole('button', { name: 'Create' }).click()
     await form.waitFor({ state: 'hidden' })
   }
@@ -368,57 +371,107 @@ export class CoreLive {
   }
 
   /** Waits until CoreLive has ended by itself, after Quit.
+   * @throws When it crashed on the way.
    * @example await app.pressMenuKey('⌘Q'); await app.hasQuit()
    */
   async hasQuit(): Promise<void> {
-    const process = this.electron.process()
-    if (process.exitCode === null) await once(process, 'exit')
+    if (this.isRunning()) await once(this.process, 'exit')
+    this.hasEnded = true
+    const { exitCode, signalCode } = this.process
+    if (exitCode !== 0)
+      throw new Error(`CoreLive crashed: ${exitCode ?? signalCode}`)
   }
 
-  /** Ends the process without a warning in the middle of the next save, as an empty battery does.
-   * @example await app.crashWhileSaving()
+  /** Ends the process without a warning, as a crash or an empty battery does.
+   * @example await app.crash()
    */
-  async crashWhileSaving(): Promise<void> {
-    const process = this.electron.process()
+  async crash(): Promise<void> {
+    this.kill()
+    this.hasEnded = true
+    if (this.isRunning()) await once(this.process, 'exit')
+  }
+
+  /**
+   * Types, and ends the process without a warning while CoreLive saves these words.
+   * @param words - What the save is about.
+   * @param milliseconds - How long the save has been running by then.
+   * @example await app.crashWhileSaving('Call the dentist', 10)
+   */
+  async crashWhileSaving(words: string, milliseconds: number): Promise<void> {
     const before = listFiles(this.data)
+    await this.type(words)
     const limit = Date.now() + APPEAR_LIMIT_MS
     // A save takes some milliseconds, so nothing else may run between its first change and the end.
     while (listFiles(this.data) === before)
       if (Date.now() > limit) throw new Error('CoreLive did not save.')
-    process.kill('SIGKILL')
-    await once(process, 'exit')
+    const moment = performance.now() + milliseconds
+    while (performance.now() < moment);
+    await this.crash()
   }
 
   /** Saves a picture of each open window.
    * @example await app.takePictures('failures/a-line-is-finished')
    */
   async takePictures(folder: string): Promise<void> {
-    for (const [index, window] of this.electron.windows().entries())
-      await window.screenshot({ path: join(folder, `window-${index + 1}.png`) })
+    // A window that hangs must not cost the picture of the next one.
+    await Promise.allSettled(
+      this.electron.windows().map(async (window, index) =>
+        window.screenshot({
+          path: join(folder, `window-${index + 1}.png`),
+          timeout: APPEAR_LIMIT_MS,
+        }),
+      ),
+    )
   }
 
-  /** Quits CoreLive after a test, and makes sure that nobody at this Mac saw it.
-   * @throws When macOS showed it, or when it does not quit by itself.
+  /** Quits CoreLive after a test, and makes sure that it ended well.
+   * @throws When it crashed, does not quit, shows a dialog that the test did not read, or has an icon in the Dock.
    * @example await app.end()
    */
   async end(): Promise<void> {
-    const process = this.electron.process()
-    if (process.exitCode !== null || process.signalCode !== null) return
-    const isOnScreen = await this.electron.evaluate(() =>
-      globalThis.outside.isOnScreen(),
+    if (this.hasEnded) return
+    if (this.isRunning()) {
+      const limit = new AbortController()
+      const unexpected = await Promise.race([
+        this.readLastState(),
+        delay(QUIT_LIMIT_MS, 'CoreLive did not quit.', {
+          signal: limit.signal,
+        }),
+      ])
+      limit.abort()
+      if (unexpected !== null) throw new Error(unexpected)
+    }
+    await this.hasQuit()
+  }
+
+  /** Quits for {@link end}, and says what a person would have seen and the test did not expect. */
+  private async readLastState(): Promise<string | null> {
+    const dialogs = await this.electron.evaluate(() =>
+      globalThis.outside.dialogs.map(({ options }) => options),
     )
     const type = execFileSync(
       '/usr/bin/lsappinfo',
-      ['info', '-only', 'ApplicationType', String(process.pid)],
+      ['info', '-only', 'ApplicationType', String(this.process.pid)],
       { encoding: 'utf8' },
     )
-    const limit = setTimeout(() => process.kill('SIGKILL'), QUIT_LIMIT_MS)
     await this.electron.close()
-    clearTimeout(limit)
-    if (process.signalCode === 'SIGKILL')
-      throw new Error('CoreLive did not quit.')
-    if (isOnScreen || !type.includes('"BackgroundOnly"'))
-      throw new Error(`CoreLive was visible on this Mac. ${type}`)
+    if (dialogs.length > 0)
+      return `CoreLive shows a dialog: ${JSON.stringify(dialogs)}`
+    return type.includes('"BackgroundOnly"')
+      ? null
+      : `CoreLive was visible on this Mac. ${type}`
+  }
+
+  /** Ends the process when it still runs, so that a failed test leaves none behind.
+   * @example app.kill()
+   */
+  kill(): void {
+    if (this.isRunning()) this.process.kill('SIGKILL')
+  }
+
+  private isRunning(): boolean {
+    const { exitCode, signalCode } = this.process
+    return exitCode === null && signalCode === null
   }
 }
 
@@ -426,6 +479,7 @@ declare global {
   /** What `hidden.cjs` keeps in the main process. */
   var outside: {
     dialogs: {
+      kind: 'message' | 'open' | 'save'
       options: MessageBoxOptions
       answer: (
         answer:
@@ -433,7 +487,6 @@ declare global {
           | (OpenDialogReturnValue & SaveDialogReturnValue),
       ) => void
     }[]
-    isOnScreen: () => boolean
     listMenu: () => {
       menu: string
       label: string

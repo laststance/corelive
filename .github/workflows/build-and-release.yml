@@ -10,7 +10,8 @@ on:
     inputs:
       e2e-runs:
         description: How many times in a row the E2E tests run
-        default: '1'
+        type: choice
+        options: ['1', '20']
 
 permissions:
   contents: read
@@ -111,6 +112,7 @@ jobs:
           CSC_FOR_PULL_REQUEST: 'true'
 
       - name: Use the built app as a person does
+        timeout-minutes: 60
         run: for _ in $(seq "$RUNS"); do pnpm test:e2e:mac; done
         env:
           RUNS: ${{ inputs.e2e-runs || '1' }}

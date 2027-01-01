@@ -7,11 +7,11 @@ test('LiveEditor follows “Clear finished lines” at once and after a restart'
 }) => {
   // Arrange
   const app = await mac.openCoreLive()
-  await app.type('Water the plants')
+  await app.type('Buy stamps\nWater the plants')
   await app.press('Meta+Enter')
   await expect
     .poll(async () => app.note.inputValue())
-    .toBe('- [x] Water the plants')
+    .toBe('Buy stamps\n- [x] Water the plants')
 
   // Act
   await app.pressMenuKey('⌘,')
@@ -27,7 +27,7 @@ test('LiveEditor follows “Clear finished lines” at once and after a restart'
   await app.press('Meta+Enter')
   await expect
     .poll(async () => app.note.inputValue())
-    .not.toContain('Call the dentist')
+    .toBe('Buy stamps\n- [x] Water the plants')
   await expect
     .poll(async () => app.readFinishedLines())
     .toEqual([
@@ -44,7 +44,7 @@ test('LiveEditor follows “Clear finished lines” at once and after a restart'
   await again.press('Meta+Enter')
   await expect
     .poll(async () => again.note.inputValue())
-    .not.toContain('Pay the rent')
+    .toBe('Buy stamps\n- [x] Water the plants')
   await expect
     .poll(async () => again.readFinishedLines())
     .toEqual([

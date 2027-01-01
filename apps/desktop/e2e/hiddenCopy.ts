@@ -1,9 +1,16 @@
-import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { execFileSync, spawnSync } from 'node:child_process'
+import {
+  copyFileSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 /** The copy has a name of its own, so macOS never takes it for the CoreLive of the person at this Mac. */
-export const BUNDLE_ID = 'com.corelive.e2e'
+const BUNDLE_ID = 'com.corelive.e2e'
 
 /**
  * Makes a copy of a `CoreLive.app` that can run without being seen.
@@ -14,8 +21,8 @@ export const BUNDLE_ID = 'com.corelive.e2e'
  *
  * @param original - A built or published app. It stays as it is.
  * @param folder - An existing folder for the copy.
- * @returns The program to start.
- * @example makeHiddenCopy('dist/mac-arm64/CoreLive.app', folder) // => '<folder>/CoreLive.app/Contents/MacOS/CoreLive'
+ * @returns The script that starts it. Its output also goes to `app.log` in the home folder.
+ * @example makeHiddenCopy('dist/mac-arm64/CoreLive.app', folder) // => '<folder>/start.sh'
  */
 export function makeHiddenCopy(original: string, folder: string): string {
   const copy = join(folder, 'CoreLive.app')
@@ -44,5 +51,27 @@ export function makeHiddenCopy(original: string, folder: string): string {
   execFileSync('/usr/bin/codesign', ['--force', '--sign', '-', copy], {
     stdio: 'pipe',
   })
-  return join(copy, 'Contents/MacOS/CoreLive')
+  // Playwright reads the first lines of the app before a test could, so the log is written here.
+  const start = join(folder, 'start.sh')
+  writeFileSync(
+    start,
+    `#!/bin/bash
+exec "${copy}/Contents/MacOS/CoreLive" "$@" \\
+  > >(tee -a "$HOME/app.log") 2> >(tee -a "$HOME/app.log" >&2)
+`,
+    { mode: 0o755 },
+  )
+  return start
+}
+
+/** Removes the folder with a hidden copy, and the settings that macOS keeps for it elsewhere.
+ * @example removeHiddenCopy(folder)
+ */
+export function removeHiddenCopy(folder: string): void {
+  rmSync(folder, { recursive: true, force: true, maxRetries: 3 })
+  // The service that owns the file would write it again, so it has to forget the settings first.
+  spawnSync('/usr/bin/defaults', ['delete', BUNDLE_ID])
+  rmSync(join(homedir(), `Library/Preferences/${BUNDLE_ID}.plist`), {
+    force: true,
+  })
 }

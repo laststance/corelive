@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { CoreLive, waitFor } from '../CoreLive'
-import { makeHiddenCopy } from '../hiddenCopy'
+import { makeHiddenCopy, removeHiddenCopy } from '../hiddenCopy'
 
 /** Writes two notes, finishes three lines and changes two settings, with made-up words.
  * @example await write(app)
@@ -82,5 +82,5 @@ try {
   for (const name of ['offline', 'config.json'])
     cpSync(join(folder, 'data', name), join(kept, name), { recursive: true })
 } finally {
-  rmSync(folder, { recursive: true, force: true })
+  removeHiddenCopy(folder)
 }

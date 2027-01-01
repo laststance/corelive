@@ -73,8 +73,10 @@
   "systemIntegration": {
     "lastStatus": {
       "status": "minimal",
-      "issues": ["Notifications failed"],
-      "timestamp": "2027-01-01T04:24:32.644Z",
+      "issues": [
+        "Notifications failed"
+      ],
+      "timestamp": "2027-01-01T04:54:43.183Z",
       "integrationStatus": {
         "tray": {
           "available": true,

@@ -20,38 +20,54 @@ test('every letter is there after CoreLive was quit right after typing', async (
   await expect.poll(async () => again.note.inputValue()).toBe(writing)
 })
 
-test('a crash in the middle of a save costs nothing that was saved before', async ({
+test('what CoreLive calls “Saved on this Mac” is there after a crash', async ({
   mac,
 }) => {
   // Arrange
-  const first = await mac.openCoreLive()
-  await first.type('Water the plants')
-  await first.press('Meta+Enter')
+  const app = await mac.openCoreLive()
+  await app.type('Call the dentist about Tuesday')
   await expect
-    .poll(async () => first.note.inputValue())
-    .toBe('- [x] Water the plants')
-  await first.pressMenuKey('⌘Q')
-  await first.hasQuit()
-  let possible = ['- [x] Water the plants']
+    .poll(async () => app.status.innerText())
+    .toContain('Saved on this Mac')
 
-  // Act: each crash comes at another moment of the save
-  for (const words of ['\nCall the dentist', ' on Monday', ' or Tuesday']) {
-    const app = await mac.openCoreLive()
-    const saved = await app.note.inputValue()
-    expect(possible).toContain(saved)
-    possible = [saved, saved + words]
-    await app.press('Meta+ArrowDown')
-    await app.type(words)
-    await app.crashWhileSaving()
-  }
+  // Act
+  await app.crash()
 
-  // Assert: the words of the last save may be gone, and nothing else
-  const last = await mac.openCoreLive()
-  expect(possible).toContain(await last.note.inputValue())
+  // Assert
+  const again = await mac.openCoreLive()
   await expect
-    .poll(async () => last.readFinishedLines())
-    .toEqual([{ words: 'Water the plants', category: 'General' }])
+    .poll(async () => again.note.inputValue())
+    .toBe('Call the dentist about Tuesday')
 })
+
+test.for([0, 10, 30])(
+  'a crash %i ms after a save has begun costs nothing that was saved before',
+  async (milliseconds, { mac }) => {
+    // Arrange
+    const app = await mac.openCoreLive()
+    await app.type('Water the plants')
+    await app.press('Meta+Enter')
+    await expect
+      .poll(async () => app.note.inputValue())
+      .toBe('- [x] Water the plants')
+    await app.type('Call the dentist')
+    await expect
+      .poll(async () => app.status.innerText())
+      .toContain('Saved on this Mac')
+
+    // Act
+    await app.crashWhileSaving(' on Monday', milliseconds)
+
+    // Assert: some of the last words may be gone, and nothing else
+    const again = await mac.openCoreLive()
+    const text = await again.note.inputValue()
+    expect(text).toContain('- [x] Water the plants\nCall the dentist')
+    expect('- [x] Water the plants\nCall the dentist on Monday').toContain(text)
+    await expect
+      .poll(async () => again.readFinishedLines())
+      .toEqual([{ words: 'Water the plants', category: 'General' }])
+  },
+)
 
 test('a word from a Japanese input method is whole in the finished line', async ({
   mac,

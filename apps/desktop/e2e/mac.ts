@@ -8,7 +8,8 @@ import { CoreLive } from './CoreLive'
 
 /** The Mac of one test: an empty home folder, and the CoreLive that was opened last. */
 class Mac {
-  private app: CoreLive | null = null
+  /** A test can run out of time while CoreLive still starts, so this waits for it. */
+  private opening: Promise<CoreLive> | null = null
 
   constructor(private readonly home: string) {}
 
@@ -35,25 +36,38 @@ class Mac {
    * @example const app = await mac.openCoreLive()
    */
   async openCoreLive(): Promise<CoreLive> {
-    this.app = await CoreLive.open(inject('program'), this.home)
-    await this.app.note.click()
-    return this.app
+    this.opening = CoreLive.open(inject('program'), this.home)
+    const app = await this.opening
+    await app.note.click()
+    return app
   }
 
-  /** Keeps what somebody needs to understand a failure: the log of the app and a picture of each window.
-   * @example await mac.keepEvidence('failures/a-line-is-finished')
+  /** Ends the test: keeps the evidence of a failure, quits CoreLive, and removes the home folder.
+   * @param failures - Where the log of the app and a picture of each window go.
+   * @param hasFailed - Whether the test has failed already.
+   * @throws When CoreLive does not end as it should, which fails the test too.
+   * @example await mac.putAway('failures/a-line-is-finished', false)
    */
-  async keepEvidence(folder: string): Promise<void> {
-    mkdirSync(folder, { recursive: true })
-    copyFileSync(join(this.home, 'app.log'), join(folder, 'app.log'))
-    await this.app?.takePictures(folder)
-  }
-
-  /** Quits CoreLive when the test did not.
-   * @example await mac.shutDown()
-   */
-  async shutDown(): Promise<void> {
-    await this.app?.end()
+  async putAway(failures: string, hasFailed: boolean): Promise<void> {
+    const app = await this.opening?.catch(() => null)
+    const keepEvidence = async (): Promise<void> => {
+      mkdirSync(failures, { recursive: true })
+      await app?.takePictures(failures)
+      // A program that never started has no log.
+      if (this.opening)
+        copyFileSync(join(this.home, 'app.log'), join(failures, 'app.log'))
+    }
+    try {
+      if (hasFailed) await keepEvidence()
+      await app?.end().catch(async (error: unknown) => {
+        await keepEvidence()
+        throw error
+      })
+    } finally {
+      app?.kill()
+      // Helpers of Chromium can still write for a moment.
+      rmSync(this.home, { recursive: true, force: true, maxRetries: 5 })
+    }
   }
 }
 
@@ -64,21 +78,11 @@ export const test = base.extend('mac', async ({ task }, { onCleanup }) => {
   const home = mkdtempSync(join(tmpdir(), 'corelive-mac-'))
   mkdirSync(join(home, 'Documents'))
   const mac = new Mac(home)
-  onCleanup(async () => {
-    try {
-      if (task.result?.state === 'fail')
-        await mac.keepEvidence(
-          join(
-            import.meta.dirname,
-            'failures',
-            task.name.replaceAll(/\W+/g, '-'),
-          ),
-        )
-    } finally {
-      await mac
-        .shutDown()
-        .finally(() => rmSync(home, { recursive: true, force: true }))
-    }
-  })
+  onCleanup(async () =>
+    mac.putAway(
+      join(import.meta.dirname, 'failures', task.name.replaceAll(/\W+/g, '-')),
+      task.result?.state === 'fail',
+    ),
+  )
   return mac
 })

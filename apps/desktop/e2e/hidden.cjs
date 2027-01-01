@@ -24,25 +24,24 @@ const {
   systemPreferences,
 } = electron
 
-/** The side of the app that the person at the Mac has: the menu bar, the dialogs and the screen. */
+/** The side of the app that the person at the Mac has: the menu bar and the dialogs. */
 const outside = {
   /** Dialogs that wait for an answer, the oldest first. */
   dialogs: [],
-  /** Whether macOS shows a window of this app. It has to stay false. */
-  isOnScreen: () =>
-    BrowserWindow.getAllWindows().some((window) => isVisible.call(window)),
-  /** Lists the items of the menu bar, each with the key that stands beside it, such as `⇧⌘S`. */
+  /** Lists the items of the menu bar that can be chosen now, each with the key beside it, such as `⇧⌘S`. */
   listMenu: () =>
     Menu.getApplicationMenu().items.flatMap(({ label: menu, submenu }) =>
-      submenu.items.map((item) => ({
-        menu,
-        label: item.label,
-        shortcut: (item.accelerator ?? '')
-          .split('+')
-          .map((part) => KEY_SIGNS[part] ?? part)
-          .join(''),
-        item,
-      })),
+      submenu.items
+        .filter(({ enabled, visible }) => enabled && visible)
+        .map((item) => ({
+          menu,
+          label: item.label,
+          shortcut: (item.accelerator ?? '')
+            .split('+')
+            .map((part) => KEY_SIGNS[part] ?? part)
+            .join(''),
+          item,
+        })),
     ),
   /** Chooses an item, because a hidden app has no menu bar that a pointer or a key could reach. */
   choose: ({ role, click }) => {
@@ -137,6 +136,13 @@ app.on('browser-window-created', (_event, created) => {
     if (type === 'mouseDown') created.focus()
   })
 })
+
+// Better no test than a window on the screen of the person at this Mac.
+setInterval(() => {
+  if (!BrowserWindow.getAllWindows().some((w) => isVisible.call(w))) return
+  console.error('macOS shows a window of CoreLive, so it ends.')
+  app.exit(1)
+}, 50).unref()
 
 // Dialogs of macOS wait until the test answers, as they wait for a person.
 const ask =
