@@ -3,6 +3,7 @@ import type {
   SignInStartResult,
 } from '@corelive/desktop-contract/offline-account'
 
+import type { WindowForAgent } from '../behind'
 import type { WindowManager } from '../WindowManager'
 
 /** How long the login window may take to finish its first load before it counts as unreachable (DX7). */
@@ -23,6 +24,7 @@ type SignInWindows = Pick<
   WindowManager,
   | 'hasLoginWindow'
   | 'showLoginWindow'
+  | 'openLoginWindowBehind'
   | 'closeLoginWindow'
   | 'setLoginWindowObserver'
 >
@@ -79,9 +81,33 @@ export class SignInCoordinator {
     if (!this.options.isOnline()) return { status: 'offline' }
     const { windows } = this.options
     const fresh = !windows.hasLoginWindow()
+    windows.showLoginWindow()
+    this.begin(fresh)
+    return { status: 'opened' }
+  }
+
+  /**
+   * Starts a sign-in that an agent asked for. Its window opens behind the one in use. A sign-in that is
+   * open already goes on as it began.
+   * @returns `offline` (no window opened), or what happened to the window.
+   * @example const result = coordinator.startForAgent() // => 'opened'
+   */
+  startForAgent(): 'offline' | WindowForAgent {
+    if (!this.options.isOnline()) return 'offline'
+    const { windows } = this.options
+    const fresh = !windows.hasLoginWindow()
+    const opened = windows.openLoginWindowBehind()
+    if (opened !== 'already-open') this.begin(fresh)
+    return opened
+  }
+
+  /** Counts the sign-in as begun.
+   * @param fresh - The window is new, so its first load has to end in time.
+   * @example this.begin(true)
+   */
+  private begin(fresh: boolean): void {
     this.clearTimer()
     this.progress = 'in-progress'
-    windows.showLoginWindow()
     if (fresh) {
       this.timer = setTimeout(
         () => this.fail(),
@@ -90,7 +116,6 @@ export class SignInCoordinator {
       this.timer.unref?.()
     }
     this.options.onChange()
-    return { status: 'opened' }
   }
 
   /**

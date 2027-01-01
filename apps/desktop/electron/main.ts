@@ -51,7 +51,7 @@ import { ConfigManager } from './ConfigManager'
 import type { DeepLinkManager as DeepLinkManagerType } from './DeepLinkManager'
 import { applyDevUserData } from './devUserData'
 import { readHourCycle } from './hourCycle'
-import { isRendererReadableConfigPath } from './ipc/ipc-schemas'
+import { readConfigForWindow } from './ipc/ipc-schemas'
 import { registerAuthHandlers } from './ipc/registerAuthHandlers'
 import { typedHandle } from './ipc/typedHandle'
 import { typedSend } from './ipc/typedSend'
@@ -748,7 +748,8 @@ async function openMcpOwner(
     config,
     menu: () => menuManager,
     updater: readyUpdater,
-    prepareQuit: prepareForQuit,
+    prepareQuit: async () =>
+      prepareForQuit(() => windows.showUnsavedWritingBehind()),
     needsMove,
   }
   return startMcpOwner(
@@ -757,7 +758,8 @@ async function openMcpOwner(
       profileDirectory,
       runtime,
       native: async (call) => runNativeAction(native, runtime, call),
-      signOutDevice,
+      signOutDevice: async (run) =>
+        signOutDevice(run, () => windows.showUnsavedWritingBehind()),
     }),
   )
 }
@@ -767,15 +769,17 @@ async function openMcpOwner(
  * `account.signOut` / `account.notNow` capabilities all run D3 steps 1-4 through here.
  * A failed disk flush cancels the sign-out and keeps the editor up for Retry/Copy (step 1).
  * @param run - The controller operation to run (`signOut` or `notNow`).
+ * @param showEditor - How the editor comes up. For an agent it stays behind.
  * @returns The controller's result; `flush-failed` leaves the active user untouched.
  * @example const result = await signOutDevice(() => controller.signOut())
  */
 async function signOutDevice(
   run: () => Promise<SignOutResult>,
+  showEditor = (): void => windowManager.showLiveEditor(),
 ): Promise<SignOutResult> {
   const result = await run()
   if (result.status === 'flush-failed') {
-    windowManager.showLiveEditor()
+    showEditor()
     return result
   }
   activeUser = null
@@ -985,24 +989,6 @@ async function createWindow(background = false): Promise<void> {
  * 3. Proper cleanup (prevent memory leaks)
  */
 
-/**
- * Strip user-authored LiveEditor note text from a config snapshot before
- * exposing it via generic config snapshot channels. The note map is personal
- * scratch content that no IPC channel surfaces any more (legacy notes are kept
- * only as migration evidence). Any window sees only LiveEditor metadata.
- *
- * @param snapshot - The full config object as returned by `ConfigManager.getAll()`.
- * @returns A shallow clone with `liveEditor.notes` removed.
- */
-function redactLiveEditorNotes(
-  snapshot: Record<string, unknown>,
-): Record<string, unknown> {
-  const liveEditor = snapshot.liveEditor
-  if (!liveEditor || typeof liveEditor !== 'object') return snapshot
-  const { notes: _notes, ...rest } = liveEditor as Record<string, unknown>
-  return { ...snapshot, liveEditor: rest }
-}
-
 function setupIPCHandlers(): void {
   // Register IPC channels exactly once per process. A macOS re-launch via the
   // `activate` handler can call createWindow again, which would re-enter here
@@ -1020,11 +1006,6 @@ function setupIPCHandlers(): void {
   // Returns current app version for display in UI
   typedHandle('app-version', () => {
     return app.getVersion()
-  })
-
-  // Allows renderer to trigger app shutdown
-  typedHandle('app-quit', () => {
-    app.quit()
   })
 
   // Panel settings (Zod-validated). Setters persist config and apply to the
@@ -1220,16 +1201,7 @@ function setupIPCHandlers(): void {
     if (!configManager) {
       throw new Error('Configuration manager not initialized')
     }
-    // Defense in depth: typedHandle validates this first, but the handler also
-    // refuses unknown LiveEditor subpaths before ConfigManager can read notes.
-    if (!isRendererReadableConfigPath(path)) {
-      throw new Error('LiveEditor note content requires its dedicated channel')
-    }
-    const value = configManager.get(path, defaultValue)
-    if (path === 'liveEditor') {
-      return redactLiveEditorNotes({ liveEditor: value }).liveEditor
-    }
-    return value
+    return readConfigForWindow(configManager, path, defaultValue)
   })
 
   typedHandle('config-set', (_event, path, value) => {
@@ -1239,112 +1211,9 @@ function setupIPCHandlers(): void {
     return configManager.set(path, value)
   })
 
-  typedHandle('config-get-all', () => {
-    if (!configManager) {
-      return {}
-    }
-    return redactLiveEditorNotes(configManager.getAll())
-  })
-
-  typedHandle('config-get-section', (_event, section) => {
-    if (!configManager) {
-      return null
-    }
-    const result = configManager.getSection(section)
-    if (section === 'liveEditor' && result && typeof result === 'object') {
-      // Strip free-text legacy notes from the generic getter; anyone asking
-      // for the LiveEditor section gets only metadata.
-      const { notes: _notes, ...rest } = result as Record<string, unknown>
-      return rest
-    }
-    return result as Record<string, unknown> | null
-  })
-
-  typedHandle('config-update', (_event, updates) => {
-    if (!configManager) {
-      return false
-    }
-    return configManager.update(updates)
-  })
-
-  typedHandle('config-reset', () => {
-    if (!configManager) {
-      return false
-    }
-    return configManager.reset()
-  })
-
-  typedHandle('config-reset-section', (_event, section) => {
-    if (!configManager) {
-      return false
-    }
-    return configManager.resetSection(section)
-  })
-
-  typedHandle('config-validate', () => {
-    if (!configManager) {
-      return {
-        isValid: false,
-        errors: ['Configuration manager not initialized'],
-      }
-    }
-    return configManager.validate()
-  })
-
-  // Security: filesystem paths are chosen by main-process dialogs, never
-  // accepted from renderer input. A compromised renderer can trigger the
-  // dialog but cannot write/read arbitrary paths.
-  typedHandle('config-export', async () => {
-    if (!configManager) {
-      return false
-    }
-    // No main window to parent the dialog to after T18; an unparented save
-    // dialog is the behavior the previous `?? undefined` fallback already took.
-    const result = await dialog.showSaveDialog({
-      title: 'Export configuration',
-      defaultPath: 'corelive-config.json',
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-    })
-    if (result.canceled || !result.filePath) {
-      return false
-    }
-    return configManager.exportConfig(result.filePath)
-  })
-
-  typedHandle('config-import', async () => {
-    if (!configManager) {
-      return false
-    }
-    // Unparented open dialog after T18 (see config-export above).
-    const result = await dialog.showOpenDialog({
-      title: 'Import configuration',
-      filters: [{ name: 'JSON', extensions: ['json'] }],
-      properties: ['openFile'],
-    })
-    const filePath = result.filePaths[0]
-    if (result.canceled || !filePath) {
-      return false
-    }
-    return configManager.importConfig(filePath)
-  })
-
-  typedHandle('config-backup', () => {
-    if (!configManager) {
-      return null
-    }
-    return configManager.backup()
-  })
-
-  typedHandle('config-get-paths', () => {
-    if (!configManager) {
-      return { config: '', windowState: '', directory: '' }
-    }
-    return configManager.getConfigPaths()
-  })
-
   // Security: path is resolved from ConfigManager only — renderer cannot supply
-  // an arbitrary filesystem target (same rule as config-export/import).
-  registerNativeSetting('config-open', async () => {
+  // an arbitrary filesystem target.
+  typedHandle('config-open', async () => {
     if (!configManager) {
       return false
     }
@@ -1791,11 +1660,19 @@ app.on('window-all-closed', () => {
  * - System resource leaks (tray icons persisting)
  */
 /** Drains acknowledged writing, and a file that is being saved, before either a normal quit or an updater restart.
+ * @param showEditor - How the editor comes up when the writing could not be saved. For an agent it stays behind.
  * @example if (await prepareForQuit()) app.quit()
  */
-async function prepareForQuit(): Promise<boolean> {
+async function prepareForQuit(
+  showEditor = (): void => windowManager.showLiveEditor(),
+): Promise<boolean> {
   if (quitAllowed || !offlineEditor) return true
-  if (quitPreparation) return quitPreparation
+  if (quitPreparation) {
+    // The first caller can have been an agent. Whoever joins sees the editor in their own way.
+    const isSaved = await quitPreparation
+    if (!isSaved) showEditor()
+    return isSaved
+  }
   const { controller, noteFiles } = offlineEditor
   quitPreparation = noteFiles
     .whenWritten()
@@ -1805,7 +1682,7 @@ async function prepareForQuit(): Promise<boolean> {
         quitAllowed = true
         // Native updater shutdown closes windows before before-quit reaches cleanup.
         windowManager.allowWindowCloseForQuit()
-      } else windowManager.showLiveEditor()
+      } else showEditor()
       return saved
     })
     .finally(() => {

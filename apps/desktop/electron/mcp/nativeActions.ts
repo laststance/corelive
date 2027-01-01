@@ -1,3 +1,6 @@
+import { once } from 'node:events'
+import { pathToFileURL } from 'node:url'
+
 import {
   DEFAULT_SHORTCUT_OPEN_SOUND_SELECTION,
   DOCUMENTATION_URL,
@@ -8,10 +11,11 @@ import {
   RELEASE_STAGE_NOTE,
   withStage,
 } from '@corelive/desktop-contract/release-stage'
-import { app, Menu, shell } from 'electron'
+import { app, Menu } from 'electron'
 import type { BrowserWindow } from 'electron'
 
 import type { AutoUpdater } from '../AutoUpdater'
+import { openBehind } from '../behind'
 import type { ConfigManager } from '../ConfigManager'
 import { WEBSITE_URL } from '../constants'
 import type { MenuManager } from '../MenuManager'
@@ -20,13 +24,12 @@ import {
   isLocalSettingsDocument,
 } from '../offline/localEditorOrigin'
 import { ShortcutOpenSoundPlayer } from '../ShortcutOpenSoundPlayer'
-import { openDashboardInBrowser } from '../utils/openDashboardInBrowser'
 import type { WindowManager } from '../WindowManager'
 
 import type { EditorRuntime } from './editorActions'
 import { applyNativeSetting } from './nativeSettings'
 import { OWNER_START_TIMEOUT_MS } from './protocol'
-import { McpActionError } from './result'
+import { McpActionError, windowAnswer } from './result'
 import { dispatchMcpAction, type McpActions, type McpCall } from './tools'
 
 export interface NativeActionContext {
@@ -52,6 +55,16 @@ function requireNoDialog(deps: NativeActionContext): void {
       'operation-refused',
       'A dialog is open in LiveEditor. Hiding would answer it; ask the user to close it first.',
     )
+}
+
+/**
+ * Refuses what macOS can show only with the keyboard, while somebody may be writing in CoreLive.
+ * Behind another app, macOS leaves these windows behind by itself.
+ * @param nextAction - What the agent can do in place of it.
+ * @example requireKeyboardElsewhere('Ask the user to choose Help ▸ Keyboard Shortcuts in the menu bar.')
+ */
+function requireKeyboardElsewhere(nextAction: string): void {
+  if (app.isActive()) throw new McpActionError('keyboard-in-use', nextAction)
 }
 
 /** Applies an Electron menu role to one CoreLive document after checking its origin.
@@ -97,7 +110,13 @@ async function runWindowRole(
     select_all: () => contents.selectAll(),
     reload_window: () => contents.reload(),
     force_reload_window: () => contents.reloadIgnoringCache(),
-    toggle_developer_tools: () => contents.toggleDevTools(),
+    toggle_developer_tools: () => {
+      if (!contents.isDevToolsOpened())
+        requireKeyboardElsewhere(
+          'Use this tool again while the user is in another app.',
+        )
+      contents.toggleDevTools()
+    },
     reset_zoom: () => contents.setZoomLevel(0),
     zoom_in: () => contents.setZoomLevel(contents.getZoomLevel() + 1),
     zoom_out: () => contents.setZoomLevel(contents.getZoomLevel() - 1),
@@ -161,14 +180,6 @@ export async function runNativeAction(
         effect,
       )
     return { status: 'saved' }
-  }
-  const opened = (ok: boolean) => {
-    if (!ok)
-      throw new McpActionError(
-        'open-failed',
-        'Open CoreLive and check the requested destination.',
-      )
-    return { status: 'opened' }
   }
   const updater = async () => {
     let timeout: ReturnType<typeof setTimeout> | undefined
@@ -323,12 +334,16 @@ export async function runNativeAction(
       const { persisted, applied } = windows.resetSettingsPopoverSize()
       return { ...saved(persisted, applied ? 'partial' : 'unknown'), applied }
     },
-    open_config_file: async () =>
-      opened(await applyNativeSetting('config-open')),
-    open_live_editor: () => {
-      windows.showLiveEditor()
-      return { status: 'requested' }
+    open_config_file: async () => {
+      const path = config.getConfigPaths().config
+      return openForAgent(pathToFileURL(path).href, path)
     },
+    open_live_editor: () =>
+      windowAnswer(
+        'LiveEditor',
+        'or to open it with its shortcut',
+        windows.openLiveEditorBehind(),
+      ),
     hide_live_editor: async () => {
       requireNoDialog(deps)
       if (!(await windows.hideLiveEditor()))
@@ -338,18 +353,15 @@ export async function runNativeAction(
         )
       return { status: 'hidden' }
     },
-    open_settings: () => {
-      windows.openSettings()
-      return { status: 'requested' }
-    },
+    open_settings: () =>
+      windowAnswer(
+        'Settings',
+        'or to open it with CoreLive ▸ Settings...',
+        windows.openSettingsBehind(),
+      ),
     open_dashboard: async () =>
-      opened(
-        await openDashboardInBrowser(windows.getDashboardOrigin(), '/home'),
-      ),
-    open_exp: async () =>
-      opened(
-        await openDashboardInBrowser(windows.getDashboardOrigin(), '/exp'),
-      ),
+      openForAgent(`${windows.getDashboardOrigin()}/home`),
+    open_exp: async () => openForAgent(`${windows.getDashboardOrigin()}/exp`),
     read_update_status: async () => ({
       version: app.getVersion(),
       ...(await updater()).getUpdateStatus(),
@@ -376,6 +388,10 @@ export async function runNativeAction(
       return { status: 'restart-requested' }
     },
     open_about: () => {
+      requireKeyboardElsewhere(
+        'Ask the user to choose CoreLive ▸ About CoreLive in the menu bar.',
+      )
+      windows.stopFloatingWhileHidden()
       // The non-modal About panel is used here; the menu's parentless message
       // box enters a nested modal runloop on macOS and would freeze the bridge.
       app.setAboutPanelOptions({
@@ -387,16 +403,30 @@ export async function runNativeAction(
           `Write tasks in LiveEditor, check them off, and see every finished line on your Activity Heatmap.\n\n${RELEASE_STAGE_NOTE}`.trim(),
       })
       app.showAboutPanel()
-      return { status: 'opened' }
+      return windowAnswer(
+        'About CoreLive',
+        'or to open it with CoreLive ▸ About CoreLive',
+        'opened',
+      )
     },
-    show_keyboard_shortcuts: () => {
-      menu().showKeyboardShortcuts(dialogHost(deps))
-      return { status: 'opened' }
+    show_keyboard_shortcuts: async () => {
+      const askTheUser =
+        'Ask the user to choose Help ▸ Keyboard Shortcuts in the menu bar.'
+      requireKeyboardElsewhere(askTheUser)
+      const host = await dialogHost(deps)
+      // Somebody can have come to CoreLive while Settings was loading.
+      requireKeyboardElsewhere(askTheUser)
+      menu().showKeyboardShortcuts(host)
+      return windowAnswer(
+        'the list of keyboard shortcuts',
+        'or to open it with Help ▸ Keyboard Shortcuts',
+        'opened',
+      )
     },
-    open_documentation: async () => openLink(DOCUMENTATION_URL),
-    open_project_page: async () => openLink(WEBSITE_URL),
+    open_documentation: async () => openForAgent(DOCUMENTATION_URL),
+    open_project_page: async () => openForAgent(WEBSITE_URL),
     open_issue_tracker: async () =>
-      openLink('https://github.com/laststance/corelive/issues'),
+      openForAgent('https://github.com/laststance/corelive/issues'),
     quit_corelive: async () => {
       if (!(await deps.prepareQuit()))
         throw new McpActionError(
@@ -417,33 +447,62 @@ export async function runNativeAction(
   return dispatchMcpAction(actions, call)
 }
 
-/** Resolves a visible window that can host a sheet, opening Settings when none is up.
- * A parentless macOS message box runs a nested modal loop that blocks bridge replies,
- * so MCP-triggered dialogs always anchor to a real window.
- * @example menu().showKeyboardShortcuts(dialogHost(deps))
+/**
+ * Opens Settings behind, as the window that a dialog of an agent hangs on.
+ *
+ * A parentless macOS message box runs a nested modal loop that blocks bridge replies. On LiveEditor, the dialog
+ * would wait for the first letters of the person who comes back to write.
+ * @throws When Settings does not appear.
+ * @example menu().showKeyboardShortcuts(await dialogHost(deps))
  */
-function dialogHost(deps: NativeActionContext): BrowserWindow {
-  const usable = (win: BrowserWindow | null): BrowserWindow | null =>
-    win && !win.isDestroyed() && win.isVisible() ? win : null
-  const existing =
-    usable(deps.windows.getLiveEditorWindow()) ??
-    usable(deps.windows.getSettingsWindow())
-  if (existing) return existing
-  deps.windows.openSettings()
+async function dialogHost(deps: NativeActionContext): Promise<BrowserWindow> {
+  const opened = deps.windows.openSettingsBehind()
   const settings = deps.windows.getSettingsWindow()
-  if (settings && !settings.isDestroyed()) return settings
+  if (settings && !settings.isDestroyed()) {
+    // macOS draws no dialog on a window that is not on the screen yet. The event `show` never comes for one that
+    // the front window covers completely.
+    if (opened === 'opening')
+      await once(settings, 'ready-to-show', {
+        signal: AbortSignal.timeout(OWNER_START_TIMEOUT_MS),
+      })
+    return settings
+  }
   throw new McpActionError(
     'window-unavailable',
     'Open a CoreLive window first.',
   )
 }
 
-/** Opens one of the project links offered by the Mac Help menu.
- * @example await openLink(DOCUMENTATION_URL)
+/**
+ * Opens a page or a file for an agent, behind the window in use.
+ * @param address - What the browser or the editor opens.
+ * @param shown - How the agent names it to the user when nothing opened, such as the path of a file.
+ * @throws With that name, when its app is in front or no app opens it.
+ * @example await openForAgent('https://corelive.app/exp')
  */
-async function openLink(url: string) {
-  await shell.openExternal(url)
-  return { status: 'opened' }
+async function openForAgent(address: string, shown = address) {
+  const opened = await openBehind(address).catch(() => {
+    throw new McpActionError(
+      'open-failed',
+      `macOS could not open it. Give the user this address: ${shown}`,
+      'none',
+      { address: shown },
+    )
+  })
+  if (opened === 'app-in-front')
+    throw new McpActionError(
+      opened,
+      `Give the user this address, so that they open it when they want: ${shown}`,
+      'none',
+      { address: shown },
+    )
+  return {
+    status: opened,
+    place: 'behind',
+    address: shown,
+    nextAction:
+      'It is open behind the window in front, and the user kept the keyboard. Tell the user which app to switch to.',
+  }
 }
 
 /** Sends an allowlisted selector supplied by the app menu to AppKit.

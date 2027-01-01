@@ -35,6 +35,14 @@ const outside = {
   breaksAfter: null,
   /** Dialogs that wait for an answer, the oldest first. */
   dialogs: [],
+  /** Whether the Dock would show the app. */
+  hasDockIcon: true,
+  /** The icons that the menu bar would show. */
+  menuBarIcons: new Set(),
+  /** The keys that open CoreLive from every app. */
+  shortcuts: new Set(),
+  /** Keys that another app has, so macOS does not give them to CoreLive. */
+  takenKeys: new Set(),
   /** Lists the items of the menu bar that can be chosen now, each with the key beside it, such as `⇧⌘S`. */
   listMenu: () =>
     Menu.getApplicationMenu()
@@ -64,10 +72,13 @@ const KEY_SIGNS = { CmdOrCtrl: '⌘', Command: '⌘', Shift: '⇧', Alt: '⌥' }
 
 // The Dock and the front app
 app.setActivationPolicy('prohibited')
-app.setActivationPolicy = () => {}
+app.setActivationPolicy = (policy) => {
+  outside.hasDockIcon = policy === 'regular'
+}
 app.dock.show = async () => {}
 app.dock.bounce = () => -1
 app.focus = () => {}
+app.isActive = () => front() !== null
 
 // Settings of the Mac
 const loginItem = { openAtLogin: false }
@@ -75,8 +86,9 @@ app.setLoginItemSettings = (settings) => void Object.assign(loginItem, settings)
 app.getLoginItemSettings = () => ({ ...loginItem })
 app.setAsDefaultProtocolClient = () => true
 systemPreferences.isTrustedAccessibilityClient = () => false
-const shortcuts = new Set()
-globalShortcut.register = (key) => Boolean(shortcuts.add(key))
+const { shortcuts, takenKeys } = outside
+globalShortcut.register = (key) =>
+  !takenKeys.has(key) && Boolean(shortcuts.add(key))
 globalShortcut.isRegistered = (key) => shortcuts.has(key)
 globalShortcut.unregister = (key) => void shortcuts.delete(key)
 globalShortcut.unregisterAll = () => shortcuts.clear()
@@ -133,7 +145,8 @@ window.hide = function () {
   }
   this.emit('hide')
 }
-window.moveTop = () => {}
+// For a hidden window, the same as `showInactive()`. The one that has the focus keeps it.
+window.moveTop = window.showInactive
 window.isVisible = function () {
   return shown.has(this)
 }
@@ -173,6 +186,10 @@ dialog.showErrorBox = (message, detail) =>
 
 // The icon in the menu bar, notifications, and the tap that reads the keys of the whole Mac
 class Tray extends EventEmitter {
+  constructor() {
+    super()
+    outside.menuBarIcons.add(this)
+  }
   setToolTip() {}
   setContextMenu() {}
   setImage() {}
@@ -183,10 +200,10 @@ class Tray extends EventEmitter {
     return { x: 0, y: 0, width: 0, height: 0 }
   }
   isDestroyed() {
-    return this.isGone === true
+    return !outside.menuBarIcons.has(this)
   }
   destroy() {
-    this.isGone = true
+    outside.menuBarIcons.delete(this)
   }
 }
 class Notification extends EventEmitter {

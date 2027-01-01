@@ -72,6 +72,24 @@ const config = [
     ignores: ['**/*.test.{ts,tsx}', '**/__tests__/**'],
     rules: { 'no-restricted-syntax': ['error', ...BARE_VERSION] },
   },
+  // A value that can be missing writes "undefined" onto the page when it stands in a template string. JSX shows nothing.
+  {
+    files: ['apps/web/src/**/*.{ts,tsx}', 'packages/*/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', 'apps/web/src/test/**'],
+    rules: {
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        {
+          allowAny: true,
+          allowBoolean: true,
+          allowNever: true,
+          allowNullish: false,
+          allowNumber: true,
+          allowRegExp: true,
+        },
+      ],
+    },
+  },
   // Enforce typed IPC wrappers: raw `ipcMain.handle(...)` is forbidden outside
   // the single `typedHandle` implementation. Same goes for raw
   // `webContents.send(...)` — use `typedSend` so the payload tracks `IPCEventChannels`.
