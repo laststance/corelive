@@ -143,3 +143,50 @@ test('no line is lost when a category is deleted, and Undo brings it back with i
       ])
   }
 })
+
+test('beside one category, a day opens with its lines, and one button shows the whole day', async ({
+  person,
+}) => {
+  // Arrange
+  await person.api.category.create({ name: 'Home', color: 'green' })
+  await person.finish('Ask about the lease', {
+    category: 'General',
+    daysAgo: 1,
+    time: '09:00',
+  })
+  await person.finish('Pay the rent', {
+    category: 'Home',
+    daysAgo: 1,
+    time: '08:00',
+  })
+  const dashboard = await person.open('/home')
+  const { page } = dashboard
+  await dashboard.choose('Filter finished lines by category', 'Home')
+  const day = page.getByRole('dialog')
+  const lines = day.getByRole('list', { name: 'Finished lines of this day' })
+
+  // Act
+  await page.getByRole('button', { name: /, 1 finished line in Home$/ }).click()
+
+  // Assert
+  await day.getByRole('heading', { name: '1 finished line in Home' }).waitFor()
+  await expect.poll(async () => lines.innerText()).not.toContain('lease')
+  expect(await lines.innerText()).toContain('Pay the rent')
+
+  // Act
+  await day.getByRole('button', { name: 'Show all 2' }).click()
+
+  // Assert: now, and after a reload
+  for (const isReloaded of [false, true]) {
+    if (isReloaded) await page.reload()
+    await day.getByRole('heading', { name: 'good day' }).waitFor()
+    await expect.poll(async () => lines.innerText()).toContain('lease')
+  }
+
+  // Act
+  await day.getByRole('button', { name: 'Only Home' }).click()
+
+  // Assert
+  await day.getByRole('heading', { name: '1 finished line in Home' }).waitFor()
+  await expect.poll(async () => lines.innerText()).not.toContain('lease')
+})

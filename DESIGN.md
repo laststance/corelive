@@ -222,7 +222,7 @@ The Dashboard has a sidebar and one column that is at most 1180px wide, with 16p
 
 The Dashboard answers three questions: what I finished today, what my year looks like, and where a line from before is. What a person finished is one record at the left: Today, and the Journal with the days before. Activity stands beside it, 364px wide, and stays while they read on. Under 896px of room, Activity stands between Today and the Journal. The words of a person come before every chart, because they say more than a number. No line stands on the page twice, and a new account sees its first steps and its empty year, nothing else.
 
-Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines.
+Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines. Today goes on with every category, and says so beside its heading.
 
 LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 740 by 680px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place, with the search below it.
 
@@ -368,7 +368,7 @@ The pictures in the Chrome Web Store show the real windows at twice their size o
 
 ### The heatmap
 
-One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
+One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. Beside one category, the day begins with the lines of that category, as its square counted them. It says how many lines the day has in all, and one button shows them. From Today, a day is whole from the start. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
 
 Where 53 weeks have no room beside each other, they stand in bands below each other: three beside the Journal and on a phone, two on a tablet. **Your year** in LiveEditor does the same. No day is ever outside the screen.
 

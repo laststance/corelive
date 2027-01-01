@@ -32,6 +32,8 @@ export function buildDateSyncUrl(
     params.set('date', date)
   } else {
     params.delete('date')
+    // Which lines the day shows is over with it.
+    params.delete('whole')
   }
   const query = params.toString()
   return query ? `${pathname}?${query}` : pathname

@@ -169,6 +169,15 @@ export function HeatmapGrid({
     startDay !== null && day < startDay
       ? 'before your first line'
       : describeActivityDay(0, { isToday: day === today, categoryName })
+  /** Says what a day has, for somebody who does not see its color. The name of a full day would only make it longer.
+   * @example nameDay('2026-12-31', 2) // => '2 finished lines in Work'
+   */
+  const nameDay = (day: string, count: number): string => {
+    if (count === 0) return nameEmptyDay(day)
+    return categoryName === undefined
+      ? describeDayCount(count)
+      : describeActivityDay(count, { categoryName })
+  }
 
   return (
     <div className="relative" style={{ width, height }}>
@@ -227,7 +236,7 @@ export function HeatmapGrid({
                 fillOpacity={startDay !== null && day < startDay ? 0.35 : 1}
                 role="button"
                 tabIndex={day === tabStopDay ? 0 : -1}
-                aria-label={`${formatCalendarDay(day)}, ${count ? describeDayCount(count) : nameEmptyDay(day)}`}
+                aria-label={`${formatCalendarDay(day)}, ${nameDay(day, count)}`}
                 className="cursor-pointer outline-none focus-visible:stroke-foreground focus-visible:[stroke-width:3.5px]"
                 onClick={() => onSelectDay(day)}
                 onPointerEnter={({ pointerType }) => {
