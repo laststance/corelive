@@ -175,7 +175,7 @@ No username and no password.
 
 ```text
 1. On a Mac with Apple silicon, get CoreLive from https://www.corelive.app/download and drag it to Applications. It needs no account.
-2. Open it. In the menu bar, choose CoreLive > Settings, then Chrome. Turn on “Chrome extension”.
+2. Open it. In the menu bar, choose CoreLive > Settings, then Connections. Turn on “Chrome extension”.
 3. In Chrome, open any web page and press the CoreLive button in the toolbar.
 4. Press “Add to finished”. The window says “Added to General.”
 5. In CoreLive, press ⌘D. The page is the first line.

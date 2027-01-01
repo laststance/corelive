@@ -9,7 +9,6 @@
 - The search of Settings knows everyday words, such as "theme", "hotkey", "launch" and "mute". It names the setting, goes to it and marks it for a moment. It is in a narrow window too.
 - Each section of Settings has a link to its article in the help.
 - **Cancel** in **Settings ▸ Daily lines** brings back the saved list.
-- CoreLive is ready for its extension in the Chrome Web Store, which comes later. An extension that you added from the folder goes on working.
 
 ### Changed
 
@@ -18,7 +17,6 @@
 - A category that you make in Settings leaves LiveEditor at your note. **Open it** beside the message goes to the new one.
 - **Sync details** is only there when this Mac has an account.
 - **Settings ▸ Connections** says that a connected AI agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model. It says so above the switch for Chrome too.
-- The small window in Chrome says from the start that a page goes to your finished lines in CoreLive, and that AI agents that you connect there can read it.
 
 ### Fixed
 
