@@ -416,6 +416,64 @@ test('a forgotten password is replaced after the code, and the rule is said befo
   expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
 })
 
+// Value: protects=a password manager saves the new password for the right account; fails_when=the form names no account, also after a reload, or a person meets an empty second field; no_claim=what each password manager does with it.
+test.each([
+  ['in one go', 'start'],
+  ['after a reload', 'reload'],
+])('the new password belongs to a named account, %s', async (_, way) => {
+  // Arrange
+  if (way === 'reload') {
+    window.history.replaceState(null, '', '/login#next')
+    signIn.identifier = 'hana@example.com'
+    signIn.status = 'needs_new_password'
+    show()
+  } else {
+    signIn.resetPasswordEmailCode.verifyCode.mockImplementation(async () => {
+      signIn.status = 'needs_new_password'
+      return work()
+    })
+    show()
+    await userEvent.type(
+      screen.getByLabelText('Email address or username'),
+      'hana@example.com',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Forgot password?' }),
+    )
+    await userEvent.type(
+      await screen.findByLabelText('Code with 6 digits'),
+      '424242',
+    )
+  }
+
+  // Assert: Chromium takes no `type="hidden"` for an account name, only a text field that is not shown.
+  const password = await screen.findByLabelText('New password')
+  const account = password
+    .closest('form')!
+    .querySelector('input[autocomplete="username"]')
+  expect(account).toHaveValue('hana@example.com')
+  expect(account).toHaveAttribute('type', 'text')
+  expect(account).not.toBeVisible()
+  signIn.identifier = null
+})
+
+// Value: protects=the keyboard is where somebody has to type; fails_when=the account is not known, and its empty hidden field takes the keyboard; no_claim=when the service does not name the account.
+test('a new password for an account without a name has the keyboard in its field', () => {
+  // Arrange
+  vi.spyOn(window, 'matchMedia').mockReturnValue({
+    matches: true,
+  } as MediaQueryList)
+  window.history.replaceState(null, '', '/login#next')
+  signIn.status = 'needs_new_password'
+
+  // Act
+  show()
+
+  // Assert
+  expect(screen.getByLabelText('New password')).toHaveFocus()
+  vi.restoreAllMocks()
+})
+
 test('a code without an address asks for the address first', async () => {
   // Arrange
   show()

@@ -406,6 +406,7 @@ export function SignInForm({
   if (step.name === 'new-password')
     return (
       <NewPasswordStep
+        account={signIn.identifier ?? identifier}
         asks={asks}
         onSave={async (password) => {
           const reasons = await ask(
@@ -754,13 +755,16 @@ function OtherForm({
 }
 
 /** The last step for somebody who forgot the password. One field is enough, because it can be shown.
- * @example <NewPasswordStep asks={asks} onSave={save} onBack={goBack} />
+ * @param account - The address or the username of the account, for a password manager.
+ * @example <NewPasswordStep account="hana@example.com" asks={asks} onSave={save} onBack={goBack} />
  */
 function NewPasswordStep({
+  account,
   asks,
   onSave,
   onBack,
 }: {
+  account: string
   asks: ReturnType<typeof useAsk>
   onSave: (password: string) => Promise<AuthReason[] | null>
   onBack: () => void
@@ -806,6 +810,18 @@ function NewPasswordStep({
         onBlur={checkLeft}
         onSubmit={(event) => void save(event)}
       >
+        {/* Browsers take no `type="hidden"` for the name of an account. Without the name, a password manager can save
+            the password for another one. */}
+        {account === '' ? null : (
+          <input
+            type="text"
+            name="username"
+            autoComplete="username"
+            value={account}
+            readOnly
+            hidden
+          />
+        )}
         <AuthField
           name="password"
           label="New password"
