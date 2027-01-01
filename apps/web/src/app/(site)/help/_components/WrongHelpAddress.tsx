@@ -5,17 +5,13 @@ import { usePathname } from 'next/navigation'
 
 import { LINK_WAIT_ROOM, LinkWait } from '@/components/LinkWait'
 import { Button } from '@/components/ui/button'
-import {
-  LONG_BUTTON_CLASS,
-  SearchForWords,
-  WrongAddressExits,
-} from '@/components/WrongAddress'
+import { LONG_BUTTON_CLASS, WrongAddressExits } from '@/components/WrongAddress'
 
 import { findClosest, readWords } from '../_content/findClosest'
 
 /**
  * Helps a person on with an address of the help that is not there: the page whose address looks most
- * like it, or a search for its words.
+ * like it, or the list of all questions.
  *
  * `WrongAddress` shows it below the address, after the scripts run, because only the browser knows
  * the address.
@@ -55,7 +51,6 @@ export function WrongHelpAddress({
           </Link>
         </Button>
         <WrongAddressExits isFirst={false} />
-        <SearchForWords words={wrong} />
       </div>
     </div>
   )

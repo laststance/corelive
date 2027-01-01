@@ -761,47 +761,58 @@ test('an address without a page gives the 404 page with a search and a way back'
   )
   cleanup()
 
-  // Act / Assert: another address is no question, and its words are looked for all the same
+  // Act / Assert: another address is no question
   vi.mocked(usePathname).mockReturnValue('/helpful')
   render(<NotFound />)
   expect(screen.queryByRole('link', { name: 'All questions' })).toBeNull()
-  expect(
-    screen.getByRole('button', { name: 'Search for “helpful”' }),
-  ).toBeVisible()
   expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
 })
 
-test('an address with a space is a search for its words', () => {
+test('an address with a space is a search for its words', async () => {
   // Arrange
-  vi.mocked(usePathname).mockReturnValue('/help/xyz%20abc')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => getSearchData()),
+  )
+  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.mocked(usePathname).mockReturnValue('/help/export%20notes')
 
   // Act
   render(<NotFound />)
 
   // Assert
   expect(
-    screen.getByRole('button', { name: 'Search for “xyz abc”' }),
+    await screen.findByRole('button', {
+      name: 'Search the help for “export notes”',
+    }),
   ).toBeVisible()
 })
 
-test('the 404 page searches for the words of an address that looks like no page', async () => {
+// Value: protects=a wrong guess has a second way beside it; fails_when=the words of an address of the help are thrown away as soon as a page looks near; no_claim=which page is near.
+test('an address of the help keeps its words for the search, also beside a guess', async () => {
   // Arrange
-  const user = userEvent.setup()
-  const asked = vi.fn()
-  window.addEventListener('corelive-help-search', asked)
-  onTestFinished(() =>
-    window.removeEventListener('corelive-help-search', asked),
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => getSearchData()),
   )
-  vi.mocked(usePathname).mockReturnValue('/help/shortcuts')
+  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.mocked(usePathname).mockReturnValue('/help/where-is-my-window')
   render(<NotFound />)
+  expect(
+    screen.getByRole('link', { name: 'Where is my writing?' }),
+  ).toBeVisible()
 
   // Act
-  await user.click(
-    screen.getByRole('button', { name: 'Search for “shortcuts”' }),
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: 'Search the help for “where is my window”',
+    }),
   )
 
   // Assert
-  expect((asked.mock.calls[0] as [CustomEvent])[0].detail).toBe('shortcuts')
+  expect(
+    await screen.findByRole('option', { name: /^Where did my window go\?/ }),
+  ).toBeVisible()
 })
 
 test('search engines get the question, the answer and one address for each page', async () => {
