@@ -356,23 +356,20 @@ export function deriveChanges(
   }
 
   /**
-   * Finds a subcategory that has to go to the top before the deletion of its main category.
+   * Finds a subcategory that has to go to the top before its main category is deleted.
    *
-   * That deletion sends its lines into a new category inside this one, which has to be a main category for that.
+   * A new category stands in it here, and the dashboard can only make that one in a main category.
    */
   const findPromotion = (list: List): Change | undefined =>
     entries
       .filter(({ id, entry }) => {
         const main = list.get(id)?.parentLocalId ?? null
-        if (main === null || entry.parentLocalId !== null) return false
-        const destination = findDestination(state, binding, main)
         return (
+          main !== null &&
           isDeletedHere(main) &&
+          entry.parentLocalId === null &&
           entries.some(
-            (other) =>
-              other.id === destination &&
-              other.entry.parentLocalId === id &&
-              !list.has(other.id),
+            (other) => other.entry.parentLocalId === id && !list.has(other.id),
           )
         )
       })

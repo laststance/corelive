@@ -3976,6 +3976,127 @@ describe('a category never leaves the lists (#384)', () => {
     ])
   })
 
+  test('a new one does not take the place of a deleted one that another Mac has just put there (#471)', async () => {
+    // Arrange: Home / Books goes into a new main Books. Before that one is sent, another Mac puts the old one there.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Home'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+    ])
+    const books = categoryUuid(60)
+    await fx.add(books, { name: 'Books', parentId: null, text: 'Milk' })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: fx.localOf(3),
+      destinationId: books,
+    })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.apply([
+      {
+        operationId: 'website',
+        type: 'reparent',
+        serverId: 3,
+        parentId: null,
+        expected: { parentId: 2 },
+      },
+    ])
+
+    // Act
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(allPaths(state)).toEqual(['Books', 'Books', 'General', 'Home'])
+    expect(state.binding?.serverCategoryIds[books]).toBeUndefined()
+    expect(state.drafts[books]?.rows).toMatchObject([{ text: 'Milk' }])
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { id: `${books}:name`, type: 'name-taken' },
+    ])
+  })
+
+  test('two deletions into new categories, each inside the old subcategory of the other, both go through', async () => {
+    // Arrange: Work goes into the new Plans in Garden, and Home into the new Notes in Books.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+      remoteCategory(4, 'Home'),
+      remoteCategory(5, 'Garden', { parentId: 4 }),
+    ])
+    const [plans, notes] = [categoryUuid(60), categoryUuid(61)]
+    for (const serverId of [3, 5])
+      await fx.command({
+        type: 'categoryReparent',
+        categoryId: fx.localOf(serverId),
+        parentId: null,
+      })
+    await fx.add(plans, {
+      name: 'Plans',
+      parentId: fx.localOf(5),
+      text: 'Milk',
+    })
+    await fx.add(notes, {
+      name: 'Notes',
+      parentId: fx.localOf(3),
+      text: 'Bread',
+    })
+    for (const [serverId, destinationId] of [
+      [2, plans],
+      [4, notes],
+    ] as const)
+      await fx.command({
+        type: 'categoryDelete',
+        categoryId: fx.localOf(serverId),
+        destinationId,
+      })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(Object.keys(dashboardPaths(fx.dashboard)).sort()).toEqual([
+      'Books',
+      'Books/Notes',
+      'Garden',
+      'Garden/Plans',
+      'General',
+    ])
+    expect((await fx.service.syncDetails()).rows).toEqual([])
+  })
+
+  test('one takes the place of a deleted one whose older name has a space at its end', async () => {
+    // Arrange: only the list of the website has the space, and its answers do not. Work goes into the new Work.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work '),
+    ])
+    const again = categoryUuid(60)
+    const old = fx.localOf(2)
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: old,
+      name: 'Jobs',
+    })
+    await fx.add(again, { name: 'Work', parentId: null, text: 'Milk' })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: old,
+      destinationId: again,
+    })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.binding?.serverCategoryIds[again]).toBe(2)
+    expect(state.categoryOutbox).toEqual({})
+  })
+
   test('History does not say that one went back into its main category when another Mac has taken it out (#471)', async () => {
     // Arrange: Work is deleted here. Elsewhere Books goes to the top, and Work into Home.
     const fx = await startWith([

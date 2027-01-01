@@ -1,9 +1,9 @@
 // @vitest-environment node
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 
 import type { CompletionSyncOperation } from '@corelive/desktop-contract/offline-workspace'
 import { call } from '@orpc/server'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { db } from '@/db'
@@ -599,6 +599,62 @@ describeIfDb('offline completion synchronization', () => {
     expect(receipts).toMatchObject([
       { status: 'applied', projection: { cancelled: true } },
     ])
+  })
+
+  test('a late Undo is answered in time when thousands of deletions follow each other', async () => {
+    // Arrange: another Mac has moved the line. Its old category went into the first of 20,000 that are gone.
+    const account = await createAccount()
+    const [first, second] = [
+      await call(createCategory, { name: 'First' }, account.context),
+      await call(createCategory, { name: 'Second' }, account.context),
+    ]
+    const create = createOperation(first.id)
+    const { receipts: known } = await call(
+      syncApply,
+      {
+        operations: [
+          create,
+          {
+            ...create,
+            operationId: randomUUID(),
+            kind: 'relocate',
+            revision: 2,
+            expectedRemoteRevision: 1,
+            categoryId: second.id,
+          },
+        ],
+      },
+      account.context,
+    )
+    const gone = 1_000_000_000 + randomInt(1_000_000_000)
+    await db.execute(sql`
+      INSERT INTO "CategoryDeletion" ("userId", "sourceId", "destinationId")
+      SELECT ${account.userId}::int,
+        CASE WHEN step = 0 THEN ${first.id}::int ELSE ${gone}::int + step END,
+        ${gone}::int + step + 1
+      FROM generate_series(0, 19999) AS step
+    `)
+
+    // Act
+    const { receipts } = await call(
+      syncApply,
+      {
+        operations: [
+          {
+            ...create,
+            operationId: randomUUID(),
+            kind: 'cancel',
+            revision: 2,
+            expectedRemoteRevision: 1,
+          },
+        ],
+      },
+      account.context,
+    )
+
+    // Assert
+    expect(known).toMatchObject([{ status: 'applied' }, { status: 'applied' }])
+    expect(receipts).toMatchObject([{ status: 'rejected', reason: 'conflict' }])
   })
 
   test('an Undo takes the line back when the answer to its finish got lost (#364)', async () => {

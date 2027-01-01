@@ -551,11 +551,10 @@ function applyAdopted(
   if (holder && !state.categories.some(({ id }) => id === holder)) {
     // The dashboard still has the category that was deleted here, and took the new one for it. When its deletion
     // can go first, a later merge sends the new one again, as one of its own.
-    // When another Mac has just given that one this name, the next merge takes the deletion back instead.
+    // When another Mac has just given that one this name or place, the next merge takes the deletion back instead.
     const pair = { oldId: holder, newId: operation.localId }
-    const isRenamed = binding.base[holder]?.name !== receipt.current.name
     if (
-      isRenamed ||
+      isChangedElsewhere(binding, holder, receipt.current) ||
       !isSame(operation.localId) ||
       !isInRing(state, binding, pair)
     )
@@ -587,6 +586,31 @@ function applyAdopted(
         ? null
         : (reverse.get(receipt.current.parentId) ?? null),
   }
+}
+
+/**
+ * Whether somebody has given a category another name or place since this Mac read the list.
+ *
+ * The deletion of its main category brings it to the top as well, and that is no choice of theirs.
+ *
+ * @example isChangedElsewhere(binding, booksId, receipt.current) // => true after another Mac has moved it
+ */
+function isChangedElsewhere(
+  binding: AccountBinding,
+  localId: string,
+  current: { name: string; parentId: number | null },
+): boolean {
+  const base = binding.base[localId]
+  if (!base) return false
+  const mainBefore =
+    base.parentLocalId === null
+      ? null
+      : binding.serverCategoryIds[base.parentLocalId]
+  const isMainGone = mainBefore === undefined && current.parentId === null
+  return (
+    !isSameName(base.name, current.name) ||
+    (current.parentId !== mainBefore && !isMainGone)
+  )
 }
 
 /**

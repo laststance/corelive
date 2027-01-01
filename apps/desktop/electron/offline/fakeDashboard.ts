@@ -94,7 +94,8 @@ export function createFakeDashboard(initial: EditorCategory[]) {
             result: 'adopted',
             serverId: twin.id,
             current: {
-              name: twin.name,
+              // The contract takes the spaces off an older name, in the answers only.
+              name: twin.name.trim(),
               color: twin.color,
               parentId: twin.parentId,
             },

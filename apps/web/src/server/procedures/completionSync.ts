@@ -15,12 +15,11 @@ import {
   type CompletionSyncReceipt,
 } from '@corelive/desktop-contract/offline-workspace'
 import { call, ORPCError } from '@orpc/server'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 
 import { db } from '@/db'
 import { requireRow } from '@/db/requireRow'
 import {
-  categoryDeletionTable,
   completedTable,
   syncReceiptTable,
   completionSyncStateTable,
@@ -322,26 +321,20 @@ async function isStillTheSame(
     current.completedAt.getTime() !== operation.completedAt
   )
     return false
-  const passed = new Set<number>()
-  let categoryId: number | undefined = operation.categoryId
-  // Each step follows one deletion.
-  while (categoryId !== undefined && !passed.has(categoryId)) {
-    if (categoryId === current.categoryId) return true
-    passed.add(categoryId)
-    const [deletion] = await tx
-      .select({ destinationId: categoryDeletionTable.destinationId })
-      .from(categoryDeletionTable)
-      .where(
-        and(
-          eq(categoryDeletionTable.userId, userId),
-          eq(categoryDeletionTable.sourceId, categoryId),
-        ),
-      )
-      .orderBy(desc(categoryDeletionTable.id))
-      .limit(1)
-    categoryId = deletion?.destinationId
-  }
-  return false
+  if (current.categoryId === operation.categoryId) return true
+  // One question to the database, however many deletions follow each other. UNION ends a ring.
+  const { rows } = await tx.execute(sql`
+    WITH RECURSIVE place(id) AS (
+      SELECT ${operation.categoryId}::int
+      UNION
+      SELECT deletion."destinationId"
+      FROM "CategoryDeletion" AS deletion
+      JOIN place ON deletion."sourceId" = place.id
+      WHERE deletion."userId" = ${userId}
+    )
+    SELECT id FROM place WHERE id = ${current.categoryId}
+  `)
+  return rows.length > 0
 }
 
 /** Creates or updates the visible owned record without adopting another import's identity.
