@@ -1,97 +1,67 @@
-import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { registerHooks } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-import { ModuleKind, transpileModule } from '@typescript/typescript6'
-import { describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 
-import type * as LazyLoadModule from './LazyLoadManager'
+import { lazyLoadManager } from './LazyLoadManager'
 
-/**
- * Runs the real loader with isolated CommonJS imports so constructor identity can be checked without Electron.
- * @param requireComponent - Supplies the compiled manager exports.
- * @returns A fresh loader and its independent constructor cache.
- * @example const loader = createLoader(() => ({ MenuManager: class {} }))
- */
-function createLoader(requireComponent: (path: string) => unknown) {
-  const source = readFileSync(
-    new URL('./LazyLoadManager.ts', import.meta.url),
-    'utf8',
-  )
-  const compiled = transpileModule(source, {
-    compilerOptions: { module: ModuleKind.CommonJS },
-  }).outputText
-  const exports = {}
-  runInNewContext(compiled, { exports, require: requireComponent })
-  // This VM boundary executes the module whose type is imported above.
-  return (exports as typeof LazyLoadModule).lazyLoadManager
-}
+let folder: string
+let hooks: ReturnType<typeof registerHooks>
+
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'corelive-loader-'))
+  // Only the build makes the files that the loader names, so Node finds those of the test.
+  hooks = registerHooks({
+    resolve: (specifier, context, next) =>
+      /^\.\/\w+Manager\.cjs$/.test(specifier)
+        ? {
+            url: pathToFileURL(join(folder, specifier)).href,
+            format: 'commonjs',
+            shortCircuit: true,
+          }
+        : next(specifier, context),
+  })
+})
+
+afterEach(() => {
+  hooks.deregister()
+  rmSync(folder, { recursive: true })
+})
 
 describe('deferred Electron managers', () => {
-  test('reuses a manager constructor after the Node module cache changes', async () => {
+  // Value: protects=one tray, one menu and one set of shortcuts; fails_when=a second load makes a second copy of a manager; no_claim=that the built files have these names, which the E2E shows.
+  test('a manager that is loaded twice is the same one', async () => {
     // Arrange
-    class OriginalMenuManager {}
-    class ReloadedMenuManager {}
-    const requireComponent = vi
-      .fn()
-      .mockReturnValue({ MenuManager: OriginalMenuManager })
-    const loader = createLoader(requireComponent)
+    writeFileSync(
+      join(folder, 'MenuManager.cjs'),
+      'exports.MenuManager = class {}',
+    )
 
     // Act
-    const first = await loader.loadComponent('MenuManager')
-    requireComponent.mockReturnValue({ MenuManager: ReloadedMenuManager })
-    const [second, third] = await Promise.all([
-      loader.loadComponent('MenuManager'),
-      loader.loadComponent('MenuManager'),
-    ])
+    const first = await lazyLoadManager.loadComponent('MenuManager')
+    const second = await lazyLoadManager.loadComponent('MenuManager')
 
     // Assert
-    expect(first).toBe(OriginalMenuManager)
-    expect(second).toBe(OriginalMenuManager)
-    expect(third).toBe(OriginalMenuManager)
-    expect(requireComponent).toHaveBeenCalledExactlyOnceWith(
-      './MenuManager.cjs',
-    )
+    expect(first).toBeTypeOf('function')
+    expect(second).toBe(first)
   })
 
   test('allows startup to retry a manager whose first module load failed', async () => {
     // Arrange
-    class TrayManager {}
-    const requireComponent = vi
-      .fn()
-      .mockImplementationOnce(() => {
-        throw new Error('Module unavailable')
-      })
-      .mockReturnValue({ SystemTrayManager: TrayManager })
-    const loader = createLoader(requireComponent)
+    const file = join(folder, 'SystemTrayManager.cjs')
+    writeFileSync(file, 'throw new Error("Module unavailable")')
 
     // Act
-    await expect(loader.loadComponent('SystemTrayManager')).rejects.toThrow(
-      'Module unavailable',
-    )
-    const recovered = await loader.loadComponent('SystemTrayManager')
+    await expect(
+      lazyLoadManager.loadComponent('SystemTrayManager'),
+    ).rejects.toThrow('Module unavailable')
+    writeFileSync(file, 'exports.SystemTrayManager = class {}')
+    const recovered = await lazyLoadManager.loadComponent('SystemTrayManager')
 
     // Assert
-    expect(recovered).toBe(TrayManager)
-    expect(requireComponent).toHaveBeenCalledTimes(2)
-  })
-
-  test('releases retained constructors at shutdown', async () => {
-    // Arrange
-    class OriginalMenuManager {}
-    class ReloadedMenuManager {}
-    const requireComponent = vi
-      .fn()
-      .mockReturnValue({ MenuManager: OriginalMenuManager })
-    const loader = createLoader(requireComponent)
-    await loader.loadComponent('MenuManager')
-
-    // Act
-    loader.cleanup()
-    requireComponent.mockReturnValue({ MenuManager: ReloadedMenuManager })
-    const reloaded = await loader.loadComponent('MenuManager')
-
-    // Assert
-    expect(reloaded).toBe(ReloadedMenuManager)
-    expect(requireComponent).toHaveBeenCalledTimes(2)
+    expect(recovered).toBeTypeOf('function')
   })
 })

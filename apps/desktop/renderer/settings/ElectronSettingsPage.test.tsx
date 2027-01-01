@@ -432,7 +432,7 @@ test('reopens on Account after dismissing Sync details and preserves the Dock pr
   expect(screen.getByRole('switch', { name: 'Show in Dock' })).not.toBeChecked()
 })
 
-// Value: protects=going on where you were, because Settings hides at every click into another app;
+// Value: protects=going on where you were after Settings was closed;
 // fails_when=Settings starts at General again; no_claim=the scroll position, which happy-dom has not.
 test('opens again at the section that was open when it was hidden', async () => {
   // Arrange

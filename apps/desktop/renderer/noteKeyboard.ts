@@ -123,14 +123,20 @@ export function useNoteKeyboard(
 /**
  * Gives the keyboard back at the moment a menu closes, and not when it has faded out.
  *
- * The menus of the header use it. Letters that follow Escape at once would go into the menu that is on its way out.
+ * The menus of the header use it, and the one of a finished line. Keys that follow Escape at once would go into the menu
+ * that is on its way out, and Return would choose there.
+ * @param goBackTo - Gives the focus to something else than the note, or the view over it.
  * @returns What the content of the menu needs so that it does not move the focus a second time.
  * @example const closing = useMenuFocus(isOpen); return <PopoverContent {...closing} />
  */
-export function useMenuFocus(isOpen: boolean): {
+export function useMenuFocus(
+  isOpen: boolean,
+  goBackTo?: () => void,
+): {
   onCloseAutoFocus?: (event: Event) => void
 } {
-  const goBack = useContext(GoBackContext)
+  const goBackToNote = useContext(GoBackContext)
+  const goBack = goBackTo ?? goBackToNote
   const wasOpen = useRef(isOpen)
   useLayoutEffect(() => {
     const isClosing = wasOpen.current && !isOpen

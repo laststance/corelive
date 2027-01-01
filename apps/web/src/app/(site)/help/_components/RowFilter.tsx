@@ -180,9 +180,13 @@ export function RowFilter({
 
   // The first draw is the one of the server, which knows no word. After that the address has it.
   useInitialEffect(() => {
-    const word = wordInAddress(list.current!)
+    // Words from before the scripts count more than the address, and whoever is in the field keeps the keyboard.
+    const { value } = field.current!
+    const isInField = document.activeElement === field.current
+    const word = value || wordInAddress(list.current!)
+    isTyped.current = isInField && value !== ''
     // The browser went to the row before the word hid the ones above it.
-    if (word) wanted.current = rowInAddress(list.current!)
+    if (word && !isInField) wanted.current = rowInAddress(list.current!)
     setQuery(word)
   })
 
