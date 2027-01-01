@@ -257,3 +257,48 @@ test('category batches go before completion batches and a completion carries its
     fixture.transport.apply.mock.calls[0]![0].operations[0]!.categoryId,
   ).toBe(ideasServerId)
 })
+
+test('a change that the website refuses each time goes up with the next syncs, and not again at once', async () => {
+  // Arrange: the website refuses a free name, as one with a newer rule would.
+  const fixture = await createFixture()
+  const ideas = randomUUID()
+  await fixture.command({
+    type: 'categoryCreate',
+    categoryId: ideas,
+    name: 'Ideas',
+    color: 'rose',
+    parentId: null,
+  })
+  await fixture.settle()
+  fixture.transport.categoryApply.mockImplementation(
+    async ({ operations }) => ({
+      receipts: operations.map(({ operationId }) => ({
+        kind: 'category' as const,
+        operationId,
+        result: 'name-taken' as const,
+      })),
+    }),
+  )
+  fixture.transport.categoryApply.mockClear()
+  await fixture.command({
+    type: 'categoryRename',
+    categoryId: ideas,
+    name: 'Plans',
+  })
+
+  const { calls } = fixture.transport.categoryApply.mock
+
+  // Act
+  await fixture.settle()
+  await new Promise((done) => setTimeout(done, 1_000))
+  const afterASecond = calls.length
+  await new Promise((done) => setTimeout(done, 1_000))
+
+  // Assert
+  expect(afterASecond).toBeGreaterThan(0)
+  expect(calls).toHaveLength(afterASecond)
+  const details = await fixture.worker.call('syncDetails', null)
+  expect(details.rows).toMatchObject([
+    { type: 'name-taken', macValue: 'Plans', dashboardValue: 'Ideas' },
+  ])
+})

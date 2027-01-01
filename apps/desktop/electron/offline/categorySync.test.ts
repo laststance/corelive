@@ -1747,6 +1747,9 @@ describe('a category that is made again with the name of an old one (#370)', () 
       Work: 'green',
     })
     expect(localPaths(state)).toEqual(dashboardPaths(fx.dashboard))
+    expect(noteOf(state, home)).toBe('Water the plants')
+    expect(noteOf(state, again)).toBe('Call Ada')
+    expect(state.binding?.serverCategoryIds[again]).not.toBe(2)
     expect(fx.dashboard.deletions()).toEqual([
       { sourceId: 2, destinationId: state.binding?.serverCategoryIds[home] },
     ])

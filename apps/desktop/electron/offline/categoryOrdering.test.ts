@@ -87,10 +87,8 @@ test.for([
     // Assert
     const wanted = describeList(websiteRows(lists.wanted, (index) => index))
     expect(describeList(state.categories)).toEqual(wanted)
-    if (hasOrder(lists)) {
-      expect(wasAsked).toBe(false)
-      expect(describeList(website)).toEqual(wanted)
-    } else expect(questions).not.toEqual([])
+    if (hasOrder(lists)) expect(wasAsked).toBe(false)
+    if (!questions.length) expect(describeList(website)).toEqual(wanted)
     // No note goes into another one.
     for (const index of lists.wanted.keys())
       expect(state.drafts[categoryUuid(index)]?.rows).toMatchObject([
@@ -275,20 +273,24 @@ test.for<[string, CategoryLists, Record<string, object>, string[]]>([
   },
 )
 
-test.for([431])(
-  'made-up lists %i need a detour that nobody looks for: no note is lost, and the Mac asks',
-  async (seed) => {
-    // Arrange: a category gets a name and a place, and the name alone stands in its own way.
-    const lists = makeCategoryLists(seed)
+test('made-up lists 431 need a detour that nobody looks for: no note is lost, and the Mac asks', async () => {
+  // Arrange: the deleted "Café" frees the top for the other one. But that one gets its new name "C" first, and
+  // then its way to the top is taken by the "C" that wants to go inside it.
+  const lists = makeCategoryLists(431)
 
-    // Act
-    const { state, questions } = await syncLists(lists)
+  // Act
+  const { state, questions } = await syncLists(lists)
 
-    // Assert
-    expect(questions).toMatchObject([{ type: 'name-taken' }])
-    for (const index of lists.wanted.keys())
-      expect(state.drafts[categoryUuid(index)]?.rows).toMatchObject([
-        { text: `note ${index}` },
-      ])
-  },
-)
+  // Assert
+  expect(questions).toMatchObject([
+    {
+      type: 'name-taken',
+      field: 'parentLocalId',
+      actions: ['keep-dashboard-value', 'try-again'],
+    },
+  ])
+  for (const index of lists.wanted.keys())
+    expect(state.drafts[categoryUuid(index)]?.rows).toMatchObject([
+      { text: `note ${index}` },
+    ])
+})

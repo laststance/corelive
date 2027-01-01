@@ -271,6 +271,18 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
     ],
   },
   {
+    what: 'an old category goes into the new one that has its old name (#420)',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Garden' },
+      makeWork,
+      { on: 'MacBook', do: 'place', category: 'Garden', inside: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Report', in: 'Work' },
+      syncMacBook,
+    ],
+  },
+  {
     what: 'two categories trade their name and their place in one sync (#420)',
     acts: [
       makeWork,
