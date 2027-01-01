@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.39.0] - 2027-01-01
+
+### Added
+
+- **Finish the Line** in the Edit menu.
+- The search in **Details** also finds all lines of a category by its name, and it is always there.
+
+### Changed
+
+- The line below the note speaks about the line with the caret. In a finished line it says when you finished it, also days later, and **Undo** stays there as long as you do. A click on the check mark brings you there.
+- After **Undo** in **Details** or **Your year**, the row stays in its place. It says where the line is open again, and **Finish again** is in the place of Undo. A double-click no longer opens two lines.
+- **Change category** is a menu on the row, with the current category checked.
+- The first finished line leads to **Your year**, where it is.
+- What an AI agent opens stays behind the window you use and never takes the keyboard. Before, it came to the front, and the next letters went into it.
+- **Settings** stays open until you close it. Before, it went away when you turned **Show in Dock** off, opened the help, signed in or clicked another app. It does not cover other apps.
+- The setting **Show Undo for** is gone, because **Undo** no longer goes away by itself. **Clear delay** works without it.
+- **⋯** and **Help ▸ Keyboard Shortcuts** list the same keys, with ⌘ return first.
+- The menu of categories starts on the category that is open.
+
+### Fixed
+
+- Letters that you type after you close ⋯ or the menu of categories go into the note again, at the same place. Before, they were lost, and a space opened the menu again.
+- Categories that you change without a connection arrive on the website as you left them.
+- A new category with the name of an old one keeps its note when the old one goes inside it.
+- **Undo** in Details says when it had to write your words in a new line, because the note no longer had the line as you finished it.
+- When the page of LiveEditor breaks down while you look at it, it comes back by itself. Before, the window stayed gray.
+- CoreLive quits when macOS or `kill` asks it to, with your writing saved, also at a second `kill`. Before, it ignored that.
+- The page to sign in is not covered by LiveEditor with **Keep on top** any more.
+- **Hide when switching apps** brings LiveEditor back also when Settings is open.
+- Website: a wrong address says what to do at once, also on a slow connection, and a link that waits for the connection can be given up with **Cancel**.
+- Website: when you sign in or sign up, the check for a person and the words about a long wait stand at the button that you pressed. Somebody who signs in with Google without an account reads that there is none yet. A password manager saves a new password for the right account.
+- CoreLive Dashboard: a day opens with the lines of the category that you chose, and one click shows all of them. A category that you click without a connection says that it waits. One that could not be saved says what is left to do, and a link to a category that is gone says so.
+
+### Known faults
+
+- Letters that you type in the tenth of a second in which another note opens are lost ([#453](https://github.com/laststance/corelive/issues/453)).
+- **Edit ▸ Undo** does nothing right after ⌘Return; ⌘Z works ([#341](https://github.com/laststance/corelive/issues/341)).
+- When you correct a finished line and then press **Undo** in Details, the old words come back in a line of their own ([#399](https://github.com/laststance/corelive/issues/399)).
+- When you type into a line in the same moment in which Undo opens it, the line can stay struck without its record. Its words stay ([#407](https://github.com/laststance/corelive/issues/407)).
+
 ## [0.38.0] - 2027-01-01
 
 ### Added
