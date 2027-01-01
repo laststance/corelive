@@ -1784,59 +1784,6 @@ test('Details reaches the oldest of 1,001 lines', async () => {
   expect(screen.queryByText('Show more')).toBeNull()
 }, 30_000)
 
-// Value: protects=a later move of the same line, by an agent or on CoreLive Dashboard; fails_when=Undo of the move before puts the line back to where it was; no_claim="Change category", which shows where the line is now.
-test.each([
-  {
-    what: 'goes back with Undo',
-    now: { categoryId: '00000000-0000-4000-8000-0000000000b2', revision: 2 },
-    told: '“How trees grow https://example.com/trees” is in Reading / Books again.',
-    sent: ['00000000-0000-4000-8000-0000000000b3'],
-  },
-  {
-    what: 'stays where somebody put it since',
-    now: { categoryId: '00000000-0000-4000-8000-0000000000b4', revision: 3 },
-    told: '“How trees grow https://example.com/trees” was changed since, so it stays as it is.',
-    sent: [],
-  },
-  {
-    what: 'stays when it was moved there again',
-    now: { categoryId: '00000000-0000-4000-8000-0000000000b2', revision: 4 },
-    told: '“How trees grow https://example.com/trees” was changed since, so it stays as it is.',
-    sent: [],
-  },
-])('a line that got another category $what', async ({ now, told, sent }) => {
-  // Arrange
-  const user = userEvent.setup()
-  const fixture = mountEditor()
-  await showTwoBooks(fixture)
-  const completedAt = Date.UTC(2026, 9, 22)
-  fixture.host.finishedLine = async () => ({
-    completedAt,
-    categoryId: '00000000-0000-4000-8000-0000000000b2',
-    revision: 2,
-  })
-  await user.click(await screen.findByRole('button', { name: 'Details' }))
-  const message = await moveToWork(user)
-  fixture.host.finishedLine = async () => ({ completedAt, ...now })
-  const command = vi.fn(fixture.host.command)
-  fixture.host.command = command
-
-  // Act
-  await user.click(
-    within(message.parentElement!.parentElement!).getByRole('button', {
-      name: 'Undo',
-    }),
-  )
-
-  // Assert
-  expect(await screen.findByText(told)).toBeVisible()
-  expect(
-    command.mock.calls.map(([, input]) =>
-      input.type === 'moveCompletion' ? input.categoryId : input.type,
-    ),
-  ).toEqual(sent)
-})
-
 // Value: protects=knowing why a line has its old category; fails_when=a refused change says nothing, because there is no dialog any more; no_claim=why main refuses.
 test('a category that could not be changed is told below the lists', async () => {
   // Arrange

@@ -1292,6 +1292,36 @@ test('in Your year, the only line keeps its row after Undo and can be finished a
   ])
 })
 
+// Value: protects=the line that Undo opens; fails_when=an agent takes the line out that was finished last, and Undo below the note opens that one in place of the line with the caret; no_claim="Clear finished lines", where the line leaves by itself.
+test('after an agent took out the line that was finished last, Undo means the line with the caret', async () => {
+  // Arrange
+  const { user, host, note, line, endUndoTime } = await openEditor({
+    notes: { 1: 'Tea\nTea' },
+  })
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('Tea\n- [x] Tea'))
+  act(() => note.setSelectionRange(0, 0))
+  fireEvent.select(note)
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea\n- [x] Tea'))
+  const { completions } = await host.undoHistory(0, 0, 20, '')
+  endUndoTime()
+
+  // Act
+  await act(async () =>
+    host.command(0, {
+      type: 'clear',
+      commandId: crypto.randomUUID(),
+      completionId: completions[0]?.id ?? '',
+    }),
+  )
+  await waitFor(() => expect(note).toHaveValue('- [x] Tea'))
+  await user.click(await within(line()).findByRole('button', { name: /^Undo/ }))
+
+  // Assert
+  await waitFor(() => expect(note).toHaveValue('Tea'))
+})
+
 // Value: protects=knowing why there are two lines after Undo; fails_when=nothing says that the note no longer had the line, or it is said of a line that opened in its place; no_claim=which line Undo takes, which finished-lines.test.ts has.
 test('Undo in Details says when it had to write the finished words in a new line', async () => {
   // Arrange: one line as it was finished, and one that somebody wrote over.

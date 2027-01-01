@@ -1,5 +1,4 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
-import type { FinishedLine } from '@corelive/desktop-contract/offline-editor-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
@@ -607,50 +606,20 @@ function PreparedEditor({
     },
     onMove: async (line: ListedLine, categoryId: string): Promise<void> => {
       setFeedback(null)
-      const moveTo = async (destination: string): Promise<boolean> =>
-        store.command({
-          type: 'moveCompletion',
-          commandId: crypto.randomUUID(),
-          completionId: line.id,
-          categoryId: destination,
-        })
-      const askMain = async (): Promise<FinishedLine | null> =>
-        store.host.finishedLine(main.generation, line.id).catch(() => null)
-      if (!(await moveTo(categoryId))) return
-      const after = await askMain()
+      const isMoved = await store.command({
+        type: 'moveCompletion',
+        commandId: crypto.randomUUID(),
+        completionId: line.id,
+        categoryId,
+      })
+      if (!isMoved) return
       const { categories } = workspace
       const before = categories.find(({ id }) => id === line.categoryId)
-      const canGoBack =
-        before &&
-        !before.removed &&
-        !before.historical &&
-        after?.categoryId === categoryId
-      const name = lineName(line.title)
-      const moveBack = async (destination: string): Promise<void> => {
-        setFeedback(null)
-        const now = await askMain()
-        // An agent or CoreLive Dashboard can have changed it, also there and back. That is the newer choice.
-        const isStillThere = now !== null && now.revision === after?.revision
-        if (isStillThere && !(await moveTo(destination))) return
-        setFeedback({
-          text: isStillThere
-            ? `${name} is in ${nameCategory(categories, destination)} again.`
-            : `${name} was changed since, so it stays as it is.`,
-          origin: view,
-        })
-      }
-      const moved = before
-        ? `${name} moved from ${nameCategory(categories, before.id)} to ${nameCategory(categories, categoryId)}.`
-        : `${name} moved to ${nameCategory(categories, categoryId)}.`
-      setFeedback({
-        text: moved,
-        origin: view,
-        ...(canGoBack
-          ? {
-              onUndo: () => void moveBack(before.id),
-            }
-          : {}),
-      })
+      const from = before ? ` from ${nameCategory(categories, before.id)}` : ''
+      // The menu of this row is the way back. An Undo here could overwrite what somebody else chose since.
+      announce(
+        `${lineName(line.title)} moved${from} to ${nameCategory(categories, categoryId)}.`,
+      )
     },
     onOpenNote: async (categoryId: string): Promise<void> => select(categoryId),
   }

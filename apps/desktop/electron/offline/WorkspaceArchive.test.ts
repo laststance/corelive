@@ -603,13 +603,9 @@ describe('Undo has no time limit', () => {
     // Act / Assert
     expect(await service.finishedLine(today.id)).toEqual({
       completedAt: now,
-      categoryId: categoryUuid(2),
-      revision: 2,
     })
     expect(await service.finishedLine(old.id)).toEqual({
       completedAt: now - 30 * DAY,
-      categoryId: categoryUuid(1),
-      revision: 1,
     })
     await service.execute(undo(old.id))
     expect(await service.finishedLine(old.id)).toBeNull()

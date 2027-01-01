@@ -99,8 +99,8 @@ const NO_LINES: WorkspaceArchive = {
 export const ARCHIVE_MIN_AGE_MS = 48 * 60 * 60 * 1000
 
 /**
- * How long a line that was just finished waits before it is sent to an account, so that an Undo right
- * after it has nothing to take back there. Undo itself has no time limit.
+ * How long a line counts as just finished. LiveEditor gets its record with each change in that time, and the
+ * record is not put away. Undo itself has no time limit.
  */
 const FRESH_COMPLETION_MS = 5_000
 
@@ -857,10 +857,10 @@ export class WorkspaceService {
     }
   }
 
-  /** Tells when a line was finished and where it is now, while Undo can still open it.
+  /** Tells when a line was finished, while Undo can still open it.
    * LiveEditor asks for the finished line with the caret, which can be one of years ago.
    * @returns Null for a line that is open again, and for one that nobody can open any more.
-   * @example await service.finishedLine(completionId) // => { completedAt: 1798726800000, categoryId: '0b1f…', revision: 2 }
+   * @example await service.finishedLine(completionId) // => { completedAt: 1798726800000 }
    */
   async finishedLine(completionId: string): Promise<FinishedLine | null> {
     await this.archiving
@@ -877,16 +877,7 @@ export class WorkspaceService {
       hot.completions[completionId] ??
       (await stored())
     return record && isUndoable(record)
-      ? {
-          completedAt: record.completedAt,
-          categoryId: settledCategory(hot, record),
-          revision: Math.max(
-            record.revision,
-            'lineId' in record
-              ? (record.remote?.revision ?? 0)
-              : record.remoteRevision,
-          ),
-        }
+      ? { completedAt: record.completedAt }
       : null
   }
 

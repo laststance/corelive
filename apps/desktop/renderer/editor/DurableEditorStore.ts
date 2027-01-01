@@ -609,6 +609,7 @@ export class DurableEditorStore {
 
   /** Finds the line that was just finished and has left the note, until somebody types or moves the caret.
    * With "Clear finished lines", no line in the note can say that it is finished, and Undo would have no place.
+   * Without it, somebody else took the line out, and the caret stands at another one.
    * @returns The id of its completion, or null.
    * @example const id = store.finishedAndGone()
    */
@@ -616,6 +617,8 @@ export class DurableEditorStore {
     const last = this.atFinish
     const isAtFinish =
       last !== null &&
+      this.main.phase === 'ready' &&
+      this.main.workspace.preferences.settings.liveEditorClearOnComplete &&
       last.buffer === this.current &&
       last.version === last.buffer.version &&
       last.selectionInputVersion === last.buffer.selectionInputVersion

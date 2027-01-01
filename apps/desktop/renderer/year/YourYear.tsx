@@ -113,6 +113,7 @@ export function YourYear({
   const { rowsOf, hasOpened, actions } = useOpenedRows<DayLine>(
     lineActions,
     day.value?.lines ?? [],
+    day.value !== null && day.value.lines.length < day.value.total,
   )
 
   const pane = useRef<HTMLDivElement>(null)

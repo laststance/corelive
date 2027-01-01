@@ -128,10 +128,6 @@ export interface OfflineFlushRequest {
 /** What LiveEditor asks about a finished line in the note. */
 export interface FinishedLine {
   completedAt: number
-  /** Where it counts now. An agent or CoreLive Dashboard can have moved it. */
-  categoryId: string
-  /** Another number means that somebody changed the record since. */
-  revision: number
 }
 
 /** Bundled editor capability; account identity and file locations are owned by main. */

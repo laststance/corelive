@@ -533,6 +533,7 @@ function FinishedLines({
   const { rowsOf, actions } = useOpenedRows<ListedLine>(
     lineActions,
     page.completions,
+    page.completions.length < page.total,
   )
   const rows = rowsOf(page.completions, (line) =>
     `${line.title}\n${nameCategory(categories, line.categoryId ?? '')}`

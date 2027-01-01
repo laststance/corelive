@@ -60,13 +60,15 @@ function place<Line extends ListedLine>(
  * Main no longer lists an open line. Without its row, the next one would move under the pointer, and the second
  * press of a double-click would open that one too. {@link NativeDetails} and {@link YourYear} list lines with it.
  * @param lineActions - What the window does with a line.
- * @param listed - The lines that main lists now.
+ * @param listed - The lines that main lists now, the newest first.
+ * @param hasMore - Whether older ones come with "Show more".
  * @returns The rows for what main lists, and the actions for {@link FinishedLineRow}.
- * @example const { rowsOf, actions } = useOpenedRows(lineActions, page.completions)
+ * @example const { rowsOf, actions } = useOpenedRows(lineActions, page.completions, false)
  */
 export function useOpenedRows<Line extends ListedLine>(
   { onUndo, onFinishAgain, ...others }: ViewLineActions,
   listed: readonly Line[],
+  hasMore: boolean,
 ): {
   /** Whether a line that was opened here still has its row. */
   hasOpened: boolean
@@ -83,8 +85,11 @@ export function useOpenedRows<Line extends ListedLine>(
 } {
   const [known, setKnown] = useState<readonly Known<Line>[]>([])
   const hasArrived = ({ line, isAwaited }: Known<Line>): boolean =>
-    isAwaited === true && listed.some(({ id }) => id === line.id)
-  // From here on main speaks for the new record. When it goes away, its row goes too.
+    isAwaited === true &&
+    (listed.some(({ id }) => id === line.id) ||
+      (hasMore &&
+        listed.every(({ completedAt }) => completedAt > line.completedAt)))
+  // From here on main speaks for the new record, here or behind "Show more". When it goes away, its row goes too.
   if (known.some(hasArrived))
     setKnown(
       known.map((row) =>
