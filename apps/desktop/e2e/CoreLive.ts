@@ -12,6 +12,7 @@ import type {
   MessageBoxOptions,
   MessageBoxReturnValue,
   OpenDialogReturnValue,
+  Rectangle,
 } from 'electron'
 import {
   _electron,
@@ -552,8 +553,26 @@ export class CoreLive {
    * @example await (await app.findSwitch('Clear finished lines')).click()
    */
   async findSwitch(name: string): Promise<Locator> {
+    return this.findSetting((settings) =>
+      settings.getByRole('switch', { name }),
+    )
+  }
+
+  /** Waits for the window Settings, and goes to the button that takes the keys of a shortcut.
+   * @param name - `Shortcut` or `Second shortcut`.
+   * @example const shortcut = await app.findShortcut('Shortcut'); await shortcut.click(); await shortcut.press('Backspace')
+   */
+  async findShortcut(name: string): Promise<Locator> {
+    return this.findSetting((settings) =>
+      settings.getByRole('button', { name, exact: true }),
+    )
+  }
+
+  private async findSetting(
+    find: (settings: Page) => Locator,
+  ): Promise<Locator> {
     const settings = await this.findSettings()
-    const found = settings.getByRole('switch', { name })
+    const found = find(settings)
     await settings.getByRole('switch').first().waitFor()
     // A wide window lists its sections, and a narrow one has a menu for them. 0.30.0 has none.
     const list = settings
@@ -567,6 +586,34 @@ export class CoreLive {
     for (const section of await menu.locator('option').allInnerTexts())
       if (!(await found.isVisible())) await menu.selectOption(section)
     return found
+  }
+
+  /** Reads what the Mac has of CoreLive outside its windows: two icons, and the keys that work in every app. ⌘M and ⌘N
+   * are there only while a window of CoreLive is in front.
+   * @example await app.readMac() // => { hasDockIcon: true, hasMenuBarIcon: true, shortcuts: ['Alt+Space'] }
+   */
+  async readMac(): Promise<{
+    hasDockIcon: boolean
+    hasMenuBarIcon: boolean
+    shortcuts: string[]
+  }> {
+    return this.electron.evaluate(() => {
+      const { hasDockIcon, menuBarIcons, shortcuts } = globalThis.outside
+      return {
+        hasDockIcon,
+        hasMenuBarIcon: menuBarIcons.size > 0,
+        shortcuts: [...shortcuts].sort(),
+      }
+    })
+  }
+
+  /** Lets another app have these keys, before CoreLive asks for them.
+   * @example await app.takeKeys('Control+Shift+B')
+   */
+  async takeKeys(keys: string): Promise<void> {
+    await this.electron.evaluate((_, keys) => {
+      globalThis.outside.takenKeys.add(keys)
+    }, keys)
   }
 
   /** Signs in and connects this Mac in Settings ▸ Account. The window for the sign-in finds a session that is there
@@ -643,6 +690,22 @@ export class CoreLive {
    */
   async setClock(moment: number): Promise<void> {
     await this.liveEditor.clock.setFixedTime(moment)
+  }
+
+  /** Moves LiveEditor and changes its size, as a person does with the pointer.
+   * @example await app.placeLiveEditor({ x: 140, y: 120, width: 520, height: 460 })
+   */
+  async placeLiveEditor(place: Rectangle): Promise<void> {
+    const window = await this.electron.browserWindow(this.liveEditor)
+    await window.evaluate((moved, place) => moved.setBounds(place), place)
+  }
+
+  /** Reads where LiveEditor is, and how large.
+   * @example await app.readPlace() // => { x: 140, y: 120, width: 520, height: 460 }
+   */
+  async readPlace(): Promise<Rectangle> {
+    const window = await this.electron.browserWindow(this.liveEditor)
+    return window.evaluate((open) => open.getBounds())
   }
 
   /** Hides LiveEditor and shows it again, as somebody who comes back to it. CoreLive then asks for news.
@@ -787,6 +850,10 @@ declare global {
       options: MessageBoxOptions
       answer: (answer: MessageBoxReturnValue | OpenDialogReturnValue) => void
     }[]
+    hasDockIcon: boolean
+    menuBarIcons: Set<unknown>
+    shortcuts: Set<string>
+    takenKeys: Set<string>
     listMenu: () => {
       menu: string
       label: string

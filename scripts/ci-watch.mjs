@@ -25,6 +25,7 @@ export const REQUIRED = [
   'test',
   'typecheck',
   'Unit coverage 📊',
+  'E2E of the website',
   'Fallow (architecture)',
   'Fallow (dead-code)',
   'Fallow (dupes)',
@@ -99,7 +100,10 @@ function findPullProblems(pull, required, now) {
 /** Finds what is wrong on `main`. Its runs can be cancelled by the next merge, so an older commit may be the last proven one. */
 function findMainProblems(commits, now) {
   for (const commit of commits) {
-    const checks = newest(commit.checks)
+    // Codecov calls 0.01% less coverage a failure. On a pull request it is worth a look, main is not broken by it.
+    const checks = newest(commit.checks).filter(
+      ({ name }) => !name.startsWith('codecov/'),
+    )
     const failed = checks.filter(isFailed)
     if (failed.length > 0)
       return [

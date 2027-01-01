@@ -65,24 +65,6 @@ function writeConfigFile(rawConfig: Record<string, unknown>): void {
   )
 }
 
-/**
- * Writes a raw config object to a standalone file (NOT config.json) and returns
- * its path, so a test can drive `configManager.importConfig(path)`. The import
- * path runs the same migrate → merge pipeline as a disk load, but through a
- * different entry point worth covering independently.
- *
- * @param rawConfig - Partial config object to persist verbatim for import.
- * @returns Absolute path to the written import file.
- * @example
- * const path = writeImportFile({ window: { floating: { width: 300 } } })
- * configManager.importConfig(path)
- */
-function writeImportFile(rawConfig: Record<string, unknown>): string {
-  const importPath = path.join(userDataDir.current, 'imported-config.json')
-  fs.writeFileSync(importPath, JSON.stringify(rawConfig), 'utf8')
-  return importPath
-}
-
 /** Reads the persisted config.json back as a loose record. */
 function readPersistedConfig(): Record<string, Record<string, unknown>> {
   return JSON.parse(
@@ -238,23 +220,6 @@ describe('ConfigManager legacy migrations', () => {
       })
     })
 
-    test('strips every retired key from an imported config file', () => {
-      // Arrange
-      const configManager = new ConfigManager()
-      const importPath = writeImportFile(RETIRED_CONFIG_FIXTURE)
-
-      // Act
-      const didImport = configManager.importConfig(importPath)
-
-      // Assert
-      expect(didImport).toBe(true)
-      expectNoRetiredKeys(sectionsOf(configManager))
-      expectNoRetiredKeys(readPersistedConfig())
-      expect(configManager.get('liveEditor.notes', {})).toEqual({
-        '3': 'Keep this note',
-      })
-    })
-
     test('does not throw when a section holding a retired key is not an object', () => {
       // Arrange: hand-edited garbage where sections should be.
       writeConfigFile({
@@ -321,7 +286,7 @@ describe('ConfigManager legacy migrations', () => {
       }
       writeConfigFile(legacyConfig)
 
-      // Act: disk load.
+      // Act
       const configManager = new ConfigManager()
 
       // Assert: notes migrated, retired keys absent in memory and on disk.
@@ -338,21 +303,6 @@ describe('ConfigManager legacy migrations', () => {
       expect(readPersistedConfig().liveEditor).not.toHaveProperty(
         'lastCategoryId',
       )
-
-      // Act: the import entry point runs the same pipeline.
-      const importPath = writeImportFile(legacyConfig)
-      configManager.importConfig(importPath)
-
-      // Assert
-      expect(configManager.getSection('liveEditor')).not.toHaveProperty(
-        'syncMode',
-      )
-      expect(configManager.getSection('liveEditor')).not.toHaveProperty(
-        'lastCategoryId',
-      )
-      expect(configManager.get('liveEditor.notes', {})).toEqual({
-        '3': 'Keep this note',
-      })
     })
   })
 

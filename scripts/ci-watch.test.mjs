@@ -151,6 +151,20 @@ test('a red main is a problem, also when a newer commit still runs', () => {
   ])
 })
 
+test('less coverage is a problem of a pull request, and does not make main red', () => {
+  // Arrange
+  const less = [
+    ...checks(),
+    { ...checks()[0], name: 'codecov/project', result: 'FAILURE' },
+  ]
+
+  // Act / Assert
+  expect(find({ main: [commit({ checks: less })] })).toEqual([])
+  expect(find({ pulls: [pull({ checks: less })] })).toEqual([
+    '#7 (fix/x) has failed: codecov/project',
+  ])
+})
+
 test('main is a problem when merges have cancelled its runs for 45 minutes', () => {
   // Arrange
   const cancelled = checks().map((check) => ({ ...check, result: 'CANCELLED' }))
