@@ -136,7 +136,8 @@ export function HelpSearch({
   words?: readonly string[]
 }) {
   const [isOpen, setIsOpen] = useState(false)
-  const [query, setQuery] = useState('')
+  /** What the person typed, in this search or in the last one. */
+  const [ownQuery, setOwnQuery] = useState('')
   const [hasTyped, setHasTyped] = useState(false)
   const [index, setIndex] = useState<Index>({ state: 'none' })
   /** The result that Enter opens; a new query starts at the first one again. */
@@ -193,13 +194,19 @@ export function HelpSearch({
   }, [index, wantedQuery])
   /** What the field offers, until somebody has typed something better. */
   const offered = hasTyped ? '' : answered
+  /** The words can come while the search is open. Until then its list is empty, so nothing moves. */
+  const query = offered || ownQuery
+  useCycleEffect(() => {
+    // The next letter takes the place of words that nobody typed.
+    if (offered !== '') panel.current?.querySelector('input')?.select()
+  }, [offered])
   const open = (word = offered || readLastWord()): void => {
     const { activeElement } = document
     // Safari gives a button no focus when it is clicked.
     opener.current =
       activeElement === document.body ? button.current : activeElement
     setIsOpen(true)
-    setQuery(word)
+    setOwnQuery(word)
     setRead(readPages().filter((path) => path !== pathname))
     void load()
   }
@@ -382,7 +389,7 @@ export function HelpSearch({
               <CommandInput
                 value={query}
                 onValueChange={(next) => {
-                  setQuery(next)
+                  setOwnQuery(next)
                   setHasTyped(true)
                   setChosen('')
                 }}

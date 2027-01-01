@@ -117,6 +117,41 @@ test('a word typed in place of the offered ones stays for the next search', asyn
   expect(await screen.findByRole('combobox')).toHaveValue('undo')
 })
 
+// Value: protects=the first list that somebody sees is about their address; fails_when=a search that is open before its data comes shows the questions of a first day, keeps the next letter behind the words, or takes away what was typed meanwhile; no_claim=how long the data takes.
+test.each([
+  ['nothing', '', 'export notes'],
+  ['a word', 'undo', 'undo'],
+])(
+  'a search that is open before its data comes, with %s typed in it',
+  async (_, typed, asked) => {
+    // Arrange
+    address.pathname = '/export-notes'
+    window.sessionStorage.setItem('corelive-help-search', 'font')
+    onTestFinished(() => window.sessionStorage.clear())
+    const data = Promise.withResolvers<Response>()
+    website.mockReturnValueOnce(data.promise as never)
+    render(<WrongAddress />)
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Search the help' }),
+    )
+    const field = await screen.findByRole('combobox')
+    if (typed) await userEvent.keyboard(typed)
+
+    // Act
+    data.resolve(getSearchData())
+
+    // Assert
+    expect((await screen.findAllByRole('option')).length).toBeGreaterThan(0)
+    expect(field).toHaveValue(asked)
+
+    // Act
+    if (!typed) await userEvent.keyboard('key')
+
+    // Assert: the next letters take the place of words that nobody typed.
+    expect(field).toHaveValue(typed || 'key')
+  },
+)
+
 // Value: protects=the words of the address are not lost by looking too early; fails_when=a search that was opened and closed before its data came takes the last word of another visit for good; no_claim=how long the data takes.
 test('a search that was closed again before its data came still gets the words', async () => {
   // Arrange
