@@ -1,7 +1,11 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 
-import type { CategoryColor, DeletedCategory } from '@/server/schemas/category'
+import type {
+  CategoryColor,
+  DeletedCategory,
+  RestoredCategory,
+} from '@/server/schemas/category'
 
 /** What a person can change about a category. */
 type CategoryValues = Partial<{
@@ -24,8 +28,8 @@ export type CategoryUndo =
   | {
       kind: 'delete'
       deleted: DeletedCategory
-      /** The journal showed this category, and shows the one with its lines since. */
-      wasShown: boolean
+      /** The address that the page went to, when the journal showed this category. */
+      shownAt: string | null
     }
 
 /** A change of a category, with the way back. */
@@ -70,23 +74,77 @@ export function setCategoryNotice(
   queryClient: QueryClient,
   { text, undo }: { text: string; undo?: CategoryUndo },
 ): void {
-  const { steps } = newsByAccount.get(queryClient) ?? NO_NEWS
+  const { steps } = readCategoryNews(queryClient)
   setNews(
     queryClient,
     undo ? { text: null, steps: [...steps, { text, undo }] } : { text, steps },
   )
 }
 
-/** Takes a step away that was taken back, and says what that did. The step before it is the next one.
- * @example finishCategoryUndo(queryClient, step, 'Work is back with its lines.')
+/**
+ * Takes a step away that is over, and says what became of it. The step before it is the next one.
+ * @param restored - What came back, when the step was a deletion.
+ * @example finishCategoryUndo(queryClient, step, 'Work is back with its 86 finished lines.', restored)
  */
 export function finishCategoryUndo(
   queryClient: QueryClient,
   undone: CategoryStep,
   text: string,
+  restored?: RestoredCategory,
 ): void {
-  const { steps } = newsByAccount.get(queryClient) ?? NO_NEWS
-  setNews(queryClient, { text, steps: steps.filter((step) => step !== undone) })
+  const steps = readCategoryNews(queryClient).steps.filter(
+    (step) => step !== undone,
+  )
+  setNews(queryClient, {
+    text,
+    steps:
+      restored && undone.undo.kind === 'delete'
+        ? learnRevisions(steps, undone.undo.deleted.lines, restored.lines)
+        : steps,
+  })
+}
+
+/**
+ * Tells the deletions before one that was undone the new numbers of its lines.
+ *
+ * Each deletion and each Undo gives a line its next revision, and the server puts a line back only when it
+ * has the number that the deletion left. So the numbers before have to follow, or the lines of the first of
+ * two deletions never come back. A line that a Mac has changed in between has a gap in its numbers, and
+ * stays where the Mac wants it.
+ * @example learnRevisions(steps, [[7, 3]], [[7, 4]]) // => a deletion that left line 7 at 2 has 3 now
+ */
+function learnRevisions(
+  steps: CategoryStep[],
+  undoneLines: DeletedCategory['lines'],
+  restoredLines: RestoredCategory['lines'],
+): CategoryStep[] {
+  const restored = new Map(restoredLines)
+  /** For each line: the number that the deletion before must have left, and how far all numbers move. */
+  const links = new Map<number, { left: number; shift: number }>()
+  for (const [id, revision] of undoneLines) {
+    const now = restored.get(id)
+    if (revision !== null && now)
+      links.set(id, { left: revision - 1, shift: now - (revision - 1) })
+  }
+  return steps
+    .toReversed()
+    .map((step) => {
+      if (step.undo.kind !== 'delete') return step
+      const { deleted } = step.undo
+      const lines = deleted.lines.map(
+        ([id, revision]): [number, number | null] => {
+          const link = links.get(id)
+          if (!link || revision !== link.left) {
+            links.delete(id)
+            return [id, revision]
+          }
+          links.set(id, { ...link, left: revision - 1 })
+          return [id, revision + link.shift]
+        },
+      )
+      return { ...step, undo: { ...step.undo, deleted: { ...deleted, lines } } }
+    })
+    .toReversed()
 }
 
 /** Takes news away that offer nothing to press, when a person goes on to something else.
@@ -97,10 +155,22 @@ export function forgetPlainNotice(queryClient: QueryClient): void {
   if (news?.text) setNews(queryClient, { ...news, text: null })
 }
 
+/** Accounts that somebody has signed out of. The next one in this tab has a query client of its own. */
+const forgottenAccounts = new WeakSet<QueryClient>()
+
+/** Whether a person has signed out of the account that a request was sent with.
+ * `useCategoryMutations` asks it before it shows a late refusal, which can name a category.
+ * @example if (!isAccountForgotten(queryClient)) toast.error(message)
+ */
+export function isAccountForgotten(queryClient: QueryClient): boolean {
+  return forgottenAccounts.has(queryClient)
+}
+
 /** Forgets all news and the typed name of an account, when a person signs out.
  * @example forgetCategoryNews(queryClient)
  */
 export function forgetCategoryNews(queryClient: QueryClient): void {
+  forgottenAccounts.add(queryClient)
   drafts.delete(queryClient)
   setNews(queryClient, NO_NEWS)
 }
@@ -113,6 +183,13 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
+/** Reads the news of an account once. {@link useCategoryNews} follows them.
+ * @example readCategoryNews(queryClient).steps.at(-1)
+ */
+export function readCategoryNews(queryClient: QueryClient): CategoryNews {
+  return newsByAccount.get(queryClient) ?? NO_NEWS
+}
+
 /** Reads the news about the categories of this account.
  * @returns The news; none on the server.
  * @example const { text, steps } = useCategoryNews()
@@ -121,7 +198,7 @@ export function useCategoryNews(): CategoryNews {
   const queryClient = useQueryClient()
   return useSyncExternalStore(
     subscribe,
-    () => newsByAccount.get(queryClient) ?? NO_NEWS,
+    () => readCategoryNews(queryClient),
     () => NO_NEWS,
   )
 }

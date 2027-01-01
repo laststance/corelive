@@ -115,16 +115,25 @@ export function updateJournalUrl(
 }
 
 /**
- * Goes from one category to another one in the journal, when it shows the first.
+ * Goes from a category that is gone to the one that has its lines now, when the journal shows the first.
  *
- * {@link CategoryDeletion} calls it after a deletion, because the address would go on asking for a category that
- * is gone, and {@link CategoryNoticeLine} goes back after Undo.
- * @returns Whether the journal showed the first one.
- * @example followCategory(7, 1) // => true, and the journal shows category 1
+ * {@link CategoryDeletion} calls it, because the address would go on asking for the category that is gone.
+ * @returns The address that the page has now, for {@link returnToCategory}, or null when nothing was to do.
+ * @example leaveCategory(7, 1) // => 'https://corelive.app/home?category=1'
  */
-export function followCategory(fromId: number, toId: number): boolean {
+export function leaveCategory(fromId: number, toId: number): string | null {
   const shownId = new URLSearchParams(window.location.search).get('category')
-  if (shownId !== String(fromId)) return false
+  if (shownId !== String(fromId)) return null
   updateJournalUrl({ category: String(toId) }, 'replaceState')
-  return true
+  return window.location.href
+}
+
+/**
+ * Goes back to a category that came back, unless the person has chosen something else since.
+ * @param shownAt - What {@link leaveCategory} answered.
+ * @example returnToCategory(7, 'https://corelive.app/home?category=1')
+ */
+export function returnToCategory(id: number, shownAt: string | null): void {
+  if (window.location.href === shownAt)
+    updateJournalUrl({ category: String(id) }, 'replaceState')
 }

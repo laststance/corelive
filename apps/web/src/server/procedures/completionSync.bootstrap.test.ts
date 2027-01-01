@@ -17,7 +17,7 @@ import { describeIfDb } from './describeIfDb'
 
 vi.setConfig({ testTimeout: 30_000 })
 
-/** Runs right after the list of categories was read, in the middle of the answer to a Mac. */
+/** Runs in the middle of the answer to a Mac. */
 const { afterList } = vi.hoisted(() => ({
   afterList: { current: async (): Promise<unknown> => undefined },
 }))
@@ -60,10 +60,26 @@ async function createAccount() {
   return { options, work, reading }
 }
 
+/** Says in which of the two lists a category is; it has to be in exactly one. */
+const findWork = (
+  answer: Awaited<ReturnType<typeof readBootstrap>>,
+  workId: number,
+): string[] => [
+  ...(answer.categories.some(({ id }) => id === workId) ? ['there'] : []),
+  ...(answer.deletions.some(({ sourceId }) => sourceId === workId)
+    ? ['deleted']
+    : []),
+]
+
+/** Asks like a Mac. */
+const readBootstrap = async (
+  options: Awaited<ReturnType<typeof createAccount>>['options'],
+) => call(syncBootstrap, undefined, options)
+
 // Value: protects=a Mac always learns where the lines of a category are; fails_when=a category is in neither list, and the Mac puts its lines into General; no_claim=what the Mac does with the answer, which categoryMerge.test.ts has.
 describeIfDb('the answer to a Mac while the categories change', () => {
   test('a deletion that is undone right now still has its destination, or the category is there', async () => {
-    // Arrange: the list is read while Work is deleted, and Undo comes before the receipts are read.
+    // Arrange: Undo comes in the middle of the answer.
     const { options, work, reading } = await createAccount()
     const { deleted } = await call(
       deleteCategory,
@@ -73,13 +89,10 @@ describeIfDb('the answer to a Mac while the categories change', () => {
     afterList.current = async () => call(restoreCategory, deleted, options)
 
     // Act
-    const answer = await call(syncBootstrap, undefined, options)
+    const answer = await readBootstrap(options)
 
     // Assert
-    expect(answer.categories.map(({ name }) => name)).not.toContain('Work')
-    expect(answer.deletions).toEqual([
-      { sourceId: work.id, destinationId: reading.id },
-    ])
+    expect(findWork(answer, work.id)).toEqual(['there'])
   })
 
   test('a category that is deleted right now is there, or has its destination', async () => {
@@ -93,12 +106,9 @@ describeIfDb('the answer to a Mac while the categories change', () => {
       )
 
     // Act
-    const answer = await call(syncBootstrap, undefined, options)
+    const answer = await readBootstrap(options)
 
     // Assert
-    expect(answer.categories.map(({ name }) => name)).toContain('Work')
-    expect(answer.deletions).toEqual([
-      { sourceId: work.id, destinationId: reading.id },
-    ])
+    expect(findWork(answer, work.id)).toEqual(['deleted'])
   })
 })

@@ -6,7 +6,6 @@
 import { validateCategoryAction } from '@corelive/desktop-contract/category-validator'
 import { ORPCError } from '@orpc/server'
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
-import { z } from 'zod'
 
 import {
   categoryDeletionTable,
@@ -22,8 +21,10 @@ import { createModuleLogger } from '@/lib/logger'
 
 import { authMiddleware } from '../middleware/auth'
 import {
+  CATEGORY_UNDO_IS_LATE,
   type DeletedCategory,
   DeletedCategorySchema,
+  RestoredCategorySchema,
 } from '../schemas/category'
 
 import { lockCategoryOwner } from './category'
@@ -59,14 +60,14 @@ async function inParts<Answer>(
  * Macs can know a line from different moments: with an old number again, the edit of one could pass for an
  * edit of the other's state and write over it. So a Mac whose copy is older is refused once, and its edit
  * goes on top of what is here now.
- * @returns How many lines are back.
- * @example await restoreLines(tx, userId, deleted) // => 86
+ * @returns The lines that are back, each with its new revision, and how many of them the Journal shows.
+ * @example await restoreLines(tx, userId, deleted) // => { lines: [[42, 3]], shownCount: 1 }
  */
 async function restoreLines(
   tx: Transaction,
   userId: number,
   { id, destinationId, lines }: DeletedCategory,
-): Promise<number> {
+): Promise<{ lines: DeletedCategory['lines']; shownCount: number }> {
   const states = await tx
     .select({
       lineId: completionSyncStateTable.completedId,
@@ -99,9 +100,9 @@ async function restoreLines(
           inArray(completedTable.id, lineIds),
         ),
       )
-      .returning({ id: completedTable.id }),
+      .returning({ id: completedTable.id, archived: completedTable.archived }),
   )
-  await inParts(
+  const revised = await inParts(
     restored.map((line) => line.id),
     async (lineIds) =>
       tx
@@ -116,9 +117,19 @@ async function restoreLines(
             inArray(completionSyncStateTable.completedId, lineIds),
           ),
         )
-        .returning({ id: completionSyncStateTable.completedId }),
+        .returning({
+          id: completionSyncStateTable.completedId,
+          revision: completionSyncStateTable.revision,
+        }),
   )
-  return restored.length
+  const newRevision = new Map(revised.map(({ id, revision }) => [id, revision]))
+  return {
+    lines: restored.map(({ id }): [number, number | null] => [
+      id,
+      newRevision.get(id) ?? null,
+    ]),
+    shownCount: restored.filter((line) => !line.archived).length,
+  }
 }
 
 /**
@@ -150,7 +161,8 @@ function findFreeName(
     // Only a name can be changed here; anything else would go on for ever.
     if (verdict.reason !== 'name-taken-local')
       throw new ORPCError('CONFLICT', {
-        message: `${ownName} cannot come back here any more.`,
+        message: `${ownName} cannot come back here any more`,
+        data: { reason: CATEGORY_UNDO_IS_LATE },
       })
   }
 }
@@ -161,15 +173,13 @@ function findFreeName(
  *
  * The Undo beside "Work is deleted." calls it. The category keeps its number: a Mac that has not asked the
  * server since then finds its category as it was, and a Mac that has asked gets it like a new one.
- * @returns The name it has now, and how many lines are in it again.
+ * @returns The name it has now, how many lines of the Journal are in it again, and the new revisions of all lines.
  * @throws `CONFLICT` when the category is back already, or was deleted once more since.
- * @example await orpcClient.category.restore(deleted) // => { name: 'Work', lineCount: 86 }
+ * @example await orpcClient.category.restore(deleted) // => { name: 'Work', lineCount: 86, lines: [[42, 3], …] }
  */
 export const restoreCategory = authMiddleware
   .input(DeletedCategorySchema)
-  .output(
-    z.object({ name: z.string(), lineCount: z.number().int().nonnegative() }),
-  )
+  .output(RestoredCategorySchema)
   .handler(async ({ input, context }) => {
     const userId = context.user.id
     try {
@@ -189,7 +199,8 @@ export const restoreCategory = authMiddleware
           .returning({ id: categoryDeletionTable.id })
         if (!receipt)
           throw new ORPCError('CONFLICT', {
-            message: `${input.name} is not deleted any more.`,
+            message: `${input.name} is not deleted any more`,
+            data: { reason: CATEGORY_UNDO_IS_LATE },
           })
         const categories = await tx
           .select()
@@ -230,19 +241,20 @@ export const restoreCategory = authMiddleware
           parentId,
           createdAt: input.createdAt,
         })
-        if (children.length > 0)
-          await tx
-            .update(categoryTable)
-            .set({ parentId: input.id })
-            .where(
-              and(
-                eq(categoryTable.userId, userId),
-                inArray(
-                  categoryTable.id,
-                  children.map((child) => child.id),
+        await inParts(
+          children.map((child) => child.id),
+          async (childIds) =>
+            tx
+              .update(categoryTable)
+              .set({ parentId: input.id })
+              .where(
+                and(
+                  eq(categoryTable.userId, userId),
+                  inArray(categoryTable.id, childIds),
                 ),
-              ),
-            )
+              )
+              .returning({ id: categoryTable.id }),
+        )
         if (hasNameOfChild)
           await tx
             .update(categoryTable)
@@ -253,8 +265,8 @@ export const restoreCategory = authMiddleware
                 eq(categoryTable.id, input.id),
               ),
             )
-        const lineCount = await restoreLines(tx, userId, input)
-        await inParts(input.todoIds, async (todoIds) =>
+        const { lines, shownCount } = await restoreLines(tx, userId, input)
+        const todos = await inParts(input.todoIds, async (todoIds) =>
           tx
             .update(todoTable)
             .set({
@@ -268,15 +280,15 @@ export const restoreCategory = authMiddleware
                 inArray(todoTable.id, todoIds),
               ),
             )
-            .returning({ id: todoTable.id }),
+            .returning({ id: todoTable.id, completed: todoTable.completed }),
         )
-        if (input.skillIds.length > 0)
-          await tx
+        await inParts(input.skillIds, async (skillIds) =>
+          tx
             .update(skillNodeTable)
             .set({ categoryId: input.id })
             .where(
               and(
-                inArray(skillNodeTable.id, input.skillIds),
+                inArray(skillNodeTable.id, skillIds),
                 isNull(skillNodeTable.categoryId),
                 inArray(
                   skillNodeTable.skillTreeId,
@@ -287,7 +299,13 @@ export const restoreCategory = authMiddleware
                 ),
               ),
             )
-        return { name, lineCount }
+            .returning({ id: skillNodeTable.id }),
+        )
+        return {
+          name,
+          lineCount: shownCount + todos.filter((todo) => todo.completed).length,
+          lines,
+        }
       })
     } catch (error) {
       if (error instanceof ORPCError) throw error

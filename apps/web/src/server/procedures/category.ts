@@ -35,6 +35,7 @@ import {
   type CategoryWithCount,
   CategorySchema,
   CATEGORY_DELETE_NOT_FOUND_REASON,
+  CATEGORY_UNDO_IS_LATE,
   CategoryListResponseSchema,
   CreateCategorySchema,
   DEFAULT_CATEGORY_SEED,
@@ -347,7 +348,12 @@ export const createCategory = authMiddleware
  */
 export const updateCategory = authMiddleware
   .input(
-    z.object({ id: z.number().int().positive(), data: UpdateCategorySchema }),
+    z.object({
+      id: z.number().int().positive(),
+      data: UpdateCategorySchema,
+      /** An Undo names what it takes back. When something else stands there by now, nothing is changed. */
+      expected: UpdateCategorySchema.optional(),
+    }),
   )
   .output(CategorySchema)
   .handler(async ({ input, context }) => {
@@ -366,6 +372,12 @@ export const updateCategory = authMiddleware
         const existing = await findOwnedCategory(context.user.id, id, tx)
         if (!existing)
           throw new ORPCError('NOT_FOUND', { message: 'Category not found' })
+        for (const [field, value] of Object.entries(input.expected ?? {}))
+          if (existing[field as keyof typeof input.expected] !== value)
+            throw new ORPCError('CONFLICT', {
+              message: 'The category was changed again since',
+              data: { reason: CATEGORY_UNDO_IS_LATE },
+            })
         // Preserve the effective name and parent from this locked ownership read for accurate conflict copy.
         conflictCategory = {
           name: data.name ?? existing.name,
@@ -543,7 +555,7 @@ export async function removeCategoryInTransaction(
     .update(todoTable)
     .set({ categoryId: targetId, updatedAt: sql`${todoTable.updatedAt}` })
     .where(and(eq(todoTable.userId, userId), eq(todoTable.categoryId, id)))
-    .returning({ id: todoTable.id })
+    .returning({ id: todoTable.id, completed: todoTable.completed })
   const movedLines = await tx
     .update(completedTable)
     .set({
@@ -553,7 +565,7 @@ export async function removeCategoryInTransaction(
     .where(
       and(eq(completedTable.userId, userId), eq(completedTable.categoryId, id)),
     )
-    .returning({ id: completedTable.id })
+    .returning({ id: completedTable.id, archived: completedTable.archived })
   // Changing a sync-owned projection invalidates offline expected revisions atomically.
   const movedStates = await tx
     .update(completionSyncStateTable)
@@ -616,8 +628,24 @@ export async function removeCategoryInTransaction(
         line.id,
         revisionByLine.get(line.id) ?? null,
       ]),
+      // The same rules as the number in the sidebar.
+      lineCount:
+        movedLines.filter((line) => !line.archived).length +
+        movedTodos.filter((todo) => todo.completed).length,
     } satisfies DeletedCategory,
   }
+}
+
+/** Whether a category has lines, tasks of an old app or subcategories by now.
+ * @example await isInUse(tx, 9) // => false right after it was created
+ */
+async function isInUse(tx: CategoryTransaction, id: number): Promise<boolean> {
+  const counts = await Promise.all([
+    tx.$count(completedTable, eq(completedTable.categoryId, id)),
+    tx.$count(todoTable, eq(todoTable.categoryId, id)),
+    tx.$count(categoryTable, eq(categoryTable.parentId, id)),
+  ])
+  return counts.some((count) => count > 0)
 }
 
 /** Deletes only classification: manager requests atomically promote children and transfer direct records without changing their timestamps.
@@ -628,6 +656,8 @@ export const deleteCategory = authMiddleware
     z.object({
       id: z.number().int().positive(),
       targetCategoryId: z.number().int().positive().optional(),
+      /** The Undo of a new category: it goes only while nothing is in it. */
+      onlyWhenEmpty: z.boolean().optional(),
     }),
   )
   .output(
@@ -642,6 +672,11 @@ export const deleteCategory = authMiddleware
     try {
       return await runTransaction(async (tx) => {
         await lockCategoryOwner(tx, context.user.id)
+        if (input.onlyWhenEmpty && (await isInUse(tx, input.id)))
+          throw new ORPCError('CONFLICT', {
+            message: 'The category is in use by now',
+            data: { reason: CATEGORY_UNDO_IS_LATE },
+          })
         return removeCategoryInTransaction(
           tx,
           context.user.id,

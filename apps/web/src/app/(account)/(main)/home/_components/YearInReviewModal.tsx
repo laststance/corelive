@@ -161,13 +161,13 @@ export const YearInReviewModal = function YearInReviewModal({
   const openReview = useEffectEvent(() => onOpenChange(true))
   const reportReady = useEffectEvent(() => onReady?.())
   useCycleEffect(() => {
-    // A review that was opened is read; the sentence about it does not come back.
-    if (open && userId && !forcedToday)
+    // A review that was seen is read, and "New" does not come back. One that could not load was not seen.
+    if (open && userId && !forcedToday && !isLoading && !onRetry)
       writeStoredYear(
         `${STORAGE_KEY_PREFIX}${userId}`,
         Number(getReviewDay(getLocalTodayIsoDate()).slice(0, 4)),
       )
-  }, [open, userId, forcedToday])
+  }, [open, userId, forcedToday, isLoading, onRetry])
 
   // A saved copy of the year can be older than what this account has read, so it waits for the real one.
   // `?force=YYYY-MM-DD` opens the review for QA in any month, once for each value.

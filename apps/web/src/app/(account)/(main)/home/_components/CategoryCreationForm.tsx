@@ -273,6 +273,8 @@ export function CategoryCreationForm({
     isExplaining: () => isOpenRef.current,
   })
   const formRef = useRef<HTMLFormElement>(null)
+  /** Cancel was pressed while the name was on its way; a late failure must not bring it back. */
+  const isThrownAway = useRef(false)
   useInitialEffect(() => {
     isOpenRef.current = true
     return (): void => {
@@ -347,7 +349,7 @@ export function CategoryCreationForm({
       }
     } catch (failure) {
       // Somebody who has typed or emptied the next form meanwhile has decided.
-      if (draftRef) draftRef.current ??= form.name
+      if (draftRef && !isThrownAway.current) draftRef.current ??= form.name
       setForm((current) => ({
         ...current,
         error: categoryFormError(failure),
@@ -443,7 +445,10 @@ export function CategoryCreationForm({
             type="button"
             variant="outline"
             className="flex-1"
-            onClick={onCancel}
+            onClick={() => {
+              isThrownAway.current = true
+              onCancel()
+            }}
           >
             Cancel
           </Button>

@@ -323,7 +323,8 @@ export const ContributionGraph = function ContributionGraph({
                     'pointer-coarse:min-h-[50px] max-[360px]:pointer-coarse:min-h-[102px] min-h-9 min-w-72',
                 )}
               >
-                {hasData && !isNewAccount ? (
+                {/* It stays while an earlier year loads, or the arrows would move under the pointer. */}
+                {(hasData || isPast) && !isNewAccount ? (
                   <ActivityRangeSwitch range="year" />
                 ) : null}
                 {years && (years.hasEarlier || isPast) ? (

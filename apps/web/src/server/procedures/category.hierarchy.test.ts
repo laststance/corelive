@@ -441,6 +441,8 @@ describeIfDb(
           skillIds: [],
           todoIds: [legacy!.id],
           lines: [[direct!.id, null]],
+          // The direct line is archived, so the Journal shows only the old task.
+          lineCount: 1,
         },
       })
       const [storedTodo] = await db
@@ -541,6 +543,7 @@ describeIfDb(
             skillIds: [],
             todoIds: [],
             lines: [[direct!.id, null]],
+            lineCount: 1,
           },
         })
         const { categories } = await call(listCategories, undefined, options)

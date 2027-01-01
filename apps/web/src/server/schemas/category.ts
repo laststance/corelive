@@ -57,6 +57,12 @@ export const UpdateCategorySchema = z.object({
   color: CategoryColorSchema.optional(),
 })
 
+/**
+ * Why an Undo was refused for good, in `ORPCError.data.reason` of a `CONFLICT`: the category is not as the
+ * change left it, because another tab or a Mac has gone on with it. The step is then over.
+ */
+export const CATEGORY_UNDO_IS_LATE = 'CATEGORY_UNDO_IS_LATE'
+
 const IdSchema = z.number().int().positive()
 
 /**
@@ -82,5 +88,18 @@ export const DeletedCategorySchema = z.object({
   todoIds: z.array(IdSchema),
   /** Finished lines, each with the revision that the deletion gave it. A line that no Mac sent has none. */
   lines: z.array(z.tuple([IdSchema, IdSchema.nullable()])),
+  /** How many of its lines a person sees in the Journal. */
+  lineCount: z.number().int().nonnegative(),
 })
 export type DeletedCategory = z.infer<typeof DeletedCategorySchema>
+
+/** What `category.restore` has done. */
+export const RestoredCategorySchema = z.object({
+  /** "Work 2" when another category has the old name by now. */
+  name: z.string(),
+  /** How many lines of the Journal are in it again. */
+  lineCount: z.number().int().nonnegative(),
+  /** The lines that are in it again, with their new revisions, for the steps of Undo before this one. */
+  lines: DeletedCategorySchema.shape.lines,
+})
+export type RestoredCategory = z.infer<typeof RestoredCategorySchema>

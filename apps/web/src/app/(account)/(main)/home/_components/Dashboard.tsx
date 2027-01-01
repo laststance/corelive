@@ -154,7 +154,9 @@ export const Dashboard = function Dashboard() {
     through: shiftIsoDate(today.day, -yearsBack * HOME_HEATMAP_DAYS),
     isEnabled: yearsBack > 0,
   })
-  const shownActivity = yearsBack > 0 ? earlierActivity : activity
+  // The last days always end today, also when the year stood on an earlier one before.
+  const shownActivity =
+    yearsBack > 0 && range === 'year' ? earlierActivity : activity
   const reviewDay = getReviewDay(today.day)
   // In January, and on the last day of a leap year, the last 365 days miss the start of the reviewed year.
   const needsWholeYear =
@@ -195,7 +197,7 @@ export const Dashboard = function Dashboard() {
   const { isNewAccount } = today
   const yearReviewButton =
     // Beside an earlier year, it would open another one than the one on screen.
-    showsYearReviewButton && yearsBack === 0 ? (
+    showsYearReviewButton && shownActivity === activity ? (
       <Button
         ref={yearReviewButtonRef}
         type="button"

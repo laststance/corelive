@@ -593,6 +593,39 @@ test('on a day with seven lines, Today has the five newest and the journal the o
   )
   expect(await inJournal.findByText('six')).toBeVisible()
   expect(inJournal.getByText('seven')).toBeVisible()
+  const inToday = within(screen.getByRole('region', { name: 'Today' }))
+  for (const title of ['one', 'two', 'three', 'four', 'five'])
+    expect(inToday.getByText(title)).toBeVisible()
   for (const title of titles) expect(screen.getAllByText(title)).toHaveLength(1)
+  client.clear()
+})
+
+// Value: protects=the last days are the last days; fails_when=they count from an earlier year that was open before, and show zero; no_claim=the arrows themselves.
+test('after a look at an earlier year, the last 7 days still have their lines', async () => {
+  // Arrange: one line of today, and one of the year before.
+  const today = getLocalTodayIsoDate()
+  heatmap.mockImplementation(async (input: { through?: string }) => ({
+    ...EMPTY_HEATMAP,
+    firstDay: '2020-05-01',
+    throughDate: input.through ?? today,
+    total: 1,
+    data: [{ date: input.through ?? today, count: 1, categories: [] }],
+  }))
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Earlier year' }))
+
+  // Act
+  showRange('7 days')
+
+  // Assert
+  expect(screen.getAllByText('1', { selector: 'dd' })).toHaveLength(2)
+  expect(screen.queryByText('No finished lines in this period.')).toBeNull()
   client.clear()
 })

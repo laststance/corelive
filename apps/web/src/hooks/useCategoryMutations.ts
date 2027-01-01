@@ -12,6 +12,7 @@ import {
   broadcastCategorySync,
   invalidateCategoryViews,
 } from '@/lib/category-sync-channel'
+import { isAccountForgotten } from '@/lib/categoryNotice'
 import { CATEGORY_OFFLINE } from '@/lib/categoryOffline'
 import { orpc } from '@/lib/orpc/client-query'
 import {
@@ -196,7 +197,9 @@ export function useCategoryMutations({
             : context.previousCategories,
         )
       }
-      if (!isExplaining()) notifyCategoryWriteFailed(error)
+      // After a sign-out nobody may read the name that is in the refusal.
+      if (!isExplaining() && !isAccountForgotten(queryClient))
+        notifyCategoryWriteFailed(error)
     },
     onSettled: () => {
       // In the background: the answer is here, and nobody waits for the other views.
@@ -247,7 +250,9 @@ export function useCategoryMutations({
             : old,
         )
       }
-      if (!isExplaining()) notifyCategoryWriteFailed(error)
+      // After a sign-out nobody may read the name that is in the refusal.
+      if (!isExplaining() && !isAccountForgotten(queryClient))
+        notifyCategoryWriteFailed(error)
     },
     onSettled: () => {
       // In the background: the answer is here, and nobody waits for the other views.
@@ -288,7 +293,9 @@ export function useCategoryMutations({
         CATEGORY_DELETE_NOT_FOUND_REASON.source
       )
         return
-      if (!isExplaining()) notifyCategoryWriteFailed(error)
+      // After a sign-out nobody may read the name that is in the refusal.
+      if (!isExplaining() && !isAccountForgotten(queryClient))
+        notifyCategoryWriteFailed(error)
     },
     onSettled: () => {
       // In the background: the answer is here, and nobody waits for the other views.
@@ -308,7 +315,9 @@ export function useCategoryMutations({
     networkMode: 'always',
     onMutate: refuseWhenOffline,
     onError: (error) => {
-      if (!isExplaining()) notifyCategoryWriteFailed(error)
+      // After a sign-out nobody may read the name that is in the refusal.
+      if (!isExplaining() && !isAccountForgotten(queryClient))
+        notifyCategoryWriteFailed(error)
     },
     onSettled: () => {
       // In the background: the answer is here, and nobody waits for the other views.

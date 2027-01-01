@@ -34,11 +34,12 @@ import { setCategoryNotice } from '@/lib/categoryNotice'
 import {
   CATEGORY_DELETE_NOT_FOUND_REASON,
   type CategoryWithCount,
+  type DeletedCategory,
 } from '@/server/schemas/category'
 
 import { categoryFormError } from './categoryFormError'
 import { describeDayCount } from './describeDayCount'
-import { followCategory } from './journalLink'
+import { leaveCategory } from './journalLink'
 
 /**
  * Asks before a category is deleted, and says where its lines go.
@@ -125,14 +126,14 @@ export function CategoryDeletion({
         // Without lines nobody has chosen a place, so the server takes its own.
         ...(lineCount > 0 ? { targetCategoryId: destination?.id } : {}),
       })
-      const wasShown = followCategory(category.id, deleted.destinationId)
+      const shownAt = leaveCategory(category.id, deleted.destinationId)
       setCategoryNotice(queryClient, {
-        // Records that no journal shows, such as an open task of an old app, move without a word.
-        text:
-          lineCount > 0 && destination
-            ? `${category.name} is deleted. Its ${describeDayCount(lineCount)} ${lineCount === 1 ? 'is' : 'are'} in ${getCategoryPath(destination, categories)} now.`
-            : `${category.name} is deleted.`,
-        undo: { kind: 'delete', deleted, wasShown },
+        text: describeDeletion(
+          deleted,
+          categories.find(({ id }) => id === deleted.destinationId),
+          categories,
+        ),
+        undo: { kind: 'delete', deleted, shownAt },
       })
       onClose(true)
     } catch (failure) {
@@ -277,4 +278,17 @@ export function CategoryDeletion({
       </AlertDialogContent>
     </AlertDialog>
   )
+}
+
+/** Says that a category is deleted, and where its lines are. The numbers are the ones of the server, because a
+ * Mac can have sent a line meanwhile. An open task of an old app moves without a word: no journal shows it.
+ * @example describeDeletion(deleted, general, categories) // => 'Work is deleted. Its 86 finished lines are in General now.'
+ */
+function describeDeletion(
+  { name, lineCount }: DeletedCategory,
+  destination: CategoryWithCount | undefined,
+  categories: CategoryWithCount[],
+): string {
+  if (lineCount === 0) return `${name} is deleted.`
+  return `${name} is deleted. Its ${describeDayCount(lineCount)} ${lineCount === 1 ? 'is' : 'are'} in ${destination ? getCategoryPath(destination, categories) : 'another category'} now.`
 }

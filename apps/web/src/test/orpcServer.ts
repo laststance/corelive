@@ -5,10 +5,12 @@ import { setupServer } from 'msw/node'
 import { z } from 'zod'
 
 import {
+  CATEGORY_UNDO_IS_LATE,
   CategoryListResponseSchema,
   CategorySchema,
   CreateCategorySchema,
   DeletedCategorySchema,
+  RestoredCategorySchema,
   UpdateCategorySchema,
   type CategoryWithCount,
 } from '@/server/schemas/category'
@@ -24,6 +26,7 @@ import {
  */
 let categories: CategoryWithCount[] = []
 let nextCategoryId = 1
+let nextReceiptId = 1
 
 /** Set by a spec to make the next call fail the way a dead network does. */
 let isNetworkFailureArmed = false
@@ -159,11 +162,25 @@ const create = os
 
 const update = os
   .input(
-    z.object({ id: z.number().int().positive(), data: UpdateCategorySchema }),
+    z.object({
+      id: z.number().int().positive(),
+      data: UpdateCategorySchema,
+      expected: UpdateCategorySchema.optional(),
+    }),
   )
   .output(CategorySchema)
   .handler(({ input }) => {
     const existing = requireCategory(input.id)
+    const { name, color, parentId } = input.expected ?? {}
+    if (
+      (name !== undefined && name !== existing.name) ||
+      (color !== undefined && color !== existing.color) ||
+      (parentId !== undefined && parentId !== existing.parentId)
+    )
+      throw new ORPCError('CONFLICT', {
+        message: 'The category was changed again since',
+        data: { reason: CATEGORY_UNDO_IS_LATE },
+      })
     if (
       existing.isDefault &&
       input.data.name !== undefined &&
@@ -202,6 +219,7 @@ const remove = os
     z.object({
       id: z.number().int().positive(),
       targetCategoryId: z.number().int().positive().optional(),
+      onlyWhenEmpty: z.boolean().optional(),
     }),
   )
   .output(
@@ -219,6 +237,16 @@ const remove = os
         message: 'Cannot delete the default category',
       })
     }
+
+    if (
+      input.onlyWhenEmpty &&
+      (existing.recordCount > 0 ||
+        categories.some((category) => category.parentId === input.id))
+    )
+      throw new ORPCError('CONFLICT', {
+        message: 'The category is in use by now',
+        data: { reason: CATEGORY_UNDO_IS_LATE },
+      })
 
     const movedToCategoryId =
       input.targetCategoryId ??
@@ -242,7 +270,7 @@ const remove = os
       movedToCategoryId,
       promotedCategoryIds,
       deleted: {
-        receiptId: existing.id,
+        receiptId: nextReceiptId++,
         id: existing.id,
         name: existing.name,
         color: existing.color,
@@ -256,17 +284,19 @@ const remove = os
           { length: existing.completionCount },
           (_, index): [number, null] => [existing.id * 1000 + index, null],
         ),
+        lineCount: existing.completionCount,
       },
     }
   })
 
 const restore = os
   .input(DeletedCategorySchema)
-  .output(z.object({ name: z.string(), lineCount: z.number() }))
+  .output(RestoredCategorySchema)
   .handler(({ input }) => {
     if (categories.some((category) => category.id === input.id))
       throw new ORPCError('CONFLICT', {
-        message: `${input.name} is not deleted any more.`,
+        message: `${input.name} is not deleted any more`,
+        data: { reason: CATEGORY_UNDO_IS_LATE },
       })
     const restored: CategoryWithCount = {
       id: input.id,
@@ -288,7 +318,11 @@ const restore = os
           : category,
       )
       .sort((left, right) => left.id - right.id)
-    return { name: input.name, lineCount: input.lines.length }
+    return {
+      name: input.name,
+      lineCount: input.lineCount,
+      lines: input.lines,
+    }
   })
 
 /** Same keys as `src/server/router.ts`, minus the database-backed and Clerk halves. */

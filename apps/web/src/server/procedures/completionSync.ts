@@ -20,7 +20,6 @@ import { and, eq, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { requireRow } from '@/db/requireRow'
 import {
-  categoryDeletionTable,
   completedTable,
   syncReceiptTable,
   completionSyncStateTable,
@@ -417,19 +416,35 @@ export const syncReceipts = authMiddleware
     }
   })
 
-/** Reads which categories of a person are deleted, and where their lines went.
- * @example await readDeletions(user.id) // => [{ sourceId: 7, destinationId: 1 }]
+/**
+ * Reads the categories of a person and where the lines of the deleted ones went, in one statement.
+ *
+ * Two reads can lie on both sides of a deletion or of its Undo. Then a category is in neither answer, and the
+ * Mac puts its lines into General.
+ * @example await readCategorySnapshot(user.id) // => { categories: [general], deletions: [{ sourceId: 7, destinationId: 1 }] }
  */
-async function readDeletions(
-  userId: number,
-): Promise<{ sourceId: number; destinationId: number }[]> {
-  return db
-    .select({
-      sourceId: categoryDeletionTable.sourceId,
-      destinationId: categoryDeletionTable.destinationId,
-    })
-    .from(categoryDeletionTable)
-    .where(eq(categoryDeletionTable.userId, userId))
+async function readCategorySnapshot(userId: number) {
+  const { rows } = await db.execute<{
+    categories: unknown[]
+    deletions: { sourceId: number; destinationId: number }[]
+  }>(sql`
+    SELECT
+      (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'id', id, 'name', name, 'color', color, 'isDefault', "isDefault", 'parentId', "parentId"
+        ) ORDER BY "createdAt", id), '[]'::jsonb)
+        FROM "Category" WHERE "userId" = ${userId}) AS categories,
+      (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'sourceId', "sourceId", 'destinationId', "destinationId"
+        ) ORDER BY id), '[]'::jsonb)
+        FROM "CategoryDeletion" WHERE "userId" = ${userId}) AS deletions
+  `)
+  const { categories, deletions } = requireRow(rows, 'sync.bootstrap')
+  return {
+    categories: categories.map((category) =>
+      EditorCategorySchema.parse(category),
+    ),
+    deletions,
+  }
 }
 
 /** Verifies canonical account identity and returns category/deletion data for local preparation.
@@ -439,23 +454,11 @@ async function readDeletions(
 export const syncBootstrap = authMiddleware
   .output(SyncBootstrapOutputSchema)
   .handler(async ({ context }) => {
-    // A category that is in neither answer would have no destination, and the Mac would put its lines into
-    // General. A deletion can come between two reads, and so can its Undo, which takes the receipt away.
-    // So the receipts are read on both sides of the list.
-    const earlier = await readDeletions(context.user.id)
-    const { categories } = await call(listCategories, undefined, { context })
-    const later = await readDeletions(context.user.id)
-    const deletions = [
-      ...new Map(
-        [...earlier, ...later].map((deletion) => [deletion.sourceId, deletion]),
-      ).values(),
-    ]
+    // It makes the first category of a new account.
+    await call(listCategories, undefined, { context })
     return {
       accountId: context.user.clerkId,
-      categories: categories.map((category) =>
-        EditorCategorySchema.parse(category),
-      ),
-      deletions,
+      ...(await readCategorySnapshot(context.user.id)),
     }
   })
 

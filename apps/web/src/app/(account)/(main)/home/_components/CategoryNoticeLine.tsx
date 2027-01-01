@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { match } from 'ts-pattern'
@@ -9,13 +10,16 @@ import {
   useCategoryNews,
   type CategoryUndo,
 } from '@/lib/categoryNotice'
-import { orpc } from '@/lib/orpc/client-query'
 import { cn } from '@/lib/utils'
-import type { CategoryWithCount } from '@/server/schemas/category'
+import {
+  CATEGORY_UNDO_IS_LATE,
+  type DeletedCategory,
+  type RestoredCategory,
+} from '@/server/schemas/category'
 
 import { categoryFormError } from './categoryFormError'
 import { describeDayCount } from './describeDayCount'
-import { followCategory } from './journalLink'
+import { leaveCategory, returnToCategory } from './journalLink'
 
 /**
  * Says what the last change of a category did, with Undo beside it. After an Undo the change before it stands
@@ -40,34 +44,26 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
     useCategoryMutations({ isExplaining: () => true })
 
   /** Takes one change back and says what is true now. */
-  const takeBack = async (undo: CategoryUndo): Promise<string> =>
+  const takeBack = async (
+    undo: CategoryUndo,
+  ): Promise<{ text: string; restored?: RestoredCategory }> =>
     match(undo)
       .with({ kind: 'create' }, async ({ id, name }) => {
-        const { movedToCategoryId } = await deleteMutation.mutateAsync({ id })
-        followCategory(id, movedToCategoryId)
-        return `${name} is gone again.`
+        const { movedToCategoryId } = await deleteMutation.mutateAsync({
+          id,
+          onlyWhenEmpty: true,
+        })
+        leaveCategory(id, movedToCategoryId)
+        return { text: `${name} is gone again.` }
       })
       .with({ kind: 'edit' }, async ({ id, before, after }) => {
-        const { categories } = await queryClient.fetchQuery({
-          ...orpc.category.list.queryOptions({}),
-          staleTime: 0,
-          networkMode: 'always',
-          retry: false,
-        })
-        const now = categories.find((category) => category.id === id)
-        // Another tab or a Mac has the last word about what it changed.
-        if (now && !isMatch(now, after))
-          return 'Nothing was undone, because the category was changed again since.'
-        await updateMutation.mutateAsync({ id, data: before })
-        return 'The category is as it was before.'
+        await updateMutation.mutateAsync({ id, data: before, expected: after })
+        return { text: 'The category is as it was before.' }
       })
-      .with({ kind: 'delete' }, async ({ deleted, wasShown }) => {
-        const { name, lineCount } = await restoreMutation.mutateAsync(deleted)
-        if (wasShown) followCategory(deleted.destinationId, deleted.id)
-        return describeReturn(
-          { before: deleted.name, now: name },
-          deleted.lines.length - lineCount,
-        )
+      .with({ kind: 'delete' }, async ({ deleted, shownAt }) => {
+        const restored = await restoreMutation.mutateAsync(deleted)
+        returnToCategory(deleted.id, shownAt)
+        return { text: describeReturn(deleted, restored), restored }
       })
       .exhaustive()
 
@@ -77,11 +73,20 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
     setIsUndoing(true)
     setRefusal(null)
     try {
-      finishCategoryUndo(queryClient, step, await takeBack(step.undo))
+      const { text: news, restored } = await takeBack(step.undo)
+      finishCategoryUndo(queryClient, step, news, restored)
       // The button stays for the change before this one, or goes away with the last one.
       textRef.current?.focus()
     } catch (failure) {
-      setRefusal({ step, reason: categoryFormError(failure) })
+      if (isUndoOver(failure)) {
+        // Another try can never work, and the steps before this one must not wait behind it.
+        finishCategoryUndo(
+          queryClient,
+          step,
+          describeLateUndo(step.undo, failure),
+        )
+        textRef.current?.focus()
+      } else setRefusal({ step, reason: categoryFormError(failure) })
     } finally {
       setIsUndoing(false)
     }
@@ -128,34 +133,61 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
   )
 }
 
-/** Whether a category still has the values that a change gave it.
- * @example isMatch(work, { color: 'rose' }) // => true
+/** Whether an Undo can never work any more: somebody has gone on with the category, or it is gone.
+ * @example isUndoOver(new ORPCError('NOT_FOUND')) // => true
  */
-function isMatch(
-  category: CategoryWithCount,
-  values: Extract<CategoryUndo, { kind: 'edit' }>['after'],
-): boolean {
+function isUndoOver(
+  failure: unknown,
+): failure is ORPCError<string, { reason?: string } | undefined> {
   return (
-    (values.name === undefined || values.name === category.name) &&
-    (values.color === undefined || values.color === category.color) &&
-    (values.parentId === undefined || values.parentId === category.parentId)
+    failure instanceof ORPCError &&
+    (failure.code === 'NOT_FOUND' ||
+      (failure.code === 'CONFLICT' &&
+        failure.data?.reason === CATEGORY_UNDO_IS_LATE))
   )
 }
 
-/** Says what came back with a category: under which name, and whether a Mac has changed some of its lines meanwhile.
- * @param name - The name before the deletion, and the one it has now.
- * @param leftCount - Lines that stay where they are, because somebody has changed them since.
- * @example describeReturn({ before: 'Work', now: 'Work 2' }, 0) // => 'Work is back as Work 2, because its name is taken by now.'
+/** Says why nothing was taken back, and that this is no failure.
+ * @example describeLateUndo({ kind: 'create', id: 9, name: 'Garden' }, failure) // => 'Garden stays, because there is something in it by now.'
+ */
+function describeLateUndo(
+  undo: CategoryUndo,
+  failure: ORPCError<string, unknown>,
+): string {
+  if (failure.code === 'NOT_FOUND')
+    return 'Nothing was undone, because the category is gone by now.'
+  return match(undo)
+    .with(
+      { kind: 'create' },
+      ({ name }) => `${name} stays, because there is something in it by now.`,
+    )
+    .with(
+      { kind: 'edit' },
+      () => 'Nothing was undone, because the category was changed again since.',
+    )
+    .with(
+      { kind: 'delete' },
+      ({ deleted }) =>
+        `Nothing was undone, because ${deleted.name} was brought back elsewhere.`,
+    )
+    .exhaustive()
+}
+
+/** Says what came back with a category: under which name, and how many of its lines.
+ * @example describeReturn(deleted, restored) // => 'Work is back with its 86 finished lines.'
  */
 function describeReturn(
-  name: { before: string; now: string },
-  leftCount: number,
+  deleted: DeletedCategory,
+  restored: RestoredCategory,
 ): string {
   const back =
-    name.now === name.before
-      ? `${name.before} is back with its lines.`
-      : `${name.before} is back as ${name.now}, because its name is taken by now.`
-  return leftCount === 0
-    ? back
-    : `${back} ${describeDayCount(leftCount)} ${leftCount === 1 ? 'was' : 'were'} changed on a Mac since, and ${leftCount === 1 ? 'stays' : 'stay'} where ${leftCount === 1 ? 'it is' : 'they are'}.`
+    restored.name === deleted.name
+      ? `${deleted.name} is back`
+      : `${deleted.name} is back as ${restored.name}, because its name is taken by now`
+  if (deleted.lineCount === 0) return `${back}.`
+  if (restored.lineCount === deleted.lineCount)
+    return restored.name === deleted.name
+      ? `${back} with its ${describeDayCount(deleted.lineCount)}.`
+      : `${back}. Its ${describeDayCount(deleted.lineCount)} came along.`
+  return `${back}, with ${restored.lineCount} of its ${describeDayCount(deleted.lineCount)}. The others were changed since, and stay where they are.`
 }

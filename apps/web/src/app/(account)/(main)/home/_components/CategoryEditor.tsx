@@ -98,6 +98,8 @@ export function CategoryEditor({
     /** Whether the error is about the name and not about saving. */
     isNameWrong: false,
   })
+  /** How the category was when the form opened. A Mac can change it meanwhile, and that is no change of this person. */
+  const [opened] = useState(category)
   const hasChildren = categories.some(
     (candidate) => candidate.parentId === category.id,
   )
@@ -106,9 +108,9 @@ export function CategoryEditor({
     ? categoryNameError(form.name, form.parentId, categories, category.id)
     : null
   const isUnsaved =
-    form.name !== category.name ||
-    form.color !== category.color ||
-    form.parentId !== category.parentId
+    form.name !== opened.name ||
+    form.color !== opened.color ||
+    form.parentId !== opened.parentId
   const canSave =
     form.name.trim() !== '' && nameProblem === null && !updateMutation.isPending
 
@@ -133,7 +135,7 @@ export function CategoryEditor({
     const name = form.name.trim()
     // Only what was changed is sent, so a change that a Mac makes at the same time stays.
     const changed = (['name', 'color', 'parentId'] as const).filter(
-      (field) => (field === 'name' ? name : form[field]) !== category[field],
+      (field) => (field === 'name' ? name : form[field]) !== opened[field],
     )
     const after = pick({ ...form, name }, changed)
     try {
@@ -232,7 +234,7 @@ export function CategoryEditor({
               It has categories inside, so it stays at the top level.
             </p>
           )}
-          {form.parentId !== category.parentId && (
+          {form.parentId !== opened.parentId && (
             <p className="type-small text-muted-foreground">
               Its finished lines move along.
             </p>

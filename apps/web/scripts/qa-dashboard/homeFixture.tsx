@@ -135,6 +135,11 @@ export function installHomeFixture(parameters: URLSearchParams): {
     for (const resume of pendingDeletes) resume()
     pendingDeletes.clear()
   }
+  // Numbers never come again, like the ones of the database.
+  let lastCategoryId = Math.max(...categories.keys())
+  const takeCategoryId = (): number => (lastCategoryId += 1)
+  let lastReceiptId = 0
+  const takeReceiptId = (): number => (lastReceiptId += 1)
   /** Refuses a name that stands at the same place already, like the server. */
   const refuseTakenName = (
     name: string,
@@ -164,7 +169,7 @@ export function installHomeFixture(parameters: URLSearchParams): {
       create: os.input(CreateCategorySchema).handler(({ input }) => {
         refuseTakenName(input.name, input.parentId ?? null)
         const created = seedCategory({
-          id: Math.max(...categories.keys()) + 1,
+          id: takeCategoryId(),
           name: input.name,
           color:
             input.color ??
@@ -247,7 +252,7 @@ export function installHomeFixture(parameters: URLSearchParams): {
             movedToCategoryId: destinationId,
             promotedCategoryIds: childIds,
             deleted: {
-              receiptId: source.id,
+              receiptId: takeReceiptId(),
               id: source.id,
               name: source.name,
               color: source.color,
@@ -258,34 +263,34 @@ export function installHomeFixture(parameters: URLSearchParams): {
               skillIds: [],
               todoIds: [],
               lines: lineIds.map((id): [number, null] => [id, null]),
+              lineCount: lineIds.length,
             } satisfies DeletedCategory,
           }
         }),
       restore: os.input(DeletedCategorySchema).handler(({ input }) => {
         refuseTakenName(input.name, input.parentId)
-        const later = [...categories].filter(([id]) => id > input.id)
-        for (const [id] of later) categories.delete(id)
-        categories.set(
-          input.id,
-          seedCategory({
+        categories.set(input.id, {
+          ...seedCategory({
             id: input.id,
             name: input.name,
             color: input.color,
             parentId: input.parentId ?? undefined,
           }),
-        )
+          createdAt: input.createdAt,
+        })
+        for (const childId of input.childIds) {
+          const child = categories.get(childId)
+          if (child) categories.set(childId, { ...child, parentId: input.id })
+        }
         // The list shows them in the order of the map.
-        for (const [id, category] of later)
-          categories.set(id, {
-            ...category,
-            parentId: input.childIds.includes(id)
-              ? input.id
-              : category.parentId,
-          })
+        const ordered = [...categories].sort(([left], [right]) => left - right)
+        categories.clear()
+        for (const [id, category] of ordered) categories.set(id, category)
         const lineIds = new Set(input.lines.map(([id]) => id))
         return {
           name: input.name,
           lineCount: activity.putLinesInto(input.id, lineIds),
+          lines: input.lines,
         }
       }),
     },

@@ -124,7 +124,7 @@ describeIfDb('the way back for a deleted category', () => {
     const result = await call(restoreCategory, deleted, options)
 
     // Assert
-    expect(result).toEqual({ name: 'Work', lineCount: 2 })
+    expect(result).toMatchObject({ name: 'Work', lineCount: 2 })
     expect(await readSidebar(options)).toEqual(before)
   })
 
@@ -339,7 +339,7 @@ describeIfDb('the way back for a deleted category', () => {
     const result = await call(restoreCategory, deleted, options)
 
     // Assert
-    expect(result).toEqual({ name: 'Work', lineCount: 1 })
+    expect(result).toMatchObject({ name: 'Work', lineCount: 1 })
     expect(await readSidebar(options)).toEqual([
       expect.objectContaining({ name: 'General', completionCount: 1 }),
       expect.objectContaining({ name: 'Work', completionCount: 1 }),
@@ -359,7 +359,7 @@ describeIfDb('the way back for a deleted category', () => {
     // Assert
     await expect(secondUndo).rejects.toMatchObject({
       code: 'CONFLICT',
-      message: 'Work is not deleted any more.',
+      message: 'Work is not deleted any more',
     })
     expect(await readSidebar(options)).toHaveLength(2)
   })
@@ -376,7 +376,7 @@ describeIfDb('the way back for a deleted category', () => {
     const result = await call(restoreCategory, deleted, options)
 
     // Assert
-    expect(result).toEqual({ name: 'Work 3', lineCount: 0 })
+    expect(result).toEqual({ name: 'Work 3', lineCount: 0, lines: [] })
     expect((await readSidebar(options)).map(({ name }) => name)).toEqual([
       'General',
       'Work 3',
@@ -404,7 +404,84 @@ describeIfDb('the way back for a deleted category', () => {
     expect(await call(restoreCategory, second.deleted, options)).toEqual({
       name: 'Jobs',
       lineCount: 0,
+      lines: [],
     })
+  })
+
+  // Value: protects=the second Undo finds the lines that the first one has put back; fails_when=Work comes back empty and its line stays in Home; no_claim=how the browser learns the number, which categoryNotice.test.ts has.
+  test('a line that two deletions have moved comes back to its first category', async () => {
+    // Arrange: Work goes into Home, and Home goes into General.
+    const { options } = await createAccount()
+    const work = await call(createCategory, { name: 'Work' }, options)
+    const home = await call(createCategory, { name: 'Home' }, options)
+    await call(
+      syncApply,
+      { operations: [finishLine(work.id, 'Send the invoice')] },
+      options,
+    )
+    const first = await call(
+      deleteCategory,
+      { id: work.id, targetCategoryId: home.id },
+      options,
+    )
+    const second = await call(deleteCategory, { id: home.id }, options)
+
+    // Act
+    const { lines } = await call(restoreCategory, second.deleted, options)
+    await call(restoreCategory, { ...first.deleted, lines }, options)
+
+    // Assert
+    expect(lines).toEqual([[first.deleted.lines[0]![0], 4]])
+    expect(
+      (await readSidebar(options)).map(({ name, completionCount }) => [
+        name,
+        completionCount,
+      ]),
+    ).toEqual([
+      ['General', 0],
+      ['Work', 1],
+      ['Home', 0],
+    ])
+  })
+
+  // Value: protects=an Undo changes only what its change has made; fails_when=it deletes a category that got lines meanwhile, or writes over a newer name; no_claim=what the page says then.
+  test('the Undo of a new category and of a changed one stop when somebody has gone on with it', async () => {
+    // Arrange: Work is new and called Jobs by now, and it has a line.
+    const { options } = await createAccount()
+    const work = await call(createCategory, { name: 'Work' }, options)
+    await call(
+      syncApply,
+      { operations: [finishLine(work.id, 'Send the invoice')] },
+      options,
+    )
+    await call(updateCategory, { id: work.id, data: { name: 'Jobs' } }, options)
+
+    // Act
+    const undoOfCreation = call(
+      deleteCategory,
+      { id: work.id, onlyWhenEmpty: true },
+      options,
+    )
+    const undoOfOldName = call(
+      updateCategory,
+      {
+        id: work.id,
+        data: { name: 'Work' },
+        expected: { name: 'Something else' },
+      },
+      options,
+    )
+
+    // Assert
+    const late = {
+      code: 'CONFLICT',
+      data: { reason: 'CATEGORY_UNDO_IS_LATE' },
+    }
+    await expect(undoOfCreation).rejects.toMatchObject(late)
+    await expect(undoOfOldName).rejects.toMatchObject(late)
+    expect(await readSidebar(options)).toContainEqual(
+      expect.objectContaining({ name: 'Jobs', completionCount: 1 }),
+    )
   })
 
   test('a person cannot bring back a category of somebody else', async () => {

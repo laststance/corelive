@@ -138,8 +138,12 @@ export function RecentActivityCard({
               categories={categories}
               label="Finished lines by category"
               periodTotal={total}
-              getHref={(categoryId) =>
-                `/home?category=${categoryId}&period=custom&from=${start}&to=${end}#${JOURNAL_ELEMENT_ID}`
+              getHref={
+                // Beside one category, a row can stand for a part of its lines, and a link would open all.
+                categoryName === undefined
+                  ? (categoryId) =>
+                      `/home?category=${categoryId}&period=custom&from=${start}&to=${end}#${JOURNAL_ELEMENT_ID}`
+                  : undefined
               }
             />
           </div>

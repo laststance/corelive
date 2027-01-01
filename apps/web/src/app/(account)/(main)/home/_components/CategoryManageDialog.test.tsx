@@ -919,8 +919,9 @@ describe('the way back after a change of the categories', () => {
 
     // Assert
     expect(
-      await screen.findByText('Work is back with its lines.'),
+      await screen.findByText('Work is back with its 2 finished lines.'),
     ).toBeVisible()
+    expect(readCategories()[1]).toMatchObject({ completionCount: 2 })
     expect(readCategories().map(({ id, parentId }) => [id, parentId])).toEqual([
       [1, null],
       [12, null],
@@ -968,9 +969,7 @@ describe('the way back after a change of the categories', () => {
     // Assert
     expect(await screen.findByText(/^Could not confirm/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(
-      await screen.findByText('Work is back with its lines.'),
-    ).toBeVisible()
+    expect(await screen.findByText('Work is back.')).toBeVisible()
     expect(toast.error).not.toHaveBeenCalled()
   })
 })
@@ -1115,14 +1114,14 @@ test('two deletions can both be taken back, one after the other', async () => {
   await user.click(screen.getByRole('button', { name: 'Undo' }))
 
   // Assert
-  expect(await screen.findByText('Home is back with its lines.')).toBeVisible()
+  expect(await screen.findByText('Home is back.')).toBeVisible()
   expect(screen.getByText('Before that: Work is deleted.')).toBeVisible()
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Undo' }))
 
   // Assert
-  expect(await screen.findByText('Work is back with its lines.')).toBeVisible()
+  expect(await screen.findByText('Work is back.')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   expect(readCategories().map(({ name }) => name)).toEqual([
     'General',
@@ -1175,4 +1174,110 @@ test('Escape closes an unchanged form first, and the window after that', async (
 
   // Assert
   expect(onOpenChange).toHaveBeenCalledWith(false)
+})
+
+// Value: protects=a name that a Mac gives meanwhile stays; fails_when=the list arrives with the new name while the form is open, and Save sends the old one; no_claim=two people who both change the name.
+test('a name that changed elsewhere while the form was open is not written back', async () => {
+  // Arrange: the list with the new name arrives before Save.
+  const user = userEvent.setup()
+  const { queryClient } = await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  await user.click(screen.getByRole('button', { name: 'Select rose color' }))
+  resetOrpcServer([defaultCategory, buildCategory({ name: 'Jobs' })])
+  await act(async () => {
+    await queryClient.invalidateQueries({ queryKey: orpc.category.list.key() })
+  })
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  // Assert
+  expect(await screen.findByText('Jobs has a new color.')).toBeVisible()
+  expect(readCategories()[1]).toMatchObject({ name: 'Jobs', color: 'rose' })
+})
+
+// Value: protects=what is typed the second time; fails_when=the late answer to the first time closes the form that was opened again; no_claim=which of the two names wins on the server.
+test('a late answer does not close the same category that was opened again', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  const release = holdRequests()
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  await user.type(
+    screen.getByRole('textbox', { name: 'Name' }),
+    ' and study{Enter}',
+  )
+  await user.click(screen.getByRole('button', { name: 'Cancel editing' }))
+  await user.click(screen.getByRole('button', { name: 'Edit Work and study' }))
+  await user.clear(screen.getByRole('textbox', { name: 'Name' }))
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Jobs')
+
+  // Act
+  release()
+  await screen.findByText('Work is called Work and study now.')
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Jobs')
+})
+
+// Value: protects=an Undo that is over does not block the ones before it; fails_when=the same button refuses for ever; no_claim=an Undo without a connection, which can be pressed again.
+test('an Undo that somebody else has done already makes room for the one before it', async () => {
+  // Arrange: two deletions, and Home comes back in another tab.
+  const user = userEvent.setup()
+  await renderDialog([
+    defaultCategory,
+    buildCategory(),
+    buildCategory({ id: 13, name: 'Home' }),
+  ])
+  for (const name of ['Work', 'Home']) {
+    await askToDelete(user, name)
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await screen.findByText(`${name} is deleted.`)
+  }
+  resetOrpcServer([defaultCategory, buildCategory({ id: 13, name: 'Home' })])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Nothing was undone, because Home was brought back elsewhere.',
+    ),
+  ).toBeVisible()
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+  expect(await screen.findByText('Work is back.')).toBeVisible()
+})
+
+// Value: protects=a category that got lines is never deleted without a question; fails_when=the Undo of its creation removes it; no_claim=the lines on the real server, which categoryRestore.test.ts has.
+test('the Undo of a new category leaves it alone when there is something in it by now', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory])
+  await openNewForm(user)
+  await user.type(
+    screen.getByRole('textbox', { name: 'Name' }),
+    'Reading{Enter}',
+  )
+  await screen.findByText('Reading is added.')
+  resetOrpcServer([
+    defaultCategory,
+    buildCategory({
+      id: 2,
+      name: 'Reading',
+      recordCount: 1,
+      completionCount: 1,
+    }),
+  ])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Reading stays, because there is something in it by now.',
+    ),
+  ).toBeVisible()
+  expect(readCategories()).toHaveLength(2)
 })

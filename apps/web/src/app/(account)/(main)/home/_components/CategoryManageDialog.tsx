@@ -42,9 +42,10 @@ interface CategoryManageDialogProps {
   openerRef?: RefObject<HTMLButtonElement | null>
 }
 
-/** The one form that is open: a category, or a new one. Each new one has a number, so the same parent can be chosen again. */
+/** The one form that is open: a category, or a new one. Each has a number, because the same one can be opened again
+ * while the answer to the first time is still on its way. */
 type OpenForm =
-  | { kind: 'edit'; id: number }
+  | { kind: 'edit'; requestId: number; id: number }
   | { kind: 'create'; requestId: number; parentId: number | null }
 
 /** A category in the list; a press opens everything about it in its place.
@@ -139,7 +140,8 @@ export function CategoryManageDialog({
       text: 'This category is no longer available.',
     })
     requestAnimationFrame(() => newButtonRef.current?.focus())
-  }, [isEditedGone])
+    // Also when the question is closed without an answer.
+  }, [isEditedGone, deleting])
 
   const hasUnsavedChange = (): boolean =>
     Boolean(contentRef.current?.querySelector('[data-unsaved]'))
@@ -157,12 +159,12 @@ export function CategoryManageDialog({
   useCycleEffect(() => {
     formRef.current = form
   }, [form])
-  /** Whether the form of a category is open now. A late answer of the server must not close another one. */
-  const isEditing = (id: number): boolean =>
-    formRef.current?.kind === 'edit' && formRef.current.id === id
-  /** Closes the form of a category and goes back to its row. */
-  const closeEditor = (id: number): void => {
-    if (!isEditing(id)) return
+  /** Closes the form of a category and goes back to its row. A late answer of the server closes only its own. */
+  const closeEditor = ({
+    id,
+    requestId,
+  }: Extract<OpenForm, { kind: 'edit' }>): void => {
+    if (formRef.current?.requestId !== requestId) return
     setIsAskedToFinish(false)
     flushSync(() => setForm(null))
     document.querySelector<HTMLElement>(`[data-edit-category="${id}"]`)?.focus()
@@ -170,7 +172,7 @@ export function CategoryManageDialog({
   /** Closes whatever form is open and goes back to where it was opened. */
   const closeForm = (): void => {
     if (form?.kind === 'edit') {
-      closeEditor(form.id)
+      closeEditor(form)
       return
     }
     setIsAskedToFinish(false)
@@ -247,12 +249,13 @@ export function CategoryManageDialog({
                   key={category.id}
                   className={category.parentId ? 'pl-5' : undefined}
                 >
-                  {editedId === category.id ? (
+                  {form?.kind === 'edit' && form.id === category.id ? (
                     <CategoryEditor
                       category={category}
                       categories={categories}
                       isAskedToFinish={isAskedToFinish}
-                      onClose={() => closeEditor(category.id)}
+                      key={form.requestId}
+                      onClose={() => closeEditor(form)}
                       onAddSubcategory={
                         category.parentId === null
                           ? (): void =>
@@ -273,7 +276,12 @@ export function CategoryManageDialog({
                       onOpen={() =>
                         unlessUnsaved(() => {
                           setIsAskedToFinish(false)
-                          setForm({ kind: 'edit', id: category.id })
+                          nextRequestId.current += 1
+                          setForm({
+                            kind: 'edit',
+                            requestId: nextRequestId.current,
+                            id: category.id,
+                          })
                         })
                       }
                     />
@@ -332,7 +340,12 @@ export function CategoryManageDialog({
             setDeleting((current) =>
               current?.id === deleting.id ? null : current,
             )
-            if (isDeleted && isEditing(deleting.id)) setForm(null)
+            if (isDeleted)
+              setForm((current) =>
+                current?.kind === 'edit' && current.id === deleting.id
+                  ? null
+                  : current,
+              )
           }}
         />
       )}
