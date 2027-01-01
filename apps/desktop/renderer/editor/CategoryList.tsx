@@ -39,6 +39,8 @@ const showCurrent = (item: HTMLElement | null): void =>
  *
  * {@link SharedCategoryPicker} chooses the note with it, and `CategoryMenu` the category of a finished line.
  * Return without a search so changes nothing.
+ * Both give it a new `key` each time their menu opens. A menu that opens again while it still fades out keeps what is
+ * in it, so the field would have its old word and get no focus, and the letters would go into the note or nowhere.
  * @param currentLabel - What the check means, for a screen reader.
  * @param children - What can be done besides, with the searched text; it stays in sight while the list scrolls.
  * @example <CategoryList categories={categories} currentId={id} currentLabel="Current category" onChoose={choose} />
