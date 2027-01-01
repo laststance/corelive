@@ -135,18 +135,20 @@ interface FinishedHere extends UndoneLine {
 /**
  * Finds the open row that Undo gave its words back, for {@link DurableEditorStore.finishAgain}.
  * Its own row comes first, then the exact words, then the title: two rows can have the same title.
+ * An agent can have written something else into its own row meanwhile, and that is another line.
  * @example findRow(rows, line)?.id
  */
 function findRow(rows: DraftRow[], line: UndoneLine): DraftRow | undefined {
   const open = rows.filter(({ completionId }) => completionId === undefined)
+  const named = open.filter(
+    ({ text }) =>
+      normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
+      line.title,
+  )
   return (
-    open.find(({ id }) => id === line.lineId) ??
+    named.find(({ id }) => id === line.lineId) ??
     open.find(({ text }) => text === line.rawText) ??
-    open.find(
-      ({ text }) =>
-        normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
-        line.title,
-    )
+    named[0]
   )
 }
 

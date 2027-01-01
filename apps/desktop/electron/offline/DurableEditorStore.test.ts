@@ -1679,6 +1679,33 @@ test('Shift+Command+Z finishes the line that Command+Z opened, also when an agen
   expect(await finishedTitles(worker)).toEqual(['Tea'])
 })
 
+// Value: protects=the line of an agent; fails_when=Shift+Command+Z finishes the words that the agent wrote into the row of the finished line; no_claim=how an agent writes.
+test('Shift+Command+Z finishes the line that came back, and not what an agent wrote in its place', async () => {
+  // Arrange
+  const fixture = await createFixture('Tea\nMilk')
+  const { store, worker } = fixture
+  await store.completeAt(0)
+  await writeByAgent(fixture, ([row, ...others]) => [
+    { ...row!, text: 'Water' },
+    ...others,
+  ])
+  const [{ id } = { id: '' }] = await finishedLines(worker)
+  await store.undo(id)
+
+  // Act
+  expect(store.redoFinish()).toBe(true)
+
+  // Assert
+  await vi.waitFor(async () =>
+    expect(await finishedTitles(worker)).toEqual(['Tea']),
+  )
+  expect(store.getSnapshot().text.split('\n').sort()).toEqual([
+    '- [x] Tea',
+    'Milk',
+    'Water',
+  ])
+})
+
 // Value: protects=the line of an agent; fails_when=Shift+Command+Z clears another line than the one that Undo brought back into a note that was not open; no_claim=the button in Details.
 test('with "Clear finished lines", Shift+Command+Z clears the line that came back, and not the one of an agent', async () => {
   // Arrange

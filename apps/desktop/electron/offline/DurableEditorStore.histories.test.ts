@@ -267,7 +267,7 @@ const wordsOf = (text: string): string | null =>
   /^\s*- \[x\] (.*)$/.exec(text)?.[1]?.trim() ?? null
 const startsWithBox = (words: string): boolean => /^- \[[ x]\] /.test(words)
 /** All characters of a note without the spaces and the marks, which a finish may move. */
-const lettersOf = (text: string): string => text.replace(/- \[[ x]\] |\s/g, '')
+const lettersOf = (text: string): string => text.replace(/- \[[ x]\]|\s/g, '')
 
 /** One note as it should be, by the rules of 0.34.0 and the one for a correction. */
 class Paper {
