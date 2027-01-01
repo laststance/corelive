@@ -17,6 +17,7 @@ export function CategoryTotalChip({
   expanded = false,
   controls,
   onToggle,
+  hasArrowRoom = false,
 }: {
   children?: ReactNode
   /** The name as a link. Then only the arrow unfolds the subcategories. */
@@ -26,6 +27,8 @@ export function CategoryTotalChip({
   expanded?: boolean
   controls?: string
   onToggle?: () => void
+  /** Another row has an arrow, so this one keeps its room and all numbers end at one edge. */
+  hasArrowRoom?: boolean
 }) {
   const toggleProps = {
     type: 'button',
@@ -62,6 +65,12 @@ export function CategoryTotalChip({
           className={cn('size-3.5 shrink-0', expanded && 'rotate-180')}
         />
       ) : null}
+      {!onToggle && hasArrowRoom ? (
+        <span
+          aria-hidden="true"
+          className="pointer-coarse:-mr-2 pointer-coarse:size-11 size-6 shrink-0"
+        />
+      ) : null}
       {onToggle && name ? (
         <button
           {...toggleProps}
@@ -77,7 +86,13 @@ export function CategoryTotalChip({
   )
   const chipClass = periodTotal
     ? 'pointer-coarse:min-h-11 flex min-h-8 w-full items-center gap-2 rounded-md text-left text-sm'
-    : 'pointer-coarse:min-h-11 inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border px-3 text-xs'
+    : cn(
+        'inline-flex min-h-8 max-w-full items-center gap-1.5 text-xs',
+        // Only what opens looks like a button.
+        onToggle
+          ? 'pointer-coarse:min-h-11 rounded-full border px-3'
+          : 'px-1.5',
+      )
   return (
     <li className="min-w-0 max-w-full">
       {onToggle && !name ? (

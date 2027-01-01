@@ -1,26 +1,30 @@
 import { Copy } from 'lucide-react'
 import { useState } from 'react'
-import { match } from 'ts-pattern'
+import { match, P } from 'ts-pattern'
 
 import { formatLinesAsText } from '@/components/settings/formatLinesAsText'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { DayDetailTask } from '@/server/schemas/completed'
 
+import { describeDayCount } from './describeDayCount'
 import { INLINE_BUTTON_CLASS } from './inlineButton'
 
 /** Puts lines that still have to be read into the clipboard.
  *
  * Safari takes them only from a promise that is handed over in the press itself.
+ * @returns How many lines there are.
  * @example await copyLater(async () => collectLines(fetchPage, show))
  */
 async function copyLater(
   readTasks: () => Promise<readonly DayDetailTask[]>,
-): Promise<void> {
-  const text = readTasks().then(
-    (tasks) => new Blob([formatLinesAsText(tasks)], { type: 'text/plain' }),
+): Promise<number> {
+  const tasks = readTasks()
+  const text = tasks.then(
+    (lines) => new Blob([formatLinesAsText(lines)], { type: 'text/plain' }),
   )
   await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text })])
+  return (await tasks).length
 }
 
 /**
@@ -40,7 +44,8 @@ export function CopyLinesButton({
   tasks: readonly DayDetailTask[] | (() => Promise<readonly DayDetailTask[]>)
   isInline?: boolean
 }) {
-  const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'failed'>(
+  /** A number of lines that are copied, or what stands in the way. */
+  const [state, setState] = useState<'idle' | 'copying' | 'failed' | number>(
     'idle',
   )
 
@@ -56,9 +61,11 @@ export function CopyLinesButton({
           // The news of the last press go first, so that a second one is heard too.
           setState(typeof tasks === 'function' ? 'copying' : 'idle')
           try {
-            if (typeof tasks === 'function') await copyLater(tasks)
-            else await navigator.clipboard.writeText(formatLinesAsText(tasks))
-            setState('copied')
+            if (typeof tasks === 'function') setState(await copyLater(tasks))
+            else {
+              await navigator.clipboard.writeText(formatLinesAsText(tasks))
+              setState(tasks.length)
+            }
           } catch {
             setState('failed')
           }
@@ -72,7 +79,7 @@ export function CopyLinesButton({
         {match(state)
           .with('idle', () => null)
           .with('copying', () => 'Copying…')
-          .with('copied', () => 'Copied.')
+          .with(P.number, (count) => `${describeDayCount(count)} copied.`)
           .with('failed', () =>
             typeof tasks === 'function'
               ? 'That did not work. Nothing was copied. Try again.'

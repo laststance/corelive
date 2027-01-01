@@ -36,6 +36,9 @@ import {
 
 import { categoryFormError } from './categoryFormError'
 
+/** The longest name of a category. */
+const NAME_LENGTH = 30
+
 /**
  * Blocks composition control keys before forms or cmdk treat them as commands.
  * @returns Whether the browser is composing, including Safari's 229 fallback.
@@ -121,7 +124,7 @@ export function CategoryNameField({
         {...props}
         id={id}
         autoComplete="off"
-        maxLength={30}
+        maxLength={NAME_LENGTH}
         aria-invalid={error && isNameWrong ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         onChange={(event) => onNameChange(event.target.value)}
@@ -129,6 +132,12 @@ export function CategoryNameField({
       {error ? (
         <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
           {error}
+        </p>
+      ) : null}
+      {/* The field takes no more, and a pasted name would end without a word. */}
+      {String(props.value).length >= NAME_LENGTH ? (
+        <p className="type-small text-muted-foreground">
+          A name has {NAME_LENGTH} characters at most.
         </p>
       ) : null}
     </div>
@@ -192,7 +201,7 @@ export function CategoryColorPicker({
  * Checks local form input before submitting, leaving spelling and case untouched.
  * @returns A human-readable issue or null when the server can validate the write.
  * @example
- * categoryNameError('Work', null, categories) // 'A main category named "Work" already exists.'
+ * categoryNameError('Work', null, categories) // 'There is a category called Work at the top level already.'
  */
 export function categoryNameError(
   name: string,
@@ -202,7 +211,7 @@ export function categoryNameError(
 ): string | null {
   const trimmed = name.trim()
   if (!trimmed) return 'Enter a category name.'
-  if (trimmed.length > 30) return 'Use 30 characters or fewer.'
+  if (trimmed.length > NAME_LENGTH) return 'Use 30 characters or fewer.'
   if (
     categories.some(
       (category) =>
@@ -211,7 +220,9 @@ export function categoryNameError(
         (category.parentId ?? null) === parentId,
     )
   )
-    return `A ${parentId === null ? 'main category' : 'subcategory'} named "${trimmed}" already exists.`
+    return parentId === null
+      ? `There is a category called ${trimmed} at the top level already.`
+      : `There is a category called ${trimmed} in there already.`
   return null
 }
 
@@ -232,7 +243,8 @@ export function isNameRefusal(error: unknown): boolean {
  * The "+" in the sidebar and "Manage categories" show the same form.
  * @param draftRef - Keeps a typed name while the form is closed, for a form that goes away with its popover.
  * @param onCreated - The sidebar closes its popover; management goes back to its button.
- * @param onCancel - Shows a Cancel button. The popover of the sidebar has none: a press beside it closes it.
+ * @param onCancel - Throws the typed name away and closes the form.
+ * @param isAskedToFinish - Something else was pressed while a name is typed; the form then says what is missing.
  * @example
  * <CategoryCreationForm categories={categories} onCreated={closePopover} />
  */
@@ -243,6 +255,7 @@ export function CategoryCreationForm({
   draftRef,
   onCreated,
   onCancel,
+  isAskedToFinish = false,
 }: {
   categories: CategoryWithCount[]
   initialParentId?: number | null
@@ -250,6 +263,7 @@ export function CategoryCreationForm({
   draftRef?: RefObject<string | null>
   onCreated: (category: CategoryWithCount) => void
   onCancel?: () => void
+  isAskedToFinish?: boolean
 }) {
   const formId = useId()
   const queryClient = useQueryClient()
@@ -279,11 +293,18 @@ export function CategoryCreationForm({
   )
   // Another tab can delete the chosen parent or move it below another category meanwhile.
   const isParentAvailable = form.parentId === null || parent !== undefined
+  /** The color that is on its way; the list has the new category already and would suggest the next one. */
+  const [sentColor, setSentColor] = useState<CategoryColor | null>(null)
   const color =
-    form.pickedColor ?? parent?.color ?? pickUnusedCategoryColor(categories)
+    (createMutation.isPending ? sentColor : null) ??
+    form.pickedColor ??
+    parent?.color ??
+    pickUnusedCategoryColor(categories)
   const error = createMutation.isPending
     ? ''
-    : (isParentAvailable ? '' : 'Choose an available main category.') ||
+    : (isParentAvailable
+        ? ''
+        : 'This category is gone by now. Choose another one.') ||
       form.error ||
       (form.name.trim()
         ? categoryNameError(form.name, form.parentId, categories)
@@ -295,6 +316,7 @@ export function CategoryCreationForm({
       return
     }
     setForm((current) => ({ ...current, error: '', isNameFine: false }))
+    setSentColor(color)
     // It is on its way, so the next form starts empty. After a failure it waits again.
     if (draftRef) draftRef.current = null
     try {
@@ -344,6 +366,10 @@ export function CategoryCreationForm({
   return (
     <form
       ref={formRef}
+      // On its way to the server, nothing is lost by going on.
+      data-unsaved={
+        form.name.trim() && !createMutation.isPending ? '' : undefined
+      }
       className="space-y-3"
       onSubmit={(event) => {
         event.preventDefault()
@@ -362,7 +388,7 @@ export function CategoryCreationForm({
       }}
     >
       <CategoryNameField
-        label="Category name"
+        label="Name"
         data-new-category-name
         autoFocus={autoFocus}
         value={form.name}
@@ -380,6 +406,16 @@ export function CategoryCreationForm({
         }}
       />
       <div className="space-y-1.5">
+        <p className="text-sm font-medium">Color</p>
+        <CategoryColorPicker
+          value={color}
+          disabled={createMutation.isPending}
+          onChange={(pickedColor) =>
+            setForm((current) => ({ ...current, pickedColor }))
+          }
+        />
+      </div>
+      <div className="space-y-1.5">
         <Label htmlFor={`${formId}-parent`}>Inside</Label>
         <CategoryParentSelect
           id={`${formId}-parent`}
@@ -396,16 +432,11 @@ export function CategoryCreationForm({
           }
         />
       </div>
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium">Color</p>
-        <CategoryColorPicker
-          value={color}
-          disabled={createMutation.isPending}
-          onChange={(pickedColor) =>
-            setForm((current) => ({ ...current, pickedColor }))
-          }
-        />
-      </div>
+      {isAskedToFinish && form.name.trim() && !error ? (
+        <p role="alert" className="text-sm text-destructive">
+          This category is not created yet. Create or cancel it first.
+        </p>
+      ) : null}
       <div className="flex gap-2">
         {onCancel ? (
           <Button

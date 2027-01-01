@@ -21,7 +21,11 @@ import {
   createCategoryHierarchy,
   getCategoryPath,
 } from '@/lib/categoryHierarchy'
-import { forgetPlainNotice, setCategoryNotice } from '@/lib/categoryNotice'
+import {
+  forgetPlainNotice,
+  setCategoryNotice,
+  useCategoryDraft,
+} from '@/lib/categoryNotice'
 import { orpc } from '@/lib/orpc/client-query'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
@@ -116,8 +120,7 @@ export function CategoryManageDialog({
   /** The category that the question is about. It is remembered, so that the question stays when another tab was faster. */
   const [deleting, setDeleting] = useState<CategoryWithCount | null>(null)
   const nextRequestId = useRef(0)
-  /** A name that was typed and not saved, for the next time the form opens. */
-  const draftName = useRef<string | null>(null)
+  const draftRef = useCategoryDraft()
   const newButtonRef = useRef<HTMLButtonElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const returnFocus = useReturnFocus(openerRef)
@@ -147,6 +150,7 @@ export function CategoryManageDialog({
   }
   const openCreation = (parentId: number | null): void => {
     nextRequestId.current += 1
+    setIsAskedToFinish(false)
     setForm({ kind: 'create', requestId: nextRequestId.current, parentId })
   }
   const formRef = useRef(form)
@@ -163,7 +167,18 @@ export function CategoryManageDialog({
     flushSync(() => setForm(null))
     document.querySelector<HTMLElement>(`[data-edit-category="${id}"]`)?.focus()
   }
+  /** Closes whatever form is open and goes back to where it was opened. */
+  const closeForm = (): void => {
+    if (form?.kind === 'edit') {
+      closeEditor(form.id)
+      return
+    }
+    setIsAskedToFinish(false)
+    flushSync(() => setForm(null))
+    newButtonRef.current?.focus()
+  }
   const close = (): void => {
+    setIsAskedToFinish(false)
     setForm(null)
     forgetPlainNotice(queryClient)
     onOpenChange(false)
@@ -180,14 +195,15 @@ export function CategoryManageDialog({
         <DialogContent
           {...returnFocus}
           ref={contentRef}
-          // A press beside it must not take a typed name away.
-          onInteractOutside={(event) => {
-            if (draftName.current?.trim() && form?.kind === 'create')
-              event.preventDefault()
-          }}
           onEscapeKeyDown={(event) => {
-            if (event.isComposing || event.keyCode === 229)
+            if (event.isComposing || event.keyCode === 229) {
               event.preventDefault()
+              return
+            }
+            // The first Escape closes the form, and the next one the window.
+            if (form === null) return
+            event.preventDefault()
+            unlessUnsaved(closeForm)
           }}
           // Only the list scrolls; the header and the button below it stay in view. A phone and a short
           // window have no room for that, so there the whole dialog scrolls.
@@ -236,7 +252,6 @@ export function CategoryManageDialog({
                       category={category}
                       categories={categories}
                       isAskedToFinish={isAskedToFinish}
-                      onAskToFinish={() => setIsAskedToFinish(true)}
                       onClose={() => closeEditor(category.id)}
                       onAddSubcategory={
                         category.parentId === null
@@ -276,11 +291,11 @@ export function CategoryManageDialog({
                   categories={categories}
                   initialParentId={form.parentId}
                   autoFocus
-                  draftRef={draftName}
+                  draftRef={draftRef}
+                  isAskedToFinish={isAskedToFinish}
                   onCancel={() => {
-                    draftName.current = null
-                    flushSync(() => setForm(null))
-                    newButtonRef.current?.focus()
+                    draftRef.current = null
+                    closeForm()
                   }}
                   onCreated={() => {
                     // A form opened while this one was saving keeps what the person typed there.

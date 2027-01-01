@@ -88,10 +88,8 @@ function DashboardColumns({
       <div className="@min-[56rem]/dashboard:grid-cols-[minmax(0,1fr)_22.75rem] @min-[56rem]/dashboard:grid-rows-[auto_1fr] @min-[56rem]/dashboard:gap-x-12 grid grid-cols-[minmax(0,1fr)]">
         <div className="min-w-0">{today}</div>
         <div className="@min-[56rem]/dashboard:col-start-2 @min-[56rem]/dashboard:row-span-2 @min-[56rem]/dashboard:row-start-1 @min-[56rem]/dashboard:border-t-0 min-w-0 border-t">
-          {/* In a low window it scrolls on its own, with room for the focus ring at its edges. */}
-          <div className="@min-[56rem]/dashboard:sticky @min-[56rem]/dashboard:top-16 @min-[56rem]/dashboard:-mx-1 @min-[56rem]/dashboard:max-h-[calc(100dvh-4rem)] @min-[56rem]/dashboard:overflow-y-auto @min-[56rem]/dashboard:px-1">
-            {activity}
-          </div>
+          {/* A low window has no room for all of it, so there it goes up with the page. */}
+          <div className="activity-column">{activity}</div>
         </div>
         <div className="min-w-0">{journal}</div>
       </div>
@@ -195,6 +193,22 @@ export const Dashboard = function Dashboard() {
     !activity.hasData
 
   const { isNewAccount } = today
+  const yearReviewButton =
+    // Beside an earlier year, it would open another one than the one on screen.
+    showsYearReviewButton && yearsBack === 0 ? (
+      <Button
+        ref={yearReviewButtonRef}
+        type="button"
+        variant="link"
+        className={INLINE_BUTTON_CLASS}
+        onClick={() => {
+          setIsYearReady(false)
+          setIsYearReviewOpen(true)
+        }}
+      >
+        {isYearReady ? 'New: ' : null}Year in review
+      </Button>
+    ) : null
   const showsLastDays = range !== 'year' && !isNewAccount
 
   return (
@@ -233,14 +247,19 @@ export const Dashboard = function Dashboard() {
             activity={shownActivity}
             isRetriedAbove={isUnreachable}
             isNewAccount={isNewAccount}
-            recentDays={
-              showsLastDays && activity.throughDate ? (
-                <RecentActivityCard
-                  dataByDate={activity.dataByDate}
-                  throughDate={activity.throughDate}
-                  isRefreshUnavailable={activityRefreshUnavailable}
-                />
-              ) : undefined
+            categories={categoryData?.categories}
+            renderRecentDays={
+              showsLastDays && activity.throughDate
+                ? (dataByDate, categoryName) => (
+                    <RecentActivityCard
+                      dataByDate={dataByDate}
+                      throughDate={activity.throughDate!}
+                      isRefreshUnavailable={activityRefreshUnavailable}
+                      categoryName={categoryName}
+                      titleAction={yearReviewButton}
+                    />
+                  )
+                : undefined
             }
             years={{
               back: yearsBack,
@@ -250,23 +269,7 @@ export const Dashboard = function Dashboard() {
                   shiftIsoDate(today.day, -(yearsBack + 1) * HOME_HEATMAP_DAYS),
               onChange: setYearsBack,
             }}
-            titleAction={
-              // Beside an earlier year, it would open another one than the one on screen.
-              showsYearReviewButton && yearsBack === 0 ? (
-                <Button
-                  ref={yearReviewButtonRef}
-                  type="button"
-                  variant="link"
-                  className={INLINE_BUTTON_CLASS}
-                  onClick={() => {
-                    setIsYearReady(false)
-                    setIsYearReviewOpen(true)
-                  }}
-                >
-                  {isYearReady ? 'New: ' : null}Year in review
-                </Button>
-              ) : null
-            }
+            titleAction={yearReviewButton}
           />
           {activity.hasData ? (
             <YearInReviewModal

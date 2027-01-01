@@ -72,10 +72,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-const { queryClient } = vi.hoisted(() => ({ queryClient: {} }))
+const { queryClient } = vi.hoisted(() => ({ queryClient: { current: {} } }))
 vi.mock('@tanstack/react-query', () => ({
-  // The message about the last change belongs to the client of the account.
-  useQueryClient: () => queryClient,
+  // The news and the typed name belong to the client of the account.
+  useQueryClient: () => queryClient.current,
   useQuery: () => ({ data: { categories: currentCategories.rows } }),
 }))
 vi.mock('@/lib/orpc/client-query', () => ({
@@ -99,6 +99,7 @@ beforeEach(() => {
   currentCategories.rows = [...CATEGORIES]
 })
 afterEach(() => {
+  queryClient.current = {}
   cleanup()
   vi.clearAllMocks()
   create.mockReset()
@@ -131,7 +132,7 @@ test('a parent removed during creation cannot be submitted by button or Enter', 
     </SidebarProvider>,
   )
   await user.click(screen.getByRole('button', { name: 'Add category' }))
-  const name = screen.getByRole('textbox', { name: 'Category name' })
+  const name = screen.getByRole('textbox', { name: 'Name' })
   await user.type(name, 'Design')
   await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Work' }))
@@ -147,7 +148,7 @@ test('a parent removed during creation cannot be submitted by button or Enter', 
   // Assert
   expect(screen.getByRole('button', { name: 'Create' })).toBeDisabled()
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'Choose an available main category.',
+    'This category is gone by now. Choose another one.',
   )
   expect(create).not.toHaveBeenCalled()
 })
@@ -161,7 +162,7 @@ test('a parent moved underneath another category cannot receive a third-level ch
     </SidebarProvider>,
   )
   await user.click(screen.getByRole('button', { name: 'Add category' }))
-  const name = screen.getByRole('textbox', { name: 'Category name' })
+  const name = screen.getByRole('textbox', { name: 'Name' })
   await user.type(name, 'Design')
   await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Learning' }))
@@ -194,23 +195,18 @@ test('a category that is created late leaves the form for the next one open', as
   const add = screen.getByRole('button', { name: 'Add category' })
   await user.click(add)
   await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
+    screen.getByRole('textbox', { name: 'Name' }),
     'Design{Enter}',
   )
   await user.keyboard('{Escape}')
   await user.click(add)
-  await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
-    'Music',
-  )
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Music')
 
   // Act
   await act(async () => answer.resolve({ ...CATEGORIES[0]!, id: 9 }))
 
   // Assert
-  expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveValue(
-    'Music',
-  )
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Music')
 })
 
 // Value: protects=a typed name survives Escape; fails_when=the form opens empty again; no_claim=a reload of the page.
@@ -224,19 +220,14 @@ test('a name that was typed and not saved is there when the form opens again', a
   )
   const add = screen.getByRole('button', { name: 'Add category' })
   await user.click(add)
-  await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
-    'Music',
-  )
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Music')
 
   // Act
   await user.keyboard('{Escape}')
   await user.click(add)
 
   // Assert
-  expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveValue(
-    'Music',
-  )
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Music')
 })
 
 // Value: protects=a good name is not called wrong when the server cannot save it; fails_when=the field turns red after a lost connection; no_claim=the message itself (useCategoryMutations.test.ts).
@@ -252,10 +243,7 @@ test('a name that could not be saved is not marked as wrong', async () => {
   await user.click(screen.getByRole('button', { name: 'Add category' }))
 
   // Act
-  await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
-    'Music{Enter}',
-  )
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Music{Enter}')
 
   // Assert
   expect(
@@ -263,7 +251,7 @@ test('a name that could not be saved is not marked as wrong', async () => {
       'Could not confirm the change. Look at the list, then try again.',
     ),
   ).toBeVisible()
-  expect(screen.getByRole('textbox', { name: 'Category name' })).toBeValid()
+  expect(screen.getByRole('textbox', { name: 'Name' })).toBeValid()
 })
 
 test('a name that somebody emptied does not come back with an older failure', async () => {
@@ -279,15 +267,12 @@ test('a name that somebody emptied does not come back with an older failure', as
   const add = screen.getByRole('button', { name: 'Add category' })
   await user.click(add)
   await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
+    screen.getByRole('textbox', { name: 'Name' }),
     'Design{Enter}',
   )
   await user.keyboard('{Escape}')
   await user.click(add)
-  await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
-    'M{Backspace}',
-  )
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'M{Backspace}')
 
   // Act
   await act(async () => answer.reject(new Error('Failed to fetch')))
@@ -295,5 +280,5 @@ test('a name that somebody emptied does not come back with an older failure', as
   await user.click(add)
 
   // Assert
-  expect(screen.getByRole('textbox', { name: 'Category name' })).toHaveValue('')
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('')
 })

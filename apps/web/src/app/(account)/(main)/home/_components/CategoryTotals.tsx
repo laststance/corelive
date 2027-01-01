@@ -94,6 +94,9 @@ export function CategoryTotals({
             key={category.id}
             category={category}
             periodTotal={periodTotal}
+            hasArrowRoom={Boolean(
+              getHref && categories.some(({ children }) => children?.length),
+            )}
             name={
               getHref ? (
                 <CategoryName category={category} getHref={getHref} />

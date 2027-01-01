@@ -21,7 +21,7 @@ test('a day can be pasted as text, with times and categories', async () => {
   await user.click(screen.getByRole('button', { name: 'Copy as text' }))
 
   // Assert
-  expect(await screen.findByText('Copied.')).toBeVisible()
+  expect(await screen.findByText('1 finished line copied.')).toBeVisible()
   expect(await navigator.clipboard.readText()).toMatch(
     /^Thursday, December 31, 2026\n {2}(?:3:50 PM|15:50) {2}Water the plants {2}\(Home\)\n$/,
   )

@@ -1,7 +1,7 @@
 'use client'
 
 import { startOfDay, subYears } from 'date-fns'
-import { Check, ChevronDown, RotateCcw } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { DateRange } from 'react-day-picker'
 
@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { useIsMobile } from '@/hooks/use-mobile'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import { getColorDotClass } from '@/lib/category-colors'
@@ -45,13 +44,11 @@ interface CompletedTodosFiltersProps {
   period: CompletedPeriod
   categoryId: number | null
   includeSubcategories?: boolean
-  hasSearch?: boolean
   onIncludeSubcategoriesChange?: (include: boolean) => void
   customDateRange?: DateRange
   onPeriodChange: (period: CompletedPeriod) => void
   onCategoryChange: (categoryId: number | null) => void
   onCustomDateRangeChange: (dateRange: DateRange) => void
-  onClear: () => void
   /** Day of the oldest line; the calendar begins there. */
   firstDay?: string | null
 }
@@ -71,24 +68,23 @@ const PERIOD_OPTIONS = [
 const EMPTY_CUSTOM_DATE_RANGE = { from: undefined } satisfies DateRange
 
 /**
- * The two choices that narrow the journal, a period and a category, and the way back to everything.
+ * The two choices that narrow the journal: a period and a category. "Clear filters" stands beside the number of
+ * lines, so that this row never changes its width.
  * {@link CompletedTodos} puts them beside the search.
  * @param props - Controlled filter values, available categories, and change callbacks owned by CompletedTodos.
  * @example
- * <CompletedTodosFilters categories={categories} period="all" categoryId={null} onPeriodChange={setPeriod} onCategoryChange={setCategoryId} onCustomDateRangeChange={setRange} onClear={clearFilters} />
+ * <CompletedTodosFilters categories={categories} period="all" categoryId={null} onPeriodChange={setPeriod} onCategoryChange={setCategoryId} onCustomDateRangeChange={setRange} />
  */
 export function CompletedTodosFilters({
   categories,
   period,
   categoryId,
   includeSubcategories = true,
-  hasSearch = false,
   onIncludeSubcategoriesChange,
   customDateRange,
   onPeriodChange,
   onCategoryChange,
   onCustomDateRangeChange,
-  onClear,
   firstDay = null,
 }: CompletedTodosFiltersProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false)
@@ -106,7 +102,6 @@ export function CompletedTodosFilters({
     selectedCategory !== undefined &&
     (selectedCategory.parentId ?? null) === null &&
     categories.some((category) => category.parentId === categoryId)
-  const isFiltered = period !== 'all' || categoryId !== null || hasSearch
   const isCustomPickerVisible = draftCustomDateRange !== null
   const popoverRef = useRef<HTMLDivElement>(null)
   const moreButtonRef = useRef<HTMLButtonElement>(null)
@@ -121,7 +116,6 @@ export function CompletedTodosFilters({
       ?.focus()
   }, [isCustomPickerVisible])
   const periodLabel = describePeriod(period, customDateRange)
-  const isMobile = useIsMobile()
 
   const closeRange = (): void => {
     setDraftCustomDateRange(null)
@@ -149,9 +143,9 @@ export function CompletedTodosFilters({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {/* Below a button in the middle of a phone there is no room for a whole month. */}
+      {/* Below a button in the middle of the page there is no room for a whole month. */}
       <Dialog
-        open={isMobile && isCustomPickerVisible}
+        open={isCustomPickerVisible}
         onOpenChange={(isOpen) => {
           if (!isOpen) closeRange()
         }}
@@ -169,7 +163,7 @@ export function CompletedTodosFilters({
         </DialogContent>
       </Dialog>
       <Popover
-        open={isMoreOpen && !(isMobile && isCustomPickerVisible)}
+        open={isMoreOpen && !isCustomPickerVisible}
         onOpenChange={(nextIsOpen) => {
           setIsMoreOpen(nextIsOpen)
           // Every open starts at the period menu; choosing Custom enters its focused editor.
@@ -182,7 +176,7 @@ export function CompletedTodosFilters({
             type="button"
             variant="outline"
             // The same look as the choice of a category beside it.
-            className="min-w-32 justify-between gap-2 border-input font-normal"
+            className="border-control-border min-w-32 justify-between gap-2 bg-transparent font-normal"
             aria-label={`Filter finished lines by period: ${periodLabel}`}
           >
             <span className="tabular-nums">{periodLabel}</span>
@@ -194,10 +188,7 @@ export function CompletedTodosFilters({
           ref={popoverRef}
           align="start"
           collisionPadding={POPOVER_COLLISION_PADDING_PX}
-          className={cn(
-            'max-h-[var(--radix-popover-content-available-height)] scroll-p-1 overflow-y-auto p-2',
-            isCustomPickerVisible ? 'w-auto' : 'w-60',
-          )}
+          className="max-h-[var(--radix-popover-content-available-height)] w-60 scroll-p-1 overflow-y-auto p-2"
         >
           <div className={cn(isCustomPickerVisible && 'hidden')}>
             {PERIOD_OPTIONS.map((periodOption) => (
@@ -229,8 +220,6 @@ export function CompletedTodosFilters({
               </Button>
             ))}
           </div>
-
-          {isMobile ? null : rangePicker}
         </PopoverContent>
       </Popover>
 
@@ -288,18 +277,6 @@ export function CompletedTodosFilters({
           />
           Include subcategories
         </label>
-      ) : null}
-
-      {isFiltered ? (
-        <Button
-          type="button"
-          variant="ghost"
-          className="gap-1.5 text-muted-foreground"
-          onClick={onClear}
-        >
-          <RotateCcw className="size-3.5" aria-hidden="true" />
-          Clear filters
-        </Button>
       ) : null}
     </div>
   )

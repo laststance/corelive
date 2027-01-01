@@ -176,7 +176,7 @@ The palette is black, white, and the grays between them, plus one warm ramp for 
 | Finished lines on the day | Level | Name          |
 | ------------------------- | ----- | ------------- |
 | 0                         | 0     | rest day      |
-| 1                         | 1     | started       |
+| 1                         | 1     | quiet day     |
 | 2 to 3                    | 2     | good day      |
 | 4 to 6                    | 3     | full day      |
 | 7 or more                 | 4     | very full day |

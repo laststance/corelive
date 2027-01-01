@@ -73,7 +73,8 @@ function listGridDays(firstMonday: string, firstDay: string, lastDay: string) {
 }
 
 /**
- * Names each month above the first column that starts in it, unless the next name has no room after it.
+ * Names each month above the first column that starts in it, unless the next name has no room after it, or the
+ * name itself has none before the edge.
  * @example listMonthLabels(days) // => [{ column: 0, month: 'Jan' }, { column: 5, month: 'Feb' }]
  */
 function listMonthLabels(days: ReturnType<typeof listGridDays>) {
@@ -89,6 +90,12 @@ function listMonthLabels(days: ReturnType<typeof listGridDays>) {
     if (last && column - last.column < MONTH_LABEL_COLUMNS) labels.pop()
     labels.push({ column, month: formatCalendarDay(day, 'short').slice(0, 3) })
   }
+  // A name is wider than one column.
+  if (
+    (labels.at(-1)?.column ?? 0) === (days.at(-1)?.column ?? 0) &&
+    labels.length > 1
+  )
+    labels.pop()
   return labels
 }
 

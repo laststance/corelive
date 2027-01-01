@@ -1,6 +1,10 @@
 'use client'
 
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { Plus, Tags } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
@@ -41,13 +45,13 @@ import {
 } from '@/hooks/useSelectedCategory'
 import { getColorDotClass } from '@/lib/category-colors'
 import { createCategoryHierarchy } from '@/lib/categoryHierarchy'
+import { forgetPlainNotice, useCategoryDraft } from '@/lib/categoryNotice'
 import { isPlainLinkClick } from '@/lib/isPlainLinkClick'
 import { orpc } from '@/lib/orpc/client-query'
 import { showJournal } from '@/lib/showJournal'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
 import { CategoryCreationForm } from './CategoryCreationForm'
-import { CategoryNoticeLine } from './CategoryNoticeLine'
 import { describeDayCount } from './describeDayCount'
 
 interface CategoryProps {
@@ -86,8 +90,8 @@ function CategoryContent({
   const isClerkQueryReady = useClerkQueryReady()
 
   const [addOpen, setAddOpen] = useState(false)
-  /** A name that was typed and not saved, for the next time the form opens. */
-  const draftName = useRef<string | null>(null)
+  const draftRef = useCategoryDraft()
+  const queryClient = useQueryClient()
   const formRef = useRef<HTMLDivElement>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -125,6 +129,7 @@ function CategoryContent({
     if (!isPlainLinkClick(event)) return
 
     setSelectedCategoryId(categoryId)
+    forgetPlainNotice(queryClient)
     // The open mobile menu traps focus, so it has to close before the journal can take it.
     if (isMobile) flushSync(() => setOpenMobile(false))
     if (pathname === '/home') showJournal()
@@ -166,8 +171,12 @@ function CategoryContent({
           <CategoryCreationForm
             categories={categories}
             autoFocus
-            draftRef={draftName}
+            draftRef={draftRef}
             onCreated={() => setAddOpen(false)}
+            onCancel={() => {
+              draftRef.current = null
+              setAddOpen(false)
+            }}
           />
         </PopoverContent>
       </Popover>
@@ -236,8 +245,6 @@ function CategoryContent({
             </SidebarMenuItem>
           )}
         </SidebarMenu>
-        {/* The way back is still here after "Manage categories" is closed. */}
-        <CategoryNoticeLine className="px-2 pt-2" />
       </SidebarGroupContent>
     </SidebarGroup>
   )
@@ -323,8 +330,9 @@ function CategorySidebarRow({
   const params = new URLSearchParams(searchParams)
   params.delete('date')
   params.delete('filter')
-  // The number counts all time and all subcategories, so an old choice must not cut the list.
-  for (const name of ['period', 'from', 'to', 'direct']) params.delete(name)
+  // The link opens the lines that its number counts, so no older choice and no word may cut them.
+  for (const name of ['period', 'from', 'to', 'direct', 'search'])
+    params.delete(name)
   params.set('category', String(category.id))
   const content = (
     <>

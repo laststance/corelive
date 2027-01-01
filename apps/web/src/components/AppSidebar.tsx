@@ -4,7 +4,6 @@ import { useUser } from '@clerk/nextjs'
 import {
   BookOpen,
   ChevronDown,
-  CircleHelp,
   Download,
   LayoutDashboard,
   Settings,
@@ -15,9 +14,9 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { Suspense, useRef, useState, type MouseEventHandler } from 'react'
 import { flushSync } from 'react-dom'
 
-import { openHelp } from '@/app/(account)/(main)/_components/PageHelp'
 import { Category } from '@/app/(account)/(main)/home/_components/Category'
 import { CategoryManageDialog } from '@/app/(account)/(main)/home/_components/CategoryManageDialog'
+import { CategoryNoticeLine } from '@/app/(account)/(main)/home/_components/CategoryNoticeLine'
 import { LogoutButton } from '@/app/(account)/(main)/home/_components/LogoutButton'
 import { useIsElectron } from '@/components/auth/ElectronLoginForm'
 import { MacDownloadLink } from '@/components/MacDownloadLink'
@@ -187,22 +186,6 @@ export const AppSidebar = function AppSidebar() {
                 </>
               )}
               <ThemeSelectorMenuItem />
-              <DropdownMenuItem asChild>
-                <Link href="/settings" onClick={closeMobileSidebar}>
-                  <Settings />
-                  Settings
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                // The menu closes first and gives the focus back; then Help can take it.
-                onSelect={() => {
-                  setOpenMobile(false)
-                  setTimeout(openHelp)
-                }}
-              >
-                <CircleHelp />
-                Help
-              </DropdownMenuItem>
               <LogoutButton />
               {!isElectron && (
                 <>
@@ -293,6 +276,8 @@ export const AppSidebar = function AppSidebar() {
         </SidebarContent>
 
         <SidebarFooter className="border-t px-4">
+          {/* Outside of what scrolls, so the way back is in view with any number of categories. */}
+          <CategoryNoticeLine className="px-2 py-1" />
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton asChild isActive={pathname === '/settings'}>

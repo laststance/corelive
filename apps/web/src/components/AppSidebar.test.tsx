@@ -23,6 +23,9 @@ vi.mock('@/app/(account)/(main)/home/_components/Category', () => ({
 vi.mock('@/app/(account)/(main)/home/_components/CategoryManageDialog', () => ({
   CategoryManageDialog: () => null,
 }))
+vi.mock('@/app/(account)/(main)/home/_components/CategoryNoticeLine', () => ({
+  CategoryNoticeLine: () => null,
+}))
 vi.mock('@/app/(account)/(main)/home/_components/LogoutButton', () => ({
   LogoutButton: () => null,
 }))

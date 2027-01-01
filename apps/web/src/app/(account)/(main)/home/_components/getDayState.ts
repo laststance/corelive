@@ -44,7 +44,7 @@ export function getDayState(dayCount: number, isToday = false): DayState {
     )
     .with(1, () => ({
       bandToken,
-      name: 'started',
+      name: 'quiet day',
       voice: 'One finished line. It counts.',
     }))
     .with(2, () => ({

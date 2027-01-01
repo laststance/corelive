@@ -7,7 +7,7 @@ import {
   getDayCategoryTotals,
 } from '@corelive/live-editor/activity-card'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { type RefObject, useRef } from 'react'
 import { match } from 'ts-pattern'
 
@@ -99,8 +99,12 @@ export const DayDetailDialog = function DayDetailDialog({
   // It is wrong only for the moment after a line was undone, until the lines are there.
   const shownState =
     state ?? (knownCount ? getDayState(knownCount, date === today) : null)
-  const isBeforeStart =
-    date !== null && startDay !== null && date < startDay && data?.count === 0
+  /** A day without lines that is no rest day: nobody had a line yet, or it is still to come. */
+  const otherDay = describeOtherDay(date, {
+    today,
+    startDay,
+    isEmpty: data?.count === 0,
+  })
   const description = match({ isPaused, isError })
     .with({ isPaused: true }, () =>
       data
@@ -114,7 +118,8 @@ export const DayDetailDialog = function DayDetailDialog({
     )
     .otherwise(
       () =>
-        (isBeforeStart ? 'You had no finished line yet.' : state?.voice) ??
+        otherDay?.voice ??
+        state?.voice ??
         (isClerkQueryReady
           ? 'Loading day details…'
           : 'Waiting for your session…'),
@@ -178,11 +183,24 @@ export const DayDetailDialog = function DayDetailDialog({
           target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
         }}
         // The top edge stays, so the buttons for the days do not move away from the pointer.
+        showCloseButton={false}
         className="top-4 max-h-[calc(100dvh-2rem)] translate-y-0 overflow-y-auto sm:top-[max(1rem,12dvh)] sm:max-h-[calc(100dvh-1rem-max(1rem,12dvh))] sm:max-w-xl"
       >
         {date && (
           <>
-            <DialogHeader>
+            {/* Close and the days beside this one stay in view at the end of a long day. */}
+            <DialogHeader className="sticky top-0 z-10 -mx-6 -mt-6 bg-background px-6 pb-1 pt-6">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-2.5 top-2.5"
+                aria-label="Close"
+                title="Close (Esc)"
+                onClick={() => onOpenChange(false)}
+              >
+                <X />
+              </Button>
               <DialogTitle className="type-h2 flex items-center gap-3 pr-8 font-semibold first-letter:uppercase">
                 <span
                   aria-hidden="true"
@@ -190,9 +208,7 @@ export const DayDetailDialog = function DayDetailDialog({
                   style={{ backgroundColor: shownState?.bandToken }}
                 />
                 <span className="first-letter:uppercase">
-                  {isBeforeStart
-                    ? 'before your first line'
-                    : (shownState?.name ?? 'Day details')}
+                  {otherDay?.name ?? shownState?.name ?? 'Day details'}
                 </span>
               </DialogTitle>
               <div className="flex items-center gap-1">
@@ -321,4 +337,27 @@ function nameImageLines(count: number): string {
   return count > CARD_LINES
     ? `Show the first ${CARD_LINES} lines in the image`
     : 'Show the lines in the image'
+}
+
+/** Names a day without lines that nobody rested on.
+ * @returns Nothing for a real rest day, for today, and for a day with lines.
+ * @example describeOtherDay('2030-01-01', { today: '2027-01-01', startDay: null, isEmpty: true })?.name // => 'still to come'
+ */
+function describeOtherDay(
+  date: string | null,
+  {
+    today,
+    startDay,
+    isEmpty,
+  }: { today: string; startDay: string | null; isEmpty: boolean },
+): { name: string; voice: string } | null {
+  if (date === null || !isEmpty) return null
+  if (date > today)
+    return { name: 'still to come', voice: 'This day is still to come.' }
+  return startDay !== null && date < startDay
+    ? {
+        name: 'before your first line',
+        voice: 'You had no finished line yet.',
+      }
+    : null
 }

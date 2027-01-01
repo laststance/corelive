@@ -31,6 +31,24 @@ function pick(
   return Object.fromEntries(fields.map((field) => [field, values[field]]))
 }
 
+/** Says what a change did, by the most telling part of it.
+ * @param name - The name before the change.
+ * @param after - What was changed, as it is now.
+ * @example describeChange('Garden', { parentId: 2 }, categories) // => 'Garden is in Work now.'
+ */
+function describeChange(
+  name: string,
+  after: ReturnType<typeof pick>,
+  categories: readonly CategoryWithCount[],
+): string {
+  if (after.name !== undefined) return `${name} is called ${after.name} now.`
+  if (after.parentId === undefined) return `${name} has a new color.`
+  const parent = categories.find(({ id }) => id === after.parentId)
+  return parent
+    ? `${name} is in ${parent.name} now.`
+    : `${name} is at the top level now.`
+}
+
 /**
  * Everything about one category, opened in the place of its row: name, color, parent, a new subcategory and
  * the way to delete it.
@@ -47,7 +65,6 @@ export function CategoryEditor({
   category,
   categories,
   isAskedToFinish,
-  onAskToFinish,
   onClose,
   onAddSubcategory,
   onDelete,
@@ -55,8 +72,6 @@ export function CategoryEditor({
   category: CategoryWithCount
   categories: CategoryWithCount[]
   isAskedToFinish: boolean
-  /** Escape was pressed while a change is not saved. */
-  onAskToFinish: () => void
   onClose: () => void
   onAddSubcategory?: () => void
   onDelete?: () => void
@@ -73,6 +88,8 @@ export function CategoryEditor({
     isExplaining: () => isOpenRef.current,
   })
   const saveRef = useRef<HTMLButtonElement>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const [form, setForm] = useState({
     name: category.name,
     color: category.color,
@@ -81,10 +98,6 @@ export function CategoryEditor({
     /** Whether the error is about the name and not about saving. */
     isNameWrong: false,
   })
-  // The way out stands at the end of the form, and a phone may not show it.
-  useUpdateEffect(() => {
-    if (isAskedToFinish) saveRef.current?.focus()
-  }, [isAskedToFinish])
   const hasChildren = categories.some(
     (candidate) => candidate.parentId === category.id,
   )
@@ -98,6 +111,16 @@ export function CategoryEditor({
     form.parentId !== category.parentId
   const canSave =
     form.name.trim() !== '' && nameProblem === null && !updateMutation.isPending
+
+  // The way out stands at the end of the form, and a phone may not show it. A name that cannot be saved
+  // comes first.
+  useUpdateEffect(() => {
+    if (isAskedToFinish) (canSave ? saveRef : nameRef).current?.focus()
+  }, [isAskedToFinish])
+  // The last category opens below the edge of the list.
+  useInitialEffect(() => {
+    rootRef.current?.scrollIntoView({ block: 'nearest' })
+  })
 
   const save = async (): Promise<void> => {
     if (!canSave) return
@@ -116,9 +139,7 @@ export function CategoryEditor({
     try {
       await updateMutation.mutateAsync({ id: category.id, data: after })
       setCategoryNotice(queryClient, {
-        text: changed.includes('name')
-          ? `${category.name} is called ${name} now.`
-          : `${name} is saved.`,
+        text: describeChange(category.name, after, categories),
         undo: {
           kind: 'edit',
           id: category.id,
@@ -140,28 +161,16 @@ export function CategoryEditor({
 
   return (
     <div
+      ref={rootRef}
       data-unsaved={isUnsaved ? '' : undefined}
-      className="my-1 w-full space-y-3 rounded-lg border p-3"
-      onKeyDown={(event) => {
-        // An open list is outside this element and closes itself first.
-        if (
-          event.key !== 'Escape' ||
-          isCategoryComposing(event) ||
-          !(event.target instanceof Node) ||
-          !event.currentTarget.contains(event.target)
-        )
-          return
-        event.stopPropagation()
-        if (isUnsaved) onAskToFinish()
-        else onClose()
-      }}
+      className="my-1 w-full scroll-m-1 space-y-3 rounded-lg border p-3"
     >
       {category.isDefault ? (
         <p className="text-sm font-medium">{category.name}</p>
       ) : (
         <CategoryNameField
+          ref={nameRef}
           label="Name"
-          aria-label="Rename category"
           autoFocus
           value={form.name}
           // Typed on, it would be lost when the answer closes the form.
@@ -237,7 +246,9 @@ export function CategoryEditor({
       ) : null}
       {isAskedToFinish && isUnsaved && !form.error ? (
         <p role="alert" className="text-sm text-destructive">
-          This change is not saved. Save or cancel it first.
+          {canSave
+            ? 'This change is not saved. Save or cancel it first.'
+            : 'This change cannot be saved like this. Change the name, or cancel.'}
         </p>
       ) : null}
       <div className="flex justify-end gap-2">

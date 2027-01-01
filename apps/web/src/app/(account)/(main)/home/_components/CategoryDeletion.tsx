@@ -103,30 +103,33 @@ export function CategoryDeletion({
       candidate.id !== category.id &&
       candidate.id > 0,
   )
+  const lineCount = category.completionCount
+  const canDelete =
+    conflicts.length === 0 && (lineCount === 0 || destination !== undefined)
   // The pressed button was off while the server worked, so after a failure the focus has no place.
   useUpdateEffect(() => {
     if (busy || !state.error) return
     contentRef.current
       ?.querySelector<HTMLElement>(
-        destination ? '[data-confirm-delete]' : '[role="combobox"]',
+        canDelete ? '[data-confirm-delete]' : '[role="combobox"]',
       )
       ?.focus()
   }, [busy, state.error])
-  const lineCount = category.completionCount
   const confirm = async (): Promise<void> => {
-    if (isSubmitting.current || !destination || conflicts.length) return
+    if (isSubmitting.current || !canDelete) return
     isSubmitting.current = true
     setState((current) => ({ ...current, error: '' }))
     try {
       const { deleted } = await deleteMutation.mutateAsync({
         id: category.id,
-        targetCategoryId: destination.id,
+        // Without lines nobody has chosen a place, so the server takes its own.
+        ...(lineCount > 0 ? { targetCategoryId: destination?.id } : {}),
       })
-      const wasShown = followCategory(category.id, destination.id)
+      const wasShown = followCategory(category.id, deleted.destinationId)
       setCategoryNotice(queryClient, {
         // Records that no journal shows, such as an open task of an old app, move without a word.
         text:
-          lineCount > 0
+          lineCount > 0 && destination
             ? `${category.name} is deleted. Its ${describeDayCount(lineCount)} ${lineCount === 1 ? 'is' : 'are'} in ${getCategoryPath(destination, categories)} now.`
             : `${category.name} is deleted.`,
         undo: { kind: 'delete', deleted, wasShown },
@@ -144,13 +147,14 @@ export function CategoryDeletion({
       }
       const isDestinationGone =
         reason === CATEGORY_DELETE_NOT_FOUND_REASON.destination
-      setState({
-        error: isDestinationGone
-          ? `${destination.name} is gone by now. Choose another category for the lines. Nothing was deleted.`
-          : categoryFormError(failure),
+      setState(({ destinationId }) => ({
+        error:
+          isDestinationGone && destination
+            ? `${destination.name} is gone by now. Choose another category for the lines. Nothing was deleted.`
+            : categoryFormError(failure),
         // Nobody has chosen another place yet, so none is filled in.
-        destinationId: isDestinationGone ? null : destination.id,
-      })
+        destinationId: isDestinationGone ? null : destinationId,
+      }))
     } finally {
       isSubmitting.current = false
     }
@@ -188,7 +192,7 @@ export function CategoryDeletion({
             <div className="space-y-2">
               <p>
                 {lineCount > 0
-                  ? `No line is deleted. The ${describeDayCount(lineCount)} in it ${
+                  ? `No line is deleted. The ${describeDayCount(lineCount)} ${children.length > 0 ? 'directly in it' : 'in it'} ${
                       destination
                         ? `${lineCount === 1 ? 'goes' : 'go'} to ${getCategoryPath(destination, categories)}`
                         : 'need another category'
@@ -264,7 +268,7 @@ export function CategoryDeletion({
               event.preventDefault()
               void confirm()
             }}
-            disabled={busy || !destination || conflicts.length > 0}
+            disabled={busy || !canDelete}
             className={buttonVariants({ variant: 'destructive' })}
           >
             {busy ? 'Deleting…' : 'Delete'}

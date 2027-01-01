@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
-import type { useHeatmapData } from '@/hooks/useHeatmapData'
+import type { HeatmapDay, useHeatmapData } from '@/hooks/useHeatmapData'
 import { useIsCoarsePointer } from '@/hooks/useIsCoarsePointer'
 import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import {
@@ -30,11 +30,13 @@ import { cn } from '@/lib/utils'
 import { DayDetailInputSchema } from '@/server/schemas/completed'
 
 import { ActivityRangeSwitch } from './ActivityRangeSwitch'
+import type { CompletedFilterCategory } from './CompletedTodosFilters'
 import { DayDetailDialog } from './DayDetailDialog'
 import { describeDayCount } from './describeDayCount'
 import { HeatmapGrid, MONTH_PEAK_STROKE_PX } from './HeatmapGrid'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { closeDay, openDay } from './openDay'
+import { narrowDays, readShownCategory } from './shownCategory'
 
 /** Number of days displayed in a week column. */
 const DAYS_IN_WEEK = 7
@@ -95,7 +97,8 @@ export function getNextHeatmapDay(
  *
  * @param activity - The shared annual heatmap query.
  * @param titleAction - Stands beside the number of lines, such as "Year in review" in December.
- * @param recentDays - Stands in place of the year when the person has chosen the last days. An open day stays open.
+ * @param categories - With them, Activity follows the category that the Journal shows.
+ * @param renderRecentDays - Draws the last days in place of the year, when the person has chosen them. An open day stays open.
  * @param years - Steps to the years before; without it there are no step buttons.
  * @param isRetriedAbove - One "Retry all" above stands for this section too.
  * @example
@@ -104,14 +107,20 @@ export function getNextHeatmapDay(
 export const ContributionGraph = function ContributionGraph({
   activity,
   titleAction,
-  recentDays,
+  categories,
+  renderRecentDays,
   years,
   isRetriedAbove = false,
   isNewAccount = false,
 }: {
   activity: ReturnType<typeof useHeatmapData>
   titleAction?: React.ReactNode
-  recentDays?: React.ReactNode
+  /** The categories of the account. One that the address names narrows the days. */
+  categories?: readonly CompletedFilterCategory[]
+  renderRecentDays?: (
+    dataByDate: ReadonlyMap<string, HeatmapDay>,
+    categoryName?: string,
+  ) => React.ReactNode
   /** An account without any line sees its empty year and what will fill it, and nothing to press. */
   isNewAccount?: boolean
   years?: {
@@ -122,8 +131,15 @@ export const ContributionGraph = function ContributionGraph({
   }
   isRetriedAbove?: boolean
 }) {
+  const searchParams = useSearchParams()
+  const shownCategory = readShownCategory(searchParams, categories)
+  const dataByDate = shownCategory
+    ? narrowDays(activity.dataByDate, shownCategory)
+    : activity.dataByDate
+  const shownTotal = shownCategory
+    ? [...dataByDate.values()].reduce((sum, { count }) => sum + count, 0)
+    : activity.total
   const {
-    dataByDate,
     total,
     hasData,
     throughDate,
@@ -138,7 +154,9 @@ export const ContributionGraph = function ContributionGraph({
   const today = useLocalDayKey()
   const isPast = (years?.back ?? 0) > 0
   const showsGrid =
-    !recentDays && throughDate !== undefined && (total > 0 || isCurrentDay)
+    !renderRecentDays &&
+    throughDate !== undefined &&
+    (total > 0 || isCurrentDay)
   const containerRef = useRef<HTMLDivElement>(null)
   // The same condition draws the box, so the measuring starts exactly when there is something to measure.
   const containerWidth = useObservedElementWidth(containerRef, showsGrid)
@@ -151,7 +169,6 @@ export const ContributionGraph = function ContributionGraph({
   // URL change. The OUTBOUND mirror below now writes day-nav / open / close back
   // to `?date=`, which feeds a fresh `dateParam` here — but setSelectedDate to
   // the same value bails, so the two effects settle in one extra render, no loop.
-  const searchParams = useSearchParams()
   const dateParam = searchParams.get('date')
 
   useCycleEffect(() => {
@@ -254,7 +271,7 @@ export const ContributionGraph = function ContributionGraph({
 
   return (
     <>
-      {recentDays ?? (
+      {renderRecentDays?.(dataByDate, shownCategory?.name) ?? (
         <HomeSection aria-labelledby="activity-heading" aria-busy={isLoading}>
           <HomeSectionHeader
             title={
@@ -270,7 +287,8 @@ export const ContributionGraph = function ContributionGraph({
                 {hasData &&
                 (total > 0 || !isCurrentDay || isError || isPaused) ? (
                   <p className="type-small tabular-nums text-muted-foreground">
-                    {describeDayCount(total)}
+                    {describeDayCount(shownTotal)}
+                    {shownCategory ? ` in ${shownCategory.name}` : null}
                   </p>
                 ) : null}
                 {titleAction}
@@ -293,7 +311,8 @@ export const ContributionGraph = function ContributionGraph({
               // Without the grid there is no day to choose.
               .with({ hasDays: false }, () => 'The last 365 days')
               .otherwise(
-                () => 'The last 365 days. Choose a day to read its lines.',
+                () =>
+                  `From ${formatCalendarDay(firstDay)} until today. Choose a day.`,
               )}
             actions={
               <div
@@ -373,7 +392,9 @@ export const ContributionGraph = function ContributionGraph({
         fallbackFocusRef={activityHeadingRef}
         startDay={startDay}
         knownCount={
-          selectedDate ? dataByDate.get(selectedDate)?.count : undefined
+          selectedDate
+            ? activity.dataByDate.get(selectedDate)?.count
+            : undefined
         }
         onOpenChange={handleDayDetailOpenChange}
         onNavigate={handleNavigate}
@@ -403,7 +424,7 @@ function ActivityStatus({
     return (
       <p role="status" className="text-sm text-muted-foreground">
         {hasData
-          ? 'Activity refresh paused. Showing the last loaded data.'
+          ? 'You are offline. This is your year as it last loaded.'
           : 'Activity will load when you’re back online.'}
       </p>
     )
@@ -418,7 +439,7 @@ function ActivityStatus({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p role="status" className="text-sm text-muted-foreground">
           {hasData
-            ? 'Activity could not refresh. Showing the last loaded data.'
+            ? 'Your year could not refresh. This is how it last loaded.'
             : 'Activity could not load.'}
           {hasData ? null : (
             <span className="block">
@@ -440,7 +461,7 @@ function ActivityStatus({
   if (!isCurrentDay)
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Activity is showing the last loaded data.
+        This is your year as it last loaded.
       </p>
     )
   if (total > 0) return null

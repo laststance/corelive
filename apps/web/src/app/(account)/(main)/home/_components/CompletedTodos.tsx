@@ -1,6 +1,6 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Search } from 'lucide-react'
 import { useSearchParams } from 'next/navigation'
 import type * as React from 'react'
 import { Suspense, useMemo, useRef, useState } from 'react'
@@ -46,6 +46,7 @@ import { CopyLinesButton } from './CopyLinesButton'
 import { describeDayCount } from './describeDayCount'
 import { describePeriod } from './describePeriod'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
+import { INLINE_BUTTON_CLASS } from './inlineButton'
 import {
   readJournalLink,
   readJournalPeriod,
@@ -115,7 +116,7 @@ function JournalHeading({
           aria-live="polite"
           className="type-small tabular-nums text-muted-foreground"
         >
-          {`${describeDayCount(total)} ${isFiltered ? 'in this view' : 'in all'}`}
+          {`${describeDayCount(total)} ${isFiltered ? 'found' : 'in all'}`}
         </p>
       )}
       {narrowedCategoryName ? (
@@ -166,7 +167,7 @@ function JournalSearch({
     <form
       role="search"
       aria-label="Finished lines"
-      className="flex min-w-0 flex-1 basis-64 items-center gap-2"
+      className="relative min-w-0 flex-1 basis-64"
       onSubmit={(event) => {
         event.preventDefault()
         onSubmit(value)
@@ -176,6 +177,7 @@ function JournalSearch({
         ref={ref}
         id={JOURNAL_SEARCH_ELEMENT_ID}
         type="search"
+        className="pointer-coarse:pr-12 pr-10"
         aria-label="Search finished lines"
         aria-invalid={isInvalid || undefined}
         aria-describedby={errorId}
@@ -192,8 +194,15 @@ function JournalSearch({
           if (target.value === '' && !isTyped) onClear()
         }}
       />
-      <Button type="submit" variant="outline">
-        Search
+      <Button
+        type="submit"
+        variant="ghost"
+        size="icon"
+        title="Search (Enter)"
+        aria-label="Search"
+        className="absolute inset-y-0 right-0 h-full text-muted-foreground"
+      >
+        <Search aria-hidden="true" />
       </Button>
     </form>
   )
@@ -227,18 +236,23 @@ function describeScope(
  * {@link CompletedTodosContent} shows it below the filters.
  * @param scope - The category and the period that the search looked in, or nothing.
  * @param onSearchEverywhere - Keeps the search and drops the category and the period. "Clear filters" stands above already.
- * @example <JournalEmpty isFiltered search="milk" scope="Work" onSearchEverywhere={widen} />
+ * @param namedCategory - The category that is called like the search, because that may be what the person wants.
+ * @example <JournalEmpty isFiltered search="milk" scope="Work" onSearchEverywhere={widen} … />
  */
 function JournalEmpty({
   isFiltered,
   search,
   scope,
   onSearchEverywhere,
+  namedCategory,
+  onShowCategory,
 }: {
   isFiltered: boolean
   search: string
   scope: string
   onSearchEverywhere: () => void
+  namedCategory: CompletedFilterCategory | undefined
+  onShowCategory: (categoryId: number) => void
 }) {
   if (!isFiltered)
     return (
@@ -254,9 +268,7 @@ function JournalEmpty({
     <div className="space-y-4 py-6">
       <div className="space-y-1">
         <p className="type-body font-medium">
-          {search
-            ? 'No finished line matches'
-            : 'No finished lines in this view'}
+          {search ? 'No finished line matches' : 'No finished lines found'}
         </p>
         <p className="text-sm text-muted-foreground">
           {match({ hasSearch: search !== '', hasScope: scope !== '' })
@@ -269,14 +281,27 @@ function JournalEmpty({
               () =>
                 `“${search}” is in no line. The search reads the words of the lines, not the names of categories.`,
             )
-            .otherwise(() => 'Your full history is still here.')}
+            .otherwise(
+              () => `None in ${scope}. Your other lines are still here.`,
+            )}
         </p>
       </div>
-      {search && scope ? (
-        <Button type="button" variant="outline" onClick={onSearchEverywhere}>
-          Search everywhere
-        </Button>
-      ) : null}
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        {search && scope ? (
+          <Button type="button" variant="outline" onClick={onSearchEverywhere}>
+            Search everywhere
+          </Button>
+        ) : null}
+        {namedCategory ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => onShowCategory(namedCategory.id)}
+          >
+            Show the category {namedCategory.name}
+          </Button>
+        ) : null}
+      </div>
     </div>
   )
 }
@@ -868,6 +893,21 @@ function CompletedTodosContent({
         search={search}
         scope={describeScope(selectedCategory?.name, period, customDateRange)}
         onSearchEverywhere={searchEverywhere}
+        namedCategory={availableCategories.find(
+          ({ id, name }) =>
+            id !== categoryId && name.toLowerCase() === search.toLowerCase(),
+        )}
+        onShowCategory={(namedId) => {
+          updateJournalUrl({
+            search: '',
+            direct: '',
+            period: '',
+            from: '',
+            to: '',
+            category: String(namedId),
+          })
+          journalRef.current?.focus({ preventScroll: true })
+        }}
       />
     ))
     .otherwise(() => (
@@ -911,6 +951,16 @@ function CompletedTodosContent({
                 tasks={async () => readWholeView(queryClient, scope)}
               />
             ) : null}
+            {isFiltered || !canLoadJournal ? (
+              <Button
+                type="button"
+                variant="link"
+                className={INLINE_BUTTON_CLASS}
+                onClick={clearFilters}
+              >
+                Clear filters
+              </Button>
+            ) : null}
           </JournalHeading>
         }
         description={
@@ -938,7 +988,6 @@ function CompletedTodosContent({
           period={period}
           categoryId={categoryId}
           includeSubcategories={includeSubcategories}
-          hasSearch={search !== '' || unsupportedFilter || unavailableCategory}
           onIncludeSubcategoriesChange={(include) =>
             narrow({ direct: include ? '' : '1' })
           }
@@ -963,7 +1012,6 @@ function CompletedTodosContent({
               to: format(range.to, 'yyyy-MM-dd'),
             })
           }}
-          onClear={clearFilters}
         />
       </div>
       {journalContent}

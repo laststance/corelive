@@ -36,41 +36,41 @@ const SHOWN_LINES = 5
  */
 function FirstSteps() {
   return (
-    <div className="space-y-5">
-      <ol className="space-y-3">
-        {[
-          <>
-            On your Mac, write a line in CoreLive and press <Kbd>⌘</Kbd>{' '}
-            <Kbd>Enter</Kbd>.
-          </>,
-          <>
-            Open Settings ▸ Account in CoreLive, and sign in with this account.
-          </>,
-          <>Press Connect this Mac. What you have finished comes here.</>,
-        ].map((step, index) => (
-          <li key={index} className="flex gap-3">
-            <span
-              aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs tabular-nums"
-            >
-              {index + 1}
-            </span>
-            <span className="type-body leading-6">{step}</span>
-          </li>
-        ))}
-      </ol>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* The filled button of the page is "Write a line in CoreLive". */}
-        <Button asChild variant="outline">
-          <MacDownloadLink>
-            <Download aria-hidden="true" />
-          </MacDownloadLink>
-        </Button>
-        <p className="type-small text-muted-foreground">
-          You have it already? Start with the first step.
-        </p>
-      </div>
-    </div>
+    <ol className="space-y-5">
+      {[
+        <div key="get" className="space-y-2.5">
+          <p>Get CoreLive for Mac, and open it.</p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button asChild>
+              <MacDownloadLink>
+                <Download aria-hidden="true" />
+              </MacDownloadLink>
+            </Button>
+            <p className="type-small text-muted-foreground">
+              You have it already? Go on with the next step.
+            </p>
+          </div>
+        </div>,
+        <p key="write">
+          Write one thing and press <Kbd>⌘</Kbd> <Kbd>Enter</Kbd>. That is a
+          finished line.
+        </p>,
+        <p key="connect">
+          Open Settings ▸ Account in CoreLive, sign in with this account, and
+          press Connect this Mac. Your finished lines come here.
+        </p>,
+      ].map((step, index) => (
+        <li key={step.key} className="flex gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs tabular-nums"
+          >
+            {index + 1}
+          </span>
+          <div className="type-body min-w-0 leading-6">{step}</div>
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -130,7 +130,15 @@ export function TodaySection({
             <time dateTime={day}>
               {formatCalendarDay(day, 'longWithWeekday')}
             </time>
-            {today.lastReceivedAt ? (
+            {journal.isPaused && lines.length > 0 ? (
+              // In the place of the sentence below, so nothing moves.
+              <span role="status" className="max-sm:block">
+                <span aria-hidden="true" className="max-sm:hidden">
+                  {' · '}
+                </span>
+                You are offline. These are the last loaded lines.
+              </span>
+            ) : today.lastReceivedAt ? (
               <LastReceived at={today.lastReceivedAt} day={day} />
             ) : null}
             {/* The second line that a phone will need. */}
@@ -169,7 +177,7 @@ export function TodaySection({
         .with({ isLoaded: true, hasLines: true }, () => (
           <>
             <TodayCount count={count} isExact={isCountExact} />
-            {isOutdated ? (
+            {isOutdated && !journal.isPaused ? (
               <TodayUnavailable
                 journal={journal}
                 hasLines
@@ -365,7 +373,7 @@ function TodayUnavailable({
 }: {
   journal: Pick<
     ReturnType<typeof useToday>['journal'],
-    'isPaused' | 'isFetching' | 'error'
+    'isPaused' | 'isFetching' | 'error' | 'errorUpdateCount' | 'errorUpdatedAt'
   >
   hasLines?: boolean
   isEverything?: boolean
@@ -374,9 +382,7 @@ function TodayUnavailable({
   if (journal.isPaused)
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        {hasLines
-          ? 'You are offline. These are the last loaded lines.'
-          : 'You are offline. Today shows up when you are back online.'}
+        You are offline. Today shows up when you are back online.
       </p>
     )
   const label = isEverything ? 'Retry all' : 'Retry today'
@@ -404,6 +410,10 @@ function TodayUnavailable({
               'The Dashboard could not reach the server. Check your connection. Nothing was changed.',
           )
           .otherwise(() => 'Today could not load. Nothing was changed.')}
+        {/* The same words again would look as if the button did nothing. */}
+        {journal.errorUpdateCount > 1
+          ? ` Last try: ${formatClockTime(new Date(journal.errorUpdatedAt))}.`
+          : null}
       </p>
       <Button
         type="button"

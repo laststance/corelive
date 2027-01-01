@@ -238,7 +238,7 @@ test('a day with one finished line says that it counts', () => {
   })
 
   // Assert
-  expect(screen.getByRole('heading', { name: 'started' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'quiet day' })).toBeVisible()
   expect(screen.getByText('One finished line. It counts.')).toBeVisible()
 })
 

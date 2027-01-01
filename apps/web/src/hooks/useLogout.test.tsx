@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { setCategoryNotice, useCategoryNotice } from '@/lib/categoryNotice'
+import { setCategoryNotice, useCategoryNews } from '@/lib/categoryNotice'
 import { keepUndo, readKeptUndo } from '@/lib/keptUndo'
 
 import { useLogout } from './useLogout'
@@ -64,25 +64,30 @@ test('after logging out the message about a category is gone', async () => {
   // Arrange
   signOut.mockResolvedValue(undefined)
   const { result, queryClient } = openSignedInPage()
-  const { result: notice } = renderHook(useCategoryNotice, {
+  const { result: notice } = renderHook(useCategoryNews, {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     ),
   })
-  act(() => setCategoryNotice(queryClient, { text: 'Work is deleted.' }))
-  expect(notice.current).toEqual({ text: 'Work is deleted.' })
+  act(() =>
+    setCategoryNotice(queryClient, {
+      text: 'Work is added.',
+      undo: { kind: 'create', id: 7, name: 'Work' },
+    }),
+  )
+  expect(notice.current.steps).toHaveLength(1)
 
   // Act
   await act(async () => result.current.logOut())
 
   // Assert
-  expect(notice.current).toBeNull()
+  expect(notice.current).toEqual({ text: null, steps: [] })
 })
 
 test('an answer that comes after the sign-out says nothing to the next account', () => {
   // Arrange: each account has a query client of its own.
   const [lastAccount, nextAccount] = [new QueryClient(), new QueryClient()]
-  const { result: notice } = renderHook(useCategoryNotice, {
+  const { result: notice } = renderHook(useCategoryNews, {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={nextAccount}>{children}</QueryClientProvider>
     ),
@@ -92,7 +97,7 @@ test('an answer that comes after the sign-out says nothing to the next account',
   act(() => setCategoryNotice(lastAccount, { text: 'Work is deleted.' }))
 
   // Assert
-  expect(notice.current).toBeNull()
+  expect(notice.current).toEqual({ text: null, steps: [] })
 })
 
 test('when logging out fails, the person still sees their lines and learns it', async () => {

@@ -198,8 +198,9 @@ export function useCategoryMutations({
       }
       if (!isExplaining()) notifyCategoryWriteFailed(error)
     },
-    onSettled: async () => {
-      await invalidateCategoryViews(queryClient)
+    onSettled: () => {
+      // In the background: the answer is here, and nobody waits for the other views.
+      void invalidateCategoryViews(queryClient)
       broadcastCategorySync()
     },
   })
@@ -248,8 +249,9 @@ export function useCategoryMutations({
       }
       if (!isExplaining()) notifyCategoryWriteFailed(error)
     },
-    onSettled: async () => {
-      await invalidateCategoryViews(queryClient)
+    onSettled: () => {
+      // In the background: the answer is here, and nobody waits for the other views.
+      void invalidateCategoryViews(queryClient)
       broadcastCategorySync()
     },
   })
@@ -288,8 +290,9 @@ export function useCategoryMutations({
         return
       if (!isExplaining()) notifyCategoryWriteFailed(error)
     },
-    onSettled: async () => {
-      await invalidateCategoryViews(queryClient)
+    onSettled: () => {
+      // In the background: the answer is here, and nobody waits for the other views.
+      void invalidateCategoryViews(queryClient)
       // Other windows hold their own category list; the delete reassigns
       // rows to the default category, so their copy is stale until told.
       broadcastCategorySync()
@@ -307,8 +310,9 @@ export function useCategoryMutations({
     onError: (error) => {
       if (!isExplaining()) notifyCategoryWriteFailed(error)
     },
-    onSettled: async () => {
-      await invalidateCategoryViews(queryClient)
+    onSettled: () => {
+      // In the background: the answer is here, and nobody waits for the other views.
+      void invalidateCategoryViews(queryClient)
       broadcastCategorySync()
     },
   })

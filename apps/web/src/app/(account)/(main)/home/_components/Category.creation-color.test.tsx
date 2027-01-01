@@ -72,10 +72,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-const { queryClient } = vi.hoisted(() => ({ queryClient: {} }))
+const { queryClient } = vi.hoisted(() => ({ queryClient: { current: {} } }))
 vi.mock('@tanstack/react-query', () => ({
-  // The message about the last change belongs to the client of the account.
-  useQueryClient: () => queryClient,
+  // The news and the typed name belong to the client of the account.
+  useQueryClient: () => queryClient.current,
   useQuery: () => ({ data: { categories: currentCategories.rows } }),
 }))
 vi.mock('@/lib/orpc/client-query', () => ({
@@ -99,6 +99,7 @@ beforeEach(() => {
   currentCategories.rows = [...CATEGORIES]
 })
 afterEach(() => {
+  queryClient.current = {}
   cleanup()
   vi.clearAllMocks()
   create.mockReset()
@@ -113,10 +114,7 @@ test('an explicit category color survives choosing and changing its parent', asy
     </SidebarProvider>,
   )
   await user.click(screen.getByRole('button', { name: 'Add category' }))
-  await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
-    'Design',
-  )
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Design')
   await user.click(screen.getByRole('button', { name: 'Select green color' }))
   // Act
   await user.click(screen.getByRole('combobox', { name: 'Inside' }))
@@ -144,10 +142,7 @@ test('an untouched color follows the selected parent and suggests an unused one 
     </SidebarProvider>,
   )
   await user.click(screen.getByRole('button', { name: 'Add category' }))
-  await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
-    'Design',
-  )
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Design')
   // Act
   await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Work' }))
@@ -181,18 +176,12 @@ test('successful creation resets the explicit color so the next child inherits i
     </SidebarProvider>,
   )
   await user.click(screen.getByRole('button', { name: 'Add category' }))
-  await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
-    'First',
-  )
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'First')
   await user.click(screen.getByRole('button', { name: 'Select green color' }))
   await user.click(screen.getByRole('button', { name: 'Create' }))
   // Act
   await user.click(screen.getByRole('button', { name: 'Add category' }))
-  await user.type(
-    screen.getByRole('textbox', { name: 'Category name' }),
-    'Second',
-  )
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Second')
   await user.click(screen.getByRole('combobox', { name: 'Inside' }))
   await user.click(screen.getByRole('option', { name: 'Work' }))
   await user.click(screen.getByRole('button', { name: 'Create' }))

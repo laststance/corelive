@@ -36,7 +36,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'A category in the list',
           covers: [],
-          text: 'Shows the finished lines of that category, with those of the categories inside it.',
+          text: 'Shows the finished lines of that category, with those of the categories inside it. “Activity” then counts only these.',
           fromData: ['Category.tsx: category.name'],
         },
         {
@@ -125,7 +125,7 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: 'Write a line in CoreLive',
-          text: 'Opens LiveEditor on this Mac. You write there, and each line that you finish shows up here when the Mac is connected. On a phone or a PC the button says where to write.',
+          text: 'Opens LiveEditor on this Mac. You write there, and each line that you finish shows up here when the Mac is connected. On a PC the button says where to write. A phone does not have it.',
           words: 'new add create',
         },
         {
@@ -298,6 +298,10 @@ export const DASHBOARD: ReferencePage = {
           text: 'Shows all finished lines again.',
         },
         {
+          name: 'Show the category',
+          text: 'Appears when no line has your word, but a category has that name. It shows the lines of that category.',
+        },
+        {
           name: 'Search everywhere',
           text: 'Appears when a period or a category has no line with your word. It searches in all lines.',
         },
@@ -321,7 +325,6 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Name',
-          covers: ['Name', 'Category name'],
           text: 'The name of the category, up to 30 characters.',
         },
         {
@@ -381,7 +384,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Undo',
-          text: 'Takes back what stands beside it: the last change of a category, or the theme that you chose here.',
+          text: 'Takes back what stands beside it: the last change of a category, or the theme that you chose here. Changes of categories go back one after the other.',
         },
         {
           name: 'Try again',

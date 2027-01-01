@@ -5,8 +5,8 @@ import { match } from 'ts-pattern'
 import { Button } from '@/components/ui/button'
 import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import {
-  setCategoryNotice,
-  useCategoryNotice,
+  finishCategoryUndo,
+  useCategoryNews,
   type CategoryUndo,
 } from '@/lib/categoryNotice'
 import { orpc } from '@/lib/orpc/client-query'
@@ -18,20 +18,22 @@ import { describeDayCount } from './describeDayCount'
 import { followCategory } from './journalLink'
 
 /**
- * One line that says what the last change of a category did, with Undo beside it.
+ * Says what the last change of a category did, with Undo beside it. After an Undo the change before it stands
+ * there with its own, so a person can go back step by step.
  *
- * "Manage categories" has it above its list, and the sidebar below its own, so the way back is still there
- * after the dialog is closed. An undo that is refused says why, and can be pressed again.
+ * "Manage categories" has it above its list. The sidebar has it at its end, outside of what scrolls, so it is
+ * always in view. An undo that is refused says why, and can be pressed again.
  * @example <CategoryNoticeLine />
  */
 export function CategoryNoticeLine({ className }: { className?: string }) {
   const queryClient = useQueryClient()
-  const notice = useCategoryNotice()
+  const { text, steps } = useCategoryNews()
+  const step = steps.at(-1)
   const textRef = useRef<HTMLParagraphElement>(null)
   const [isUndoing, setIsUndoing] = useState(false)
-  /** Why the undo of these very news did not work. */
+  /** Why the undo of this very step did not work. */
   const [refusal, setRefusal] = useState<{
-    undo: CategoryUndo
+    step: typeof step
     reason: string
   } | null>(null)
   const { deleteMutation, updateMutation, restoreMutation } =
@@ -69,52 +71,55 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
       })
       .exhaustive()
 
-  const undo = async (change: CategoryUndo): Promise<void> => {
+  const undoLast = async (): Promise<void> => {
     // A second press would send it again.
-    if (isUndoing) return
+    if (isUndoing || !step) return
     setIsUndoing(true)
     setRefusal(null)
     try {
-      const text = await takeBack(change)
-      setCategoryNotice(queryClient, { text })
-      // The button goes away with its news; the next news stand in the same place.
+      finishCategoryUndo(queryClient, step, await takeBack(step.undo))
+      // The button stays for the change before this one, or goes away with the last one.
       textRef.current?.focus()
     } catch (failure) {
-      setRefusal({ undo: change, reason: categoryFormError(failure) })
+      setRefusal({ step, reason: categoryFormError(failure) })
     } finally {
       setIsUndoing(false)
     }
   }
 
-  const change = notice?.undo
   return (
     <div
       className={cn(
         'flex flex-wrap items-center gap-x-3 gap-y-1 text-sm',
-        notice === null && 'sr-only',
+        text === null && !step && 'sr-only',
         className,
       )}
     >
       {/* Always there, so a screen reader hears a text that arrives. */}
-      <p
+      <div
         ref={textRef}
         data-category-notice
         role="status"
         tabIndex={-1}
         className="wrap-anywhere min-w-0 flex-1 basis-40 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        {notice?.text}
-        {refusal !== null && refusal.undo === change ? (
-          <span className="block text-destructive">{refusal.reason}</span>
+        {text ? <p>{text}</p> : null}
+        {step ? (
+          <p className={cn(text && 'text-muted-foreground')}>
+            {text ? `Before that: ${step.text}` : step.text}
+          </p>
         ) : null}
-      </p>
-      {change ? (
+        {refusal !== null && refusal.step === step ? (
+          <p className="text-destructive">{refusal.reason}</p>
+        ) : null}
+      </div>
+      {step ? (
         <Button
           type="button"
           variant="outline"
           size="sm"
           aria-disabled={isUndoing}
-          onClick={() => void undo(change)}
+          onClick={() => void undoLast()}
         >
           {isUndoing ? 'Undoing…' : 'Undo'}
         </Button>

@@ -290,7 +290,7 @@ test.each(['x'.repeat(201), 'One\0Two'])(
     expect(
       screen.getByText(/Edit your search to use up to 200 characters/),
     ).toBeVisible()
-    expect(screen.queryByText('0 in this view')).toBeNull()
+    expect(screen.queryByText('0 finished lines found')).toBeNull()
     expect(journal).not.toHaveBeenCalled()
 
     // Act
@@ -505,9 +505,7 @@ test('a category link filters the first journal page before the category list is
   )
 
   // Assert
-  expect(
-    await screen.findByText('No finished lines in this view'),
-  ).toBeVisible()
+  expect(await screen.findByText('No finished lines found')).toBeVisible()
   expect(
     screen.getByRole('combobox', { name: 'Filter finished lines by category' }),
   ).toHaveTextContent('Selected category')
@@ -914,7 +912,7 @@ test('switching a parent history to direct entries starts a fresh first page wit
   expect(await screen.findByText('Direct Work win')).toBeVisible()
   expect(screen.queryByText('Second child page')).toBeNull()
   expect(screen.queryByText('First child win')).toBeNull()
-  expect(screen.getByText('1 finished line in this view')).toBeVisible()
+  expect(screen.getByText('1 finished line found')).toBeVisible()
   expect(journal).toHaveBeenLastCalledWith(
     expect.objectContaining({
       categoryId: 1,
@@ -1255,7 +1253,7 @@ test('the lines of a view are copied as text, also the ones that are not loaded'
   await user.click(screen.getByRole('button', { name: 'Copy as text' }))
 
   // Assert
-  expect(await screen.findByText('Copied.')).toBeVisible()
+  expect(await screen.findByText('2 finished lines copied.')).toBeVisible()
   const text = await (await copied[0]!.getType('text/plain')).text()
   expect(text).toMatch(
     /^Wednesday, September 30, 2026\n.*Water the plants\n.*Buy new plants\n$/,

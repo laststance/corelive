@@ -1,6 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
+import type * as React from 'react'
 
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
@@ -52,8 +53,13 @@ export function RecentActivityCard({
   dataByDate,
   throughDate,
   isRefreshUnavailable = false,
+  categoryName,
+  titleAction,
 }: {
   isRefreshUnavailable?: boolean
+  /** The category that the page shows, when it is not all of them. */
+  categoryName?: string
+  titleAction?: React.ReactNode
   dataByDate: ReadonlyMap<string, HeatmapDay>
   throughDate: string
 }) {
@@ -74,12 +80,21 @@ export function RecentActivityCard({
     >
       <HomeSectionHeader
         title={
-          <h2 id="recent-heading" className="type-h3">
-            Last {period} days
-          </h2>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 id="recent-heading" className="type-h3">
+              Activity
+            </h2>
+            {categoryName ? (
+              <p className="type-small text-muted-foreground">
+                in {categoryName}
+              </p>
+            ) : null}
+            {titleAction}
+          </div>
         }
         description={
           <p aria-live="polite">
+            Last {period} days:{' '}
             <time dateTime={start}>{formatCalendarDay(start)}</time>
             {' – '}
             <time dateTime={end}>{formatCalendarDay(end)}</time>
@@ -92,22 +107,18 @@ export function RecentActivityCard({
           These days are from the last time they loaded.
         </p>
       ) : null}
-      <div className="@min-[48rem]/recent-activity:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] grid min-h-[22rem] min-w-0 content-start gap-x-12 gap-y-8">
+      <div className="@min-[48rem]/recent-activity:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] group/days grid min-h-[22rem] min-w-0 content-start gap-x-12 gap-y-8">
         <div className="min-w-0 space-y-5">
-          <dl className="flex flex-wrap gap-x-10 gap-y-3">
-            <div className="flex flex-col-reverse gap-0.5">
-              <dt className="type-small text-muted-foreground">
-                Finished lines
-              </dt>
-              <dd className="font-mono text-2xl font-medium tabular-nums">
+          <dl className="type-small flex flex-wrap gap-x-5 gap-y-1 text-muted-foreground">
+            <div className="flex flex-row-reverse items-baseline gap-1.5">
+              <dt>{total === 1 ? 'finished line' : 'finished lines'}</dt>
+              <dd className="font-mono text-base font-medium tabular-nums text-foreground">
                 {total}
               </dd>
             </div>
-            <div className="flex flex-col-reverse gap-0.5">
-              <dt className="type-small text-muted-foreground">
-                Days with a finished line
-              </dt>
-              <dd className="font-mono text-2xl font-medium tabular-nums">
+            <div className="flex flex-row-reverse items-baseline gap-1.5">
+              <dt>{activeDays === 1 ? 'day' : 'days'} with a finished line</dt>
+              <dd className="font-mono text-base font-medium tabular-nums text-foreground">
                 {activeDays}
               </dd>
             </div>
@@ -119,7 +130,6 @@ export function RecentActivityCard({
               No finished lines in this period.
             </p>
           ) : null}
-          <ActivityDaySelector days={days} onOpenDay={openDay} />
         </div>
         {total > 0 ? (
           <div className="min-w-0 space-y-2">
@@ -134,6 +144,10 @@ export function RecentActivityCard({
             />
           </div>
         ) : null}
+        {/* A mouse and the keyboard have the bars. A finger has little room there, and a chart can fail to load. */}
+        <div className="group-has-[[data-testid=daily-completions-chart]]/days:pointer-fine:hidden">
+          <ActivityDaySelector days={days} onOpenDay={openDay} />
+        </div>
       </div>
     </HomeSection>
   )

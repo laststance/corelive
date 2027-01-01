@@ -37,21 +37,9 @@ export const DashboardContent = function DashboardContent() {
         title="Dashboard"
         // A new account has nothing to search yet.
         actions={hasNoLines ? null : <JournalSearchButton />}
-        mainAction={<WriteLineButton />}
+        mainAction={<WriteLineButton isQuiet={hasNoLines} />}
         help={
           <>
-            <HelpTopic question="What do the numbers beside the categories count?">
-              All finished lines of a category, from all years. Press one to see
-              its lines in the Journal.
-            </HelpTopic>
-            <HelpTopic question="How do I rename, move or delete a category?">
-              Press Manage categories, then the category. Everything about it is
-              there, and Save keeps it.
-            </HelpTopic>
-            <HelpTopic question="What happens to the lines of a deleted category?">
-              They go to another category that you choose. Nothing is deleted
-              with it, and Undo brings the category back with its lines.
-            </HelpTopic>
             <HelpTopic question="What does the ring in some days mean?">
               It marks the fullest day of its month. Press a day to see what you
               finished on it.
@@ -76,6 +64,25 @@ export const DashboardContent = function DashboardContent() {
             </HelpTopic>
           </>
         }
+        helpGroup={{
+          title: 'Categories',
+          questions: (
+            <>
+              <HelpTopic question="What do the numbers beside the categories count?">
+                All finished lines of a category, from all years. Press one to
+                see its lines in the Journal.
+              </HelpTopic>
+              <HelpTopic question="How do I rename, move or delete a category?">
+                Press Manage categories, then the category. Everything about it
+                is there, and Save keeps it.
+              </HelpTopic>
+              <HelpTopic question="What happens to the lines of a deleted category?">
+                They go to another category that you choose. Nothing is deleted
+                with it, and Undo brings the category back with its lines.
+              </HelpTopic>
+            </>
+          ),
+        }}
       />
       <div className={PAGE_WIDTH_CLASS}>
         <Dashboard />

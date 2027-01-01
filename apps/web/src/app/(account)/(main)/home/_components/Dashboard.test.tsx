@@ -208,7 +208,7 @@ test.each(['failed', 'paused'])(
     expect(scrollIntoView).toHaveBeenCalledTimes(2)
     showRange('7 days')
     expect(screen.getByRole('combobox', { name: 'Day to view' })).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Last 7 days' })).toBeVisible()
+    expect(screen.getByText(/^Last 7 days:/)).toBeVisible()
     client.clear()
   },
 )
@@ -234,7 +234,7 @@ test('an offline refresh marks a cached empty year until activity is up to date'
   // Assert
   expect(
     await screen.findByText(
-      'Activity refresh paused. Showing the last loaded data.',
+      'You are offline. This is your year as it last loaded.',
     ),
   ).toBeVisible()
   expect(
@@ -293,7 +293,7 @@ test('a Sunday recap dismissed without storage stays dismissed after a failed re
   })
   expect(
     await screen.findByText(
-      'Activity could not refresh. Showing the last loaded data.',
+      'Your year could not refresh. This is how it last loaded.',
     ),
   ).toBeVisible()
   showRange('7 days')
@@ -444,9 +444,7 @@ test('a restored activity snapshot without date coverage shows no rest days unti
   )
 
   // Assert
-  expect(
-    screen.getByText('Activity is showing the last loaded data.'),
-  ).toBeVisible()
+  expect(screen.getByText('This is your year as it last loaded.')).toBeVisible()
   expect(screen.getByText('1 finished line')).toBeVisible()
   expect(screen.queryByText('Less')).toBeNull()
   expect(screen.queryByRole('combobox', { name: 'Day to view' })).toBeNull()

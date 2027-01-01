@@ -62,7 +62,7 @@ export function SaveImageButton({
             id={detailId}
             checked={withDetails}
             // The picture that is being made still has the old choice.
-            disabled={step === 'saving'}
+            disabled={step === 'saving' || !createImage}
             onCheckedChange={(checked) => {
               setWithDetails(checked === true)
               // The news below belongs to the picture without this change.
