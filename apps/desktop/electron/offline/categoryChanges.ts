@@ -257,10 +257,6 @@ export function deriveChanges(
     )
   }
 
-  /** Whether a change needs the id of a category that this request makes. It can only go after all others. */
-  const isLater = ({ field, value }: Change): boolean =>
-    (field === 'parentLocalId' || field === 'delete') && isNew(value)
-
   /** Finds the category that has the name and the place of a new one on a list. */
   const findOld = (
     list: List,
@@ -306,48 +302,46 @@ export function deriveChanges(
     clearMarker(binding, change.id, change.field)
     list = applyTo(list, change)
   }
-  for (const later of [false, true])
-    for (;;) {
-      const sent = operations.length
-      const wanted = findWanted(list).filter((change) => !isDeclined(change))
-      /** Whether a deletion would take the name of a new category that goes with the next sync. */
-      const isTooEarly = (change: Change): boolean =>
-        change.field === 'delete' &&
-        wanted.some(
-          (other) =>
-            other.field === 'create' &&
-            isAllowedOn(list, other) &&
-            !isAllowedOn(applyTo(list, change), other),
-        )
-      const takeAll = (...fields: Change['field'][]): boolean => {
-        for (const change of wanted)
-          if (
-            fields.includes(change.field) &&
-            isLater(change) === later &&
-            canGo(list, change) &&
-            !isTooEarly(change)
-          ) {
-            take(change)
-            // The others may wait for it, so a deletion goes alone.
-            if (change.field === 'delete') break
-          }
-        return operations.length > sent
-      }
-      if (takeAll('create', 'name')) continue
-      const ring = later ? [] : findRing(wanted, list)
-      if (ring.length) {
-        operations.push({
-          operationId: nextId(),
-          type: 'renameSet',
-          items: ring.map(({ id, value }) => ({
-            localId: id,
-            name: String(value),
-            expected: { name: list.get(id)!.name },
-          })),
-        })
-        for (const change of ring) list = applyTo(list, change)
-      } else if (!takeAll('color', 'parentLocalId') && !takeAll('delete')) break
+  for (;;) {
+    const sent = operations.length
+    const wanted = findWanted(list).filter((change) => !isDeclined(change))
+    /** Whether a deletion would take the name of a new category that goes with the next sync. */
+    const isTooEarly = (change: Change): boolean =>
+      change.field === 'delete' &&
+      wanted.some(
+        (other) =>
+          other.field === 'create' &&
+          isAllowedOn(list, other) &&
+          !isAllowedOn(applyTo(list, change), other),
+      )
+    const takeAll = (...fields: Change['field'][]): boolean => {
+      for (const change of wanted)
+        if (
+          fields.includes(change.field) &&
+          canGo(list, change) &&
+          !isTooEarly(change)
+        ) {
+          take(change)
+          // The others may wait for it, so a deletion goes alone.
+          if (change.field === 'delete') break
+        }
+      return operations.length > sent
     }
+    if (takeAll('create', 'name')) continue
+    const ring = findRing(wanted, list)
+    if (ring.length) {
+      operations.push({
+        operationId: nextId(),
+        type: 'renameSet',
+        items: ring.map(({ id, value }) => ({
+          localId: id,
+          name: String(value),
+          expected: { name: list.get(id)!.name },
+        })),
+      })
+      for (const change of ring) list = applyTo(list, change)
+    } else if (!takeAll('color', 'parentLocalId') && !takeAll('delete')) break
+  }
 
   // New categories that wait, because an old one on the dashboard has their name.
   const waiting = entries.flatMap(({ id, entry }) => {
@@ -357,8 +351,30 @@ export function deriveChanges(
   })
   if (operations.length) return operations
 
-  // Nothing can go. If the old one is still wanted, the dashboard would make the two one. So the person decides,
-  // and the changes that wait for it wait too.
+  // Nothing can go. A new category can wait for the deletion of the old one, and that deletion for the category
+  // that gets its lines, and so on. When that leads back to the first one, it goes on as the old one.
+  const findNeeded = (id: string): string | null => {
+    const parentId = entries.find((each) => each.id === id)?.entry.parentLocalId
+    if (!isNew(id) || parentId === undefined) return null
+    if (isNew(parentId)) return parentId
+    const oldId = waiting.find((each) => each.id === id)?.oldId
+    return oldId !== undefined && isDeletedHere(oldId)
+      ? findDestination(state, binding, oldId)
+      : null
+  }
+  const heir = waiting.find(({ id }) => {
+    let needed = findNeeded(id)
+    for (let step = 0; needed !== null && needed !== id; step++)
+      needed = step < entries.length ? findNeeded(needed) : null
+    return needed === id
+  })
+  if (heir) {
+    takePlace(binding, heir.id, heir.oldId)
+    return deriveChanges(state, binding, isListed, nextId)
+  }
+
+  // If the old one is still wanted, the dashboard would make the two one. So the person decides, and the changes
+  // that wait for it wait too.
   const asking = waiting.filter(({ oldId }) => !isDeletedHere(oldId))
   for (const { id, name } of asking)
     setMarker(binding, id, 'name', {
@@ -367,20 +383,15 @@ export function deriveChanges(
       serverValue: null,
     })
   if (asking.length) return []
-  // If the old one was deleted into one that needs the new one there, the new one goes on as the old one.
-  const heir = waiting.find(({ oldId }) =>
-    isNew(findDestination(state, binding, oldId)),
-  )
-  if (heir) {
-    takePlace(binding, heir.id, heir.oldId)
-    return deriveChanges(state, binding, isListed, nextId)
-  }
-  for (const change of findWanted(list))
-    if (
-      !(change.field === 'create' && findOld(last, change.value)) &&
-      !isLater(change) &&
-      !isDeclined(change)
-    )
+
+  for (const change of findWanted(list)) {
+    const { field, value } = change
+    const isWaiting =
+      field === 'create'
+        ? isNew(value.parentLocalId) || findOld(last, value) !== undefined
+        : (field === 'parentLocalId' || field === 'delete') && isNew(value)
+    if (!isWaiting && !isDeclined(change))
       operations.push(toOperation(change, list, nextId()))
+  }
   return operations
 }

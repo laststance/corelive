@@ -2177,4 +2177,79 @@ describe('a category that is made again with the name of an old one (#370)', () 
       { type: 'name-taken', categoryPath: 'Work', macValue: 'Work' },
     ])
   })
+
+  test('the Mac asks about a deletion that cannot go, also when a new category stands inside one that waits for it', async () => {
+    // Arrange: Work is deleted and made again with Calls inside. The website makes a Books of its own meanwhile.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+    ])
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: general,
+    })
+    await write(fx, { id: again, name: 'Work', text: 'Call Ada' })
+    await fx.command({
+      type: 'categoryCreate',
+      categoryId: home,
+      name: 'Calls',
+      color: 'green',
+      parentId: again,
+    })
+    fx.dashboard.webCreate('Books')
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(noteOf(await fx.file.read(), again)).toBe('Call Ada')
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { type: 'delete-blocked' },
+    ])
+  })
+
+  test('a move into a new category stays when the website refuses the deletion of the old main category', async () => {
+    // Arrange: the website makes a Books of its own right before the request arrives.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+    ])
+    const books = (await fx.file.read()).categories.find(
+      ({ name }) => name === 'Books',
+    )!.id
+    await write(fx, { id: home, name: 'Archive', text: 'Call Ada' })
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: books,
+      parentId: home,
+    })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: general,
+    })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webCreate('Books')
+
+    // Act
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(state.categories.find(({ id }) => id === books)?.parentId).toBe(home)
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Archive: 'green',
+      'Archive/Books': 'blue',
+      Books: 'blue',
+    })
+    expect((await fx.service.syncDetails()).rows).toEqual([])
+  })
 })

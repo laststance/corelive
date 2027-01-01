@@ -180,6 +180,15 @@ test.for<[string, CategoryLists, string[]]>([
     ['General (blue)', 'Home (blue)', 'Home / A (blue)'],
   ],
   [
+    'an old category goes into the new one that takes the place of a deleted one, and frees its own name',
+    {
+      website: list({ 2: ['Work'], 3: ['Home'] }),
+      wanted: list({ 2: ['Work', 4], 4: ['Home'], 5: ['Work'] }),
+      deletedInto: new Map([[3, 4]]),
+    },
+    ['General (blue)', 'Home (blue)', 'Home / Work (blue)', 'Work (blue)'],
+  ],
+  [
     'a deletion waits while it would take the name of a new category that goes with the next sync',
     {
       website: list({ 2: ['Work'], 3: ['Home'], 4: ['Work', 3] }),
@@ -427,4 +436,51 @@ test('a move that waits behind a question is not undone', async () => {
     'Work (blue)',
     'Work / Team (blue)',
   ])
+})
+
+test('a new category goes on as an old one only when the deletion of just that one needs it', async () => {
+  // Arrange: "Work" and "Home" both went into the category that is the new "Home" now.
+  const lists: CategoryLists = {
+    website: list({ 2: ['Work'], 3: ['Home'] }),
+    wanted: list({ 4: ['Work'], 5: ['Home'] }),
+    deletedInto: new Map([
+      [2, 5],
+      [3, 5],
+    ]),
+  }
+
+  // Act
+  const { state, website } = await syncLists(lists)
+
+  // Assert: another Mac that still deletes the old "Work" does not reach the new one.
+  const serverIds = state.binding!.serverCategoryIds
+  expect(describeList(website)).toEqual([
+    'General (blue)',
+    'Home (blue)',
+    'Work (blue)',
+  ])
+  expect(serverIds[categoryUuid(5)]).toBe(3)
+  expect(serverIds[categoryUuid(4)]).not.toBe(2)
+})
+
+test('the Mac asks about a ring of more names than the website takes in one change', async () => {
+  // Arrange: each of 17 categories gets the name of the next one.
+  const names = Array.from({ length: 17 }, (_, index) => `Name ${index}`)
+  const withNames = (shift: number): CategoryLists['website'] =>
+    list(
+      Object.fromEntries(
+        names.map((_, index) => [index + 2, [names[(index + shift) % 17]!]]),
+      ),
+    )
+
+  // Act
+  const { questions } = await syncLists({
+    website: withNames(0),
+    wanted: withNames(1),
+    deletedInto: new Map(),
+  })
+
+  // Assert
+  expect(questions).toHaveLength(17)
+  expect(questions[0]).toMatchObject({ type: 'name-taken', field: 'name' })
 })
