@@ -489,65 +489,31 @@ async function mutateRenameSet(
   })
 }
 
-/** Whether an operation can take the name or the place away from a category.
- * @example canFree({ type: 'delete', serverId: 7, ... }, 7) // => true
+/** Whether a category has the name and the place that a new one wants.
+ * @example await isNameTaken(user.id, createWork) // => true while the old Work is there
  */
-function canFree(operation: CategoryWireOperation, id: number): boolean {
-  switch (operation.type) {
-    case 'rename':
-    case 'reparent':
-    case 'delete':
-      return operation.serverId === id
-    case 'renameSet':
-      return operation.items.some((item) => item.serverId === id)
-    default:
-      return false
-  }
-}
-
-/**
- * Puts a new category right behind the operation that frees its name.
- *
- * Somebody can delete or rename "Work" and make a new "Work" while the Mac is offline, and released Macs send
- * the new one first. Taken for the old one, it would go away with it, and its note too. Every other operation
- * keeps its place: the deletion of another main category can move a subcategory up into the free name.
- *
- * @example await freeNamesFirst(user.id, [createWork, deleteWork, deleteHome]) // => [deleteWork, createWork, deleteHome]
- */
-async function freeNamesFirst(
+async function isNameTaken(
   userId: number,
-  operations: CategoryWireOperation[],
-): Promise<CategoryWireOperation[]> {
+  create: Extract<CategoryWireOperation, { type: 'create' }>,
+): Promise<boolean> {
   const categories = await db
-    .select({
-      id: categoryTable.id,
-      name: categoryTable.name,
-      parentId: categoryTable.parentId,
-    })
+    .select({ name: categoryTable.name, parentId: categoryTable.parentId })
     .from(categoryTable)
     .where(eq(categoryTable.userId, userId))
-  const ordered = [...operations]
-  for (const create of operations) {
-    if (create.type !== 'create') continue
-    const holder = categories.find(
-      (category) =>
-        category.parentId === create.parentId &&
-        normalizeCategoryName(category.name) ===
-          normalizeCategoryName(create.name),
-    )
-    if (!holder) continue
-    const place = ordered.indexOf(create)
-    const freedAt = ordered.findLastIndex((entry) => canFree(entry, holder.id))
-    if (freedAt < place) continue
-    ordered.splice(place, 1)
-    // The one that frees the name has moved up by one, so this is the place right behind it.
-    ordered.splice(freedAt, 0, create)
-  }
-  return ordered
+  return categories.some(
+    (category) =>
+      category.parentId === create.parentId &&
+      normalizeCategoryName(category.name) ===
+        normalizeCategoryName(create.name),
+  )
 }
 
 /**
- * Applies a bounded batch, one transaction per operation (EA3), in the order of {@link freeNamesFirst}.
+ * Applies a bounded batch in order, one transaction per operation (EA3).
+ *
+ * Only a new category whose name is taken waits until a later operation of the batch has freed the name.
+ * Somebody can delete or rename "Work" and make a new "Work" while the Mac is offline, and released Macs send
+ * the new one first. Taken for the old one, it would go away with it, and its note too.
  *
  * Only committed operations return receipts. If a later operation throws (5xx), earlier
  * receipts stay committed and are recovered through {@link syncCategoryReceipts}; a missing
@@ -559,12 +525,27 @@ export const syncCategoryApply = authMiddleware
   .input(CategorySyncApplyInputSchema)
   .output(CategorySyncApplyOutputSchema)
   .handler(async ({ input, context }) => {
+    const userId = context.user.id
     const receipts: SyncOutcome[] = []
-    for (const operation of await freeNamesFirst(
-      context.user.id,
-      input.operations,
-    ))
-      receipts.push(await applyCategoryOperation(context.user.id, operation))
+    let waiting: Extract<CategoryWireOperation, { type: 'create' }>[] = []
+    for (const operation of input.operations) {
+      if (
+        operation.type === 'create' &&
+        (await isNameTaken(userId, operation))
+      ) {
+        waiting.push(operation)
+        continue
+      }
+      receipts.push(await applyCategoryOperation(userId, operation))
+      const stillWaiting: typeof waiting = []
+      for (const create of waiting)
+        if (await isNameTaken(userId, create)) stillWaiting.push(create)
+        else receipts.push(await applyCategoryOperation(userId, create))
+      waiting = stillWaiting
+    }
+    // Nothing has freed these names, so each joins the category that has its name.
+    for (const create of waiting)
+      receipts.push(await applyCategoryOperation(userId, create))
     return { receipts }
   })
 
