@@ -48,7 +48,7 @@ test('saving sends the typed lines without blank rows, for the chosen category',
   await user.click(screen.getByRole('button', { name: 'Save' }))
 
   // Assert
-  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(await screen.findByText(/^Saved\./)).toBeVisible()
   expect(fake.api.categories.command).toHaveBeenCalledExactlyOnceWith(
     1,
     expect.objectContaining({
@@ -76,7 +76,7 @@ test('saved lines stay in the form when the window cannot read them back', async
   await user.click(screen.getByRole('button', { name: 'Save' }))
 
   // Assert
-  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(await screen.findByText(/^Saved\./)).toBeVisible()
   expect(field).toHaveValue('Run')
 })
 
@@ -107,7 +107,7 @@ test('lines that were not saved are still there after a restart, and go away wit
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Save' }))
-  await screen.findByText('Saved.')
+  await screen.findByText(/^Saved\./)
   unmount()
   await renderWithSettings(<DailyLinesSetting />)
 
@@ -212,7 +212,7 @@ test('repeated lines do not count, so a list that is short without them is saved
   await user.click(screen.getByRole('button', { name: 'Save' }))
 
   // Assert
-  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(await screen.findByText(/^Saved\./)).toBeVisible()
   expect(fake.api.categories.command).toHaveBeenCalledExactlyOnceWith(
     1,
     expect.objectContaining({ type: 'dailyLinesSet', lines: ['Run'] }),
@@ -250,7 +250,7 @@ test('while the list is being saved nothing can be typed that the answer would e
   answer(saved)
 
   // Assert
-  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(await screen.findByText(/^Saved\./)).toBeVisible()
   expect(field).toBeEnabled()
 })
 
@@ -266,7 +266,7 @@ test('emptying the field turns the daily lines off', async () => {
   await user.click(screen.getByRole('button', { name: 'Save' }))
 
   // Assert
-  expect(await screen.findByText('Saved.')).toBeVisible()
+  expect(await screen.findByText(/^Saved\./)).toBeVisible()
   expect(fake.api.categories.command).toHaveBeenCalledExactlyOnceWith(
     1,
     expect.objectContaining({ type: 'dailyLinesSet', lines: [] }),
@@ -296,5 +296,50 @@ test('a chosen category that is deleted meanwhile gives way to the default one',
       type: 'dailyLinesSet',
       categoryId: '00000000-0000-4000-8000-000000000001',
     }),
+  )
+})
+
+// Value: protects=the saved list from a change that somebody does not want; fails_when=the only way back is to undo the typing by hand, or the canceled lines are there again after a restart; no_claim=none beyond protects.
+test('Cancel brings the saved lines back, and is there only while something waits for Save', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const onChanged = vi.fn()
+  const { unmount } = await renderWithSettings(
+    <DailyLinesSetting onChanged={onChanged} />,
+    {
+      categories: CATEGORIES,
+      dailyLines: { categoryId: WORK.id, lines: ['Run'] },
+    },
+  )
+  const field = screen.getByRole('textbox', { name: 'Daily lines' })
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+  await user.type(field, '{Enter}Read')
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Add to' }),
+    'General',
+  )
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  // Assert
+  expect(field).toHaveValue('Run')
+  expect(field).toHaveFocus()
+  expect(screen.getByRole('combobox', { name: 'Add to' })).toHaveDisplayValue(
+    'Work',
+  )
+  expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+  expect(onChanged).toHaveBeenLastCalledWith(false)
+
+  // Act
+  unmount()
+  await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+    dailyLines: { categoryId: WORK.id, lines: ['Run'] },
+  })
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Daily lines' })).toHaveValue(
+    'Run',
   )
 })

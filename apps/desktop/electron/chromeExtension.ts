@@ -18,7 +18,7 @@ import {
 import { dirname, join } from 'node:path'
 
 import { log } from './logger'
-import { CHROME_EXTENSION_ORIGIN } from './mcp/protocol'
+import { CHROME_EXTENSION_ORIGINS } from './mcp/protocol'
 
 /** The name the extension asks Chrome for. */
 const HOST_NAME = 'com.corelive.app'
@@ -74,7 +74,7 @@ export function createChromeExtension({
     description: 'CoreLive for Mac',
     path: helper,
     type: 'stdio',
-    allowed_origins: [CHROME_EXTENSION_ORIGIN],
+    allowed_origins: CHROME_EXTENSION_ORIGINS,
   }
   const hostFile = `${JSON.stringify(host, null, 2)}\n`
 

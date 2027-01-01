@@ -4,6 +4,7 @@ import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
 import { CATEGORY_NAME_MAX_LENGTH } from '@corelive/desktop-contract/category-validator'
 import type { WorkspaceCommand } from '@corelive/desktop-contract/offline-workspace-v2'
 import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
+import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { pickUnusedCategoryColor } from '@corelive/live-editor/pickUnusedCategoryColor'
 import { Button } from '@corelive/live-editor/ui/button'
 import { useCallback, useId, useRef, useState } from 'react'
@@ -72,6 +73,15 @@ function fieldsOf(command: WorkspaceCommand): Partial<CategoryFields> {
   }
 }
 
+/** Tells whether the writer changed a field since it was shown or saved.
+ * @example isDifferent({ ...shown, name: 'Plans' }, shown) // => true
+ */
+const isDifferent = (now: CategoryFields, shown: CategoryFields): boolean =>
+  now.name !== shown.name ||
+  now.color !== shown.color ||
+  now.parentId !== shown.parentId ||
+  now.notesOnly !== shown.notesOnly
+
 export type CategoryPanelMode =
   { kind: 'create'; initialName: string } | { kind: 'edit'; categoryId: string }
 
@@ -86,6 +96,8 @@ interface CategoryManagementPanelProps {
    * @param message - What became of a deleted category, which nobody can see in the list.
    */
   onSaved?: (message?: string) => void
+  /** Says whether the form has a change that is not saved, so that nobody closes it over that change. */
+  onChanged?: (isChanged: boolean) => void
 }
 
 /**
@@ -105,6 +117,7 @@ export function CategoryManagementPanel({
   onCommand,
   onDone,
   onSaved = (): void => onDone(),
+  onChanged,
 }: CategoryManagementPanelProps) {
   /** The id of the category that Create makes, the same one for every try. */
   const [newId] = useState(() => crypto.randomUUID())
@@ -167,6 +180,9 @@ export function CategoryManagementPanel({
     parentId === shown.parentId || roots.some(({ id }) => id === parentId)
       ? parentId
       : null
+
+  const isChanged = isDifferent({ name, color, parentId, notesOnly }, shown)
+  useCycleEffect(() => onChanged?.(isChanged), [isChanged])
 
   /** Shows why a command was refused; the form stays open and keeps what was typed (DA8).
    * @example explain(command, outcome)
@@ -476,7 +492,7 @@ export function CategoryManagementPanel({
             type="button"
             size="sm"
             variant="outline"
-            className="text-destructive hover:text-destructive"
+            className="self-start text-destructive hover:text-destructive"
             disabled={busy || !destination}
             onClick={remove}
           >

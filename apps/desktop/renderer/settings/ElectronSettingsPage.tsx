@@ -1,16 +1,14 @@
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
-import { ThemeSelector } from '@corelive/live-editor/ui/ThemeSelector'
-import { ChevronDown } from 'lucide-react'
-import { useRef, useState, useTransition, type ReactNode } from 'react'
+import { useRef, useState, useTransition } from 'react'
 
 import { MoveForSettings, useAppPlace } from '../MoveToApplications'
 
 import { AccountSection } from './account/AccountSection'
 import { SyncDetailsPage } from './account/SyncDetailsPage'
-import { AgentsSection } from './agents/AgentsSection'
-import { CopyText } from './agents/CopyText'
+import { AgentsSettings } from './agents/AgentsSettings'
 import { AppUpdateSettings } from './AppUpdateSettings'
+import { ChromeSettings } from './ChromeSettings'
 import { CompactHeaderSetting } from './CompactHeaderSetting'
 import { DailyLinesSetting } from './DailyLinesSetting'
 import {
@@ -29,15 +27,16 @@ import {
 } from './PanelToggle'
 import { SettingRow, SettingsGroup } from './SettingRow'
 import {
-  findSection,
-  SettingsNavigation,
+  findPlace,
+  showSetting,
   type SettingsSectionName,
-} from './SettingsNavigation'
+} from './settingsIndex'
+import { SettingsNavigation } from './SettingsNavigation'
 import { useSettings } from './SettingsProvider'
 import { SettingsSection } from './SettingsSection'
 import { ShortcutOpeningSoundSetting } from './ShortcutOpeningSoundSetting'
+import { ThemeSettings } from './ThemeSettings'
 import { TodayEmberSetting } from './TodayEmberSetting'
-import { useThemePersistence } from './useThemePersistence'
 
 /**
  * Reads whether the Dock shows CoreLive; config.json keeps the opposite, "hideAppIcon" (#112).
@@ -71,59 +70,6 @@ const loadStartAtLogin = async (): Promise<boolean> =>
 const saveStartAtLogin = async (enabled: boolean): Promise<boolean> =>
   (await window.settingsAPI?.settings.setStartAtLogin(enabled)) ?? false
 
-/** Reads whether Chrome's file for CoreLive exists, the single source of truth for this switch. */
-const loadChromeExtension = async (): Promise<boolean> =>
-  (await window.settingsAPI?.settings.getChromeExtension()) ?? false
-
-/** Writes or deletes Chrome's file for CoreLive through main. */
-const saveChromeExtension = async (enabled: boolean): Promise<boolean> =>
-  (await window.settingsAPI?.settings.setChromeExtension(enabled)) ?? false
-
-/** The switch that lets the extension reach CoreLive. Outside Applications it only stays to turn it off.
- * @example <ChromeSwitch canTurnOn onConfirmed={setIsChromeOn} onTurnedOn={openSteps} />
- */
-function ChromeSwitch({
-  canTurnOn,
-  onConfirmed,
-  onTurnedOn,
-}: {
-  canTurnOn: boolean
-  onConfirmed: (isOn: boolean) => void
-  /** Somebody turned it on just now, so what is left to do has to be seen. */
-  onTurnedOn: () => void
-}) {
-  return (
-    <NativeSwitchRow
-      id="chrome-extension"
-      label="Chrome extension"
-      description="Lets the button in Chrome reach CoreLive. While this is off, CoreLive takes nothing from Chrome."
-      defaultValue={false}
-      load={loadChromeExtension}
-      save={async (isOn) => {
-        const isSaved = await saveChromeExtension(isOn)
-        if (isSaved && isOn) onTurnedOn()
-        return isSaved
-      }}
-      canTurnOn={canTurnOn}
-      onConfirmed={onConfirmed}
-    />
-  )
-}
-
-/** One numbered step of setting up the Chrome extension.
- * @example <Step number={1}>Open the folder of the extension.</Step>
- */
-function Step({ number, children }: { number: number; children: ReactNode }) {
-  return (
-    <li className="flex items-baseline gap-2">
-      <span aria-hidden="true" className="text-muted-foreground tabular-nums">
-        {number}.
-      </span>
-      <div className="min-w-0 flex-1">{children}</div>
-    </li>
-  )
-}
-
 /** Puts the window away; main shows the same page the next time.
  * @example if (event.key === 'Escape') closeSettings()
  */
@@ -133,7 +79,7 @@ const closeSettings = (): void =>
 /**
  * The bundled Settings window's page (#216 D5, DA1).
  *
- * Opens with Application so Dock, menu bar and startup preferences are immediately visible.
+ * Opens with General so Dock, menu bar and startup preferences are immediately visible.
  * The window hides when another app is clicked, so the open section and its
  * place stay for the next time. It stays beside LiveEditor, where most settings are seen. Opening Sync details keeps the sections mounted so Back can restore
  * focus without reloading preferences. Controls use the local preload bridge.
@@ -145,12 +91,11 @@ const closeSettings = (): void =>
  */
 export const ElectronSettingsPage = function ElectronSettingsPage() {
   const { api, saveFailed } = useSettings()
-  const themePersistence = useThemePersistence()
   const place = useAppPlace(api.place)
   const needsMove = place?.needsMove === true
   const [isResettingPopoverSize, startResetSizeTransition] = useTransition()
   const [view, setView] = useState<SettingsSectionName | 'sync-details'>(
-    'Application',
+    'General',
   )
   /** Counts what the menus asked for. A new look for updates starts without the error of an old one. */
   const [visit, setVisit] = useState(0)
@@ -159,10 +104,8 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
   const [hidesOnAppSwitch, setHidesOnAppSwitch] = useState(false)
   const [isInMenuBar, setIsInMenuBar] = useState(true)
   const [sizeAnswer, setSizeAnswer] = useState<string | null>(null)
-  const [isFolderMissing, setIsFolderMissing] = useState(false)
-  const [isChromeOn, setIsChromeOn] = useState(false)
-  const [areStepsOpen, setAreStepsOpen] = useState(false)
   const [isDailyLinesChanged, setIsDailyLinesChanged] = useState(false)
+  const [isCategoryChanged, setIsCategoryChanged] = useState(false)
 
   useCycleEffect(
     () =>
@@ -175,15 +118,16 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
     [api],
   )
 
-  // The menus lead to one section, also while this window shows another one.
+  // The menus lead to one place, also while this window shows another one.
   useCycleEffect(
     () =>
       api.onOpenSection((name) => {
-        const wanted = findSection(name)
-        if (!wanted) return
-        setView(wanted)
+        const place = findPlace(name)
+        if (!place) return
+        setView(place.section)
         setVisit((count) => count + 1)
         window.scrollTo(0, 0)
+        if (place.setting) showSetting(place.setting)
       }),
     [api],
   )
@@ -193,9 +137,10 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
     void window.settingsAPI?.settings
       .lastSection(null)
       .then((name) => {
-        const last = findSection(name)
-        if (last)
-          setView((current) => (current === 'Application' ? last : current))
+        const last = findPlace(name)
+        if (!last) return
+        setView((current) => (current === 'General' ? last.section : current))
+        if (last.setting) showSetting(last.setting)
       })
       .catch(() => undefined)
   }, [])
@@ -203,6 +148,21 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
     setView(name)
     void window.settingsAPI?.settings.lastSection(name).catch(() => undefined)
   }
+
+  /** A press on the name of a control gives it the focus where it stands. The browser would scroll to one near an edge. */
+  useCycleEffect(() => {
+    const press = (event: MouseEvent): void => {
+      if (!(event.target instanceof Element) || event.defaultPrevented) return
+      const control = event.target.closest('label')?.control
+      // A press on the control itself already leaves the page where it is.
+      if (!control || control.contains(event.target)) return
+      event.preventDefault()
+      control.focus({ preventScroll: true })
+      control.click()
+    }
+    window.addEventListener('click', press)
+    return (): void => window.removeEventListener('click', press)
+  }, [])
 
   /** Escape puts the window away, unless a dialog, a field or a page over the sections has taken it. */
   useCycleEffect(() => {
@@ -241,12 +201,6 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
       )
     })
   }
-  const showExtensionFolder = async (): Promise<void> => {
-    const isShown = await window.settingsAPI?.settings
-      .showChromeExtensionFolder()
-      .catch(() => false)
-    setIsFolderMissing(isShown === false)
-  }
 
   // The Spaces toggle only applies on macOS.
   const isMac = window.settingsAPI?.platform === 'darwin'
@@ -259,14 +213,17 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
         }
         section={view === 'sync-details' ? null : view}
         onSelect={openSection}
-        unsaved={isDailyLinesChanged ? 'Daily lines' : null}
+        unsaved={[
+          ...(isDailyLinesChanged ? (['Daily lines'] as const) : []),
+          ...(isCategoryChanged ? (['Categories'] as const) : []),
+        ]}
       >
         <LiveEditorSettings>
           {({ opacity, shortcuts, config, hasShortcut }) => (
             <>
               <SettingsSection
-                label="Application"
-                about="How CoreLive starts, and where you see its icon."
+                label="General"
+                about="How CoreLive starts, where you see its icon, and new versions."
               >
                 <SettingsGroup title="Icons and start">
                   <NativeSwitchRow
@@ -306,24 +263,104 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
                   )}
                 </SettingsGroup>
                 {needsMove && (
-                  <SettingsGroup title="Applications folder">
+                  <SettingsGroup
+                    title="Applications folder"
+                    setting="applications-folder"
+                  >
                     <MoveForSettings api={api.place} place={place} />
                   </SettingsGroup>
                 )}
+                <SettingsGroup title="Updates" setting="updates">
+                  <AppUpdateSettings key={visit} />
+                </SettingsGroup>
+                <SettingsGroup title="This window">
+                  <SettingRow
+                    id="settings-window-size"
+                    label="Size of this window"
+                    description={
+                      sizeAnswer ? (
+                        <span role="status">{sizeAnswer}</span>
+                      ) : (
+                        'Drag an edge to change it.'
+                      )
+                    }
+                  >
+                    <Button
+                      id="settings-window-size"
+                      variant="outline"
+                      size="sm"
+                      aria-label="Reset size"
+                      aria-describedby="settings-window-size-description"
+                      disabled={isResettingPopoverSize}
+                      onClick={handleResetPopoverSize}
+                    >
+                      Reset size
+                    </Button>
+                  </SettingRow>
+                  {config}
+                </SettingsGroup>
               </SettingsSection>
 
               <SettingsSection
                 label="Appearance"
-                about="The colors of LiveEditor, of Your year and of this window."
+                about="How CoreLive looks on this Mac."
               >
-                <ThemeSelector
-                  persistence={themePersistence}
-                  device="this Mac"
-                  modeHint="System changes with your Mac, for example at sunset."
-                  paletteHint="The strip in each picture has the colors of your days in Your year."
-                />
+                <ThemeSettings />
+                <EditorTextSettings />
+                {opacity}
               </SettingsSection>
 
+              <SettingsSection
+                label="LiveEditor"
+                about="LiveEditor is the window that you write in."
+              >
+                <SettingsGroup title="Window">
+                  <PanelToggle
+                    id="show-on-all-desktops"
+                    setting={VISIBLE_ON_ALL_WORKSPACES_SETTING}
+                    label="Show on all desktops"
+                    description="LiveEditor stays in sight when you go to another desktop or a fullscreen app."
+                    disabled={!isMac}
+                    note={
+                      !isMac && (
+                        <p className="type-small leading-5 text-muted-foreground">
+                          This option only applies on macOS.
+                        </p>
+                      )
+                    }
+                  />
+                  <PanelToggle
+                    id="keep-on-top"
+                    setting={LIVE_EDITOR_PIN_SETTING}
+                    label="Keep on top"
+                    description={
+                      hidesOnAppSwitch
+                        ? 'Turn off “Hide when switching apps” to use it. A window that goes away cannot stay on top.'
+                        : 'LiveEditor stays above your other windows.'
+                    }
+                    disabled={hidesOnAppSwitch}
+                  />
+                  <PanelToggle
+                    id="hide-when-switching-apps"
+                    setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
+                    label="Hide when switching apps"
+                    onValue={setHidesOnAppSwitch}
+                    description={
+                      hasShortcut
+                        ? 'LiveEditor goes away when you click another app. Your writing is saved, and its shortcut brings it back.'
+                        : 'LiveEditor goes away when you click another app. Your writing is saved. No shortcut is set, so its icon has to bring it back.'
+                    }
+                  />
+                </SettingsGroup>
+                <SettingsGroup title="Around the note">
+                  <CompactHeaderSetting />
+                  <LiveEditorStatusSetting />
+                  <TodayEmberSetting />
+                </SettingsGroup>
+                <SettingsGroup title="When a line is finished">
+                  <FinishedLineSettings />
+                </SettingsGroup>
+              </SettingsSection>
               <SettingsSection
                 label="Shortcuts & sound"
                 about="Keys that bring CoreLive to the front from any app."
@@ -348,62 +385,8 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
               </SettingsSection>
 
               <SettingsSection
-                label="LiveEditor"
-                about="LiveEditor is the window that you write in."
-              >
-                <SettingsGroup title="Text">
-                  <EditorTextSettings />
-                </SettingsGroup>
-                <SettingsGroup title="Window">
-                  {opacity}
-                  <PanelToggle
-                    setting={VISIBLE_ON_ALL_WORKSPACES_SETTING}
-                    label="Show on all desktops"
-                    description="LiveEditor stays in sight when you go to another desktop or a fullscreen app."
-                    disabled={!isMac}
-                    note={
-                      !isMac && (
-                        <p className="type-small leading-5 text-muted-foreground">
-                          This option only applies on macOS.
-                        </p>
-                      )
-                    }
-                  />
-                  <PanelToggle
-                    setting={LIVE_EDITOR_PIN_SETTING}
-                    label="Keep on top"
-                    description={
-                      hidesOnAppSwitch
-                        ? 'Turn off “Hide when switching apps” to use it. A window that goes away cannot stay on top.'
-                        : 'LiveEditor stays above your other windows.'
-                    }
-                    disabled={hidesOnAppSwitch}
-                  />
-                  <PanelToggle
-                    setting={LIVE_EDITOR_HIDE_ON_APP_SWITCH_SETTING}
-                    label="Hide when switching apps"
-                    onValue={setHidesOnAppSwitch}
-                    description={
-                      hasShortcut
-                        ? 'LiveEditor goes away when you click another app. Your writing is saved, and its shortcut brings it back.'
-                        : 'LiveEditor goes away when you click another app. Your writing is saved. No shortcut is set, so its icon has to bring it back.'
-                    }
-                  />
-                </SettingsGroup>
-                <SettingsGroup title="Around the note">
-                  <CompactHeaderSetting />
-                  <LiveEditorStatusSetting />
-                  <TodayEmberSetting />
-                </SettingsGroup>
-              </SettingsSection>
-              <SettingsSection
-                label="Finished lines"
-                about="⌘ return finishes the line that you wrote. Here you choose what happens to it then."
-              >
-                <FinishedLineSettings />
-              </SettingsSection>
-              <SettingsSection
                 label="Daily lines"
+                setting="daily-lines"
                 about="Things that you do every day, written into a note for you."
               >
                 <DailyLinesSetting onChanged={setIsDailyLinesChanged} />
@@ -411,145 +394,30 @@ export const ElectronSettingsPage = function ElectronSettingsPage() {
 
               <SettingsSection
                 label="Categories"
+                setting="categories"
                 about="Each category has a note of its own, such as one for work and one for home."
               >
-                <OfflineCategoryManagement />
-              </SettingsSection>
-
-              <AgentsSection />
-
-              <SettingsSection
-                label="Chrome"
-                about="A button in Chrome adds the page that you read to your finished lines."
-              >
-                <ChromeSwitch
-                  canTurnOn={!needsMove}
-                  onConfirmed={setIsChromeOn}
-                  onTurnedOn={() => setAreStepsOpen(true)}
-                />
-                {needsMove ? (
-                  <p className="type-small leading-5">
-                    Chrome finds CoreLive only in your Applications folder. Move
-                    it there in Settings ▸ Application first.
-                  </p>
-                ) : (
-                  // Needed once, so it is closed.
-                  <details
-                    className="group/steps"
-                    open={areStepsOpen}
-                    onToggle={(event) =>
-                      setAreStepsOpen(event.currentTarget.open)
-                    }
-                  >
-                    <summary className="-mx-2 flex w-fit cursor-pointer list-none items-center gap-2 rounded px-2 py-1 type-small font-medium outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
-                      How to add it to Chrome
-                      <ChevronDown
-                        aria-hidden="true"
-                        className="size-4 text-muted-foreground group-open/steps:rotate-180"
-                      />
-                    </summary>
-                    <ol className="space-y-4 pt-3">
-                      <Step number={1}>
-                        <div className="settings-action-row flex items-center justify-between gap-4">
-                          <span>Open the folder of the extension.</span>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void showExtensionFolder()}
-                          >
-                            Show extension folder
-                          </Button>
-                        </div>
-                        {isFolderMissing && (
-                          <p role="alert" className="text-xs text-destructive">
-                            Could not open the folder. Install CoreLive again
-                            from its download page.
-                          </p>
-                        )}
-                      </Step>
-                      <Step number={2}>
-                        <p className="mb-2">
-                          In Chrome, open this page, turn on Developer mode, and
-                          drop the folder there. This window waits for you.
-                        </p>
-                        <CopyText label="Copy the address">
-                          chrome://extensions
-                        </CopyText>
-                      </Step>
-                      <Step number={3}>
-                        {isChromeOn
-                          ? 'The switch above is on, so press the CoreLive button in the toolbar of Chrome.'
-                          : 'Turn on the switch above.'}
-                      </Step>
-                    </ol>
-                  </details>
-                )}
+                <OfflineCategoryManagement onChanged={setIsCategoryChanged} />
               </SettingsSection>
 
               <SettingsSection
-                label="Updates"
-                about="CoreLive looks for new versions, and asks before it downloads one."
+                label="Connections"
+                about="AI agents and Chrome work with CoreLive only when you allow it here."
               >
-                <AppUpdateSettings key={visit} />
-              </SettingsSection>
-
-              <SettingsSection
-                label="Advanced"
-                about="Most people never need these."
-              >
-                <SettingRow
-                  id="settings-window-size"
-                  label="Size of this window"
-                  description={
-                    sizeAnswer ? (
-                      <span role="status">{sizeAnswer}</span>
-                    ) : (
-                      'Drag an edge to change it.'
-                    )
-                  }
+                <AgentsSettings />
+                <SettingsGroup
+                  title="Chrome"
+                  // The switch is not there then, and the sentence says why.
+                  setting={needsMove ? 'chrome-extension' : undefined}
                 >
-                  <Button
-                    id="settings-window-size"
-                    variant="outline"
-                    size="sm"
-                    aria-label="Reset size"
-                    aria-describedby="settings-window-size-description"
-                    disabled={isResettingPopoverSize}
-                    onClick={handleResetPopoverSize}
-                  >
-                    Reset size
-                  </Button>
-                </SettingRow>
-                {config}
+                  <ChromeSettings canConnect={!needsMove} />
+                </SettingsGroup>
               </SettingsSection>
 
               <AccountSection
                 headingRef={accountHeadingRef}
                 onOpenSyncDetails={() => setView('sync-details')}
               />
-              <SettingsSection
-                label="Help"
-                about="Answers for each window, setting and key of CoreLive."
-              >
-                <SettingRow
-                  id="documentation"
-                  label="Documentation"
-                  description="Opens in your browser."
-                >
-                  <Button
-                    id="documentation"
-                    variant="outline"
-                    size="sm"
-                    aria-label="Open documentation"
-                    aria-describedby="documentation-description"
-                    onClick={() =>
-                      void window.settingsAPI?.settings.openDocumentation()
-                    }
-                  >
-                    Open
-                  </Button>
-                </SettingRow>
-              </SettingsSection>
               {/* It stays at the edge of the window, because the changed control can be anywhere above. */}
               {saveFailed && (
                 <p
