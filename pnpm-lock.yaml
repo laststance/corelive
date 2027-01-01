@@ -71,7 +71,7 @@ overrides:
   '@esbuild-kit/core-utils>esbuild': 0.25.12
   semver@>=7 <7.8.6: 7.8.6
 
-pnpmfileChecksum: sha256-PJqaOi0LqC+jTwgrz6xwfH0B7wS6SG+ycoIyW/PykZc=
+pnpmfileChecksum: sha256-sS1pcjDK/4TIczA20DyL8NrnIeztCbUcbs6nXq02CH4=
 
 importers:
 

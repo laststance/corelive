@@ -52,6 +52,6 @@ onlyBuiltDependencies:
 overrides:
   # drizzle-kit brings esbuild 0.18.20 through this package.
   '@esbuild-kit/core-utils>esbuild': 0.25.12
-  # electron-builder asks for semver ~7.7.3.
+  # electron-builder and electron-updater, which ships in the Mac app, ask for semver ~7.7.3.
   'semver@>=7 <7.8.6': 7.8.6
 verifyStoreIntegrity: true

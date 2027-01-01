@@ -50,7 +50,7 @@ You need [Docker](https://docs.docker.com/get-docker/), [pnpm](https://pnpm.io/)
 
 `pnpm electron:dev` starts the Mac app together with the web app. `pnpm build:assets && pnpm electron:build:ts && pnpm electron` starts it alone.
 
-Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, the theme check, and Fallow. Tests that need a real database run with `pnpm test:db`.
+Run `pnpm validate` before you commit. It runs the tests, ESLint, the type check, the build, sherif, Fallow, and the checks of the theme, the help and the workspace. Tests that need a real database run with `pnpm test:db`.
 
 `pnpm check:help` compares the help in `apps/web/src/app/(site)/help/_content` with the app. It fails when a setting, menu item, button, key, or agent tool has no help, or when the help names one that is gone. After a change of LiveEditor or Settings, `pnpm build:assets && pnpm electron:build:ts && pnpm help:pictures` makes the pictures of the help again.
 
