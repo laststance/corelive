@@ -71,7 +71,7 @@ These commands draw the real screens with test data in a headless browser. They 
 
 Run `pnpm build:assets && pnpm electron:build:ts` once before the first two. For motion, record with `pnpm qa:browser video-start <file>`, and look at the frames. `pnpm benchmark:offline` measures how long keeping a line takes.
 
-The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`.
+The start page of the website shows pictures of the real app. After a change of LiveEditor or of the Chrome extension, take them again with `pnpm site:pictures`. The pictures of the Chrome Web Store come from `pnpm store:pictures`, and its texts stand in `apps/desktop/chrome-extension/store/listing.md`. How a new version of the extension gets there stands in `.github/workflows/release-chrome-extension.yml`.
 
 `pnpm dmg:picture` draws the picture in the window of the DMG. Run it after a change of the places of the icons in `apps/desktop/electron-builder.json`.
 

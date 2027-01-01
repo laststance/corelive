@@ -350,6 +350,12 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 **Settings ▸ AI agents** has one line for each agent: its name, its state in words below the name, and one outlined button at the right, in the same row as every other setting. No agent has a logo or a filled button. The next step and a failure stand in the row itself, and stay until the state changes. A command there stands in `CodeLine` too.
 
+### The small window in Chrome
+
+One filled button, and the message below it in one sentence. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
+
+The pictures in the Chrome Web Store show the real windows at twice their size on the quiet fill, each with one sentence. The two promo pictures have the icon of the app, one finished line, and days of a year on dark paper.
+
 ### The heatmap
 
 One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
