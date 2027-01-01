@@ -21,6 +21,23 @@ test('every letter is there after CoreLive was quit right after typing', async (
   await expect.poll(async () => again.note.inputValue()).toBe(writing)
 })
 
+test('CoreLive ends when macOS asks it to, and every letter is there', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  const writing = 'Ask Ada for the photos of the garden'
+
+  // Act
+  await app.type(writing)
+  app.askToEnd()
+  await app.hasQuit()
+
+  // Assert
+  const again = await mac.openCoreLive()
+  await expect.poll(async () => again.note.inputValue()).toBe(writing)
+})
+
 test('what CoreLive calls “Saved on this Mac” is there after a crash', async ({
   mac,
 }) => {
