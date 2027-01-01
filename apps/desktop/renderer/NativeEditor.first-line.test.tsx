@@ -1442,6 +1442,43 @@ test.each([
   },
 )
 
+// Value: protects=letters for the note that stays open; fails_when=the way back from Details waits, although the chosen category is the open one; no_claim=another category, see the test above.
+test('after the open category is chosen again, "Back to note" leads to the note at once', async () => {
+  // Arrange
+  const { user, note, command, line } = await openEditor({
+    notes: { 1: 'Tea' },
+  })
+  const answer = command.getMockImplementation()!
+  let release = (): void => undefined
+  command.mockImplementation(async (generation, input) => {
+    if (input.type === 'select')
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+    return answer(generation, input)
+  })
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: /General/ }))
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+
+  // Act
+  await user.click(await screen.findByRole('button', { name: 'Back to note' }))
+
+  // Assert
+  expect(note).toHaveFocus()
+
+  // Act
+  await user.keyboard('X')
+  command.mockImplementation(answer)
+  release()
+
+  // Assert
+  await waitFor(() => expect(line()).toHaveTextContent('Saved on this Mac'), {
+    timeout: 3000,
+  })
+  expect(note).toHaveValue('TeaX')
+})
+
 // Value: protects=the lines below the pressed one; fails_when=a double click on Undo opens two lines, and only one of them can be finished again; no_claim=the time of a double click in System Settings.
 test('a double click on Undo in Details opens one line', async () => {
   // Arrange

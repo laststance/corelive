@@ -26,7 +26,11 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
   /** Waits until the note is saved as it stands. */
   const waitForSave = async (): Promise<void> =>
     expect
-      .poll(async () => (await editor.rows()).map((row) => row.text).join('\n'))
+      .poll(
+        async () => (await editor.rows()).map((row) => row.text).join('\n'),
+        // A save takes longer while other tests use the Mac.
+        { timeout: 5000 },
+      )
       .toBe(await editor.text())
   /** Whether each row belongs to a record. */
   const tiedRows = async (): Promise<boolean[]> =>

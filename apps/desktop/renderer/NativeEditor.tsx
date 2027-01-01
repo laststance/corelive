@@ -451,7 +451,8 @@ function PreparedEditor({
 
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
-      isLeavingNote.current = true
+      // Whoever chooses the note that is open stays in it.
+      isLeavingNote.current = categoryId !== workspace.selectedCategoryId
       const isOpen = await store.command({
         type: 'select',
         commandId: crypto.randomUUID(),
@@ -463,7 +464,7 @@ function PreparedEditor({
         requestAnimationFrame(() => textarea.current?.focus())
       }
     },
-    [store, onView],
+    [store, onView, workspace.selectedCategoryId],
   )
 
   const finishAgain = async (
