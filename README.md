@@ -116,6 +116,29 @@ A failure prints the shortest way to the fault, step by step, and the seed that 
 
 For more sequences, start the workflow `Never lose writing` by hand.
 
+### Watch the way to main
+
+`node scripts/ci-watch.mjs` asks GitHub and names each problem: a check that failed or never came, a conflict, a green pull request that nobody merges, a red `main`, runs that wait for a runner, and a rule of `main` that asks for less than it should. It says nothing when all is well. Whoever changes the rule changes `REQUIRED` in this file too.
+
+With `--loop` it names each new problem once, every 2 minutes. With `--hook` it is a Stop hook of Claude Code, which then cannot end a turn while there is a problem that it has not read, or while nothing runs the loop. In `.claude/settings.local.json`:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/ci-watch.mjs\" --hook"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
 ### Release the Mac app
 
 1. Set the version in `apps/desktop/package.json`, and add the changes to `CHANGELOG.md`.
