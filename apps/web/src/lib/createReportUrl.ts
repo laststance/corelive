@@ -5,6 +5,7 @@ const OUR_FIRST_PARTS: ReadonlySet<string> = new Set([
   '/',
   '/desktop-auth',
   '/download',
+  '/exp',
   '/help',
   '/home',
   '/login',
@@ -13,7 +14,6 @@ const OUR_FIRST_PARTS: ReadonlySet<string> = new Set([
   '/privacy',
   '/settings',
   '/sign-up',
-  '/skill-tree',
 ])
 
 /** Leaves of an address only what this site has put there itself. Somebody can have pasted anything into the

@@ -123,7 +123,7 @@ test('"Show all keys" opens Help at the list of keys', async () => {
 
 test.each([
   ['days', 'More about the Dashboard', '/help/dashboard'],
-  ['skills', 'More about Skill Tree', '/help/skill-tree'],
+  ['exp', 'More about EXP+', '/help/exp'],
   ['settings', 'More about your account', '/help/account'],
 ] as const)(
   'Help on the page about %s leads to its article and to the search of all help',
@@ -151,10 +151,10 @@ test.each([
   },
 )
 
-test('Settings names every key, also the ones of Skill Tree', async () => {
+test('Settings names the keys of the heatmap, and EXP+ leaves them out', async () => {
   // Arrange
   cleanup()
-  render(
+  const { rerender } = render(
     <SidebarProvider>
       <PageHeader title="Settings" helpAbout="settings" />
     </SidebarProvider>,
@@ -164,8 +164,19 @@ test('Settings names every key, also the ones of Skill Tree', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Help' }))
 
   // Assert
-  expect(
-    screen.getByText('Add the checked lines to the skill, in Skill Tree'),
-  ).toBeVisible()
   expect(screen.getByText('Move between days on the heatmap')).toBeVisible()
+  expect(screen.getByText('Show or hide the sidebar')).toBeVisible()
+
+  // Act
+  rerender(
+    <SidebarProvider>
+      <PageHeader title="EXP+" helpAbout="exp" />
+    </SidebarProvider>,
+  )
+
+  // Assert
+  expect(
+    screen.queryByText('Move between days on the heatmap'),
+  ).not.toBeInTheDocument()
+  expect(screen.getByText('Show or hide the sidebar')).toBeVisible()
 })

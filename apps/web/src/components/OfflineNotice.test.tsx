@@ -49,8 +49,8 @@ test('a pressed link is named until its page opens', () => {
   // Arrange
   const show = () => (
     <>
-      <a href="/skill-tree" onClick={(event) => event.preventDefault()}>
-        Skill Tree
+      <a href="/exp" onClick={(event) => event.preventDefault()}>
+        EXP+
       </a>
       <OfflineNotice />
     </>
@@ -59,11 +59,11 @@ test('a pressed link is named until its page opens', () => {
   setOnline(false)
 
   // Act
-  fireEvent.click(screen.getByRole('link', { name: 'Skill Tree' }))
+  fireEvent.click(screen.getByRole('link', { name: 'EXP+' }))
 
   // Assert
   expect(
-    screen.getByText('“Skill Tree” opens when the connection is back.'),
+    screen.getByText('“EXP+” opens when the connection is back.'),
   ).toBeVisible()
 
   // Act
@@ -71,11 +71,11 @@ test('a pressed link is named until its page opens', () => {
 
   // Assert
   expect(
-    screen.getByText('The connection is back. “Skill Tree” opens now.'),
+    screen.getByText('The connection is back. “EXP+” opens now.'),
   ).toBeVisible()
 
   // Act
-  address.pathname = '/skill-tree'
+  address.pathname = '/exp'
   act(() => rerender(show()))
 
   // Assert

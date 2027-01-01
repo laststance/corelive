@@ -14,7 +14,7 @@ let stopWaiting = (): void => undefined
  * leaves the way free for the pressed one. Only one press waits: whoever goes elsewhere has changed their mind, and
  * may be writing there by the time the connection is back.
  * @param name - The words of the link, or null when it has opened or nothing waits any more.
- * @example setWaitingPress('“Skill Tree”')
+ * @example setWaitingPress('“EXP+”')
  */
 export function setWaitingPress(name: string | null): void {
   stopWaiting()
@@ -25,7 +25,7 @@ export function setWaitingPress(name: string | null): void {
 }
 
 /** Reads the name of the link that waits, or null.
- * @example readWaitingPress() // => '“Skill Tree”'
+ * @example readWaitingPress() // => '“EXP+”'
  */
 export const readWaitingPress = (): string | null => waiting
 

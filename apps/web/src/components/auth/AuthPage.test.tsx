@@ -285,7 +285,7 @@ test('the way back from Google names the page that was asked for from the first 
   window.history.replaceState(
     null,
     '',
-    '/login/sso-callback?redirect_url=%2Fskill-tree',
+    '/login/sso-callback?redirect_url=%2Fexp',
   )
 
   // Act
@@ -295,9 +295,9 @@ test('the way back from Google names the page that was asked for from the first 
   expect(screen.getByRole('heading', { name: 'Signing you in…' })).toBeVisible()
   for (const [props] of received.google.mock.calls as unknown as [object][])
     expect(props).toMatchObject({
-      signInForceRedirectUrl: '/skill-tree',
-      signInUrl: '/login?redirect_url=%2Fskill-tree',
-      continueSignUpUrl: '/sign-up/continue?redirect_url=%2Fskill-tree',
+      signInForceRedirectUrl: '/exp',
+      signInUrl: '/login?redirect_url=%2Fexp',
+      continueSignUpUrl: '/sign-up/continue?redirect_url=%2Fexp',
     })
   expect(received.google).toHaveBeenCalled()
   window.history.replaceState(null, '', '/login')
@@ -322,7 +322,7 @@ test('our form takes over when Clerk goes back to the beginning', async () => {
 // Value: protects=a sign-in ends on the page that was asked for, once; fails_when=the form and the news about the session both lead on, and one way stops the other (Safari then loads this page again); no_claim=the next page.
 test('after the form the page changes once, without a new document', async () => {
   // Arrange: Clerk sets the session, and everything that asks for the user hears of it.
-  window.history.replaceState(null, '', '/login?redirect_url=%2Fskill-tree')
+  window.history.replaceState(null, '', '/login?redirect_url=%2Fexp')
   const replace = vi
     .spyOn(window.location, 'replace')
     .mockImplementation(() => undefined)
@@ -354,7 +354,7 @@ test('after the form the page changes once, without a new document', async () =>
   expect(
     await screen.findByRole('heading', { name: 'You are signed in' }),
   ).toBeVisible()
-  expect(received.push).toHaveBeenCalledExactlyOnceWith('/skill-tree')
+  expect(received.push).toHaveBeenCalledExactlyOnceWith('/exp')
   expect(replace).not.toHaveBeenCalled()
   // The form is gone by now, and opens no step of its own over the next page.
   await act(async () => Promise.resolve())
@@ -441,7 +441,7 @@ test('somebody who is signed in already is asked before the Mac gets the account
 
 test('somebody who was signed in before gets a new document', () => {
   // Arrange
-  window.history.replaceState(null, '', '/login?redirect_url=%2Fskill-tree')
+  window.history.replaceState(null, '', '/login?redirect_url=%2Fexp')
   const replace = vi
     .spyOn(window.location, 'replace')
     .mockImplementation(() => undefined)
@@ -451,7 +451,7 @@ test('somebody who was signed in before gets a new document', () => {
   open('sign-in')
 
   // Assert
-  expect(replace).toHaveBeenCalledExactlyOnceWith('/skill-tree')
+  expect(replace).toHaveBeenCalledExactlyOnceWith('/exp')
   expect(received.push).not.toHaveBeenCalled()
   window.history.replaceState(null, '', '/login')
 })

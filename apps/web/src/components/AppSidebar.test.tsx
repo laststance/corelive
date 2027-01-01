@@ -17,6 +17,8 @@ const navigation = vi.hoisted(() => ({
 vi.mock('next/navigation', () => navigation)
 // Sidebar tests inspect the rendered destinations without mounting a Next router.
 vi.mock('next/link', () => ({ default: 'a' }))
+// AppSidebar.sync.test.tsx covers what it does.
+vi.mock('@/hooks/useCategorySync', () => ({ useCategorySync: (): void => {} }))
 vi.mock('@/app/(account)/(main)/home/_components/Category', () => ({
   Category: () => null,
 }))
@@ -145,7 +147,7 @@ describe('AppSidebar', () => {
   })
 
   // Value: protects=the way back stays after "Manage categories" is closed, on every page of the account; fails_when=the news about categories only stand in that window; no_claim=Undo itself, which CategoryManageDialog.test.tsx has.
-  test.each(['/home', '/skill-tree'])(
+  test.each(['/home', '/exp'])(
     'the news about categories stand in the sidebar on %s',
     (pathname) => {
       // Arrange
@@ -164,7 +166,7 @@ describe('AppSidebar', () => {
     },
   )
 
-  test('links to Dashboard, Journal, Skill Tree and Settings', () => {
+  test('links to Dashboard, Journal, EXP+ and Settings', () => {
     // Arrange
     render(
       <SidebarProvider>
@@ -175,7 +177,7 @@ describe('AppSidebar', () => {
     // Act
     const dashboard = screen.getByRole('link', { name: 'Dashboard' })
     const journal = screen.getByRole('link', { name: 'Journal' })
-    const skillTree = screen.getByRole('link', { name: 'Skill Tree' })
+    const exp = screen.getByRole('link', { name: 'EXP+' })
     const settings = screen.getByRole('link', { name: 'Settings' })
 
     // Assert
@@ -183,7 +185,7 @@ describe('AppSidebar', () => {
     expect(dashboard).toHaveAttribute('aria-current', 'page')
     expect(dashboard).toBeVisible()
     expect(journal).toHaveAttribute('href', '/home#journal')
-    expect(skillTree).toHaveAttribute('href', '/skill-tree')
+    expect(exp).toHaveAttribute('href', '/exp')
     expect(settings).toHaveAttribute('href', '/settings')
     expect(screen.queryByRole('link', { name: /LiveEditor/i })).toBeNull()
   })
@@ -221,7 +223,7 @@ describe('AppSidebar', () => {
       '/home?search=reading&category=2#journal',
     ],
     ['/home', 'search=reading&filter=', '/home?search=reading&filter=#journal'],
-    ['/skill-tree', 'search=reading&category=2', '/home#journal'],
+    ['/exp', 'search=reading&category=2', '/home#journal'],
   ])('links from %s?%s to %s', (pathname, query, expectedHref) => {
     // Arrange
     navigation.usePathname.mockReturnValue(pathname)

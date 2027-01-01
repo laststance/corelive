@@ -15,7 +15,7 @@ const MAIN_CONTENT_ID = 'main-content'
  * Wraps children with the SidebarProvider and renders the AppSidebar.
  * The account's theme is applied here and not for every route: a desktop sign-in window has a
  * separate browser store, and only a dashboard screen may import a legacy theme from it.
- * Route Group parentheses mean this layout applies to `/home`, `/skill-tree` and
+ * Route Group parentheses mean this layout applies to `/home`, `/exp` and
  * `/settings` without adding segments to the URL.
  */
 export default function MainLayout({
@@ -34,7 +34,7 @@ export default function MainLayout({
           Skip to content
         </a>
         <AppSidebar />
-        {/* min-w-0: wide content, such as the Skill Tree canvas, scrolls inside instead of widening the page. */}
+        {/* min-w-0: wide content, such as a long address in a line, scrolls inside instead of widening the page. */}
         <SidebarInset
           id={MAIN_CONTENT_ID}
           tabIndex={-1}

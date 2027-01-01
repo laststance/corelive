@@ -352,15 +352,15 @@ Where 53 weeks have no room beside each other, they stand in bands below each ot
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
 
-### The Skill Tree
+### EXP+
 
-A skill is one row: a circle, its name, and the number of its finished lines. The skills below another one hang on a branch from its circle. The groups fill the width in columns, one on a phone and three on a wide screen, so no skill is ever outside the screen.
+The page shows the categories with their finished lines. A category is one row: a circle, its name, what today added, and the number of its lines. Its subcategories hang on a branch from its circle, and it counts their lines too, like in the sidebar. The groups fill the width in columns, one on a phone and three on a wide screen, so no category is ever outside the screen.
 
-The circle has the color of the heatmap, because it counts the same lines: 0, 1–14, 15–29, 30–49, and 50 or more. The key below the tree says so. The steps have no names, and nothing happens when a skill reaches one.
+The circle has the color of the heatmap, because it counts the same lines: 0, 1–19, 20–99, 100–299, and 300 or more. The key below the circles says so. The steps have no names, and nothing happens when a category reaches one.
 
-Skills start as a copy of the categories. The page says so in one sentence and invites a person to rename them to what they got better at.
+"+2 today" stands in ink beside the total, because it is the news of the page, and the circle gets the ink ring that today has in the heatmap. It is never "+0": a category without a line from today says nothing. In a column of less than 20rem it stands below the total, so that the name keeps its room. The line above the circles gives the sum of the day, in H3, and opens the day with these lines, as on the Dashboard. On a day without a line it says "No finished line from today yet.", which is also true when a Mac has not sent its lines. One message stands there at a time, and when today cannot load, it says so, because a missing number would look like a day without work.
 
-Every change says what it did, with Undo beside it, in the list where it was made, and on the page once that list is closed. The message takes the place of the sentence that stands there, so nothing moves. Adding all lines by category keeps its Undo after later changes. A skill counts the lines of the skills inside it too, like a category does in the sidebar. A line that leaves a skill goes back to the lines without one, and is never deleted.
+A press on a category opens its lines beside it, under their days, with the check mark that a finished line has everywhere. A window under 1024px of width or 540px of height has no room beside a row, so they open in a dialog there, like a day. **Edit category** opens the form of this category from "Manage categories", alone in its window, so a category has one editor.
 
 ### Categories
 
