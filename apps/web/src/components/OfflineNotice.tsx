@@ -122,11 +122,12 @@ export function OfflineNotice() {
               () => `The connection is back. ${waiting} opens now.`,
             )
             .otherwise(() => `${waiting} opens now.`)}{' '}
-          {/* Not for a page that is opening already. */}
+          {/* Not for a page that is opening already, and not on a failed page: that one waits for its link, and "Try
+              again" gives it up there. */}
           {isOffline ? (
             <button
               type="button"
-              className="pointer-events-auto rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:min-h-11"
+              className="pointer-events-auto rounded-sm underline underline-offset-4 outline-none group-has-data-page-failure/page:hidden focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:min-h-11"
               onClick={() => {
                 giveUpWaitingPress()
                 // This button goes away with its sentence, and the link can be gone with its dialog or menu.

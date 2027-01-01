@@ -332,16 +332,7 @@ const GlobalError = function GlobalError({
   const name = (
     <>
       {/* When the picture is missing too, the name is enough. */}
-      <img
-        src={appIcon.src}
-        alt=""
-        width={28}
-        height={28}
-        style={iconStyle}
-        onError={({ currentTarget }) => {
-          currentTarget.style.display = 'none'
-        }}
-      />
+      <img src={appIcon.src} alt="" width={28} height={28} style={iconStyle} />
       <span>
         CoreLive{' '}
         {RELEASE_STAGE ? (
@@ -423,7 +414,7 @@ const GlobalError = function GlobalError({
                 <p style={lineStyle}>
                   Does it keep failing?{' '}
                   {lastTry?.result === 'silent'
-                    ? 'The website may be down for everybody, and then only waiting helps.'
+                    ? 'Open another website. If that one does not open either, it is your connection.'
                     : 'Open this address in a private window. If it works there, an extension of your browser can be the cause.'}
                 </p>
                 <p style={lineStyle}>

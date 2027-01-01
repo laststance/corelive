@@ -173,7 +173,8 @@ export function describeFailure(
 
 /** Says what came of the last try, and what happens by itself, or nothing when neither is known.
  * @param advice - What to do after a second failure; on the page of the whole site it is another thing.
- * @param isLinkWaiting - Whether a pressed link waits for the connection. It opens then, and this page does not.
+ * @param isLinkWaiting - Whether a pressed link waits for the connection. It opens then, and this page does not,
+ * unless somebody gives the link up with "Try again".
  * @example describeNext(recovery, 'The other pages may still work.') // => 'Last try at 10:42:07. It failed again. The other pages may still work.'
  */
 export function describeNext(
@@ -186,8 +187,10 @@ export function describeNext(
   isLinkWaiting = false,
 ): string | null {
   if (isTrying) return null
-  const promise = (text: string): string => (isLinkWaiting ? '' : text)
-  if (state === 'returning') return promise('The page opens in a moment.')
+  const promise = (text: string): string =>
+    isLinkWaiting ? 'Press “Try again” to stay on this page.' : text
+  if (state === 'returning')
+    return isLinkWaiting ? '' : 'The page opens in a moment.'
   // With seconds, because two tries can follow each other fast.
   const time = formatClockTime(new Date(lastTry?.at ?? 0), true)
   if (state === 'offline')

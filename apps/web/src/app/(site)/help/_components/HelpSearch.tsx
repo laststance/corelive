@@ -32,10 +32,10 @@ import {
 import type { SearchEntry } from '../_content/searchHelp'
 
 import { Keys } from './Keys'
-import { loadSearchEntries } from './loadSearchEntries'
 import { OPEN_SEARCH_EVENT } from './openHelpSearch'
 import { keepReadPage, readPages } from './readPages'
 
+const INDEX_URL = '/help/search.json'
 const QUESTIONS_URL = '/help#questions'
 
 /** What stands in the list before a person types: the questions of a first day. */
@@ -151,7 +151,13 @@ export function HelpSearch({ className }: { className?: string }) {
     isLoading.current = true
     setIndex({ state: 'loading' })
     try {
-      setIndex({ state: 'ready', entries: await loadSearchEntries() })
+      const answer = await fetch(INDEX_URL)
+      if (!answer.ok)
+        throw new Error(`The search data has status ${answer.status}`)
+      setIndex({
+        state: 'ready',
+        entries: (await answer.json()) as SearchEntry[],
+      })
     } catch {
       setIndex({ state: 'failed' })
     } finally {

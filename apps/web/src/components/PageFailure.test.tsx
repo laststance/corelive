@@ -466,6 +466,9 @@ test('while a link waits, the failed page does not promise to open itself', asyn
   expect(screen.getByRole('alert')).toHaveTextContent('You are offline.')
   expect(screen.getByRole('alert')).not.toHaveTextContent(/opens/)
   expect(screen.getByRole('status')).not.toHaveTextContent(/opens/)
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Press “Try again” to stay on this page.',
+  )
 
   // Act: the network is there, and the website is not yet.
   online.mockReturnValue(true)

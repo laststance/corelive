@@ -8,7 +8,6 @@ import { SiteMessage } from '@/app/(site)/_components/SiteMessage'
 import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
 import { HelpSearch } from '@/app/(site)/help/_components/HelpSearch'
 import { openHelpSearch } from '@/app/(site)/help/_components/openHelpSearch'
-import { useHasResults } from '@/app/(site)/help/_components/useHasResults'
 import { findClosest, readWords } from '@/app/(site)/help/_content/findClosest'
 import names from '@/app/known-address/names.json'
 import { Button } from '@/components/ui/button'
@@ -67,6 +66,10 @@ export function WrongAddress({
       label: article.title,
       needsAccount: false,
     })
+  const typedWords = isMounted ? readWords(pathname) : []
+  const isNear = meant ?? (isInHelp && findClosest(typedWords, pages))
+  /** What the search of the help gets, when nothing better can be offered. Whoever wanted to sign out is answered. */
+  const words = isNear || wantsToLeave ? [] : typedWords
   const cameByLink = isMounted && cameFromThisSite()
 
   return (
@@ -130,16 +133,17 @@ export function WrongAddress({
                 : 'Check the address for a typing mistake. If a link brought you here, the link may be old.'}
               <div className="mt-4 flex flex-wrap gap-2 text-foreground">
                 <WrongAddressExits isFirst />
-                {/* Whoever wanted to sign out is answered already. */}
-                {wantsToLeave ? null : (
-                  <SearchForWords words={readWords(pathname)} />
-                )}
+                <SearchForWords words={words} />
               </div>
             </div>
           )}
         </div>
         <div className="space-y-2 border-t pt-6 type-body">
-          <p className="noscript:hidden">Or look for it in the help:</p>
+          <p className="noscript:hidden">
+            {words.length > 0
+              ? 'Or look for something else in the help:'
+              : 'Or look for it in the help:'}
+          </p>
           <HelpSearch />
           <p className="hidden noscript:block">
             <Link href="/help" className={LINK_CLASS}>
@@ -163,15 +167,14 @@ export function WrongAddress({
 /**
  * Opens the search of the help with the words of a wrong address, so that nobody types them twice.
  *
- * {@link WrongAddress} and `WrongHelpAddress` show it when no page is near enough to offer. It comes only when the
- * search finds something, so it stands last in its row and moves nothing. `HelpSearch` listens, so it has to stand on
- * the page too.
- * @param words - What `readWords` found in the address.
+ * {@link WrongAddress} and `WrongHelpAddress` show it when no page is near enough to offer. It is never the filled
+ * button, because the search can find nothing. `HelpSearch` listens, so it has to stand on the page too.
+ * @param words - What `readWords` found in the address. Without one there is no button.
  * @example <SearchForWords words={['forgot', 'password']} />
  */
 export function SearchForWords({ words }: { words: readonly string[] }) {
   const query = words.join(' ')
-  return useHasResults(query) ? (
+  return query === '' ? null : (
     <Button
       type="button"
       variant="outline"
@@ -184,7 +187,7 @@ export function SearchForWords({ words }: { words: readonly string[] }) {
     >
       Search for “{query}”
     </Button>
-  ) : null
+  )
 }
 
 /**

@@ -219,8 +219,8 @@ export function PageFailureActions({
       </div>
       <p
         role="status"
-        // On a phone the sentence needs two lines.
-        className="mt-3 min-h-5 type-small text-pretty text-muted-foreground max-sm:min-h-10"
+        // On a phone, and beside the sidebar of a small window, the sentence needs two lines.
+        className="mt-3 min-h-5 type-small text-pretty text-muted-foreground max-lg:min-h-10"
       >
         {describeNext(
           recovery,

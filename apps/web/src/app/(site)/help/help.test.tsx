@@ -737,19 +737,7 @@ test('the page of keys starts with the key that finishes a line', () => {
   expect(first.previousElementSibling).toHaveTextContent('⌘command')
 })
 
-/** Answers the page as the website does, with everything that the search can find. */
-const serveSearch = (): void => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => getSearchData()),
-  )
-  onTestFinished(() => void vi.unstubAllGlobals())
-}
-
 test('an address without a page gives the 404 page with a search and a way back', async () => {
-  // Arrange
-  serveSearch()
-
   // Act / Assert
   await expect(visitArticle('nothing')).rejects.toThrow(
     'NEXT_HTTP_ERROR_FALLBACK;404',
@@ -770,33 +758,26 @@ test('an address without a page gives the 404 page with a search and a way back'
   )
   cleanup()
 
-  // Act / Assert: another address is no question
+  // Act / Assert: another address is no question, and its words are looked for all the same
   vi.mocked(usePathname).mockReturnValue('/helpful')
   render(<NotFound />)
   expect(screen.queryByRole('link', { name: 'All questions' })).toBeNull()
-  expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
-  cleanup()
-
-  // Act / Assert: its words are looked for all the same
-  vi.mocked(usePathname).mockReturnValue('/pricing')
-  render(<NotFound />)
   expect(
-    await screen.findByRole('button', { name: 'Search for “pricing”' }),
+    screen.getByRole('button', { name: 'Search for “helpful”' }),
   ).toBeVisible()
-  expect(screen.queryByRole('link', { name: 'All questions' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
 })
 
-test('an address with a space is a search for its words', async () => {
+test('an address with a space is a search for its words', () => {
   // Arrange
-  serveSearch()
-  vi.mocked(usePathname).mockReturnValue('/help/xyz%20clipboard')
+  vi.mocked(usePathname).mockReturnValue('/help/xyz%20abc')
 
   // Act
   render(<NotFound />)
 
   // Assert
   expect(
-    await screen.findByRole('button', { name: 'Search for “xyz clipboard”' }),
+    screen.getByRole('button', { name: 'Search for “xyz abc”' }),
   ).toBeVisible()
 })
 
@@ -808,13 +789,12 @@ test('the 404 page searches for the words of an address that looks like no page'
   onTestFinished(() =>
     window.removeEventListener('corelive-help-search', asked),
   )
-  serveSearch()
   vi.mocked(usePathname).mockReturnValue('/help/shortcuts')
   render(<NotFound />)
 
   // Act
   await user.click(
-    await screen.findByRole('button', { name: 'Search for “shortcuts”' }),
+    screen.getByRole('button', { name: 'Search for “shortcuts”' }),
   )
 
   // Assert
