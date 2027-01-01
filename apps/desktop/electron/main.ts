@@ -65,9 +65,7 @@ import type { NotificationManager as NotificationManagerType } from './Notificat
 import type { OAuthManager as OAuthManagerType } from './OAuthManager'
 import { createOfflineEditor } from './offline/createOfflineEditor'
 import {
-  isLocalEditorDocument,
   isLocalEditorURL,
-  isLocalSettingsDocument,
   LOCAL_EDITOR_SCHEME,
 } from './offline/localEditorOrigin'
 import {
@@ -81,11 +79,8 @@ import type { SystemTrayManager as SystemTrayManagerType } from './SystemTrayMan
 import { createUiohookShortcutEngine } from './uiohookEngine'
 import { applyShortcutRebind } from './utils/applyShortcutRebind'
 import { resolveRemoteDebuggingPort } from './utils/debugMode'
+import { isNavigationAllowed } from './utils/isNavigationAllowed'
 import { isSameAccelerator } from './utils/isSameAccelerator'
-import {
-  isTrustedDashboardNavigation,
-  isTrustedClerkHandshake,
-} from './utils/isTrustedDashboardNavigation'
 import { loadUiohook } from './utils/loadUiohook'
 import { openConfigFile } from './utils/openConfigFile'
 import { readUpdateHudThemePreference } from './utils/readUpdateHudThemePreference'
@@ -559,7 +554,7 @@ function showUpdate(): void {
       'updater-line-changed',
       autoUpdater?.getLine() ?? null,
     )
-  const version = autoUpdater?.getUpdateStatus().update?.version ?? null
+  const version = autoUpdater?.getNewerVersion() ?? null
   menuManager?.showUpdate(version)
   systemTrayManager?.showUpdate(version, openUpdates)
 }
@@ -1878,43 +1873,6 @@ app.on('before-quit', (event) => {
 })
 
 /**
- * Decides whether a window's web contents may navigate or redirect to a URL.
- *
- * Exists so the `will-navigate` / `will-redirect` guard in the
- * `web-contents-created` handler stays flat: external documents must never
- * inherit the native preload capabilities of the bundled or login windows.
- *
- * @param contents - The web contents attempting to navigate.
- * @param navigationUrl - The destination URL.
- * @param isMainFrame - `false` for iframe requests reported by redirect events.
- * @returns `true` when the navigation may proceed, `false` when it must be blocked.
- * @example
- * isNavigationAllowed(editorContents, 'https://evil.example/') // => false
- */
-function isNavigationAllowed(
-  contents: WebContents,
-  navigationUrl: string,
-  isMainFrame: boolean | undefined,
-): boolean {
-  // Each bundled window may only stay on its own document (D5, EA16): identity, then exact path.
-  if (contents === windowManager?.getLiveEditorWindow()?.webContents) {
-    return isLocalEditorDocument(navigationUrl)
-  }
-  if (contents === windowManager?.getSettingsWindow()?.webContents) {
-    return isLocalSettingsDocument(navigationUrl)
-  }
-  // Redirect events include iframe requests; Clerk's isolated frames do not receive preload APIs.
-  if (isMainFrame === false) return true
-  const dashboardOrigin =
-    windowManager?.getDashboardOrigin() ??
-    (isDev ? 'http://localhost:4991' : 'https://corelive.app')
-  return (
-    isTrustedDashboardNavigation(navigationUrl, dashboardOrigin) ||
-    isTrustedClerkHandshake(navigationUrl, dashboardOrigin)
-  )
-}
-
-/**
  * Web content security handler.
  *
  * This is a critical security boundary. Every web page (renderer process)
@@ -1983,7 +1941,8 @@ app.on('web-contents-created', (_event, contents: WebContents) => {
     _isInPlace?: boolean,
     isMainFrame?: boolean,
   ): void => {
-    if (!isNavigationAllowed(contents, navigationUrl, isMainFrame)) {
+    const navigation = { contents, navigationUrl, isMainFrame }
+    if (!isNavigationAllowed(navigation, windowManager, isDev)) {
       event.preventDefault()
     }
   }
