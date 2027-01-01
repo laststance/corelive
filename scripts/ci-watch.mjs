@@ -25,6 +25,7 @@ export const REQUIRED = [
   'test',
   'typecheck',
   'Unit coverage 📊',
+  'E2E of the website',
   'Fallow (architecture)',
   'Fallow (dead-code)',
   'Fallow (dupes)',
