@@ -62,9 +62,9 @@ const TOPIC_TITLE_CLASS = cn('type-h3', MARKED_TITLE_CLASS)
 export default async function HelpPage() {
   const release = await getReleaseForPage()
   return (
-    <div className={cn(SITE_WIDTH_CLASS, 'pb-16 pt-10 md:pt-14')}>
+    <div className={cn(SITE_WIDTH_CLASS, 'pt-10 pb-16 md:pt-14')}>
       <h1 className="type-h1 leading-tight tracking-tight">Help</h1>
-      <p className="type-lead mt-3 max-w-[36rem] text-pretty text-muted-foreground">
+      <p className="mt-3 max-w-[36rem] type-lead text-pretty text-muted-foreground">
         {CORELIVE_SENTENCE}
       </p>
       <p className="mt-2 max-w-[36rem] text-pretty text-muted-foreground">
@@ -82,7 +82,7 @@ export default async function HelpPage() {
         </a>
       </p>
 
-      <nav aria-label="Topics" className="type-body mt-2">
+      <nav aria-label="Topics" className="mt-2 type-body">
         <ul className="flex flex-wrap gap-x-6">
           {[
             ...TOPICS.map(({ title }) => title).filter(
@@ -111,13 +111,13 @@ export default async function HelpPage() {
             {FIRST_STEPS.map((step, index) => (
               <li key={step} className="grid grid-cols-[2.25rem_minmax(0,1fr)]">
                 <StepNumber>{index + 1}</StepNumber>
-                <p className="type-lead text-pretty leading-7">
+                <p className="type-lead leading-7 text-pretty">
                   <InlineText text={step} />
                 </p>
               </li>
             ))}
           </ol>
-          <p className="mt-6 max-w-[45ch] text-pretty pl-9 text-muted-foreground">
+          <p className="mt-6 max-w-[45ch] pl-9 text-pretty text-muted-foreground">
             It runs on a Mac with Apple silicon, and you need no account.{' '}
             <Link href="/help/first-line" className={TEXT_LINK_CLASS}>
               More about the first line
@@ -135,12 +135,12 @@ export default async function HelpPage() {
         <h2 id="questions-title" className="type-h2">
           Questions
         </h2>
-        <h3 id="read-first" className="type-h3 mt-6">
+        <h3 id="read-first" className="mt-6 type-h3">
           Read these first
         </h3>
         <ul
           aria-labelledby="read-first"
-          className="type-lead mt-2 grid gap-x-12 sm:grid-cols-2 lg:grid-cols-3"
+          className="mt-2 grid gap-x-12 type-lead sm:grid-cols-2 lg:grid-cols-3"
         >
           {READ_FIRST.map((slug) => (
             <li key={slug}>
@@ -164,7 +164,7 @@ export default async function HelpPage() {
               >
                 {title}
               </h3>
-              <ul className="type-body mt-2">
+              <ul className="mt-2 type-body">
                 {articles.map(({ slug, question }) => (
                   <li key={slug}>
                     <Link

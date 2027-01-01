@@ -180,7 +180,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
         // The button that opened this page is hidden now, and Escape needs a focus.
         ref={focusOnMount}
         tabIndex={-1}
-        className="type-h3 w-fit rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="w-fit rounded type-h3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Sync details
       </h1>
@@ -190,7 +190,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
           id="sync-needs-a-look"
           ref={needsHeadingRef}
           tabIndex={-1}
-          className="text-[15px] font-medium leading-6 outline-none"
+          className="text-[15px] leading-6 font-medium outline-none"
         >
           Needs a look
         </h2>
@@ -208,7 +208,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
       </section>
 
       <section aria-labelledby="sync-history" className="space-y-3">
-        <h2 id="sync-history" className="text-[15px] font-medium leading-6">
+        <h2 id="sync-history" className="text-[15px] leading-6 font-medium">
           History
         </h2>
         {(summary || recoveryCopyCount > 0) && (
@@ -236,13 +236,13 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
         {backups.map((backup) => (
           <p
             key={backup.fileName}
-            className="type-small border-b pb-3 text-muted-foreground"
+            className="border-b pb-3 type-small text-muted-foreground"
           >
             Kept as a backup: <MiddleTruncate text={backup.fileName} max={36} />
           </p>
         ))}
         {dashboardOnlyCount > 0 && (
-          <p className="type-small border-b pb-3 text-muted-foreground">
+          <p className="border-b pb-3 type-small text-muted-foreground">
             Kept on CoreLive Dashboard only: {dashboardOnlyCount}
           </p>
         )}
@@ -264,7 +264,7 @@ export function SyncDetailsPage({ onBack }: { onBack: () => void }) {
             >
               <p className="font-medium">
                 <MiddleTruncate text={item.categoryPath} max={40} />
-                <span className="type-small ml-2 text-muted-foreground">
+                <span className="ml-2 type-small text-muted-foreground">
                   {fieldLabel(item.field)}
                 </span>
               </p>

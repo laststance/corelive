@@ -221,7 +221,7 @@ function EditorHeader({
 > & { isCompact: boolean }) {
   return (
     <header
-      className="flex shrink-0 select-none items-center justify-between gap-2 border-b border-border py-1.5 pl-3 pr-2"
+      className="flex shrink-0 items-center justify-between gap-2 border-b border-border py-1.5 pr-2 pl-3 select-none"
       style={DRAG_REGION_STYLE}
       data-compact-header={isCompact}
     >

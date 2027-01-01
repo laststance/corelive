@@ -8,7 +8,6 @@
 @source '../../../../packages/live-editor/src';
 /* The classes of the three font faces are named there. */
 @source '../../../../packages/desktop-contract/src';
-@plugin 'tailwindcss-animate';
 
 /* One scrolling column: the Settings window is a small popover, so the page itself scrolls. */
 html,

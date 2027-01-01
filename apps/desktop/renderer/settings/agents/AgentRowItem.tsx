@@ -150,14 +150,14 @@ export function AgentRowItem({
           <h4
             ref={headingRef}
             tabIndex={-1}
-            className="settings-label rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded settings-label outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {name}
           </h4>
           <p
             id={stateId}
             role="status"
-            className="type-small break-words leading-5 text-muted-foreground"
+            className="type-small leading-5 break-words text-muted-foreground"
           >
             {isOn && !work && (
               <Check

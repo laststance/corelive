@@ -20,6 +20,9 @@ jobs:
       - uses: ./.github/actions/prepare
       - name: Lint
         run: pnpm lint
+      # Fails when one package stands in two versions, or a package.json breaks another rule of a workspace.
+      - name: Check the package files of the workspace
+        run: pnpm sherif
       # Fails when a setting, menu item, button or agent tool has no help on the website.
       - name: Check that the help is complete
         run: pnpm check:help

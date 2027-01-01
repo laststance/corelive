@@ -22,7 +22,7 @@ function isBuilt(): boolean {
     'git',
     [
       ...['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-      ...['--', 'apps/desktop', 'assets', 'packages', 'patches'],
+      ...['--', 'apps/desktop', 'assets', 'packages'],
       ...['scripts/build-assets.mjs', 'scripts/electron-builder.mjs'],
       ...['package.json', 'pnpm-lock.yaml'],
       ...[':!apps/desktop/e2e', ':!*.test.ts', ':!*.test.tsx', ':!*.md'],

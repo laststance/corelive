@@ -31,7 +31,7 @@ export function SettingsRow({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-56 space-y-1 max-sm:basis-full">
           {title}
-          <div className="type-small max-w-prose text-pretty text-muted-foreground">
+          <div className="max-w-prose type-small text-pretty text-muted-foreground">
             {description}
           </div>
         </div>

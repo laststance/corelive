@@ -97,7 +97,7 @@ export function OfflineNotice() {
       className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4"
     >
       {waiting !== null ? (
-        <p className="type-small rounded-md border bg-card px-4 py-2 text-card-foreground shadow-md">
+        <p className="rounded-md border bg-card px-4 py-2 type-small text-card-foreground shadow-md">
           {match({ isOffline, hasNoNetwork, hadNoNetwork })
             .with(
               { hasNoNetwork: true },
@@ -114,7 +114,7 @@ export function OfflineNotice() {
             .otherwise(() => `${waiting} opens now.`)}
         </p>
       ) : isOffline ? (
-        <p className="type-small group-has-data-page-failure/page:hidden group-has-data-page-news/page:hidden rounded-md border bg-card px-4 py-2 text-card-foreground shadow-md">
+        <p className="rounded-md border bg-card px-4 py-2 type-small text-card-foreground shadow-md group-has-data-page-failure/page:hidden group-has-data-page-news/page:hidden">
           {hasNoNetwork
             ? 'You are offline. Some pages open only when the connection is back.'
             : 'This website does not answer right now. Some pages open only when it does.'}

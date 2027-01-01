@@ -41,7 +41,7 @@ export function CompletedDateRangePicker({
           type="button"
           variant="ghost"
           size="icon"
-          className="pointer-coarse:size-11 size-8"
+          className="size-8 pointer-coarse:size-11"
           data-period-focus
           title="Back to period choices"
           aria-label="Back to period choices"

@@ -40,7 +40,7 @@ export function MacSettings() {
     >
       <div className="space-y-4">
         {/* Its line is always there, so nothing below moves when the answer comes. */}
-        <p className="type-body min-h-6 font-medium">
+        <p className="min-h-6 type-body font-medium">
           {match({ hasData, hasFailed, lastReceivedAt })
             .with({ lastReceivedAt: P.string }, ({ lastReceivedAt: at }) => {
               const received = new Date(at)
@@ -73,7 +73,7 @@ export function MacSettings() {
         ) : null}
         {lastReceivedAt ? (
           // This Mac is connected, so nobody has to set it up.
-          <div className="type-small space-y-1 text-muted-foreground">
+          <div className="space-y-1 type-small text-muted-foreground">
             <p>
               Press <Kbd>⌘</Kbd> <Kbd>,</Kbd> in CoreLive to open its settings.
             </p>
@@ -81,7 +81,7 @@ export function MacSettings() {
           </div>
         ) : (
           <>
-            <ol className="type-small list-decimal space-y-1 pl-5">
+            <ol className="list-decimal space-y-1 pl-5 type-small">
               <li>Open CoreLive on your Mac.</li>
               <li>
                 Press <Kbd>⌘</Kbd> <Kbd>,</Kbd> to open its Settings.

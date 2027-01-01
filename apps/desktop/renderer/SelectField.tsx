@@ -18,21 +18,21 @@ export function SelectField({
   return (
     <div className="relative">
       {start && (
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2">
+        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">
           {start}
         </span>
       )}
       <select
         {...props}
         className={cn(
-          'border-control-border pointer-coarse:h-11 h-9 w-full min-w-0 appearance-none truncate rounded-md border bg-background pl-3 pr-8 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
+          'h-9 w-full min-w-0 appearance-none truncate rounded-md border border-control-border bg-background pr-8 pl-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 pointer-coarse:h-11',
           start && 'pl-7',
           className,
         )}
       />
       <ChevronDown
         aria-hidden="true"
-        className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-muted-foreground"
       />
     </div>
   )

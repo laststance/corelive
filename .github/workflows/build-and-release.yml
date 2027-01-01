@@ -37,7 +37,7 @@ jobs:
         run: pnpm test --run
 
       - name: Generate Icons 🎨
-        run: pnpm build:icons
+        run: pnpm build:assets
 
       - name: Run Electron tests
         run: pnpm test:electron --run
