@@ -31,9 +31,10 @@ import {
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
 } from './checkSignUpField'
-import { CodeStep, noteSending } from './CodeStep'
+import { CodeStep } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
+import { noteSending, type SentCode } from './sentCode'
 import { forgetNames, handOverNames, type TypedNames } from './typedNames'
 import { useAsk } from './useAsk'
 import { useFormSteps } from './useFormSteps'
@@ -44,12 +45,7 @@ type CodeFor = 'sign-in' | 'new-browser' | 'new-password'
 
 type Step =
   | { name: 'start' }
-  | {
-      name: 'code'
-      codeFor: CodeFor
-      address: string
-      sent: number | AuthReason
-    }
+  | { name: 'code'; codeFor: CodeFor; address: string; sent: SentCode }
   | { name: 'new-password' }
   | { name: 'finish'; title: string; reason?: AuthReason }
   /** The new password is sent, and no answer came. */
@@ -114,7 +110,9 @@ function findMailbox(
       ? [each.safeIdentifier]
       : [],
   )
-  const isTaken = codeFor === 'sign-in' && addresses.includes(typed)
+  // Clerk keeps them in small letters.
+  const isTaken =
+    codeFor === 'sign-in' && addresses.includes(typed.toLowerCase())
   if (typed.includes('@') && (isTaken || addresses.length < 2)) return typed
   return addresses[0] === undefined ? 'your address' : shorten(addresses[0])
 }
@@ -160,21 +158,29 @@ export function SignInForm({
   const { ask, asking } = asks
   const { reasonFor, show, correct, checkLeft } = useReasons(['identifier'])
   const [googleReason, setGoogleReason] = useState<AuthReason>()
-  const { step, goTo, goBack, resume } = useFormSteps<Step>(
-    { name: 'start' },
-    asks.leave,
-  )
+  const { step, goTo, goBack, sending, markUsedUp, resume } =
+    useFormSteps<Step>(
+      { name: 'start' },
+      {
+        isAsking: asking !== null,
+        onLeave: asks.leave,
+        readPlace: () => `${signIn.id} ${signIn.status}`,
+        findStep: () => readOpenStep(signIn),
+      },
+    )
   /** What stood in the first field, for the way back to it. */
   const [identifier, setIdentifier] = useState(
     names.emailAddress ?? names.username ?? '',
   )
   const formRef = useRef<HTMLFormElement>(null)
   const googleRef = useRef<HTMLButtonElement>(null)
+  const codeRef = useRef<HTMLButtonElement>(null)
+  const forgotRef = useRef<HTMLButtonElement>(null)
   const lastWay = useLastWay()
 
   useCycleEffect(() => {
     if (!isLoaded) return
-    resume(() => readOpenStep(signIn))
+    resume()
     // Google sends somebody who says no back to this page, and only Clerk knows why.
     const error = signIn.firstFactorVerification?.error
     if (!error) return
@@ -193,7 +199,8 @@ export function SignInForm({
         hasTask ? onLeave('/login/tasks') : onDone(url),
       ),
     )
-    if (reasons) goTo({ name: 'finish', title, reason: reasons[0] })
+    // Without a reason somebody has gone back meanwhile. Forward then finds the last step at Clerk.
+    if (reasons?.length) goTo({ name: 'finish', title, reason: reasons[0] })
   }
   /** Goes on after a step that worked: to the next page, to a code, or to Clerk's form.
    * @param done - What is done by now, as a title.
@@ -215,7 +222,7 @@ export function SignInForm({
         }
         const lost = await ask(
           'send',
-          answeredSignIn(signIn, async () => resend('new-browser')),
+          sending(answeredSignIn(signIn, async () => resend('new-browser'))),
         )
         // Who stopped the waiting stays here, because nobody knows whether the code left.
         if (lost?.length === 0) return lost
@@ -292,6 +299,7 @@ export function SignInForm({
     const typed = start(false)
     if (typed === null) return
     const password = readField('password')
+    const fields = { identifier: readField('identifier'), password }
     const reasons =
       (await ask(
         'sign-in',
@@ -299,13 +307,14 @@ export function SignInForm({
           signIn.password({ identifier: typed, password }),
         ),
       )) ?? (await goOn('Your password is right', typed))
-    if (reasons) show(reasons, formRef.current)
+    if (reasons) show(reasons, formRef.current, fields)
   }
 
   /** Sends a code in place of the password. */
   const sendCode = async (codeFor: keyof typeof SENDS): Promise<void> => {
     const typed = start(true)
     if (typed === null) return
+    const fields = { identifier: readField('identifier') }
     const reasons = await ask(
       SENDS[codeFor],
       answeredSignIn(signIn, async () => signIn.create({ identifier: typed })),
@@ -318,7 +327,7 @@ export function SignInForm({
         signIn.supportedFirstFactors.every(
           ({ strategy }) => strategy !== 'password',
         )
-      show(isWithoutPassword ? [NO_PASSWORD] : reasons, formRef.current)
+      show(isWithoutPassword ? [NO_PASSWORD] : reasons, formRef.current, fields)
       return
     }
     goTo({
@@ -371,15 +380,13 @@ export function SignInForm({
             answeredSignIn(signIn, async () => verify(codeFor, code)),
           )) ?? (await goOn('Your code is right'))
         }
-        onSend={async () => {
-          const reasons = await ask(
+        onSend={async () =>
+          ask(
             'send',
-            answeredSignIn(signIn, async () => resend(codeFor)),
+            sending(answeredSignIn(signIn, async () => resend(codeFor))),
           )
-          // Forward comes back to this step, and the code has left by now.
-          if (reasons === null) goTo({ ...step, sent: noteSending(reasons) })
-          return reasons
-        }}
+        }
+        onRefused={markUsedUp}
         backLabel="Back to the sign-in"
         onBack={goBack}
       />
@@ -439,9 +446,13 @@ export function SignInForm({
     return reason ? (
       <Refusal
         reason={reason}
-        onCode={(codeFor) => void sendCode(codeFor)}
+        // The pressed button goes away with its message, and the one of the page says what happens.
+        onCode={(codeFor) => {
+          const button = codeFor === 'sign-in' ? codeRef : forgotRef
+          button.current?.focus()
+          void sendCode(codeFor)
+        }}
         onGoogle={() => {
-          // The pressed button goes away, and the big one says what happens.
           googleRef.current?.focus()
           void goToGoogle()
         }}
@@ -510,6 +521,7 @@ export function SignInForm({
             reason={say('password')}
             action={
               <button
+                ref={forgotRef}
                 type="button"
                 className={AUTH_LINK_CLASS}
                 aria-disabled={isBlocked}
@@ -538,6 +550,7 @@ export function SignInForm({
         <p>
           No password at hand?{' '}
           <button
+            ref={codeRef}
             type="button"
             className={AUTH_LINK_CLASS}
             aria-disabled={isBlocked}
@@ -639,7 +652,7 @@ function Refusal({
   }
 }
 
-/** Finds the step that was open before a reload, in what Clerk still knows of the sign-in.
+/** Finds the step that is open, in what Clerk knows of the sign-in.
  * @returns Null when the sign-in has to begin anew.
  * @example readOpenStep(signIn) // => { name: 'code', codeFor: 'sign-in', address: 'hana@example.com' }
  */
@@ -658,7 +671,7 @@ function readOpenStep(
       name: 'code',
       codeFor: 'new-browser',
       address: findMailbox(signIn.supportedSecondFactors, 'new-browser', typed),
-      sent: Date.now(),
+      sent: noteSending(null),
     }
   const { strategy, status } = signIn.firstFactorVerification ?? {}
   if (signIn.status !== 'needs_first_factor' || status !== 'unverified')
@@ -670,7 +683,7 @@ function readOpenStep(
     name: 'code',
     codeFor,
     address: findMailbox(signIn.supportedFirstFactors, codeFor, typed),
-    sent: Date.now(),
+    sent: noteSending(null),
   }
 }
 
@@ -729,7 +742,7 @@ function NewPasswordStep({
     }
     show([], null)
     const reasons = await onSave(password)
-    if (reasons) show(reasons, formRef.current)
+    if (reasons) show(reasons, formRef.current, { password })
   }
   return (
     <AuthStep
