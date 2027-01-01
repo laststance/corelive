@@ -56,6 +56,8 @@
     "qa:mcp-package": "node scripts/qa-mcp-package.mjs",
     "qa:mcp-activity": "electron ./qa-activity.mjs",
     "benchmark:offline": "tsx scripts/benchmark-offline-workspace.ts",
+    "test:e2e:mac": "vitest run --config vitest.config.e2e.ts",
+    "e2e:older-version": "tsx e2e/older-versions/make.ts",
     "test:electron": "vitest run --config vitest.config.electron.ts",
     "test:electron:watch": "vitest --watch --config vitest.config.electron.ts",
     "coverage:unit:electron": "vitest run --config vitest.config.electron.ts --coverage",
@@ -64,6 +66,7 @@
     "electron:build:ts": "electron-vite build && node scripts/build-offline-preloads.mjs && node scripts/build-mcp.mjs && node scripts/build-chrome-extension.mjs",
     "electron:build:mac": "pnpm electron:build:ts && node ../../scripts/with-apple-secrets.mjs node ../../scripts/electron-builder.mjs --mac --arm64 --publish never && node ../../scripts/with-apple-secrets.mjs node scripts/finalize-mac-release-artifacts.js",
     "electron:build:dir": "pnpm electron:build:ts && node ../../scripts/with-apple-secrets.mjs node ../../scripts/electron-builder.mjs --mac --arm64 --dir",
+    "electron:build:unsigned": "pnpm electron:build:ts && node ../../scripts/electron-builder.mjs --mac --arm64 --dir --config.mac.identity=- --config.mac.timestamp=none --config.mac.notarize=false",
     "electron:publish": "pnpm electron:build:ts && node ../../scripts/with-apple-secrets.mjs node ../../scripts/electron-builder.mjs --mac --arm64 --publish=always",
     "dev": "node scripts/dev.js",
     "build": "pnpm electron:build:ts",
@@ -74,6 +77,7 @@
     "preelectron:dev": "node ../../scripts/build-assets.mjs",
     "preelectron:build:dir": "node ../../scripts/build-assets.mjs",
     "preelectron:build:mac": "node ../../scripts/build-assets.mjs",
+    "preelectron:build:unsigned": "node ../../scripts/build-assets.mjs",
     "preelectron:publish": "node ../../scripts/build-assets.mjs && pnpm typecheck && pnpm test"
   },
   "productName": "CoreLive"

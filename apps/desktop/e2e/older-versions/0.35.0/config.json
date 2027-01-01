@@ -1,0 +1,100 @@
+{
+  "version": "1.0.0",
+  "window": {
+    "main": {
+      "width": 1200,
+      "height": 800,
+      "minWidth": 800,
+      "minHeight": 600,
+      "rememberPosition": true,
+      "rememberSize": true,
+      "startMaximized": false,
+      "centerOnStart": true
+    }
+  },
+  "shortcuts": {
+    "enabled": true,
+    "newTask": "CommandOrControl+N",
+    "quit": "CommandOrControl+Q",
+    "minimize": "CommandOrControl+M",
+    "toggleLiveEditor": "Alt+Space",
+    "toggleLiveEditorSecondary": ""
+  },
+  "notifications": {
+    "enabled": true,
+    "taskCreated": true,
+    "taskCompleted": true,
+    "taskUpdated": true,
+    "taskDeleted": false,
+    "sound": true,
+    "showInTray": true,
+    "autoHide": true,
+    "autoHideDelay": 5000,
+    "position": "topRight"
+  },
+  "appearance": {
+    "fontSize": "medium",
+    "compactMode": false
+  },
+  "behavior": {
+    "startOnLogin": false,
+    "shortcutOpenSoundEnabled": true,
+    "shortcutOpenSoundSelection": "shuffle",
+    "hideAppIcon": false,
+    "showInMenuBar": true,
+    "checkForUpdates": true,
+    "autoSave": true,
+    "autoSaveInterval": 30000,
+    "confirmOnDelete": true,
+    "confirmOnQuit": false
+  },
+  "advanced": {
+    "enableDevTools": false,
+    "enableLogging": true,
+    "logLevel": "info",
+    "maxLogFiles": 5,
+    "hardwareAcceleration": true,
+    "experimentalFeatures": false
+  },
+  "liveEditor": {
+    "width": 480,
+    "height": 640,
+    "visibleOnAllWorkspaces": false,
+    "alwaysOnTop": true,
+    "hideOnAppSwitch": false,
+    "opacity": 1,
+    "shortcut": "Alt+Space",
+    "notes": {}
+  },
+  "settingsPopover": {
+    "width": 640,
+    "height": 560
+  },
+  "systemIntegration": {
+    "lastStatus": {
+      "status": "minimal",
+      "issues": [
+        "Notifications failed"
+      ],
+      "timestamp": "2027-01-01T04:55:33.706Z",
+      "integrationStatus": {
+        "tray": {
+          "available": true,
+          "fallbackMode": false,
+          "error": null
+        },
+        "notifications": {
+          "available": false,
+          "fallbackMode": false,
+          "error": "Notification initialization failed"
+        },
+        "shortcuts": {
+          "available": true,
+          "partiallyAvailable": false,
+          "failedCount": 0,
+          "error": null
+        }
+      }
+    }
+  }
+}

@@ -28,7 +28,7 @@ import {
   PASSWORD_REMARK,
   SIGN_UP_NOTES,
 } from './checkSignUpField'
-import { CodeStep } from './CodeStep'
+import { CodeStep, noteSending } from './CodeStep'
 import { FinishStep } from './FinishStep'
 import { stopMacSignIn } from './macSignIn'
 import { suggestUsername } from './suggestUsername'
@@ -39,7 +39,7 @@ import { useReasons } from './useReasons'
 
 type Step =
   | { name: 'start' }
-  | { name: 'code'; address: string; unsent?: AuthReason }
+  | { name: 'code'; address: string; sent: number | AuthReason }
   | { name: 'finish'; reason?: AuthReason }
 
 const FIELDS = ['emailAddress', 'username', 'password'] as const
@@ -114,7 +114,7 @@ export function SignUpForm({
       return signUp.missingFields.length === 0 &&
         signUp.emailAddress !== null &&
         signUp.verifications.emailAddress.status === 'unverified'
-        ? { name: 'code', address: signUp.emailAddress }
+        ? { name: 'code', address: signUp.emailAddress, sent: Date.now() }
         : null
     })
     // Google sends somebody who says no back to this page, and only Clerk knows why.
@@ -218,7 +218,7 @@ export function SignUpForm({
     const lost = await ask('send', sendCode)
     // Who stopped the waiting stays here, because nobody knows whether the code left.
     if (lost?.length === 0) return
-    goTo({ name: 'code', address, unsent: lost?.[0] })
+    goTo({ name: 'code', address, sent: noteSending(lost) })
   }
 
   const goToGoogle = async (): Promise<void> => {
@@ -255,7 +255,7 @@ export function SignUpForm({
         action="Create account"
         help="code-sign-up"
         asks={asks}
-        unsent={step.unsent}
+        sent={step.sent}
         onVerify={async (code) =>
           (await ask(
             'code',
@@ -267,7 +267,7 @@ export function SignUpForm({
         onSend={async () => {
           const reasons = await ask('send', sendCode)
           // Forward comes back to this step, and the code has left by now.
-          if (reasons === null) goTo({ name: 'code', address: step.address })
+          if (reasons === null) goTo({ ...step, sent: noteSending(reasons) })
           return reasons
         }}
         backLabel="Change the address"
@@ -297,7 +297,8 @@ export function SignUpForm({
   const addressReason = reasonFor('emailAddress')
   return (
     <AuthStep
-      isFirst
+      // After Google it is the second one.
+      isFirst={!isAfterGoogle}
       help="sign-up"
       count={isAfterGoogle ? 'Step 2 of 2' : 'Step 1 of 2'}
       title={isAfterGoogle ? 'Choose a username' : 'Create a CoreLive account'}
@@ -419,7 +420,7 @@ export function SignUpForm({
           >
             {isAfterGoogle ? 'Create account' : 'Continue'}
           </AuthButton>
-          <AuthMessage reason={reasonFor(null)} asks={asks} />
+          <AuthMessage reason={reasonFor(null)?.text} asks={asks} />
         </div>
       </form>
       <div className="mt-3 space-y-2 type-small text-muted-foreground pointer-coarse:space-y-0">

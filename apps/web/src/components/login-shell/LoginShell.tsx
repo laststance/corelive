@@ -219,8 +219,8 @@ export const LoginShell = function LoginShell() {
       {/* Later the window says what happens, so nobody has to read past the beginning. */}
       {step === 'idle' || step === 'opening' ? (
         <p className="mb-4 text-sm text-pretty text-muted-foreground">
-          See your finished lines in the browser too. CoreLive works without an
-          account.
+          See your finished lines in the browser too. Sign in or create an
+          account there. CoreLive works without an account.
         </p>
       ) : null}
       {isWaiting ? <WaitingRibbon /> : null}

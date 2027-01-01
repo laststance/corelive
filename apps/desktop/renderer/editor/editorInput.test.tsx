@@ -303,6 +303,63 @@ test('a letter at the end of a finished line stays there after another change', 
   expect(insertText).not.toHaveBeenCalled()
 })
 
+// Value: protects=the finished line in a nearly full note, and its record; fails_when=the line break takes the last place without the letters, or they go into the line or are cut; no_claim=an open word of an input method, which the browser cuts in every full note.
+test.each([
+  ['a letter', 1, 'textInput', 'X'],
+  ['a dictated text', 4, 'textInput', 'Eggs'],
+  ['a pasted text', 4, 'paste', 'Eggs'],
+])(
+  '%s that does not fit with its line break leaves the note as it is',
+  (_what, room, type, data) => {
+    // Arrange
+    const { field } = openField(false, FINISHED)
+    field.maxLength = FINISHED.length + room
+    field.setSelectionRange(FINISHED.length, FINISHED.length)
+    const event = Object.assign(
+      new Event(type, { bubbles: true, cancelable: true }),
+      { data, clipboardData: { getData: () => data } },
+    )
+
+    // Act
+    const isLeftToBrowser = fireEvent(field, event)
+
+    // Assert
+    expect(insertText).not.toHaveBeenCalled()
+    expect(isLeftToBrowser).toBe(false)
+  },
+)
+
+// Value: protects=a pasted text that fits; fails_when=the line breaks of Windows count twice, and the text is refused; no_claim=what the browser makes of them.
+test('a pasted text with line breaks of Windows goes in when it fits as the note writes it', () => {
+  // Arrange: one place for the new line, and three for the text
+  const { field } = openField(false, FINISHED)
+  field.maxLength = FINISHED.length + 4
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  const isLeftToBrowser = fireEvent.paste(field, {
+    clipboardData: { getData: () => 'B\r\nC' },
+  })
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+  expect(isLeftToBrowser).toBe(true)
+})
+
+// Value: protects=the same with two places; fails_when=the last letter that fits is not given its new line; no_claim=none beyond protects.
+test('a letter with two places left still starts a new line', () => {
+  // Arrange
+  const { field } = openField(false, FINISHED)
+  field.maxLength = FINISHED.length + 2
+  field.setSelectionRange(FINISHED.length, FINISHED.length)
+
+  // Act
+  fireEvent(field, typed('X'))
+
+  // Assert
+  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
+})
+
 // Value: protects=lines that nobody asked to finish; fails_when=Command+Enter on an empty row goes on to the lines further up, or a held key does; no_claim=the button, which shows a far line first.
 test('Command+Enter on an empty row means the line right above it and no other', () => {
   // Arrange
