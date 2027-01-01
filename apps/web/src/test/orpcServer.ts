@@ -160,6 +160,20 @@ const create = os
     return created
   })
 
+/** Whether a category has other values than an Undo expects, like `refuseLateUndo` on the server.
+ * @example isChangedSince(work, { name: 'Jobs' }) // => true
+ */
+function isChangedSince(
+  category: CategoryWithCount,
+  { name, color, parentId }: z.infer<typeof UpdateCategorySchema> = {},
+): boolean {
+  return (
+    (name !== undefined && name !== category.name) ||
+    (color !== undefined && color !== category.color) ||
+    (parentId !== undefined && parentId !== category.parentId)
+  )
+}
+
 const update = os
   .input(
     z.object({
@@ -171,12 +185,7 @@ const update = os
   .output(CategorySchema)
   .handler(({ input }) => {
     const existing = requireCategory(input.id)
-    const { name, color, parentId } = input.expected ?? {}
-    if (
-      (name !== undefined && name !== existing.name) ||
-      (color !== undefined && color !== existing.color) ||
-      (parentId !== undefined && parentId !== existing.parentId)
-    )
+    if (isChangedSince(existing, input.expected))
       throw new ORPCError('CONFLICT', {
         message: 'The category was changed again since',
         data: { reason: CATEGORY_UNDO_IS_LATE },
@@ -219,7 +228,7 @@ const remove = os
     z.object({
       id: z.number().int().positive(),
       targetCategoryId: z.number().int().positive().optional(),
-      onlyWhenEmpty: z.boolean().optional(),
+      expected: UpdateCategorySchema.optional(),
     }),
   )
   .output(
@@ -239,8 +248,9 @@ const remove = os
     }
 
     if (
-      input.onlyWhenEmpty &&
-      (existing.recordCount > 0 ||
+      input.expected &&
+      (isChangedSince(existing, input.expected) ||
+        existing.recordCount > 0 ||
         categories.some((category) => category.parentId === input.id))
     )
       throw new ORPCError('CONFLICT', {

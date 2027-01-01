@@ -1280,7 +1280,7 @@ test('the Undo of a new category leaves it alone when there is something in it b
   // Assert
   expect(
     await screen.findByText(
-      'Reading stays, because there is something in it by now.',
+      'Reading stays, because it was changed or got something in it since.',
     ),
   ).toBeVisible()
   expect(readCategories()).toHaveLength(2)

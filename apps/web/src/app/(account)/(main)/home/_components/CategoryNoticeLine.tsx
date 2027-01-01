@@ -48,13 +48,13 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
     undo: CategoryUndo,
   ): Promise<{ text: string; restored?: RestoredCategory }> =>
     match(undo)
-      .with({ kind: 'create' }, async ({ id, name }) => {
+      .with({ kind: 'create' }, async ({ id, after }) => {
         const { movedToCategoryId } = await deleteMutation.mutateAsync({
           id,
-          onlyWhenEmpty: true,
+          expected: after,
         })
         leaveCategory(id, movedToCategoryId)
-        return { text: `${name} is gone again.` }
+        return { text: `${after.name} is gone again.` }
       })
       .with({ kind: 'edit' }, async ({ id, before, after }) => {
         const { name } = await updateMutation.mutateAsync({
@@ -150,7 +150,7 @@ function isUndoOver(
 }
 
 /** Says why nothing was taken back, and that this is no failure.
- * @example describeLateUndo({ kind: 'create', id: 9, name: 'Garden' }, failure) // => 'Garden stays, because there is something in it by now.'
+ * @example describeLateUndo({ kind: 'create', id: 9, after: { name: 'Garden' } }, failure) // => 'Garden stays, because it was changed or got something in it since.'
  */
 function describeLateUndo(
   undo: CategoryUndo,
@@ -164,7 +164,8 @@ function describeLateUndo(
   return match(undo)
     .with(
       { kind: 'create' },
-      ({ name }) => `${name} stays, because there is something in it by now.`,
+      ({ after }) =>
+        `${after.name} stays, because it was changed or got something in it since.`,
     )
     .with(
       { kind: 'edit' },

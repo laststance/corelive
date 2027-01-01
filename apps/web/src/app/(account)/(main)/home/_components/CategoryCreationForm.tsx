@@ -339,7 +339,15 @@ export function CategoryCreationForm({
       // say any more: a new one may be open in its place.
       setCategoryNotice(queryClient, {
         text: `${category.name} is added.`,
-        undo: { kind: 'create', id: category.id, name: category.name },
+        undo: {
+          kind: 'create',
+          id: category.id,
+          after: {
+            name: category.name,
+            color: category.color,
+            parentId: category.parentId,
+          },
+        },
       })
       if (category.id > 0 && isOpenRef.current) {
         onCreated({

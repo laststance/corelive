@@ -343,6 +343,33 @@ export const createCategory = authMiddleware
     }
   })
 
+/**
+ * Stops an Undo when the category is not as the change left it, because somebody has gone on with it.
+ * {@link updateCategory} and {@link deleteCategory} call it with the owner locked, so nothing can come in between.
+ * @param expected - What the change had written; nothing for a change that is no Undo.
+ * @throws `CONFLICT` with the reason {@link CATEGORY_UNDO_IS_LATE}.
+ * @example refuseLateUndo(existing, { name: 'Jobs' })
+ */
+function refuseLateUndo(
+  existing: Pick<
+    typeof categoryTable.$inferSelect,
+    'name' | 'color' | 'parentId'
+  >,
+  expected: z.infer<typeof UpdateCategorySchema> = {},
+): void {
+  const { name, color, parentId } = expected
+  const isAsExpected =
+    // In the form that the names are saved in, or an accent typed in two parts would never be the same.
+    (name === undefined || normalizeCategoryName(name) === existing.name) &&
+    (color === undefined || color === existing.color) &&
+    (parentId === undefined || parentId === existing.parentId)
+  if (!isAsExpected)
+    throw new ORPCError('CONFLICT', {
+      message: 'The category was changed again since',
+      data: { reason: CATEGORY_UNDO_IS_LATE },
+    })
+}
+
 /** Updates metadata or moves a category from the manager while preserving IDs and all entry/draft identities.
  * @example await orpcClient.category.update({ id: 3, data: { parentId: null } })
  */
@@ -372,19 +399,7 @@ export const updateCategory = authMiddleware
         const existing = await findOwnedCategory(context.user.id, id, tx)
         if (!existing)
           throw new ORPCError('NOT_FOUND', { message: 'Category not found' })
-        // In the form that the names are saved in, or an accent typed in two parts would never be the same.
-        const expected = {
-          ...input.expected,
-          ...(input.expected?.name === undefined
-            ? {}
-            : { name: normalizeCategoryName(input.expected.name) }),
-        }
-        for (const [field, value] of Object.entries(expected))
-          if (existing[field as keyof typeof expected] !== value)
-            throw new ORPCError('CONFLICT', {
-              message: 'The category was changed again since',
-              data: { reason: CATEGORY_UNDO_IS_LATE },
-            })
+        refuseLateUndo(existing, input.expected)
         // Preserve the effective name and parent from this locked ownership read for accurate conflict copy.
         conflictCategory = {
           name: data.name ?? existing.name,
@@ -676,8 +691,8 @@ export const deleteCategory = authMiddleware
     z.object({
       id: z.number().int().positive(),
       targetCategoryId: z.number().int().positive().optional(),
-      /** The Undo of a new category: it goes only while nothing is in it. */
-      onlyWhenEmpty: z.boolean().optional(),
+      /** The Undo of a new category names what the creation made. It goes only while it is still that, with nothing in it. */
+      expected: UpdateCategorySchema.optional(),
     }),
   )
   .output(
@@ -692,14 +707,21 @@ export const deleteCategory = authMiddleware
     try {
       return await runTransaction(async (tx) => {
         await lockCategoryOwner(tx, context.user.id)
-        if (
-          input.onlyWhenEmpty &&
-          (await isInUse(tx, context.user.id, input.id))
-        )
-          throw new ORPCError('CONFLICT', {
-            message: 'The category is in use by now',
-            data: { reason: CATEGORY_UNDO_IS_LATE },
-          })
+        if (input.expected) {
+          const existing = await findOwnedCategory(
+            context.user.id,
+            input.id,
+            tx,
+          )
+          if (!existing)
+            throw new ORPCError('NOT_FOUND', { message: 'Category not found' })
+          refuseLateUndo(existing, input.expected)
+          if (await isInUse(tx, context.user.id, input.id))
+            throw new ORPCError('CONFLICT', {
+              message: 'The category is in use by now',
+              data: { reason: CATEGORY_UNDO_IS_LATE },
+            })
+        }
         return removeCategoryInTransaction(
           tx,
           context.user.id,

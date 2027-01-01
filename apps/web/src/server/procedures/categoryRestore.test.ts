@@ -151,7 +151,7 @@ describeIfDb('the way back for a deleted category', () => {
     const line = finishLine(work.id, 'Send the invoice')
     await call(syncApply, { operations: [line] }, options)
     const { deleted } = await call(deleteCategory, { id: work.id }, options)
-    await call(restoreCategory, deleted, options)
+    const { lines } = await call(restoreCategory, deleted, options)
     const renameOnMacB = {
       ...line,
       kind: 'correctTime' as const,
@@ -208,7 +208,9 @@ describeIfDb('the way back for a deleted category', () => {
       options,
     )
 
-    // Assert
+    // Assert: a revision never comes twice, so no Mac can take one state for another.
+    expect(deleted.lines.map(([, revision]) => revision)).toEqual([2])
+    expect(lines.map(([, revision]) => revision)).toEqual([3])
     expect(fromMacA.receipts[0]).toMatchObject({
       status: 'rejected',
       reason: 'conflict',
@@ -444,30 +446,40 @@ describeIfDb('the way back for a deleted category', () => {
     ])
   })
 
-  // Value: protects=an Undo changes only what its change has made; fails_when=it deletes a category that got lines meanwhile, or writes over a newer name; no_claim=what the page says then.
+  // Value: protects=an Undo changes only what its change has made; fails_when=it deletes a category that got a line or another name meanwhile, or writes over a newer name; no_claim=what the page says then.
   test('the Undo of a new category and of a changed one stop when somebody has gone on with it', async () => {
-    // Arrange: Work is new and called Jobs by now, and it has a line.
+    // Arrange: a Mac has put a line into Work, and has given Garden, which is still empty, another name.
     const { options } = await createAccount()
     const work = await call(createCategory, { name: 'Work' }, options)
+    const garden = await call(createCategory, { name: 'Garden' }, options)
     await call(
       syncApply,
       { operations: [finishLine(work.id, 'Send the invoice')] },
       options,
     )
-    await call(updateCategory, { id: work.id, data: { name: 'Jobs' } }, options)
-
-    // Act
-    const undoOfCreation = call(
-      deleteCategory,
-      { id: work.id, onlyWhenEmpty: true },
+    await call(
+      updateCategory,
+      { id: garden.id, data: { name: 'Yard' } },
       options,
     )
-    const undoOfOldName = call(
+
+    // Act
+    const undoOfWork = call(
+      deleteCategory,
+      { id: work.id, expected: { name: 'Work' } },
+      options,
+    )
+    const undoOfGarden = call(
+      deleteCategory,
+      { id: garden.id, expected: { name: 'Garden' } },
+      options,
+    )
+    const undoOfOlderName = call(
       updateCategory,
       {
-        id: work.id,
-        data: { name: 'Work' },
-        expected: { name: 'Something else' },
+        id: garden.id,
+        data: { name: 'Plants' },
+        expected: { name: 'Garden' },
       },
       options,
     )
@@ -477,11 +489,38 @@ describeIfDb('the way back for a deleted category', () => {
       code: 'CONFLICT',
       data: { reason: 'CATEGORY_UNDO_IS_LATE' },
     }
-    await expect(undoOfCreation).rejects.toMatchObject(late)
-    await expect(undoOfOldName).rejects.toMatchObject(late)
-    expect(await readSidebar(options)).toContainEqual(
-      expect.objectContaining({ name: 'Jobs', completionCount: 1 }),
+    await expect(undoOfWork).rejects.toMatchObject(late)
+    await expect(undoOfGarden).rejects.toMatchObject(late)
+    await expect(undoOfOlderName).rejects.toMatchObject(late)
+    expect(
+      (await readSidebar(options)).map(({ name, completionCount }) => [
+        name,
+        completionCount,
+      ]),
+    ).toEqual([
+      ['General', 0],
+      ['Work', 1],
+      ['Yard', 0],
+    ])
+  })
+
+  // Value: protects=a category made by mistake goes away with one press, also with an accent typed in two parts; fails_when=the name is compared as it was typed and not as it was saved; no_claim=the message about it.
+  test('the Undo of a new category takes it away while it is as the creation made it', async () => {
+    // Arrange: "Café" with the accent as a letter of its own, like a name that is copied from a file.
+    const { options } = await createAccount()
+    const cafe = await call(createCategory, { name: 'Cafe\u0301' }, options)
+
+    // Act
+    await call(
+      deleteCategory,
+      { id: cafe.id, expected: { name: 'Cafe\u0301', color: cafe.color } },
+      options,
     )
+
+    // Assert
+    expect((await readSidebar(options)).map(({ name }) => name)).toEqual([
+      'General',
+    ])
   })
 
   test('a person cannot bring back a category of somebody else', async () => {

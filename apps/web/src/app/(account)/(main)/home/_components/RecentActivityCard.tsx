@@ -7,17 +7,16 @@ import { useRef } from 'react'
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 import { formatCalendarDay } from '@/lib/formatCalendarDay'
 import { JOURNAL_ELEMENT_ID } from '@/lib/showJournal'
-import { cn } from '@/lib/utils'
 
 import { ActivityDaySelector } from './ActivityDaySelector'
 import { useActivityRange } from './activityRange'
 import { ActivityRangeSwitch } from './ActivityRangeSwitch'
+import { ActivityTitle } from './ActivityTitle'
 import { CategoryTotals } from './CategoryTotals'
 import { DailyCompletionsFrame } from './DailyCompletionsFrame'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { openDay } from './openDay'
 import { getRecentActivity } from './recentActivity'
-import { ShowAllCategories } from './ShowAllCategories'
 
 /** Its library is one of the largest files of the app, so the page is there first. */
 const DailyCompletionsChart = dynamic(
@@ -84,34 +83,12 @@ export function RecentActivityCard({
     >
       <HomeSectionHeader
         title={
-          <div
-            className={cn(
-              'flex items-baseline gap-x-3',
-              categoryName === undefined && 'flex-wrap',
-            )}
-          >
-            <h2
-              id="recent-heading"
-              ref={headingRef}
-              tabIndex={-1}
-              className="type-h3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Activity
-            </h2>
-            {categoryName === undefined ? (
-              titleAction
-            ) : (
-              <>
-                <p
-                  className="type-small min-w-0 truncate text-muted-foreground"
-                  title={categoryName}
-                >
-                  in {categoryName}
-                </p>
-                <ShowAllCategories headingRef={headingRef} />
-              </>
-            )}
-          </div>
+          <ActivityTitle
+            id="recent-heading"
+            headingRef={headingRef}
+            categoryName={categoryName}
+            action={titleAction}
+          />
         }
         description={
           <p aria-live="polite">

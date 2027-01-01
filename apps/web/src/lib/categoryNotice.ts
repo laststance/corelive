@@ -16,7 +16,7 @@ type CategoryValues = Partial<{
 
 /** What takes the last change of a category back. */
 export type CategoryUndo =
-  | { kind: 'create'; id: number; name: string }
+  | { kind: 'create'; id: number; after: CategoryValues & { name: string } }
   | {
       kind: 'edit'
       id: number
@@ -68,7 +68,7 @@ function setNews(queryClient: QueryClient, news: CategoryNews): void {
  * by then: `CategoryNoticeLine` shows them in "Manage categories" and at the end of the sidebar.
  * @param queryClient - The one that the change was sent with.
  * @param notice - The news. With `undo` it is one more step that can be taken back.
- * @example setCategoryNotice(queryClient, { text: 'Garden is added.', undo: { kind: 'create', id: 9, name: 'Garden' } })
+ * @example setCategoryNotice(queryClient, { text: 'Garden is added.', undo: { kind: 'create', id: 9, after: { name: 'Garden' } } })
  */
 export function setCategoryNotice(
   queryClient: QueryClient,

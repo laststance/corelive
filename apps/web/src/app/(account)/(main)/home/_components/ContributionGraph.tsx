@@ -30,13 +30,13 @@ import { cn } from '@/lib/utils'
 import { DayDetailInputSchema } from '@/server/schemas/completed'
 
 import { ActivityRangeSwitch } from './ActivityRangeSwitch'
+import { ActivityTitle } from './ActivityTitle'
 import type { CompletedFilterCategory } from './CompletedTodosFilters'
 import { DayDetailDialog } from './DayDetailDialog'
 import { describeDayCount } from './describeDayCount'
 import { HeatmapGrid, MONTH_PEAK_STROKE_PX } from './HeatmapGrid'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { closeDay, openDay } from './openDay'
-import { ShowAllCategories } from './ShowAllCategories'
 import { narrowDays, readShownCategory } from './shownCategory'
 
 /** Number of days displayed in a week column. */
@@ -276,41 +276,17 @@ export const ContributionGraph = function ContributionGraph({
         <HomeSection aria-labelledby="activity-heading" aria-busy={isLoading}>
           <HomeSectionHeader
             title={
-              // A long name of a category must not make a second line, or the year moves down.
-              <div
-                className={cn(
-                  'flex items-baseline gap-x-3',
-                  !shownCategory && 'flex-wrap',
-                )}
-              >
-                <h2
-                  id="activity-heading"
-                  ref={activityHeadingRef}
-                  tabIndex={-1}
-                  className="type-h3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  Activity
-                </h2>
-                {hasData &&
-                (total > 0 || !isCurrentDay || isError || isPaused) ? (
-                  <p
-                    className={cn(
-                      'type-small tabular-nums text-muted-foreground',
-                      shownCategory && 'min-w-0 truncate',
-                    )}
-                    title={shownCategory?.name}
-                  >
-                    {describeDayCount(shownTotal)}
-                    {shownCategory ? ` in ${shownCategory.name}` : null}
-                  </p>
-                ) : null}
-                {/* "Year in review" is about all lines, so it does not stand beside one category. */}
-                {shownCategory ? (
-                  <ShowAllCategories headingRef={activityHeadingRef} />
-                ) : (
-                  titleAction
-                )}
-              </div>
+              <ActivityTitle
+                id="activity-heading"
+                headingRef={activityHeadingRef}
+                summary={
+                  hasData && (total > 0 || !isCurrentDay || isError || isPaused)
+                    ? describeDayCount(shownTotal)
+                    : undefined
+                }
+                categoryName={shownCategory?.name}
+                action={titleAction}
+              />
             }
             description={match({
               isNewAccount,

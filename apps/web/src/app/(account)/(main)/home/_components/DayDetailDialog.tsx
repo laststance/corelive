@@ -79,18 +79,25 @@ export const DayDetailDialog = function DayDetailDialog({
   const previousFocusRef = useRef<HTMLElement | SVGElement | null>(null)
   /** Day of the heatmap cell that opened the dialog, if it was one. */
   const previousDayRef = useRef<string | undefined>(undefined)
-  const { data, isError, isFetching, isPaused, isPlaceholderData, refetch } =
-    useQuery({
-      ...orpc.completed.dayDetail.queryOptions({
-        input: {
-          date: date ?? '1970-01-01',
-          // Bucket the cell's day by the browser's local zone (L3) so the
-          // dialog's entries match the locally-rendered heatmap cell exactly.
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        },
-      }),
-      enabled: isClerkQueryReady && date !== null,
-    })
+  const {
+    data,
+    isError,
+    isFetching,
+    isLoading,
+    isPaused,
+    isPlaceholderData,
+    refetch,
+  } = useQuery({
+    ...orpc.completed.dayDetail.queryOptions({
+      input: {
+        date: date ?? '1970-01-01',
+        // Bucket the cell's day by the browser's local zone (L3) so the
+        // dialog's entries match the locally-rendered heatmap cell exactly.
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+    }),
+    enabled: isClerkQueryReady && date !== null,
+  })
 
   const shareCard =
     date && !isPlaceholderData ? getActivityCardInput(date, data) : null
@@ -280,16 +287,7 @@ export const DayDetailDialog = function DayDetailDialog({
                 Lines from your Mac show up here by themselves.
               </p>
             ) : null}
-            {/* The year knows how many lines come, so the window does not grow under the pointer. */}
-            {!data && !isError && !isPaused && knownCount ? (
-              <ul aria-hidden="true" className="divide-y border-t">
-                {Array.from({ length: knownCount }, (_, index) => (
-                  <li key={index} className="py-2.5">
-                    <Skeleton className="h-[22px] w-2/3" />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            {isLoading ? <ComingLines count={knownCount ?? 0} /> : null}
             {data && data.count > 0 && (
               <div className="space-y-3">
                 {/* With one line each, the rows below say the same. */}
@@ -373,4 +371,20 @@ function describeOtherDay(
         voice: 'You had no finished line yet.',
       }
     : null
+}
+
+/** Keeps the room of the lines while they load, so the window does not grow under the pointer.
+ * @param count - How many lines come; the year knows it already. Nothing shows for 0.
+ * @example <ComingLines count={5} />
+ */
+function ComingLines({ count }: { count: number }) {
+  return (
+    <ul aria-hidden="true" className="divide-y border-t empty:hidden">
+      {Array.from({ length: count }, (_, index) => (
+        <li key={index} className="py-2.5">
+          <Skeleton className="h-[22px] w-2/3" />
+        </li>
+      ))}
+    </ul>
+  )
 }

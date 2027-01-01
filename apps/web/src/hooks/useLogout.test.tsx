@@ -72,7 +72,7 @@ test('after logging out the message about a category is gone', async () => {
   act(() =>
     setCategoryNotice(queryClient, {
       text: 'Work is added.',
-      undo: { kind: 'create', id: 7, name: 'Work' },
+      undo: { kind: 'create', id: 7, after: { name: 'Work' } },
     }),
   )
   expect(notice.current.steps).toHaveLength(1)
