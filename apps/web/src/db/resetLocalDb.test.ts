@@ -26,12 +26,11 @@ vi.setConfig({ testTimeout: 30_000 })
 describe('reset-local-db schema wipe', () => {
   test('refuses a remote connection string before connecting, so a bare run can never drop a production schema', () => {
     // Arrange
-    const remoteUrl =
-      'postgresql://postgres:secret@prod-db.invalid:5432/corelive?schema=public'
+    const remoteUrl = 'postgresql://prod-db.invalid:5491/corelive?schema=public'
 
     // Act
     const run = spawnSync(process.execPath, ['scripts/reset-local-db.cjs'], {
-      env: { ...process.env, POSTGRES_PRISMA_URL: remoteUrl },
+      env: { ...process.env, DATABASE_URL: remoteUrl },
       encoding: 'utf8',
     })
 
@@ -39,6 +38,22 @@ describe('reset-local-db schema wipe', () => {
     expect(run.status).toBe(1)
     expect(run.stderr).toContain('[assert-local-db]')
     expect(run.stderr).toContain('prod-db.invalid')
+    expect(`${run.stdout}${run.stderr}`).not.toContain('[reset-local-db]')
+  })
+
+  test('does not wipe the local database of another project when the shell still holds its DATABASE_URL', () => {
+    // Arrange — local, but not the database of CoreLive. Nothing listens on port 1, so even a broken check deletes nothing.
+    const urlOfAnotherProject = 'postgresql://localhost:1/another_project'
+
+    // Act
+    const run = spawnSync(process.execPath, ['scripts/reset-local-db.cjs'], {
+      env: { ...process.env, DATABASE_URL: urlOfAnotherProject },
+      encoding: 'utf8',
+    })
+
+    // Assert
+    expect(run.status).toBe(1)
+    expect(run.stderr).toContain('[assert-local-db]')
     expect(`${run.stdout}${run.stderr}`).not.toContain('[reset-local-db]')
   })
 })
@@ -58,7 +73,7 @@ describeIfDb(
           process.execPath,
           ['scripts/reset-local-db.cjs'],
           {
-            env: { ...process.env, POSTGRES_PRISMA_URL: scratch.url },
+            env: { ...process.env, DATABASE_URL: scratch.url },
             encoding: 'utf8',
           },
         )

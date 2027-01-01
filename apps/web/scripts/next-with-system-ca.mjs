@@ -9,7 +9,8 @@
  *
  * What it does: when those Cursor-only CA vars are present, drop the exclusive
  * SSL_CERT_* overrides, keep NODE_EXTRA_CA_CERTS for the sandbox CA, and start
- * Next with --use-system-ca so public CAs (Clerk) still verify.
+ * Next with --use-system-ca so public CAs (Clerk) still verify. Before `dev` and `start` it stops with the
+ * names of the settings that `src/env.mjs` needs and the .env files do not have.
  *
  * @example
  * node scripts/next-with-system-ca.mjs dev -p 4991
@@ -80,6 +81,17 @@ if (isExecutedDirectly) {
 
   const nextArguments = process.argv.slice(2)
   const childEnv = sanitizeTlsEnvForClerkHandshake(process.env)
+
+  // Without this check a server starts with a setting missing, and only the first page that needs it fails.
+  if (nextArguments[0] === 'dev' || nextArguments[0] === 'start') {
+    // `childEnv` is a copy made before, so Next still reads the .env files itself and follows their changes.
+    const requireFromNext = createRequire(require.resolve('next/package.json'))
+    requireFromNext('@next/env').loadEnvConfig(
+      repositoryRoot,
+      nextArguments[0] === 'dev',
+    )
+    await import('../src/env.mjs')
+  }
 
   const nextProcess = spawn(
     process.execPath,
