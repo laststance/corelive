@@ -40,7 +40,10 @@ export function FinishStep({
       >
         Sign in
       </AuthButton>
-      <AuthMessage reason={asking === null ? reason : undefined} asks={asks} />
+      <AuthMessage
+        reason={asking === null ? reason?.text : undefined}
+        asks={asks}
+      />
       <p className="mt-3">
         <button type="button" className={AUTH_LINK_CLASS} onClick={onBack}>
           Start again
