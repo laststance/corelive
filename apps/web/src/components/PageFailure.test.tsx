@@ -119,11 +119,12 @@ test('a failed page notices that the connection goes, waits, and opens by itself
   fireEvent(window, new Event('offline'))
 
   // Assert
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    'You are offline. This page opens by itself when the connection is back.',
-  )
+  expect(screen.getByRole('alert')).toHaveTextContent('You are offline.')
   expect(screen.getByRole('alert')).not.toHaveTextContent(
     'It is not your connection.',
+  )
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'This page opens by itself when the connection is back.',
   )
   expect(screen.queryByRole('link', { name: 'Start page' })).toBeNull()
 
@@ -270,7 +271,10 @@ test('a page that said that the website does not answer opens when it does', asy
   fireEvent(window, new Event('online'))
   await act(async () => vi.advanceTimersByTimeAsync(60_000))
   expect(screen.getByRole('alert')).toHaveTextContent(
-    'This website does not answer right now. This page opens by itself when it does.',
+    'This website does not answer right now.',
+  )
+  expect(screen.getByRole('status')).toHaveTextContent(
+    /This page opens by itself when the website answers\.$/,
   )
 
   // Act
@@ -427,8 +431,9 @@ test('a connection without the website ends in the truth and in a button', async
   await act(async () => vi.advanceTimersByTimeAsync(1_000))
 
   // Assert
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    'The connection is back. The page opens in a moment.',
+  expect(screen.getByRole('alert')).toHaveTextContent('The connection is back.')
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'The page opens in a moment.',
   )
 
   // Act
@@ -449,7 +454,7 @@ test('while a link waits, the failed page does not promise to open itself', asyn
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Offline')))
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
-  expect(screen.getByRole('alert')).toHaveTextContent(/opens by itself/)
+  expect(screen.getByRole('status')).toHaveTextContent(/opens by itself/)
 
   // Act
   act(() => setWaitingPress('“Help”'))
@@ -460,6 +465,7 @@ test('while a link waits, the failed page does not promise to open itself', asyn
   ).toBeVisible()
   expect(screen.getByRole('alert')).toHaveTextContent('You are offline.')
   expect(screen.getByRole('alert')).not.toHaveTextContent(/opens/)
+  expect(screen.getByRole('status')).not.toHaveTextContent(/opens/)
 
   // Act: the network is there, and the website is not yet.
   online.mockReturnValue(true)
@@ -468,6 +474,7 @@ test('while a link waits, the failed page does not promise to open itself', asyn
   // Assert
   expect(screen.getByRole('alert')).toHaveTextContent('The connection is back.')
   expect(screen.getByRole('alert')).not.toHaveTextContent(/opens/)
+  expect(screen.getByRole('status')).not.toHaveTextContent(/opens/)
   act(() => setWaitingPress(null))
 })
 
@@ -477,7 +484,7 @@ test('a website that does not answer is no promise of the failed page while a li
   render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
   await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() =>
-    expect(screen.getByRole('alert')).toHaveTextContent(/opens by itself/),
+    expect(screen.getByRole('status')).toHaveTextContent(/opens by itself/),
   )
 
   // Act
@@ -488,6 +495,7 @@ test('a website that does not answer is no promise of the failed page while a li
     'This website does not answer right now.',
   )
   expect(screen.getByRole('alert')).not.toHaveTextContent(/opens/)
+  expect(screen.getByRole('status')).not.toHaveTextContent(/opens/)
   act(() => setWaitingPress(null))
 })
 
@@ -517,8 +525,9 @@ test('"Try again" gives up the link that waits, and the failed page opens instea
 
   // Assert
   expect(screen.queryByText(/“What we keep”/)).toBeNull()
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    'You are offline. This page opens by itself when the connection is back.',
+  expect(screen.getByRole('alert')).toHaveTextContent('You are offline.')
+  expect(screen.getByRole('status')).toHaveTextContent(
+    /This page opens by itself when the connection is back\.$/,
   )
   expect(writeAddress).toHaveBeenCalledExactlyOnceWith(
     null,
@@ -541,4 +550,17 @@ test('"Try again" gives up the link that waits, and the failed page opens instea
   // Assert
   expect(screen.queryByText(/“What we keep”/)).toBeNull()
   window.history.replaceState(null, '', '/')
+})
+
+// Value: protects=somebody without a connection is not asked whether the page keeps failing; fails_when=the question stands there although the cause is known; no_claim=the help itself.
+test('without a connection only the help is offered, and no question', () => {
+  // Arrange
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+  // Act
+  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'What you can do' })).toBeVisible()
+  expect(screen.queryByText('Does it keep failing?')).toBeNull()
 })

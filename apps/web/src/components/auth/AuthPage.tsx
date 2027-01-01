@@ -5,6 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
+import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useMounted } from '@/hooks/use-mounted'
 import { resolvePostLoginPath } from '@/lib/resolvePostLoginPath'
 
@@ -21,7 +22,7 @@ import { readAuthQuery } from './readAuthQuery'
 import { SignInForm } from './SignInForm'
 import { SignInProgress } from './SignInProgress'
 import { SignUpForm } from './SignUpForm'
-import { takeNames } from './typedNames'
+import { dropTakenNames, readWaitingNames } from './typedNames'
 
 /** The way back: with `false`, Clerk's own form stands on every step again, also for the Mac app. */
 const USES_OUR_FORMS: boolean = true
@@ -104,7 +105,8 @@ export function AuthForm({
   /** Clerk's form changes the address without telling Next.js, when it goes back to the beginning. */
   const [returned, setReturned] = useState<string | null>(null)
   const pathname = returned ?? opened
-  const [names] = useState(() => (isBrowser() ? takeNames(flow) : {}))
+  const [names] = useState(() => (isBrowser() ? readWaitingNames(flow) : {}))
+  useInitialEffect(() => dropTakenNames(flow))
   const router = useRouter()
   /** An account with a task is not in yet: Clerk's form asks for the task first. */
   const isIn = isLoaded && Boolean(user) && !/\/tasks(\/|$)/.test(pathname)

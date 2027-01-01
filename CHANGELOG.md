@@ -9,10 +9,18 @@
 ### Changed
 
 - What an AI agent opens appears behind the window you use, and you keep the keyboard: LiveEditor, Settings, the sign-in window, a page in the browser, and `config.json`. Before, it came to the front, and the next letters went into it. A window that is open already stays as it is. When the browser itself is in front, the agent gives you the address. About and the list of shortcuts take the keyboard in macOS, so the agent names their menu item while you use CoreLive.
+- **Settings ▸ AI agents** says that a connected agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model.
 
 ### Fixed
 
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
+
+## [0.37.1] - 2027-01-01
+
+### Fixed
+
+- When you deleted a category and made a new one with the same name while your Mac was offline, the new one went away with its note at the next sync. Now it keeps its note and its finished lines. The same is true when you gave the old one another name.
+- After that, CoreLive could not open your notes any more. The same happened when the website deleted the category that was open into one that you had deleted on your Mac. CoreLive opens your notes again now, with General. All other notes and all finished lines are there. The note of the category that went away is only there when you closed CoreLive right after it happened: then the category is back, with its note.
 
 ## [0.37.0] - 2027-01-01
 

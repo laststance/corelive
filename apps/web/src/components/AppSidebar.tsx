@@ -255,6 +255,8 @@ export const AppSidebar = function AppSidebar() {
                     <SidebarMenuButton asChild isActive={pathname === '/exp'}>
                       <Link
                         href="/exp"
+                        // The name says nothing to somebody new.
+                        title="Your lines by category, and what today added"
                         aria-current={pathname === '/exp' ? 'page' : undefined}
                         onClick={closeMobileSidebar}
                       >

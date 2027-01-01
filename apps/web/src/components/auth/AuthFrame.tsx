@@ -44,7 +44,11 @@ export function AuthFrame({ children }: { children: ReactNode }) {
             <span className="sr-only"> (opens in a new tab)</span>
           </Link>
         </header>
-        <main className="mx-auto w-full max-w-[400px] flex-1 pt-[max(1rem,8svh)] pb-10 max-sm:pt-6">
+        <main
+          // The keyboard comes here when the control that had it is gone.
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[400px] flex-1 pt-[max(1rem,8svh)] pb-10 outline-none max-sm:pt-6"
+        >
           {children}
           <noscript>
             <p className="mt-4 type-body">

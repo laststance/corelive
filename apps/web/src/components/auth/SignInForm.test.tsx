@@ -2319,3 +2319,24 @@ test('a forgotten first digit can be put before a refused code', async () => {
     code: '123456',
   })
 })
+
+// Value: protects=a press never looks dead; fails_when=the button stops turning while the code for a new browser is sent, and looks switched off; no_claim=how long the service takes.
+test('“Sign in” turns until the code for a new browser is sent', async () => {
+  // Arrange
+  signIn.password.mockImplementation(async () => {
+    signIn.status = 'needs_client_trust'
+    return begin()
+  })
+  signIn.mfa.sendEmailCode.mockReturnValue(new Promise(() => undefined))
+  show()
+
+  // Act
+  await enter('hana@example.com', 'my secret words')
+
+  // Assert
+  expect(signIn.mfa.sendEmailCode).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute(
+    'aria-busy',
+    'true',
+  )
+})

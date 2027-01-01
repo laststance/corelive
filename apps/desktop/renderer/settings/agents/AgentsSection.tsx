@@ -87,7 +87,7 @@ export function AgentsSection() {
   return (
     <SettingsSection
       label="AI agents"
-      about="A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step."
+      about="A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step."
     >
       <SettingsGroup title="Agents on this Mac">
         <div role="status" className="type-small leading-5 empty:hidden">

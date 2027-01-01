@@ -97,9 +97,12 @@ test('a refused clipboard is not taken for a lost connection when the lines had 
   await user.click(screen.getByRole('button', { name: 'Copy as text' }))
 
   // Assert
-  expect(
-    await screen.findByText(
-      'The browser did not allow it. Select the lines and copy them.',
-    ),
-  ).toBeVisible()
+  expect(await screen.findByRole('status')).toHaveTextContent(
+    'The browser did not allow it. Download as text in Settings has all your lines.',
+  )
+  // Most of them are not on the page, so nobody can select them.
+  expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute(
+    'href',
+    '/settings',
+  )
 })

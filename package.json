@@ -40,6 +40,7 @@
     "start": "pnpm --filter @corelive/dashboard start",
     "test": "pnpm --filter @corelive/dashboard test",
     "test:db": "pnpm --filter @corelive/dashboard test:db",
+    "test:never-lose": "pnpm --filter @corelive/dashboard test:never-lose",
     "test:watch": "pnpm --filter @corelive/dashboard test:watch",
     "test:ui": "pnpm --filter @corelive/dashboard test:ui",
     "coverage:unit:dashboard": "pnpm --filter @corelive/dashboard coverage:unit:dashboard",

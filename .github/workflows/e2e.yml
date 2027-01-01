@@ -1,0 +1,109 @@
+name: E2E
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  # build-and-release.yml calls it for a tag.
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: How many times in a row the tests run
+        type: choice
+        options: ['1', '20']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RUNS: ${{ inputs.runs || '1' }}
+
+jobs:
+  website:
+    name: E2E of the website
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare
+
+      - name: Start PostgreSQL and install the browsers
+        run: |
+          docker compose -p corelive up -d postgres --wait
+          pnpm exec playwright-core install --with-deps --only-shell chromium webkit
+
+      - name: Use the website as a person does
+        timeout-minutes: 90
+        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web; done
+
+      - name: Keep the pictures and the log of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failures-website
+          path: apps/web/e2e/failures
+          if-no-files-found: ignore
+
+  mac-app:
+    name: E2E of the Mac app
+    # GitHub gives us 5 Macs at a time, so a pull request never waits for one.
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare
+
+      - name: Verify the native MCP bridge on Apple Silicon
+        run: |
+          node -e "require('node:assert/strict').equal(process.arch, 'arm64')"
+          pnpm --filter @corelive/desktop exec vitest run --config vitest.config.electron.ts electron/mcp/bridge.integration.test.ts
+
+      - name: Build the app
+        # Without the certificate of a release, a Mac of GitHub can still start it.
+        run: pnpm electron:build:dir --config.mac.identity=- --config.mac.timestamp=none --config.mac.notarize=false
+        env:
+          CSC_FOR_PULL_REQUEST: 'true'
+
+      - name: Use the built app as a person does
+        timeout-minutes: 60
+        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:mac; done
+
+      - name: Start PostgreSQL and install the browser
+        # As in compose.yml, which needs Docker
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install -q postgresql@17
+          PATH="$(brew --prefix postgresql@17)/bin:$PATH"
+          initdb -D "$RUNNER_TEMP/postgres" -U postgres --pwfile=<(echo password) -A scram-sha-256 -E UTF8
+          pg_ctl -D "$RUNNER_TEMP/postgres" -l "$RUNNER_TEMP/postgres.log" -o '-p 5491' -w start
+          pnpm exec playwright-core install --only-shell chromium
+
+      - name: Use the app and the website together
+        timeout-minutes: 90
+        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web --project mac; done
+
+      - name: Keep the pictures and the log of a failed test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-failures
+          path: |
+            apps/desktop/e2e/failures
+            apps/web/e2e/failures
+          if-no-files-found: ignore
+
+      - name: Verify bundled MCP discovery, device writes, reconnection and the background cold start
+        run: |
+          pnpm --filter @corelive/desktop qa:mcp-package
+          pnpm --filter @corelive/desktop qa:mcp-package dist/mac-arm64/CoreLive.app --hosted-cold-start
+
+      - name: Check finished lines in Chromium
+        # These tests skip themselves without a build, so a missing build has to fail here.
+        run: |
+          test -f apps/desktop/dist-electron/renderer/index.html
+          pnpm exec playwright-core install --no-shell chromium
+          pnpm exec vitest run --config vitest.config.tools.ts apps/desktop/scripts/finished-lines.test.ts apps/desktop/scripts/finished-line-keys.test.ts apps/desktop/scripts/update-line.test.ts

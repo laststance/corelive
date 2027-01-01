@@ -11,11 +11,13 @@ import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
 import {
   describeFailure,
-  describeLastTry,
+  describeNext,
   useRecovery,
+  type FailureCause,
   type Recovery,
 } from '@/hooks/useRecovery'
 import { createReportUrl } from '@/lib/createReportUrl'
+import { focusPage } from '@/lib/focusPage'
 import { isConnectionError } from '@/lib/isConnectionError'
 import { keepTitle } from '@/lib/keepTitle'
 import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
@@ -47,8 +49,7 @@ let focusTimer: ReturnType<typeof setTimeout> | undefined
 /** Everything that the parts of an error page need to know. */
 interface PageFailure {
   recovery: Recovery
-  /** `connection`: a part of the page got lost on its way. `server`: the server answered with the failure. */
-  cause: 'connection' | 'server' | 'unknown'
+  cause: Exclude<FailureCause, 'site'>
 }
 
 /**
@@ -133,15 +134,12 @@ export function usePageFailure(
   return { pageRef, failure }
 }
 
-/** Puts the keyboard at the page that came back, when it stands nowhere.
- * @example setTimeout(focusPage)
- */
-function focusPage(): void {
-  if (document.activeElement !== document.body) return
-  document
-    .querySelector<HTMLElement>('main[tabindex], #main-content, #content')
-    ?.focus({ preventScroll: true })
-}
+/** The room that the first sentence needs, so that the button stays where it is when a shorter one takes its place. */
+const ROOM = {
+  connection: 'min-h-[2lh] max-sm:min-h-[3lh]',
+  server: 'max-sm:min-h-[2lh]',
+  unknown: '',
+} as const
 
 /** What a failed page says; it promises nothing about a change that was on its way.
  * @param hasLines - Whether the page can hold changes of finished lines.
@@ -154,18 +152,13 @@ export function PageFailureText({
   failure: PageFailure
   hasLines?: boolean
 }) {
-  const isLinkWaiting = useSyncExternalStore(
-    subscribeToWaitingPress,
-    () => readWaitingPress() !== null,
-    () => false,
-  )
   return (
     <div role="alert" data-page-failure className="space-y-2">
-      <p>{describeFailure(recovery, cause, isLinkWaiting)}</p>
+      <p className={ROOM[cause]}>{describeFailure(recovery, cause)}</p>
       <p>
         {hasLines
           ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
-          : 'If you use CoreLive on your Mac, it goes on working.'}
+          : 'CoreLive on your Mac still works.'}
       </p>
     </div>
   )
@@ -192,6 +185,11 @@ export function PageFailureActions({
   const hasWayOut = state === 'failed' && lastTry?.result !== 'silent'
   const isExitFirst = hasWayOut && lastTry?.result === 'again'
   const tryRef = useRef<HTMLButtonElement>(null)
+  const isLinkWaiting = useSyncExternalStore(
+    subscribeToWaitingPress,
+    () => readWaitingPress() !== null,
+    () => false,
+  )
   // The way out can go while the keyboard stands on it.
   useUpdateEffect(() => {
     if (!hasWayOut && document.activeElement === document.body)
@@ -224,7 +222,11 @@ export function PageFailureActions({
         // On a phone the sentence needs two lines.
         className="mt-3 min-h-5 type-small text-pretty text-muted-foreground max-sm:min-h-10"
       >
-        {describeLastTry(recovery, 'The other pages may still work.')}
+        {describeNext(
+          recovery,
+          'The other pages may still work.',
+          isLinkWaiting,
+        )}
       </p>
     </>
   )
@@ -246,7 +248,8 @@ export function PageFailureNote({
 
   return (
     <div className="space-y-1">
-      <p>Does it keep failing?</p>
+      {/* Without a connection everybody knows why. */}
+      {isOffline ? null : <p>Does it keep failing?</p>}
       <p className="flex flex-wrap gap-x-4">
         <Link
           href={`/help/page-does-not-open${isOffline ? '#you-are-offline' : '#this-page-could-not-open'}`}
