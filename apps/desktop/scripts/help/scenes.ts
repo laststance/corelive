@@ -46,6 +46,9 @@ export interface Picture {
   marks?: Scene['marks']
 }
 
+/** LiveEditor has saved by then, and the line below the note says so. */
+const SAVED_MS = 800
+
 /** Opens a section with the list on the left. */
 const open = (section: string): WindowStep => ({ click: section })
 
@@ -93,8 +96,7 @@ export const PICTURE_SCENES: Readonly<
     steps: [
       ...finish('Call the dentist'),
       { type: 'Water the plants' },
-      // The message about the finished line goes away, and the button for the next one comes.
-      { wait: 5500 },
+      { wait: SAVED_MS },
     ],
     marks: { 1: 'line:Water the plants', 2: 'Finish the line' },
   },
@@ -104,7 +106,7 @@ export const PICTURE_SCENES: Readonly<
     steps: [
       ...finish('Water the plants'),
       { type: 'Call the dentist' },
-      { wait: 5500 },
+      { wait: SAVED_MS },
     ],
     marks: {
       2: 'line:Water the plants',
@@ -119,8 +121,7 @@ export const PICTURE_SCENES: Readonly<
       { press: 'Enter' },
       ...finish('Water the plants'),
       { type: 'Plan the weekend' },
-      // The message about the finished line goes away, and the button for the next one comes.
-      { wait: 5500 },
+      { wait: SAVED_MS },
     ],
     marks: {
       1: 'Writing category',
@@ -161,7 +162,7 @@ export const PICTURE_SCENES: Readonly<
       { type: 'Plan the weekend' },
       { click: 'Details' },
     ],
-    marks: { 1: 'Details', 2: 'Finished lines', 3: 'Undo' },
+    marks: { 1: 'Details', 2: 'text:Call the dentist', 3: 'Undo' },
   },
   'two-finished-lines': {
     window: 'local-only',
@@ -276,7 +277,8 @@ export const PICTURE_SCENES: Readonly<
       { type: ' tonight' },
       { click: 'Not saved' },
     ],
-    marks: { 1: 'Not saved', 2: 'Retry', 3: 'Copy writing' },
+    // The step speaks about both buttons, and only the last one has a free way to its number.
+    marks: { 1: 'Not saved', 2: 'Retry', 3: 'Copy unsaved categories' },
   },
   recovery: {
     window: 'recovery',
