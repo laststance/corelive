@@ -1634,4 +1634,140 @@ describe('a category that is made again with the name of an old one (#370)', () 
       completions.map(({ title, categoryId }) => [title, categoryId]),
     ).toEqual([['Report', general]])
   })
+
+  test('two categories that were deleted into each other, here and on the website, do not stop the sync', async () => {
+    // Arrange: Home has writing, so it stays on this Mac until the person moves it.
+    const fx = await createFixture({
+      local: ['General', 'Work', 'Home'],
+      remote: [
+        remoteCategory(1, 'General', { isDefault: true }),
+        remoteCategory(2, 'Work'),
+        remoteCategory(3, 'Home'),
+      ],
+      notes: { 3: 'Water the plants' },
+    })
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: categoryUuid(3),
+    })
+    fx.dashboard.webDelete(3, 2)
+    await write(fx, { id: again, name: 'Garden', text: 'Call Ada' })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(noteOf(state, categoryUuid(3))).toBe('Water the plants')
+    expect(dashboardPaths(fx.dashboard)).toMatchObject({ Garden: 'green' })
+  })
+
+  test('waits for two others that name each other, and the old one still goes where it was sent', async () => {
+    // Arrange: Plans becomes Home with the old Home inside, and Work is deleted into it.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Home'),
+    ])
+    const oldHome = (await fx.file.read()).categories.find(
+      (category) => category.name === 'Home',
+    )!.id
+    await write(fx, { id: home, name: 'Plans', text: 'Water the plants' })
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: oldHome,
+      parentId: home,
+    })
+    await fx.command({ type: 'categoryRename', categoryId: home, name: 'Home' })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: home,
+    })
+    await write(fx, { id: again, name: 'Work', text: 'Call Ada' })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(noteOf(state, again)).toBe('Call Ada')
+    expect(fx.dashboard.deletions()).toEqual([
+      { sourceId: 2, destinationId: 3 },
+    ])
+    expect(state.binding?.serverCategoryIds[again]).not.toBe(2)
+  })
+
+  test('a deletion that 0.37.0 had not sent yet still happens when the answer comes after the update', async () => {
+    // Arrange: the new Work was sent and taken for the old one, and the deletion waits for the next request.
+    const fx = await startSynced()
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: general,
+    })
+    await write(fx, { id: again, name: 'Work', text: 'Call Ada' })
+    const create = {
+      operationId: categoryUuid(70),
+      type: 'create' as const,
+      name: 'Work',
+      color: 'green' as const,
+    }
+    await fx.file.update((state) => ({
+      ...state,
+      categoryOutbox: {
+        [create.operationId]: {
+          operation: {
+            ...create,
+            localId: again,
+            parentLocalId: null,
+            isDefault: false,
+          },
+          wire: { ...create, parentId: null },
+          state: 'sent',
+          receiptQueries: 0,
+          frozenRevisions: [],
+        },
+      },
+    }))
+    fx.dashboard.apply([{ ...create, parentId: null }])
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(noteOf(state, again)).toBe('Call Ada')
+    expect(fx.dashboard.deletions()).toEqual([
+      { sourceId: 2, destinationId: 1 },
+    ])
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Work: 'green',
+    })
+  })
+
+  test('a new subcategory goes up right after its new main category', async () => {
+    // Arrange
+    const fx = await startSynced()
+    await write(fx, { id: again, name: 'Plans', text: 'Call Ada' })
+    await fx.command({
+      type: 'categoryCreate',
+      categoryId: home,
+      name: 'Calls',
+      color: 'blue',
+      parentId: again,
+    })
+
+    // Act: one pass, as when the connection is lost again afterwards.
+    await runPass(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(dashboardPaths(fx.dashboard)).toMatchObject({
+      Plans: 'green',
+      'Plans/Calls': 'blue',
+    })
+  })
 })

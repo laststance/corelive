@@ -31,7 +31,7 @@ import {
 } from './completionUpload'
 import { draftTextPage } from './draftTextPage'
 import { finishedDay, finishedYear } from './finishedLines'
-import { mendReferences, withLostNote } from './mendReferences'
+import { mendReferences, withLostNotes } from './mendReferences'
 import { openRecoveryCopyCount } from './syncDetails'
 import {
   workspaceView,
@@ -151,11 +151,11 @@ async function openWorkspace(): Promise<WorkspaceView> {
 async function mendFile(): Promise<void> {
   const state = await file.update((current) => current, { shared: true })
   if (mendReferences(state) === state) return
-  // Read before the write below, which replaces the file that can still have the lost note.
+  // Read before the write below, which replaces the file that can still have the lost notes.
   const previous = await file.previewRecoveryInfo().catch(() => null)
   await file.update((current) => ({
     ...mendReferences(current),
-    recoveryCopies: withLostNote(current, previous?.workspace ?? null, {
+    recoveryCopies: withLostNotes(current, previous?.workspace ?? null, {
       now: Date.now(),
       nextId: randomUUID,
     }),
