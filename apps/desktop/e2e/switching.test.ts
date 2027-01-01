@@ -188,3 +188,69 @@ test('letters typed right after the open category was deleted stand behind its w
     .poll(async () => app.note.inputValue())
     .toBe('Water the plants\n\nReply to Ada soon')
 })
+
+// Value: protects=finished lines and the keys that correct a word; fails_when=the letters after a choice go into a finished line, or an arrow, Backspace, ⌘Return or ⌘Z right after them does something else than in a note that was open all the time; no_claim=two equal finished lines, see #392, and a real paste or input method, which need a virtual machine.
+test('after a choice, letters, arrows, Backspace, ⌘Return and ⌘Z do what they do in every open note', async ({
+  mac,
+}) => {
+  // Arrange: a note that ends with two finished lines, and another one open
+  const app = await mac.openCoreLive()
+  await app.createCategory('Work')
+  await app.type('Tea')
+  await app.press('Meta+Enter')
+  await expect.poll(async () => app.note.inputValue()).toBe('- [x] Tea')
+  await app.type('Milk')
+  await app.press('Meta+Enter')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Tea\n- [x] Milk')
+  await app.openCategory('General')
+  await expect.poll(async () => app.category.innerText()).toBe('General')
+
+  // Act: "Pay", with a wrong letter and one that was forgotten
+  await app.pressAndType(await app.findCategory('Work'), '\nPyy\b←a→', 0)
+  await app.press('Meta+Enter')
+
+  // Assert
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Tea\n- [x] Milk\n- [x] Pay')
+
+  // Act
+  await app.press('Meta+z')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Tea\n- [x] Milk\nPay')
+
+  // Assert: both old lines still belong to their records
+  await app.takeBackInDetails('Tea')
+  await app.takeBackInDetails('Milk')
+  await expect.poll(async () => app.note.inputValue()).toBe('Tea\nMilk\nPay')
+  expect(await app.readFinishedLines()).toEqual([])
+})
+
+// Value: protects=the file that somebody opens next, and the letters before it; fails_when=letters typed right after a choice go into that file, or are gone after the window was away; no_claim=none beyond protects.
+test('letters typed right after a choice stay in its note when the window goes away and a file is opened', async ({
+  mac,
+}) => {
+  // Arrange
+  const list = mac.document('list.txt')
+  writeFileSync(list, 'Bread')
+  const app = await mac.openCoreLive()
+  await app.createCategory('Work')
+  await app.openCategory('General')
+  await expect.poll(async () => app.category.innerText()).toBe('General')
+
+  // Act
+  await app.pressAndType(await app.findCategory('Work'), 'Pay the rent', 0)
+  await app.chooseMenu('Window', 'Show or Hide LiveEditor')
+  await app.pressMenuKey('⌘O')
+  await app.chooseFile(list)
+
+  // Assert
+  await expect.poll(async () => app.category.innerText()).toBe('list')
+  await expect.poll(async () => app.note.inputValue()).toBe('Bread')
+  await app.openCategory('Work')
+  await expect.poll(async () => app.note.inputValue()).toBe('Pay the rent')
+  expect(readFileSync(list, 'utf8')).toBe('Bread')
+})

@@ -981,6 +981,28 @@ test('from the choice of another category on, letters and a finish go into its n
   expect(note).toHaveValue('Call Ada')
 })
 
+// Value: protects=letters, a paste and the limit of a note right after a choice; fails_when=the field has the limit of the note before, so that letters that fit are refused, or a paste between two letters is gone; no_claim=the pasteboard of the Mac.
+test('right after a choice, a paste and the last letters that fit are in the chosen note', async () => {
+  // Arrange: a full note is open, and one with room for 10 letters is chosen
+  const { user, note, command, line } = await openEditor({
+    notes: { 1: 'x'.repeat(51_000), 2: 'y'.repeat(50_990) },
+  })
+  expect(note.maxLength).toBe(51_000)
+  const letIn = holdAnswers(command)
+  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
+  await user.click(await screen.findByRole('option', { name: 'Category 2' }))
+
+  // Act
+  await user.keyboard('ab')
+  await user.paste('pasted')
+  await user.keyboard('cd')
+  act(() => letIn())
+
+  // Assert
+  await waitFor(() => expect(line()).toHaveTextContent('Saved on this Mac'))
+  expect(note.value.slice(50_990)).toBe('abpastedcd')
+})
+
 // Value: protects=letters that come while the open category is being deleted; fails_when=they go nowhere, or stay in a note that is gone; no_claim=where the writing of the deleted note goes.
 test('letters that come while the open category is being deleted go with its writing', async () => {
   // Arrange

@@ -195,7 +195,7 @@ export class CoreLive {
    * Playwright waits for the page after each key, so a page that is busy would get the letters later than a person
    * sends them. These keys come from the main process, each at its time.
    * @param at - What is clicked, or null for Return where the focus is.
-   * @param letters - What is typed. `\n` is Return, and `\u001B` is Escape.
+   * @param letters - What is typed. `\n` is Return, `\b` is Backspace, `\u001B` is Escape, and `←` and `→` move the caret.
    * @param milliseconds - How long after the press the first letter comes.
    * @param between - How long each letter after that waits for the one before.
    * @example await app.pressAndType(app.findCategory('Work'), 'Pay the rent', 20)
@@ -216,10 +216,17 @@ export class CoreLive {
     await window.evaluate(
       async ({ webContents }, { place, letters, milliseconds, between }) => {
         const pressKey = (letter: string): void => {
-          const named = { ' ': 'Space', '\n': 'Return', '\u001B': 'Escape' }
-          const keyCode = named[letter as keyof typeof named] ?? letter
+          const named = new Map([
+            [' ', 'Space'],
+            ['\n', 'Return'],
+            ['\b', 'Backspace'],
+            ['\u001B', 'Escape'],
+            ['←', 'Left'],
+            ['→', 'Right'],
+          ])
+          const keyCode = named.get(letter) ?? letter
           webContents.sendInputEvent({ type: 'keyDown', keyCode })
-          if (keyCode !== 'Escape')
+          if (/^(?:.|Space|Return)$/.test(keyCode))
             webContents.sendInputEvent({ type: 'char', keyCode })
           webContents.sendInputEvent({ type: 'keyUp', keyCode })
         }
