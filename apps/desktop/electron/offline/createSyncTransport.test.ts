@@ -40,9 +40,9 @@ test('the actual oRPC client sends a memory-only bearer to the canonical API and
   expect(init?.signal?.aborted).toBe(true)
 })
 
-// Value: protects=an agent hears that nothing was saved after EXP+ took the place of Skill Tree; fails_when=the answer
-// of the server turns into an account that cannot be reached or a change that may have been saved; no_claim=the server,
-// whose own test checks that it answers like this (rpcTransport.test.ts).
+// Value: protects=an agent hears that nothing was saved when the server refuses; released Macs hear it like this about
+// Skill Tree; fails_when=the refusal turns into an account that cannot be reached or a change that may have been saved;
+// no_claim=the server, whose own test checks that it answers like this (rpcTransport.test.ts).
 test.each([
   {
     answer: 'the refusal that the server gives since EXP+',
@@ -66,7 +66,7 @@ test.each([
     failure: { code: 'account-unavailable', definiteRefusal: false },
   },
 ])(
-  'a call about skills that gets $answer ends as $failure.code',
+  'a change of the account that gets $answer ends as $failure.code',
   async ({ response, failure }) => {
     // Arrange
     const client = createMcpAccountClient(
@@ -76,8 +76,8 @@ test.each([
     )
 
     // Act
-    const call = client.skillTree
-      .assignTask({ nodeId: 3, todoId: 42 })
+    const call = client.dashboardAppearance
+      .set({ theme: 'system', knowsPalettesThatFollow: true })
       .catch((error: unknown) => mcpAccountFailure(error, true))
 
     // Assert
