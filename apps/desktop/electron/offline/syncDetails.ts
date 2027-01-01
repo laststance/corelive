@@ -32,6 +32,7 @@ import {
   setFieldValue,
   dropBinding,
   type CategoryContext,
+  type DeclinedMarker,
 } from './categoryState'
 import { WorkspaceCommandError } from './WorkspaceCommandError'
 
@@ -73,7 +74,7 @@ export function openRecoveryCopyCount(state: OfflineWorkspace): number {
 
 /** Actions each row type offers (DA7). A new category has no name on the dashboard that could stay. */
 function actionsFor(
-  { kind, serverValue }: { kind: string; serverValue: string | null },
+  { kind, serverValue }: DeclinedMarker,
   field: string,
 ): SyncDetailAction[] {
   switch (kind) {

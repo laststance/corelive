@@ -25,7 +25,7 @@ import {
 import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
 
 type BaseEntry = AccountBinding['base'][string]
-type DeclinedMarker = AccountBinding['declined'][string][string]
+export type DeclinedMarker = AccountBinding['declined'][string][string]
 
 /** Time and identity sources injected by the caller so reducers stay deterministic in tests. */
 export interface CategoryContext {

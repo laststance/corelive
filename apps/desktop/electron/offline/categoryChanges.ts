@@ -189,25 +189,22 @@ export function deriveChanges(
   const last: List = new Map(
     Object.entries(binding.base).filter(([id]) => isListed(id)),
   )
-  const live = liveCategories(state)
   const isNew = (id: string | null): boolean =>
     id !== null && binding.serverCategoryIds[id] === undefined
   const isDeletedHere = (id: string): boolean =>
     !state.categories.some((category) => category.id === id)
-  const entries = live.map(({ id, name, color, parentId }) => ({
-    id,
-    entry: { name, color, parentLocalId: parentId },
-  }))
+  const entries = liveCategories(state).map(
+    ({ id, isDefault, name, color, parentId }) => ({
+      id,
+      isDefault,
+      entry: { name, color, parentLocalId: parentId },
+    }),
+  )
 
   /** What the Mac wants and a list does not have, in the order of always. */
   const findWanted = (list: List): Change[] => [
     ...entries
-      .filter(
-        ({ id }) =>
-          isNew(id) &&
-          !list.has(id) &&
-          !live.some((each) => each.id === id && each.isDefault),
-      )
+      .filter(({ id, isDefault }) => isNew(id) && !isDefault && !list.has(id))
       .sort(
         (one, other) =>
           Number(one.entry.parentLocalId !== null) -
