@@ -145,3 +145,44 @@ test('at a wrong address whose scripts never arrive, the search leads to all que
   await page.waitForURL(/\/help\?#questions$/)
   await page.getByRole('heading', { name: 'Help', level: 1 }).waitFor()
 })
+
+// Value: protects=somebody with an old tab is not sent to look for a fault in their connection, and whoever changes their mind gets the page that they had; fails_when=a refused script is called a lost connection, a failed page offers no Cancel, or it waits for good after it; no_claim=why the server refuses a script.
+test('a page whose script is refused says so, and opens by itself after a waiting link was given up', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/privacy')
+  const header = page.getByRole('banner')
+  await page.route(SCRIPTS, async (route) => route.fulfill({ status: 404 }))
+
+  // Act
+  await header.getByRole('link', { name: 'Help' }).click()
+
+  // Assert
+  await page
+    .getByText(
+      'A part of this page did not arrive. “Try again” loads the page anew.',
+    )
+    .waitFor()
+
+  // Act
+  await page.unroute(SCRIPTS)
+  await page.context().setOffline(true)
+  await header.getByRole('link', { name: 'Sign in' }).click()
+  await page
+    .getByText(/^“Sign in” opens when the connection is back\./)
+    .waitFor()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+
+  // Assert
+  await page
+    .getByText('This page opens by itself when the connection is back.')
+    .waitFor()
+
+  // Act
+  await page.context().setOffline(false)
+
+  // Assert
+  await page.getByRole('heading', { name: 'Help', level: 1 }).waitFor()
+  expect(new URL(page.url()).pathname).toBe('/help')
+})

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 
 import { formatClockTime } from '@/lib/formatClockTime'
 import { whenSiteAnswers } from '@/lib/siteAnswers'
@@ -38,6 +38,8 @@ export interface Recovery {
   isTrying: boolean
   lastTry: LastTry | null
   tryAgain: () => void
+  /** Asks the website until it answers, and then opens the page again. The return of the connection does the same. */
+  openWhenThere: () => void
 }
 
 /**
@@ -89,15 +91,17 @@ export function useRecovery({
 
   /** Ends the questions to the website that are under way. Every new wait, and the end of the page, does it first. */
   const stopRef = useRef((): void => undefined)
+  const openWhenThere = (): void => {
+    stopRef.current()
+    setIsReturning(true)
+    stopRef.current = whenSiteAnswers(
+      () => reopenRef.current(),
+      () => endTry('silent'),
+    )
+  }
+  const answerReturn = useEffectEvent(openWhenThere)
   useEffect(() => {
-    const comeBack = (): void => {
-      stopRef.current()
-      setIsReturning(true)
-      stopRef.current = whenSiteAnswers(
-        () => reopenRef.current(),
-        () => endTry('silent'),
-      )
-    }
+    const comeBack = (): void => answerReturn()
     const goAway = (): void => {
       stopRef.current()
       clearTimeout(slowTimer.current)
@@ -132,6 +136,7 @@ export function useRecovery({
     state: isOffline ? 'offline' : isReturning ? 'returning' : 'failed',
     isTrying,
     lastTry,
+    openWhenThere,
     tryAgain: (): void => {
       if (isTrying) return
       setIsTrying(true)
@@ -192,7 +197,7 @@ export function describeFailure(
 /** Says what came of the last try, and what happens by itself, or nothing when neither is known.
  * @param advice - What to do after a second failure; on the page of the whole site it is another thing.
  * @param isLinkWaiting - Whether a pressed link waits for the connection. It opens then, and this page does not,
- * unless somebody gives the link up with "Try again".
+ * unless somebody gives the link up.
  * @example describeNext(recovery, 'The other pages may still work.') // => 'Last try at 10:42:07. It failed again. The other pages may still work.'
  */
 export function describeNext(
@@ -205,8 +210,7 @@ export function describeNext(
   isLinkWaiting = false,
 ): string | null {
   if (isTrying) return null
-  const promise = (text: string): string =>
-    isLinkWaiting ? 'Press “Try again” to stay on this page.' : text
+  const promise = (text: string): string => (isLinkWaiting ? '' : text)
   if (state === 'returning')
     return isLinkWaiting ? '' : 'The page opens in a moment.'
   // With seconds, because two tries can follow each other fast.

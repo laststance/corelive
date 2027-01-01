@@ -50,6 +50,8 @@ let focusTimer: ReturnType<typeof setTimeout> | undefined
 /** Everything that the parts of an error page need to know. */
 interface PageFailure {
   recovery: Recovery
+  /** Whether a pressed link waits for the connection, and opens in place of this page. */
+  isLinkWaiting: boolean
   cause: Exclude<FailureCause, 'site'>
 }
 
@@ -66,10 +68,21 @@ export function usePageFailure(
 ) {
   const pageRef = useRef<HTMLDivElement>(null)
   const hasMissingPart = isMissingPart(error)
+  const isLinkWaiting = useSyncExternalStore(
+    subscribeToWaitingPress,
+    () => readWaitingPress() !== null,
+    () => false,
+  )
+  /** Whether the page was about to open itself while a pressed link waited. */
+  const isDue = useRef(false)
+  /** The website can answer long after somebody has chosen another page. That one is the better page to open. */
+  const leaveWayToLink = (): boolean => {
+    isDue.current = readWaitingPress() !== null
+    return isDue.current
+  }
   const recovery = useRecovery({
     open: () => {
-      // The website can answer long after the press, and somebody has chosen another page meanwhile.
-      if (readWaitingPress() !== null) return
+      if (leaveWayToLink()) return
       // The browser remembers a script that did not arrive as failed, so only a new document asks for it again.
       if (hasMissingPart) {
         noteTry()
@@ -90,15 +103,20 @@ export function usePageFailure(
       (lastPress?.message === error.message &&
         lastPress.pathname === window.location.pathname &&
         Date.now() - lastPress.at < SAME_FAILURE_MS),
-    // Nothing of this page can have arrived without a connection, so the whole document is fetched again. A link
-    // that somebody pressed meanwhile is the better page to open, and Next.js does that.
+    // Nothing of this page can have arrived without a connection, so the whole document is fetched again.
     reopen: () => {
-      if (readWaitingPress() !== null) return
+      if (leaveWayToLink()) return
       noteTry()
       window.location.reload()
     },
   })
 
+  // Somebody has given the link up. The connection can have gone again since the last answer, so the website is asked.
+  useUpdateEffect(() => {
+    if (isLinkWaiting || !isDue.current) return
+    isDue.current = false
+    recovery.openWhenThere()
+  }, [isLinkWaiting])
   useCycleEffect(() => {
     log.error('Page boundary caught a client error:', error)
   }, [error])
@@ -124,10 +142,12 @@ export function usePageFailure(
       ...recovery,
       tryAgain: (): void => {
         // The last press counts.
+        isDue.current = false
         giveUpWaitingPress()
         recovery.tryAgain()
       },
     },
+    isLinkWaiting,
     cause: hasMissingPart
       ? 'part'
       : // Only the server gives an error its code.
@@ -175,7 +195,7 @@ export function PageFailureText({
  * @example <PageFailureActions failure={failure} exits={[{ href: '/home', label: 'Go to Dashboard' }]} />
  */
 export function PageFailureActions({
-  failure: { recovery },
+  failure: { recovery, isLinkWaiting },
   exits,
 }: {
   failure: PageFailure
@@ -189,11 +209,6 @@ export function PageFailureActions({
   const hasWayOut = state === 'failed' && lastTry?.result !== 'silent'
   const isExitFirst = hasWayOut && lastTry?.result === 'again'
   const tryRef = useRef<HTMLButtonElement>(null)
-  const isLinkWaiting = useSyncExternalStore(
-    subscribeToWaitingPress,
-    () => readWaitingPress() !== null,
-    () => false,
-  )
   // The way out can go while the keyboard stands on it.
   useUpdateEffect(() => {
     if (!hasWayOut && document.activeElement === document.body)
