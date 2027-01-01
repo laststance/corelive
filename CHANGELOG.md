@@ -5,6 +5,7 @@
 ### Added
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
+- CoreLive is ready for its extension in the Chrome Web Store, which comes later. An extension that you added from the folder goes on working.
 
 ## [0.37.0] - 2027-01-01
 

@@ -236,26 +236,32 @@ beforeAll(() => {
 }, 60_000)
 
 // Value: protects=the bundled helper's output; fails_when=another extension gets an answer, or anything but one framed answer is written; no_claim=a running app.
-test('the bundled helper answers only the CoreLive extension, and with one framed message', () => {
-  // Arrange
-  const run = (origin: string): Buffer => {
-    try {
-      return execFileSync(process.execPath, [helper, origin], {
-        input: chromeMessage('{"type":"unknown"}'),
-        env: { PATH: process.env.PATH },
-        stdio: ['pipe', 'pipe', 'ignore'],
-      })
-    } catch (error) {
-      return (error as { stdout: Buffer }).stdout
+test.each([
+  { from: 'the folder in the app', id: 'imhjoceiogmonhoghbncoenjhjgbpina' },
+  { from: 'the Chrome Web Store', id: 'phcabahjpjmhpdbddagjbogkjmiidifp' },
+])(
+  'the bundled helper answers the extension from $from with one framed message, and no other extension',
+  ({ id }) => {
+    // Arrange
+    const run = (origin: string): Buffer => {
+      try {
+        return execFileSync(process.execPath, [helper, origin], {
+          input: chromeMessage('{"type":"unknown"}'),
+          env: { PATH: process.env.PATH },
+          stdio: ['pipe', 'pipe', 'ignore'],
+        })
+      } catch (error) {
+        return (error as { stdout: Buffer }).stdout
+      }
     }
-  }
 
-  // Act
-  const known = run('chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/')
-  const other = run('chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/')
+    // Act
+    const known = run(`chrome-extension://${id}/`)
+    const other = run('chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/')
 
-  // Assert
-  expect(known.subarray(0, 4)).toEqual(Buffer.from([31, 0, 0, 0]))
-  expect(known.subarray(4).toString()).toBe('{"ok":false,"reason":"refused"}')
-  expect(other).toHaveLength(0)
-})
+    // Assert
+    expect(known.subarray(0, 4)).toEqual(Buffer.from([31, 0, 0, 0]))
+    expect(known.subarray(4).toString()).toBe('{"ok":false,"reason":"refused"}')
+    expect(other).toHaveLength(0)
+  },
+)

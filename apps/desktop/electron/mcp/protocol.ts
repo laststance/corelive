@@ -100,4 +100,6 @@ export async function* readFrames(socket: Socket): AsyncGenerator<unknown> {
 export const CHROME_EXTENSION_ORIGINS: readonly string[] = [
   // The folder in the app. Its id follows from `chrome-extension/extension-key.pub`.
   'chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/',
+  // The Chrome Web Store, which gave its item a key of its own.
+  'chrome-extension://phcabahjpjmhpdbddagjbogkjmiidifp/',
 ]

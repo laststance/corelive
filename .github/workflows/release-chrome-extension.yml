@@ -12,8 +12,9 @@
 #   - CHROME_EXTENSION_ID: the id of the item, on its page in the dashboard of the store
 #   - CHROME_PUBLISHER_ID: in the dashboard under Settings
 #   - CHROME_SERVICE_ACCOUNT_CLIENT_EMAIL and CHROME_SERVICE_ACCOUNT_PRIVATE_KEY: from a JSON key of
-#     the service account. A publisher has one, and laststance/clean-url uses it too, so each
-#     repository has a key of its own.
+#     the service account `chrome-web-store-publish` in the Google Cloud project `clean-url-474921`.
+#     A publisher has one service account, and laststance/clean-url uses it too. Each repository has a
+#     key of its own, so replacing the one of CoreLive leaves the one of clean-url as it is.
 #
 # The texts and pictures of the item stand in apps/desktop/chrome-extension/store. The store takes
 # them by hand only. A tag `v*` of the Mac app does not start this, and this makes no GitHub release,
