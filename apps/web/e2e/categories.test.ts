@@ -191,6 +191,74 @@ test('beside one category, a day opens with its lines, and one button shows the 
   await expect.poll(async () => lines.innerText()).not.toContain('lease')
 })
 
+test('a category that is pressed without a connection says what waits, can be given up, and opens when the connection is back', async ({
+  person,
+}) => {
+  // Arrange
+  await person.api.category.create({ name: 'Home', color: 'green' })
+  await person.finish('Ask about the lease', {
+    category: 'General',
+    daysAgo: 1,
+    time: '09:00',
+  })
+  await person.finish('Pay the rent', {
+    category: 'Home',
+    daysAgo: 1,
+    time: '08:00',
+  })
+  const dashboard = await person.open('/home')
+  const { page } = dashboard
+  const home = page.getByRole('link', { name: 'Home', exact: true })
+  const notice = page.getByText('“Home” opens when the connection is back.')
+  const allLines = [
+    'Ask about the lease · General · 9:00 AM',
+    'Pay the rent · Home · 8:00 AM',
+  ]
+  await expect
+    .poll(async () => dashboard.readLines('Journal'))
+    .toEqual(allLines)
+  // Low enough that the Journal stands below its edge
+  await page.setViewportSize({ width: 1280, height: 400 })
+
+  for (const wayOut of [
+    page.getByRole('button', { name: 'Cancel' }),
+    // Back to what is open already
+    page.getByRole('link', { name: 'Dashboard', exact: true }),
+  ]) {
+    // Act
+    await page.context().setOffline(true)
+    await home.click()
+
+    // Assert: the page stays where it is, with the lines from before
+    await notice.waitFor()
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    expect(await dashboard.readLines('Journal')).toEqual(allLines)
+
+    // Act
+    await wayOut.click()
+    await notice.waitFor({ state: 'hidden' })
+    await page.context().setOffline(false)
+
+    // Assert: it does not come back with the connection. A press that still waits opens within a second.
+    await page.waitForTimeout(3_000)
+    expect(new URL(page.url()).search).toBe('')
+    expect(await page.getByText(/“Home”/).count()).toBe(0)
+    expect(await dashboard.readLines('Journal')).toEqual(allLines)
+  }
+
+  // Act
+  await page.context().setOffline(true)
+  await home.click()
+  await notice.waitFor()
+  await page.context().setOffline(false)
+
+  // Assert
+  await expect
+    .poll(async () => dashboard.readLines('Journal'))
+    .toEqual(['Pay the rent · Home · 8:00 AM'])
+  await page.getByText(/“Home” opens/).waitFor({ state: 'hidden' })
+})
+
 test('a category with a long name does not make the page wider than a phone', async ({
   person,
 }) => {

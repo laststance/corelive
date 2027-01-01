@@ -50,6 +50,7 @@ import { isPlainLinkClick } from '@/lib/isPlainLinkClick'
 import { orpc } from '@/lib/orpc/client-query'
 import { showJournal } from '@/lib/showJournal'
 import { cn } from '@/lib/utils'
+import { readWaitingPress } from '@/lib/waitingPress'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
 import { CategoryCreationForm } from './CategoryCreationForm'
@@ -137,7 +138,8 @@ function CategoryContent({
     forgetPlainNotice(queryClient)
     // The open mobile menu traps focus, so it has to close before the journal can take it.
     if (isMobile) flushSync(() => setOpenMobile(false))
-    if (pathname === '/home') showJournal()
+    // While the press waits for the connection, the journal still shows the lines from before.
+    if (pathname === '/home' && readWaitingPress() === null) showJournal()
   }
 
   const heading = (
