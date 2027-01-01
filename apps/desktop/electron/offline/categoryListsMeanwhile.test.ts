@@ -123,10 +123,10 @@ async function syncWithAnotherMac(seed: number) {
   const { rows: questions } = await service.syncDetails()
   return {
     /** No list shows one that stands on a third level, or inside one that is gone. */
-    isHidden: live.some(
+    isHidden: state.categories.some(
       ({ parentId }) =>
         parentId !== null &&
-        live.find(({ id }) => id === parentId)?.parentId !== null,
+        state.categories.find(({ id }) => id === parentId)?.parentId !== null,
     ),
     isDeadQuestion: questions.some(
       ({ id, type }) =>

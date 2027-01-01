@@ -108,6 +108,37 @@ test.each([
   },
 )
 
+// Value: protects=the writing in a category that was deleted elsewhere; fails_when=the list leaves it out because it stands
+// in a category that is inside another one by now, so that nobody can open the note; no_claim=how the file got there.
+test('the list shows a deleted category with writing also when it stands on a third level', () => {
+  // Arrange: a file of 0.39.0. Garden went into General on the website, and Work stood in it.
+  const [general, work] = CATEGORIES
+  const garden = {
+    ...general!,
+    id: 'garden',
+    name: 'Garden',
+    isDefault: false,
+    parentId: 'general',
+  }
+  render(
+    <SharedCategoryPicker
+      categories={[
+        general!,
+        garden,
+        { ...work!, parentId: 'garden', removed: true },
+      ]}
+      activeCategoryId="general"
+      onCategoryValueChange={vi.fn()}
+    />,
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('combobox'))
+
+  // Assert
+  expect(screen.getByText('Work (deleted)')).toBeVisible()
+})
+
 // Value: protects=the category of a finished line; fails_when=a key after Escape still chooses in the menu that fades out;
 // no_claim=the menu of the note, which gives the keyboard back to the note.
 test('Enter right after Escape moves no finished line, because the button has the focus again', () => {

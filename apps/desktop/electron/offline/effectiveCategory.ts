@@ -77,6 +77,33 @@ export function categoryThatTookOver(
     : current
 }
 
+/**
+ * Finds the category in which the dashboard has the lines of a category that was deleted on this Mac.
+ *
+ * It follows only the deletions that the dashboard knows. One that still waits here has moved nothing there yet.
+ * @example dashboardCategory(state, homeId) // => the old "Work", when only its deletion waits
+ */
+export function dashboardCategory(
+  state: OfflineWorkspace,
+  categoryId: string,
+): string {
+  const { binding, categoryMoves } = state
+  const visited = new Set<string>()
+  let current = categoryId
+  while (
+    binding?.serverCategoryIds[current] === undefined &&
+    !visited.has(current)
+  ) {
+    visited.add(current)
+    current =
+      binding?.deletionReceipts[current] ?? categoryMoves[current] ?? current
+  }
+  // Two that were deleted into each other lead nowhere.
+  return binding?.serverCategoryIds[current] === undefined
+    ? categoryThatTookOver(state, categoryId)
+    : current
+}
+
 /** Finds a category whose note can be opened: the default one for a category that the old format lost.
  * @example openCategory(state, completion.categoryId)
  */

@@ -469,6 +469,11 @@ export class World {
         side.replacedHere.clear()
       }
       side.changedElsewhere.clear()
+      if (side.look.hasThirdLevel)
+        throw new Violation(
+          'all have the same categories',
+          `after a complete sync the ${side.name} has a category inside a subcategory`,
+        )
       checkAgreement(side, this.website)
     }
   }

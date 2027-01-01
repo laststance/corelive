@@ -39,6 +39,7 @@ import {
   dropCategoryOperations,
   entryTouches,
   fieldValue,
+  findDestination,
   getMarker,
   hasMovedUp,
   keepOnDashboard,
@@ -254,9 +255,9 @@ function mirrorServerDeletions(
     const local = state.categories.find((category) => category.id === localId)
     const chain = walkDeletionChain(serverId, next, serverById, serverToLocal)
     if (!local) {
-      // Deleted on both sides: the intent is satisfied. Older finished lines went where the dashboard's deletion sent
-      // them.
-      if (chain.local) binding.deletionReceipts[localId] = chain.local
+      // Deleted on both sides: the intent is satisfied.
+      if (chain.local)
+        noteDeletedOnBothSides(state, binding, localId, chain.local)
       dropCategoryOperations(state, localId)
       dropBinding(binding, localId)
       continue
@@ -302,6 +303,32 @@ function mirrorServerDeletions(
     dropBinding(binding, localId)
   }
   return moved
+}
+
+/**
+ * Remembers where the dashboard has the finished lines of a category that was deleted here and there.
+ *
+ * Older lines went where the dashboard's deletion sent them. A newer one goes with the deletion of this Mac, and is
+ * asked about when the two sent it into different categories.
+ *
+ * @param destination - The category that took the lines on the dashboard.
+ * @example noteDeletedOnBothSides(state, binding, workId, gardenId)
+ */
+function noteDeletedOnBothSides(
+  state: OfflineWorkspace,
+  binding: AccountBinding,
+  localId: string,
+  destination: string,
+): void {
+  const chosen = findDestination(state, binding, localId)
+  if (chosen !== null && chosen !== destination)
+    for (const [id, completion] of Object.entries(state.completions))
+      if (completion.remote?.categoryId === localId)
+        state.completions[id] = {
+          ...completion,
+          remote: { ...completion.remote, categoryId: chosen },
+        }
+  binding.deletionReceipts[localId] = destination
 }
 
 /**
@@ -489,6 +516,26 @@ function syncField(
 }
 
 /**
+ * Brings each category to the top whose main category is gone. No list would show it inside that one.
+ *
+ * Its main category can be deleted here while that deletion waits, and it brings the subcategories there too. One that
+ * was deleted elsewhere, and still has writing, also comes out of a main category that is none any more. It takes no
+ * part in the rules of the merged set, so nobody is asked about it.
+ *
+ * @example bringToTop(state, binding)
+ */
+function bringToTop(state: OfflineWorkspace, binding: AccountBinding): void {
+  for (const category of state.categories) {
+    const main = state.categories.find(({ id }) => id === category.parentId)
+    const isInPlace = main && (!category.removed || main.parentId === null)
+    if (category.parentId === null || isInPlace) continue
+    category.parentId = null
+    if (!category.removed && !category.historical)
+      askAboutNamesake(state, binding, category)
+  }
+}
+
+/**
  * EA5: after every merge the shared validator runs over the whole set. A desired local value
  * that now collides with an applied server value is not applied locally: the category shows the
  * server (base) value and the desired value becomes a "Choose another name" row.
@@ -501,16 +548,7 @@ function validateMergedSet(
   context: CategoryContext,
 ): void {
   for (let pass = 0; pass < 8; pass++) {
-    // Its main category can be deleted here while that deletion waits. Then it stands at the top, where the deletion
-    // brings it. Inside one that is gone, no list would show it.
-    for (const category of liveCategories(state)) {
-      const isMainHere = state.categories.some(
-        ({ id }) => id === category.parentId,
-      )
-      if (category.parentId === null || isMainHere) continue
-      category.parentId = null
-      askAboutNamesake(state, binding, category)
-    }
+    bringToTop(state, binding)
     const set = liveCategories(state)
     const problems = validateCategorySet(set)
     if (!problems.length) return

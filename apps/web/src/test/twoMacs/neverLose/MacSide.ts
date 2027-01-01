@@ -180,7 +180,10 @@ export class MacSide {
         work.sendable +
         work.uncertain.length +
         Object.keys(categoryOutbox).length,
-      hasThirdLevel: shown.length < known.length,
+      hasThirdLevel: known.some(({ parentId }) => {
+        const main = known.find(({ id }) => id === parentId)
+        return main !== undefined && main.parentId !== null
+      }),
       hasRefusedCategory: Object.values(binding?.declined ?? {}).some(
         (fields) => fields.create?.kind === 'invalid-parent',
       ),

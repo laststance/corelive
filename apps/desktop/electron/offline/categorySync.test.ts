@@ -4073,6 +4073,84 @@ describe('a category never leaves the lists (#384)', () => {
     expect((await fx.service.syncDetails()).rows).toEqual([])
   })
 
+  test.for<[string, 'on the website' | 'here' | 'in the file']>([
+    ['when that one goes into another one on the website', 'on the website'],
+    ['when that one goes into another one here', 'here'],
+    ['when a file of 0.39.0 has it on a third level', 'in the file'],
+  ])(
+    'one that the website has deleted, with its writing, comes out of its main category %s',
+    async ([, where]) => {
+      // Arrange: the website has deleted Work, and its note is still here. It stands in Garden.
+      const fx = await startWith([
+        remoteCategory(1, 'General', { isDefault: true }),
+        remoteCategory(2, 'Work'),
+        remoteCategory(3, 'Garden'),
+      ])
+      const [general, work, garden] = [1, 2, 3].map(fx.localOf) as [
+        string,
+        string,
+        string,
+      ]
+      await fx.command({
+        type: 'save',
+        categoryId: work,
+        baseRevision: 0,
+        rows: [{ id: randomUUID(), text: 'Milk' }],
+      })
+      await fx.command({
+        type: 'categoryReparent',
+        categoryId: work,
+        parentId: garden,
+      })
+      fx.dashboard.webDelete(2, 1)
+      await runUntilSettled(fx.service, fx.dashboard, accountId)
+      if (where === 'here')
+        await fx.command({
+          type: 'categoryReparent',
+          categoryId: garden,
+          parentId: general,
+        })
+      else
+        fx.dashboard.apply([
+          {
+            operationId: 'website',
+            type: 'reparent',
+            serverId: 3,
+            parentId: 1,
+            expected: { parentId: null },
+          },
+        ])
+      if (where === 'in the file')
+        await fx.file.update((state) => ({
+          ...state,
+          categories: state.categories.map((category) =>
+            category.id === garden
+              ? { ...category, parentId: general }
+              : category,
+          ),
+          binding: {
+            ...state.binding!,
+            base: {
+              ...state.binding!.base,
+              [garden]: {
+                ...state.binding!.base[garden]!,
+                parentLocalId: general,
+              },
+            },
+          },
+        }))
+
+      // Act
+      await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+      // Assert
+      const state = await fx.file.read()
+      expect(allPaths(state)).toEqual(['General', 'General/Garden', 'Work'])
+      expect(state.drafts[work]?.rows).toMatchObject([{ text: 'Milk' }])
+      expect((await fx.service.syncDetails()).rows).toEqual([])
+    },
+  )
+
   test('one that only this Mac has deleted does not come back because of a space in its older name', async () => {
     // Arrange: the website has an older "Work ", and answers the new Work of this Mac with that one. The Mac deletes it
     // before it reads the list again.

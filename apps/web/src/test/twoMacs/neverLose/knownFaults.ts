@@ -41,6 +41,18 @@ const makeWork: Act = {
 }
 const syncMacBook: Act = { on: 'MacBook', do: 'sync' }
 
+/** "Tea" goes from "Home" to "Work" with the first deletion, and the second one waits for the next sync. */
+const deleteHomeAndThenWork: readonly Act[] = [
+  makeWork,
+  { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+  { on: 'MacBook', do: 'write', words: 'Tea', in: 'Home' },
+  { on: 'MacBook', do: 'finish', words: 'Tea' },
+  syncMacBook,
+  { on: 'MacBook', do: 'delete', category: 'Home', into: 'Work' },
+  syncMacBook,
+  { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+]
+
 export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 364,
@@ -363,14 +375,7 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
   {
     what: 'a category that took the lines of another one comes back with both (#390)',
     acts: [
-      makeWork,
-      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
-      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Home' },
-      { on: 'MacBook', do: 'finish', words: 'Tea' },
-      syncMacBook,
-      { on: 'MacBook', do: 'delete', category: 'Home', into: 'Work' },
-      syncMacBook,
-      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      ...deleteHomeAndThenWork,
       { on: 'website', do: 'rename', category: 'Work', to: 'Garden' },
       syncMacBook,
     ],
@@ -563,6 +568,28 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
         words: 'Tea',
         to: 'General',
       },
+    ],
+  },
+  {
+    what: 'a line stays where the person has put it, when the second of two deletions is taken back',
+    acts: [
+      ...deleteHomeAndThenWork,
+      { on: 'MacBook', do: 'move the line', words: 'Tea', to: 'General' },
+      { on: 'website', do: 'rename', category: 'Work', to: 'Garden' },
+      syncMacBook,
+    ],
+  },
+  {
+    what: 'a category with writing that the website has deleted stands in one that goes into another one',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      syncMacBook,
+      { on: 'website', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: null },
+      { on: 'MacBook', do: 'place', category: 'Work', inside: 'Garden' },
+      { on: 'MacBook', do: 'sync', trouble: 'breaks before the lines' },
+      { on: 'website', do: 'place', category: 'Garden', inside: 'General' },
     ],
   },
 ]

@@ -61,6 +61,7 @@ import {
 import { dailyLinesCategory, missingDailyLines } from './dailyLines'
 import {
   categoryThatTookOver,
+  dashboardCategory,
   effectiveCategory,
   openCategory,
   settledCategory,
@@ -779,17 +780,16 @@ export class WorkspaceService {
       const row = Object.values(state.drafts)
         .flatMap((draft) => draft.rows)
         .find((candidate) => candidate.completionId === completionId)
-      const category = settledCategory(state, record)
-      const known = record.categoryId ?? record.originalCategoryId
-      // The deletion of its category still waits here, so the dashboard has the line in that one.
-      const isStillThere = state.binding?.serverCategoryIds[known] !== undefined
       state.completions[completionId] = fromRetired(
         completionId,
         record,
         row?.id ?? this.nextId(),
-        category,
+        settledCategory(state, record),
         row !== undefined,
-        isStillThere ? known : category,
+        dashboardCategory(
+          state,
+          record.categoryId ?? record.originalCategoryId,
+        ),
       )
     } else return
     delete state.retiredCompletions[completionId]
