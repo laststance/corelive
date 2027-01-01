@@ -16,7 +16,7 @@ export function OpenCoreLive() {
     <button
       type="button"
       title="Opens CoreLive on this Mac"
-      className="cursor-pointer rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="pointer-coarse:after:absolute pointer-coarse:after:-inset-3 relative cursor-pointer rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={openLiveEditor}
     >
       CoreLive for Mac

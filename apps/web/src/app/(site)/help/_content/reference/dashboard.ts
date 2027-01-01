@@ -156,7 +156,8 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Year in review',
-          text: 'Shows how many lines you finished in the year, on how many days, and your largest categories. The button is there in December, and in January for the year before.',
+          covers: ['Year in review', 'New: Year in review'],
+          text: 'Shows how many lines you finished in the year, on how many days, and your largest categories. It is beside “Activity” in December, and in January for the year before. “New” stands before it until you open it once.',
         },
         {
           name: 'Open that day',

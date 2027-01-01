@@ -25,11 +25,23 @@ export function ActivityRangeSwitch({ range }: { range: ActivityRange }) {
       onValueChange={(nextValue) => {
         // Radix emits an empty value when the active item is pressed; keep one selected.
         const next = RANGES.find((option) => String(option.range) === nextValue)
-        if (next) setActivityRange(next.range)
+        if (!next) return
+        setActivityRange(next.range)
+        // The other view has a switch of its own, so the pressed one is gone.
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body)
+            document
+              .querySelector<HTMLElement>('[data-range][data-state="on"]')
+              ?.focus()
+        })
       }}
     >
       {RANGES.map((option) => (
-        <ToggleGroupItem key={option.range} value={String(option.range)}>
+        <ToggleGroupItem
+          key={option.range}
+          value={String(option.range)}
+          data-range
+        >
           {option.label}
         </ToggleGroupItem>
       ))}

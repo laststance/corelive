@@ -135,8 +135,8 @@ function CategoryName({
   return (
     <Link
       href={getHref(id)}
-      title={`Show these lines in the Journal`}
-      className="wrap-anywhere pointer-coarse:py-2.5 min-w-0 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+      title="Show these lines in the Journal"
+      className="wrap-anywhere pointer-coarse:py-3 min-w-0 flex-1 rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
     >
       {name}
     </Link>
