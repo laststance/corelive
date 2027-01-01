@@ -2,10 +2,8 @@
 name: Coverage
 
 on:
-  pull_request:
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
+  # The rule of main waits for this check, so it has to run for texts too.
+  pull_request: ~
   push:
     branches:
       - main
