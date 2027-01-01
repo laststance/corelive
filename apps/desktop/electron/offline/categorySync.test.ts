@@ -3799,6 +3799,49 @@ describe('a category never leaves the lists (#384)', () => {
     ])
   })
 
+  test('a move to the top that the website cannot read waits for "Try again", also when a deletion needs it', async () => {
+    // Arrange: Work goes into the new Home, which stands in Books, the old subcategory of Work.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+    ])
+    const [work, books, home] = [fx.localOf(2), fx.localOf(3), categoryUuid(60)]
+    await fx.command({
+      type: 'categoryReparent',
+      categoryId: books,
+      parentId: null,
+    })
+    await fx.add(home, { name: 'Home', parentId: books, text: 'Milk' })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: home,
+    })
+    const readMoves = async (): Promise<string[]> => {
+      await fx.service.reconcileCategories({
+        ...fx.dashboard.bootstrap(accountId),
+        displayEmail: null,
+      })
+      const { sendable } = await fx.service.categoryPending(16)
+      return sendable
+        .filter(({ operation }) => operation.type === 'reparent')
+        .map(({ operation }) => operation.operationId)
+    }
+    const [move] = await readMoves()
+    await fx.service.markCategorySent(accountId, [move!])
+    await fx.service.parkCategory(accountId, [move!])
+
+    // Act
+    const moves = await readMoves()
+
+    // Assert
+    expect(moves).toEqual([])
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { id: `${books}:parentLocalId`, type: 'parked' },
+    ])
+  })
+
   test('one that got a subcategory here keeps it when its old main category comes back', async () => {
     // Arrange: Work is deleted, so Books stands at the top, and Reading goes into it. Elsewhere Work gets another name.
     const fx = await startWith([

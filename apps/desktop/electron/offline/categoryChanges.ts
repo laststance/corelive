@@ -368,7 +368,7 @@ export function deriveChanges(
         )
       })
       .map(({ id }): Change => ({ id, field: 'parentLocalId', value: null }))
-      .find((change) => isAllowedOn(list, change))
+      .find((change) => !isDeclined(change) && isAllowedOn(list, change))
 
   /** Takes every change that can go from a list on, each after the one that it needs. */
   const collect = (

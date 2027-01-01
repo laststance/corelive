@@ -417,4 +417,21 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
       syncMacBook,
     ],
   },
+  {
+    what: 'three categories are deleted, each into the next one, and two of them come back (#390)',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: null },
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Home' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'delete', category: 'Home', into: 'Work' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'Garden' },
+      { on: 'MacBook', do: 'delete', category: 'Garden', into: 'General' },
+      { on: 'website', do: 'rename', category: 'Work', to: 'Books' },
+      { on: 'website', do: 'rename', category: 'Garden', to: 'Reading' },
+      syncMacBook,
+    ],
+  },
 ]

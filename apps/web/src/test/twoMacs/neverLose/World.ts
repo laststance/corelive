@@ -512,9 +512,11 @@ export class World {
   ): void {
     for (const old of before.categories) {
       const now = after.categories.find(({ id }) => id === old.id)
+      // Its main category is gone. Or somebody has put another one into it, which is looked at by itself here.
       const hasMovedUp =
         now?.parentId === null &&
-        !after.categories.some(({ id }) => id === old.parentId)
+        (!after.categories.some(({ id }) => id === old.parentId) ||
+          after.categories.some(({ parentId }) => parentId === old.id))
       const isSame =
         now?.name === old.name && (now.parentId === old.parentId || hasMovedUp)
       const isChangedHere = [...side.changedCategories].some((mark) =>
