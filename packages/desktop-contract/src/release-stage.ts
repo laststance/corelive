@@ -29,5 +29,5 @@ export const RELEASE_STAGE_NOTE = RELEASE_STAGE
  * @example withStage('0.37.0') // => '0.37.0 Alpha'
  */
 export function withStage(text: string): string {
-  return RELEASE_STAGE ? `${text} ${RELEASE_STAGE}` : text
+  return [text, RELEASE_STAGE].filter(Boolean).join(' ')
 }

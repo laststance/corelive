@@ -22,6 +22,8 @@ import deleteAccountDark from '../_pictures/delete-account-dark.webp'
 import deleteAccountLight from '../_pictures/delete-account-light.webp'
 import detailsDark from '../_pictures/details-dark.webp'
 import detailsLight from '../_pictures/details-light.webp'
+import expDark from '../_pictures/exp-dark.webp'
+import expLight from '../_pictures/exp-light.webp'
 import exportDark from '../_pictures/export-dark.webp'
 import exportLight from '../_pictures/export-light.webp'
 import fileDark from '../_pictures/file-dark.webp'
@@ -94,8 +96,6 @@ import settingsWindowDark from '../_pictures/settings-window-dark.webp'
 import settingsWindowLight from '../_pictures/settings-window-light.webp'
 import signInWindowDark from '../_pictures/sign-in-window-dark.webp'
 import signInWindowLight from '../_pictures/sign-in-window-light.webp'
-import skillTreeDark from '../_pictures/skill-tree-dark.webp'
-import skillTreeLight from '../_pictures/skill-tree-light.webp'
 import twoFinishedLinesDark from '../_pictures/two-finished-lines-dark.webp'
 import twoFinishedLinesLight from '../_pictures/two-finished-lines-light.webp'
 import windowOptionsDark from '../_pictures/window-options-dark.webp'
@@ -155,11 +155,11 @@ const PICTURES: Readonly<
     alt: 'A drawing of the question of Safari, whether to allow downloads on corelive.app, with the buttons Cancel and Allow.',
     says: 'A drawing. Safari asks this once.',
   },
-  'skill-tree': {
-    light: skillTreeLight,
-    dark: skillTreeDark,
-    alt: 'Skill Tree with a circle for each skill, such as Work, Home and Study. Each has the number of its lines, and a stronger color for more of them.',
-    says: 'Skill Tree with example lines. The colors are explained below the skills.',
+  exp: {
+    light: expLight,
+    dark: expDark,
+    alt: 'EXP+ with a circle for each category, such as Work, Home and Study. Each has the number of its finished lines, a stronger color for more of them, and what today added, such as +1 today.',
+    says: 'EXP+ with example lines. The colors are explained below the circles.',
   },
   'about-this-mac': {
     light: aboutThisMacLight,

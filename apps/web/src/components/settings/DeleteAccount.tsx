@@ -141,10 +141,10 @@ export function DeleteAccount({
               <AlertDialogTitle>Delete your account?</AlertDialogTitle>
               <AlertDialogDescription>
                 This deletes the account{email ? ` ${email}` : ''} and the
-                finished lines, categories and skills in it. The notes and
-                finished lines on your Macs stay there. This cannot be undone.
-                To keep a copy of your finished lines, press Cancel and Download
-                as text first.
+                finished lines, categories and everything else in it. The notes
+                and finished lines on your Macs stay there. This cannot be
+                undone. To keep a copy of your finished lines, press Cancel and
+                Download as text first.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="grid gap-2">

@@ -210,6 +210,42 @@ function createYear(
   return sessions
 }
 
+/** How many categories and finished lines the largest made-up account has. */
+const MANY = { categories: 30, lines: 10_000 }
+
+/** Makes an account with more than anybody has, where every third category is a top one.
+ * {@link createAccount} uses it for `?activity=many`.
+ * @example createManyLines().sessions.length // => 10000
+ */
+function createManyLines(): {
+  categories: FixtureCategory[]
+  sessions: FixtureSession[]
+} {
+  const next = createNumbers(30)
+  const colors: readonly CategoryColor[] = ['blue', 'violet', 'green', 'rose']
+  const categories = Array.from({ length: MANY.categories }, (_, index) => {
+    const id = index + 1
+    const topId = id - (index % 3)
+    return {
+      id,
+      name: id === 1 ? 'General' : `Category ${id}`,
+      color: colors[topId % colors.length]!,
+      ...(topId === id ? {} : { parentId: topId }),
+    }
+  })
+  const sessions = Array.from(
+    { length: MANY.lines },
+    (_, index): FixtureSession => [
+      // About 14 lines on each day, newest first.
+      Math.floor(index / 14),
+      1 + Math.floor(next() * MANY.categories),
+      `Finished line ${index + 1}`,
+      20 * 60 - (index % 14) * 30,
+    ],
+  )
+  return { categories, sessions }
+}
+
 /**
  * Makes a whole account for `?activity=full` (a normal year) or `?activity=long` (names at their limits).
  * `homeFixture.tsx` calls it before the first render.
@@ -219,7 +255,7 @@ function createYear(
 export function createAccount(
   activity: string | null,
 ): { categories: FixtureCategory[]; sessions: FixtureSession[] } | null {
-  if (activity === 'full')
+  if (activity === 'full' || activity === 'no-today')
     return {
       categories: FULL_CATEGORIES,
       sessions: createYear(FULL_TITLES, new Date()),
@@ -234,5 +270,6 @@ export function createAccount(
       categories: LONG_CATEGORIES,
       sessions: createYear(LONG_TITLES, new Date()),
     }
+  if (activity === 'many') return createManyLines()
   return null
 }

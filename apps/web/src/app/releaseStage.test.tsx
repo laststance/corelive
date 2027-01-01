@@ -38,6 +38,8 @@ vi.mock('@/components/auth/ElectronOAuthButtons', () => ({
   ElectronOAuthButtons: () => null,
   useShowElectronOAuth: () => true,
 }))
+// It asks the server, and has a test of its own.
+vi.mock('@/hooks/useCategorySync', () => ({ useCategorySync: (): void => {} }))
 vi.mock('@/app/(account)/(main)/home/_components/Category', () => ({
   Category: () => null,
 }))

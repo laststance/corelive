@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 
 const isProtectedRoute = createRouteMatcher([
   '/home(.*)',
-  '/skill-tree(.*)',
+  '/exp(.*)',
   // /settings is web-reachable (D15) but still requires auth like the rest of
   // the app — the settings it edits belong to a signed-in user's experience.
   '/settings(.*)',
@@ -33,7 +33,7 @@ export const config = {
   // service, not even for a redirect. A new page with an account needs an entry here.
   matcher: [
     '/home/:path*',
-    '/skill-tree/:path*',
+    '/exp/:path*',
     '/settings/:path*',
     '/login/:path*',
     '/login-shell/:path*',

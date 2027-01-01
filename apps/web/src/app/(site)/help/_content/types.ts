@@ -141,7 +141,7 @@ export type PictureName =
   | 'settings-text'
   | 'settings-window'
   | 'window-options'
-  | 'skill-tree'
+  | 'exp'
   | 'two-finished-lines'
   | 'year'
 
@@ -198,8 +198,8 @@ export interface AgentTool {
   /** What it does, in a few words. */
   title: string
   text: string
-  /** What a person can say to the agent. */
-  ask: string
+  /** What a person can say to the agent. A tool that no longer works has none. */
+  ask?: string
   /** The tool changes nothing. The script compares it with the code. */
   onlyReads?: true
   /** What cannot be taken back. */

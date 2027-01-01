@@ -227,7 +227,7 @@ const secondaryButtonStyle = {
  */
 function writeReportUrl(pathname: string, digest: string | undefined): string {
   const [page] =
-    /^\/(?:$|(?:download|help|home|login|privacy|settings|sign-up|skill-tree)\b)/.exec(
+    /^\/(?:$|(?:download|exp|help|home|login|privacy|settings|sign-up)\b)/.exec(
       pathname,
     ) ?? []
   const facts = [
@@ -375,7 +375,7 @@ const GlobalError = function GlobalError({
               </p>
               <p style={descriptionStyle} className="ge-text">
                 {/* Only the signed-in pages can hold changes of finished lines. */}
-                {/^\/(?:home|settings|skill-tree)\b/.test(pathname)
+                {/^\/(?:exp|home|settings)\b/.test(pathname)
                   ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
                   : 'If you use CoreLive on your Mac, it goes on working.'}
               </p>

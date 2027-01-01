@@ -11,6 +11,7 @@ import {
   categoryTable,
   completedTable,
   skillNodeTable,
+  skillTreeTable,
   userTable,
 } from '@/db/schema'
 
@@ -23,7 +24,6 @@ import {
 import { restoreCategory } from './categoryRestore'
 import { syncApply, syncBootstrap } from './completionSync'
 import { describeIfDb } from './describeIfDb'
-import { getMyTree } from './skillTree'
 
 vi.setConfig({ testTimeout: 30_000 })
 const owners: string[] = []
@@ -550,9 +550,20 @@ describeIfDb('the way back for a deleted category', () => {
     // Arrange
     const { options } = await createAccount()
     const work = await call(createCategory, { name: 'Work' }, options)
-    // The first look makes the tree, with one skill for each category.
-    const tree = await call(getMyTree, undefined, options)
-    const skill = tree.nodes.find(({ name }) => name === 'Work')!
+    const [tree] = await db
+      .insert(skillTreeTable)
+      .values({ userId: work.userId, name: 'Earlier tree' })
+      .returning({ id: skillTreeTable.id })
+    const [skill] = await db
+      .insert(skillNodeTable)
+      .values({
+        skillTreeId: tree!.id,
+        categoryId: work.id,
+        name: 'Work',
+        x: 0,
+        y: 0,
+      })
+      .returning({ id: skillNodeTable.id })
     const { deleted } = await call(deleteCategory, { id: work.id }, options)
 
     // Act
@@ -562,7 +573,7 @@ describeIfDb('the way back for a deleted category', () => {
     const [row] = await db
       .select({ categoryId: skillNodeTable.categoryId })
       .from(skillNodeTable)
-      .where(eq(skillNodeTable.id, skill.id))
+      .where(eq(skillNodeTable.id, skill!.id))
     expect(row).toEqual({ categoryId: work.id })
   })
 })
