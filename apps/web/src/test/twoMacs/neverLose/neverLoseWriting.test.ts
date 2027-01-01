@@ -7,7 +7,7 @@ import { expect, test, vi } from 'vitest'
 
 import { describeIfDb } from '@/server/procedures/describeIfDb'
 
-import { KNOWN_FAULTS } from './knownFaults'
+import { KEPT, KNOWN_FAULTS } from './knownFaults'
 import {
   describeFault,
   fewAtOnce,
@@ -25,7 +25,7 @@ const onlySeed = process.env.NEVER_LOSE_SEED
 /** How many sequences a long run has. Without it, the few of every pull request run. */
 const longRun = process.env.NEVER_LOSE_SEQUENCES
 const firstSeed = Number(onlySeed ?? process.env.NEVER_LOSE_FIRST_SEED ?? 1)
-const sequences = onlySeed ? 1 : Number(longRun ?? 200)
+const sequences = onlySeed ? 1 : Number(longRun ?? 400)
 /** No new sequence begins after this time. A slow computer then does fewer of the same ones. */
 const timeLimit = longRun ? 300 * MINUTE : MINUTE
 
@@ -49,7 +49,10 @@ describeIfDb('a person with one Mac, two Macs or the website too', () => {
       const fault = await runSeed(seed)
       done++
       if (!fault) return
-      const known = KNOWN_FAULTS.find(({ isIt }) => isIt(fault))
+      // Somebody who repeats one seed wants to see its fault, also a known one.
+      const known = onlySeed
+        ? undefined
+        : KNOWN_FAULTS.find(({ isIt }) => isIt(fault))
       const name = known ? `#${known.issue}` : 'NEW'
       met.set(name, (met.get(name) ?? 0) + 1)
       if (longRun)
@@ -70,6 +73,14 @@ describeIfDb('a person with one Mac, two Macs or the website too', () => {
     expect(reports.join('\n\n'), reports.join('\n\n')).toBe('')
   })
 
+  test.each(KEPT)('loses no word when $what', async ({ acts }) => {
+    // Act
+    const fault = await repeat(acts)
+
+    // Assert
+    expect(fault && describeFault(fault)).toBeNull()
+  })
+
   test.each(KNOWN_FAULTS)(
     'still meets #$issue: $what',
     async ({ issue, acts, isIt }) => {
@@ -79,7 +90,7 @@ describeIfDb('a person with one Mac, two Macs or the website too', () => {
       // Assert
       expect(
         fault !== null && isIt(fault),
-        `#${issue} does not happen any more. Take it out of knownFaults.ts, so that it cannot come back unseen.`,
+        `#${issue} does not happen any more. Move it from KNOWN_FAULTS to KEPT in knownFaults.ts, so that it cannot come back unseen.`,
       ).toBe(true)
     },
   )

@@ -1,8 +1,8 @@
 /**
- * Faults that have an Issue and are not repaired yet. The sequences go on when they meet one.
+ * Sequences that are worth doing each time: faults that are not repaired yet, and cases that once went wrong.
  *
- * Each has the shortest way to it. When that way breaks no promise any more, a test fails and asks to take the
- * entry out, so that the fault cannot come back unseen.
+ * Each fault has an Issue and the shortest way to it, and the made-up sequences go on when they meet it. When that
+ * way breaks no promise any more, a test fails and asks to move it from {@link KNOWN_FAULTS} to {@link KEPT}.
  *
  * @module test/twoMacs/neverLose/knownFaults
  */
@@ -203,6 +203,72 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       { on: 'website', do: 'delete', category: 'Work', into: 'General' },
       syncMacBook,
       { on: 'website', do: 'take the deletion back' },
+    ],
+  },
+]
+
+/** Every promise is kept in these. Chance alone would bring them too seldom. */
+export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
+  {
+    what: 'a category is deleted and made again with the same name (#370)',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Report', in: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+    ],
+  },
+  {
+    what: 'the website gives a category the name that a new one on the Mac has',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      syncMacBook,
+      { on: 'website', do: 'rename', category: 'Work', to: 'Home' },
+      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+      { on: 'MacBook', do: 'write', words: 'Rent', in: 'Home' },
+    ],
+  },
+  {
+    what: 'a subcategory meets a main category with its name when its own main category is deleted',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Rent', in: 'Work / Garden' },
+      { on: 'Mac mini', do: 'set up', as: 'a new Mac' },
+      { on: 'Mac mini', do: 'sync' },
+      { on: 'Mac mini', do: 'make', name: 'Garden', inside: null },
+      { on: 'Mac mini', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'Mac mini', do: 'sync' },
+    ],
+  },
+  {
+    what: 'a subcategory comes from the website after its main category was deleted here',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      syncMacBook,
+      { on: 'website', do: 'make', name: 'Home', inside: 'Work' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'move the line', words: 'Tea', to: 'Home' },
+    ],
+  },
+  {
+    what: 'the answer to a finished line gets lost, and the line is taken back and finished again',
+    acts: [
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'General' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'redo', words: 'Tea' },
     ],
   },
 ]

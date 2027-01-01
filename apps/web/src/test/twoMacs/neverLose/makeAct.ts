@@ -19,18 +19,12 @@ const WORDS =
   Piano Museum Wallet Fridge Candles Blanket Kettle Camera Ladder Mirror Pillow Scarf Teapot Window Basket Brush
   Carpet Drawer Engine Fabric Guitar Hammer`.split(/\s+/)
 
-/** Who takes part. Each sequence has one of these. */
-export const PEOPLE: readonly { name: string; devices: readonly Device[] }[] = [
-  { name: 'a person with one Mac', devices: ['MacBook'] },
-  { name: 'a person with two Macs', devices: ['MacBook', 'Mac mini'] },
-  {
-    name: 'a person with a Mac and the website',
-    devices: ['MacBook', 'website'],
-  },
-  {
-    name: 'a person with two Macs and the website',
-    devices: ['MacBook', 'Mac mini', 'website'],
-  },
+/** Where a person writes: one Mac, two Macs, a Mac and the website, or all of them. Each sequence has one of these. */
+export const PEOPLE: readonly (readonly Device[])[] = [
+  ['MacBook'],
+  ['MacBook', 'Mac mini'],
+  ['MacBook', 'website'],
+  ['MacBook', 'Mac mini', 'website'],
 ]
 
 type MacKind = Exclude<Extract<Act, { on: MacName }>['do'], 'set up'>

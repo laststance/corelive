@@ -60,17 +60,12 @@ export async function repeat(acts: readonly Act[]): Promise<Fault | null> {
   return live(() => acts[index++] ?? null)
 }
 
-/** The person whose sequence a seed makes. */
-function personOf(seed: number): (typeof PEOPLE)[number] {
-  return PEOPLE[seed % PEOPLE.length]!
-}
-
 /** Makes up a sequence from a seed and does it.
  * @example await runSeed(7) // => null, or the fault that seed 7 always finds
  */
 export async function runSeed(seed: number): Promise<Fault | null> {
   const random = createRandom(seed)
-  const { devices } = personOf(seed)
+  const devices = PEOPLE[seed % PEOPLE.length]!
   const habits = makeHabits(random)
   // Every person has used CoreLive for a moment before.
   const start: Act[] = [
@@ -149,20 +144,22 @@ export async function shorten(fault: Fault): Promise<Fault> {
 }
 
 /** Writes a fault for the person who has to repair it.
+ * @param seed - Of the sequence that has found it.
  * @example console.error(describeFault(fault, 7))
  */
 export function describeFault(
   { acts, violation }: Fault,
-  seed: number,
+  seed?: number,
 ): string {
   return [
     `Broken promise: ${violation.promised}`,
     violation.seen,
     '',
-    `The shortest way there, for ${personOf(seed).name}:`,
     ...acts.map((act, index) => `${index + 1}. ${describeAct(act)}`),
     '',
-    `The same again: NEVER_LOSE_SEED=${seed} pnpm test:never-lose`,
-    `The same acts for a test: ${JSON.stringify(acts)}`,
+    ...(seed === undefined
+      ? []
+      : [`The same again: NEVER_LOSE_SEED=${seed} pnpm test:never-lose`]),
+    `The same acts for knownFaults.ts: ${JSON.stringify(acts)}`,
   ].join('\n')
 }
