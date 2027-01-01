@@ -1469,10 +1469,7 @@ test('in a long note, words that follow Command+Enter on a line with a mark stan
 // Value: protects=the same words as before in every other place; fails_when=a letter in the middle of the line that is being finished starts a new line; no_claim=none beyond protects.
 test('a letter in the middle of the line that is being finished stays there', async () => {
   // Arrange
-  letAppInsert()
-  const { user, note, command } = await openEditor({
-    notes: { 1: 'Water the plants' },
-  })
+  const { user, note, command } = await openWithLateFinish('Water the plants')
   act(() => note.setSelectionRange(5, 5))
 
   // Act
