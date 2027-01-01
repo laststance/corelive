@@ -230,7 +230,7 @@ LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Set
 
 **The One Page Rule.** The sections of a page stand on the page with 32px and a 1px line between them. They have no box. A card is for something that stands alone: a dialog, an error, or a choice such as a palette.
 
-**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already.
+**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already. A search says what it found at the number of the Journal ("34 finished lines found"). Activity counts the whole year, and its heading says nothing about a search: more words there wrap, and push the year down.
 
 **The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.
 
@@ -332,9 +332,9 @@ The first text that names a place in Settings has a quiet line below it that say
 
 A wrong address and a failed page stand in the frame of the website (`SiteMessage`), so the start page, Help and the sign-in are where they always are. A failed page of the Dashboard stands beside the sidebar. `global-error.tsx` draws the name and the message in the same measures by hand, because the styles and the router may be what failed.
 
-The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, and so does what happens by itself. The sentence above keeps its height. So nothing moves. An address that is a name we know, such as `/signup` or `/Download`, opens its page at once (`app/known-address`). Any other wrong address offers the page that was probably meant, or a search of the help for its words. A pressed button turns at its left edge until the page is there. Without a connection, the notice at the lower edge names the link that waits, with **Cancel**.
+The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, and so does what happens by itself. The sentence above keeps its height. So nothing moves. An address that is a name we know, such as `/signup` or `/Download`, opens its page at once (`app/known-address`). Any other wrong address offers the page that was probably meant, or the start page with a search of the help for its words beside it. The search is never the filled button, because it can find nothing. A pressed button turns at its left edge until the page is there. Without a connection, the notice at the lower edge names the link that waits, with **Cancel**.
 
-Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. Only one thing opens: while a link waits, the failed page promises nothing, and **Try again** gives the link up. A plain link, such as one to a place in another article, still ends on the error page of the browser.
+Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. Only one thing opens: while a link waits, the failed page promises nothing for itself, and says that **Try again** gives the link up. A plain link, such as one to a place in another article, still ends on the error page of the browser.
 
 ### Steps, pictures and troubles in the help
 
@@ -356,7 +356,7 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 ### The small window in Chrome
 
-One filled button, and the message below it in one sentence. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
+One filled button, and the message below it in one sentence. A quiet line above the button says from the start where the page goes, and that connected AI agents can read it, because a person has to know that before they press. The button names this line for a screen reader. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
 
 The pictures in the Chrome Web Store show the real windows at twice their size on the quiet fill, each with one sentence. The two promo pictures have the icon of the app, one finished line, and days of a year on dark paper.
 
@@ -394,7 +394,7 @@ Bars are neutral, so that only the days have warm color. The dot of a category k
 
 One column of at most 400px, and from 1024px a drawing of an evening beside it. Every step has the same parts from top to bottom: what to do (H2), one sentence, the form, and one folded line of help for this very step. Nothing else stands on the page.
 
-The address and the password stand on one screen. A rule stands below its field from the start and gets a check mark when it is kept. What only the service can check, such as a stolen password, never gets one. The reason for a refusal takes its place. What is said about the whole form stands below the button, and about Google below the button for Google, so no button moves. Nothing is said to be sent before the service has answered. What the service has taken is never asked for again: when only the last answer is lost, a step without a field says what is done, such as "Your new password is saved", and offers the sign-in. A button is never off because of a mistake: a press says what is missing. Every code has the same step, whatever it is for.
+The address and the password stand on one screen. A rule stands below its field from the start and gets a check mark when it is kept. What only the service can check, such as a stolen password or a name that is free, never gets one. The reason for a refusal takes its place. What is said about the whole form stands below the button, and about Google below the button for Google, so no button moves. Nothing is said to be sent before the service has answered. What the service has taken is never asked for again: when only the last answer is lost, a step without a field says what is done, such as "Your new password is saved", and offers the sign-in. A button is never off because of a mistake: a press says what is missing. Every code has the same step, whatever it is for.
 
 The forms are ours (`components/auth/`), on the calls that Clerk documents. Only a step that they do not know shows Clerk's own form (`ClerkSteps.tsx`).
 

@@ -45,7 +45,8 @@ function describeChange(
   categories: readonly CategoryWithCount[],
 ): string {
   const parent = categories.find(({ id }) => id === after.parentId)
-  const [first, ...others] = [
+  // Without a change there is no notice, so the words for that are never read.
+  const [first = 'is as it was', ...others] = [
     after.name !== undefined && `is called ${after.name} now`,
     after.parentId !== undefined &&
       (parent ? `is in ${parent.name} now` : 'is at the top level now'),

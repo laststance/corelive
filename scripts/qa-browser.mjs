@@ -131,7 +131,7 @@ const conflictingArguments = [
 ]
 /**
  * Finds the first argument the wrapper must refuse, or undefined when all are allowed.
- * Called once at startup so the rejection line (DX12) can name the offender.
+ * Called once at startup so the rejection line can name the offender.
  * @example firstRejectedArgument(['open', '--headed']) // '--headed'
  */
 function firstRejectedArgument(forwarded) {

@@ -42,6 +42,15 @@ The owner set this goal on 2026-12-31. CoreLive becomes the app that people choo
 
 A comparison by models does not replace the judgment of people. This table does not prove how many people use CoreLive.
 
+On 2027-01-01 the owner closed the two goals about scores: "Every public screen is well designed" and "CoreLive wins a blind comparison". Models score and compare CoreLive no more.
+
+- The last critique scores of the screens were 27 to 37 of 40, so the target of 36 for every screen was not reached.
+- Models from 3 vendors chose CoreLive often enough on all 7 kinds of screens, with the names hidden.
+- The owner compared the same pictures by eye and chose CoreLive in 19 of 19 pairs of app screens and in 4 of 14 pairs of website pages. Models had chosen it in every pair of website pages, so they did not see what a person sees there.
+- The reason for closing them: the five products serve other purposes, so "which one is better" has no answer, and polishing from here is not a mechanical process.
+
+Tests, E2E runs and checks of the real app go on.
+
 ## Positioning
 
 The field is called **done notepad**. A done notepad is a place to write freely, where ⌘ Enter finishes a line and the finished line stays with its day.
@@ -52,7 +61,7 @@ The sentence for the website, the help, and the README is:
 
 The research of 2026-12-31 compared 5 large products and the nearest small ones. Obsidian with a free plugin can do all of it after setup. Tasks.txt has the same key, but it moves finished tasks away the next day. No product was found that does the following without setup and without an account: free text, one key, the line stays, a dated record, and a view of the year.
 
-CoreLive has a gap here too. The heatmap of the year needs an account today. The gap closes when CoreLive for Mac shows the year itself. Do not write that only CoreLive can do something before that.
+CoreLive for Mac shows the year itself, in **Your year** of LiveEditor, without an account and without a connection.
 
 Nobody has checked the name for trademarks.
 

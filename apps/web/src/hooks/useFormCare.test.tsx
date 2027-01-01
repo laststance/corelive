@@ -628,7 +628,7 @@ test('a rule stands below its field, is broken, and stands there again after the
   // Arrange
   render(<SignUpForm isLoading={false} />)
   const username = screen.getByRole('textbox', { name: 'username' })
-  const rule = 'You can sign in with it. 4 or more letters, digits, - or _.'
+  const rule = '4 or more letters, digits, - or _.'
   expect(username).toHaveAccessibleDescription(rule)
 
   // Act

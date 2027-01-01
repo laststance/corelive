@@ -129,7 +129,7 @@ function localSundayIso(now: Date): string {
   // Hand-roll the YYYY-MM-DD string from local-TZ getters — ECMAScript
   // does not spec a stable format for `toLocaleDateString('en-CA')`, and
   // engine/CLDR updates have flipped it from `yyyy-MM-dd` to `M/d/yyyy`
-  // in the wild (see CodeRabbit thread on PR #39). If that ever happens
+  // in the wild. If that ever happens
   // again the dismiss key, `shiftIsoDate` input, and `new Date()` parser
   // would all silently break.
   const year = local.getFullYear()
@@ -147,7 +147,7 @@ function localSundayIso(now: Date): string {
  * - Best day of the week (date + count)
  * - Top categories the user touched
  *
- * Voice follows DESIGN.md §Voice (quiet companion, never KPI grading). When
+ * The words follow DESIGN.md: they never grade the person or compare them with others. When
  * the week was zero, the card says that this is fine too instead of suppressing entirely — the digest is meant to reassure
  * on rest weeks too (north star: self-affirmation, never failure framing).
  *
@@ -182,7 +182,7 @@ export const SundayDigestCard = function SundayDigestCard({
   // Derive the stats once per `dataByDate` / local Sunday key.
   //
   // Pass the local Sunday's YYYY-MM-DD key straight to
-  // `aggregateLastSevenDays`, which now anchors on a local-day key (L3). The
+  // `aggregateLastSevenDays`, which now anchors on a local-day key. The
   // visibility window (local Sunday) and the data window stay in lockstep, so
   // a JST Sunday-morning recap includes Sunday's data instead of mis-bucketing
   // it as the prior UTC (Saturday) day.

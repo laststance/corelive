@@ -64,7 +64,7 @@ export function meetsAA(
 /**
  * Picks the highest-contrast foreground for a background, so tokens like
  * `--primary-foreground` are contrast-computed per theme instead of hardcoded
- * white (which fails AA on light accents — design decision D-D / #12).
+ * white (which fails AA on light accents).
  * @param background - The surface the text will sit on.
  * @param candidates - Foreground options; the first wins ties. Defaults to the
  *   brand near-white and near-ink; an empty array falls back to `DEFAULT_FOREGROUNDS[0]`.

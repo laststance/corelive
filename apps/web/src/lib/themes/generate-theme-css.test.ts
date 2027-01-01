@@ -31,8 +31,8 @@ import {
 const toOklch = converter('oklch')
 
 /**
- * A sample colored seed — NOT shipped (no colored family is registered until T7,
- * each with its own AA gate). It exercises the derivation end-to-end: a blue-ish
+ * A sample colored seed — NOT shipped (each shipped family is registered
+ * with its own AA gate). It exercises the derivation end-to-end: a blue-ish
  * accent, cool near-neutral surfaces, and a heatmap that rests cool (235) and
  * warms to the shared apex (42). accentL is chosen with AA headroom (mid-L
  * accents can leave neither black nor white text clearing 4.5).

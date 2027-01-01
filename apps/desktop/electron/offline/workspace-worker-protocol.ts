@@ -91,7 +91,7 @@ export interface WorkspaceWorkerCalls {
     input: { limit: number }
     output: { uncertain: OutboxEntry[]; sendable: number }
   }
-  /** Every completion waiting for the dashboard, archive included (DA4 progress). */
+  /** Every completion waiting for the dashboard, archive included; Settings shows the count after Connect. */
   pendingTotal: { input: null; output: number }
   /** Derives, freezes and marks the next batch in flight; uncertain entries are replayed. */
   markSentBatch: {
@@ -102,7 +102,7 @@ export interface WorkspaceWorkerCalls {
     input: { accountId: string; receipts: unknown[] }
     output: WorkspaceView
   }
-  /** Uncertain category entries plus queued ones whose ids all have server ids (D4). */
+  /** Uncertain category entries plus the queued ones that can be sent now: the server ids they need are there, and they share no category with an uncertain one. */
   categoryPending: {
     input: { limit: number }
     output: {
@@ -110,7 +110,7 @@ export interface WorkspaceWorkerCalls {
       sendable: CategoryOutboxEntry[]
     }
   }
-  /** Freezes the wire payload and marks category operations in flight (EA3). */
+  /** Freezes the wire payload and marks category operations in flight. */
   markCategorySent: {
     input: { accountId: string; operationIds: string[] }
     output: CategoryOutboxEntry[]
@@ -119,12 +119,12 @@ export interface WorkspaceWorkerCalls {
     input: { accountId: string; receipts: SyncOutcome[] }
     output: WorkspaceView
   }
-  /** Counts an unanswered receipt lookup (EA4). */
+  /** Counts an unanswered receipt lookup. */
   noteCategoryQuery: {
     input: { accountId: string; operationIds: string[] }
     output: WorkspaceView
   }
-  /** Parks operations a 4xx rejected on their own (E3). */
+  /** Parks operations that the server refused on their own, with a 4xx other than 401. */
   parkCategory: {
     input: { accountId: string; operationIds: string[] }
     output: WorkspaceView

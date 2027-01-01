@@ -1,5 +1,5 @@
 /**
- * Loopback serving helpers shared by the desktop QA fixtures (#216 DX1, DX2).
+ * Loopback serving helpers shared by the desktop QA fixtures (#216).
  *
  * @module qa-fixture-server
  */
@@ -23,7 +23,7 @@ const CONTENT_TYPES: Record<string, string> = {
  *
  * @param response - The HTTP response to answer.
  * @param assets - Absolute directory of the built renderer.
- * @param relativePath - Path inside `assets`, e.g. `index.html` or `assets/app.js`.
+ * @param relativePath - Path inside `assets`, e.g. `index.html` or a file in its `assets` folder.
  * @param connectSrc - The CSP `connect-src` value.
  * @throws When the path escapes `assets` or the file is missing.
  * @example await serveBuiltFile(response, assets, 'index.html', "'self'")

@@ -11,8 +11,7 @@ import { updateJournalUrl } from './journalLink'
  *
  * {@link ContributionGraph} and {@link RecentActivityCard} show it. The way back stands here too, because on a
  * phone the filters of the Journal are far below.
- * @param summary - The number of lines, when it is known.
- * @param note - Stands behind the number, and behind the category when there is one.
+ * @param summary - The number of lines, when it is known. {@link RecentActivityCard} has it below, and gives none.
  * @param categoryName - The category that the page shows, when it is not all of them.
  * @param action - Stands beside it while all categories show. "Year in review" is about all lines, so it does not stand beside one.
  * @example <ActivityTitle id="activity-heading" headingRef={headingRef} summary="86 finished lines" categoryName="Work" />
@@ -21,14 +20,12 @@ export function ActivityTitle({
   id,
   headingRef,
   summary,
-  note = '',
   categoryName,
   action,
 }: {
   id: string
   headingRef: React.RefObject<HTMLHeadingElement | null>
   summary?: string
-  note?: string
   categoryName?: string
   action?: React.ReactNode
 }) {
@@ -47,7 +44,7 @@ export function ActivityTitle({
     return (
       <div className="flex flex-wrap items-baseline gap-x-3">
         {heading}
-        {summary ? <p className={textClass}>{`${summary}${note}`}</p> : null}
+        {summary ? <p className={textClass}>{summary}</p> : null}
         {action}
       </div>
     )
@@ -56,7 +53,7 @@ export function ActivityTitle({
       {heading}
       {/* A long name must not make a second line, or the days move down. */}
       <p className={cn(textClass, 'min-w-0 truncate')} title={categoryName}>
-        {`${summary} in ${categoryName}${note}`}
+        {summary ? `${summary} in ${categoryName}` : `in ${categoryName}`}
       </p>
       <Button
         type="button"

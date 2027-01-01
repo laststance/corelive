@@ -66,6 +66,39 @@ test('runs that wait for a runner for 5 minutes or more are a problem', () => {
   ])
 })
 
+test('a run with a job that works already does not wait for a runner', () => {
+  expect(
+    find({
+      runs: [
+        {
+          event: 'workflow_dispatch',
+          status: 'queued',
+          hasStarted: true,
+          branch: 'fix/x',
+          updatedAt: at(9),
+        },
+      ],
+    }),
+  ).toEqual([])
+})
+
+test('Vercel counts on main and not on a pull request, because it builds only main', () => {
+  // Arrange
+  const vercel = {
+    name: 'Vercel',
+    status: 'COMPLETED',
+    result: 'FAILURE',
+    startedAt: at(9),
+    completedAt: at(9),
+  }
+
+  // Act / Assert
+  expect(find({ pulls: [pull({ checks: [...checks(), vercel] })] })).toEqual([])
+  expect(find({ main: [commit({ checks: [...checks(), vercel] })] })).toEqual([
+    'main is RED at 01234567 (fix: x): Vercel',
+  ])
+})
+
 test.each([
   [
     'a check has failed',
@@ -115,6 +148,20 @@ test('a red main is a problem, also when a newer commit still runs', () => {
   // Act / Assert
   expect(find({ main: [running, red] })).toEqual([
     'main is RED at 01234567 (fix: x): build',
+  ])
+})
+
+test('less coverage is a problem of a pull request, and does not make main red', () => {
+  // Arrange
+  const less = [
+    ...checks(),
+    { ...checks()[0], name: 'codecov/project', result: 'FAILURE' },
+  ]
+
+  // Act / Assert
+  expect(find({ main: [commit({ checks: less })] })).toEqual([])
+  expect(find({ pulls: [pull({ checks: less })] })).toEqual([
+    '#7 (fix/x) has failed: codecov/project',
   ])
 })
 

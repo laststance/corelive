@@ -56,8 +56,7 @@ export function useKeyboardNav({
       // a keydown with `isComposing=true` (legacy `keyCode === 229`) before
       // the composition resolves. Without this, pressing `j` to seed じ (ji)
       // in romaji input would both feed the composition buffer AND step the
-      // dialog. The repo CLAUDE.md tags this as a JP-user-facing usability
-      // path, so this guard runs before the INPUT/TEXTAREA check.
+      // dialog, so this guard runs before the INPUT/TEXTAREA check.
       if (event.isComposing || event.keyCode === 229) return
 
       // Skip navigation while the user is typing — otherwise `j` / `k`

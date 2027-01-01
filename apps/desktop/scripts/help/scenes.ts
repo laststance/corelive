@@ -307,7 +307,7 @@ export const PICTURE_SCENES: Readonly<
   chrome: {
     window: 'chrome',
     width: 340,
-    height: 330,
+    height: 380,
     steps: [],
   },
   dashboard: {
@@ -431,7 +431,11 @@ export const PICTURE_SCENES: Readonly<
   'settings-chrome': {
     window: 'settings',
     height: 560,
-    steps: [open('Connections'), { click: 'How to add it to Chrome' }],
+    steps: [
+      open('Connections'),
+      { click: 'How to add it to Chrome' },
+      { show: 'Show extension folder', below: 220 },
+    ],
     marks: {
       2: 'How to add it to Chrome',
       3: 'Show extension folder',
@@ -457,7 +461,7 @@ export const PICTURE_SCENES: Readonly<
   'settings-text': {
     window: 'settings',
     height: 460,
-    steps: [open('Appearance'), { show: 'LiveEditor font size', below: 120 }],
+    steps: [open('Appearance'), { show: 'Font size', below: 120 }],
     marks: {
       1: 'Appearance',
       2: 'title:Font',
@@ -479,13 +483,17 @@ export const PICTURE_SCENES: Readonly<
   },
   'settings-clear': {
     window: 'settings',
-    height: 340,
+    height: 420,
     steps: [
       open('LiveEditor'),
       { click: 'Clear finished lines' },
-      { show: 'LiveEditor clear delay', below: 80 },
+      { show: 'Clear delay', below: 200 },
     ],
-    marks: { 1: 'LiveEditor', 2: 'Clear finished lines', 3: 'Clear delay' },
+    marks: {
+      1: 'LiveEditor',
+      2: 'Clear finished lines',
+      3: 'title:Clear delay',
+    },
   },
   'settings-daily-lines': {
     window: 'settings',

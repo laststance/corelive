@@ -38,7 +38,7 @@ export function workspaceToday(
   let complete = checkpoint !== null
   let delta = 0
   // Only entries that reached (or may have reached) the dashboard make a record uncertain;
-  // an unsent keep has no entry at all (uploads are derived, #216 D1).
+  // an unsent keep has no entry at all (uploads are derived, #216).
   const uncertain = new Set<string>()
   for (const entry of Object.values(state.outbox))
     uncertain.add(entry.operation.completionId)

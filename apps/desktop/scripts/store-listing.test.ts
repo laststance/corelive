@@ -5,6 +5,7 @@ import sharp from 'sharp'
 import { expect, test } from 'vitest'
 
 import { ARTICLES, helpAddresses } from '../../web/src/app/(site)/help/_content'
+import { MAC_SETTINGS } from '../../web/src/app/(site)/help/_content/reference/macSettings'
 import { CORELIVE_SENTENCE } from '../../web/src/app/(site)/sentence'
 
 const repository = join(__dirname, '../../..')
@@ -179,6 +180,25 @@ test.each(['ai-agents', 'cursor', 'chrome'])(
     )
   },
 )
+
+// Value: protects=somebody who looks for the switch, above all a reviewer of the store; fails_when=the listing names a section that Settings does not have any more; no_claim=where in the section the switch stands.
+test('the listing finds the switch in the section of Settings that has it', () => {
+  // Arrange
+  const sections = MAC_SETTINGS.groups
+    .filter(({ entries }) =>
+      entries.some(({ name }) => name === 'Chrome extension'),
+    )
+    .map(({ title }) => title)
+
+  // Assert
+  expect(sections).toEqual(['Connections'])
+  expect(field('Description')).toContain(
+    'The switch “Chrome extension”, in CoreLive under Settings ▸ Connections',
+  )
+  expect(field('Additional instructions')).toContain(
+    'choose CoreLive > Settings, then Connections. Turn on “Chrome extension”.',
+  )
+})
 
 // Value: protects=the way to help, from the store and from the extension; fails_when=a link leaves www.corelive.app or its page is gone; no_claim=that the website answers.
 test('every link of the listing and of the extension leads to a page of www.corelive.app', () => {

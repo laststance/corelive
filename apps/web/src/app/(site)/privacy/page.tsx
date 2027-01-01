@@ -57,7 +57,7 @@ const COMPANIES = [
 ] as const
 
 /** Each answer states what the code does. A change of the code that makes one wrong changes this page. */
-const ANSWER_GROUPS: readonly AnswerGroup[] = [
+const ANSWER_GROUPS: readonly (AnswerGroup & { id: string })[] = [
   {
     title: 'On your Mac',
     id: 'mac',

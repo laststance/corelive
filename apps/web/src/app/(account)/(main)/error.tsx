@@ -69,10 +69,7 @@ export default function MainError(props: PageFailureProps) {
             ]}
           />
           <div className="mt-6 border-t pt-4 type-small text-muted-foreground">
-            <PageFailureNote
-              digest={props.error.digest}
-              isOffline={failure.recovery.state !== 'failed'}
-            />
+            <PageFailureNote digest={props.error.digest} failure={failure} />
           </div>
         </div>
       </div>

@@ -4,7 +4,7 @@ import { LOGIN_RIBBON_LEVEL_FILLS } from './constants'
 
 describe('LOGIN_RIBBON_LEVEL_FILLS', () => {
   test('ramps 10-90% --primary over --muted so the login ribbon follows the active theme', () => {
-    // Arrange: the theme-following ribbon contract (DES-2).
+    // Arrange: the ribbon takes its colors from the theme.
 
     // Act
     const fills = LOGIN_RIBBON_LEVEL_FILLS

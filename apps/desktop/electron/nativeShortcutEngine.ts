@@ -85,11 +85,9 @@ export interface NativeShortcutEngine {
 
   /**
    * Whether the tap is LIVE right now — a binding is registered AND the OS-level
-   * tap is actually running (#125 codex review). This is RUNTIME truth, distinct
+   * tap is actually running (#125). This is RUNTIME truth, distinct
    * from registration intent: after a failed {@link reArm} (stop succeeded but
-   * the restart failed) a binding stays registered while the tap is down, so the
-   * caller must read this — not "a binding exists" — to decide `active`, or the
-   * renderer would hide the recovery affordance over a dead tap.
+   * the restart failed) a binding stays registered while the tap is down.
    */
   isActive(): boolean
 }

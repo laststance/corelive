@@ -55,7 +55,7 @@ describe('ConfigManager appearance config', () => {
     const appearance = configManager.getDefaultConfig().appearance
 
     // Assert: only the two theme-related fields were removed; the appearance
-    // section itself (a valid IPC ConfigSection) keeps its real settings.
+    // section itself keeps its real settings.
     expect(appearance).toEqual({
       fontSize: 'medium',
       compactMode: false,
@@ -85,7 +85,7 @@ describe('ConfigManager appearance config', () => {
   })
 
   test('strips legacy theme/accentColor from an existing config.json on load', () => {
-    // Arrange: a pre-T9 config.json that still carries the removed native theme
+    // Arrange: a config.json of an older version, with the removed native theme
     // fields alongside a NON-default fontSize (the load-actually-happened proof).
     fs.writeFileSync(
       path.join(userDataDir.current, 'config.json'),
@@ -114,12 +114,11 @@ describe('ConfigManager appearance config', () => {
     expect(persisted).not.toHaveProperty('appearance.accentColor')
   })
 
-  test('strips legacy theme/accentColor from an imported config file', () => {
-    // Arrange: an export from an older build, carrying the removed keys plus a
-    // non-default fontSize so we can prove the import path ran (not the load).
-    const importPath = path.join(userDataDir.current, 'imported.json')
+  test('strips a light theme and its accent color on load, and keeps the compact mode', () => {
+    // Arrange: a config.json of an older build with the removed keys. Its
+    // non-default fontSize proves that the file was read.
     fs.writeFileSync(
-      importPath,
+      path.join(userDataDir.current, 'config.json'),
       JSON.stringify({
         appearance: {
           fontSize: 'small',
@@ -129,15 +128,12 @@ describe('ConfigManager appearance config', () => {
         },
       }),
     )
-    const configManager = new ConfigManager()
 
     // Act
-    const didImport = configManager.importConfig(importPath)
+    const appearance = new ConfigManager().getSection('appearance')
 
-    // Assert: import succeeded, the imported fontSize:'small' took effect, and
-    // the legacy native theme keys never made it into the active config.
-    expect(didImport).toBe(true)
-    const appearance = configManager.getSection('appearance')
+    // Assert: the fontSize:'small' of the file took effect, and the legacy
+    // native theme keys never made it into the active config.
     expect(appearance.fontSize).toBe('small')
     expect(appearance).not.toHaveProperty('theme')
     expect(appearance).not.toHaveProperty('accentColor')

@@ -138,8 +138,8 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
     // Its title is not the one of the next step, or a right code would look like no answer; see useFormCare.
     forgotPassword: {
       title: 'Check your email',
-      subtitle: 'We sent a code. After it you set a new password.',
-      subtitle_email: 'We sent a code. After it you set a new password.',
+      subtitle: 'We sent a code. Then you set a new password.',
+      subtitle_email: 'We sent a code. Then you set a new password.',
       formTitle: 'Code',
       resendButton: 'The code did not come? Send a new one',
     },

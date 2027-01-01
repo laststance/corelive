@@ -29,12 +29,12 @@ type LoopOptions = {
   transport: (token: string) => CompletionSyncTransport
   onView: (view: WorkspaceView, generation: number) => void
   onStatus: (status: CompletionSyncStatus, generation: number) => void
-  /** The verified email stored in the binding at attach time (EA2). */
+  /** The email of the account, which is stored with the binding. */
   displayEmail?: () => string | null
-  /** Redacted log sink: codes, ids and counts only (DX7). */
+  /** Redacted log sink: codes, ids and counts only, never writing, category names, emails or tokens. */
   log?: (line: string) => void
   random?: () => number
-  /** Bound on how long {@link SyncLoop.stop} waits for an in-flight request (C9). */
+  /** Bound on how long {@link SyncLoop.stop} waits for an in-flight request. */
   settleTimeoutMs?: number
 }
 
@@ -46,7 +46,8 @@ interface PassOutcome {
 /**
  * Sends durable category and completion operations in bounded, account-bound background passes.
  * One ordered outbox for both kinds, one backoff and one in-flight marker: category batches
- * (`category.syncApply`) always go before completion batches (D4).
+ * (`category.syncApply`) always go before completion batches,
+ * because a completion is sent with the server id of its category.
  * UI commands/reconnection/session changes call {@link wake}; local editing never
  * waits for this loop. Every awaited boundary rechecks the account generation.
  * @example const loop = new SyncLoop(options); loop.wake()
@@ -83,8 +84,8 @@ export class SyncLoop {
   /**
    * Cancels network work and timers on sign-out, account transition or application shutdown.
    * It aborts the in-flight request and waits for its settlement for at most
-   * `settleTimeoutMs` (5 s, C9); after the bound the request is treated as uncertain and its
-   * operations stay in the outbox for the bound account (P3).
+   * `settleTimeoutMs` (5 s); after the bound the request is treated as uncertain and its
+   * operations stay in the outbox for the bound account.
    * @returns Resolves once the pass settled or the bound elapsed.
    * @example await loop.stop()
    */
@@ -170,7 +171,7 @@ export class SyncLoop {
   }
 
   /**
-   * EA4: uncertain category operations are recovered from receipts before any category refresh (C19).
+   * Recovers uncertain category operations from receipts before any category refresh, because the merge needs them settled.
    * @returns False when the pass must stop (context replaced or refresh abandoned).
    * @example if (!(await this.recoverOrRefreshCategories(context, transport, signal))) return
    */
@@ -250,7 +251,7 @@ export class SyncLoop {
     // A large first upload drains in short, bounded passes; the count checkpoint waits for the end.
     if (!sendable && (await this.refreshCheckpoint(context, transport, signal)))
       outcome.delay = 20
-    // C22: a pass with nothing sendable left counts as synced; dependency-waiting work does not block it.
+    // A pass with nothing sendable left counts as synced; dependency-waiting work does not block it.
     if (!sendable) {
       const view = await context.worker.call('markSynced', {
         accountId: context.ownerId,
@@ -313,7 +314,7 @@ export class SyncLoop {
   }
 
   /**
-   * Looks up uncertain category receipts before any refresh or replay (EA4).
+   * Looks up uncertain category receipts before any refresh or replay.
    * A lookup that finds nothing is counted; three of them surface "Waiting for the Dashboard".
    * @returns True while some category operation is still uncertain after the lookup.
    * @example const uncertain = await this.recoverCategoryReceipts(context, transport, signal)
@@ -350,7 +351,7 @@ export class SyncLoop {
     return missing.length > 0
   }
 
-  /** Commits category receipts durably before publishing progress (EA16: by `operationId` only).
+  /** Commits category receipts durably before publishing progress (by `operationId` only).
    * @example await this.commitCategoryReceipts(context, receipts)
    */
   private async commitCategoryReceipts(
@@ -366,9 +367,9 @@ export class SyncLoop {
 
   /**
    * Sends one category batch: frozen payloads of still-uncertain operations are replayed
-   * byte-identically (EA3) together with newly frozen sendable ones; a dependent never shares a
+   * byte-identically together with newly frozen sendable ones; a dependent never shares a
    * batch with what it waits on. A non-401 4xx resends a multi-op batch once as single ops and
-   * parks only those rejected alone (E3).
+   * parks only those rejected alone.
    * @returns Whether another category batch may make progress.
    * @example const more = await this.sendCategoryBatch(context, transport, signal)
    */
@@ -421,14 +422,14 @@ export class SyncLoop {
           receipt.kind === 'category' &&
           ['applied', 'adopted', 'conflict'].includes(receipt.result),
       )
-    // C9/EA16: a receipt that arrives after detach still retires its own operations.
+    // A receipt that arrives after detach still retires its own operations.
     await this.commitCategoryReceipts(context, receipts)
     // A short answer means uncertainty; the next pass recovers it instead of hammering.
     return this.current(context) && receipts.length === operations.length
   }
 
   /**
-   * E3: resends a rejected multi-operation batch as single operations, once. Only operations the
+   * Resends a rejected multi-operation batch as single operations, once. Only operations the
    * server rejects alone are parked (`CATEGORY_SYNC_REJECTED`); the others keep sending.
    * @returns Receipts of the operations that were answered.
    * @example const receipts = await this.isolateRejected(context, transport, operations, signal)
@@ -502,7 +503,7 @@ export class SyncLoop {
 
   /**
    * Dispatches at most {@link COMPLETION_BATCH_SIZE} durable operations: uncertain ones are looked up first, then the
-   * worker derives and freezes the next sendable keeps (D1, EA3) and replays any uncertain ones
+   * worker derives and freezes the next sendable keeps and replays any uncertain ones
    * byte for byte.
    * @example const more = await this.sendBatch(context, transport, signal)
    */
@@ -541,13 +542,13 @@ export class SyncLoop {
       limit: COMPLETION_BATCH_SIZE,
     })
     if (!this.current(context)) return false
-    // The frozen server-id payload is what goes on the wire, byte for byte, on every retry (EA3).
+    // The frozen server-id payload is what goes on the wire, byte for byte, on every retry.
     const operations = confirmed.flatMap((entry) =>
       entry.wire ? [entry.wire] : [],
     )
     if (!operations.length) return true
     const response = await transport.apply({ operations }, signal)
-    // C9/EA16: a receipt that arrives after detach still retires its own operations by operationId.
+    // A receipt that arrives after detach still counts for its own operations, by operationId.
     if (!this.current(context)) {
       this.assertReceipts(
         response.receipts,
@@ -655,7 +656,7 @@ export class SyncLoop {
     this.timer.unref?.()
   }
 
-  /** Refuses foreign or duplicate category acknowledgements; a missing one means "uncertain" (EA3).
+  /** Refuses foreign or duplicate category acknowledgements; a missing one means "uncertain".
    * @example this.assertCategoryReceipts(receipts, requestedIds)
    */
   private assertCategoryReceipts(
@@ -693,7 +694,7 @@ export class SyncLoop {
 }
 
 /**
- * Recognizes a non-401 client rejection (4xx) that retrying cannot fix (E3, DX7).
+ * Recognizes an HTTP 4xx other than 401: the server refused the request itself.
  *
  * @param error - Anything a transport call threw.
  * @returns True for HTTP 400-499 except 401.

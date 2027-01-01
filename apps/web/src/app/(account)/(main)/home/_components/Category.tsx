@@ -189,7 +189,7 @@ function CategoryContent({
           </PopoverTrigger>
           <PopoverContent
             ref={formRef}
-            aria-label="New category"
+            aria-labelledby="new-category-title"
             className="w-72"
             side="bottom"
             align="start"
@@ -200,6 +200,12 @@ function CategoryContent({
               if (name?.trim()) event.preventDefault()
             }}
           >
+            <h2
+              id="new-category-title"
+              className="mb-3 type-body font-semibold"
+            >
+              New category
+            </h2>
             <CategoryCreationForm
               categories={categories}
               autoFocus

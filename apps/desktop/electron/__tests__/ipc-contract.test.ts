@@ -2,24 +2,68 @@
  * @fileoverview IPC contract tests.
  *
  * Guarantees that the IPC contract stays internally consistent across three
- * surfaces: type contract (`types/ipc.ts`), runtime schema (`ipc-schemas.ts`),
+ * surfaces: type contract (`packages/desktop-contract/src/ipc.ts`), runtime schema (`ipc-schemas.ts`),
  * and the typed wrappers. If any of the three drifts, a test here fails —
  * so migrations cannot sneak past with a half-wired channel.
  *
  * Triggered when: `pnpm test:electron` (Vitest).
- * Depends on: `electron/ipc/ipc-schemas.ts`, `electron/types/ipc.ts`.
+ * Depends on: `electron/ipc/ipc-schemas.ts`, `packages/desktop-contract/src/ipc.ts`.
  *
  * @example
  *   pnpm test:electron -- ipc-contract
  */
+import { readdirSync } from 'node:fs'
+import { join } from 'node:path'
+
 import type { IPCChannel } from '@corelive/desktop-contract/ipc'
+import { build, type Rolldown } from 'vite'
 import { describe, expect, test } from 'vitest'
 import { ZodError } from 'zod'
 
 import { IPC_ARG_SCHEMAS } from '../ipc/ipc-schemas'
 import { parseMcpCall } from '../mcp/tools'
 
+const electronDirectory = join(import.meta.dirname, '..')
+
+/** Bundles the preload of one window, as the build does. Minified, it has no comments that could name a channel.
+ * @example await bundlePreload('preload-settings.ts')
+ */
+async function bundlePreload(file: string): Promise<string> {
+  const [bundle] = (await build({
+    configFile: false,
+    envDir: false,
+    logLevel: 'error',
+    root: electronDirectory,
+    build: {
+      write: false,
+      lib: { entry: file, formats: ['cjs'] },
+      minify: true,
+      rollupOptions: { external: ['electron'] },
+    },
+  })) as Rolldown.RolldownOutput[]
+  return bundle!.output[0].code
+}
+
 describe('IPC contract', () => {
+  // Value: protects=a contract without dead entries, which no other tool sees because a channel is a string; fails_when=the main process answers a channel that no preload calls; no_claim=that a button in the window uses it.
+  test('every channel can be called by a window', async () => {
+    // Arrange
+    const preloads = readdirSync(electronDirectory).filter((file) =>
+      /^preload-.*\.ts$/.test(file),
+    )
+    expect(preloads).toContain('preload-settings.ts')
+
+    // Act
+    const code = (await Promise.all(preloads.map(bundlePreload))).join('\n')
+    const uncalled = Object.keys(IPC_ARG_SCHEMAS).filter(
+      // A name before a colon is the key of a table, and no call.
+      (channel) => !new RegExp(`["'\`]${channel}["'\`](?!:)`).test(code),
+    )
+
+    // Assert
+    expect(uncalled).toEqual([])
+  })
+
   describe('IPC_ARG_SCHEMAS exhaustiveness', () => {
     /**
      * Compile-time proof that every `IPCChannel` key exists in
@@ -49,7 +93,6 @@ describe('IPC contract', () => {
     test('each schema parses an empty array for void-arg channels', () => {
       const voidChannels: IPCChannel[] = [
         'app-version',
-        'app-quit',
         'auth-get-user',
         'auth-logout',
         'auth-is-authenticated',

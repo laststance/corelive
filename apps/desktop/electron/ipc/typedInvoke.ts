@@ -18,7 +18,7 @@ import type { ArgsOf } from './types'
  *   `as` casts currently scattered across preload and enforces channel names.
  *
  * @example
- *   // Inside electron/preload.ts contextBridge namespace:
+ *   // Inside the contextBridge namespace of a preload, such as preload-login.ts:
  *   liveEditor: {
  *     show: () => typedInvoke('live-editor-window-show'),
  *   },

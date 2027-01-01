@@ -1,5 +1,5 @@
 /**
- * @fileoverview Update-download window (HUD) contrast for every theme (#214, D-2).
+ * @fileoverview Update-download window (HUD) contrast for every theme (#214).
  *
  * The Electron HUD paints an opaque `--popover` panel with `--popover-foreground`
  * label text, `--muted-foreground` percent/hint text and a `--primary` bar fill on

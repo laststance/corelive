@@ -170,7 +170,7 @@ function toOperation(
 }
 
 /**
- * Finds names that go round: each one wants the name of the next (EA7). They go as one operation.
+ * Finds names that go round: each one wants the name of the next. They go as one operation.
  *
  * @example findRing(wanted, list).length // => 2 for a swap of "Work" and "Home", and 0 without a ring
  */

@@ -134,8 +134,8 @@ export function aggregateYearInReview(
  *    the year.
  *
  * Why December: a year-end retrospective is a calmer prompt than a
- * mid-year banner — see DESIGN.md "Year-in-Review" §, which calls for
- * the modal to feel like a fireside recap, not a quarterly KPI.
+ * mid-year banner. It should feel like a fireside recap, not a
+ * quarterly KPI.
  *
  * The `?force=YYYY-12-31` URL flag bypasses this gate for QA so we can
  * snapshot the modal mid-May without time-warping the system clock —

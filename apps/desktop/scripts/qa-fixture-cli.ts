@@ -1,5 +1,5 @@
 /**
- * Shared CLI contract of the desktop QA fixtures (#216 DX1, DX2, DX3).
+ * Shared CLI contract of the desktop QA fixtures (#216).
  *
  * Both `pnpm qa:offline-editor` and `pnpm qa:settings` parse their arguments with
  * {@link parseFixtureArgs} before any side effect, report failures through {@link FixtureCliError}
@@ -12,7 +12,7 @@ import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** Stable error codes (DX1-DX3); each maps to one exit status. */
+/** Stable error codes; each maps to one exit status. */
 type FixtureErrorCode =
   | 'ARGUMENT_UNKNOWN'
   | 'FIXTURE_UNKNOWN'
@@ -65,7 +65,7 @@ interface FixtureArgs {
  * Parses `--help`, `--fixture <name>` and `--screenshots <dir>` without side effects.
  *
  * Runs first in each entry point so that a bad argument or `--help` never starts a worker,
- * creates a directory or opens a listener (DX1).
+ * creates a directory or opens a listener.
  *
  * @param argv - Arguments after the script name.
  * @param command - Script label for messages, e.g. `qa:settings`.
@@ -116,7 +116,7 @@ export function parseFixtureArgs(
 }
 
 /**
- * Fails with `FIXTURE_BUILD_MISSING` when a built file is absent (DX1 preflight).
+ * Fails with `FIXTURE_BUILD_MISSING` when a built file is absent, before anything starts.
  *
  * @param command - Script label, e.g. `qa:settings`.
  * @param label - What is missing, e.g. `built renderer`.
@@ -140,14 +140,14 @@ export async function requireBuiltFile(
     )
 }
 
-/** The three viewports of every DA15 screenshot (DA13). */
+/** The three viewports of every screenshot, from a very small window to a usual one. */
 const SCREENSHOT_SIZES = [
   { width: 320, height: 300 },
   { width: 360, height: 380 },
   { width: 600, height: 700 },
 ] as const
 
-/** How long a state may take to show its ready text (DX3). */
+/** How long a state may take to show its ready text. */
 const READY_TIMEOUT_MS = 10_000
 
 /** Result of one `pnpm qa:browser` call. */
@@ -210,7 +210,7 @@ const MISSING_BROWSER =
   /executable doesn't exist|install-browser|playwright install|not installed/i
 
 /**
- * One headless browser session that renders fixture states and records a manifest (DX3).
+ * One headless browser session that renders fixture states and records a manifest.
  *
  * Opens the isolated `qa:browser` session once, waits for each state's ready text, then
  * resizes and screenshots at {@link SCREENSHOT_SIZES}. Called by `--screenshots` in both fixtures.

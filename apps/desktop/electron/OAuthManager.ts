@@ -257,8 +257,8 @@ export class OAuthManager {
 
       if (error) {
         log.error('OAuth error:', { error, errorDescription })
-        // Route the failure to the window that STARTED the flow (Phase 1: falls
-        // back to the main renderer) so a login-window-initiated sign-in can't hang
+        // Route the failure to the window that STARTED the flow, so a
+        // login-window-initiated sign-in can't hang
         // forever on "Opening browser…" after a provider denial/error.
         const initiator = state
           ? this.pendingStates.get(state)?.initiator
@@ -311,8 +311,8 @@ export class OAuthManager {
       log.info('OAuth state validated, sending sign-in token to WebView')
 
       // Bring the window that STARTED sign-in back to the front so the in-place
-      // re-render is visible. The initiator is the sole target now that the main
-      // window is retired (T18); a missed push is covered by the PULL store.
+      // re-render is visible. The initiator is the sole target, because there is no
+      // main window; a missed push is covered by the PULL store.
       flowInitiator = pendingFlow.initiator
       if (flowInitiator && !flowInitiator.isDestroyed()) {
         const initiatorWindow = BrowserWindow.fromWebContents(flowInitiator)
@@ -451,8 +451,8 @@ export class OAuthManager {
    * Sends OAuth error event to the renderer that started the flow.
    *
    * Routes the failure to the initiating window when known (so a
-   * login-window-initiated flow surfaces its own error instead of hanging). With the
-   * main window retired (T18) there is no default renderer, so an initiator-less
+   * login-window-initiated flow surfaces its own error instead of hanging). There is
+   * no main window as a default renderer, so an initiator-less
    * error (callback with no/expired state, or a pre-flow failure) can only be
    * logged. The renderer covers the stranded case itself: `ElectronOAuthButtons`
    * re-arms its "Opening browser…" CTA via a timeout backstop

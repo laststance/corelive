@@ -19,6 +19,7 @@ import {
   mcpFailure,
   mcpSuccess,
   taskAdditionLookupAction,
+  windowAnswer,
   type McpResult,
 } from './result'
 import {
@@ -155,13 +156,17 @@ export function createAppActions(options: ActionOptions) {
       }),
       read_account_status: () => ({ ...ipc.accountStatus() }),
       open_sign_in: () => {
-        const result = ipc.signIn.start()
-        if (result.status === 'offline')
+        const result = ipc.signIn.startForAgent()
+        if (result === 'offline')
           throw new McpActionError(
             'account-unavailable',
             'Reconnect to the network to open sign-in.',
           )
-        return result
+        return windowAnswer(
+          'the sign-in window',
+          'and that another window can cover it',
+          result,
+        )
       },
       cancel_sign_in: () => {
         ipc.signIn.cancel()

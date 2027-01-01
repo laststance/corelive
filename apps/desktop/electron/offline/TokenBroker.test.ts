@@ -121,7 +121,7 @@ describe('Clerk session token broker boundary', () => {
     expect(await pending).toBe('revoked')
   })
 
-  // Regression: /ship CodeRabbit review on PR #222 2026-11-03 — an identity check during sign-out joined the revoke promise and received a sign-out result
+  // Regression: an identity check during sign-out joined the revoke promise and received a sign-out result
   test('an identity check during sign-out starts its own token challenge instead of joining the revoke', async () => {
     // Arrange
     const fixture = brokerFixture()

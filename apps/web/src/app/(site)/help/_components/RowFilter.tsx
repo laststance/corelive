@@ -80,7 +80,7 @@ function wordInAddress(list: HTMLElement): string {
   const isHidden =
     row?.dataset.row !== undefined &&
     !fits(
-      `${row.dataset.row} ${row.textContent}`,
+      `${row.dataset.row ?? ''} ${row.textContent}`,
       spellingsOf(word).map(wordsOf),
     )
   return isHidden ? '' : word
@@ -136,7 +136,7 @@ export function RowFilter({
       const heading = section.querySelector('h2')
       const fitting = new Set(
         rows.filter((row) =>
-          fits(`${row.dataset.row} ${row.textContent}`, spellings),
+          fits(`${row.dataset.row ?? ''} ${row.textContent}`, spellings),
         ),
       )
       // The title of a part finds all of its rows, but only when none of them has the word itself.

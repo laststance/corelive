@@ -4,7 +4,7 @@
  * Cathedral light/dark are hand-authored (the generator skips preserved themes),
  * so the generator's per-family AA gate never covers them. The amber `--primary`
  * carries white `--primary-foreground` on buttons and the active sidebar item;
- * before this lock it sat at L0.62 (white-on-amber 3.75:1, below AA). This test
+ * before this lock its lightness was 0.62 (white-on-amber 3.75:1, below AA). This test
  * reads the cathedral tokens from the generator's mirror (kept in sync with
  * globals.css by cathedral-css-snapshot.test.ts) and fails if any accent fill
  * stops carrying AA-readable text.

@@ -29,7 +29,7 @@ const workerMessageSchema = z.union([
 export class WorkspaceWorkerError extends Error {
   constructor(
     readonly reason: string,
-    /** Extra copy input from a definite refusal (EA8 child name). */
+    /** Extra copy input from a definite refusal, such as the name of a child that would meet its own name at the top level after a delete. */
     readonly detail?: string,
   ) {
     super(`Workspace: ${reason}`)

@@ -1,10 +1,10 @@
 /**
- * Sync details data model and the DA7/DX11 action reducers (#216 C31, DA7, EA8).
+ * Sync details data model and the reducers of its actions (#216).
  *
- * The page itself ships in step 5; this module builds its rows from the declined markers and
+ * This module builds the rows of the page from the declined markers and
  * uncertain operations, and turns an action into the resulting change. Every action only edits
- * local state (or clears a marker); the C19 merge then derives the operation, so `expected`
- * is always the current base (C24).
+ * local state (or clears a marker); the category merge then derives the operation with the current base
+ * as `expected`. **Try again** on a parked operation puts the same one back into the queue.
  *
  * @module syncDetails
  */
@@ -36,7 +36,7 @@ import {
 } from './categoryState'
 import { WorkspaceCommandError } from './WorkspaceCommandError'
 
-/** Kinds shown as "Needs a look"; the others are informational and live in History (DA7). */
+/** The kinds of a declined change that get a row under "Needs a look". */
 const ROW_KINDS = new Set<string>([
   'conflict',
   'name-taken',
@@ -72,7 +72,7 @@ export function openRecoveryCopyCount(state: OfflineWorkspace): number {
     .length
 }
 
-/** Actions each row type offers (DA7). A new category has no name on the dashboard that could stay. */
+/** Actions each row type offers. A new category has no name on the dashboard that could stay. */
 function actionsFor(
   { kind, serverValue }: DeclinedMarker,
   field: string,
@@ -99,7 +99,7 @@ function actionsFor(
  * Builds the Sync details page data from the workspace.
  *
  * @param state - Workspace snapshot.
- * @returns "Needs a look" rows, latest History, the C34 summary, preserved v1 backups and the
+ * @returns "Needs a look" rows, latest History, the migration summary, preserved v1 backups and the
  * count of recovery copies still waiting to be restored.
  * @example const details = buildSyncDetails(state)
  */
@@ -130,7 +130,7 @@ export function buildSyncDetails(state: OfflineWorkspace): SyncDetailsView {
           actions: actionsFor(marker, field),
         })
       }
-    // EA4: three unanswered receipt lookups surface as a waiting row; it blocks only dependents.
+    // Three unanswered receipt lookups surface as a waiting row; what comes after it in the queue waits.
     for (const entry of Object.values(state.categoryOutbox))
       if (
         entry.state === 'sent' &&
@@ -167,20 +167,20 @@ export function buildSyncDetails(state: OfflineWorkspace): SyncDetailsView {
   }
 }
 
-/** Number of "Needs a look" rows, for the Account link (DA3). */
+/** Number of "Needs a look" rows, for the Account link. */
 export function needsALookCount(state: OfflineWorkspace): number {
   return buildSyncDetails(state).rows.length
 }
 
 /**
- * Applies a DA7/DX11 action to its row (the `syncDetailAction` command reducer).
+ * Applies an action to its row (the `syncDetailAction` command reducer).
  *
  * - `use-mac-value` (conflict): restores the Mac's value as a new local edit; the merge derives
- *   the operation with `expected` = the current dashboard value (C24).
+ *   the operation with `expected` = the current dashboard value.
  * - `keep-dashboard-value`: clears the marker and queues nothing (name-taken also resets the
  *   local name to the Dashboard's).
- * - `choose-another-name`: renames locally through the shared validator (DA8) and retries.
- *   For a blocked delete it renames the blocking child so the delete can retry (EA8).
+ * - `choose-another-name`: renames locally through the shared validator and retries.
+ *   For a blocked delete it renames the blocking child so the delete can retry.
  * - `try-again`: digest-mismatch re-derives under a new operationId; parked re-sends once.
  *
  * @param state - Cloned workspace, mutated.
@@ -286,7 +286,7 @@ export function applySyncDetailAction(
   }
 }
 
-/** The bound child whose name blocked the delete (EA8). */
+/** The bound child whose name blocked the delete. */
 function blockingChild(
   state: OfflineWorkspace,
   deletedLocalId: string,
@@ -302,7 +302,7 @@ function blockingChild(
 }
 
 /**
- * EA8 "Keep it on the Dashboard": re-adds the server category locally, empty, under a new local id.
+ * Re-adds the category of a blocked delete locally, empty, under a new local id, when somebody keeps it.
  * The local delete's destination move stays for old records.
  *
  * @example keepOnDashboard(state, deletedLocalId, ctx)

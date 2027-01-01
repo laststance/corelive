@@ -740,7 +740,15 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '“This page could not open”',
-            text: 'One page failed. Press **Try again**. If it fails again, open another page, or close the tab and open the page in a new one.',
+            text: 'One page failed. Press **Try again**. If it fails again, open another page, or close the tab and open the page in a new one. A private window shows whether an extension of your browser is the cause.',
+          },
+          {
+            title: 'The page says that the connection was lost',
+            text: 'A part of the page did not arrive. Press **Try again** when other websites open.',
+          },
+          {
+            title: '“This website does not answer right now”',
+            text: 'Your browser sees a network, and no answer comes. If other websites do not open either, check your connection. If they do, leave the page open. It opens by itself when the website answers.',
           },
           {
             title: '“This site could not open”',
@@ -1830,6 +1838,7 @@ export const TOPICS: readonly Topic[] = [
         ],
         notes: [
           'The agent has to run on the same Mac. You need no account for your notes and finished lines.',
+          'A window or a page that an agent opens appears behind the window you use, so you can type on. Up to version 0.38, it comes to the front.',
           `The [list of tools](/help/reference/agent-tools) shows the ${TOOL_COUNT} things that an agent can do, with an example for each.`,
           '[This is the entry for Cursor](/help/cursor). Many agents with a settings file take the same one.',
         ],

@@ -57,7 +57,7 @@ function projection(state: SyncState): CompletionProjection {
 }
 
 /**
- * Reads a stored receipt row as a completion receipt, tolerating the shared table (EA6).
+ * Reads a stored receipt row as a completion receipt, tolerating the shared table.
  *
  * Rows written before `kind` existed are completions forever; category rows (written by
  * `category.syncApply`) return null so completion procedures never surface them.

@@ -1,6 +1,6 @@
 // Guards the #215 removal: the web LiveEditor (`/write`, `/live-editor`) and its
 // panel preload must not come back through a revert, a copied import or a stale
-// build entry. The one-time identifier audit lives in the PR body (S35/DX16).
+// build entry.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -84,7 +84,7 @@ interface GitResult {
 }
 
 /**
- * Lists repo-relative source files the guard scans, so staged or unstaged deletions never false-fail (S30).
+ * Lists repo-relative source files the guard scans, so staged or unstaged deletions never false-fail.
  * @param runGit - Runs git with the given arguments; injected so the failure contract is testable.
  * @param fileExists - Reports whether a listed path is still on disk.
  * @returns Tracked and untracked, non-ignored files under apps/, packages/ and scripts/ that exist.
@@ -114,13 +114,13 @@ function listScannedFiles(
 }
 
 /**
- * Finds every resurrected path, import or build entry in the scanned files (DX6 codes).
+ * Finds resurrected paths, imports and build entries in the scanned files. Each kind has its own code.
  * @param files - Repo-relative file list from {@link listScannedFiles}.
  * @param readSource - Reads one repo-relative file as UTF-8.
  * @returns Violations in file order; empty when the removal holds.
  * @example
- * findRemovalViolations(['apps/web/src/app/write/page.tsx'], () => '')
- * // => [{ code: 'WEB_LE_REMOVED_PATH', file: 'apps/web/src/app/write/page.tsx', line: 1, match: 'apps/web/src/app/write/' }]
+ * findRemovalViolations(['apps/web/src/app/write/…'], () => '')
+ * // => one violation with the code WEB_LE_REMOVED_PATH, and the removed folder as its match
  */
 function findRemovalViolations(
   files: readonly string[],
@@ -189,8 +189,8 @@ function importSpecifiers(text: string): string[] {
  * @param violation - A finding from {@link findRemovalViolations}.
  * @returns `<CODE> <file>:<line> <match> — <fix sentence>`; never file contents.
  * @example
- * formatViolation({ code: 'WEB_LE_BUILD_ENTRY', file: 'a.ts', line: 3, match: 'preload-live-editor' })
- * // => 'WEB_LE_BUILD_ENTRY a.ts:3 preload-live-editor — The web LiveEditor was removed in #215; …'
+ * formatViolation({ code: 'WEB_LE_BUILD_ENTRY', file: 'main.ts', line: 3, match: 'preload-live-editor' })
+ * // => 'WEB_LE_BUILD_ENTRY main.ts:3 preload-live-editor — The web LiveEditor was removed in #215; …'
  */
 function formatViolation(violation: Violation): string {
   return `${violation.code} ${violation.file}:${violation.line} ${violation.match} — ${FIX_SENTENCE}`

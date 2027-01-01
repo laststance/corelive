@@ -176,6 +176,18 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
 /** Every promise is kept in these. Chance alone would bring them too seldom. */
 export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
   {
+    what: 'two categories become one under a name that is changed right after',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: null },
+      { on: 'website', do: 'rename', category: 'Work', to: 'Garden' },
+      { on: 'MacBook', do: 'write', words: 'Milk', in: 'Garden' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'rename', category: 'Garden', to: 'Books' },
+    ],
+  },
+  {
     what: 'a category gets another name, and a new one gets its old name (#370)',
     acts: [
       makeWork,

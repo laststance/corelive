@@ -106,7 +106,7 @@ test('a shortcut with Command held does not move or open a day', () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-// Value: protects=not calling a day a rest day when nobody asked the server about it; fails_when=the grid draws or reaches days before the 365 that the server counts; no_claim=which days the server sends (completed.integration.test.ts).
+// Value: protects=not calling a day a rest day when nobody asked the server about it; fails_when=the grid draws or reaches days before the 365 that the server counts; no_claim=which days the server sends (completed.dayDetail.test.ts).
 test.each([
   {
     throughDate: '2026-12-30',

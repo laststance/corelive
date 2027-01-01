@@ -378,7 +378,7 @@ const GlobalError = function GlobalError({
                 {/* Only the signed-in pages can hold changes of finished lines. */}
                 {/^\/(?:exp|home|settings)\b/.test(pathname)
                   ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
-                  : 'CoreLive on your Mac still works.'}
+                  : 'CoreLive for Mac works without this website.'}
               </p>
             </div>
             <div style={actionsStyle}>
@@ -412,9 +412,10 @@ const GlobalError = function GlobalError({
             {state === 'failed' ? (
               <div style={noteStyle} className="ge-text ge-note">
                 <p style={lineStyle}>
-                  Does it keep failing? Open this address in a private window.
-                  If it works there, an extension of your browser can be the
-                  cause.
+                  Does it keep failing?{' '}
+                  {lastTry?.result === 'silent'
+                    ? 'Open another website. If that one does not open either, check your connection, and leave this page open.'
+                    : 'Open this address in a private window. If it works there, an extension of your browser can be the cause.'}
                 </p>
                 <p style={lineStyle}>
                   <a
@@ -432,7 +433,7 @@ const GlobalError = function GlobalError({
                   You need an account there, and everybody can read the report.
                 </p>
                 <p style={lineStyle}>
-                  CoreLive for Mac needs no website and no account:{' '}
+                  CoreLive for Mac needs no account either:{' '}
                   <a
                     href="https://github.com/laststance/corelive/releases/latest"
                     style={linkStyle}

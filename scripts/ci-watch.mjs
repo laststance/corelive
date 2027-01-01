@@ -25,6 +25,7 @@ export const REQUIRED = [
   'test',
   'typecheck',
   'Unit coverage 📊',
+  'E2E of the website',
   'Fallow (architecture)',
   'Fallow (dead-code)',
   'Fallow (dupes)',
@@ -64,7 +65,8 @@ function findPullProblems(pull, required, now) {
       id: `#${pull.number} ${kind} ${pull.head}`,
       text: `#${pull.number} (${pull.branch}) ${text}`,
     })
-  const checks = newest(pull.checks)
+  // Vercel builds only main. What it says about another branch is no gate.
+  const checks = newest(pull.checks).filter(({ name }) => name !== 'Vercel')
   const age = (now - Date.parse(pull.committedAt)) / MINUTE
   const needed = required.map(
     (name) => checks.find((check) => check.name === name) ?? { name },
@@ -98,7 +100,10 @@ function findPullProblems(pull, required, now) {
 /** Finds what is wrong on `main`. Its runs can be cancelled by the next merge, so an older commit may be the last proven one. */
 function findMainProblems(commits, now) {
   for (const commit of commits) {
-    const checks = newest(commit.checks)
+    // Codecov calls 0.01% less coverage a failure. On a pull request it is worth a look, main is not broken by it.
+    const checks = newest(commit.checks).filter(
+      ({ name }) => !name.startsWith('codecov/'),
+    )
     const failed = checks.filter(isFailed)
     if (failed.length > 0)
       return [
@@ -148,7 +153,7 @@ export function findProblems(state, now) {
   for (const pull of state.pulls)
     problems.push(...findPullProblems(pull, state.required, now))
   const waiting = state.runs
-    .filter(({ status }) => status === 'queued')
+    .filter(({ status, hasStarted }) => status === 'queued' && !hasStarted)
     .map((run) => ({
       ...run,
       minutes: Math.floor((now - Date.parse(run.updatedAt)) / MINUTE),
@@ -244,6 +249,12 @@ function readState() {
       status: run.status,
       conclusion: run.conclusion,
       updatedAt: run.updated_at,
+      // GitHub calls a run queued as long as one of its jobs waits.
+      hasStarted:
+        run.status === 'queued' &&
+        askGitHub(
+          `repos/${OWNER}/${NAME}/actions/runs/${run.id}/jobs?per_page=100`,
+        ).jobs.some(({ status }) => status !== 'queued'),
     })),
   }
 }

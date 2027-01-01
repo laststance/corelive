@@ -103,19 +103,28 @@ export function AuthField({
             {reason}
           </p>
         ) : note ? (
-          <p className="text-muted-foreground">
-            {isMet ? (
-              <>
-                <Check
-                  aria-hidden="true"
-                  className="mr-1 inline size-3.5 align-[-0.15em] text-foreground"
-                />
-                <span className="sr-only">Done: </span>
-              </>
+          // Both stand on the same place. So the line is as high as the longer one, and nothing moves while somebody types.
+          <p className="grid text-muted-foreground *:[grid-area:1/1]">
+            {remark ? (
+              // Behind the check mark the remark would read as checked too.
+              <span aria-hidden={isMet} className={cn(isMet && 'invisible')}>
+                {note} {remark}
+              </span>
             ) : null}
-            {note}
-            {/* Behind the check mark it would read as checked too. */}
-            {remark && !isMet ? ` ${remark}` : null}
+            {isMet || !remark ? (
+              <span>
+                {isMet ? (
+                  <>
+                    <Check
+                      aria-hidden="true"
+                      className="mr-1 inline size-3.5 align-[-0.15em] text-foreground"
+                    />
+                    <span className="sr-only">Done: </span>
+                  </>
+                ) : null}
+                {note}
+              </span>
+            ) : null}
           </p>
         ) : null}
       </div>
