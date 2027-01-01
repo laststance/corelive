@@ -150,7 +150,6 @@ const router = {
             createdAt: deleted.createdAt,
             destinationId: input.targetCategoryId,
             childIds: [],
-            skillIds: [],
             todoIds: [],
             lines: moved.map(({ id }) => [id, null]),
             lineCount: moved.length,

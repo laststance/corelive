@@ -21,7 +21,7 @@ const CHANGES = [
   {
     iso: '2027-01-01',
     day: 'January 1, 2027',
-    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores. It also says when people and AI read your lines, and who gets them.',
+    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores. It also says when people and AI read your lines, and who gets them. The names of skills are gone from it, because CoreLive has deleted them: EXP+ took the place of Skill Tree.',
   },
 ] as const
 
@@ -103,7 +103,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What else is in my account?',
         answer:
-          'Your email address and the name that you signed up with, the theme that you chose, and the names of your skills if you have opened Skill Tree, the page before EXP+.',
+          'Your email address and the name that you signed up with, and the theme that you chose.',
       },
       {
         question: 'What never goes to my account?',
