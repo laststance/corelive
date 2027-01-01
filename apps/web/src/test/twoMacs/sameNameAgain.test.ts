@@ -181,7 +181,7 @@ describeIfDb('a category that is made again with the same name', () => {
     expect(mac.changeRequests).toBe(asked)
 
     // Act: CoreLive is opened again, and the person decides.
-    const reopened = mac.restart()
+    const reopened: TestMac = mac.restart()
     await reopened.renameBlockingChild('Reading')
     await reopened.sync()
     await reopened.tryAgain()
