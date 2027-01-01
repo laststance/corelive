@@ -216,8 +216,6 @@ export class World {
     for (const mark of old.changedCategories) side.changedCategories.add(mark)
   }
 
-  // Lines ---------------------------------------------------------------------------------------
-
   private async changeLine(
     side: MacSide,
     act: Extract<Act, { words: string }>,
@@ -330,8 +328,6 @@ export class World {
     }
   }
 
-  // Categories ----------------------------------------------------------------------------------
-
   private async changeCategoryOnMac(
     side: MacSide,
     act: CategoryAct,
@@ -407,8 +403,6 @@ export class World {
     return mark
   }
 
-  // Sync ----------------------------------------------------------------------------------------
-
   private async sync(
     side: MacSide,
     trouble?: TestMac['connection'],
@@ -416,16 +410,7 @@ export class World {
   ): Promise<void> {
     const { mac } = side
     const before = side.look.categories
-    for (const [here, there] of Object.entries(side.look.websiteIds)) {
-      const old = this.website.categories.find(({ id }) => id === there)
-      const mine = old && side.find(pathOf(old, this.website.categories))
-      if (mine && mine.id !== here) side.hasNameUsedAgain = true
-    }
-    const isDeletedElsewhere = side.seen.categories.some(
-      ({ id }) => !this.website.categories.some((each) => each.id === id),
-    )
-    if (side.hasDeleted && isDeletedElsewhere)
-      this.met.add('deletions in two places')
+    this.noteSigns(side)
     mac.connection = trouble ?? 'online'
     // The sync loop takes every error for a lost connection, so this one has to wait until it is done.
     let brokenMeanwhile: unknown
@@ -466,6 +451,20 @@ export class World {
       side.hasDeleted = false
       checkAgreement(side, this.website)
     }
+  }
+
+  /** Remembers what tells a known fault, before the sync that can show it. */
+  private noteSigns(side: MacSide): void {
+    for (const [here, there] of Object.entries(side.look.websiteIds)) {
+      const old = this.website.categories.find(({ id }) => id === there)
+      const mine = old && side.find(pathOf(old, this.website.categories))
+      if (mine && mine.id !== here) side.hasNameUsedAgain = true
+    }
+    const isDeletedElsewhere = side.seen.categories.some(
+      ({ id }) => !this.website.categories.some((each) => each.id === id),
+    )
+    if (side.hasDeleted && isDeletedElsewhere)
+      this.met.add('deletions in two places')
   }
 
   /** Does an act when the website has answered a sync, and the Mac does not know it yet. */
@@ -553,8 +552,6 @@ export class World {
       )
         this.met.add('a line that another Mac has changed')
   }
-
-  // Questions and agreement ---------------------------------------------------------------------
 
   /** Answers all questions of a Mac. What it shows then is what the person wanted. */
   private async answer(side: MacSide, choice: Choice): Promise<void> {
