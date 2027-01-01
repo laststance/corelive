@@ -8,7 +8,7 @@ import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { log } from '@/lib/logger'
 
 import { AuthNotice } from './AuthNotice'
-import { describeAuthError } from './authReasons'
+import { describeAuthError, UNKNOWN_REFUSAL } from './authReasons'
 import { SignInHelp } from './SignInHelp'
 import { SignInProgress } from './SignInProgress'
 
@@ -44,7 +44,13 @@ export function GoogleReturn({ nextPath }: { nextPath: string }) {
       })
       .catch((error: unknown) => {
         log.warn('The way back from Google did not work:', error)
-        setRefusal(describeAuthError(error)[0]?.text ?? null)
+        const text = describeAuthError(error)[0]?.text ?? UNKNOWN_REFUSAL
+        // Nobody has typed anything here.
+        setRefusal(
+          text === UNKNOWN_REFUSAL
+            ? 'The sign-in service refused it, and gave no reason that we know. Go back, and choose another way.'
+            : text,
+        )
       })
   })
 

@@ -72,3 +72,22 @@ test('a refused account after Google says why, and leads back with the next page
   ).toHaveAttribute('href', '/login?redirect_url=%2Fskill-tree')
   expect(screen.queryByText('Words of the server')).toBeNull()
 })
+
+test('a refusal without known words after Google speaks of nothing that was typed', async () => {
+  // Arrange
+  clerk.callback.mockRejectedValue(
+    new ClerkAPIResponseError('No', {
+      data: [{ code: 'something_new', message: 'Words of the server' }],
+      status: 422,
+    }),
+  )
+
+  // Act
+  render(<GoogleReturn nextPath="/home" />)
+
+  // Assert
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'The sign-in service refused it, and gave no reason that we know. Go back, and choose another way.',
+  )
+  expect(screen.queryByText(/what you typed/)).toBeNull()
+})

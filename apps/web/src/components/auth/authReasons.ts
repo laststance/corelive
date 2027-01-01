@@ -20,6 +20,10 @@ export interface AuthReason {
 /** What {@link AuthReason.code} says when nobody answered. */
 export const NO_ANSWER = 'no_answer'
 
+/** Said at a form for a refusal that has no words here. */
+export const UNKNOWN_REFUSAL =
+  'That did not work. Check what you typed and try again, or choose another way.'
+
 /** Said when not even the script of Clerk came, which is not the fault of what somebody typed. */
 export const NOT_LOADED: AuthReason = {
   field: null,
@@ -151,7 +155,7 @@ export function describeAuthError(error: unknown): AuthReason[] {
           text:
             error.status === 429
               ? 'Too many tries. Wait a minute, then try again.'
-              : 'That did not work. Check what you typed and try again, or choose another way.',
+              : UNKNOWN_REFUSAL,
         }
   })
   return reasons.length > 0 ? reasons : describeAuthError(null)
