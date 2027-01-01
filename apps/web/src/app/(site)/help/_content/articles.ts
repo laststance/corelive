@@ -740,7 +740,15 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: '“This page could not open”',
-            text: 'One page failed. Press **Try again**. If it fails again, open another page, or close the tab and open the page in a new one.',
+            text: 'One page failed. Press **Try again**. If it fails again, open another page, or close the tab and open the page in a new one. A private window shows whether an extension of your browser is the cause.',
+          },
+          {
+            title: 'The page says that the connection was lost',
+            text: 'A part of the page did not arrive. Press **Try again** when other websites open.',
+          },
+          {
+            title: '“This website does not answer right now”',
+            text: 'Your browser sees a network, and no answer comes. If other websites do not open either, check your connection. If they do, leave the page open. It opens by itself when the website answers.',
           },
           {
             title: '“This site could not open”',
