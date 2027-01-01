@@ -363,6 +363,8 @@ export function HelpSearch({ className }: { className?: string }) {
                   // A page that waits for the connection would open over the words.
                   giveUpWaitingPress()
                   setQuery(next)
+                  // Not only when it closes, because a page can also load itself again.
+                  keepLastWord(next)
                   setChosen('')
                 }}
                 placeholder="What are you looking for?"

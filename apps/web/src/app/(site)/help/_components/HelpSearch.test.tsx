@@ -455,6 +455,24 @@ test('a page that waits for the connection still waits after a look into the sea
   expect(readWaitingPress()).toBe('“EXP+”')
 })
 
+// Value: protects=what somebody has typed when a failed page loads itself again; fails_when=only a closed search keeps
+// its words; no_claim=the reload itself.
+test('the words of an open search are there again after the page was loaded anew', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  const page = render(<HelpSearch />)
+  await user.keyboard('{Meta>}k{/Meta}font')
+
+  // Act
+  page.unmount()
+  render(<HelpSearch />)
+  await user.keyboard('{Meta>}k{/Meta}')
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('font')
+})
+
 // Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or
 // does nothing; no_claim=nothing beyond protects.
 test('Enter on a button of the search presses that button and opens no result', async () => {
