@@ -32,7 +32,7 @@ import {
 // It imports nothing but React and files that import nothing else, and the picture is only an address.
 import { SITE_FAILURE_TITLE } from '@/components/failureTitles'
 import { describeFailure, describeNext, useRecovery } from '@/hooks/useRecovery'
-import { isConnectionError } from '@/lib/isConnectionError'
+import { isMissingPart } from '@/lib/isMissingPart'
 import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
 
 import appIcon from './(site)/_components/app-icon.png'
@@ -69,8 +69,7 @@ const STYLES = `
   .ge-title { font-size: 28px; }
   @media (min-width: 640px) { .ge-main { padding-top: 14vh; } .ge-title { font-size: 36px; } }
   /* A sentence that gets shorter, or a second line below the button, moves nothing. */
-  .ge-reason-connection { min-height: 2lh; }
-  @media (max-width: 639px) { .ge-reason-connection { min-height: 3lh; } .ge-reason-server { min-height: 2lh; } .ge-status { min-height: 40px !important; } }
+  @media (max-width: 639px) { .ge-reason-part, .ge-reason-server { min-height: 2lh; } .ge-status { min-height: 40px !important; } }
   @media (max-width: 389px) { .ge-reason-site { min-height: 2lh; } }
   @media (pointer: coarse) { .ge-button { min-height: 44px !important; } .ge-link { display: inline-flex; align-items: center; min-height: 44px; } }
   @media (prefers-color-scheme: dark) { :root:not([data-mode='light']) { ${DARK_RULES} } }
@@ -297,18 +296,20 @@ const GlobalError = function GlobalError({
     () => window.location.pathname,
     () => '/',
   )
+  const hasMissingPart = isMissingPart(error)
+  const cause = hasMissingPart
+    ? 'part'
+    : error.digest === undefined
+      ? 'site'
+      : 'server'
   const recovery = useRecovery({
     open: loadAgain,
     asksFirst: true,
+    asksAtOnce: hasMissingPart,
     hasFailedAgain: isAfterTry,
     reopen: loadAgain,
   })
   const { state, isTrying, lastTry, tryAgain } = recovery
-  const cause = isConnectionError(error)
-    ? 'connection'
-    : error.digest === undefined
-      ? 'site'
-      : 'server'
   const pageRef = useRef<HTMLDivElement>(null)
   /** Without a connection, or an answer, every link of this website leads to the error page of the browser. */
   const hasSite = state === 'failed' && lastTry?.result !== 'silent'
@@ -378,7 +379,7 @@ const GlobalError = function GlobalError({
                 {/* Only the signed-in pages can hold changes of finished lines. */}
                 {/^\/(?:exp|home|settings)\b/.test(pathname)
                   ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
-                  : 'CoreLive on your Mac still works.'}
+                  : 'CoreLive for Mac works without this website.'}
               </p>
             </div>
             <div style={actionsStyle}>
@@ -412,9 +413,10 @@ const GlobalError = function GlobalError({
             {state === 'failed' ? (
               <div style={noteStyle} className="ge-text ge-note">
                 <p style={lineStyle}>
-                  Does it keep failing? Open this address in a private window.
-                  If it works there, an extension of your browser can be the
-                  cause.
+                  Does it keep failing?{' '}
+                  {lastTry?.result === 'silent'
+                    ? 'Open another website. If that one does not open either, check your connection, and leave this page open.'
+                    : 'Open this address in a private window. If it works there, an extension of your browser can be the cause.'}
                 </p>
                 <p style={lineStyle}>
                   <a
@@ -432,7 +434,7 @@ const GlobalError = function GlobalError({
                   You need an account there, and everybody can read the report.
                 </p>
                 <p style={lineStyle}>
-                  CoreLive for Mac needs no website and no account:{' '}
+                  CoreLive for Mac needs no account either:{' '}
                   <a
                     href="https://github.com/laststance/corelive/releases/latest"
                     style={linkStyle}

@@ -120,6 +120,12 @@ async function enter(identifier: string, password: string): Promise<void> {
   await user.click(screen.getByRole('button', { name: 'Sign in' }))
 }
 
+/** Whether one element stands before another on the page. */
+const isBefore = (first: Element, second: Element): boolean =>
+  Boolean(
+    first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+
 beforeEach(() => {
   service.isLoaded = true
   service.next = null
@@ -160,7 +166,11 @@ beforeEach(() => {
   onLeave.mockReset()
   window.history.replaceState(null, '', '/login')
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  // The window of Clerk's check, where a test has opened one.
+  document.getElementById('cl-modal-captcha-wrapper')?.remove()
+})
 
 // Value: protects=a person sees that the button they pressed is the one that works; fails_when="Email me a code" makes "Sign in" turn, or says nothing itself; no_claim=how long a code takes.
 test.each([
@@ -410,6 +420,47 @@ test('a forgotten password is replaced after the code, and the rule is said befo
   expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
 })
 
+// Value: protects=a password manager saves the new password for the right account; fails_when=the form names no account, also after a reload, or a person meets an empty second field; no_claim=what each password manager does with it.
+test.each([
+  ['in one go', 'start'],
+  ['after a reload', 'reload'],
+])('the new password belongs to a named account, %s', async (_, way) => {
+  // Arrange
+  if (way === 'reload') {
+    window.history.replaceState(null, '', '/login#next')
+    signIn.identifier = 'hana@example.com'
+    signIn.status = 'needs_new_password'
+    show()
+  } else {
+    signIn.resetPasswordEmailCode.verifyCode.mockImplementation(async () => {
+      signIn.status = 'needs_new_password'
+      return work()
+    })
+    show()
+    await userEvent.type(
+      screen.getByLabelText('Email address or username'),
+      'hana@example.com',
+    )
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Forgot password?' }),
+    )
+    await userEvent.type(
+      await screen.findByLabelText('Code with 6 digits'),
+      '424242',
+    )
+  }
+
+  // Assert: Chromium takes no `type="hidden"` for an account name, only a text field that is not shown.
+  const password = await screen.findByLabelText('New password')
+  const account = password
+    .closest('form')!
+    .querySelector('input[autocomplete="username"]')
+  expect(account).toHaveValue('hana@example.com')
+  expect(account).toHaveAttribute('type', 'text')
+  expect(account).not.toBeVisible()
+  signIn.identifier = null
+})
+
 test('a code without an address asks for the address first', async () => {
   // Arrange
   show()
@@ -607,7 +658,10 @@ test.each([
     // Assert
     const reason = await screen.findByRole('alert')
     expect(reason).toHaveTextContent('There was no answer.')
-    expect(google.nextElementSibling).toBe(reason)
+    expect(isBefore(google, reason)).toBe(true)
+    expect(
+      isBefore(reason, screen.getByLabelText('Email address or username')),
+    ).toBe(true)
   },
 )
 
@@ -718,7 +772,7 @@ test('a reload in the step of the code comes back to that step', () => {
     screen.getByRole('heading', { name: 'Check your email' }),
   ).toBeVisible()
   expect(screen.getByText('hana@example.com')).toBeVisible()
-  expect(screen.getByText(/After it you set a new password\./)).toBeVisible()
+  expect(screen.getByText(/Then you set a new password\./)).toBeVisible()
   signIn.identifier = null
 })
 
@@ -749,7 +803,7 @@ test('a long wait can be stopped, and the form works again', async () => {
   expect(button).toHaveAttribute('aria-busy', 'false')
   expect(button).toHaveFocus()
   expect(
-    screen.getByText('Stopped. Press the button to try again.'),
+    screen.getByText('Stopped. Press “Sign in” to try again.'),
   ).toBeVisible()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByLabelText('Password')).toHaveValue('my secret words')
@@ -765,6 +819,280 @@ test('a long wait can be stopped, and the form works again', async () => {
   expect(reload).not.toHaveBeenCalled()
   expect(onDone).toHaveBeenCalledExactlyOnceWith('/home')
   reload.mockRestore()
+})
+
+// Value: protects=news about a button stand where somebody looks, and the way on is right there; fails_when=a slow press on one button is told at another one, or "Stop waiting" leads the keyboard to a button that was not pressed; no_claim=how far apart they are in pixels (looked at in a browser).
+test.each([
+  {
+    name: 'Continue with Google',
+    wait: signIn.authenticateWithRedirect,
+    after: 'Continue with Google',
+    before: 'Email address or username',
+  },
+  {
+    name: 'Forgot password?',
+    wait: signIn.create,
+    after: 'Password',
+    before: 'Sign in',
+  },
+  {
+    name: 'Sign in',
+    wait: signIn.password,
+    after: 'Sign in',
+    before: 'Email me a code',
+  },
+  {
+    name: 'Email me a code',
+    wait: signIn.create,
+    after: 'Email me a code',
+    before: 'Create account',
+  },
+])(
+  'a slow press on "$name" is told at that button, and a stop leads back to it',
+  async ({ name, wait, after, before }) => {
+    // Arrange
+    wait.mockReturnValue(new Promise(() => undefined))
+    show()
+    fireEvent.input(screen.getByLabelText('Email address or username'), {
+      target: { value: 'hana@example.com' },
+    })
+    fireEvent.input(screen.getByLabelText('Password'), {
+      target: { value: 'my secret words' },
+    })
+    const find = (label: string): Element =>
+      screen.queryByLabelText(label) ??
+      screen.getByText(label, { selector: 'button, a' })
+    const button = find(name)
+    const [above, below] = [find(after), find(before)]
+    vi.useFakeTimers()
+
+    // Act
+    fireEvent.click(button)
+    await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+    // Assert
+    const slow = screen.getByText(/This takes longer than usual\./)
+    expect(isBefore(above, slow)).toBe(true)
+    expect(isBefore(slow, below)).toBe(true)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+    await act(async () => vi.advanceTimersByTimeAsync(0))
+
+    // Assert
+    const stopped = screen.getByText(`Stopped. Press “${name}” to try again.`)
+    expect(isBefore(above, stopped)).toBe(true)
+    expect(isBefore(stopped, below)).toBe(true)
+    expect(button).toHaveFocus()
+  },
+)
+
+// Value: protects=a refusal stands at the button that was pressed; fails_when=the reason why no code was sent stands at "Sign in", as if the password had been refused; no_claim=which refusals the service has.
+test('a code that could not be sent is explained at its button', async () => {
+  // Arrange
+  signIn.create.mockResolvedValue(refuse('too_many_requests', ''))
+  show()
+  await userEvent.type(
+    screen.getByLabelText('Email address or username'),
+    'hana@example.com',
+  )
+
+  // Act
+  await userEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+
+  // Assert
+  const reason = screen.getByRole('alert')
+  expect(reason).toHaveTextContent('Too many tries.')
+  expect(
+    isBefore(screen.getByRole('button', { name: 'Email me a code' }), reason),
+  ).toBe(true)
+})
+
+// Value: protects=the same on the step of a code; fails_when=a slow new code is told at the button that checks the code; no_claim=the email itself.
+test('a slow new code is told at “Send a new code”', async () => {
+  // Arrange: the half minute after the first code is over.
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  vi.useFakeTimers()
+  fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
+  for (let second = 0; second < 31; second += 1)
+    await act(async () => vi.advanceTimersByTimeAsync(1_000))
+  signIn.emailCode.sendCode.mockReturnValue(new Promise(() => undefined))
+  const button = screen.getByRole('button', { name: 'Send a new code' })
+
+  // Act
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+  // Assert
+  expect(
+    isBefore(button, screen.getByText(/This takes longer than usual\./)),
+  ).toBe(true)
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  // The half minute has begun with the press, so the button does nothing yet.
+  expect(button).toHaveAttribute('aria-disabled', 'true')
+  expect(
+    screen.getByText('Stopped. The new code may still arrive.'),
+  ).toBeVisible()
+  expect(button).toHaveFocus()
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the sign-in' }))
+  travel('Back')
+
+  // Assert: nobody has stopped a press there.
+  expect(screen.getByLabelText('Email address or username')).toBeVisible()
+  expect(screen.queryByText(/Stopped/)).toBeNull()
+})
+
+// Value: protects=each press has its own news; fails_when=the words about an earlier stop stand beside what is missing now, and name another button; no_claim=the order of the words.
+test('a press that misses something takes the words about an earlier stop away', async () => {
+  // Arrange
+  signIn.create.mockReturnValue(new Promise(() => undefined))
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  vi.useFakeTimers()
+  fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }))
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+  expect(screen.getByText(/Stopped/)).toBeVisible()
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+  // Assert
+  expect(screen.getByText('Type your password.')).toBeVisible()
+  expect(screen.queryByText(/Stopped/)).toBeNull()
+})
+
+// Value: protects=the keyboard is never nowhere; fails_when=it was on "Stop waiting" when the wait ended by itself, and that button is gone; no_claim=a refusal of a field, which takes the keyboard.
+test('a wait that ends by itself gives the keyboard back from “Stop waiting”', async () => {
+  // Arrange
+  signIn.password.mockReturnValue(new Promise(() => undefined))
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  fireEvent.input(screen.getByLabelText('Password'), {
+    target: { value: 'my secret words' },
+  })
+  vi.useFakeTimers()
+  const button = screen.getByRole('button', { name: 'Sign in' })
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  screen.getByRole('button', { name: 'Stop waiting' }).focus()
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(25_000))
+
+  // Assert
+  expect(screen.getByRole('alert')).toHaveTextContent('There was no answer.')
+  expect(button).toHaveFocus()
+})
+
+// Value: protects=the focus moves only where somebody has put it; fails_when=somebody clicked on an empty part of the page during the wait, and its end takes the focus, and on a phone the page, to the button; no_claim=a refusal of a field, which takes the keyboard.
+test.each([
+  ['Sign in', signIn.password],
+  ['Save and sign in', signIn.resetPasswordEmailCode.submitPassword],
+])(
+  'a wait for “%s” that ends by itself leaves the focus on the page',
+  async (name, wait) => {
+    // Arrange
+    const late = Promise.withResolvers<unknown>()
+    wait.mockReturnValue(late.promise)
+    if (name === 'Save and sign in') {
+      window.history.replaceState(null, '', '/login#next')
+      signIn.status = 'needs_new_password'
+    }
+    show()
+    for (const field of document.querySelectorAll<HTMLInputElement>(
+      'input:not([hidden])',
+    ))
+      fireEvent.input(field, { target: { value: 'hana@example.com' } })
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByRole('button', { name }))
+    await act(async () => vi.advanceTimersByTimeAsync(5_000))
+    expect(screen.getByText(/This takes longer than usual\./)).toBeVisible()
+    // A click on an empty part of the page.
+    if (document.activeElement instanceof HTMLElement)
+      document.activeElement.blur()
+    expect(document.body).toHaveFocus()
+
+    // Act
+    await act(async () => {
+      late.resolve(refuse('too_many_requests', ''))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    // Assert
+    expect(screen.getByRole('alert')).toHaveTextContent('Too many tries.')
+    expect(document.body).toHaveFocus()
+  },
+)
+
+// Value: protects=the pressed button looks pressed; fails_when=“Sign in” fades while the check for a person waits in its own window, as if another button had been pressed; no_claim=when Clerk asks at a sign-in.
+test('“Sign in” does not fade while the person is asked whether they are one', async () => {
+  // Arrange
+  signIn.password.mockReturnValue(new Promise(() => undefined))
+  const question = document.createElement('div')
+  question.id = 'cl-modal-captcha-wrapper'
+  show()
+  fireEvent.input(screen.getByLabelText('Email address or username'), {
+    target: { value: 'hana@example.com' },
+  })
+  fireEvent.input(screen.getByLabelText('Password'), {
+    target: { value: 'my secret words' },
+  })
+  vi.useFakeTimers()
+  const button = screen.getByRole('button', { name: 'Sign in' })
+  fireEvent.click(button)
+  document.body.append(question)
+
+  // Act
+  await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+  // Assert
+  expect(screen.getByText(/^Tick the box above/)).toBeVisible()
+  expect(button).not.toHaveClass('opacity-50')
+  expect(
+    screen.getByRole('button', { name: 'Continue with Google' }),
+  ).toHaveClass('opacity-50')
+})
+
+// Value: protects=a stop is said, also where no code has left yet; fails_when=the refusal before the press comes back, as if the press had been refused again; no_claim=whether the code leaves all the same.
+test('a stop on “Send a code” is said in place of the earlier reason', async () => {
+  // Arrange
+  signIn.status = 'needs_client_trust'
+  signIn.mfa.sendEmailCode
+    .mockImplementationOnce(async () => Promise.resolve(WORKED))
+    .mockReturnValue(new Promise(() => undefined))
+  show()
+  await enter('hana@example.com', 'my secret words')
+  const button = await screen.findByRole('button', { name: 'Send a code' })
+  vi.useFakeTimers()
+  fireEvent.click(button)
+  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Stop waiting' }))
+  await act(async () => vi.advanceTimersByTimeAsync(0))
+
+  // Assert
+  expect(
+    screen.getByText('Stopped. Press “Send a code” to try again.'),
+  ).toBeVisible()
+  expect(screen.queryByText(/There was no answer/)).toBeNull()
+  expect(button).toHaveFocus()
 })
 
 test('an address that cannot be one is named when somebody leaves the field', async () => {
@@ -1000,9 +1328,7 @@ test('a stolen password leads to a new one from its message', async () => {
   )
 
   // Assert
-  expect(
-    await screen.findByText(/After it you set a new password\./),
-  ).toBeVisible()
+  expect(await screen.findByText(/Then you set a new password\./)).toBeVisible()
   expect(signIn.resetPasswordEmailCode.sendCode).toHaveBeenCalledTimes(1)
 })
 
@@ -1062,14 +1388,14 @@ test('the browser tab is called like the step that stands there', async () => {
   const field = await screen.findByLabelText('Code with 6 digits')
 
   // Assert
-  expect(document.title).toBe('Check your email | CoreLive')
+  expect(document.title).toBe('Check your email | CoreLive Dashboard')
 
   // Act: Next.js writes the title of the page late.
   document.title = 'Sign in | CoreLive Dashboard'
 
   // Assert
   await vi.waitFor(() =>
-    expect(document.title).toBe('Check your email | CoreLive'),
+    expect(document.title).toBe('Check your email | CoreLive Dashboard'),
   )
 
   // Act
@@ -1077,7 +1403,7 @@ test('the browser tab is called like the step that stands there', async () => {
   await screen.findByLabelText('New password')
 
   // Assert
-  expect(document.title).toBe('Set a new password | CoreLive')
+  expect(document.title).toBe('Set a new password | CoreLive Dashboard')
 
   // Act
   window.history.replaceState(null, '', '/login')

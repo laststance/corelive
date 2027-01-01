@@ -1,10 +1,12 @@
+import { EventEmitter } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { app, shell } from 'electron'
-import { expect, onTestFinished, test, vi } from 'vitest'
+import { app } from 'electron'
+import { beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
+import { openBehind } from '../behind'
 import { ConfigManager } from '../ConfigManager'
 import {
   buildDeviceWorkspace,
@@ -26,12 +28,20 @@ vi.mock('electron', () => ({
     getLoginItemSettings: () => ({ openAtLogin: false }),
     setAboutPanelOptions: vi.fn(),
     showAboutPanel: vi.fn(),
+    isActive: vi.fn(() => false),
   },
   ipcMain: { handle: vi.fn() },
   Menu: {},
-  shell: { openExternal: vi.fn(async () => undefined) },
 }))
+vi.mock('../behind', () => ({ openBehind: vi.fn() }))
 vi.mock('../logger', () => ({ log: { error: vi.fn() } }))
+
+beforeEach(() => {
+  // Somebody uses another app, which is no browser.
+  vi.mocked(app.isActive).mockReturnValue(false)
+  vi.mocked(app.showAboutPanel).mockClear()
+  vi.mocked(openBehind).mockReset().mockResolvedValue('opened')
+})
 
 test.each([
   [
@@ -108,13 +118,16 @@ test.each([
   },
 )
 
-// Value: protects=an agent opens the page that the person asked for; fails_when=EXP+ or the Dashboard opens at another address; no_claim=the page itself.
+// Value: protects=an agent opens the page that the person asked for, and the one of the Help menu; fails_when=a tool opens
+// another address, or in front of somebody who writes; no_claim=the page itself.
 test.each([
   ['open_exp', 'https://corelive.app/exp'],
   ['open_dashboard', 'https://corelive.app/home'],
-] as const)('%s opens %s in the browser', async (name, address) => {
+  ['open_documentation', 'https://www.corelive.app/help'],
+  ['open_project_page', 'https://www.corelive.app/'],
+  ['open_issue_tracker', 'https://github.com/laststance/corelive/issues'],
+] as const)('%s opens %s behind', async (name, address) => {
   // Arrange
-  vi.mocked(shell.openExternal).mockClear()
   const context = {
     // The address that the packaged app has. The website leads on to www.
     windows: { getDashboardOrigin: () => 'https://corelive.app' },
@@ -128,8 +141,63 @@ test.each([
   )
 
   // Assert
-  expect(result).toEqual({ status: 'opened' })
-  expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(address)
+  expect(result).toMatchObject({ status: 'opened', place: 'behind', address })
+  expect(openBehind).toHaveBeenCalledExactlyOnceWith(address)
+})
+
+// Value: protects=somebody who writes in the browser; fails_when=an agent does not learn that nothing opened, or has no
+// address to pass on; no_claim=how CoreLive knows which app is in front, see `behind.test.ts`.
+test('an agent gets the address for the person when the browser is in front', async () => {
+  // Arrange
+  vi.mocked(openBehind).mockResolvedValue('app-in-front')
+  const context = {
+    windows: { getDashboardOrigin: () => 'https://corelive.app' },
+  } as unknown as NativeActionContext
+
+  // Act
+  const answer = runNativeAction(context, {} as EditorRuntime, {
+    name: 'open_exp',
+    args: {},
+  })
+
+  // Assert
+  await expect(answer).rejects.toMatchObject({
+    code: 'app-in-front',
+    effect: 'none',
+    detail: { address: 'https://corelive.app/exp' },
+    nextAction: expect.stringContaining('https://corelive.app/exp'),
+  })
+})
+
+// Value: protects=the file with the window settings opens behind too; fails_when=it comes up over somebody who writes, or
+// the agent names an encoded address in place of the path; no_claim=the app that opens it.
+test('open_config_file opens the file behind, and names its path when its app is in front', async () => {
+  // Arrange
+  const context = {
+    config: {
+      provideFile: () => '/Users/ada/My Mac/config.json',
+    },
+  } as unknown as NativeActionContext
+  const open = async () =>
+    runNativeAction(context, {} as EditorRuntime, {
+      name: 'open_config_file',
+      args: {},
+    })
+
+  // Act
+  const opened = await open()
+  vi.mocked(openBehind).mockResolvedValue('app-in-front')
+  const refused = open()
+
+  // Assert
+  expect(openBehind).toHaveBeenCalledWith(
+    'file:///Users/ada/My%20Mac/config.json',
+  )
+  expect(opened).toMatchObject({ status: 'opened', place: 'behind' })
+  await expect(refused).rejects.toMatchObject({
+    code: 'app-in-front',
+    detail: { address: '/Users/ada/My Mac/config.json' },
+  })
 })
 
 test.each(['reload_window', 'force_reload_window'] as const)(
@@ -401,9 +469,9 @@ test('update status waits for startup while a separate native action stays avail
     isChecking: false,
     message: null,
   }))
-  const showLiveEditor = vi.fn()
+  const openLiveEditorBehind = vi.fn(() => 'opened')
   const context = {
-    windows: { showLiveEditor },
+    windows: { openLiveEditorBehind },
     updater: async () => {
       await startup
       return { getUpdateStatus }
@@ -422,8 +490,8 @@ test('update status waits for startup while a separate native action stays avail
   })
 
   // Assert
-  expect(open).toEqual({ status: 'requested' })
-  expect(showLiveEditor).toHaveBeenCalledOnce()
+  expect(open).toMatchObject({ status: 'opened' })
+  expect(openLiveEditorBehind).toHaveBeenCalledOnce()
   expect(getUpdateStatus).not.toHaveBeenCalled()
   ready()
   await expect(status).resolves.toEqual({
@@ -539,27 +607,57 @@ test('an agent turning on hiding on an app switch is told when the choice was no
   expect(setHide).toHaveBeenNthCalledWith(1, true)
 })
 
+// Value: protects=somebody who writes while an agent opens a window, and the person who looks for it; fails_when=the tool
+// takes the way of the menu, or says that the window is in front; no_claim=the order of the windows, see
+// `WindowManager.opened-by-agent.test.ts`.
 test.each([
-  ['LiveEditor', 'open_live_editor', 'showLiveEditor'],
-  ['Settings', 'open_settings', 'openSettings'],
+  [
+    'LiveEditor',
+    'open_live_editor',
+    'openLiveEditorBehind',
+    'with its shortcut',
+  ],
+  [
+    'Settings',
+    'open_settings',
+    'openSettingsBehind',
+    'with CoreLive ▸ Settings...',
+  ],
 ] as const)(
-  'opening %s requests its window and reports the request was accepted',
-  async (_label, name, method) => {
+  'an agent that opens %s learns that it is behind, and what to tell the user',
+  async (label, name, method, way) => {
     // Arrange
-    const requestOpen = vi.fn()
+    const openWindow = vi
+      .fn()
+      .mockReturnValueOnce('opening')
+      .mockReturnValueOnce('opened')
+      .mockReturnValueOnce('already-open')
     const context = {
-      windows: { [method]: requestOpen },
+      windows: { [method]: openWindow },
     } as unknown as NativeActionContext
+    const open = async () =>
+      runNativeAction(context, {} as EditorRuntime, { name, args: {} })
 
     // Act
-    const opening = runNativeAction(context, {} as EditorRuntime, {
-      name,
-      args: {},
-    })
+    const answers = [await open(), await open(), await open()]
 
     // Assert
-    await expect(opening).resolves.toEqual({ status: 'requested' })
-    expect(requestOpen).toHaveBeenCalledOnce()
+    expect(answers).toEqual([
+      {
+        status: 'opening',
+        place: 'behind',
+        nextAction: `The user kept the keyboard, and ${label} opens in a moment behind the window in front. Tell the user to click it, or to open it ${way}.`,
+      },
+      {
+        status: 'opened',
+        place: 'behind',
+        nextAction: `The user kept the keyboard, and ${label} is open behind the window in front. Tell the user to click it, or to open it ${way}.`,
+      },
+      {
+        status: 'already-open',
+        nextAction: `The user has ${label} open, or opens it right now. It stays where it is.`,
+      },
+    ])
   },
 )
 
@@ -632,33 +730,13 @@ test.each([
   },
 )
 
-// Value: protects=an agent opens the same pages as the Help menu; fails_when=a tool still opens the README on
-// GitHub; no_claim=that the pages answer.
-test.each([
-  ['open_documentation', 'https://www.corelive.app/help'],
-  ['open_project_page', 'https://www.corelive.app/'],
-] as const)('%s opens %s', async (name, address) => {
-  // Arrange
-  vi.mocked(shell.openExternal).mockClear()
-
-  // Act
-  const result = await runNativeAction(
-    {} as NativeActionContext,
-    {} as EditorRuntime,
-    { name, args: {} },
-  )
-
-  // Assert
-  expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(address)
-  expect(result).toEqual({ status: 'opened' })
-})
-
 test('open_about shows the non-modal About panel, not the blocking menu dialog', async () => {
   // Arrange
   const showAboutDialog = vi.fn()
+  const stopFloatingWhileHidden = vi.fn()
   const context = {
     menu: () => ({ showAboutDialog }),
-    windows: {},
+    windows: { stopFloatingWhileHidden },
   } as unknown as NativeActionContext
 
   // Act
@@ -670,26 +748,35 @@ test('open_about shows the non-modal About panel, not the blocking menu dialog',
 
   // Assert — a parentless message box runs a nested modal loop on macOS and
   // freezes bridge replies until dismissed; the About panel stays responsive.
-  await expect(opened).resolves.toEqual({ status: 'opened' })
+  await expect(opened).resolves.toMatchObject({
+    status: 'opened',
+    place: 'behind',
+  })
   expect(app.showAboutPanel).toHaveBeenCalledOnce()
   expect(showAboutDialog).not.toHaveBeenCalled()
+  // The panel brings a hidden CoreLive back, and a LiveEditor that floats would stand over the app in front.
+  expect(stopFloatingWhileHidden).toHaveBeenCalledBefore(
+    vi.mocked(app.showAboutPanel),
+  )
 })
 
-test('show_keyboard_shortcuts hosts its dialog on a visible window', async () => {
-  // Arrange — nothing is visible, so the action opens Settings as the sheet host.
+// Value: protects=somebody who comes back to LiveEditor to write; fails_when=a dialog of an agent waits there for the first
+// letters, or hangs on a window that is not on the screen; no_claim=the list itself.
+test('show_keyboard_shortcuts hangs its dialog on Settings once that is on the screen, never on LiveEditor', async () => {
+  // Arrange — Settings still loads, and LiveEditor is open.
   const showKeyboardShortcuts = vi.fn()
-  let settingsWindow: {
-    isDestroyed: () => boolean
-    isVisible: () => boolean
-  } | null = null
+  const settingsWindow = Object.assign(new EventEmitter(), {
+    isDestroyed: () => false,
+  })
   const context = {
     menu: () => ({ showKeyboardShortcuts }),
     windows: {
-      getLiveEditorWindow: () => null,
+      getLiveEditorWindow: () => ({
+        isDestroyed: () => false,
+        isVisible: () => true,
+      }),
       getSettingsWindow: () => settingsWindow,
-      openSettings: () => {
-        settingsWindow = { isDestroyed: () => false, isVisible: () => true }
-      },
+      openSettingsBehind: () => 'opening',
     },
   } as unknown as NativeActionContext
 
@@ -699,10 +786,106 @@ test('show_keyboard_shortcuts hosts its dialog on a visible window', async () =>
     {} as EditorRuntime,
     parseMcpCall('show_keyboard_shortcuts', {}),
   )
+  await Promise.resolve()
+  const shownTooEarly = showKeyboardShortcuts.mock.calls.length
+  settingsWindow.emit('ready-to-show')
 
   // Assert
-  await expect(opened).resolves.toEqual({ status: 'opened' })
+  await expect(opened).resolves.toMatchObject({
+    status: 'opened',
+    place: 'behind',
+  })
+  expect(shownTooEarly).toBe(0)
   expect(showKeyboardShortcuts).toHaveBeenCalledWith(settingsWindow)
+})
+
+// Value: protects=somebody who writes in CoreLive; fails_when=About, the list of shortcuts or the developer tools take the
+// keyboard, which macOS always gives them there; no_claim=what stands in them.
+test.each([
+  [
+    'open_about',
+    {},
+    'Ask the user to choose CoreLive ▸ About CoreLive in the menu bar.',
+  ],
+  [
+    'show_keyboard_shortcuts',
+    {},
+    'Ask the user to choose Help ▸ Keyboard Shortcuts in the menu bar.',
+  ],
+  // The app that people download has no menu item for them.
+  [
+    'toggle_developer_tools',
+    { window: 'editor' },
+    'Use this tool again while the user is in another app.',
+  ],
+] as const)(
+  '%s opens nothing while CoreLive is in front, and says what to do',
+  async (name, args, nextAction) => {
+    // Arrange
+    vi.mocked(app.isActive).mockReturnValue(true)
+    const open = vi.fn()
+    const context = {
+      menu: () => ({ showKeyboardShortcuts: open }),
+      windows: {
+        openSettingsBehind: open,
+        getLiveEditorWindow: () => ({
+          isDestroyed: () => false,
+          webContents: {
+            isDestroyed: () => false,
+            isDevToolsOpened: () => false,
+            getURL: () => 'corelive-editor://app/index.html',
+            toggleDevTools: open,
+          },
+        }),
+      },
+    } as unknown as NativeActionContext
+
+    // Act
+    const answer = runNativeAction(
+      context,
+      {} as EditorRuntime,
+      parseMcpCall(name, args),
+    )
+
+    // Assert
+    await expect(answer).rejects.toMatchObject({
+      code: 'keyboard-in-use',
+      effect: 'none',
+      nextAction,
+    })
+    expect(open).not.toHaveBeenCalled()
+    expect(app.showAboutPanel).not.toHaveBeenCalled()
+  },
+)
+
+// Value: protects=an agent can put the developer tools away again; fails_when=the rule for opening them also stops closing them; no_claim=the tools themselves.
+test('the developer tools close while CoreLive is in front', async () => {
+  // Arrange
+  vi.mocked(app.isActive).mockReturnValue(true)
+  const toggleDevTools = vi.fn()
+  const context = {
+    windows: {
+      getLiveEditorWindow: () => ({
+        isDestroyed: () => false,
+        webContents: {
+          isDestroyed: () => false,
+          isDevToolsOpened: () => true,
+          getURL: () => 'corelive-editor://app/index.html',
+          toggleDevTools,
+        },
+      }),
+    },
+  } as unknown as NativeActionContext
+
+  // Act
+  await runNativeAction(
+    context,
+    {} as EditorRuntime,
+    parseMcpCall('toggle_developer_tools', { window: 'editor' }),
+  )
+
+  // Assert
+  expect(toggleDevTools).toHaveBeenCalledOnce()
 })
 
 // Value: protects=an agent that hides LiveEditor while a dialog is open; fails_when=it is told that writing is not saved, which no retry can change; no_claim=the dialog itself.

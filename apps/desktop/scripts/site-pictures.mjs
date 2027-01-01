@@ -56,8 +56,10 @@ try {
       await page.keyboard.press('Enter')
     }
     await page.keyboard.type(OPEN_LINE)
-    // The message of the last finished line goes away by itself.
-    await page.waitForTimeout(6500)
+    await page
+      .getByRole('contentinfo')
+      .getByText('Saved on this Mac', { exact: true })
+      .waitFor()
     await save(page, `live-editor-${colorScheme}.webp`)
     await context.close()
     process.off('exit', editor.stop)
@@ -67,7 +69,8 @@ try {
     process.once('exit', year.stop)
     const yearContext = await browser.newContext({
       viewport: { width: 480, height: 530 },
-      deviceScaleFactor: 2,
+      // The download page shows it 560 points wide, and that is still sharp on a Mac.
+      deviceScaleFactor: 2.5,
       colorScheme,
       timezoneId: afternoon,
     })

@@ -125,6 +125,11 @@ export interface OfflineFlushRequest {
   keepsWriting?: boolean
 }
 
+/** What LiveEditor asks about a finished line in the note. */
+export interface FinishedLine {
+  completedAt: number
+}
+
 /** Bundled editor capability; account identity and file locations are owned by main. */
 export interface OfflineEditorAPI {
   version: 1
@@ -147,6 +152,11 @@ export interface OfflineEditorAPI {
     limit: number,
     search: string,
   ) => Promise<OfflineUndoPage>
+  /** Tells when a line was finished, also years ago, and where it is; null when Undo cannot open it any more. */
+  finishedLine: (
+    generation: number,
+    completionId: string,
+  ) => Promise<FinishedLine | null>
   recoveryCopies: (
     generation: number,
     offset: number,
@@ -181,6 +191,8 @@ export interface OfflineEditorAPI {
   onOpenYear: (listener: (canClose: boolean) => void) => () => void
   /** The writer chose View ▸ Details; see {@link onOpenYear}. */
   onOpenDetails: (listener: (canClose: boolean) => void) => () => void
+  /** The writer chose Edit ▸ Finish the Line. */
+  onFinishLine: (listener: () => void) => () => void
   replyFlush: (request: OfflineFlushRequest, saved: boolean) => Promise<boolean>
 }
 
@@ -248,7 +260,7 @@ export interface SettingsWindowAPI {
   }
   /** Sync details page data (rows, History, C34 summary); read-only. */
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
-  config: Pick<ElectronConfigAPI, 'get' | 'set' | 'open'>
+  config: ElectronConfigAPI
   app: { getVersion: () => Promise<string> }
   place: AppPlaceAPI
   updater: ElectronUpdaterAPI
@@ -283,6 +295,10 @@ export interface OfflineIPCChannels {
   'offline-editor-undo-history': {
     request: [number, number, number, string]
     response: OfflineUndoPage
+  }
+  'offline-editor-finished-line': {
+    request: [number, string]
+    response: FinishedLine | null
   }
   'offline-editor-recovery-copies': {
     request: [number, number, number]
@@ -404,6 +420,7 @@ export const OFFLINE_IPC_ARGUMENT_SCHEMAS = {
     listLimit,
     z.string().max(255),
   ]),
+  'offline-editor-finished-line': z.tuple([generation, z.uuid()]),
   'offline-editor-recovery-copies': pagination,
   'offline-editor-year': z.tuple([generation, FinishedYearQuerySchema]),
   'offline-editor-year-day': z.tuple([generation, FinishedDayQuerySchema]),

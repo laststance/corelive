@@ -20,16 +20,18 @@ import type { DayDetailTask } from '@/server/schemas/completed'
 import { CompletedTodos } from './CompletedTodos'
 
 vi.mock('next/navigation', async () => {
-  const { useSyncExternalStore } = await import('react')
-  const subscribe = (onChange: () => void) => {
-    window.addEventListener('popstate', onChange)
-    return (): void => window.removeEventListener('popstate', onChange)
-  }
+  const { useEffect, useMemo, useState } = await import('react')
   return {
-    useSearchParams: () =>
-      new URLSearchParams(
-        useSyncExternalStore(subscribe, () => window.location.search),
-      ),
+    useSearchParams: () => {
+      // As in Next.js, a render in between still gets the address from before.
+      const [search, setSearch] = useState(() => window.location.search)
+      useEffect(() => {
+        const onChange = (): void => setSearch(window.location.search)
+        window.addEventListener('popstate', onChange)
+        return (): void => window.removeEventListener('popstate', onChange)
+      }, [])
+      return useMemo(() => new URLSearchParams(search), [search])
+    },
   }
 })
 
@@ -583,9 +585,10 @@ test('a removed category keeps other categories out of the journal until the use
   // Assert
   expect(
     screen.getByText(
-      'This category is unavailable. Choose another category or clear filters.',
+      'This category does not exist any more. Choose another one, or clear filters.',
     ),
   ).toBeVisible()
+  expect(category).toHaveTextContent('Category not found')
   expect(screen.queryByText('No finished line matches')).toBeNull()
   expect(journal).toHaveBeenCalledTimes(1)
 
@@ -1452,3 +1455,111 @@ test('a word that is typed and not sent yet shows what to press', async () => {
   expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
   client.clear()
 })
+
+// Value: protects=a link that names no category has a way on in the list too; fails_when=the list says "All categories" beside a Journal without lines, and choosing that does nothing; no_claim=a category that was deleted.
+test('from a link with a broken category, "All categories" in the list shows every line', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?category=work')
+  journal.mockResolvedValue({ entries: [], total: 0 })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  const category = screen.getByRole('combobox', {
+    name: 'Filter finished lines by category',
+  })
+  expect(category).toHaveTextContent('Category not found')
+  // Nobody knows whether there ever was one.
+  expect(
+    screen.getByText(
+      'This link has no valid category. Choose one, or clear filters.',
+    ),
+  ).toBeVisible()
+
+  // Act
+  await user.click(category)
+  await user.click(screen.getByRole('option', { name: 'All categories' }))
+
+  // Assert
+  expect(window.location.search).toBe('')
+})
+
+// Value: protects=the next word of somebody who types on; fails_when=the address, which changes a moment after Enter,
+// "Clear filters" or a filter, puts its own text over the field; no_claim=how long that moment is in a browser.
+test.each([
+  {
+    how: 'Enter',
+    before: '/home',
+    beforeSearch: '',
+    act: async (user: ReturnType<typeof userEvent.setup>): Promise<void> =>
+      user.type(screen.getByRole('searchbox'), 'milk{Enter} bread'),
+    typed: 'milk bread',
+    address: '?search=milk',
+  },
+  {
+    how: '"Clear filters"',
+    before: '/home?search=milk',
+    beforeSearch: '?search=milk',
+    act: async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+      await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+      await user.keyboard('bread')
+    },
+    typed: 'bread',
+    address: '',
+  },
+  {
+    how: 'a filter',
+    before: '/home',
+    beforeSearch: '',
+    act: async (user: ReturnType<typeof userEvent.setup>): Promise<void> => {
+      await user.type(screen.getByRole('searchbox'), 'milk ')
+      await user.click(
+        screen.getByRole('button', {
+          name: 'Filter finished lines by period: All time',
+        }),
+      )
+      await user.click(screen.getByRole('button', { name: 'This week' }))
+      await user.type(screen.getByRole('searchbox'), 'bread')
+    },
+    typed: 'milk bread',
+    address: '?search=milk&period=week',
+  },
+])(
+  'letters that follow $how at once stay in the search field, and Back still changes it',
+  async ({ before, beforeSearch, act: type, typed, address }) => {
+    // Arrange: the page hears of a new address a moment later, as from Next.js
+    window.history.replaceState(null, '', '/home?search=old')
+    window.history.pushState(null, '', before)
+    const user = userEvent.setup()
+    journal.mockResolvedValue({ entries: [], total: 0, hasMore: false })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CompletedTodos categories={CATEGORIES} />
+      </QueryClientProvider>,
+    )
+    const field = screen.getByRole('searchbox', {
+      name: 'Search finished lines',
+    })
+    vi.mocked(window.history.pushState).mockImplementation((...args) =>
+      History.prototype.pushState.apply(window.history, args),
+    )
+
+    // Act
+    await type(user)
+    expect(window.location.search).toBe(address)
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+
+    // Assert
+    expect(field).toHaveValue(typed)
+
+    // Act: a second Back leads to an address that did not come from the field
+    window.history.back()
+    await waitFor(() => expect(window.location.search).toBe(beforeSearch))
+    window.history.back()
+
+    // Assert
+    await waitFor(() => expect(field).toHaveValue('old'))
+  },
+)

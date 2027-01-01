@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils'
  * @param isMet - Whether the rule is kept. It gets a check mark then.
  * @param remark - Stands behind the rule until it is kept. This page cannot check it, so it never stands beside the check mark.
  * @param reason - What is wrong. It marks the field too.
+ * @param news - What became of a press on `action`. It stands in the line too, and says nothing about the field.
  * @param action - A link at the end of the label, such as "Forgot password?". With the keyboard it comes after the
  * field, because Tab and Enter after an address must never press it.
  * @example <AuthField name="username" label="Username" note="4 or more letters." reason={reasons.username} />
@@ -30,6 +31,7 @@ export function AuthField({
   isMet = false,
   remark,
   reason,
+  news,
   action,
   type,
   className,
@@ -41,6 +43,7 @@ export function AuthField({
   isMet?: boolean
   remark?: string
   reason?: ReactNode
+  news?: ReactNode
   action?: ReactNode
 }) {
   const [isShown, setIsShown] = useState(false)
@@ -90,34 +93,43 @@ export function AuthField({
           {action}
         </div>
       ) : null}
-      <div
-        id={`${name}-line`}
-        className="mt-1.5 min-h-5 type-small text-pretty"
-      >
-        {reason ? (
-          // A link in it is as high as a finger needs, and may not make the line higher.
-          <p
-            role="alert"
-            className="text-destructive pointer-coarse:[&_a]:-my-3 pointer-coarse:[&_button]:-my-3"
-          >
-            {reason}
-          </p>
-        ) : note ? (
-          <p className="text-muted-foreground">
-            {isMet ? (
-              <>
-                <Check
-                  aria-hidden="true"
-                  className="mr-1 inline size-3.5 align-[-0.15em] text-foreground"
-                />
-                <span className="sr-only">Done: </span>
-              </>
-            ) : null}
-            {note}
-            {/* Behind the check mark it would read as checked too. */}
-            {remark && !isMet ? ` ${remark}` : null}
-          </p>
-        ) : null}
+      <div className="mt-1.5 min-h-5 type-small text-pretty">
+        <div id={`${name}-line`}>
+          {reason ? (
+            // A link in it is as high as a finger needs, and may not make the line higher.
+            <p
+              role="alert"
+              className="text-destructive pointer-coarse:[&_a]:-my-3 pointer-coarse:[&_button]:-my-3"
+            >
+              {reason}
+            </p>
+          ) : note ? (
+            // Both stand on the same place. So the line is as high as the longer one, and nothing moves while somebody types.
+            <p className="grid text-muted-foreground *:[grid-area:1/1]">
+              {remark ? (
+                // Behind the check mark the remark would read as checked too.
+                <span aria-hidden={isMet} className={cn(isMet && 'invisible')}>
+                  {note} {remark}
+                </span>
+              ) : null}
+              {isMet || !remark ? (
+                <span>
+                  {isMet ? (
+                    <>
+                      <Check
+                        aria-hidden="true"
+                        className="mr-1 inline size-3.5 align-[-0.15em] text-foreground"
+                      />
+                      <span className="sr-only">Done: </span>
+                    </>
+                  ) : null}
+                  {note}
+                </span>
+              ) : null}
+            </p>
+          ) : null}
+        </div>
+        {news}
       </div>
     </div>
   )

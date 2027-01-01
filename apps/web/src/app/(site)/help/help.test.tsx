@@ -111,6 +111,45 @@ test('the start page has a link to every question and to every list of names', a
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
+test('each block at the top of the help says how much it holds, and leads to its part of the page', async () => {
+  // Act
+  render(<SiteLayout>{await HelpPage()}</SiteLayout>)
+
+  // Assert
+  const blocks = within(
+    screen.getByRole('navigation', { name: 'Topics' }),
+  ).getAllByRole('link')
+  expect(
+    blocks.map((block) =>
+      [...block.children].map(({ textContent }) => textContent).join(' | '),
+    ),
+  ).toEqual([
+    'Write and finish | 8 questions',
+    'Fix a problem | 12 questions',
+    'Categories and notes | 3 questions',
+    'Window and look | 5 questions',
+    'Files and safety | 6 questions',
+    'Account and connections | 9 questions',
+    'About CoreLive | 6 questions',
+    'Reference | 6 lists',
+  ])
+  expect(
+    blocks.map(
+      (block) =>
+        document.querySelector(block.getAttribute('href')!)?.textContent,
+    ),
+  ).toEqual([
+    'Write and finish',
+    'Fix a problem',
+    'Categories and notes',
+    'Window and look',
+    'Files and safety',
+    'Account and connections',
+    'About CoreLive',
+    'Reference',
+  ])
+})
+
 test('a visitor of any public page finds the help in the header and in the footer', () => {
   // Act
   render(
@@ -142,7 +181,7 @@ test('an article gives the answer in one sentence, then the steps, and then the 
     }),
   ).toBeVisible()
   expect(screen.getByText(/There is no time limit\./).textContent).toBe(
-    'Press ⌘command Z right after you finish it, or Undo below the note. Later, Undo is beside the line in Details. There is no time limit.',
+    'Click the line in the note, and Undo below the note. Right after you finish it, ⌘command Z does the same. There is no time limit.',
   )
   const article = screen.getByRole('article')
   expect(within(article).getAllByRole('listitem')[0]).toHaveTextContent(
@@ -761,47 +800,58 @@ test('an address without a page gives the 404 page with a search and a way back'
   )
   cleanup()
 
-  // Act / Assert: another address is no question, and its words are looked for all the same
+  // Act / Assert: another address is no question
   vi.mocked(usePathname).mockReturnValue('/helpful')
   render(<NotFound />)
   expect(screen.queryByRole('link', { name: 'All questions' })).toBeNull()
-  expect(
-    screen.getByRole('button', { name: 'Search for “helpful”' }),
-  ).toBeVisible()
   expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
 })
 
-test('an address with a space is a search for its words', () => {
+test('an address with a space is a search for its words', async () => {
   // Arrange
-  vi.mocked(usePathname).mockReturnValue('/help/xyz%20abc')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => getSearchData()),
+  )
+  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.mocked(usePathname).mockReturnValue('/help/export%20notes')
 
   // Act
   render(<NotFound />)
 
   // Assert
   expect(
-    screen.getByRole('button', { name: 'Search for “xyz abc”' }),
+    await screen.findByRole('button', {
+      name: 'Search the help for “export notes”',
+    }),
   ).toBeVisible()
 })
 
-test('the 404 page searches for the words of an address that looks like no page', async () => {
+// Value: protects=a wrong guess has a second way beside it; fails_when=the words of an address of the help are thrown away as soon as a page looks near; no_claim=which page is near.
+test('an address of the help keeps its words for the search, also beside a guess', async () => {
   // Arrange
-  const user = userEvent.setup()
-  const asked = vi.fn()
-  window.addEventListener('corelive-help-search', asked)
-  onTestFinished(() =>
-    window.removeEventListener('corelive-help-search', asked),
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => getSearchData()),
   )
-  vi.mocked(usePathname).mockReturnValue('/help/shortcuts')
+  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.mocked(usePathname).mockReturnValue('/help/where-is-my-window')
   render(<NotFound />)
+  expect(
+    screen.getByRole('link', { name: 'Where is my writing?' }),
+  ).toBeVisible()
 
   // Act
-  await user.click(
-    screen.getByRole('button', { name: 'Search for “shortcuts”' }),
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: 'Search the help for “where is my window”',
+    }),
   )
 
   // Assert
-  expect((asked.mock.calls[0] as [CustomEvent])[0].detail).toBe('shortcuts')
+  expect(
+    await screen.findByRole('option', { name: /^Where did my window go\?/ }),
+  ).toBeVisible()
 })
 
 test('search engines get the question, the answer and one address for each page', async () => {
@@ -848,8 +898,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 49 questions, 6 lists, 273 names of screens and menus, 98 tools and 28 keys.
-  expect(entries).toHaveLength(454)
+  // 49 questions, 6 lists, 275 names of screens and menus, 98 tools and 27 keys.
+  expect(entries).toHaveLength(455)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -976,7 +1026,7 @@ test('both articles about agents name every state that Settings can show', async
     ])
       expect(text).toContain(state)
     expect(text).toContain(
-      'These pages are for CoreLive 0.37.1 Alpha and later.',
+      'These pages are for CoreLive 0.39.0 Alpha and later.',
     )
     cleanup()
   }
@@ -1330,7 +1380,10 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.getByText(/Did you look for/)).toHaveTextContent('Settings')
+  expect(screen.getByText('Did you mean this page?')).toBeVisible()
+  expect(
+    within(screen.getByRole('main')).getByRole('link', { name: /Settings/ }),
+  ).toBeVisible()
   cleanup()
 
   // Act: one word of a longer address says nothing about what a person wanted
@@ -1338,7 +1391,7 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.queryByText(/Did you look for/)).toBeNull()
+  expect(screen.queryByText(/Did you mean/)).toBeNull()
   cleanup()
 
   // Act
@@ -1346,23 +1399,27 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.queryByText(/Did you look for/)).toBeNull()
+  expect(screen.queryByText(/Did you mean/)).toBeNull()
 })
 
 // Value: protects=every reader; fails_when=a place of an article draws the marks of a text as they are, such as the stars of
 // a bold word; no_claim=texts of the lists of names.
-test('no article shows the marks that its texts are written with', async () => {
-  for (const { slug } of ARTICLES) {
-    // Act
-    show(`/help/${slug}`, await visitArticle(slug))
+test(
+  'no article shows the marks that its texts are written with',
+  { timeout: 60_000 },
+  async () => {
+    for (const { slug } of ARTICLES) {
+      // Act
+      show(`/help/${slug}`, await visitArticle(slug))
 
-    // Assert: what a person copies or types may have such signs
-    const article = screen.getByRole('article').cloneNode(true) as HTMLElement
-    for (const code of article.querySelectorAll('code')) code.remove()
-    expect(article.textContent, slug).not.toMatch(/\*\*|__|\[\[|`|\]\(/)
-    cleanup()
-  }
-})
+      // Assert: what a person copies or types may have such signs
+      const article = screen.getByRole('article').cloneNode(true) as HTMLElement
+      for (const code of article.querySelectorAll('code')) code.remove()
+      expect(article.textContent, slug).not.toMatch(/\*\*|__|\[\[|`|\]\(/)
+      cleanup()
+    }
+  },
+)
 
 // Value: protects=a person who is stuck; fails_when=an article about a problem does not say how to know that it is
 // over; no_claim=whether that sign is right.

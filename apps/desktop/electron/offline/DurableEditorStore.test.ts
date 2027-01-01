@@ -129,6 +129,8 @@ async function createFixture(
       worker.call('details', { offset, limit }),
     undoHistory: async (_generation, offset, limit) =>
       worker.call('undoHistory', { offset, limit }),
+    finishedLine: async (_generation, completionId) =>
+      worker.call('finishedLine', { completionId }),
     recoveryCopies: async (_generation, offset, limit) =>
       worker.call('recoveryCopies', { offset, limit }),
     year: async (_generation, query) => worker.call('finishedYear', query),
@@ -161,6 +163,7 @@ async function createFixture(
     onRevealed: () => () => undefined,
     onOpenYear: () => () => undefined,
     onOpenDetails: () => () => undefined,
+    onFinishLine: () => () => undefined,
     onShown: (listener) => {
       shownListeners.add(listener)
       return () => shownListeners.delete(listener)
@@ -175,19 +178,22 @@ async function createFixture(
     await rm(directory, { recursive: true })
   })
   const hold = (kind: WorkspaceCommand['type']) => {
-    let release: (() => void) | undefined
+    let tellHeld = (): void => undefined
+    let release = (): void => undefined
+    const held = new Promise<void>((resolve) => (tellHeld = resolve))
+    const released = new Promise<void>((resolve) => (release = resolve))
     command.mockImplementationOnce(async (generation, input) => {
       const result = await apply(generation, input)
-      if (input.type === kind)
-        await new Promise<void>((resolve) => {
-          release = resolve
-        })
+      if (input.type === kind) {
+        tellHeld()
+        await released
+      }
       return result
     })
     return {
-      ready: async (): Promise<void> =>
-        vi.waitFor(() => expect(release).toBeDefined()),
-      release: () => release?.(),
+      /** Ends when the worker has answered, and the answer is held back. */
+      ready: async (): Promise<void> => held,
+      release: (): void => release(),
     }
   }
   return {

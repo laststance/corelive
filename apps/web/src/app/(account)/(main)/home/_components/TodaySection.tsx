@@ -3,7 +3,8 @@
 import { ORPCError } from '@orpc/client'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
-import { useRef } from 'react'
+import { useSearchParams } from 'next/navigation'
+import { Suspense, useRef } from 'react'
 import { match } from 'ts-pattern'
 
 import { openHelp } from '@/app/(account)/(main)/_components/PageHelp'
@@ -24,11 +25,13 @@ import { orpc } from '@/lib/orpc/client-query'
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 import { getUnfilteredCompletedJournalInput } from '@/lib/utils/getUnfilteredCompletedJournalInput'
 
+import type { CompletedFilterCategory } from './CompletedTodosFilters'
 import { describeDayCount } from './describeDayCount'
 import { FinishedLineRow } from './FinishedLineRow'
 import { getDayState } from './getDayState'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { INLINE_BUTTON_CLASS } from './inlineButton'
+import { readShownCategory } from './shownCategory'
 
 /** More lines would push the year below the first screen; the day dialog has them all. */
 const SHOWN_LINES = 5
@@ -89,16 +92,19 @@ function FirstSteps() {
  * @param today - What {@link useToday} knows.
  * @param onOpenDay - Opens the dialog of a day.
  * @param onRetryAll - Set when nothing on the page could load; one button then stands for all of them.
+ * @param categories - With them, it says that it goes on showing all of them while the page shows one.
  * @example <TodaySection today={useToday(activity)} onOpenDay={openDay} />
  */
 export function TodaySection({
   today: { day, journal, lines, count, isCountExact, lastDay, ...today },
   onOpenDay,
   onRetryAll,
+  categories,
 }: {
   today: ReturnType<typeof useToday>
   onOpenDay: (day: string) => void
   onRetryAll?: () => void
+  categories?: readonly CompletedFilterCategory[]
 }) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const isLoaded = journal.data !== undefined
@@ -115,14 +121,21 @@ export function TodaySection({
     <HomeSection aria-labelledby="today-heading" aria-busy={!isLoaded}>
       <HomeSectionHeader
         title={
-          <h2
-            id="today-heading"
-            ref={headingRef}
-            tabIndex={-1}
-            className="rounded-sm type-h3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            Today
-          </h2>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2
+              id="today-heading"
+              ref={headingRef}
+              tabIndex={-1}
+              className="rounded-sm type-h3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Today
+            </h2>
+            {today.isNewAccount ? null : (
+              <Suspense>
+                <TodayScope categories={categories} />
+              </Suspense>
+            )}
+          </div>
         }
         description={
           <>
@@ -229,6 +242,20 @@ export function TodaySection({
         ))}
     </HomeSection>
   )
+}
+
+/** Says that Today has every category, while Activity and the Journal show one. It stands beside the heading, where
+ * nothing has to move for it.
+ * @example <TodayScope categories={categories} />
+ */
+function TodayScope({
+  categories,
+}: {
+  categories: readonly CompletedFilterCategory[] | undefined
+}) {
+  return readShownCategory(useSearchParams(), categories) ? (
+    <p className="type-small text-muted-foreground">in all categories</p>
+  ) : null
 }
 
 /**

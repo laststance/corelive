@@ -15,7 +15,7 @@ import {
 import {
   type CategoryAction,
   type CategoryRefusal,
-  deleteRefusalBody,
+  findDeletionRefusal,
   normalizeCategoryName,
   reparentRefusalResult,
   validateCategoryAction,
@@ -413,13 +413,8 @@ async function mutateDelete(
       ? outcome(id, { result: 'applied', serverId: operation.serverId })
       : outcome(id, { result: 'forbidden' })
   }
-  if (target.isDefault) return outcome(id, { result: 'forbidden' })
-  const verdict = validateCategoryAction(rows, {
-    type: 'delete',
-    id: target.id,
-    destinationId: operation.destinationId,
-  })
-  if (!verdict.ok) return outcome(id, deleteRefusalBody(verdict))
+  const refusal = findDeletionRefusal(rows, target, operation)
+  if (refusal) return outcome(id, refusal)
   await removeCategoryInTransaction(
     tx,
     userId,

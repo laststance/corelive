@@ -24,8 +24,10 @@ import {
 
 import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
 
+import { WorkspaceCommandError } from './WorkspaceCommandError'
+
 type BaseEntry = AccountBinding['base'][string]
-type DeclinedMarker = AccountBinding['declined'][string][string]
+export type DeclinedMarker = AccountBinding['declined'][string][string]
 
 /** Time and identity sources injected by the caller so reducers stay deterministic in tests. */
 export interface CategoryContext {
@@ -34,6 +36,14 @@ export interface CategoryContext {
   /** Archived never-uploaded keeps; they count as sendable work for C22. */
   archivedUnsent?: ReadonlyMap<string, OfflineCompletion>
 }
+
+/** Marker kinds that keep a locally-held value declined while both sides stay unchanged (C18, EA8). */
+export const SUPPRESSING_KINDS = new Set([
+  'name-taken',
+  'digest-mismatch',
+  'delete-blocked',
+  'parked',
+])
 
 /** Categories that take part in the sync rules: not server-removed, not migration placeholders. */
 export function liveCategories(state: OfflineWorkspace): LocalCategory[] {
@@ -220,6 +230,23 @@ export function setMarker(
   binding.declined[localId] = { ...binding.declined[localId], [field]: marker }
 }
 
+/**
+ * Whether the merge has brought a new category to the top, because its main category is no main category any more.
+ *
+ * Nobody gave it that place, so it never becomes one with another of its name. The Mac asks for another name.
+ *
+ * @example hasMovedUp(binding, booksId) // => true
+ */
+export function hasMovedUp(binding: AccountBinding, localId: string): boolean {
+  const marker = getMarker(binding, localId, 'parentLocalId')
+  // A move that was taken back has the same kind, and one of the two places.
+  return (
+    marker?.kind === 'invalid-parent' &&
+    marker.localValue === null &&
+    marker.serverValue === null
+  )
+}
+
 /** Clears one declined marker; removes the category's record when it is empty. */
 export function clearMarker(
   binding: AccountBinding,
@@ -328,7 +355,9 @@ export function operationSignature(operation: CategoryOperation): string {
 }
 
 /** Comparison key of a create: the marker value for a declined create. */
-export function createKey(category: LocalCategory): string {
+export function createKey(
+  category: Pick<LocalCategory, 'name' | 'color' | 'parentId'>,
+): string {
   return `${normalizeCategoryName(category.name)}\u0000${category.color}\u0000${category.parentId ?? ''}`
 }
 
@@ -436,4 +465,69 @@ export function dropCategoryOperations(
   for (const [id, entry] of Object.entries(state.categoryOutbox))
     if (entry.state !== 'sent' && entryTouches(entry, localId))
       delete state.categoryOutbox[id]
+}
+
+/**
+ * Re-adds a category that was deleted here, empty, under a new local id, because somebody keeps it.
+ *
+ * `categoryMoves` still says where the writing went. `deletionReceipts` says where the dashboard has the finished
+ * lines: in the category that is here again.
+ *
+ * @returns The category as it stands here now.
+ * @example keepOnDashboard(state, deletedLocalId, ctx).name // => 'Garden'
+ */
+export function keepOnDashboard(
+  state: OfflineWorkspace,
+  deletedLocalId: string,
+  context: CategoryContext,
+): LocalCategory {
+  const binding = state.binding!
+  const base = binding.base[deletedLocalId]
+  const serverId = binding.serverCategoryIds[deletedLocalId]
+  if (!base || serverId === undefined)
+    throw new WorkspaceCommandError('record-unavailable')
+  const newId = context.nextId()
+  const parentExists = base.parentLocalId
+    ? state.categories.some((category) => category.id === base.parentLocalId)
+    : true
+  const kept: LocalCategory = {
+    id: newId,
+    name: base.name,
+    color: base.color,
+    isDefault: false,
+    parentId: parentExists ? base.parentLocalId : null,
+    removed: false,
+    historical: false,
+    notesOnly: false,
+    file: null,
+    fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
+  }
+  state.categories.push(kept)
+  state.drafts[newId] = {
+    revision: 0,
+    rows: [{ id: context.nextId(), text: '' }],
+  }
+  dropBinding(binding, deletedLocalId)
+  binding.serverCategoryIds[newId] = serverId
+  binding.base[newId] = {
+    ...base,
+    parentLocalId: parentExists ? base.parentLocalId : null,
+  }
+  binding.deletionReceipts[deletedLocalId] = newId
+  // Subcategories that the dashboard still has in it come back into it. One that went somewhere else here stays there,
+  // and so does one that has a subcategory here now.
+  for (const [childId, childBase] of Object.entries(binding.base)) {
+    if (childBase.parentLocalId !== deletedLocalId) continue
+    childBase.parentLocalId = newId
+    const child = state.categories.find(({ id }) => id === childId)
+    const isMain = state.categories.some(
+      ({ parentId, removed }) => parentId === childId && !removed,
+    )
+    if (
+      child?.parentId === deletedLocalId ||
+      (child?.parentId === null && !isMain)
+    )
+      child.parentId = newId
+  }
+  return kept
 }

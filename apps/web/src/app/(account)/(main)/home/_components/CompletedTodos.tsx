@@ -692,6 +692,40 @@ function useInitialRetry(
   return { isRetrying: retryingView === viewKey, retryInitialPage }
 }
 
+/**
+ * The text of the search field, in step with the address.
+ *
+ * Links and Back/Forward change it. A search that the field itself puts into the address arrives there a moment later,
+ * and leaves the letters alone that were typed since.
+ * {@link CompletedTodosContent} gives the text to {@link JournalSearch}.
+ * @param search - The search in the address.
+ * @returns The text, what changes it, and what puts a search into the address together with other changes.
+ * @example const { draft, setDraft, send } = useSearchDraft(search)
+ */
+function useSearchDraft(search: string) {
+  const [field, setField] = useState<{
+    search: string
+    value: string
+    /** The search that the field itself put into the address. */
+    sent?: string
+  }>({ search, value: search })
+  if (field.search !== search) {
+    setField({ search, value: field.sent === search ? field.value : search })
+  }
+
+  const setDraft = (value: string): void =>
+    setField((current) => ({ ...current, value }))
+  const send = (
+    sent: string,
+    changes: Parameters<typeof updateJournalUrl>[0] = {},
+    value = sent,
+  ): void => {
+    updateJournalUrl({ search: sent, ...changes })
+    setField({ search, value, sent })
+  }
+  return { draft: field.value, setDraft, send }
+}
+
 /** Says what the journal begins with.
  * @param isComplete - Nothing of it stands in Today already.
  * @example describeOrder(false) // => 'Your earlier lines, newest first.'
@@ -750,11 +784,7 @@ function CompletedTodosContent({
     availableCategories,
     categoryId,
   } = readJournalLink(searchParams, categories)
-  const [draft, setDraft] = useState({ search, value: search })
-  // Keep the input in sync with links and Back/Forward while typing stays local.
-  if (draft.search !== search) {
-    setDraft({ search, value: search })
-  }
+  const { draft, setDraft, send } = useSearchDraft(search)
   const { period, customDateRange, dateRange } = useJournalPeriod(searchParams)
   const includeSubcategories = searchParams.get('direct') === null
 
@@ -789,24 +819,19 @@ function CompletedTodosContent({
 
   const applySearch = (value: string): void => {
     const parsed = CompletedJournalSearchSchema.safeParse(value)
-    if (!parsed.success) return
-
-    updateJournalUrl({ search: parsed.data })
-    setDraft({ search, value: parsed.data })
+    if (parsed.success) send(parsed.data)
   }
 
   /** Changes a filter, and takes a word along that was typed and not sent. Else the field would show what the list does not do. */
   const narrow = (changes: Parameters<typeof updateJournalUrl>[0]): void => {
-    const typed = CompletedJournalSearchSchema.safeParse(draft.value)
-    updateJournalUrl({
-      ...(typed.success && !invalidSearch ? { search: typed.data } : {}),
-      ...changes,
-    })
+    const typed = CompletedJournalSearchSchema.safeParse(draft)
+    // A space at the end belongs to the next word.
+    if (typed.success && !invalidSearch) send(typed.data, changes, draft)
+    else updateJournalUrl(changes)
   }
 
   const clearFilters = (): void => {
-    updateJournalUrl({
-      search: '',
+    send('', {
       category: '',
       direct: '',
       filter: '',
@@ -814,21 +839,12 @@ function CompletedTodosContent({
       from: '',
       to: '',
     })
-    setDraft({ search, value: '' })
     searchInputRef.current?.focus()
   }
 
   /** Keeps the category and drops what narrows it, so the number in the sidebar comes true. */
   const showWholeCategory = (): void => {
-    updateJournalUrl({
-      search: '',
-      direct: '',
-      filter: '',
-      period: '',
-      from: '',
-      to: '',
-    })
-    setDraft({ search, value: '' })
+    send('', { direct: '', filter: '', period: '', from: '', to: '' })
     journalRef.current?.focus({ preventScroll: true })
   }
 
@@ -874,7 +890,9 @@ function CompletedTodosContent({
     ))
     .with({ unavailableCategory: true }, () => (
       <JournalMessage role="status">
-        This category is unavailable. Choose another category or clear filters.
+        {categoryId === null
+          ? 'This link has no valid category. Choose one, or clear filters.'
+          : 'This category does not exist any more. Choose another one, or clear filters.'}
       </JournalMessage>
     ))
     .with({ isError: true }, () => (
@@ -996,13 +1014,13 @@ function CompletedTodosContent({
       <div className="flex flex-wrap items-center gap-2">
         <JournalSearch
           ref={searchInputRef}
-          value={draft.value}
+          value={draft}
           errorId={
             invalidSearch && !unsupportedFilter ? SEARCH_ERROR_ID : undefined
           }
           applied={search}
           isInvalid={invalidSearch}
-          onChange={(value) => setDraft({ search, value })}
+          onChange={setDraft}
           onClear={() => applySearch('')}
           onSubmit={applySearch}
         />
@@ -1010,6 +1028,7 @@ function CompletedTodosContent({
           categories={availableCategories}
           period={period}
           categoryId={categoryId}
+          isCategoryGone={unavailableCategory}
           includeSubcategories={includeSubcategories}
           onIncludeSubcategoriesChange={(include) =>
             narrow({ direct: include ? '' : '1' })

@@ -9,7 +9,7 @@ const SEARCH_REST_MS = 250
 /**
  * The search field above the finished lines of Details.
  *
- * {@link NativeDetails} shows it once the lines fill more than one page.
+ * {@link NativeDetails} shows it above every list that has a line. It finds the words of a line and its category.
  * @param onType - Hears each change at once: the result of an action beside it would read as one of the search.
  * @param onSearch - Gets the text a moment after the last letter.
  * @example <SearchLines request={0} onType={dismiss} onSearch={(text) => setSearch(text)} />

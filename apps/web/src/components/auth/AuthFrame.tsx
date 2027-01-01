@@ -12,9 +12,16 @@ import { AuthPreview } from './AuthPreview'
  * {@link AuthPage} renders it in every state, and {@link AuthNotice} on every page of the Mac app's sign-in, so
  * that all of them look like one.
  * @param children - The form, with its own title and its own help.
+ * @param article - The help article that the page is about.
  * @example <AuthFrame><AuthForm flow="sign-in" nextPath="/home" query="" /></AuthFrame>
  */
-export function AuthFrame({ children }: { children: ReactNode }) {
+export function AuthFrame({
+  children,
+  article = '/help/sign-in',
+}: {
+  children: ReactNode
+  article?: '/help/sign-in' | '/help/account'
+}) {
   return (
     <div className="grid min-h-svh bg-background lg:grid-cols-2">
       <div className="flex min-w-0 flex-col px-4 sm:px-6">
@@ -35,7 +42,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
             </span>
           </Link>
           <Link
-            href="/help/sign-in"
+            href={article}
             // The form stays as it is, with what somebody has typed.
             target="_blank"
             className="flex min-h-11 items-center rounded-md px-2 text-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"

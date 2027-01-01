@@ -45,7 +45,8 @@ function describeChange(
   categories: readonly CategoryWithCount[],
 ): string {
   const parent = categories.find(({ id }) => id === after.parentId)
-  const [first, ...others] = [
+  // Without a change there is no notice, so the words for that are never read.
+  const [first = 'is as it was', ...others] = [
     after.name !== undefined && `is called ${after.name} now`,
     after.parentId !== undefined &&
       (parent ? `is in ${parent.name} now` : 'is at the top level now'),
@@ -62,17 +63,17 @@ function describeChange(
  *
  * {@link CategoryManageDialog} shows one at a time. It marks itself with `data-unsaved` while a change is not
  * saved, and then only Save and Cancel close it.
- * @param isAskedToFinish - Something else was pressed while this change is not saved.
+ * @param askedToFinish - How often something else was pressed while this change is not saved.
  * @param isAlone - It stands alone in the window of EXP+. So it needs no frame, and says what its color is for there.
  * @param onAddSubcategory - Opens the form for a new category inside this one. A subcategory has none.
  * @param onDelete - Opens the question of deletion. General has none, because it cannot be deleted.
  * @example
- * <CategoryEditor category={work} categories={categories} isAskedToFinish={false} onClose={close} />
+ * <CategoryEditor category={work} categories={categories} askedToFinish={0} onClose={close} />
  */
 export function CategoryEditor({
   category,
   categories,
-  isAskedToFinish,
+  askedToFinish,
   isAlone = false,
   onClose,
   onAddSubcategory,
@@ -80,7 +81,7 @@ export function CategoryEditor({
 }: {
   category: CategoryWithCount
   categories: CategoryWithCount[]
-  isAskedToFinish: boolean
+  askedToFinish: number
   isAlone?: boolean
   onClose: () => void
   onAddSubcategory?: () => void
@@ -98,6 +99,7 @@ export function CategoryEditor({
     isExplaining: () => isOpenRef.current,
   })
   const saveRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const nameRef = useRef<HTMLInputElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [form, setForm] = useState({
@@ -125,10 +127,12 @@ export function CategoryEditor({
     form.name.trim() !== '' && nameProblem === null && !updateMutation.isPending
 
   // The way out stands at the end of the form, and a phone may not show it. A name that cannot be saved
-  // comes first.
+  // comes first. After a failure another try may fail too, so Cancel is the next step.
   useUpdateEffect(() => {
-    if (isAskedToFinish) (canSave ? saveRef : nameRef).current?.focus()
-  }, [isAskedToFinish])
+    if (askedToFinish === 0) return
+    const next = canSave ? saveRef : nameRef
+    ;(form.error ? cancelRef : next).current?.focus()
+  }, [askedToFinish])
   // The last category opens below the edge of the list.
   useInitialEffect(() => {
     rootRef.current?.scrollIntoView({ block: 'nearest' })
@@ -277,7 +281,7 @@ export function CategoryEditor({
           {form.error}
         </p>
       ) : null}
-      {isAskedToFinish && isUnsaved && !form.error ? (
+      {askedToFinish > 0 && isUnsaved && !updateMutation.isPending ? (
         <p role="alert" className="text-sm text-destructive">
           {canSave
             ? 'This change is not saved. Save or cancel it first.'
@@ -286,6 +290,7 @@ export function CategoryEditor({
       ) : null}
       <div className="flex justify-end gap-2">
         <Button
+          ref={cancelRef}
           type="button"
           variant="outline"
           onClick={onClose}

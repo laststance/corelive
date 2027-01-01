@@ -2,12 +2,10 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import type { ReactNode } from 'react'
 
 import { SiteMessage } from '@/app/(site)/_components/SiteMessage'
 import { STANDALONE_LINK_CLASS } from '@/app/(site)/_components/textLink'
 import { HelpSearch } from '@/app/(site)/help/_components/HelpSearch'
-import { openHelpSearch } from '@/app/(site)/help/_components/openHelpSearch'
 import { findClosest, readWords } from '@/app/(site)/help/_content/findClosest'
 import names from '@/app/known-address/names.json'
 import { Button } from '@/components/ui/button'
@@ -17,60 +15,46 @@ import { createReportUrl } from '@/lib/createReportUrl'
 import { mayBeSignedIn } from '@/lib/mayBeSignedIn'
 import { cn } from '@/lib/utils'
 
-import { LinkWait } from './LinkWait'
+import { LINK_WAIT_ROOM, LinkWait } from './LinkWait'
 
 const LINK_CLASS = `text-foreground ${STANDALONE_LINK_CLASS}`
 
-/** A filled button whose words can be longer than a phone is wide, such as a question of the help. */
-export const LONG_BUTTON_CLASS =
-  'relative h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal wrap-anywhere'
+/** A page of the help, as an address and its question. */
+interface HelpPage {
+  href: string
+  title: string
+}
+
+/** What the page says about an address, and where it leads. */
+interface Answer {
+  text: string
+  button?: { href: string; label: string }
+}
+
+/** What is true of every wrong address. The server sends it, because only the browser knows the address. */
+const GENERAL_ANSWER: Answer = {
+  text: 'Check the address for a typing mistake. If a link brought you here, the link may be old.',
+}
 
 /**
  * Says that an address has no page, and offers the page that the person most likely meant.
  *
- * It stands in the frame of the website, where the start page, Help and the sign-in always are. Below the
- * message is the search of the help, because it also finds what nobody can guess from an address.
- * `not-found.tsx` renders it.
- * @param help - What an address of the help gets in place of the guess: the nearest article, or a search for its words.
+ * It stands in the frame of the website, where the start page, Help and the sign-in always are. One prepared page
+ * answers every wrong address, so the server sends what is true of all of them, and it works without scripts. The
+ * scripts add the address and a guess in places that are kept free for them: nobody hits a button that has just
+ * moved or changed. `not-found.tsx` renders it.
  * @param pages - All pages of the help. Somebody can have left out `/help`, as in `/undo`.
- * @example <WrongAddress help={<WrongHelpAddress pages={pages} />} pages={pages} />
+ * @example <WrongAddress pages={pages} />
  */
-export function WrongAddress({
-  help,
-  pages = [],
-}: {
-  help?: ReactNode
-  pages?: readonly { href: string; title: string }[]
-}) {
+export function WrongAddress({ pages = [] }: { pages?: readonly HelpPage[] }) {
   // Without a page there is no address either, for example in a test.
   const pathname = usePathname() ?? ''
   const isMounted = useMounted()
-  const isInHelp = isMounted && /^\/help(\/|$)/.test(pathname)
   const isSignedIn = isMounted && mayBeSignedIn(document.cookie)
-  const nearest = isMounted && !isInHelp ? findNearestPage(pathname) : undefined
-  const guess =
-    nearest ?? (isMounted && !isInHelp ? findPageAbove(pathname) : undefined)
-  const wantsToLeave = guess?.place === '#account'
-  // Somebody who is signed in needs neither of the two forms, and a visitor cannot sign out.
-  const isOfNoUse = isSignedIn
-    ? guess?.href === '/login' || guess?.href === '/sign-up'
-    : wantsToLeave
-  const page = isOfNoUse ? undefined : guess
-  const article =
-    isMounted && !isInHelp && !guess
-      ? findClosest(readWords(pathname), pages)
-      : undefined
-  const meant: NearPage | undefined =
-    page ??
-    (article && {
-      href: article.href,
-      label: article.title,
-      needsAccount: false,
-    })
-  const typedWords = isMounted ? readWords(pathname) : []
-  const isNear = meant ?? (isInHelp && findClosest(typedWords, pages))
-  /** What the search of the help gets, when nothing better can be offered. */
-  const words = isNear ? [] : typedWords
+  const page = isMounted ? findMeantPage(pathname) : undefined
+  const { text, button } = isMounted
+    ? findAnswer(pathname, page, isSignedIn, pages)
+    : GENERAL_ANSWER
   const cameByLink = isMounted && cameFromThisSite()
 
   return (
@@ -85,7 +69,7 @@ export function WrongAddress({
               href={createReportUrl('A link leads nowhere', {
                 Address: pathname,
                 // The mistyped address itself can be private, and this says enough to find the link.
-                'Near to': nearest?.href,
+                'Near to': findNearestPage(pathname)?.href,
               })}
               target="_blank"
               rel="noopener noreferrer"
@@ -98,142 +82,115 @@ export function WrongAddress({
         ) : undefined
       }
     >
-      {/* One prepared page answers every wrong address, and only the browser knows which one it was. Until then
-          nothing stands here, so that no press hits a button that is about to change. */}
-      <div
-        className={cn('space-y-8 noscript:visible', !isMounted && 'invisible')}
-      >
-        <div className="space-y-3">
-          <p className="font-mono text-base wrap-anywhere text-foreground">
-            {isMounted ? readAddress(pathname) : null}
-          </p>
-          {isInHelp ? (
-            help
-          ) : meant ? (
-            <div>
-              Did you look for this?
-              <div className="mt-4 flex flex-wrap gap-2 text-foreground">
-                <Button asChild className={LONG_BUTTON_CLASS}>
-                  <Link href={`${meant.href}${meant.place ?? ''}`}>
-                    <LinkWait />
-                    {meant.needsAccount && !isSignedIn
-                      ? `Sign in to open ${meant.label}`
-                      : meant.label}
-                  </Link>
-                </Button>
-                <WrongAddressExits
-                  isFirst={false}
-                  hasDashboard={meant.href === '/home'}
-                />
-              </div>
-            </div>
-          ) : (
-            <div>
-              {wantsToLeave
-                ? 'You are signed out in this browser.'
-                : 'Check the address for a typing mistake. If a link brought you here, the link may be old.'}
-              <div className="mt-4 flex flex-wrap gap-2 text-foreground">
-                <SearchForWords words={words} />
-                <WrongAddressExits isFirst={words.length === 0} />
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="space-y-2 border-t pt-6 type-body">
-          <p className="noscript:hidden">
-            {words.length > 0
-              ? 'Or look for something else in the help:'
-              : 'Or look for it in the help:'}
-          </p>
-          <HelpSearch />
-          <p className="hidden noscript:block">
-            <Link href="/help" className={LINK_CLASS}>
-              Look for it in the help
+      {/* One line, whatever its length: the browser shows all of it above the page. */}
+      <p className="min-h-[1lh] truncate font-mono text-base text-foreground">
+        {isMounted ? readAddress(pathname) : null}
+      </p>
+      {/* As high as the sentence, and as a question with its button, which can need two lines on a phone. */}
+      <div aria-live="polite" className="min-h-23 space-y-3 sm:min-h-21">
+        <p>{text}</p>
+        {button ? (
+          <Button
+            asChild
+            // A question of the help can be longer than a phone is wide.
+            className={`${LINK_WAIT_ROOM} h-auto min-h-9 max-w-full shrink py-1.5 text-left wrap-anywhere whitespace-normal`}
+          >
+            <Link href={button.href}>
+              <LinkWait />
+              {button.label}
+            </Link>
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-2 text-foreground">
+        <Button
+          asChild
+          variant={button ? 'outline' : 'default'}
+          // An outlined button has a border, and this one keeps its size when it becomes one.
+          className={cn(LINK_WAIT_ROOM, !button && 'border border-primary')}
+        >
+          <Link href="/">
+            <LinkWait />
+            Start page
+          </Link>
+        </Button>
+        {cameByLink ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => window.history.back()}
+          >
+            Go back
+          </Button>
+        ) : null}
+      </div>
+      <div className="mt-8 flex flex-col gap-2 border-t pt-6 type-body">
+        <p>Or look for it in the help:</p>
+        {/* A page of its own says more than the mistyped name of it. */}
+        <HelpSearch words={isMounted && !page ? readWords(pathname) : []} />
+        {isSignedIn ? (
+          <p>
+            Is it a finished line?{' '}
+            <Link href="/home#journal" className={LINK_CLASS}>
+              Search your Journal
             </Link>
           </p>
-          {isSignedIn ? (
-            <p>
-              Is it a finished line?{' '}
-              <Link href="/home#journal" className={LINK_CLASS}>
-                Search your Journal
-              </Link>
-            </p>
-          ) : null}
-        </div>
+        ) : null}
       </div>
     </SiteMessage>
   )
 }
 
-/**
- * Opens the search of the help with the words of a wrong address, so that nobody types them twice.
- *
- * {@link WrongAddress} and `WrongHelpAddress` show it when no page is near enough to offer. `HelpSearch` listens, so
- * it has to stand on the page too.
- * @param words - What `readWords` found in the address. Without one there is no button.
- * @example <SearchForWords words={['forgot', 'password']} />
+/** Finds what to say about one wrong address, and the best page to offer. {@link WrongAddress} shows it.
+ * @param page - What {@link findMeantPage} found.
+ * @param isSignedIn - Somebody who is signed in needs neither of the two forms, and a visitor cannot sign out.
+ * @example findAnswer('/setings', findMeantPage('/setings'), true, []).button // => { href: '/settings', label: 'Settings' }
  */
-export function SearchForWords({ words }: { words: readonly string[] }) {
-  const query = words.join(' ')
-  return query === '' ? null : (
-    <Button
-      type="button"
-      className={LONG_BUTTON_CLASS}
-      onClick={({ currentTarget }) => {
-        // Safari does not do it, and the closed search returns to where the keyboard was.
-        currentTarget.focus()
-        openHelpSearch(query)
-      }}
-    >
-      Search for “{query}”
-    </Button>
-  )
+function findAnswer(
+  pathname: string,
+  page: NearPage | undefined,
+  isSignedIn: boolean,
+  pages: readonly HelpPage[],
+): Answer {
+  const meant = 'Did you mean this page?'
+  if (page?.place === '#account' && !isSignedIn)
+    return { text: 'You are signed out in this browser.' }
+  const isForm = page?.href === '/login' || page?.href === '/sign-up'
+  if (page && !(isForm && isSignedIn))
+    return {
+      text: meant,
+      button: {
+        href: `${page.href}${page.place ?? ''}`,
+        label:
+          page.needsAccount && !isSignedIn
+            ? `Sign in to open ${page.label}`
+            : page.label,
+      },
+    }
+  const article = page ? undefined : findClosest(readWords(pathname), pages)
+  if (article)
+    return {
+      text: meant,
+      button: { href: article.href, label: article.title },
+    }
+  if (isOfHelp(pathname))
+    return {
+      text: 'No page of the help has this name.',
+      button: { href: '/help', label: 'All questions' },
+    }
+  return isSignedIn
+    ? {
+        // One line on every phone, so that the button below it fits into the place.
+        text: 'Check it for a typing mistake.',
+        button: { href: '/home', label: 'Go to Dashboard' },
+      }
+    : GENERAL_ANSWER
 }
 
-/**
- * The ways out of a wrong address that always work, beside the page that somebody probably meant.
- *
- * The Dashboard asks for a sign-in first, so a visitor without one gets the start page. {@link WrongAddress}
- * and `WrongHelpAddress` end their row of buttons with it.
- * @param isFirst - Whether nothing better stands before it. Then it is the filled button.
- * @param hasDashboard - The button before it leads to the Dashboard already.
- * @example <WrongAddressExits isFirst />
+/** Tells whether an address belongs to the help, which knows its own pages best.
+ * @example isOfHelp('/help/undo-line') // => true
  */
-export function WrongAddressExits({
-  isFirst,
-  hasDashboard = false,
-}: {
-  isFirst: boolean
-  hasDashboard?: boolean
-}) {
-  const isMounted = useMounted()
-  const isSignedIn = isMounted && mayBeSignedIn(document.cookie)
-  return (
-    <>
-      {isSignedIn && hasDashboard ? null : (
-        <Button
-          asChild
-          variant={isFirst ? 'default' : 'outline'}
-          className="relative"
-        >
-          <Link href={isSignedIn ? '/home' : '/'}>
-            <LinkWait />
-            {isSignedIn ? 'Go to Dashboard' : 'Start page'}
-          </Link>
-        </Button>
-      )}
-      {isMounted && cameFromThisSite() ? (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => window.history.back()}
-        >
-          Go back
-        </Button>
-      ) : null}
-    </>
-  )
-}
+const isOfHelp = (pathname: string): boolean => /^\/help\//.test(pathname)
 
 /** A page that somebody can mean. */
 interface NearPage {
@@ -301,14 +258,18 @@ export function findNearestPage(pathname: string): NearPage | undefined {
     : PAGES.find(({ href, place = '' }) => `${href}${place}` === nearest?.page)
 }
 
-/** Finds the page whose address stands at the beginning of a longer one.
- * @example findPageAbove('/download/windows') // => { href: '/download', label: 'Download', … }
+/** Finds the page of an address, or of the one above it. The help looks among its own pages.
+ * @example findMeantPage('/download/windows') // => { href: '/download', label: 'Download', … }
  */
-function findPageAbove(pathname: string): NearPage | undefined {
+function findMeantPage(pathname: string): NearPage | undefined {
+  if (isOfHelp(pathname)) return undefined
   const [, first = '', second = ''] = pathname.toLowerCase().split('/')
-  return second === ''
-    ? undefined
-    : PAGES.find(({ href, place }) => href === `/${first}` && !place)
+  return (
+    findNearestPage(pathname) ??
+    (second === ''
+      ? undefined
+      : PAGES.find(({ href, place }) => href === `/${first}` && !place))
+  )
 }
 
 /** Counts how many letters have to be changed, added, left out or exchanged with the next one to get from one word to

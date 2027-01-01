@@ -6,6 +6,7 @@ import {
   validateCategoryAction,
   type CategoryAction,
 } from '@corelive/desktop-contract/category-validator'
+import type { FinishedLine } from '@corelive/desktop-contract/offline-editor-api'
 import {
   CompletionSyncReceiptSchema,
   CountCheckpointSchema,
@@ -60,6 +61,7 @@ import {
 import { dailyLinesCategory, missingDailyLines } from './dailyLines'
 import {
   categoryThatTookOver,
+  dashboardCategory,
   effectiveCategory,
   openCategory,
   settledCategory,
@@ -96,6 +98,12 @@ const NO_LINES: WorkspaceArchive = {
 
 /** Settled records must be older than this before they leave the keep-path snapshot. */
 export const ARCHIVE_MIN_AGE_MS = 48 * 60 * 60 * 1000
+
+/**
+ * How long a line counts as just finished. LiveEditor gets its record with each change in that time, and the
+ * record is not put away. Undo itself has no time limit.
+ */
+const FRESH_COMPLETION_MS = 5_000
 
 /**
  * Copies a workspace for a reducer that only adds or replaces whole records.
@@ -778,6 +786,10 @@ export class WorkspaceService {
         row?.id ?? this.nextId(),
         settledCategory(state, record),
         row !== undefined,
+        dashboardCategory(
+          state,
+          record.categoryId ?? record.originalCategoryId,
+        ),
       )
     } else return
     delete state.retiredCompletions[completionId]
@@ -799,7 +811,7 @@ export class WorkspaceService {
   async undoable(page: {
     offset: number
     limit: number
-    /** Leaves only the lines that contain this text, in any case. */
+    /** Leaves only the lines that contain this text, in any case, and all lines of a category that does. */
     search?: string | undefined
   }): Promise<{
     total: number
@@ -819,11 +831,19 @@ export class WorkspaceService {
       for (const [id, record] of Object.entries(source ?? {}))
         records.set(id, record)
     const search = page.search?.trim().toLocaleLowerCase() ?? ''
+    const isIn = (text: string): boolean =>
+      text.toLocaleLowerCase().includes(search)
+    /** The categories whose name or path has the text. */
+    const found = new Set(
+      hot.categories
+        .filter(({ id }) => isIn(pathOf(hot, id)))
+        .map(({ id }) => id),
+    )
     const undoable = [...records]
       .filter(
         ([, record]) =>
           isUndoable(record) &&
-          (record.title ?? '').toLocaleLowerCase().includes(search),
+          (isIn(record.title ?? '') || found.has(settledCategory(hot, record))),
       )
       .sort(
         ([leftId, left], [rightId, right]) =>
@@ -840,6 +860,30 @@ export class WorkspaceService {
             : fromRetired(id, record, this.nextId(), categoryId)
         }),
     }
+  }
+
+  /** Tells when a line was finished, while Undo can still open it.
+   * LiveEditor asks for the finished line with the caret, which can be one of years ago.
+   * @returns Null for a line that is open again, and for one that nobody can open any more.
+   * @example await service.finishedLine(completionId) // => { completedAt: 1798726800000 }
+   */
+  async finishedLine(completionId: string): Promise<FinishedLine | null> {
+    await this.archiving
+    const hot = await this.file.update((current) => current, { shared: true })
+    const stored = async () => {
+      const archive = await this.readArchive().catch(ignoreDamage)
+      return (
+        archive?.retiredCompletions[completionId] ??
+        archive?.completions[completionId]
+      )
+    }
+    const record =
+      hot.retiredCompletions[completionId] ??
+      hot.completions[completionId] ??
+      (await stored())
+    return record && isUndoable(record)
+      ? { completedAt: record.completedAt }
+      : null
   }
 
   /**
@@ -1703,8 +1747,7 @@ export class WorkspaceService {
       originalCompletedAt: command.completedAt,
       timezone: command.timezone,
       revision: 1,
-      undoUntil:
-        this.now() + state.preferences.settings.liveEditorToastDurationMs,
+      undoUntil: this.now() + FRESH_COMPLETION_MS,
       cancelled: false,
       restored: false,
       remote: null,
@@ -1853,16 +1896,12 @@ export class WorkspaceService {
       originalCompletedAt: command.completedAt,
       timezone: command.timezone,
       revision: 1,
-      undoUntil: now + settings.liveEditorToastDurationMs,
+      undoUntil: now + FRESH_COMPLETION_MS,
       cancelled: false,
       restored: false,
       remote: null,
       clearAfter: settings.liveEditorClearOnComplete
-        ? now +
-          Math.min(
-            settings.liveEditorClearDelayMs,
-            settings.liveEditorToastDurationMs,
-          )
+        ? now + settings.liveEditorClearDelayMs
         : null,
       cleared: false,
     }
@@ -2362,10 +2401,18 @@ export class WorkspaceService {
         operation.completionId === completion.id &&
         failure === 'category-removed',
     )
+    // It can stand there only because the deletion of its category waits here, and that one can come back. Then this is
+    // a choice, and the dashboard has to hear of it.
+    const { remote } = completion
+    const isThereForNow =
+      remote !== null &&
+      remote.revision === completion.revision &&
+      remote.categoryId !== command.categoryId
     // Choosing the category it is in now sends a refused task again.
     if (
       effectiveCategory(state, completion.categoryId) === command.categoryId &&
-      !isRefused
+      !isRefused &&
+      !isThereForNow
     )
       return
     this.requireNoConflict(state, completion)

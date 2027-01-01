@@ -1,3 +1,5 @@
+import type { WindowForAgent } from '../behind'
+
 /** A structured tool result also readable by clients that show only the text content. */
 export interface McpResult {
   [key: string]: unknown
@@ -36,6 +38,28 @@ export function mcpSuccess(result: Record<string, unknown>): McpResult {
   }
 }
 
+/** Tells an agent where a window is now, and what to say to the person who did not get it in front.
+ * @param name - The name that stands on the window.
+ * @param way - How the person gets to it, after "Tell the user to click it".
+ * @example windowAnswer('Settings', 'or to open it with CoreLive ▸ Settings...', 'opened') // => { status: 'opened', place: 'behind', nextAction: '…' }
+ */
+export function windowAnswer(
+  name: string,
+  way: string,
+  status: WindowForAgent,
+): Record<string, unknown> {
+  if (status === 'already-open')
+    return {
+      status,
+      nextAction: `The user has ${name} open, or opens it right now. It stays where it is.`,
+    }
+  return {
+    status,
+    place: 'behind',
+    nextAction: `The user kept the keyboard, and ${name} ${status === 'opening' ? 'opens in a moment' : 'is open'} behind the window in front. Tell the user to click it, ${way}.`,
+  }
+}
+
 const messages: Readonly<Record<string, string>> = {
   'request-too-large':
     'The tool arguments exceed the local request size limit.',
@@ -64,6 +88,10 @@ const messages: Readonly<Record<string, string>> = {
   'history-cursor-unavailable':
     'This history page is no longer available to this session.',
   'file-exists': 'A file already exists at the requested destination.',
+  'app-in-front':
+    'Nothing opened, because the app that shows it is in front, or macOS did not say which app is. The user may be writing there.',
+  'keyboard-in-use':
+    'It did not open, because CoreLive is in front and it would take the keyboard.',
 }
 const effects: Record<SaveEffect, string> = {
   none: 'The requested operation did not complete.',

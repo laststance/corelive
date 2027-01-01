@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { formatClockTime } from '@/lib/formatClockTime'
 import { whenSiteAnswers } from '@/lib/siteAnswers'
 
 import { useIsOffline } from './useIsOffline'
@@ -8,11 +9,11 @@ import { useIsOffline } from './useIsOffline'
 const TRY_IS_SLOW_AFTER_MS = 10_000
 
 /** What is known about a failure.
- * - `connection`: a part of the page got lost on its way
+ * - `part`: a part of the page did not arrive. Only the website can tell whether the connection is the reason
  * - `server`: the server answered with the failure
  * - `site`: as little known as `unknown`, but no page is left
  */
-export type FailureCause = 'connection' | 'server' | 'unknown' | 'site'
+export type FailureCause = 'part' | 'server' | 'unknown' | 'site'
 
 /** What the last press of "Try again" has found out. */
 interface LastTry {
@@ -37,6 +38,8 @@ export interface Recovery {
   isTrying: boolean
   lastTry: LastTry | null
   tryAgain: () => void
+  /** Opens the page again as soon as the website answers, for whoever has given up a link that waited. */
+  openWhenThere: () => void
 }
 
 /**
@@ -48,6 +51,8 @@ export interface Recovery {
  * @param open - Opens the page again. It can throw, and it can bring the same failure back.
  * @param asksFirst - Whether `open` loads a new document. A server that does not answer would then put the error
  * page of the browser in the place of ours, so the website is asked for a sign of life first.
+ * @param asksAtOnce - Whether the page asks the website as soon as it stands there, because a part of it did not
+ * arrive. Then it knows before any press whether the connection is the reason.
  * @param hasFailedAgain - Whether this failure is the result of the last press. It is asked once.
  * @param reopen - What to do when the connection is back.
  * @example
@@ -56,11 +61,13 @@ export interface Recovery {
 export function useRecovery({
   open,
   asksFirst,
+  asksAtOnce = false,
   hasFailedAgain,
   reopen,
 }: {
   open: () => void
   asksFirst: boolean
+  asksAtOnce?: boolean
   hasFailedAgain: () => boolean
   reopen: () => void
 }): Recovery {
@@ -101,18 +108,42 @@ export function useRecovery({
     }
     window.addEventListener('online', comeBack)
     window.addEventListener('offline', goAway)
+    // Without a network the answer is known, and its return asks.
+    if (asksAtOnce && navigator.onLine) {
+      let wasSilent = false
+      stopRef.current = whenSiteAnswers(
+        () => {
+          if (wasSilent) reopenRef.current()
+        },
+        () => {
+          wasSilent = true
+          endTry('silent')
+        },
+        1,
+      )
+    }
     return (): void => {
       stopRef.current()
       clearTimeout(slowTimer.current)
       window.removeEventListener('online', comeBack)
       window.removeEventListener('offline', goAway)
     }
-  }, [])
+  }, [asksAtOnce])
 
   return {
     state: isOffline ? 'offline' : isReturning ? 'returning' : 'failed',
     isTrying,
     lastTry,
+    openWhenThere: (): void => {
+      // The return of the network asks by itself.
+      if (isOffline) return
+      stopRef.current()
+      stopRef.current = whenSiteAnswers(
+        () => reopenRef.current(),
+        () => endTry('silent'),
+        1,
+      )
+    },
     tryAgain: (): void => {
       if (isTrying) return
       setIsTrying(true)
@@ -161,8 +192,8 @@ export function describeFailure(
   if (state === 'offline') return 'You are offline.'
   if (lastTry?.result === 'silent')
     return 'This website does not answer right now.'
-  if (cause === 'connection')
-    return 'The connection was lost while it loaded. Check your connection, then try again.'
+  if (cause === 'part')
+    return 'A part of this page did not arrive. “Try again” loads the page anew.'
   if (cause === 'server')
     return 'CoreLive had a problem. It is not your connection.'
   return cause === 'site'
@@ -172,7 +203,8 @@ export function describeFailure(
 
 /** Says what came of the last try, and what happens by itself, or nothing when neither is known.
  * @param advice - What to do after a second failure; on the page of the whole site it is another thing.
- * @param isLinkWaiting - Whether a pressed link waits for the connection. It opens then, and this page does not.
+ * @param isLinkWaiting - Whether a pressed link waits for the connection. It opens then, and this page does not,
+ * unless somebody gives the link up.
  * @example describeNext(recovery, 'The other pages may still work.') // => 'Last try at 10:42:07. It failed again. The other pages may still work.'
  */
 export function describeNext(
@@ -186,9 +218,10 @@ export function describeNext(
 ): string | null {
   if (isTrying) return null
   const promise = (text: string): string => (isLinkWaiting ? '' : text)
-  if (state === 'returning') return promise('The page opens in a moment.')
+  if (state === 'returning')
+    return isLinkWaiting ? '' : 'The page opens in a moment.'
   // With seconds, because two tries can follow each other fast.
-  const time = new Date(lastTry?.at ?? 0).toLocaleTimeString('en-GB')
+  const time = formatClockTime(new Date(lastTry?.at ?? 0), true)
   if (state === 'offline')
     return `${lastTry?.result === 'offline' ? `Still no connection at ${time}. ` : ''}${promise('This page opens by itself when the connection is back.')}`
   if (lastTry === null || lastTry.result === 'offline') return null

@@ -553,6 +553,65 @@ describe('Undo has no time limit', () => {
     ])
   })
 
+  // Value: protects=finding all lines of a category; fails_when=the search looks at the words of a line only, or at the category that it had before a move; no_claim=the field, see NativeEditor.first-line.test.tsx.
+  test('the search also finds the lines of a category by its name, where they are now', async () => {
+    // Arrange
+    const [invoice, lamps] = [
+      completion({ title: 'Send the invoice', completedAt: now }),
+      completion({ title: 'Order lamps', completedAt: now - DAY }),
+    ]
+    const { service } = await createFixture((workspace) => {
+      workspace.categories[1]!.name = 'Kitchen'
+      workspace.completions[invoice.id] = invoice
+      workspace.completions[lamps.id] = lamps
+    })
+    await service.execute({
+      type: 'moveCompletion',
+      commandId: randomUUID(),
+      completionId: lamps.id,
+      categoryId: categoryUuid(2),
+    })
+
+    // Act
+    const found = await service.undoable({
+      offset: 0,
+      limit: 20,
+      search: 'kitch',
+    })
+
+    // Assert
+    expect(found.completions.map(({ title }) => title)).toEqual(['Order lamps'])
+  })
+
+  // Value: protects=what LiveEditor says about the finished line with the caret; fails_when=an old line has no time, one that is open again still has one, or a moved line is told in its first category; no_claim=the words below the note.
+  test('a finished line tells its time and its category, also from the archive, until it is open again', async () => {
+    // Arrange
+    const today = completion({ completedAt: now })
+    const old = completion({ completedAt: now - 30 * DAY })
+    const { service } = await createFixture((workspace) => {
+      workspace.completions[today.id] = today
+      workspace.completions[old.id] = old
+    })
+    expect(await service.archiveSettled()).toBe(1)
+    await service.execute({
+      type: 'moveCompletion',
+      commandId: randomUUID(),
+      completionId: today.id,
+      categoryId: categoryUuid(2),
+    })
+
+    // Act / Assert
+    expect(await service.finishedLine(today.id)).toEqual({
+      completedAt: now,
+    })
+    expect(await service.finishedLine(old.id)).toEqual({
+      completedAt: now - 30 * DAY,
+    })
+    await service.execute(undo(old.id))
+    expect(await service.finishedLine(old.id)).toBeNull()
+    expect(await service.finishedLine(randomUUID())).toBeNull()
+  })
+
   test('an archive that cannot be read leaves the completions of the workspace in the list', async () => {
     // Arrange
     const live = completion({ completedAt: now })
@@ -983,7 +1042,8 @@ describe('A finished task can move to another category', () => {
       const sent = await service.markSentBatch('account-a', 16)
       expect(
         sent.map(({ operation }) => [operation.kind, operation.categoryId]),
-      ).toEqual(isSynced ? [] : [['create', categoryUuid(1)]])
+        // The deletion still waits, and "Work" can come back. So the choice is sent, and the task stays in "General".
+      ).toEqual([[isSynced ? 'relocate' : 'create', categoryUuid(1)]])
     },
   )
 
@@ -1147,6 +1207,141 @@ describe('A finished task can move to another category', () => {
       expect(await service.markSentBatch('account-a', 16)).toEqual([])
     },
   )
+
+  // Value: protects=the question when two Macs delete a category into different ones; fails_when=the move that goes with this deletion passes for refused by the other deletion only, and replaces it unseen; no_claim=the server, whose answers are written by hand here.
+  test.each([
+    { way: 'that stands in it', known: categoryUuid(2) },
+    {
+      way: 'that an earlier deletion has brought there',
+      known: categoryUuid(4),
+    },
+  ])(
+    'a task $way is asked about when two Macs have deleted the category into different ones',
+    async ({ known }) => {
+      // Arrange — "Work" goes into "General" here. Another Mac has deleted it into "Garden" before.
+      const { file, service } = await createFixture((workspace) => {
+        connect(workspace)
+        addGarden(workspace)
+        // "Home" went into "Work" before, and the Dashboard knows that.
+        workspace.categoryMoves = { [categoryUuid(4)]: categoryUuid(2) }
+        workspace.binding!.deletionReceipts = {
+          [categoryUuid(4)]: categoryUuid(2),
+        }
+        workspace.completions[id] = completion({
+          id,
+          title: 'Send the invoice',
+          categoryId: categoryUuid(2),
+          remote: {
+            completionId: id,
+            revision: 1,
+            cancelled: false,
+            categoryId: known,
+            title: 'Send the invoice',
+            completedAt: now - 10 * DAY,
+          },
+        })
+      })
+      await service.execute(deleteWork())
+      await service.reconcileCategories({
+        accountId: 'account-a',
+        displayEmail: null,
+        categories: [
+          { id: 1, name: 'General', isDefault: true },
+          { id: 3, name: 'Garden', isDefault: false },
+        ].map((category) => ({
+          ...category,
+          color: 'blue' as const,
+          parentId: null,
+          removed: false,
+        })),
+        deletions: [{ sourceId: 2, destinationId: 3 }],
+      })
+      const [moved] = await service.markSentBatch('account-a', 16)
+
+      // Act
+      await service.acceptReceipts('account-a', [
+        {
+          kind: 'completion',
+          operationId: moved!.operation.operationId,
+          completionId: id,
+          revision: moved!.operation.revision,
+          status: 'rejected',
+          reason: 'conflict',
+          projection: {
+            completionId: id,
+            revision: 2,
+            cancelled: false,
+            categoryId: 3,
+            title: 'Send the invoice',
+            completedAt: now - 10 * DAY,
+          },
+        },
+      ])
+
+      // Assert
+      expect(await service.markSentBatch('account-a', 16)).toEqual([])
+      expect(Object.values((await file.read()).outbox)).toMatchObject([
+        { state: 'blocked', failure: 'conflict' },
+      ])
+    },
+  )
+
+  // Value: protects=the category that somebody chooses for an older task, two deletions later; fails_when=the Dashboard seems to have it there already; no_claim=the server, whose answers are written by hand here.
+  test('a task goes for good where somebody puts it, also when its first category is gone and the next one waits', async () => {
+    // Arrange — "Home" went into "Work" on the Dashboard too. "Work" goes into "General" only here so far.
+    const home = categoryUuid(4)
+    const { service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.categoryMoves = { [home]: categoryUuid(2) }
+      workspace.binding!.deletionReceipts = { [home]: categoryUuid(2) }
+      workspace.retiredCompletions[id] = retired({
+        originalCategoryId: home,
+        categoryId: home,
+      })
+    })
+    await service.execute(deleteWork())
+
+    // Act
+    await service.execute(move(categoryUuid(1)))
+
+    // Assert
+    expect(await service.markSentBatch('account-a', 16)).toMatchObject([
+      {
+        operation: { kind: 'relocate', completionId: id },
+        wire: { categoryId: 1 },
+      },
+    ])
+  })
+
+  // Value: protects=the category that somebody chooses for an older task; fails_when=the choice counts as made already, because the task stands there only until the deletion of its category is through; no_claim=the server, whose answers are written by hand here.
+  test('a task that stands in a category only because its own one is deleted goes there for good when somebody chooses it', async () => {
+    // Arrange — "Work" goes into "General" here, and the Dashboard does not know that yet.
+    const { service } = await createFixture((workspace) => {
+      connect(workspace)
+      workspace.retiredCompletions[id] = retired({
+        originalCategoryId: categoryUuid(2),
+        categoryId: categoryUuid(2),
+      })
+    })
+    await service.execute({
+      type: 'categoryDelete',
+      commandId: randomUUID(),
+      categoryId: categoryUuid(2),
+      destinationId: categoryUuid(1),
+    })
+
+    // Act
+    await service.execute(move(categoryUuid(1)))
+
+    // Assert
+    const sent = await service.markSentBatch('account-a', 16)
+    expect(sent).toMatchObject([
+      {
+        operation: { kind: 'relocate', completionId: id },
+        wire: { categoryId: 1 },
+      },
+    ])
+  })
 
   // Value: protects=the question about a conflict; fails_when=a newer edit is sent over the refused one; no_claim=the server, whose answers are written by hand here.
   test('a second move made while the first is under way does not skip the question about a conflict', async () => {

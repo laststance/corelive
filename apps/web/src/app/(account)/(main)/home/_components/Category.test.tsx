@@ -10,6 +10,7 @@ import type { ComponentProps } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { SidebarProvider } from '@/components/ui/sidebar'
+import { setWaitingPress } from '@/lib/waitingPress'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
 import { Category } from './Category'
@@ -133,6 +134,30 @@ test('choosing a category on Home brings the journal into view and focuses it', 
   // Assert
   expect(screen.getByRole('region', { name: 'Journal' })).toHaveFocus()
   expect(scrollIntoView).toHaveBeenCalledTimes(1)
+})
+
+// Value: protects=without a connection the page stays where it is, because it still shows every line; fails_when=a press jumps to a Journal of all categories; no_claim=the notice, which names the press.
+test('a category that waits for the connection does not jump to the journal', () => {
+  // Arrange: OfflineNotice hears the press first and notes it.
+  window.history.replaceState(null, '', '/home')
+  const scrollIntoView = vi.spyOn(Element.prototype, 'scrollIntoView')
+  const notePress = (): void => setWaitingPress('“Work”')
+  document.addEventListener('click', notePress, true)
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+      <section id="journal" tabIndex={-1} aria-label="Journal" />
+    </SidebarProvider>,
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('link', { name: 'Work' }))
+
+  // Assert
+  expect(screen.getByRole('region', { name: 'Journal' })).not.toHaveFocus()
+  expect(scrollIntoView).not.toHaveBeenCalled()
+  document.removeEventListener('click', notePress, true)
+  setWaitingPress(null)
 })
 
 test('sidebar links from EXP+ open all lines of the category that their number counts', () => {

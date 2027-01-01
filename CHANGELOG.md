@@ -1,9 +1,52 @@
 # Changelog
 
-## [0.38.0] - Unreleased
+## [0.39.0] - 2027-01-01
 
 ### Added
 
+- **Finish the Line** in the Edit menu.
+- The search in **Details** also finds all lines of a category by its name, and it is always there.
+
+### Changed
+
+- The line below the note speaks about the line with the caret. In a finished line it says when you finished it, also days later, and **Undo** stays there as long as you do. A click on the check mark brings you there.
+- After **Undo** in **Details** or **Your year**, the row stays in its place. It says where the line is open again, and **Finish again** is in the place of Undo. A double-click no longer opens two lines.
+- **Change category** is a menu on the row, with the current category checked.
+- The first finished line leads to **Your year**, where it is.
+- What an AI agent opens stays behind the window you use and never takes the keyboard. Before, it came to the front, and the next letters went into it.
+- **Settings** stays open until you close it. Before, it went away when you turned **Show in Dock** off, opened the help, signed in or clicked another app. It does not cover other apps.
+- The setting **Show Undo for** is gone, because **Undo** no longer goes away by itself. **Clear delay** works without it.
+- **⋯** and **Help ▸ Keyboard Shortcuts** list the same keys, with ⌘ return first.
+- The menu of categories starts on the category that is open.
+
+### Fixed
+
+- Letters that you type after you close ⋯ or the menu of categories go into the note again, at the same place. Before, they were lost, and a space opened the menu again.
+- The category menu of the note, and **Change category** in Details, take every letter that you type when you close them and open them again at once. Before, the letters went nowhere. Escape and then Enter in **Change category** moves no line any more.
+- Categories that you change without a connection arrive on the website as you left them.
+- A new category with the name of an old one keeps its note when the old one goes inside it.
+- **Undo** in Details says when it had to write your words in a new line, because the note no longer had the line as you finished it.
+- When the page of LiveEditor breaks down while you look at it, it comes back by itself. Before, the window stayed gray.
+- CoreLive quits when macOS or `kill` asks it to, with your writing saved, also at a second `kill`. Before, it ignored that.
+- The page to sign in is not covered by LiveEditor with **Keep on top** any more.
+- **Hide when switching apps** brings LiveEditor back also when Settings is open.
+- Website: a wrong address says what to do at once, also on a slow connection, and a link that waits for the connection can be given up with **Cancel**.
+- Website: when you sign in or sign up, the check for a person and the words about a long wait stand at the button that you pressed. Somebody who signs in with Google without an account reads that there is none yet. A password manager saves a new password for the right account.
+- Website: the search of the help, the search of the Journal and the filter of the reference pages keep every letter that you type while something still loads, closes or reaches the address.
+- CoreLive Dashboard: a day opens with the lines of the category that you chose, and one click shows all of them. A category that you click without a connection says that it waits. One that could not be saved says what is left to do, and a link to a category that is gone says so.
+
+### Known faults
+
+- Letters that you type while another note opens are lost. That takes about a tenth of a second, and longer on a busy Mac ([#453](https://github.com/laststance/corelive/issues/453)).
+- **Edit ▸ Undo** does nothing right after ⌘Return; ⌘Z works ([#341](https://github.com/laststance/corelive/issues/341)).
+- When you correct a finished line and then press **Undo** in Details, the old words come back in a line of their own ([#399](https://github.com/laststance/corelive/issues/399)).
+- When you type into a line in the same moment in which Undo opens it, the line can stay struck without its record. Its words stay ([#407](https://github.com/laststance/corelive/issues/407)).
+
+## [0.38.0] - 2027-01-01
+
+### Added
+
+- CoreLive is ready for its extension in the Chrome Web Store, which comes later. An extension that you added from the folder goes on working.
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
 - **Undo** beside a category that you deleted in **Settings ▸ Categories** brings it back with its note, its place and its subcategories. It is there until you make another change, open another section or close Settings. The message says where the writing, the subcategories and **Daily lines** go.
 - The search of Settings knows everyday words, such as "theme", "hotkey", "launch" and "mute". It names the setting, goes to it and marks it for a moment. It is in a narrow window too.
@@ -17,6 +60,7 @@
 - A category that you make in Settings leaves LiveEditor at your note. **Open it** beside the message goes to the new one.
 - **Sync details** is only there when this Mac has an account.
 - **Settings ▸ Connections** says that a connected AI agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model. It says so above the switch for Chrome too.
+- The small window in Chrome says from the start that a page goes to your finished lines in CoreLive, and that AI agents that you connect there can read it.
 
 ### Fixed
 
@@ -28,6 +72,12 @@
 - A screen reader says the value of a slider with its unit.
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
 - When another app moves the lines of a file that a note is linked to, every line stays. Before, one of two lines with the same words could go away with the next letter that you typed, and then from the file with ⌘S.
+
+### Known faults
+
+- Right after ⌘Return, **Edit ▸ Undo** and **Edit ▸ Redo** do nothing for the finished line. ⌘Z and ⇧⌘Z work ([#341](https://github.com/laststance/corelive/issues/341)).
+- When you correct the words of a finished line and then press **Undo** in Details, the words as you finished them come back in a line of their own, and the corrected line stays struck ([#399](https://github.com/laststance/corelive/issues/399)).
+- When you type into a line in the same moment in which Undo opens it, the line can stay struck without its record. Its words stay ([#407](https://github.com/laststance/corelive/issues/407)).
 
 ## [0.37.1] - 2027-01-01
 

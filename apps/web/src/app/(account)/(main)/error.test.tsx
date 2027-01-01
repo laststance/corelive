@@ -19,6 +19,8 @@ const playBrowser = (isSignedIn: boolean): void => {
 }
 beforeEach(() => {
   address.pathname = '/skil-tree'
+  // No test here looks into the search of the help.
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Offline')))
 })
 
 // Value: protects=one broken page leaves the sidebar and says what to press; fails_when=the message has no heading, no focus or no way out; no_claim=that Next.js keeps the layout, which QA covers.
@@ -53,7 +55,7 @@ test('a broken page of the Dashboard keeps its frame and offers two ways on', as
 })
 
 test.each([
-  [true, 'Go to Dashboard', '/home', 'Search your Journal', '/home#journal'],
+  [true, 'Dashboard', '/home', 'Search your Journal', '/home#journal'],
   // The Dashboard would only ask a visitor to sign in.
   [false, 'Start page', '/', 'Sign in', '/login'],
 ])(

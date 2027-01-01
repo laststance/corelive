@@ -37,14 +37,14 @@ export default async function StartPage() {
   const release = await getReleaseForPage()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pb-12 md:pb-16')}>
-      <div className="grid gap-8 pt-10 pb-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:pt-14">
-        <div>
-          <h1 className="type-hero text-balance">What you finish stays.</h1>
-          <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground">
-            {CORELIVE_SENTENCE} It is free.
-          </p>
+      <div className="pt-8 pb-8 lg:pt-12">
+        <h1 className="type-hero text-balance">What you finish stays.</h1>
+        <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground sm:text-xl">
+          {CORELIVE_SENTENCE} It is free.
+        </p>
+        <div className="mt-7">
+          <DownloadButton release={release} />
         </div>
-        <DownloadButton release={release} />
       </div>
       <TryNote />
 
@@ -57,9 +57,9 @@ export default async function StartPage() {
             What is a done notepad?
           </h2>
           <p className="mt-4 max-w-[44ch] type-lead text-pretty text-muted-foreground">
-            A place to write freely. ⌘ Enter finishes a line, and the finished
-            line stays with its day. A to-do list shows what is left. A done
-            notepad shows what you did.
+            A place to write freely. ⌘ Enter finishes a line, and the year keeps
+            it under its day. A to-do list shows what is left. A done notepad
+            shows what you did.
           </p>
         </section>
         <section aria-labelledby="left-out">

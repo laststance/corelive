@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event'
 import { useRef } from 'react'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
+import { useNoteKeyboard } from './noteKeyboard'
 import { UpdateLine } from './UpdateLine'
 
 // Testing Library waits for a real moment after each key.
@@ -70,6 +71,11 @@ async function mountLine({
   }
   function Note({ isUnsaved }: { isUnsaved: boolean }) {
     const note = useRef<HTMLTextAreaElement>(null)
+    const goBack = useNoteKeyboard(
+      note,
+      { title: null, onLeave: () => undefined },
+      () => false,
+    )
     return (
       <>
         <textarea ref={note} aria-label="Note" />
@@ -78,7 +84,7 @@ async function mountLine({
           note={note}
           hasStatusLine
           isUnsaved={isUnsaved}
-          onGoOn={() => note.current?.focus()}
+          onGoOn={goBack}
         />
       </>
     )

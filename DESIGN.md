@@ -33,10 +33,10 @@ colors:
 typography:
   hero:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
-    fontSize: 'clamp(40px, 5vw, 64px)'
+    fontSize: 'clamp(44px, calc(24px + 6.25vw), 96px)'
     fontWeight: 600
-    lineHeight: 1.05
-    letterSpacing: '-0.025em'
+    lineHeight: 1.02
+    letterSpacing: '-0.03em'
   h1:
     fontFamily: 'ui-sans-serif, system-ui, sans-serif'
     fontSize: '36px'
@@ -99,6 +99,11 @@ components:
     rounded: '{rounded.md}'
     padding: '8px 16px'
     height: '36px'
+  button-main-action:
+    backgroundColor: '{colors.action}'
+    textColor: '{colors.action-text}'
+    rounded: '{rounded.md}'
+    height: '52px'
   button-outline:
     backgroundColor: '{colors.paper}'
     textColor: '{colors.ink}'
@@ -150,6 +155,7 @@ The app is a window beside other work. It is small, it opens on the text, and it
 - Warm color in the heatmap only
 - Thin borders and very light shadows
 - 36px controls, and 44px on touch screens
+- On a public page, one thing leads: the title, and what it is for
 
 ## Colors
 
@@ -200,11 +206,11 @@ There is one family for everything people read, and a second one for numbers tha
 
 ### Hierarchy
 
-- **Hero** (600, 40px to 64px): the first line of the start page and of the download page.
+- **Hero** (600, 44px to 96px): the title of the start page, of the download page and of the help, and the last line of the first two. It grows with the window.
 - **H1** (600, 36px): the title of an article and of every other public page, and a section of the start page and of the download page.
 - **H2** (500, 24px): a section of every other page, and a group inside a section of the start and download pages.
 - **H3** (600, 18px): the title of a card.
-- **Lead** (400, 18px): the sentence below a hero or an H1.
+- **Lead** (400, 18px): the sentence below a hero or an H1. Below a hero it has 20px from `sm`.
 - **Body** (400, 15px): text that people read. Keep a line under 75 characters.
 - **Small** (400, 13px): times and explanations.
 - **Caption** (500, 12px, uppercase, 0.05em): badges, and the ends of a scale.
@@ -222,7 +228,7 @@ The Dashboard has a sidebar and one column that is at most 1180px wide, with 16p
 
 The Dashboard answers three questions: what I finished today, what my year looks like, and where a line from before is. What a person finished is one record at the left: Today, and the Journal with the days before. Activity stands beside it, 364px wide, and stays while they read on. Under 896px of room, Activity stands between Today and the Journal. The words of a person come before every chart, because they say more than a number. No line stands on the page twice, and a new account sees its first steps and its empty year, nothing else.
 
-Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines.
+Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines. Today goes on with every category, and says so beside its heading.
 
 LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 740 by 680px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place, with the search below it.
 
@@ -230,9 +236,11 @@ LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Set
 
 **The One Page Rule.** The sections of a page stand on the page with 32px and a 1px line between them. They have no box. A card is for something that stands alone: a dialog, an error, or a choice such as a palette.
 
-**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already.
+**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already. A search says what it found at the number of the Journal ("34 finished lines found"). Activity counts the whole year, and its heading says nothing about a search: more words there wrap, and push the year down.
 
-**The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.
+**The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high. Two controls of the public pages are larger, because they lead: the download is 52px high, and the search at the top of the help is 64px high from `lg`.
+
+**The First Glance Rule.** A public page shows one thing first, before anybody reads. Title, sentence and action stand together at the left, in this order, and nothing stands beside the title but a window of CoreLive. What the Mac needs, the version and the size are small and quiet, and always there before the download.
 
 ## Elevation & Depth
 
@@ -243,6 +251,7 @@ Surfaces are flat. A 1px border separates a card from the page, and dark mode ad
 - **Control** (`0 1px 2px 0 rgb(0 0 0 / 0.05)`): filled and outlined buttons, switches, and outlined toggles.
 - **Card** (`0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`): cards.
 - **Floating** (`0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`): dialogs. A menu uses the smaller `shadow-md`.
+- **Window** (`0 25px 50px -12px rgb(0 0 0 / 0.25)`): a window of CoreLive on a public page, as a picture or to try (`WINDOW_CLASS`). On dark paper a shadow does not show, so the border takes 20% of the ink there.
 
 ## Shapes
 
@@ -276,13 +285,15 @@ Plain and quiet. One filled button per view, and everything else is outlined or 
 
 ### The note field
 
-This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it. The mark keeps its width, because in a text field each row starts at the same edge: without the width, the place before the mark and the place before the words would look the same, and letters would go to the wrong one. The mark is a picture. A click on it puts the caret before the first word, and **Undo** opens the line again.
+This is the center of the app, and it is the window: no border and no box. The caret is the focus sign, so the field has no ring when it has the focus. The spelling marks of the browser are off. A finished line stays in place with a 1px strike that covers only the words and ends at the last letter. A check mark covers its `- [x]`, and the text itself keeps it. The mark keeps its width, because in a text field each row starts at the same edge: without the width, the place before the mark and the place before the words would look the same, and letters would go to the wrong one. The mark is a picture. A click on it puts the caret before the first word, and the save line answers: when the line was finished, with **Undo**.
 
 One row of controls stands above the note. The category is at the left. **Details**, **Your year**, **Window options** (⋯) and the button that closes the window are at the right. What a person sets once stands behind ⋯ or in Settings, never in the row. The free part of the row moves the window. With **Compact Header** the row uses the small control of 32px and is 37px high in place of 49px.
 
-One line of text, the save line, stands at the lower edge of the window, 40px high and in the same place at all times. It says what is saved, and has room for the next step: **Finish the line** while a line is open, **Undo** after a finished line, or **Retry** and **Copy writing** when a save failed. After the first line it leads to Your year, and after the second it names the key that brings the window back. It says "Saved" when the writing rests, and not between two words.
+One line of text, the save line, stands at the lower edge of the window, 40px high and in the same place at all times. It speaks about the line with the caret, for as long as the caret is there. In an open line it offers **Finish the line** with its key. In a finished line it says when that was, such as "Finished 17:05", with **Undo**, also days later. Nothing there leaves by a clock. Only the answer to a key goes away by itself, such as "Write a line first." Without such a line it says what is saved, and how to get the window back while somebody is new. A failed save comes before all of it, with **Retry** and **Copy writing**. It says "Saved" when the writing rests, and not between two words.
 
-Details and Your year stand in the quiet color until a line is finished, because both are empty before. The empty note says until then what belongs there and why; afterwards it only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
+The first finished line leads on in one sentence: "Finished. It is in Your year, under today." Your year is a link in it. Below it stands the key that brings the window back, because somebody may close it next.
+
+Until a line is finished, the sentence in the empty note is in ink and says what belongs there and why, and the whole row above it stands in the quiet color. Afterwards it is the other way round, and the sentence only names the key. An answer to what somebody just did stands in ink, and the state of saving in the quiet color. Under 400px the state loses the words that the button beside it says too.
 
 A finished line is closed. Someone who goes on typing at its end gets a new line, and so does text that comes without a key, such as dictated words or a paste. **Finish again** after Undo gives a line its old time, because a line belongs to its day. Somebody can still change the words of a finished line in the note. Its record keeps the words that were finished.
 
@@ -290,11 +301,15 @@ Command+Z right after a finish opens the line again, and Shift+Command+Z finishe
 
 ### Details
 
-**Back to note** stands where the note has its category, because the lists have the lines of all categories. What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it. The result of an action names the line, and stands in the place of the line below the note. The heading "Finished lines" is only read aloud when no other list stands above it, so the newest line stands high. Times are written as the Mac writes them. A button in a dialog has the name of what it does.
+**Back to note** stands where the note has its category, because the lists have the lines of all categories. What needs a decision comes first, then recovery copies, then the finished lines as one list under the headings of their days. The next lines come by themselves. A line that CoreLive Dashboard does not have yet says so in its own row. **Undo** beside a line opens it, and the row stays where it is until the view closes: it says "Open again in General", and its button finishes the line again. So no other row comes under the pointer, and the second half of a double-click does nothing. **Change category** is a menu on the row that starts on the category of the line. The search stands above the list at all times, and the name of a category finds its lines too. The result of every other action names the line, and stands in the place of the line below the note. The heading "Finished lines" is only read aloud when no other list stands above it, so the newest line stands high. Times are written as the Mac writes them. A button in a dialog has the name of what it does.
+
+### The keyboard
+
+It belongs to the note, or to the view over it, and one place in the code decides about it (`noteKeyboard.ts`). When a menu, a dialog or a view closes, or Settings opens from ⋯, the focus goes back to the note at the same caret, at the moment of closing and not after the fade. A press of the pointer on a button leaves the focus in the note. While a word is not confirmed, such as a Japanese one, the press ends it first. A letter that is typed while a button has the focus goes into the note behind what is selected there, and only Space and Return press the button, which somebody reached with the Tab key. From the choice of another note until it is open, the note before takes no letter and no finish. Escape leaves a view from every place in the window.
 
 ### Settings
 
-The window stays while LiveEditor is used, because there the effect of a setting is seen. It is a window of the Mac: its red button, Command+W and Escape put it away, and so does a click on another app. Escape first cancels a form or a search that is open. Its labels cannot be selected, and its scroll bar is thin. It has eight sections, named after what a person looks for: General, Appearance, LiveEditor, Shortcuts & sound, Daily lines, Categories, Connections and Account. The open one has a gray fill and bold text, also under the pointer. Help is a link at the foot of the list. A section begins with one plain sentence for somebody who does not know what its name means, and the sentence ends with **Read more**, which opens the article about it.
+The window stays until somebody closes it, so that the help, a page or a file that it opens never takes away the setting that it explains. It is a window of the Mac: its red button, Command+W and Escape put it away. While CoreLive is in front it stands above LiveEditor, because there the effect of a setting is seen, and the sign-in page stands above both. Another app that comes to the front covers it like any window. Only LiveEditor has a setting to hide then. Escape first cancels a form or a search that is open. Its labels cannot be selected, and its scroll bar is thin. It has eight sections, named after what a person looks for: General, Appearance, LiveEditor, Shortcuts & sound, Daily lines, Categories, Connections and Account. The open one has a gray fill and bold text, also under the pointer. Help is a link at the foot of the list. A section begins with one plain sentence for somebody who does not know what its name means, and the sentence ends with **Read more**, which opens the article about it.
 
 A search stands above the sections, and Command+F reaches it. Each setting has the everyday words for it in `settingsIndex.ts`, and a setting without an entry there does not compile. A result is the setting and not its section: a press goes to its control and marks its row for two seconds.
 
@@ -304,7 +319,15 @@ What a press did stands at the lower edge of the window with the next step: "“
 
 ### The note on the start page
 
-A visitor can use it without an account. It has the text field and the strike of the app, at 24px and with a 2px strike, in one frame (14px corners, 1px border) with the list of today beside it. The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and nothing else on the page moves. The headline above it is never struck, because a struck headline reads as deleted text.
+A visitor can use it without an account. It is a window of CoreLive, as wide as the page, and everything that a finished line changes stands in it: the note, today beside it, and the year below both. In the app the year is a view of its own. Here it is in the same window, so that a visitor sees with one look where the line goes.
+
+The top row has the names of LiveEditor. It is a picture, and nothing in it can be pressed, so all but the category stand in the quiet color. The note has the text field and the strike of the app, at 24px and with a 2px strike. Below it stands the save line, with what to do and what a reload takes away at the left, and **Finish the line** at the right. **Undo** and **Redo** appear at its left, so the button stays at the edge. The Tab key reaches **Finish the line** first. Under `md` the button stands above the words.
+
+The list, the 32px square, and the last square of the year follow the text of the note. The square changes its color in 400ms, and a pressed button stays under the finger: from the sixth line on, the list scrolls by itself, and it never scrolls the page. Under `lg` a longer list moves the year down. The headline above the window is never struck, because a struck headline reads as deleted text.
+
+### The blocks of the help
+
+Below the search stand eight blocks (`Card`, 14px corners), one for each part of the page: its name in H3, and how much is in it in the quiet color. They stand four in a row from `lg`, and two in a row under it. A block is a link to its part. Nobody has to read a list of links before they know what the help holds.
 
 ### The name and its stage
 
@@ -314,7 +337,7 @@ A version that a person reads has the word behind it, "0.37.0 Alpha" (`withStage
 
 ### Keys
 
-A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
+A page that explains a key shows it as `Key`: a 28px high box with a 1px border and 6px corners, with the sign and the word that is printed on the key (`⌘ command`, `⌥ option`, `⇧ shift`, `return`, `space`). A bare sign stands only in running text next to a word, as in "⌘ Enter". In the app and in the note on the start page, the menu of a button and the line below the note show the sign bare at the right, as the menus of macOS do. On a touch screen a button shows no keys.
 
 ### Answers on public pages
 
@@ -332,9 +355,9 @@ The first text that names a place in Settings has a quiet line below it that say
 
 A wrong address and a failed page stand in the frame of the website (`SiteMessage`), so the start page, Help and the sign-in are where they always are. A failed page of the Dashboard stands beside the sidebar. `global-error.tsx` draws the name and the message in the same measures by hand, because the styles and the router may be what failed.
 
-The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, and so does what happens by itself. The sentence above keeps its height. So nothing moves. An address that is a name we know, such as `/signup` or `/Download`, opens its page at once (`app/known-address`). Any other wrong address offers the page that was probably meant, or a search of the help for its words. A pressed button turns at its left edge until the page is there. Without a connection, the notice at the lower edge names the link that waits, with **Cancel**.
+The message says what happened, what is safe, and what to press. There is one filled button: **Try again**, and after a second failure the way out. When the whole site failed, **Try again** stays the filled one, because the other pages failed too. What a try has found out stands in the line below the buttons, with its time, and so does what happens by itself. The sentence above keeps its height. So nothing moves. An address that is a name we know, such as `/signup` or `/Download`, opens its page at once (`app/known-address`). One prepared page answers every other wrong address. Its sentence, **Start page** and **Search the help** come from the server and work without scripts. The scripts put the address and the page that was probably meant into places that are kept free for them, so nothing that can be pressed moves. The search field takes the words of the address when the help has something with all of them. A pressed button turns at its left edge until the page is there. Without a connection, the notice at the lower edge names the link that waits, with **Cancel**, on every page. On the Dashboard that is also a category, which stays on the same page: until it opens, the page stays where it is, because it still shows the lines from before.
 
-Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. Only one thing opens: while a link waits, the failed page promises nothing, and **Try again** gives the link up. A plain link, such as one to a place in another article, still ends on the error page of the browser.
+Without a connection every error page waits, and opens by itself when the website answers (`useRecovery`). Once somebody has gone on to another page, nothing opens behind their back. A pressed link of Next.js and a result of the help search wait too, and `OfflineNotice` says at the lower edge of the window which one. Only one thing opens: while a link waits, the failed page promises nothing for itself. After **Cancel** it asks the website again, and opens by itself. When a part of a page did not arrive, the page asks the website at once, and blames no connection that works. A plain link, such as one to a place in another article, still ends on the error page of the browser.
 
 ### Steps, pictures and troubles in the help
 
@@ -356,13 +379,13 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 ### The small window in Chrome
 
-One filled button, and the message below it in one sentence. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
+One filled button, and the message below it in one sentence. A quiet line above the button says from the start where the page goes, and that connected AI agents can read it, because a person has to know that before they press. The button names this line for a screen reader. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
 
 The pictures in the Chrome Web Store show the real windows at twice their size on the quiet fill, each with one sentence. The two promo pictures have the icon of the app, one finished line, and days of a year on dark paper.
 
 ### The heatmap
 
-One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
+One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. Beside one category, the day begins with the lines of that category, as its square counted them. It says how many lines the day has in all, and one button shows them. From Today, a day is whole from the start. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
 
 Where 53 weeks have no room beside each other, they stand in bands below each other: three beside the Journal and on a phone, two on a tablet. **Your year** in LiveEditor does the same. No day is ever outside the screen.
 
@@ -394,7 +417,7 @@ Bars are neutral, so that only the days have warm color. The dot of a category k
 
 One column of at most 400px, and from 1024px a drawing of an evening beside it. Every step has the same parts from top to bottom: what to do (H2), one sentence, the form, and one folded line of help for this very step. Nothing else stands on the page.
 
-The address and the password stand on one screen. A rule stands below its field from the start and gets a check mark when it is kept. What only the service can check, such as a stolen password, never gets one. The reason for a refusal takes its place. What is said about the whole form stands below the button, and about Google below the button for Google, so no button moves. Nothing is said to be sent before the service has answered. What the service has taken is never asked for again: when only the last answer is lost, a step without a field says what is done, such as "Your new password is saved", and offers the sign-in. A button is never off because of a mistake: a press says what is missing. Every code has the same step, whatever it is for.
+The address and the password stand on one screen. A rule stands below its field from the start and gets a check mark when it is kept. What only the service can check, such as a stolen password or a name that is free, never gets one. The reason for a refusal takes its place. What becomes of a press stands at the button that was pressed, whichever it was: why it did not work, that it takes long, and the check for a person. After **Stop waiting** the text names that button, and the keyboard is on it. Where a field or a filled button follows, one line is free for it from the start, so a message of one line moves neither. Nothing is said to be sent before the service has answered. What the service has taken is never asked for again: when only the last answer is lost, a step without a field says what is done, such as "Your new password is saved", and offers the sign-in. A button is never off because of a mistake: a press says what is missing. Every code has the same step, whatever it is for.
 
 The forms are ours (`components/auth/`), on the calls that Clerk documents. Only a step that they do not know shows Clerk's own form (`ClerkSteps.tsx`).
 
@@ -409,7 +432,7 @@ What CoreLive has to say about itself stands in one line between the note and th
 When several things want to be said, this is the order:
 
 1. Writing that is not saved. The save line says it, with **Retry** and **Copy writing**. Until it is saved, the line of an update is empty. It keeps its height, so nothing moves.
-2. The save line: the result of what somebody just did, then **Undo**, then saving and sync. A result of Details or Your year stands in its place, and the news goes away until the save line is back.
+2. The save line: the result of what somebody just did, then the line with the caret, then saving and sync. A result of Details or Your year stands in its place, and the news goes away until the save line is back.
 3. The Applications folder, because CoreLive cannot update from any other place.
 4. An update.
 

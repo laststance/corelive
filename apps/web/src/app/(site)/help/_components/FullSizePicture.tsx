@@ -93,7 +93,7 @@ export function FullSizePicture({
               light={light}
               dark={dark}
               alt={alt}
-              isFramed={false}
+              frame="none"
               width={width}
               height={height}
             />

@@ -166,8 +166,8 @@ export const LiveEditorSettings = function LiveEditorSettings({
   })
 
   // Reload native values on mount and whenever this window regains focus (the
-  // Settings popover hides on blur and persists, so another surface may have
-  // saved meanwhile). Saves from this window update the controls directly.
+  // window lives on when it is closed, so another surface may have saved
+  // meanwhile). Saves from this window update the controls directly.
   // The non-Electron branch is rendered via the early-return below, so it
   // never observes `isReady`; we only flip it after the IPC fetch resolves.
   useCycleEffect(() => {
@@ -262,7 +262,10 @@ export const LiveEditorSettings = function LiveEditorSettings({
     try {
       const opened = await window.settingsAPI?.config?.open()
       if (!opened) {
-        setError('config', 'Could not open the file. Please try again.')
+        setError(
+          'config',
+          'There is no such file yet, and CoreLive could not write one. Make room on your disk, and try again.',
+        )
       }
     } catch (err) {
       log.error('Failed to open config file:', err)

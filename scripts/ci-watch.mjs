@@ -25,6 +25,7 @@ export const REQUIRED = [
   'test',
   'typecheck',
   'Unit coverage 📊',
+  'E2E of the website',
   'Fallow (architecture)',
   'Fallow (dead-code)',
   'Fallow (dupes)',
@@ -54,6 +55,11 @@ const isFailed = ({ result }) =>
   ].includes(result)
 const isPassed = ({ result }) =>
   ['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(result)
+/** The slowest check takes 10 minutes. One of 2027-01-01 hung for 25, and nobody saw it. */
+const isStuck = ({ status, startedAt }, now) =>
+  status === 'IN_PROGRESS' && now - Date.parse(startedAt) > 20 * MINUTE
+const STUCK =
+  'has checks that run for more than 20 minutes, look whether they hang'
 const names = (checks) => checks.map(({ name }) => name).join(', ')
 
 /** Finds what is wrong with one open pull request. */
@@ -64,7 +70,8 @@ function findPullProblems(pull, required, now) {
       id: `#${pull.number} ${kind} ${pull.head}`,
       text: `#${pull.number} (${pull.branch}) ${text}`,
     })
-  const checks = newest(pull.checks)
+  // Vercel builds only main. What it says about another branch is no gate.
+  const checks = newest(pull.checks).filter(({ name }) => name !== 'Vercel')
   const age = (now - Date.parse(pull.committedAt)) / MINUTE
   const needed = required.map(
     (name) => checks.find((check) => check.name === name) ?? { name },
@@ -80,6 +87,8 @@ function findPullProblems(pull, required, now) {
   const missing = needed.filter(({ status }) => !status)
   if (missing.length > 0 && age > 10)
     add('missing', `waits for checks that never came: ${names(missing)}`)
+  const stuck = needed.filter((check) => isStuck(check, now))
+  if (stuck.length > 0) add('stuck', `${STUCK}: ${names(stuck)}`)
   if (pull.mergeable === 'CONFLICTING')
     add('conflict', 'has a conflict with main')
   const last = Math.max(
@@ -98,7 +107,10 @@ function findPullProblems(pull, required, now) {
 /** Finds what is wrong on `main`. Its runs can be cancelled by the next merge, so an older commit may be the last proven one. */
 function findMainProblems(commits, now) {
   for (const commit of commits) {
-    const checks = newest(commit.checks)
+    // Codecov calls 0.01% less coverage a failure. On a pull request it is worth a look, main is not broken by it.
+    const checks = newest(commit.checks).filter(
+      ({ name }) => !name.startsWith('codecov/'),
+    )
     const failed = checks.filter(isFailed)
     if (failed.length > 0)
       return [
@@ -108,6 +120,14 @@ function findMainProblems(commits, now) {
         },
       ]
     const needed = checks.filter(({ name }) => REQUIRED.includes(name))
+    const stuck = needed.filter((check) => isStuck(check, now))
+    if (stuck.length > 0)
+      return [
+        {
+          id: `main stuck ${commit.oid}`,
+          text: `main at ${commit.oid.slice(0, 8)} ${STUCK}: ${names(stuck)}`,
+        },
+      ]
     if (needed.some(({ name }) => name === 'build') && needed.every(isPassed)) {
       const waiting = commits.indexOf(commit)
       const since = Date.parse(commits[Math.max(waiting - 1, 0)].committedAt)
@@ -148,7 +168,7 @@ export function findProblems(state, now) {
   for (const pull of state.pulls)
     problems.push(...findPullProblems(pull, state.required, now))
   const waiting = state.runs
-    .filter(({ status }) => status === 'queued')
+    .filter(({ status, hasStarted }) => status === 'queued' && !hasStarted)
     .map((run) => ({
       ...run,
       minutes: Math.floor((now - Date.parse(run.updatedAt)) / MINUTE),
@@ -244,6 +264,12 @@ function readState() {
       status: run.status,
       conclusion: run.conclusion,
       updatedAt: run.updated_at,
+      // GitHub calls a run queued as long as one of its jobs waits.
+      hasStarted:
+        run.status === 'queued' &&
+        askGitHub(
+          `repos/${OWNER}/${NAME}/actions/runs/${run.id}/jobs?per_page=100`,
+        ).jobs.some(({ status }) => status !== 'queued'),
     })),
   }
 }

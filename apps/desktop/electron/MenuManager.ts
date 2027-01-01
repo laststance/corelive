@@ -8,6 +8,7 @@
  */
 
 import { DOCUMENTATION_URL } from '@corelive/desktop-contract/constants'
+import { EDITOR_KEYS } from '@corelive/desktop-contract/editor-keys'
 import {
   RELEASE_STAGE_NOTE,
   withStage,
@@ -77,6 +78,8 @@ export class MenuManager {
     private readonly openDetails: () => void = () => undefined,
     /** Opens Settings ▸ General, which has the answer of a check and the buttons of an update. */
     private readonly openUpdates: () => void = () => undefined,
+    /** Finishes the line with the caret in LiveEditor. */
+    private readonly finishLine: () => void = () => undefined,
   ) {
     this.windowManager = null
     this._configManager = null
@@ -254,6 +257,13 @@ export class MenuManager {
       submenu: [
         { label: 'Undo', accelerator: 'CmdOrCtrl+Z', role: 'undo' },
         { label: 'Redo', accelerator: 'Shift+CmdOrCtrl+Z', role: 'redo' },
+        { type: 'separator' },
+        {
+          label: 'Finish the Line',
+          // LiveEditor hears the key first and keeps it, so the menu only answers the pointer.
+          accelerator: 'CmdOrCtrl+Return',
+          click: (): void => this.finishLine(),
+        },
         { type: 'separator' },
         { label: 'Cut', accelerator: 'CmdOrCtrl+X', role: 'cut' },
         { label: 'Copy', accelerator: 'CmdOrCtrl+C', role: 'copy' },
@@ -510,10 +520,10 @@ export class MenuManager {
   }
 
   /**
-   * Lists the keys that work now: those of the menu, and the one the person chose for LiveEditor.
-   * Reading them from their source keeps this window from naming a key that does nothing.
-   * @returns One line for each key, such as `Command + S: Save to File`.
-   * @example this.listShortcuts() // => ['Option + Space: Show or Hide LiveEditor', …]
+   * Lists the keys that work now: those of LiveEditor as ⋯ shows them, then the other ones of the menu.
+   * The ones that a person can change are read from their source, so no line names a key that does nothing.
+   * @returns One line for each key, such as `Command + Return: Finish the line`.
+   * @example this.listShortcuts() // => ['Command + Return: Finish the line', …]
    */
   private listShortcuts(): string[] {
     const own = [
@@ -524,11 +534,15 @@ export class MenuManager {
       label,
       accelerator: this._configManager?.get<string>(`shortcuts.${key}`, ''),
     }))
+    const known = new Set<unknown>(
+      EDITOR_KEYS.map(({ accelerator }) => accelerator),
+    )
     const items = this.buildMenuTemplate()
       // The keys for text are the same in every app.
       .filter(({ label }) => label !== 'Edit')
       .flatMap(({ submenu }) => (Array.isArray(submenu) ? submenu : []))
-    return [...own, ...items]
+      .filter(({ accelerator }) => !known.has(accelerator))
+    return [...EDITOR_KEYS, ...own, ...items]
       .filter(({ accelerator }) => Boolean(accelerator))
       .map(
         ({ label, accelerator }) =>

@@ -84,7 +84,6 @@ async function createWorkspace(
       notes: { 1: text, 2: initial?.workText ?? 'Target writing' },
       boundAccountId: accountId,
       settings: {
-        liveEditorToastDurationMs: 5000,
         liveEditorClearOnComplete: clear,
         liveEditorClearDelayMs: 0,
       },

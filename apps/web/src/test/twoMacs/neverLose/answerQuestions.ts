@@ -20,7 +20,8 @@ export async function answerQuestions(
   const wanted =
     choice === 'this Mac'
       ? (['use-mac-value', 'choose-another-name', 'try-again'] as const)
-      : (['keep-dashboard-value', 'try-again'] as const)
+      : // A new category has no name on the website that could stay. The Mac asks only for another one.
+        (['keep-dashboard-value', 'try-again', 'choose-another-name'] as const)
   let isDeletionGivenUp = false
   for (const { id, type, actions } of (await mac.syncDetails()).rows) {
     const action = wanted.find((each) => actions.includes(each))

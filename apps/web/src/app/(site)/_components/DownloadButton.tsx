@@ -20,6 +20,19 @@ import { STANDALONE_LINK_CLASS, TEXT_LINK_CLASS } from './textLink'
 /** The address a phone or a PC hands over to the Mac; short enough to type there. */
 const DOWNLOAD_PAGE_ADDRESS = 'corelive.app/download'
 
+/**
+ * The main action of a public page: larger than every other control, as its title is larger than every
+ * other text. On a phone, "Share the link" and "Copy the link" still stand beside each other.
+ */
+const MAIN_ACTION_CLASS =
+  "h-13 text-base has-[>svg]:px-4 sm:text-[17px] sm:has-[>svg]:px-6 [&_svg:not([class*='size-'])]:size-5"
+
+/**
+ * The height of the button with its text, in a column and in a row. Every device has the same one: the server sends
+ * the button for a Mac, and the page must not move when the scripts put the address for the Mac in its place.
+ */
+const BLOCK_HEIGHT_CLASS = '@min-[30rem]:min-h-36 @min-[61rem]:min-h-13'
+
 /** The device never changes while a page is open. */
 const subscribeToNothing = () => (): void => {}
 
@@ -127,45 +140,55 @@ function OpenOnYourMac() {
   }
 
   return (
-    <>
-      <p>CoreLive runs on a Mac. Open this address there:</p>
-      <label htmlFor={addressId} className="sr-only">
-        Address of the download page
-      </label>
-      <input
-        id={addressId}
-        readOnly
-        value={DOWNLOAD_PAGE_ADDRESS}
-        onFocus={(event) => event.currentTarget.select()}
-        className="h-11 w-64 rounded-md border bg-transparent px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      />
-      {isScripted && (
-        <div className="flex flex-wrap gap-2">
-          {isShareable && (
-            <Button size="lg" onClick={shareAddress}>
-              <Share />
-              Share the link
-            </Button>
-          )}
-          <Button
-            size="lg"
-            variant={isShareable ? 'outline' : 'default'}
-            onClick={copyAddress}
-          >
-            {copyResult === 'copied' ? <Check /> : <Copy />}
-            Copy the link
-          </Button>
-        </div>
+    <div
+      className={cn(
+        BLOCK_HEIGHT_CLASS,
+        'flex flex-col items-start gap-3 @min-[61rem]:flex-row @min-[61rem]:items-center',
       )}
-      <p role="status" className="min-h-5 type-small text-muted-foreground">
-        {copyResult === 'copied' && 'Copied. Paste it on your Mac.'}
-        {copyResult === 'failed' &&
-          'The browser did not allow it. Select the address above and copy it.'}
+    >
+      <p className="@min-[61rem]:w-48 @min-[61rem]:shrink-0 @min-[61rem]:leading-snug">
+        CoreLive runs on a Mac. Open this address there:
       </p>
-      <div className="max-w-[48ch] type-small">
+      {/* The room for the buttons is there before the scripts, so that nothing below them moves. */}
+      <div className="flex min-h-27 flex-wrap items-center gap-x-2 gap-y-3 @min-[30rem]:min-h-13 @min-[61rem]:shrink-0">
+        <label htmlFor={addressId} className="sr-only">
+          Address of the download page
+        </label>
+        <input
+          id={addressId}
+          readOnly
+          value={DOWNLOAD_PAGE_ADDRESS}
+          onFocus={(event) => event.currentTarget.select()}
+          className="h-11 w-64 rounded-md border bg-transparent px-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+        {isScripted && (
+          <>
+            {isShareable && (
+              <Button className={MAIN_ACTION_CLASS} onClick={shareAddress}>
+                <Share />
+                Share the link
+              </Button>
+            )}
+            <Button
+              className={MAIN_ACTION_CLASS}
+              variant={isShareable ? 'outline' : 'default'}
+              onClick={copyAddress}
+            >
+              {copyResult === 'copied' ? <Check /> : <Copy />}
+              Copy the link
+            </Button>
+          </>
+        )}
+      </div>
+      <div className="max-w-[48ch] min-w-0 space-y-3 type-small text-muted-foreground @min-[30rem]:space-y-0.5 @min-[61rem]:max-w-none @min-[61rem]:leading-4">
+        <p role="status" className="min-h-5 @min-[30rem]:min-h-0">
+          {copyResult === 'copied' && 'Copied. Paste it on your Mac.'}
+          {copyResult === 'failed' &&
+            'The browser did not allow it. Select the address above and copy it.'}
+        </p>
         <NeededMac />
       </div>
-    </>
+    </div>
   )
 }
 
@@ -193,17 +216,23 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
 
   if (!isOnMac) {
     return (
-      <div className="flex flex-col items-start gap-3">
+      <div className="@container">
         <OpenOnYourMac />
       </div>
     )
   }
 
   return (
-    <>
-      <div className="flex flex-col items-start gap-3 pointer-coarse:hidden">
+    <div className="@container">
+      {/* What the Mac needs stands beside the button where it has room in two lines, and below it elsewhere. */}
+      <div
+        className={cn(
+          BLOCK_HEIGHT_CLASS,
+          'flex flex-col items-start gap-x-6 gap-y-3 @min-[61rem]:flex-row pointer-coarse:hidden',
+        )}
+      >
         {isIntel ? (
-          <p className="max-w-[40ch] type-body">
+          <p className="max-w-[40ch] type-body @min-[61rem]:min-h-13 @min-[61rem]:content-center">
             Your browser reports an Intel chip, and CoreLive does not run on
             one.{' '}
             <a href={address} className={TEXT_LINK_CLASS}>
@@ -213,7 +242,10 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
         ) : (
           <>
             {/* The border shows only where the Mac replaces all colors for more contrast. */}
-            <Button asChild size="lg" className="border border-transparent">
+            <Button
+              asChild
+              className={cn(MAIN_ACTION_CLASS, 'border border-transparent')}
+            >
               {/* A file and not a page, so the browser and not the router opens it. */}
               <a href={address} onClick={() => setIsPressed(true)}>
                 <Download />
@@ -222,8 +254,15 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
             </Button>
           </>
         )}
-        {/* The next step takes the place of the needs, so the page does not move under the pointer. */}
-        <div role="status" className="min-h-[4.25rem] max-w-[48ch] type-small">
+        {/* The next step takes the place of the needs. Its height is reserved, and beside the button the row
+            starts at the top, so nothing moves under the pointer. */}
+        <div
+          role="status"
+          className={cn(
+            'min-h-[4.25rem] max-w-[48ch] type-small @min-[61rem]:min-h-13 @min-[61rem]:max-w-[80ch] @min-[61rem]:content-center',
+            !isPressed && 'text-muted-foreground',
+          )}
+        >
           {isPressed ? (
             <p>
               {isInSafari
@@ -249,16 +288,14 @@ export function DownloadButton({ release }: { release: MacRelease | null }) {
           ) : (
             <>
               <NeededMac />
-              {downloadText && (
-                <p className="mt-1 text-muted-foreground">{downloadText}</p>
-              )}
+              {downloadText && <p className="mt-1">{downloadText}</p>}
             </>
           )}
         </div>
       </div>
-      <div className="hidden flex-col items-start gap-3 pointer-coarse:flex">
+      <div className="hidden pointer-coarse:block">
         <OpenOnYourMac />
       </div>
-    </>
+    </div>
   )
 }

@@ -12,7 +12,7 @@ import type {
   SyncOutcome,
 } from '@corelive/desktop-contract/category-sync'
 import {
-  deleteRefusalBody,
+  findDeletionRefusal,
   normalizeCategoryName,
   reparentRefusalResult,
   validateCategoryAction,
@@ -94,7 +94,8 @@ export function createFakeDashboard(initial: EditorCategory[]) {
             result: 'adopted',
             serverId: twin.id,
             current: {
-              name: twin.name,
+              // The contract takes the spaces off an older name, in the answers only.
+              name: twin.name.trim(),
               color: twin.color,
               parentId: twin.parentId,
             },
@@ -172,13 +173,8 @@ export function createFakeDashboard(initial: EditorCategory[]) {
             ? outcome(id, { result: 'applied', serverId: operation.serverId })
             : outcome(id, { result: 'forbidden' })
         }
-        if (target.isDefault) return outcome(id, { result: 'forbidden' })
-        const verdict = validateCategoryAction(asRows(), {
-          type: 'delete',
-          id: target.id,
-          destinationId: operation.destinationId,
-        })
-        if (!verdict.ok) return outcome(id, deleteRefusalBody(verdict))
+        const refusal = findDeletionRefusal(asRows(), target, operation)
+        if (refusal) return outcome(id, refusal)
         webDelete(target.id, operation.destinationId)
         return outcome(id, { result: 'applied', serverId: target.id })
       }

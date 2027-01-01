@@ -24,17 +24,16 @@ import {
 } from 'react'
 
 import { lineClock } from './clock'
-import type {
-  DurableEditorStore,
-  UndoneLine,
-} from './editor/DurableEditorStore'
+import type { DurableEditorStore } from './editor/DurableEditorStore'
 import { finishKeys } from './editor/isApplePlatform'
-import { FinishedLineRow } from './FinishedLineRow'
+import { FinishedLineRow, type ListedLine } from './FinishedLineRow'
 import {
   ActionMessage,
   type ActionFeedback,
   type NextAfterResult,
 } from './NativeFooter'
+import { focusStart } from './noteKeyboard'
+import { useOpenedRows, type ViewLineActions } from './openedRows'
 import {
   completionTime,
   nameCategory,
@@ -53,8 +52,6 @@ type Pages = {
 }
 /** How many lines a list shows at first, and how many come with each step. */
 const FIRST_COUNT = 50
-/** A search field stands above more lines than fit into a window. */
-const SEARCH_FROM = 20
 /** The headings of the lists. */
 const LIST_HEADING_CLASS =
   'w-fit rounded text-[15px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -236,14 +233,13 @@ function MoreRows({
 
 /** Shows what needs a decision first, then every finished line with Undo, and writing that was set aside.
  * Repairs open a focus-trapped dialog above this panel; Escape closes only the topmost surface.
- * @example <NativeDetails store={store} main={main} busy={busy} onClose={close} onUndo={undo} onSelect={select} onFeedback={announce} error={error} feedback={feedback} onDismiss={dismiss} />
+ * @example <NativeDetails store={store} main={main} busy={busy} lineActions={lineActions} onSelect={select} onFeedback={announce} error={error} feedback={feedback} onDismiss={dismiss} />
  */
 export function NativeDetails({
   store,
   main,
   busy,
-  onClose,
-  onUndo,
+  lineActions,
   onSelect,
   onFeedback,
   onWrite,
@@ -262,8 +258,7 @@ export function NativeDetails({
   /** The result of the last action. */
   feedback: ActionFeedback | null
   onDismiss: () => void
-  onClose: () => void
-  onUndo: (completion: UndoneLine) => Promise<void>
+  lineActions: ViewLineActions
   onSelect: (categoryId: string) => Promise<void>
   onFeedback: (text: string, next?: NextAfterResult) => void
   /** Leads to a note where a line can be written and finished. */
@@ -273,13 +268,9 @@ export function NativeDetails({
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const messageSlot = useRef<HTMLDivElement>(null)
-  /** A result that was there before Details opened has had its turn. */
-  const seenFeedback = useRef(feedback)
   const pane = useRef<HTMLDivElement>(null)
   /** Where the keyboard was last in Details, to return there after a command. */
   const lastFocused = useRef<HTMLElement | null>(null)
-  /** Where the focus was put back after a command; its result can arrive a moment later. */
-  const returnedTo = useRef<HTMLElement | null>(null)
   const repairOpener = useRef<HTMLElement | null>(null)
   const [counts, setCounts] = useState<Counts>({
     details: FIRST_COUNT,
@@ -310,36 +301,18 @@ export function NativeDetails({
     onDismiss()
     setRepair(next)
   }
+  useEffect(() => focusStart(heading.current), [])
   useEffect(() => {
-    heading.current?.focus()
-  }, [])
-  useEffect(() => {
-    // A running command keeps its buttons off, so the focus is settled when it is done. An open dialog
-    // keeps the focus and shows its own error.
+    // A running command keeps its buttons off, so the focus is settled when it is done. An open dialog keeps the
+    // focus and shows its own error.
     const isSettled = !busy && repair === null
-    const undoneBy =
-      feedback === seenFeedback.current ? undefined : feedback?.undoneBy
-    seenFeedback.current = isSettled ? feedback : seenFeedback.current
-    const focused = document.activeElement
-    // A pressed button that is off or gone drops the focus on the page, where Escape does nothing.
-    const isFocusLost = focused === document.body
-    // The Undo button goes away with its row. Someone who went on to another control keeps their
-    // place, and so does the Undo button in the header.
-    const isAtUndo =
-      focused === returnedTo.current ||
-      (focused === undoneBy && pane.current?.contains(focused) === true)
-    const showsMessage = isFocusLost
-      ? undoneBy !== undefined || error !== null
-      : undoneBy !== undefined && isAtUndo
-    const lastControl = lastFocused.current
-    returnedTo.current =
-      isSettled && isFocusLost && !showsMessage
-        ? lastControl?.isConnected && !lastControl.matches(':disabled')
-          ? lastControl
-          : heading.current
-        : null
-    const target = showsMessage ? messageSlot.current : returnedTo.current
-    const settledTarget = isSettled ? target : null
+    // A pressed button that was off drops the focus on the page, where Escape does nothing.
+    const isFocusLost = document.activeElement === document.body
+    const last = lastFocused.current
+    const control =
+      last?.isConnected && !last.matches(':disabled') ? last : heading.current
+    const target = error === null ? control : messageSlot.current
+    const settledTarget = isSettled && isFocusLost ? target : null
     settledTarget?.focus({ preventScroll: true })
   }, [feedback, error, repair, busy])
   /** The next rows of one list, or nothing when it shows all. */
@@ -378,13 +351,6 @@ export function NativeDetails({
         lastFocused.current = event.target
       }}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented && !repair) {
-          event.preventDefault()
-          event.stopPropagation()
-          onClose()
-        }
-      }}
     >
       <section
         id="completion-details"
@@ -467,12 +433,11 @@ export function NativeDetails({
           <FinishedLines
             page={data.pages.undo}
             categories={categories}
+            selectedCategoryId={main.workspace.selectedCategoryId}
             busy={busy || data.loading}
-            onUndo={onUndo}
-            onMove={(completion) => openRepair({ kind: 'move', completion })}
+            lineActions={lineActions}
             onWrite={onWrite}
             search={data.search}
-            isSearching={search !== '' || data.search !== ''}
             searchRequest={searchRequest}
             onType={onDismiss}
             onSearch={searchLines}
@@ -529,17 +494,16 @@ type More = { more: ReactNode }
  *
  * {@link NativeDetails} shows it in every state. The heading of a day stays in sight while its lines go by.
  * @param hasAccount - Rows say when CoreLive Dashboard does not have their line yet. Opened lines have no row here.
- * @example <FinishedLines page={page} categories={categories} busy={false} onUndo={undo} onMove={move} hasAccount={false} isAlone more={null} />
+ * @example <FinishedLines page={page} categories={categories} selectedCategoryId={id} busy={false} lineActions={lineActions} hasAccount={false} isAlone more={null} />
  */
 function FinishedLines({
   page,
   categories,
+  selectedCategoryId,
   busy,
-  onUndo,
-  onMove,
+  lineActions,
   onWrite,
   search,
-  isSearching,
   searchRequest,
   onType,
   onSearch,
@@ -549,14 +513,12 @@ function FinishedLines({
 }: {
   page: OfflineUndoPage
   categories: LocalCategory[]
+  selectedCategoryId: string
   busy: boolean
-  onUndo: (completion: UndoneLine) => Promise<void>
-  onMove: (completion: OfflineCompletion) => void
+  lineActions: ViewLineActions
   onWrite: () => void
   /** What the page was read for; empty for all lines. */
   search: string
-  /** Keeps the field, and the focus in it, until all lines are back. */
-  isSearching: boolean
   searchRequest: number
   onType: () => void
   onSearch: (text: string) => void
@@ -568,12 +530,22 @@ function FinishedLines({
   const clock = lineClock(timezone)
   const waitingIds = new Set(hasAccount ? page.waitingIds : [])
   const openedCount = hasAccount ? page.openedCount : 0
-  const days = new Map<string, OfflineCompletion[]>()
-  for (const completion of page.completions) {
-    const day = toLocalDayKey(new Date(completion.completedAt), timezone)
+  const { rowsOf, actions } = useOpenedRows<ListedLine>(
+    lineActions,
+    page.completions,
+    page.completions.length < page.total,
+  )
+  const rows = rowsOf(page.completions, (line) =>
+    `${line.title}\n${nameCategory(categories, line.categoryId ?? '')}`
+      .toLocaleLowerCase()
+      .includes(search.toLocaleLowerCase()),
+  )
+  const days = new Map<string, typeof rows>()
+  for (const row of rows) {
+    const day = toLocalDayKey(new Date(row.line.completedAt), timezone)
     const lines = days.get(day)
-    if (lines) lines.push(completion)
-    else days.set(day, [completion])
+    if (lines) lines.push(row)
+    else days.set(day, [row])
   }
   return (
     <section aria-labelledby="finished-lines-title" className="space-y-3">
@@ -585,7 +557,8 @@ function FinishedLines({
       >
         Finished lines
       </h3>
-      {(isSearching || searchRequest > 0 || page.total > SEARCH_FROM) && (
+      {/* Before the first line there is nothing to search, unless somebody asks for it with Command+F. */}
+      {(rows.length > 0 || search !== '' || searchRequest > 0) && (
         <SearchLines
           request={searchRequest}
           onType={onType}
@@ -595,12 +568,12 @@ function FinishedLines({
       {search !== '' ? (
         <p role="status" className="text-[13px] text-muted-foreground">
           {page.total === 0
-            ? `No finished line has “${search}” in it.`
+            ? `No finished line for “${search}”.`
             : page.total === 1
-              ? `1 finished line has “${search}” in it.`
-              : `${page.total} finished lines have “${search}” in them.`}
+              ? `1 finished line for “${search}”.`
+              : `${page.total} finished lines for “${search}”.`}
         </p>
-      ) : page.total === 0 ? (
+      ) : rows.length === 0 ? (
         <>
           <p>Write a line and press {finishKeys()}. It shows up here.</p>
           <Button size="sm" onClick={onWrite}>
@@ -615,7 +588,7 @@ function FinishedLines({
             : `${openedCount} lines that you opened again are still on CoreLive Dashboard. The next sync takes them out.`}
         </p>
       )}
-      {[...days].map(([day, completions]) => (
+      {[...days].map(([day, dayRows]) => (
         <div key={day}>
           <h4
             // The list has 16px above it, and the browser would stop this below them.
@@ -628,16 +601,16 @@ function FinishedLines({
                 : formatCalendarDay(day, 'longWithWeekday')}
           </h4>
           <ul>
-            {completions.map((completion) => (
+            {dayRows.map((row) => (
               <FinishedLineRow
-                key={completion.id}
-                line={completion}
+                key={row.key}
+                row={row}
                 clock={clock}
                 categories={categories}
+                selectedCategoryId={selectedCategoryId}
                 busy={busy}
-                note={waitingIds.has(completion.id) ? 'Waits to sync' : null}
-                onUndo={onUndo}
-                onMove={onMove}
+                note={waitingIds.has(row.line.id) ? 'Waits to sync' : null}
+                {...actions}
               />
             ))}
           </ul>
@@ -920,7 +893,7 @@ function PendingActions({
               onRepair(
                 source.removed
                   ? { kind: 'category', source }
-                  : { kind: 'move', completion, isRefused: true },
+                  : { kind: 'move', completion },
               )
           }}
         >

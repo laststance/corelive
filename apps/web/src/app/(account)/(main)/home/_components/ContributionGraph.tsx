@@ -39,8 +39,7 @@ import {
   MONTH_PEAK_STROKE_PX,
 } from './HeatmapGrid'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
-import { readJournalLink, readJournalPeriod } from './journalLink'
-import { closeDay, openDay } from './openDay'
+import { closeDay, openDay, showWholeDay } from './openDay'
 import { narrowDays, readShownCategory } from './shownCategory'
 
 /** Number of days displayed in a week column. */
@@ -167,6 +166,8 @@ export const ContributionGraph = function ContributionGraph({
   const containerWidth = useObservedElementWidth(containerRef, showsGrid)
   const isCoarsePointer = useIsCoarsePointer()
   const [selectedDate, setSelectedDate] = useState<string | null>(null)
+  /** The open day shows every line, also while the page shows one category. */
+  const [isWholeDay, setIsWholeDay] = useState(false)
   const [focusedDay, setFocusedDay] = useState<string | null>(null)
   // `?date=YYYY-MM-DD` deep-link (INBOUND): validated via the same Zod schema
   // the server uses for `getDayDetail`, so invalid input is rejected with the
@@ -175,6 +176,12 @@ export const ContributionGraph = function ContributionGraph({
   // to `?date=`, which feeds a fresh `dateParam` here — but setSelectedDate to
   // the same value bails, so the two effects settle in one extra render, no loop.
   const dateParam = searchParams.get('date')
+  const wholeParam = searchParams.has('whole')
+
+  useCycleEffect(() => {
+    // It opens and closes with its day. Inside the open window, its button decides.
+    setIsWholeDay(wholeParam)
+  }, [dateParam, wholeParam])
 
   useCycleEffect(() => {
     // Closing the dialog when `?date=` is removed or invalidated keeps URL
@@ -286,7 +293,6 @@ export const ContributionGraph = function ContributionGraph({
                     ? describeDayCount(shownTotal)
                     : undefined
                 }
-                note={describeJournalScope(searchParams)}
                 categoryName={shownCategory?.name}
                 action={titleAction}
               />
@@ -385,11 +391,14 @@ export const ContributionGraph = function ContributionGraph({
         date={selectedDate}
         fallbackFocusRef={activityHeadingRef}
         startDay={startDay}
-        knownCount={
-          selectedDate
-            ? activity.dataByDate.get(selectedDate)?.count
-            : undefined
-        }
+        knownCount={countLinesOn(selectedDate, activity.dataByDate)}
+        category={shownCategory}
+        knownCategoryCount={countLinesOn(selectedDate, dataByDate)}
+        isWhole={isWholeDay}
+        onWholeChange={(isWhole) => {
+          setIsWholeDay(isWhole)
+          showWholeDay(isWhole)
+        }}
         onOpenChange={handleDayDetailOpenChange}
         onNavigate={handleNavigate}
       />
@@ -397,17 +406,15 @@ export const ContributionGraph = function ContributionGraph({
   )
 }
 
-/** Says behind the number of the year that it leaves no line out, when a search or a period narrows the Journal below:
- * both numbers stand on the same page.
- * @example describeJournalScope(new URLSearchParams('search=bank')) // => ', found or not'
+/** Reads how many lines the year counts on a day, for the window of that day.
+ * @returns Nothing without a day, and for one that the year does not have.
+ * @example countLinesOn('2026-12-31', dataByDate) // => 5
  */
-function describeJournalScope(
-  searchParams: Pick<URLSearchParams, 'get'>,
-): string {
-  const isJournalNarrower =
-    readJournalLink(searchParams, []).search !== '' ||
-    readJournalPeriod(searchParams).period !== 'all'
-  return isJournalNarrower ? ', found or not' : ''
+function countLinesOn(
+  day: string | null,
+  dataByDate: ReadonlyMap<string, HeatmapDay>,
+): number | undefined {
+  return day === null ? undefined : dataByDate.get(day)?.count
 }
 
 /**
@@ -625,11 +632,16 @@ function HeatmapLegend({
         ) : null}
         {startDay !== null && firstDay < startDay ? (
           <span className="flex items-center gap-1.5">
+            {/* The edge is not as pale as the days, or nobody sees the square on a white page. */}
             <span
               aria-hidden="true"
-              className="size-3 rounded-[2px] opacity-35"
-              style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[0] }}
-            />
+              className="size-3 rounded-[2px] border border-muted-foreground/50"
+            >
+              <span
+                className="block size-full opacity-35"
+                style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[0] }}
+              />
+            </span>
             Before your first line
           </span>
         ) : null}

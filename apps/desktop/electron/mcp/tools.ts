@@ -10,8 +10,6 @@ import {
   LIVE_EDITOR_TEXT_COLOR_PATTERN,
   LIVE_EDITOR_CLEAR_DELAY_MIN_MS,
   LIVE_EDITOR_CLEAR_DELAY_MAX_MS,
-  LIVE_EDITOR_TOAST_DURATION_MIN_MS,
-  LIVE_EDITOR_TOAST_DURATION_MAX_MS,
 } from '@corelive/desktop-contract/live-editor-constants'
 import { DraftRowSchema } from '@corelive/desktop-contract/offline-workspace'
 import { LocalCompletionProjectionSchema } from '@corelive/desktop-contract/offline-workspace-v2'
@@ -92,12 +90,17 @@ const editorPatch = z
       .int()
       .min(LIVE_EDITOR_CLEAR_DELAY_MIN_MS)
       .max(LIVE_EDITOR_CLEAR_DELAY_MAX_MS),
-    liveEditorToastDurationMs: z
-      .int()
-      .min(LIVE_EDITOR_TOAST_DURATION_MIN_MS)
-      .max(LIVE_EDITOR_TOAST_DURATION_MAX_MS),
   })
   .partial()
+
+/** What each tool that opens a window, a page or a dialog says about its place. */
+const BEHIND = {
+  window:
+    'It appears behind the window in use, and the user keeps the keyboard. One that is open already stays as it is. The answer says where it is, so tell the user.',
+  page: 'It opens behind the window in use, and the user keeps the keyboard. When the browser is in front, nothing opens, and the answer has the address for the user.',
+  dialog:
+    'It appears behind the window in use. While CoreLive is in front, nothing opens, and the answer names the menu item for the user.',
+}
 
 /** Defines one discoverable operation for both the stdio server and trusted app dispatcher.
  * @example tool('Read the selected category.', true, empty)
@@ -400,7 +403,7 @@ export const coreLiveTools = {
     empty,
   ),
   open_config_file: tool(
-    'Open the CoreLive configuration file with the default editor.',
+    'Open the CoreLive configuration file with the default editor, behind the window in use. When that editor is in front, nothing opens, and the answer has the path for the user.',
     false,
     empty,
   ),
@@ -410,7 +413,7 @@ export const coreLiveTools = {
     empty,
   ),
   open_sign_in: tool(
-    'Open the sign-in window for the user. The result reports that the window opened.',
+    `Open the sign-in window, in which the user signs in. ${BEHIND.window}`,
     false,
     empty,
   ),
@@ -516,7 +519,7 @@ export const coreLiveTools = {
     }),
   ),
   open_live_editor: tool(
-    'Request the LiveEditor window when the user asks to open it. The first window may still be loading.',
+    `Open LiveEditor when the user asks for it. ${BEHIND.window}`,
     false,
     empty,
   ),
@@ -526,17 +529,17 @@ export const coreLiveTools = {
     empty,
   ),
   open_dashboard: tool(
-    'Open the account dashboard in the browser.',
+    `Open the account dashboard in the browser. ${BEHIND.page}`,
     false,
     empty,
   ),
   open_exp: tool(
-    'Open EXP+ in the browser: each category with its finished lines, and what today added.',
+    `Open EXP+ in the browser: each category with its finished lines, and what today added. ${BEHIND.page}`,
     false,
     empty,
   ),
   open_settings: tool(
-    'Request CoreLive Settings. The first window may still be loading.',
+    `Open Settings when the user asks for it. ${BEHIND.window}`,
     false,
     empty,
   ),
@@ -560,24 +563,28 @@ export const coreLiveTools = {
     false,
     empty,
   ),
-  open_about: tool('Show the About CoreLive dialog.', false, empty),
+  open_about: tool(
+    `Show the About CoreLive dialog. ${BEHIND.dialog}`,
+    false,
+    empty,
+  ),
   show_keyboard_shortcuts: tool(
-    'Show the CoreLive keyboard shortcuts dialog.',
+    `Show the CoreLive keyboard shortcuts dialog. ${BEHIND.dialog}`,
     false,
     empty,
   ),
   open_documentation: tool(
-    'Open the CoreLive documentation in the browser.',
+    `Open the CoreLive documentation in the browser. ${BEHIND.page}`,
     false,
     empty,
   ),
   open_project_page: tool(
-    'Open the CoreLive website in the browser.',
+    `Open the CoreLive website in the browser. ${BEHIND.page}`,
     false,
     empty,
   ),
   open_issue_tracker: tool(
-    'Open the CoreLive issue tracker in the browser.',
+    `Open the CoreLive issue tracker in the browser. ${BEHIND.page}`,
     false,
     empty,
   ),
@@ -627,7 +634,7 @@ export const coreLiveTools = {
     z.strictObject(target),
   ),
   toggle_developer_tools: tool(
-    'Toggle the CoreLive developer tools in the chosen CoreLive window.',
+    'Toggle the CoreLive developer tools in the chosen CoreLive window. While CoreLive is in front, they only close, because opening them takes the keyboard.',
     false,
     z.strictObject(target),
   ),

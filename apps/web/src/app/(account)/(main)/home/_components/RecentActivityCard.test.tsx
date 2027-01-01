@@ -22,6 +22,21 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// Value: protects=no word of the program stands on the page; fails_when=the heading writes "undefined" in the place of a number that it does not get; no_claim=the numbers below the heading.
+test('beside one category, the heading of the last days names it and nothing else', () => {
+  // Act
+  render(
+    <RecentActivityCard
+      dataByDate={new Map()}
+      throughDate="2026-10-01"
+      categoryName="Work"
+    />,
+  )
+
+  // Assert
+  expect(screen.getByTitle('Work')).toHaveTextContent(/^in Work$/)
+})
+
 test('changing the period updates the dates, totals, and category breakdown together', () => {
   // Arrange
   const work = { id: 1, name: 'Work', color: 'blue' }

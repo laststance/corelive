@@ -141,11 +141,12 @@ export function CategoryManageDialog({
   const newButtonRef = useRef<HTMLButtonElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const returnFocus = useReturnFocus(openerRef)
-  const [isAskedToFinish, setIsAskedToFinish] = useState(false)
+  /** How often somebody has tried to leave the open form while it has a change in it. */
+  const [askedToFinish, setAskedToFinish] = useState(0)
 
   /** Takes the open form away. With `only` there is nothing else in the window, so it fades out with the form. */
   const leaveForm = (): void => {
-    setIsAskedToFinish(false)
+    setAskedToFinish(0)
     if (only === undefined) setForm(null)
     else onOpenChange(false)
   }
@@ -170,12 +171,12 @@ export function CategoryManageDialog({
     Boolean(contentRef.current?.querySelector('[data-unsaved]'))
   /** Does something else only when that throws no change away; else the open form says what is missing. */
   const unlessUnsaved = (start: () => void): void => {
-    if (hasUnsavedChange()) setIsAskedToFinish(true)
+    if (hasUnsavedChange()) setAskedToFinish((times) => times + 1)
     else start()
   }
   const openCreation = (parentId: number | null): void => {
     nextRequestId.current += 1
-    setIsAskedToFinish(false)
+    setAskedToFinish(0)
     setForm({ kind: 'create', requestId: nextRequestId.current, parentId })
   }
   const formRef = useRef(form)
@@ -313,7 +314,7 @@ export function CategoryManageDialog({
                     <CategoryEditor
                       category={category}
                       categories={categories}
-                      isAskedToFinish={isAskedToFinish}
+                      askedToFinish={askedToFinish}
                       isAlone={only !== undefined}
                       key={form.requestId}
                       onClose={() => closeEditor(form)}
@@ -336,7 +337,7 @@ export function CategoryManageDialog({
                       path={getCategoryPath(category, categories)}
                       onOpen={() =>
                         unlessUnsaved(() => {
-                          setIsAskedToFinish(false)
+                          setAskedToFinish(0)
                           nextRequestId.current += 1
                           setForm({
                             kind: 'edit',
@@ -374,7 +375,7 @@ export function CategoryManageDialog({
                   initialParentId={form.parentId}
                   autoFocus
                   draftRef={draftRef}
-                  isAskedToFinish={isAskedToFinish}
+                  askedToFinish={askedToFinish}
                   isAlone={only !== undefined}
                   onCancel={() => {
                     draftRef.current = null

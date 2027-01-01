@@ -7,15 +7,12 @@ import {
 import {
   DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS,
   DEFAULT_LIVE_EDITOR_FONT_SIZE_PX,
-  DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS,
   LIVE_EDITOR_CLEAR_DELAY_MAX_MS,
   LIVE_EDITOR_FONT_FAMILIES,
   LIVE_EDITOR_FONT_SIZE_MAX_PX,
   LIVE_EDITOR_FONT_SIZE_MIN_PX,
   LIVE_EDITOR_OPACITY_MIN,
   LIVE_EDITOR_TEXT_COLOR_PRESETS,
-  LIVE_EDITOR_TOAST_DURATION_MAX_MS,
-  LIVE_EDITOR_TOAST_DURATION_MIN_MS,
 } from '@corelive/desktop-contract/live-editor-constants'
 import {
   DAILY_LINE_MAX_LENGTH,
@@ -36,7 +33,7 @@ const seconds = (milliseconds: number): number => milliseconds / 1000
 export const MAC_SETTINGS: ReferencePage = {
   slug: 'mac-settings',
   title: 'Settings',
-  text: 'Press [[⌘,]] in CoreLive for Mac to open Settings. LiveEditor is the name of the window you write in. A change works at once, except where you see a Save button.',
+  text: 'Press [[⌘,]] in CoreLive for Mac to open Settings. LiveEditor is the name of the window you write in. A change works at once, except where you see a Save button. The window stays open until you close it with its red button, [[⌘W]] or [[esc]].',
   unit: ['setting or button', 'settings and buttons'],
   groups: [
     {
@@ -181,13 +178,8 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Clear delay',
-          text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**, and it is never longer than **Show Undo for**.`,
+          text: `How long a finished line stays before it leaves the note, up to ${seconds(LIVE_EDITOR_CLEAR_DELAY_MAX_MS)} seconds. It needs **Clear finished lines**.`,
           starts: `${seconds(DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS)} seconds`,
-        },
-        {
-          name: 'Show Undo for',
-          text: `How long **Undo** stays below the note after you finish a line, from ${seconds(LIVE_EDITOR_TOAST_DURATION_MIN_MS)} to ${seconds(LIVE_EDITOR_TOAST_DURATION_MAX_MS)} seconds. In **Details** you can undo at any time.`,
-          starts: `${seconds(DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS)} seconds`,
         },
       ],
     },
@@ -398,7 +390,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Choose another name',
-          text: 'Opens a field for a name that is not used yet.',
+          text: 'Opens a field for a name that is not used yet. When it is the only button, CoreLive Dashboard has the name for another category still, and the new one waits on this Mac.',
           also: ['Rename'],
         },
         { name: 'New name', text: 'The field for that name.' },

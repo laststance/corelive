@@ -66,6 +66,39 @@ test('runs that wait for a runner for 5 minutes or more are a problem', () => {
   ])
 })
 
+test('a run with a job that works already does not wait for a runner', () => {
+  expect(
+    find({
+      runs: [
+        {
+          event: 'workflow_dispatch',
+          status: 'queued',
+          hasStarted: true,
+          branch: 'fix/x',
+          updatedAt: at(9),
+        },
+      ],
+    }),
+  ).toEqual([])
+})
+
+test('Vercel counts on main and not on a pull request, because it builds only main', () => {
+  // Arrange
+  const vercel = {
+    name: 'Vercel',
+    status: 'COMPLETED',
+    result: 'FAILURE',
+    startedAt: at(9),
+    completedAt: at(9),
+  }
+
+  // Act / Assert
+  expect(find({ pulls: [pull({ checks: [...checks(), vercel] })] })).toEqual([])
+  expect(find({ main: [commit({ checks: [...checks(), vercel] })] })).toEqual([
+    'main is RED at 01234567 (fix: x): Vercel',
+  ])
+})
+
 test.each([
   [
     'a check has failed',
@@ -83,6 +116,20 @@ test.each([
     '#7 (fix/x) waits for checks that never came: build',
   ],
   [
+    'a check hangs',
+    {
+      checks: checks({
+        'E2E of the website': {
+          status: 'IN_PROGRESS',
+          result: null,
+          startedAt: at(21),
+          completedAt: null,
+        },
+      }),
+    },
+    '#7 (fix/x) has checks that run for more than 20 minutes, look whether they hang: E2E of the website',
+  ],
+  [
     'it has a conflict',
     { mergeable: 'CONFLICTING' },
     '#7 (fix/x) has a conflict with main',
@@ -94,6 +141,45 @@ test.each([
   ],
 ])('a pull request is a problem when %s', (_, changes, text) => {
   expect(find({ pulls: [pull(changes)] })).toEqual([text])
+})
+
+test('a check that hangs on main is a problem, also when the commit before it is green', () => {
+  // Arrange
+  const hangs = {
+    status: 'IN_PROGRESS',
+    result: null,
+    startedAt: at(21),
+    completedAt: null,
+  }
+
+  // Act / Assert
+  expect(
+    find({
+      main: [
+        commit({ committedAt: at(22), checks: checks({ build: hangs }) }),
+        commit({ oid: 'fedcba9876' }),
+      ],
+    }),
+  ).toEqual([
+    'main at 01234567 has checks that run for more than 20 minutes, look whether they hang: build',
+  ])
+})
+
+test('a check that runs for 19 minutes is no problem yet', () => {
+  // Arrange
+  const running = {
+    status: 'IN_PROGRESS',
+    result: null,
+    startedAt: at(19),
+    completedAt: null,
+  }
+
+  // Act / Assert
+  expect(
+    find({
+      pulls: [pull({ checks: checks({ 'E2E of the website': running }) })],
+    }),
+  ).toEqual([])
 })
 
 test('a check that was started again counts with its last result', () => {
@@ -115,6 +201,20 @@ test('a red main is a problem, also when a newer commit still runs', () => {
   // Act / Assert
   expect(find({ main: [running, red] })).toEqual([
     'main is RED at 01234567 (fix: x): build',
+  ])
+})
+
+test('less coverage is a problem of a pull request, and does not make main red', () => {
+  // Arrange
+  const less = [
+    ...checks(),
+    { ...checks()[0], name: 'codecov/project', result: 'FAILURE' },
+  ]
+
+  // Act / Assert
+  expect(find({ main: [commit({ checks: less })] })).toEqual([])
+  expect(find({ pulls: [pull({ checks: less })] })).toEqual([
+    '#7 (fix/x) has failed: codecov/project',
   ])
 })
 

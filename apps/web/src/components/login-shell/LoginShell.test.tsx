@@ -310,6 +310,12 @@ describe('LoginShell', () => {
     expect(
       screen.getByText('The browser took the wrong account.'),
     ).toBeVisible()
+    // The help stands in every state, and "Cancel" only in one.
+    expect(
+      screen.getByText(
+        'Press “Continue in your browser” once more, or “Open browser again”. The browser asks which account you want.',
+      ),
+    ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus()
 
     // Act: Escape only closes the help, and the sign-in goes on behind it.

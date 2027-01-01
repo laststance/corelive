@@ -46,6 +46,9 @@ export interface Picture {
   marks?: Scene['marks']
 }
 
+/** LiveEditor has saved by then, and the line below the note says so. */
+const SAVED_MS = 800
+
 /** Opens a section with the list on the left. */
 const open = (section: string): WindowStep => ({ click: section })
 
@@ -93,8 +96,7 @@ export const PICTURE_SCENES: Readonly<
     steps: [
       ...finish('Call the dentist'),
       { type: 'Water the plants' },
-      // The message about the finished line goes away, and the button for the next one comes.
-      { wait: 5500 },
+      { wait: SAVED_MS },
     ],
     marks: { 1: 'line:Water the plants', 2: 'Finish the line' },
   },
@@ -104,7 +106,7 @@ export const PICTURE_SCENES: Readonly<
     steps: [
       ...finish('Water the plants'),
       { type: 'Call the dentist' },
-      { wait: 5500 },
+      { wait: SAVED_MS },
     ],
     marks: {
       2: 'line:Water the plants',
@@ -119,8 +121,7 @@ export const PICTURE_SCENES: Readonly<
       { press: 'Enter' },
       ...finish('Water the plants'),
       { type: 'Plan the weekend' },
-      // The message about the finished line goes away, and the button for the next one comes.
-      { wait: 5500 },
+      { wait: SAVED_MS },
     ],
     marks: {
       1: 'Writing category',
@@ -161,7 +162,7 @@ export const PICTURE_SCENES: Readonly<
       { type: 'Plan the weekend' },
       { click: 'Details' },
     ],
-    marks: { 1: 'Details', 2: 'Finished lines', 3: 'Undo' },
+    marks: { 1: 'Details', 2: 'Search finished lines', 3: 'Undo' },
   },
   'two-finished-lines': {
     window: 'local-only',
@@ -276,7 +277,8 @@ export const PICTURE_SCENES: Readonly<
       { type: ' tonight' },
       { click: 'Not saved' },
     ],
-    marks: { 1: 'Not saved', 2: 'Retry', 3: 'Copy writing' },
+    // The step speaks about both buttons, and only the last one has a free way to its number.
+    marks: { 1: 'Not saved', 2: 'Retry', 3: 'Copy unsaved categories' },
   },
   recovery: {
     window: 'recovery',
@@ -307,7 +309,7 @@ export const PICTURE_SCENES: Readonly<
   chrome: {
     window: 'chrome',
     width: 340,
-    height: 330,
+    height: 380,
     steps: [],
   },
   dashboard: {
@@ -431,7 +433,11 @@ export const PICTURE_SCENES: Readonly<
   'settings-chrome': {
     window: 'settings',
     height: 560,
-    steps: [open('Connections'), { click: 'How to add it to Chrome' }],
+    steps: [
+      open('Connections'),
+      { click: 'How to add it to Chrome' },
+      { show: 'Show extension folder', below: 220 },
+    ],
     marks: {
       2: 'How to add it to Chrome',
       3: 'Show extension folder',
@@ -457,7 +463,7 @@ export const PICTURE_SCENES: Readonly<
   'settings-text': {
     window: 'settings',
     height: 460,
-    steps: [open('Appearance'), { show: 'LiveEditor font size', below: 120 }],
+    steps: [open('Appearance'), { show: 'Font size', below: 120 }],
     marks: {
       1: 'Appearance',
       2: 'title:Font',
@@ -479,13 +485,17 @@ export const PICTURE_SCENES: Readonly<
   },
   'settings-clear': {
     window: 'settings',
-    height: 340,
+    height: 420,
     steps: [
       open('LiveEditor'),
       { click: 'Clear finished lines' },
-      { show: 'LiveEditor clear delay', below: 80 },
+      { show: 'Clear delay', below: 200 },
     ],
-    marks: { 1: 'LiveEditor', 2: 'Clear finished lines', 3: 'Clear delay' },
+    marks: {
+      1: 'LiveEditor',
+      2: 'Clear finished lines',
+      3: 'title:Clear delay',
+    },
   },
   'settings-daily-lines': {
     window: 'settings',

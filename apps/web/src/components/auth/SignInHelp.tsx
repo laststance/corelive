@@ -13,6 +13,7 @@ export type HelpTopicName =
   | 'sign-in'
   | 'sign-up'
   | 'code-sign-in'
+  | 'code-reset'
   | 'code-new-browser'
   | 'code-sign-up'
   | 'new-password'
@@ -25,16 +26,16 @@ interface HelpTopic {
 }
 
 /** The questions about a code. Only the one about the mailbox has another answer for each code.
- * @example codeHelp('Press “Change the address”, and take one that you can open.')
+ * @param isNewAddress - Whether nobody has used the address yet. Then a typing mistake in it is the likeliest cause.
+ * @example codeHelp('Press “Change the address”, and take one that you can open.', true)
  */
-function codeHelp(withoutMailbox: string): HelpTopic {
+function codeHelp(withoutMailbox: string, isNewAddress = false): HelpTopic {
   return {
     title: 'No code, or it does not work?',
     items: [
       {
         question: 'The code does not arrive.',
-        answer:
-          'Look into the spam folder. Then send a new code, which is possible every half minute.',
+        answer: `${isNewAddress ? 'Look whether the address above is right, and look into the spam folder.' : 'Look into the spam folder.'} Then send a new code, which is possible every half minute.`,
       },
       {
         question: 'The code is refused.',
@@ -104,11 +105,15 @@ const ANSWERS: Record<HelpTopicName, HelpTopic> = {
   'code-sign-in': codeHelp(
     'Go back, and use your password. “Continue with Google” works too, when your Google account has the same address.',
   ),
+  'code-reset': codeHelp(
+    '“Continue with Google” signs you in without a password, when your Google account has the same address. Or use a browser in which you are still signed in.',
+  ),
   'code-new-browser': codeHelp(
     'A browser in which you signed in before asks for no code. “Continue with Google” works too, when your Google account has the same address.',
   ),
   'code-sign-up': codeHelp(
     'Press “Change the address”, and take one that you can open.',
+    true,
   ),
   'new-password': {
     title: 'Questions about the new password?',
@@ -136,7 +141,7 @@ const ANSWERS: Record<HelpTopicName, HelpTopic> = {
       {
         question: 'The browser took the wrong account.',
         answer:
-          'Press “Cancel”, and then the button again. The browser asks which account you want.',
+          'Press “Continue in your browser” once more, or “Open browser again”. The browser asks which account you want.',
       },
       {
         question: 'Do I need an account?',

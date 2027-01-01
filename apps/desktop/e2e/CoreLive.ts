@@ -2,14 +2,17 @@
 import { execFileSync, type ChildProcess } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdirSync, readdirSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import type {
   MenuItem,
   MessageBoxOptions,
   MessageBoxReturnValue,
   OpenDialogReturnValue,
+  Rectangle,
 } from 'electron'
 import {
   _electron,
@@ -81,6 +84,8 @@ export class CoreLive {
     private readonly electron: ElectronApplication,
     private readonly liveEditor: Page,
     private readonly data: string,
+    /** The helper in the app that AI agents start. */
+    private readonly helper: string,
   ) {
     this.process = electron.process()
     this.note = liveEditor.getByRole('textbox', { name: 'Write one thing' })
@@ -139,7 +144,12 @@ export class CoreLive {
         if (!window) throw new Error('LiveEditor did not open.')
         return window
       })
-      return new CoreLive(electron, liveEditor, data)
+      return new CoreLive(
+        electron,
+        liveEditor,
+        data,
+        join(dirname(program), 'CoreLive.app/Contents/Helpers/corelive-mcp'),
+      )
     } catch (error) {
       process.kill('SIGKILL')
       throw error
@@ -235,6 +245,39 @@ export class CoreLive {
     )
   }
 
+  /** Lets an AI agent on this Mac use one tool, and reads what CoreLive answers it.
+   * @example await app.askAgent('open_settings') // => { status: 'opening', place: 'behind', … }
+   */
+  async askAgent(tool: string): Promise<unknown> {
+    const agent = new Client({ name: 'e2e', version: '1' })
+    await agent.connect(
+      new StdioClientTransport({
+        command: this.helper,
+        args: [`--user-data-dir=${this.data}`],
+        stderr: 'ignore',
+      }),
+    )
+    try {
+      return (await agent.callTool({ name: tool, arguments: {} }))
+        .structuredContent
+    } finally {
+      await agent.close()
+    }
+  }
+
+  /** Reads the titles of the windows that CoreLive shows, and of the one that has the keyboard.
+   * @example await app.readWindows() // => { open: ['CoreLive — Settings'], inUse: 'CoreLive — Settings' }
+   */
+  async readWindows(): Promise<{ open: string[]; inUse: string | undefined }> {
+    return this.electron.evaluate(({ BrowserWindow }) => ({
+      open: BrowserWindow.getAllWindows()
+        .filter((window) => window.isVisible())
+        .map((window) => window.getTitle())
+        .sort(),
+      inUse: BrowserWindow.getFocusedWindow()?.getTitle(),
+    }))
+  }
+
   /** Waits for a question or a message of macOS, and reads it.
    * @example await app.readDialog() // => { message: '“list.txt” was changed by another app.', … }
    */
@@ -324,6 +367,15 @@ export class CoreLive {
     await this.closeDetails()
   }
 
+  /** Tells whether LiveEditor shows the year in place of the note.
+   * @example await app.isYearOpen() // => false
+   */
+  async isYearOpen(): Promise<boolean> {
+    return this.liveEditor
+      .getByRole('region', { name: 'Your year' })
+      .isVisible()
+  }
+
   /** Moves a finished line to another category in Details, and goes back to the note.
    * @example await app.moveInDetails('Send the invoice', 'Work')
    */
@@ -334,12 +386,12 @@ export class CoreLive {
       .filter({ hasText: words })
       .getByRole('button', { name: 'Change category' })
       .click()
-    const question = this.liveEditor.getByRole('dialog', {
-      name: 'Change category',
+    const place = this.liveEditor.getByRole('option', {
+      name: category,
+      exact: true,
     })
-    await question.getByRole('combobox').selectOption(category)
-    await question.getByRole('button', { name: 'Move' }).click()
-    await question.waitFor({ state: 'hidden' })
+    await place.click()
+    await place.waitFor({ state: 'hidden' })
     await this.closeDetails()
   }
 
@@ -501,8 +553,26 @@ export class CoreLive {
    * @example await (await app.findSwitch('Clear finished lines')).click()
    */
   async findSwitch(name: string): Promise<Locator> {
+    return this.findSetting((settings) =>
+      settings.getByRole('switch', { name }),
+    )
+  }
+
+  /** Waits for the window Settings, and goes to the button that takes the keys of a shortcut.
+   * @param name - `Shortcut` or `Second shortcut`.
+   * @example const shortcut = await app.findShortcut('Shortcut'); await shortcut.click(); await shortcut.press('Backspace')
+   */
+  async findShortcut(name: string): Promise<Locator> {
+    return this.findSetting((settings) =>
+      settings.getByRole('button', { name, exact: true }),
+    )
+  }
+
+  private async findSetting(
+    find: (settings: Page) => Locator,
+  ): Promise<Locator> {
     const settings = await this.findSettings()
-    const found = settings.getByRole('switch', { name })
+    const found = find(settings)
     await settings.getByRole('switch').first().waitFor()
     // A wide window lists its sections, and a narrow one has a menu for them. 0.30.0 has none.
     const list = settings
@@ -516,6 +586,34 @@ export class CoreLive {
     for (const section of await menu.locator('option').allInnerTexts())
       if (!(await found.isVisible())) await menu.selectOption(section)
     return found
+  }
+
+  /** Reads what the Mac has of CoreLive outside its windows: two icons, and the keys that work in every app. ⌘M and ⌘N
+   * are there only while a window of CoreLive is in front.
+   * @example await app.readMac() // => { hasDockIcon: true, hasMenuBarIcon: true, shortcuts: ['Alt+Space'] }
+   */
+  async readMac(): Promise<{
+    hasDockIcon: boolean
+    hasMenuBarIcon: boolean
+    shortcuts: string[]
+  }> {
+    return this.electron.evaluate(() => {
+      const { hasDockIcon, menuBarIcons, shortcuts } = globalThis.outside
+      return {
+        hasDockIcon,
+        hasMenuBarIcon: menuBarIcons.size > 0,
+        shortcuts: [...shortcuts].sort(),
+      }
+    })
+  }
+
+  /** Lets another app have these keys, before CoreLive asks for them.
+   * @example await app.takeKeys('Control+Shift+B')
+   */
+  async takeKeys(keys: string): Promise<void> {
+    await this.electron.evaluate((_, keys) => {
+      globalThis.outside.takenKeys.add(keys)
+    }, keys)
   }
 
   /** Signs in and connects this Mac in Settings ▸ Account. The window for the sign-in finds a session that is there
@@ -592,6 +690,22 @@ export class CoreLive {
    */
   async setClock(moment: number): Promise<void> {
     await this.liveEditor.clock.setFixedTime(moment)
+  }
+
+  /** Moves LiveEditor and changes its size, as a person does with the pointer.
+   * @example await app.placeLiveEditor({ x: 140, y: 120, width: 520, height: 460 })
+   */
+  async placeLiveEditor(place: Rectangle): Promise<void> {
+    const window = await this.electron.browserWindow(this.liveEditor)
+    await window.evaluate((moved, place) => moved.setBounds(place), place)
+  }
+
+  /** Reads where LiveEditor is, and how large.
+   * @example await app.readPlace() // => { x: 140, y: 120, width: 520, height: 460 }
+   */
+  async readPlace(): Promise<Rectangle> {
+    const window = await this.electron.browserWindow(this.liveEditor)
+    return window.evaluate((open) => open.getBounds())
   }
 
   /** Hides LiveEditor and shows it again, as somebody who comes back to it. CoreLive then asks for news.
@@ -713,6 +827,13 @@ export class CoreLive {
     limit.abort()
   }
 
+  /** Asks CoreLive to end, as `kill` in Terminal and macOS do. It may still save.
+   * @example app.askToEnd()
+   */
+  askToEnd(): void {
+    this.process.kill('SIGTERM')
+  }
+
   /** Ends the process when it still runs, so that a failed test leaves none behind.
    * @example app.kill()
    */
@@ -736,6 +857,10 @@ declare global {
       options: MessageBoxOptions
       answer: (answer: MessageBoxReturnValue | OpenDialogReturnValue) => void
     }[]
+    hasDockIcon: boolean
+    menuBarIcons: Set<unknown>
+    shortcuts: Set<string>
+    takenKeys: Set<string>
     listMenu: () => {
       menu: string
       label: string

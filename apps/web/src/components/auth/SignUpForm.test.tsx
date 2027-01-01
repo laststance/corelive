@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { SignUpForm } from './SignUpForm'
+import { readWaitingNames } from './typedNames'
 
 /** Plays the object of Clerk that holds one sign-up. Each test says what the next call answers. */
 const signUp = vi.hoisted(() => ({
@@ -284,7 +285,12 @@ test('after Google only the username is missing', async () => {
   expect(screen.queryByLabelText('Password')).toBeNull()
   expect(screen.queryByRole('button', { name: /Google/ })).toBeNull()
 
-  expect(screen.getByText('hana.k@example.com')).toBeVisible()
+  // Somebody who only wanted to sign in learns that there was no account.
+  expect(
+    screen.getByText(/It has no CoreLive account yet\./),
+  ).toHaveTextContent(
+    'Google gave us hana.k@example.com. It has no CoreLive account yet. Choose a username to create one.',
+  )
 
   // Act: the name is suggested here too.
   expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
@@ -351,6 +357,25 @@ test('a rule gets its check mark as soon as it is kept', async () => {
 
   // Assert
   expect(field).toHaveAccessibleDescription('Done: 8 or more characters.')
+})
+
+// Value: protects=a check mark stands only beside what this page knows; fails_when=the form says "Done: You can sign in with it" about a name that somebody else has; no_claim=whether the name is free.
+test('the check mark of a username speaks of its letters, and promises nothing about the name', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  const field = screen.getByLabelText('Username')
+  expect(field).toHaveAccessibleDescription(
+    '4 or more letters, digits, - or _. You can sign in with it.',
+  )
+
+  // Act
+  await user.type(field, 'hana_k')
+
+  // Assert
+  expect(field).toHaveAccessibleDescription(
+    'Done: 4 or more letters, digits, - or _.',
+  )
 })
 
 /** Types an address and a password, and presses "Continue". */
@@ -427,14 +452,15 @@ function pressAndWait(name: string) {
     target: { value: 'my secret words' },
   })
   vi.useFakeTimers()
+  const button = screen.getByRole('button', { name })
+  fireEvent.click(button)
+  // Clerk looks for the place after the press, and it is at the pressed button.
   const place = document.getElementById('clerk-captcha')!
   vi.spyOn(place, 'offsetHeight', 'get').mockImplementation(() =>
     place.firstChild ? 68 : 0,
   )
   const remove = vi.fn(() => place.replaceChildren())
   vi.stubGlobal('turnstile', { remove })
-  const button = screen.getByRole('button', { name })
-  fireEvent.click(button)
   return {
     button,
     place,
@@ -447,9 +473,12 @@ function pressAndWait(name: string) {
 }
 
 // Value: protects=nobody leaves because the page waits for them in silence; fails_when=the check for a person stands there while the button turns, nothing says whose turn it is, or there is no way to stop; no_claim=the check itself.
-test.each(['Continue', 'Continue with Google'])(
-  'while the person is asked whether they are one, "%s" does not turn, the page says whose turn it is, and "Stop" keeps what was typed',
-  async (name) => {
+test.each([
+  ['Continue', 'form'],
+  ['Continue with Google', 'line for Google'],
+])(
+  'while the person is asked whether they are one, "%s" does not turn, the %s says whose turn it is, and "Stop" keeps what was typed',
+  async (name, where) => {
     // Arrange
     signUp.create.mockReturnValue(new Promise(() => undefined))
     signUp.authenticateWithRedirect.mockReturnValue(
@@ -463,9 +492,13 @@ test.each(['Continue', 'Continue with Google'])(
     await act(async () => vi.advanceTimersByTimeAsync(60_000))
 
     // Assert
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Tick the box above, and it goes on by itself. Stop',
+    const news = screen.getByText(
+      /^Tick the box above, and it goes on by itself\./,
     )
+    expect(news).toHaveTextContent(/Stop$/)
+    expect(place.closest('form') === null).toBe(where === 'line for Google')
+    expect(news.closest('form') === null).toBe(where === 'line for Google')
+    expect(document.querySelectorAll('#clerk-captcha')).toHaveLength(1)
     expect(button).toHaveAttribute('aria-busy', 'false')
     expect(button).toHaveAttribute('aria-disabled', 'true')
 
@@ -474,18 +507,46 @@ test.each(['Continue', 'Continue with Google'])(
     await act(async () => vi.advanceTimersByTimeAsync(0))
 
     // Assert: the question is gone with the room that Clerk has made for it.
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Stopped. Press the button to try again.',
-    )
+    expect(
+      screen.getByText(`Stopped. Press “${name}” to try again.`),
+    ).toBeVisible()
     expect(remove).toHaveBeenCalledExactlyOnceWith('#clerk-captcha')
     expect(place).not.toHaveAttribute('style')
-    expect(screen.getByRole('button', { name: 'Continue' })).toHaveFocus()
+    expect(button).toHaveFocus()
     expect(button).toHaveAttribute('aria-disabled', 'false')
     expect(screen.getByLabelText('Email address')).toHaveValue(
       'hana.k@example.com',
     )
     expect(screen.getByLabelText('Username')).toHaveValue('hana_k')
     expect(screen.getByLabelText('Password')).toHaveValue('my secret words')
+    vi.unstubAllGlobals()
+  },
+)
+
+// Value: protects=the check for a person can be answered; fails_when=its place at the pressed button comes only after Clerk was called, which then takes a check that nobody sees; no_claim=which check Clerk takes.
+test.each([
+  ['Continue with Google', false],
+  ['Continue', true],
+])(
+  'the place for the check is at “%s” when Clerk is called',
+  (name, isInForm) => {
+    // Arrange
+    const places: (boolean | null)[] = []
+    const look = async (): Promise<never> => {
+      const place = document.getElementById('clerk-captcha')
+      places.push(
+        place && !place.hidden ? place.closest('form') !== null : null,
+      )
+      return new Promise(() => undefined)
+    }
+    signUp.create.mockImplementation(look)
+    signUp.authenticateWithRedirect.mockImplementation(look)
+
+    // Act
+    pressAndWait(name)
+
+    // Assert
+    expect(places).toEqual([isInForm])
     vi.unstubAllGlobals()
   },
 )
@@ -795,10 +856,12 @@ test('a step after Google that asks for more than a username goes to the form of
   )
 })
 
-test('a reload after the account was made offers only the sign-in', () => {
+// Value: protects=an account that is made can be entered; fails_when=the way out leads to the filled sign-up, which can only refuse the address; no_claim=how the sign-in goes on.
+test('a reload after the account was made offers only the sign-in', async () => {
   // Arrange
   window.history.replaceState(null, '', '/sign-up#next')
   signUp.status = 'complete'
+  signUp.emailAddress = 'hana.k@example.com'
 
   // Act
   show()
@@ -808,6 +871,18 @@ test('a reload after the account was made offers only the sign-in', () => {
     screen.getByRole('heading', { name: 'Your account is ready' }),
   ).toBeVisible()
   expect(screen.queryByLabelText('Password')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Start again' })).toBeNull()
+
+  // Act
+  const link = screen.getByRole('link', { name: 'Go to the sign-in' })
+  expect(link).toHaveAttribute('href', '/login')
+  link.addEventListener('click', (event) => event.preventDefault())
+  await userEvent.click(link)
+
+  // Assert
+  expect(readWaitingNames('sign-in')).toEqual({
+    emailAddress: 'hana.k@example.com',
+  })
 })
 
 // Value: protects=somebody who said no at Google knows why they are back; fails_when=the form stands there as if nothing had happened; no_claim=what Google says.

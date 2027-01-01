@@ -141,6 +141,7 @@ async function createFixture() {
     rejectedNames,
     log,
     settle,
+    wake: (): void => loop.wake(),
     command,
   }
 }
@@ -256,4 +257,144 @@ test('category batches go before completion batches and a completion carries its
   expect(
     fixture.transport.apply.mock.calls[0]![0].operations[0]!.categoryId,
   ).toBe(ideasServerId)
+})
+
+test('a change that the website refuses each time goes up with the next syncs, and not again at once', async () => {
+  // Arrange: the website refuses a free name, as one with a newer rule would.
+  const fixture = await createFixture()
+  const ideas = randomUUID()
+  await fixture.command({
+    type: 'categoryCreate',
+    categoryId: ideas,
+    name: 'Ideas',
+    color: 'rose',
+    parentId: null,
+  })
+  await fixture.settle()
+  fixture.transport.categoryApply.mockImplementation(
+    async ({ operations }) => ({
+      receipts: operations.map(({ operationId }) => ({
+        kind: 'category' as const,
+        operationId,
+        result: 'name-taken' as const,
+      })),
+    }),
+  )
+  fixture.transport.categoryApply.mockClear()
+  await fixture.command({
+    type: 'categoryRename',
+    categoryId: ideas,
+    name: 'Plans',
+  })
+
+  const { calls } = fixture.transport.categoryApply.mock
+
+  // Act
+  await fixture.settle()
+  await new Promise((done) => setTimeout(done, 1_000))
+  const afterASecond = calls.length
+  await new Promise((done) => setTimeout(done, 1_000))
+  const afterTwoSeconds = calls.length
+  await fixture.settle()
+
+  // Assert
+  expect(afterASecond).toBeGreaterThan(0)
+  expect(afterTwoSeconds).toBe(afterASecond)
+  expect(calls.length).toBeGreaterThan(afterTwoSeconds)
+  const details = await fixture.worker.call('syncDetails', null)
+  expect(details.rows).toMatchObject([
+    { type: 'name-taken', macValue: 'Plans', dashboardValue: 'Ideas' },
+  ])
+})
+
+test('a change that was made while a request had no answer goes up right after the answer', async () => {
+  // Arrange: the first request breaks off, and the website refuses it when it comes again.
+  const fixture = await createFixture()
+  const ideas = randomUUID()
+  await fixture.command({
+    type: 'categoryCreate',
+    categoryId: ideas,
+    name: 'Ideas',
+    color: 'rose',
+    parentId: null,
+  })
+  await fixture.settle()
+  await fixture.settle()
+  await fixture.command({
+    type: 'categoryRename',
+    categoryId: ideas,
+    name: 'Plans',
+  })
+  let isFirst = true
+  fixture.transport.categoryApply.mockImplementation(async ({ operations }) => {
+    if (isFirst) {
+      isFirst = false
+      await fixture.command({
+        type: 'categoryRecolor',
+        categoryId: ideas,
+        color: 'amber',
+      })
+      throw Object.assign(new Error('offline'), { code: 'NETWORK' })
+    }
+    return {
+      receipts: operations.flatMap((operation) =>
+        operation.type === 'rename'
+          ? [
+              {
+                kind: 'category' as const,
+                operationId: operation.operationId,
+                result: 'name-taken' as const,
+              },
+            ]
+          : fixture.dashboard.apply([operation]).receipts,
+      ),
+    }
+  })
+
+  // Act
+  fixture.wake()
+
+  // Assert: the regular sync would come after 50 seconds.
+  await vi.waitFor(
+    () =>
+      expect(
+        fixture.dashboard.categories().find(({ name }) => name === 'Ideas'),
+      ).toMatchObject({ color: 'amber' }),
+    { timeout: 15_000, interval: 100 },
+  )
+}, 20_000)
+
+test('a parked new category that would take an old place is not sent again by itself', async () => {
+  // Arrange: Work is deleted into Plans, and Plans is Work now. The website rejects the request.
+  const fixture = await createFixture()
+  const [work, plans] = [randomUUID(), randomUUID()]
+  const create = { type: 'categoryCreate', color: 'blue', parentId: null }
+  await fixture.command({ ...create, categoryId: work, name: 'Work' })
+  await fixture.settle()
+  await fixture.settle()
+  await fixture.command({ ...create, categoryId: plans, name: 'Plans' })
+  await fixture.command({
+    type: 'categoryDelete',
+    categoryId: work,
+    destinationId: plans,
+  })
+  await fixture.command({
+    type: 'categoryRename',
+    categoryId: plans,
+    name: 'Work',
+  })
+  fixture.rejectedNames.add('Work')
+  await fixture.settle()
+  await fixture.settle()
+  const before = fixture.transport.categoryApply.mock.calls.length
+
+  // Act
+  await fixture.settle()
+  await fixture.settle()
+
+  // Assert
+  expect(fixture.transport.categoryApply).toHaveBeenCalledTimes(before)
+  expect((await fixture.worker.call('syncDetails', null)).rows).toMatchObject([
+    { type: 'parked', actions: ['try-again'] },
+  ])
 })
