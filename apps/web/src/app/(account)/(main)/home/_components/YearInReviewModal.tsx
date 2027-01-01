@@ -259,8 +259,8 @@ export const YearInReviewModal = function YearInReviewModal({
           <div className="space-y-2">
             <h3 className="text-sm font-medium">Month by month</h3>
             <ol className="flex h-32 items-stretch gap-1.5">
-              {months.map((count, index) => {
-                const month = MONTH_NAMES[index]
+              {MONTH_NAMES.map((month, index) => {
+                const count = months[index] ?? 0
                 return (
                   <li
                     key={month}
@@ -274,10 +274,8 @@ export const YearInReviewModal = function YearInReviewModal({
                       style={{ height: `${(count / largestMonth) * 80}px` }}
                     />
                     <span aria-hidden="true">
-                      {month?.slice(0, 1)}
-                      <span className="max-sm:hidden">
-                        {month?.slice(1, 3)}
-                      </span>
+                      {month.slice(0, 1)}
+                      <span className="max-sm:hidden">{month.slice(1, 3)}</span>
                     </span>
                     <span className="sr-only">
                       {`${month}: ${describeDayCount(count)}`}
