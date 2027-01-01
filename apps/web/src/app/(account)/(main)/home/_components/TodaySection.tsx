@@ -137,8 +137,8 @@ export function TodaySection({
               {formatCalendarDay(day, 'longWithWeekday')}
             </time>
             {today.isOffline && lines.length > 0 ? (
-              // In the place of the sentence below, so nothing moves.
-              <span role="status" className="max-sm:block">
+              // In the place of the sentence below, so nothing moves. `OfflineNotice` need not say it once more.
+              <span role="status" data-page-news className="max-sm:block">
                 <span aria-hidden="true" className="max-sm:hidden">
                   {' · '}
                 </span>
@@ -408,7 +408,7 @@ function TodayUnavailable({
 }) {
   if (isOffline)
     return (
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" data-page-news className="text-sm text-muted-foreground">
         You are offline. Today shows up when you are back online.
       </p>
     )

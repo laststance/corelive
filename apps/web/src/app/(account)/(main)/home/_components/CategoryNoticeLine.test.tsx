@@ -61,3 +61,28 @@ test('an Undo that is on its way stays so on the next page, and its refusal show
     /^Work is called Job now\..+/,
   )
 })
+
+// Value: protects=a message that was read goes; fails_when=the news of a change stay at the end of the sidebar until the next one; no_claim=a way back after it was put away.
+test('the news of a change can be put away', async () => {
+  // Arrange
+  const client = new QueryClient()
+  setCategoryNotice(client, {
+    text: 'Garden is added.',
+    undo: { kind: 'create', id: 9, after: { name: 'Garden' } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <CategoryNoticeLine />
+    </QueryClientProvider>,
+  )
+
+  // Act
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Put this message away' }),
+  )
+
+  // Assert
+  expect(screen.queryByText('Garden is added.')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
+  expect(screen.getByRole('status')).toHaveFocus()
+})

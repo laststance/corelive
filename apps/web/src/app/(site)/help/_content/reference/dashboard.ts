@@ -371,6 +371,10 @@ export const DASHBOARD: ReferencePage = {
           text: 'Deletes a category. First you choose where its finished lines go. **Undo** brings it back with its lines. A Mac that has synced in between goes on showing its older lines in the other category.',
         },
         {
+          name: 'Put this message away',
+          text: 'The cross beside **Undo**, after a change of a category. The message goes, and the change stays.',
+        },
+        {
           name: 'Move finished lines to',
           text: 'The category that gets the finished lines.',
           fromData: [

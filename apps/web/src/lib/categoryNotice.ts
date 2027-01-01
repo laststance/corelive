@@ -188,6 +188,12 @@ function learnRevisions(
     .toReversed()
 }
 
+/** Takes all news away, with every way back, because the person who read them says so.
+ * @example putNewsAway(queryClient)
+ */
+export const putNewsAway = (queryClient: QueryClient): void =>
+  setNews(queryClient, NO_NEWS)
+
 /** Takes news away that offer nothing to press, when a person goes on to something else.
  * @example forgetPlainNotice(queryClient)
  */

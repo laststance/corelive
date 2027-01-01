@@ -6,7 +6,6 @@ import { useSearchParams } from 'next/navigation'
 import type * as React from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { match } from 'ts-pattern'
 
 import { DAY_LEVELS } from '@/app/(account)/(main)/_components/PageHelp'
 import { MacDownloadLink } from '@/components/MacDownloadLink'
@@ -281,33 +280,23 @@ export const ContributionGraph = function ContributionGraph({
                 headingRef={activityHeadingRef}
                 summary={
                   hasData && (total > 0 || !isCurrentDay || isError || isPaused)
-                    ? describeDayCount(shownTotal)
+                    ? describeYearCount(shownTotal, searchParams)
                     : undefined
                 }
                 categoryName={shownCategory?.name}
                 action={titleAction}
               />
             }
-            description={match({
-              isNewAccount,
-              isPast,
-              hasDays: showsGrid || isLoading,
-            })
-              .with(
-                { isNewAccount: true },
-                () => 'A day gets its color when you finish a line.',
-              )
-              .with(
-                { isPast: true },
-                () =>
-                  `${formatCalendarDay(firstDay)} – ${formatCalendarDay(lastDay)}`,
-              )
-              // Without the grid there is no day to choose.
-              .with({ hasDays: false }, () => 'The last 365 days')
-              .otherwise(
-                () =>
-                  `From ${formatCalendarDay(firstDay)} until today. Choose a day.`,
-              )}
+            description={
+              <ActivityDescription
+                isNewAccount={isNewAccount}
+                isOld={isPaused && hasData}
+                isPast={isPast}
+                hasDays={showsGrid || isLoading}
+                firstDay={firstDay}
+                lastDay={lastDay}
+              />
+            }
             actions={
               <div
                 className={cn(
@@ -378,7 +367,12 @@ export const ContributionGraph = function ContributionGraph({
                   )
                 })}
               </div>
-              <HeatmapLegend isOneCategory={shownCategory !== null} />
+              <HeatmapLegend
+                isOneCategory={shownCategory !== null}
+                hasPeaks={total > 0}
+                startDay={activity.firstDay}
+                firstDay={firstDay}
+              />
             </div>
           ) : null}
         </HomeSection>
@@ -399,6 +393,57 @@ export const ContributionGraph = function ContributionGraph({
   )
 }
 
+/** Counts the lines of the year, and says that none is left out when a search or a period narrows the Journal below:
+ * its number stands on the same page.
+ * @example describeYearCount(829, new URLSearchParams('search=bank')) // => '829 finished lines, found or not'
+ */
+function describeYearCount(
+  count: number,
+  searchParams: Pick<URLSearchParams, 'has'>,
+): string {
+  const isJournalNarrower =
+    searchParams.has('search') || searchParams.has('period')
+  return `${describeDayCount(count)}${isJournalNarrower ? ', found or not' : ''}`
+}
+
+/**
+ * The line below the heading: which days stand here, or how old they are.
+ *
+ * {@link ContributionGraph} shows it. That the connection is gone stands in this place too, because a row of its own
+ * would push the days down.
+ * @param isOld - There is no connection, and the days are from the last time that they loaded.
+ * @param hasDays - Without the grid there is no day to choose.
+ * @example <ActivityDescription isNewAccount={false} isOld={false} isPast={false} hasDays firstDay="2026-01-02" lastDay="2027-01-01" />
+ */
+function ActivityDescription({
+  isNewAccount,
+  isOld,
+  isPast,
+  hasDays,
+  firstDay,
+  lastDay,
+}: {
+  isNewAccount: boolean
+  isOld: boolean
+  isPast: boolean
+  hasDays: boolean
+  firstDay: string
+  lastDay: string
+}) {
+  if (isNewAccount) return 'A day gets its color when you finish a line.'
+  if (isOld)
+    return (
+      <span role="status">
+        You are offline. This is your year as it last loaded.
+      </span>
+    )
+  if (isPast)
+    return `${formatCalendarDay(firstDay)} – ${formatCalendarDay(lastDay)}`
+  return hasDays
+    ? `From ${formatCalendarDay(firstDay)} until today. Choose a day.`
+    : 'The last 365 days'
+}
+
 /**
  * Says what a reader has to know about the numbers: how old they are, why there are none, or that a try failed.
  * {@link ContributionGraph} shows it between its heading and the grid.
@@ -417,11 +462,10 @@ function ActivityStatus({
   onRetry: (button: HTMLButtonElement) => void
 }) {
   if (isPaused)
-    return (
+    // A year that is there already says it below the heading.
+    return hasData ? null : (
       <p role="status" className="text-sm text-muted-foreground">
-        {hasData
-          ? 'You are offline. This is your year as it last loaded.'
-          : 'Activity will load when you’re back online.'}
+        Activity will load when you’re back online.
       </p>
     )
   if (isError && isRetriedAbove)
@@ -533,23 +577,51 @@ function YearSteps({
  * Names the numbers behind the five colors and the ring of the best day.
  * {@link ContributionGraph} shows it below the grid.
  * @param isOneCategory - The names are for whole days, so beside one category only the numbers stand there.
- * @example <HeatmapLegend isOneCategory={false} />
+ * @param hasPeaks - An empty year has no fullest day, and the legend explains only what stands there.
+ * @param startDay - The day of the first line, when it is known. The days before it are paler, because nobody rested
+ * then, and the legend names them when the year has some.
+ * @param firstDay - Where the year begins.
+ * @example <HeatmapLegend isOneCategory={false} hasPeaks startDay="2026-06-01" firstDay="2026-01-02" />
  */
-function HeatmapLegend({ isOneCategory }: { isOneCategory: boolean }) {
+function HeatmapLegend({
+  isOneCategory,
+  hasPeaks,
+  startDay,
+  firstDay,
+}: {
+  isOneCategory: boolean
+  hasPeaks: boolean
+  startDay: string | null
+  firstDay: string
+}) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
-      <span className="flex items-center gap-1.5">
-        <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
-          <circle
-            cx={5}
-            cy={5}
-            r={4}
-            fill="none"
-            stroke="var(--foreground)"
-            strokeWidth={MONTH_PEAK_STROKE_PX}
-          />
-        </svg>
-        Fullest day of the month
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {hasPeaks ? (
+          <span className="flex items-center gap-1.5">
+            <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
+              <circle
+                cx={5}
+                cy={5}
+                r={4}
+                fill="none"
+                stroke="var(--foreground)"
+                strokeWidth={MONTH_PEAK_STROKE_PX}
+              />
+            </svg>
+            Fullest day of the month
+          </span>
+        ) : null}
+        {startDay !== null && firstDay < startDay ? (
+          <span className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-3 rounded-[2px] opacity-35"
+              style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[0] }}
+            />
+            Before your first line
+          </span>
+        ) : null}
       </span>
       <ul
         aria-label="Finished lines on a day"

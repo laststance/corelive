@@ -1414,3 +1414,36 @@ test.each([
   // Assert
   expect(await screen.findByText(sentence)).toBeVisible()
 })
+
+// Value: protects=a typed word never looks like its result; fails_when=nothing says that the old lines stand there until the search is sent; no_claim=what the server finds.
+test('a word that is typed and not sent yet shows what to press', async () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+  const user = userEvent.setup()
+  journal.mockResolvedValue({ entries: [], total: 0, hasMore: false })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  await screen.findByText('Your year starts here')
+  const field = screen.getByRole('searchbox', { name: 'Search finished lines' })
+  expect(screen.queryByText('Search')).toBeNull()
+
+  // Act
+  await user.type(field, 'bank')
+
+  // Assert
+  expect(screen.getByText('Search')).toBeVisible()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Search' }))
+
+  // Assert
+  expect(await screen.findByText('No finished line matches')).toBeVisible()
+  expect(screen.queryByText('Search')).toBeNull()
+  client.clear()
+})
