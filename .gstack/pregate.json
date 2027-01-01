@@ -118,6 +118,18 @@
       ],
       "pattern": "1[0-9]{12}",
       "reason": "drizzle-kit writes the time of each migration in milliseconds"
+    },
+    {
+      "finding": "db.url_with_password",
+      "paths": [
+        ".env.example",
+        ".github/workflows/build.yml",
+        ".github/workflows/coverage.yml",
+        ".github/workflows/test.yml",
+        "apps/web/drizzle.config.ts"
+      ],
+      "pattern": "postgresql:[/]{2}(postgres:password|user:pass|username:password)@localhost:5491/(corelive|db|database_name)",
+      "reason": "the example address of the local Docker database, which compose.yml holds in the open"
     }
   ]
 }
