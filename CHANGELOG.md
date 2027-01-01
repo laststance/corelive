@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.40.0] - 2027-01-02
+
+### Changed
+
+- Website: the start page, the download page and the help show one thing first: a large title with its action. The note to try is a window, with today and the year in it.
+
+### Fixed
+
+- A new subcategory keeps its note, and stays in the list, when its main category was moved into another one on the website or on another Mac meanwhile.
+- A category that you delete on one Mac stays when it has got another name or place elsewhere since.
+- CoreLive asks for another name when two categories would become one by accident.
+- Writing in a category that was deleted on the website is always in the list. Before, it could stand where no list showed it, when its main category was moved meanwhile.
+- A finished line stands in the same category on the Mac and on the website after a deleted category comes back.
+- **Open config.json** works also when you have not changed a setting yet.
+- **Settings ▸ Daily lines** names the category that gets your lines now, also after you deleted the one from before. Escape does not close the window over lines that are not saved.
+- A category with the name of another one in the same place is refused also when only the capitals differ.
+- **Help** is there in a narrow Settings window too.
+- Website: on a phone, **Finish the line** on the start page no longer moves the page, and a double click no longer takes the finished line back.
+
+### Known faults
+
+- Letters that you type while another note opens are lost. That takes about a tenth of a second, and longer on a busy Mac ([#453](https://github.com/laststance/corelive/issues/453)).
+- **Edit ▸ Undo** does nothing right after ⌘Return; ⌘Z works ([#341](https://github.com/laststance/corelive/issues/341)).
+- When you correct a finished line and then press **Undo** in Details, the old words come back in a line of their own ([#399](https://github.com/laststance/corelive/issues/399)).
+- When you type into a line in the same moment in which Undo opens it, the line can stay struck without its record. Its words stay ([#407](https://github.com/laststance/corelive/issues/407)).
+- When you undo a line on one Mac, and another Mac has moved it or corrected its time meanwhile, the Undo wins without a question ([#364](https://github.com/laststance/corelive/issues/364)).
+
 ## [0.39.0] - 2027-01-01
 
 ### Added
