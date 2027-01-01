@@ -52,7 +52,7 @@ async function connect(
 }
 
 // Value: protects=the file Chrome reads; fails_when=its place, name, path or allowed extension is wrong; no_claim=that Chrome accepts it, which the run in Chromium covers.
-test('turning it on names the helper of this app and only the CoreLive extension', async () => {
+test('turning it on names the helper of this app and only the two CoreLive extensions, from the folder and from the store', async () => {
   // Arrange
   const { chrome, file } = await connect('/Applications/CoreLive.app')
 
@@ -67,7 +67,10 @@ test('turning it on names the helper of this app and only the CoreLive extension
     description: 'CoreLive for Mac',
     path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
     type: 'stdio',
-    allowed_origins: ['chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'],
+    allowed_origins: [
+      'chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/',
+      'chrome-extension://phcabahjpjmhpdbddagjbogkjmiidifp/',
+    ],
   })
 })
 
@@ -241,7 +244,10 @@ test('the switch of a copy with its own data folder changes nothing', async () =
   const before = await readFile(installed.file, 'utf8')
   expect(JSON.parse(before)).toMatchObject({
     path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
-    allowed_origins: ['chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'],
+    allowed_origins: [
+      'chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/',
+      'chrome-extension://phcabahjpjmhpdbddagjbogkjmiidifp/',
+    ],
   })
   const copy = await connect('/tmp/CoreLive.app', true, installed.home, true)
 
@@ -273,7 +279,38 @@ test('a file with the right place but without the extension is repaired at the s
     description: 'CoreLive for Mac',
     path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
     type: 'stdio',
-    allowed_origins: ['chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'],
+    allowed_origins: [
+      'chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/',
+      'chrome-extension://phcabahjpjmhpdbddagjbogkjmiidifp/',
+    ],
+  })
+})
+
+// Value: protects=somebody who turned the switch on before the extension was in the store; fails_when=the extension from the store gets no answer until they turn the switch off and on; no_claim=that main calls it at the start.
+test('after an update, a connection of an older CoreLive also names the extension from the store', async () => {
+  // Arrange: the file as 0.37.0 wrote it
+  const { chrome, file } = await connect('/Applications/CoreLive.app')
+  await mkdir(join(file, '..'), { recursive: true })
+  await writeFile(
+    file,
+    JSON.stringify({
+      name: 'com.corelive.app',
+      description: 'CoreLive for Mac',
+      path: '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
+      type: 'stdio',
+      allowed_origins: ['chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/'],
+    }),
+  )
+
+  // Act
+  await chrome.repair()
+
+  // Assert
+  expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject({
+    allowed_origins: [
+      'chrome-extension://imhjoceiogmonhoghbncoenjhjgbpina/',
+      'chrome-extension://phcabahjpjmhpdbddagjbogkjmiidifp/',
+    ],
   })
 })
 
