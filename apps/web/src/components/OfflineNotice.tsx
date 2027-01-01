@@ -14,6 +14,7 @@ import { match } from 'ts-pattern'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useIsOffline } from '@/hooks/useIsOffline'
 import {
+  giveUpWaitingPress,
   readWaitingPress,
   setWaitingPress,
   subscribeToWaitingPress,
@@ -37,7 +38,8 @@ function findPressedPage(event: MouseEvent): HTMLAnchorElement | null {
 }
 
 /**
- * Says at the lower edge of the window that the connection is gone, and which pressed link waits for it.
+ * Says at the lower edge of the window that the connection is gone, and which pressed link waits for it. Cancel gives
+ * that link up, because somebody can have begun something else by the time the connection is back.
  *
  * Next.js keeps such a press until the connection is back (`experimental.useOffline`), and nothing on the page
  * would show that. Next.js also notices a network without a way to the website, which the browser calls online. The
@@ -61,10 +63,12 @@ export function OfflineNotice() {
     setHadNoNetwork(hasNoNetwork)
   /** The last pressed link. Its own request can be the first one that finds no way. */
   const pressed = useRef<string | null>(null)
+  const pressedLink = useRef<HTMLElement | null>(null)
   const notePress = useEffectEvent((event: MouseEvent): void => {
     const link = findPressedPage(event)
     if (!link) return
     pressed.current = `“${link.textContent?.trim()}”`
+    pressedLink.current = link
     if (isOffline) setWaitingPress(pressed.current)
   })
   useEffect(() => {
@@ -97,7 +101,10 @@ export function OfflineNotice() {
       className="pointer-events-none fixed inset-x-0 bottom-4 z-30 flex justify-center px-4"
     >
       {waiting !== null ? (
-        <p className="rounded-md border bg-card px-4 py-2 type-small text-card-foreground shadow-md">
+        <p
+          data-notice
+          className="rounded-md border bg-card px-4 py-2 type-small text-card-foreground shadow-md"
+        >
           {match({ isOffline, hasNoNetwork, hadNoNetwork })
             .with(
               { hasNoNetwork: true },
@@ -111,10 +118,24 @@ export function OfflineNotice() {
               { hadNoNetwork: true },
               () => `The connection is back. ${waiting} opens now.`,
             )
-            .otherwise(() => `${waiting} opens now.`)}
+            .otherwise(() => `${waiting} opens now.`)}{' '}
+          <button
+            type="button"
+            className="pointer-events-auto rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-3 pointer-coarse:min-h-11"
+            onClick={() => {
+              giveUpWaitingPress()
+              // This button goes away with its sentence.
+              pressedLink.current?.focus()
+            }}
+          >
+            Cancel
+          </button>
         </p>
       ) : isOffline ? (
-        <p className="rounded-md border bg-card px-4 py-2 type-small text-card-foreground shadow-md group-has-data-page-failure/page:hidden group-has-data-page-news/page:hidden">
+        <p
+          data-notice
+          className="rounded-md border bg-card px-4 py-2 type-small text-card-foreground shadow-md group-has-data-page-failure/page:hidden group-has-data-page-news/page:hidden"
+        >
           {hasNoNetwork
             ? 'You are offline. Some pages open only when the connection is back.'
             : 'This website does not answer right now. Some pages open only when it does.'}

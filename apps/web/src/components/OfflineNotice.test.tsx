@@ -136,3 +136,29 @@ test('a link that waits for a silent website does not blame the connection', () 
   expect(screen.getByText('“Privacy” opens now.')).toBeVisible()
   expect(screen.queryByText(/connection/)).toBeNull()
 })
+
+// Value: protects=whoever has changed their mind stays; fails_when=a pressed link cannot be given up, and its page opens while somebody is typing; no_claim=that Next.js lets go of its page when the address is written anew, which QA covers.
+test('a link that waits for the connection can be given up', async () => {
+  // Arrange
+  render(
+    <>
+      <a href="/exp" onClick={(event) => event.preventDefault()}>
+        EXP+
+      </a>
+      <OfflineNotice />
+    </>,
+  )
+  setOnline(false)
+  const link = screen.getByRole('link', { name: 'EXP+' })
+  fireEvent.click(link)
+  const writeAddress = vi.spyOn(window.history, 'replaceState')
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+  // Assert
+  expect(screen.queryByText(/“EXP\+” opens/)).toBeNull()
+  expect(screen.getByText(/^You are offline\./)).toBeVisible()
+  expect(link).toHaveFocus()
+  expect(writeAddress).toHaveBeenCalledTimes(1)
+})

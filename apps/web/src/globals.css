@@ -22,3 +22,25 @@
 html:has([data-row]) {
   overflow-anchor: none;
 }
+
+/* The notice at the lower edge lies on the end of the page. With this room, the last links can be scrolled free. */
+body:has([data-notice]) {
+  padding-bottom: 5rem;
+}
+
+/* What only the scripts can choose stays away for a moment. Who waits longer gets what fits every case. */
+.appear-late {
+  visibility: hidden;
+  animation: appear-late 0s 3s forwards;
+}
+@media (scripting: none) {
+  .appear-late {
+    visibility: visible;
+    animation: none;
+  }
+}
+@keyframes appear-late {
+  to {
+    visibility: visible;
+  }
+}
