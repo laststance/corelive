@@ -758,12 +758,14 @@ test('an address without a page gives the 404 page with a search and a way back'
   )
   cleanup()
 
-  // Act / Assert: another address is no question, and only the search may know what was meant
+  // Act / Assert: another address is no question, and its words are looked for all the same
   vi.mocked(usePathname).mockReturnValue('/helpful')
   render(<NotFound />)
   expect(screen.queryByRole('link', { name: 'All questions' })).toBeNull()
-  expect(screen.queryByRole('button', { name: /^Search for/ })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Search the help' })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Search for “helpful”' }),
+  ).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
 })
 
 test('an address with a space is a search for its words', () => {

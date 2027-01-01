@@ -160,12 +160,10 @@ function KnownAccount({
         <p className="font-medium wrap-anywhere text-foreground">{email}</p>
       ) : null}
       <p className="text-foreground">
-        A Mac belongs to the first account that you connect it with.
+        A Mac stays with the first account that you connect it with. It sends
+        nothing to another one while the first one exists.
       </p>
-      <p>
-        This browser is signed in to this one. Before you take another one, you
-        are signed out here.
-      </p>
+      <p>To use another account, you sign out here first.</p>
       {progress === 'failed' ? (
         <p role="alert" className="text-destructive">
           Signing out did not work. Check your connection, then try again.

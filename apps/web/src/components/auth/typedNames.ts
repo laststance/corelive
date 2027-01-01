@@ -14,7 +14,7 @@ const KeptNamesSchema = z.object({
 })
 type KeptNames = z.infer<typeof KeptNamesSchema>
 
-/** Where the names wait while this page loads again. The page empties it as soon as it is back. */
+/** Where the names wait while this page loads again. The form empties it as soon as it stands. */
 const RELOAD_KEY = 'corelive.typed-names'
 /** Longer than the change from one form to the other takes. */
 const HANDED_OVER_FOR_MS = 5_000
@@ -24,7 +24,7 @@ const KEPT_FOR_MS = 60_000
 const NOTHING: KeptNames = { names: {}, until: 0 }
 
 /**
- * What the link from one form to the other takes along. The next form empties it at once, and so do
+ * What the link from one form to the other takes along. The next form empties it as soon as it stands, and so do
  * typing and a few seconds, because the link can also be opened in another tab or not at all. A name
  * must never wait here for the next person at a shared computer.
  */
@@ -80,34 +80,45 @@ export function reloadWithNames(form: HTMLElement | null): void {
   window.location.reload()
 }
 
-/** Takes the names that {@link reloadWithNames} has kept, so that they wait for nobody else. */
-function takeReloadedNames(): KeptNames {
+/** Reads the names that {@link reloadWithNames} has kept. */
+function readReloadedNames(): KeptNames {
   try {
-    const kept: unknown = JSON.parse(
-      window.sessionStorage.getItem(RELOAD_KEY) ?? 'null',
+    return KeptNamesSchema.parse(
+      JSON.parse(window.sessionStorage.getItem(RELOAD_KEY) ?? 'null'),
     )
-    window.sessionStorage.removeItem(RELOAD_KEY)
-    return KeptNamesSchema.parse(kept)
   } catch {
     return NOTHING
   }
 }
 
 /**
- * Gives a form the names that somebody typed a moment ago, and forgets them.
+ * Reads the names that somebody typed a moment ago, for the first drawing of a form.
  *
- * They come from the other form, from this one before a look at the other, or from this page before it was
- * loaded again. Each name is given once, so that it waits for nobody else at a shared computer.
+ * They come from the other form, from this one before a look at the other, or from this page before it was loaded
+ * again. It only reads, because React can throw a first drawing away and begin anew. {@link dropTakenNames} empties
+ * the places once the form stands.
  * @returns An empty object when nothing waits, or when it waited too long.
- * @example takeNames('sign-up') // => { emailAddress: 'hana@example.com' }
+ * @example readWaitingNames('sign-up') // => { emailAddress: 'hana@example.com' }
  */
-export function takeNames(flow: AuthFlow): TypedNames {
+export function readWaitingNames(flow: AuthFlow): TypedNames {
   const now = Date.now()
-  const waiting = [takeReloadedNames(), handedOver, leftBehind[flow] ?? NOTHING]
-  handedOver = NOTHING
-  delete leftBehind[flow]
   return Object.assign(
     {},
-    ...waiting.filter(({ until }) => now < until).map(({ names }) => names),
+    ...[readReloadedNames(), handedOver, leftBehind[flow] ?? NOTHING]
+      .filter(({ until }) => now < until)
+      .map(({ names }) => names),
   )
+}
+
+/** Forgets the names that a form has taken, so that they wait for nobody else at a shared computer.
+ * @example useInitialEffect(() => dropTakenNames('sign-up'))
+ */
+export function dropTakenNames(flow: AuthFlow): void {
+  handedOver = NOTHING
+  delete leftBehind[flow]
+  try {
+    window.sessionStorage.removeItem(RELOAD_KEY)
+  } catch {
+    // A browser without storage has kept nothing.
+  }
 }

@@ -11,6 +11,10 @@
 
 - **Settings ▸ AI agents** says that a connected agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model.
 
+### Changed
+
+- **Settings ▸ AI agents** says that a connected agent also reads the lines that you added from Chrome, and may send what it reads to the company that runs its model.
+
 ### Fixed
 
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
