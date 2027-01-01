@@ -40,8 +40,15 @@ interface LastChange {
 export type Sign =
   /** A category was made while the website still had an older one under that name. */
   | 'a name that is used again'
+  | 'the Undo of a deletion on the website'
+  /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
+  | 'a line that another Mac has changed'
   /** A category stands inside one that stands inside another. The list of the Mac does not show it. */
   | 'a third level'
+  /** The website has refused a new category, and the Mac does not say so. */
+  | 'a category that was refused in silence'
+  | 'a deletion that was given up'
+  | 'a copy of lines that were not sent yet'
 
 type Outcome = 'done' | 'refused' | 'does not fit'
 
@@ -75,7 +82,7 @@ export class World {
   website: WebsiteLook = { categories: [], lines: [] }
   /** What the Undo on the website would take back. */
   lastDeletion: DeletedCategory | null = null
-  readonly signs = new Set<Sign>()
+  private readonly met = new Set<Sign>()
 
   private readonly kinship = new Kinship()
   private readonly websiteMarks = new Map<number, number>()
@@ -111,6 +118,19 @@ export class World {
     return side
   }
 
+  get signs(): ReadonlySet<Sign> {
+    const looks = [...this.macs.values()].map(({ look }) => look)
+    return new Set<Sign>([
+      ...this.met,
+      ...(looks.some(({ hasThirdLevel }) => hasThirdLevel)
+        ? (['a third level'] as const)
+        : []),
+      ...(looks.some(({ hasRefusedCategory }) => hasRefusedCategory)
+        ? (['a category that was refused in silence'] as const)
+        : []),
+    ])
+  }
+
   /** Deletes the account and the files. */
   async end(): Promise<void> {
     for (const { mac } of this.macs.values()) await mac.throwAway()
@@ -143,7 +163,6 @@ export class World {
   private async check(): Promise<void> {
     for (const side of this.macs.values()) {
       await side.refresh()
-      if (side.look.hasThirdLevel) this.signs.add('a third level')
       side.checkWriting()
     }
   }
@@ -200,6 +219,12 @@ export class World {
       )
       return
     }
+    if (
+      old.look.finished.some(
+        ({ id }) => !this.website.lines.some((line) => line.id === id),
+      )
+    )
+      this.met.add('a copy of lines that were not sent yet')
     const side = await this.addMac('Mac mini', await old.mac.copy())
     for (const [id, mark] of old.marks) side.marks.set(id, mark)
     for (const [words, written] of old.written)
@@ -243,8 +268,8 @@ export class World {
       }
       case 'undo': {
         const record = need(side.record(words))
-        this.noteOwnChange(side, record.id)
         side.lastUndone = await mac.undo(record.id)
+        side.noteOwnChange(record)
         break
       }
       case 'redo': {
@@ -261,18 +286,18 @@ export class World {
       }
       case 'correct the time': {
         const record = need(side.record(words))
-        this.noteOwnChange(side, record.id)
         await mac.correctTime(
           record.id,
           record.completedAt - act.daysEarlier * DAY,
         )
+        side.noteOwnChange(record)
         break
       }
       case 'move the line': {
         need(side.find(act.to))
         const record = need(side.record(words))
-        this.noteOwnChange(side, record.id)
         await mac.move(record.id, act.to)
+        side.noteOwnChange(record)
         break
       }
     }
@@ -296,13 +321,6 @@ export class World {
   private forgetRow(side: MacSide, words: string): void {
     const written = need(side.written.get(words))
     if (!side.record(words)) written.state = 'deleted'
-  }
-
-  /** Remembers what this Mac showed before the person changed the finished line here. */
-  private noteOwnChange(side: MacSide, recordId: string): void {
-    if (side.changedHere.has(recordId)) return
-    const shown = side.look.finished.find(({ id }) => id === recordId)
-    side.changedHere.set(recordId, shown ?? null)
   }
 
   /** Two Macs hold the same line after a copy of the files. What the person does on one may arrive on the other. */
@@ -350,6 +368,7 @@ export class World {
     const { person } = this
     if (act.do === 'take the deletion back') {
       await person.undoDeletion(need(this.lastDeletion))
+      this.met.add('the Undo of a deletion on the website')
       this.lastDeletion = null
     } else if (act.do === 'make') {
       const inside = act.inside === null ? null : this.onWebsite(act.inside).id
@@ -450,15 +469,20 @@ export class World {
         isKnownHere &&
         !this.kinship.isSame(side.markOf(mine.id), this.websiteMark(old.id))
       )
-        this.signs.add('a name that is used again')
+        this.met.add('a name that is used again')
     }
   }
 
   /** Two categories that got the same name in two places become one, and that one has the name that the person gave. */
   private joinSameNames(side: MacSide, before: readonly ShownCategory[]): void {
+    const isGone = (categoryId: string): boolean =>
+      !side.look.categories.some(({ id }) => id === categoryId)
     for (const old of before) {
-      const isGone = !side.look.categories.some(({ id }) => id === old.id)
-      const namesake = isGone && side.find(old.path)
+      if (!isGone(old.id)) continue
+      // A subcategory becomes a main one when its main category is deleted, and can meet its name there.
+      const hasMovedUp = old.parentId !== null && isGone(old.parentId)
+      const namesake =
+        side.find(old.path) ?? (hasMovedUp ? side.find(old.name) : undefined)
       if (namesake)
         this.kinship.join(side.markOf(old.id), side.markOf(namesake.id))
     }
@@ -512,6 +536,12 @@ export class World {
           now ? 'a late change asks' : 'a late Undo asks',
           `"${old.title}" was ${last.what} on the ${last.by}. The ${by} did not know that, and has ${now ? 'changed the line' : 'taken the line back'} without a question`,
         )
+      for (const other of this.macs.values())
+        if (
+          other !== side &&
+          other.look.finished.some(({ id }) => id === old.id)
+        )
+          this.met.add('a line that another Mac has changed')
       const what = now ? 'changed' : 'taken back'
       this.lineChanges.set(old.id, { step: this.step, by, what })
     }
@@ -570,12 +600,14 @@ export class World {
     if (!side.look.questions) throw new DoesNotFit()
     const { mac } = side
     const isOurs = answerWith === 'this Mac'
-    for (const { id, actions } of (await mac.syncDetails()).rows) {
+    for (const { id, type, actions } of (await mac.syncDetails()).rows) {
       const wanted = isOurs
         ? (['use-mac-value', 'choose-another-name', 'try-again'] as const)
         : (['keep-dashboard-value', 'try-again'] as const)
       const action = wanted.find((each) => actions.includes(each))
       if (!action) continue
+      if (type === 'delete-blocked' && action === 'keep-dashboard-value')
+        this.met.add('a deletion that was given up')
       await mac
         .act({
           type: 'syncDetailAction',

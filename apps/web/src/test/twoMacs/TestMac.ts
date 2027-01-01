@@ -23,6 +23,7 @@ import {
   type OfflineWorkspace,
   type WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
+import { createCategoryHierarchy } from '@corelive/live-editor/categoryHierarchy'
 
 import {
   AtomicWorkspaceFile,
@@ -40,7 +41,10 @@ import {
   type WorkspaceWorkerCalls,
 } from '../../../../desktop/electron/offline/workspace-worker-protocol'
 import { checkpointIdentities } from '../../../../desktop/electron/offline/workspaceCounts'
-import { WorkspaceService } from '../../../../desktop/electron/offline/WorkspaceService'
+import {
+  WorkspaceCommandError,
+  WorkspaceService,
+} from '../../../../desktop/electron/offline/WorkspaceService'
 
 import type { Person } from './Person'
 
@@ -185,24 +189,18 @@ export class TestMac {
     return this.service.execute({ ...command, commandId: this.source.nextId() })
   }
 
-  /** Finds a category by its name, or a subcategory by both names.
+  /** Finds a category by the name that the list shows: a subcategory has both names.
    * @example await this.categoryId('Work / Books')
    */
   private async categoryId(path: string): Promise<string> {
     const { categories } = await this.read()
-    let found: { id: string } | undefined
-    for (const name of path.split(' / ')) {
-      const parentId = found?.id ?? null
-      found = categories.find(
-        (entry) =>
-          entry.name === name &&
-          entry.parentId === parentId &&
-          !entry.removed &&
-          !entry.historical,
-      )
-      if (!found) throw new Error(`This Mac has no category ${path}`)
-    }
-    return found!.id
+    const live = categories.filter(
+      ({ removed, historical }) => !removed && !historical,
+    )
+    const { paths } = createCategoryHierarchy(live)
+    const found = live.find(({ id }) => paths.get(id) === path)
+    if (!found) throw new Error(`This Mac has no category ${path}`)
+    return found.id
   }
 
   /** Writes a line at the end of a note.
@@ -300,6 +298,9 @@ export class TestMac {
         type: 'moveCompletion',
         completionId,
         categoryId: undone.categoryId,
+      }).catch((error: unknown) => {
+        // The category was deleted meanwhile, so the line stays finished in the one of its note.
+        if (!(error instanceof WorkspaceCommandError)) throw error
       })
     return completionId
   }

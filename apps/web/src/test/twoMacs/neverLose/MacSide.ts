@@ -50,6 +50,7 @@ interface MacLook {
   /** Changes that the website does not have yet. */
   unsent: number
   hasThirdLevel: boolean
+  hasRefusedCategory: boolean
 }
 
 /** What the person knows about the words that they wrote on this Mac. */
@@ -91,7 +92,7 @@ export class MacSide {
   seenStep = -1
   seen: WebsiteLook = { categories: [], lines: [] }
   /** What this Mac showed of a finished line before the person changed it here; since the last sync. */
-  readonly changedHere = new Map<string, ShownRecord | null>()
+  readonly changedHere = new Map<string, ShownRecord>()
   /** The line that the last Undo opened, for Redo. */
   lastUndone: OfflineCompletion | null = null
   look!: MacLook
@@ -114,12 +115,11 @@ export class MacSide {
           `CoreLive on the ${this.name} does not open its files any more (${String(error)})`,
         )
       })
-    const { categories, drafts, recoveryCopies, outbox, categoryOutbox } =
-      workspace
+    const { categories, drafts, recoveryCopies, binding } = workspace
+    const { outbox, categoryOutbox } = workspace
     // The list of the app leaves out what stands too deep, and then nobody can open that note.
-    const shown = createCategoryHierarchy(
-      categories.filter(({ historical }) => !historical),
-    ).ordered
+    const known = categories.filter(({ historical }) => !historical)
+    const shown = createCategoryHierarchy(known).ordered
     const { rows } = await this.mac.syncDetails()
     const work = await this.mac.service.pendingWork(50)
     this.look = {
@@ -160,9 +160,10 @@ export class MacSide {
         work.sendable +
         work.uncertain.length +
         Object.keys(categoryOutbox).length,
-      hasThirdLevel:
-        shown.length <
-        categories.filter(({ historical }) => !historical).length,
+      hasThirdLevel: shown.length < known.length,
+      hasRefusedCategory: Object.values(binding?.declined ?? {}).some(
+        (fields) => fields.create?.kind === 'invalid-parent',
+      ),
     }
   }
 
@@ -194,6 +195,11 @@ export class MacSide {
 
   record(words: string): ShownRecord | undefined {
     return this.look.finished.find((record) => record.words === words)
+  }
+
+  /** Remembers what this Mac showed of a finished line before the person changed it here. */
+  noteOwnChange(shown: ShownRecord): void {
+    if (!this.changedHere.has(shown.id)) this.changedHere.set(shown.id, shown)
   }
 
   /** Takes what the Mac shows for what the person wanted, right after they did something with the line here. */

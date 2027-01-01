@@ -60,13 +60,45 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     ],
   },
   {
+    issue: 364,
+    what: 'a late Undo takes a line back that was moved elsewhere',
+    isIt: ({ violation }) => violation.promised === 'a late Undo asks',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'General' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
+      { on: 'Mac mini', do: 'move the line', words: 'Tea', to: 'Work' },
+      { on: 'Mac mini', do: 'sync' },
+      { on: 'MacBook', do: 'undo', words: 'Tea' },
+      syncMacBook,
+    ],
+  },
+  {
+    issue: 364,
+    what: 'the second try after a deleted category replaces a choice that was made elsewhere',
+    isIt: ({ violation }) => violation.promised === 'a late change asks',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: null },
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
+      { on: 'MacBook', do: 'move the line', words: 'Tea', to: 'Garden' },
+      { on: 'Mac mini', do: 'move the line', words: 'Tea', to: 'General' },
+      { on: 'Mac mini', do: 'sync' },
+      { on: 'website', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+    ],
+  },
+  {
     issue: 384,
     what: 'a new subcategory leaves the list when its main category was moved meanwhile',
     isIt: ({ signs, violation }) =>
       signs.has('a third level') &&
-      ['no word is lost', 'all agree', 'nothing moves by itself'].includes(
-        violation.promised,
-      ),
+      ['no word is lost', 'all agree'].includes(violation.promised),
     acts: [
       makeWork,
       syncMacBook,
@@ -74,6 +106,67 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       { on: 'MacBook', do: 'write', words: 'Milk', in: 'Work / Books' },
       { on: 'website', do: 'place', category: 'Work', inside: 'General' },
       syncMacBook,
+    ],
+  },
+  {
+    issue: 388,
+    what: 'a new subcategory never comes to the website when its main category has just become one',
+    isIt: ({ signs, violation }) =>
+      signs.has('a category that was refused in silence') &&
+      !signs.has('a third level') &&
+      violation.promised === 'all agree',
+    acts: [
+      { on: 'MacBook', do: 'make', name: 'Home', inside: 'General' },
+      syncMacBook,
+      { on: 'MacBook', do: 'place', category: 'General / Home', inside: null },
+      { on: 'MacBook', do: 'make', name: 'Work', inside: 'Home' },
+      syncMacBook,
+    ],
+  },
+  {
+    issue: 389,
+    what: 'Undo on a copied Mac does not reach a line that was not sent yet',
+    isIt: ({ signs, violation }) =>
+      signs.has('a copy of lines that were not sent yet') &&
+      violation.promised === 'an undone line stays open',
+    acts: [
+      { on: 'MacBook', do: 'write', words: 'Rent', in: 'General' },
+      { on: 'MacBook', do: 'finish', words: 'Rent' },
+      { on: 'Mac mini', do: 'set up', as: 'a copy of the MacBook' },
+      { on: 'Mac mini', do: 'undo', words: 'Rent' },
+    ],
+  },
+  {
+    issue: 390,
+    what: 'older lines stay in the other category after a refused deletion is given up',
+    isIt: ({ signs, violation }) =>
+      signs.has('a deletion that was given up') &&
+      violation.promised === 'all agree',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Home', inside: null },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      { on: 'website', do: 'make', name: 'Home', inside: 'Work' },
+    ],
+  },
+  {
+    issue: 366,
+    what: 'a Mac never hears of a change of a line that it has settled',
+    isIt: ({ signs, violation }) =>
+      (signs.has('the Undo of a deletion on the website') ||
+        signs.has('a line that another Mac has changed')) &&
+      ['all agree', 'an undone line stays open'].includes(violation.promised),
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'MacBook', do: 'finish', words: 'Tea' },
+      syncMacBook,
+      { on: 'website', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+      { on: 'website', do: 'take the deletion back' },
     ],
   },
 ]
