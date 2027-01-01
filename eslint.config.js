@@ -16,8 +16,10 @@ const BARE_VERSION = [
   'TemplateLiteral > Identifier[name=/version$/i]',
   'TemplateLiteral > MemberExpression[property.name=/version$/i]',
   'TemplateLiteral > ChainExpression > MemberExpression[property.name=/version$/i]',
+  'TemplateLiteral > CallExpression[callee.property.name=/version$/i]',
   ':not(JSXAttribute) > JSXExpressionContainer > Identifier[name=/version$/i]',
   ':not(JSXAttribute) > JSXExpressionContainer > MemberExpression[property.name=/version$/i]',
+  ':not(JSXAttribute) > JSXExpressionContainer > ChainExpression > MemberExpression[property.name=/version$/i]',
 ].map((selector) => ({
   selector,
   message:

@@ -109,8 +109,11 @@ test('the window of the DMG names the version with the stage, and its files do n
   )
 })
 
-test('the README says in its first lines that CoreLive is an alpha, and PRODUCT.md names the stage', () => {
+test('the README says in its first lines that CoreLive is an alpha, PRODUCT.md names the stage, and the help explains it', () => {
   const read = (file: string): string => readFileSync(join(ROOT, file), 'utf8')
+  expect(read('apps/web/src/app/(site)/help/_content/articles.ts')).toContain(
+    withStage('What does').concat(' mean?'),
+  )
   expect(read('README.md').split('\n').slice(0, 6).join('\n')).toContain(
     'CoreLive is in alpha: it changes often, and a new version can work differently.',
   )

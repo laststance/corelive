@@ -123,7 +123,7 @@ test('the About window that an agent opens says the same', async () => {
 
 test('the message about an update names the new version with the stage', async () => {
   // Act
-  await new AutoUpdater().showUpdateAvailableDialog({
+  await new AutoUpdater(undefined, false).showUpdateAvailableDialog({
     version: '0.38.0',
   } as Parameters<AutoUpdater['showUpdateAvailableDialog']>[0])
 

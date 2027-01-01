@@ -56,14 +56,6 @@ const RELEASE = {
   zip: FILE,
 }
 
-/** Draws the picture of a shared link as elements of a page. */
-async function drawSharedPicture(): Promise<ReactNode> {
-  const { drawing } = (await SharedLinkPicture()) as unknown as {
-    drawing: ReactElement
-  }
-  return drawing
-}
-
 beforeEach(() => {
   // React warns about the document that the page for a failed website brings along.
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -80,35 +72,46 @@ beforeEach(() => {
 })
 
 // Value: protects=whoever sees the name knows that CoreLive is an alpha; fails_when=a mark stands without the word, says it twice, or joins both words; no_claim=the look of the word, which QA checks.
-test.each<[string, () => ReactNode | Promise<ReactNode>]>([
-  ['the header of the website', () => <SiteHeader />],
-  ['the header of an error page', () => <SiteHeader isSignedIn />],
-  ['the pages for signing in and up', () => <AuthFrame>{null}</AuthFrame>],
-  ['the sign-in window', () => <LoginShell />],
+test.each<[string, ReactNode]>([
+  ['the header of the website', <SiteHeader />],
+  ['the header of an error page', <SiteHeader isSignedIn />],
+  ['the pages for signing in and up', <AuthFrame>{null}</AuthFrame>],
+  ['the sign-in window', <LoginShell />],
   [
     'the sidebar of the Dashboard',
-    () => (
-      <SidebarProvider>
-        <AppSidebar />
-      </SidebarProvider>
-    ),
+    <SidebarProvider>
+      <AppSidebar />
+    </SidebarProvider>,
   ],
   [
     'the page for a failed website',
-    () => <GlobalError error={new Error('boom')} retry={() => undefined} />,
+    <GlobalError error={new Error('boom')} retry={() => undefined} />,
   ],
-  ['the picture of a shared link', drawSharedPicture],
-])('%s says "CoreLive Alpha" once', async (_place, draw) => {
+])('%s says "CoreLive Alpha" once', (_place, mark) => {
   // Act
-  render(<>{await draw()}</>)
+  render(mark)
 
   // Assert
   expect(
     screen.getAllByText((_, element) =>
-      /^CoreLive\s*Alpha$/.test(element?.textContent ?? ''),
+      /^CoreLive\sAlpha$/.test(element?.textContent ?? ''),
     )[0],
   ).toBeVisible()
   expect(document.body.textContent?.match(/Alpha/g)).toHaveLength(1)
+})
+
+test('the picture of a shared link has the word beside the name', async () => {
+  // Arrange
+  const { drawing } = (await SharedLinkPicture()) as unknown as {
+    drawing: ReactElement
+  }
+
+  // Act
+  render(drawing)
+
+  // Assert: the picture has a gap between the two, and no space
+  expect(screen.getByText('CoreLive')).toHaveTextContent(/^CoreLiveAlpha$/)
+  expect(screen.getByText('Alpha')).toBeVisible()
 })
 
 test('a screen reader hears the name and the word as the two words of one link', () => {

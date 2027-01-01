@@ -6,7 +6,12 @@
  * update file, and no installed CoreLive would find an update any more.
  */
 
-/** The word for the stage. When it is empty, it is gone everywhere. */
+/**
+ * The word for the stage. When it is empty, no screen has it any more.
+ *
+ * Nothing can read it in the title of the DMG (`electron-builder.json`), in the README, in PRODUCT.md and in
+ * the article `alpha` of the help, so these change by hand. `scripts/release-stage.test.ts` names them.
+ */
 export const RELEASE_STAGE: string = 'Alpha'
 
 /** What the stage means for somebody who decides about CoreLive. The download page and the About window say it. */

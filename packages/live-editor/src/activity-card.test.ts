@@ -155,3 +155,23 @@ test('the card of a year shows the sum, the days and a bar for each month', () =
   expect(text).toContain('My year 2026 813 finished lines on 265 days')
   expect(text).toContain('J F M A M J J A S O N D')
 })
+
+test.each([
+  ['a day', buildShareCard({ isoDate: '2026-05-12', totalCompleted: 8 }).card],
+  [
+    'a year',
+    buildYearCard({
+      year: 2026,
+      totalCompleted: 1,
+      activeDays: 1,
+      months: [1],
+    }).card,
+  ],
+])(
+  'whoever gets the picture of %s reads that CoreLive is an alpha',
+  (_picture, card) => {
+    expect(card.textContent.replace(/\s+/g, ' ')).toContain(
+      'CoreLive Alpha. The finished line stays.',
+    )
+  },
+)

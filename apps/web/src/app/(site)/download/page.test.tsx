@@ -111,6 +111,21 @@ test('without an answer of GitHub the page says so, and shows no invented versio
   expect(needs[0]).toBeVisible()
 })
 
+test('before the download, a visitor reads that CoreLive is an alpha and what that means', async () => {
+  // Arrange / Act
+  await visitDownloadPage(new Response(UPDATE_FILE))
+
+  // Assert
+  expect(
+    screen.getByText(
+      /^CoreLive is in alpha: it changes often, and a new version can work differently\. Your notes stay in a file on your Mac\./,
+    ),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('link', { name: 'What does Alpha mean?' }),
+  ).toHaveAttribute('href', '/help/alpha')
+})
+
 test('the price stands beside the button, for whoever comes from a search', async () => {
   // Arrange / Act
   await visitDownloadPage(new Response(UPDATE_FILE))
