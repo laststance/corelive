@@ -16,7 +16,8 @@
  * @module electron/main
  */
 
-import { join } from 'node:path'
+import { accessSync, constants } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
@@ -53,6 +54,7 @@ import { readHourCycle } from './hourCycle'
 import { isRendererReadableConfigPath } from './ipc/ipc-schemas'
 import { registerAuthHandlers } from './ipc/registerAuthHandlers'
 import { typedHandle } from './ipc/typedHandle'
+import { typedSend } from './ipc/typedSend'
 import { lazyLoadManager } from './LazyLoadManager'
 import { log } from './logger'
 import { registerNativeSetting } from './mcp/nativeSettings'
@@ -208,6 +210,10 @@ let ipcHandlersInitialized = false
  * - Notifications are event-driven, not needed at launch
  */
 let autoUpdater: AutoUpdaterType | null = null
+/** The section of Settings that was open last. An opening window starts there. */
+let lastSettingsSection: string | null = null
+/** Why this CoreLive has no updater, for Settings ▸ Updates. */
+let updaterProblem: string | null = null
 let finishUpdaterStartup = (): void => {}
 const updaterStartup = new Promise<void>((resolve) => {
   finishUpdaterStartup = resolve
@@ -531,6 +537,62 @@ function setupSecurity(): void {
 // Window Creation
 // ============================================================================
 
+/** Gives the menu and the agents the updater, also when they ask while CoreLive still starts.
+ * @returns Null where CoreLive cannot update itself.
+ * @example const updater = await readyUpdater()
+ */
+async function readyUpdater(): Promise<AutoUpdaterType | null> {
+  if (app.isPackaged && !autoUpdater) await updaterStartup
+  return autoUpdater
+}
+
+/** Tells LiveEditor and the menus what the updater knows now. Settings asks by itself while it is open.
+ * {@link AutoUpdaterType} calls it at each step of an update.
+ * @example new AutoUpdaterCls(prepareForQuit, foreground, readTheme, showUpdate)
+ */
+function showUpdate(): void {
+  const editor = windowManager?.getLiveEditorWindow()
+  if (editor && !editor.isDestroyed())
+    typedSend(
+      editor.webContents,
+      'updater-line-changed',
+      autoUpdater?.getLine() ?? null,
+    )
+  const version = autoUpdater?.getUpdateStatus().update?.version ?? null
+  menuManager?.showUpdate(version)
+  systemTrayManager?.showUpdate(version, openUpdates)
+}
+
+/** Tells whether this account may change the app and its folder. Squirrel, the updater of macOS, has the same rule:
+ * otherwise it asks for a password.
+ * @example new AutoUpdaterCls(prepareForQuit, foreground, readTheme, showUpdate, mayReplaceApp)
+ */
+function mayReplaceApp(): boolean {
+  try {
+    for (const place of [bundle, dirname(bundle)])
+      accessSync(place, constants.W_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Opens Settings at Updates, for the menus.
+ * @example openUpdates()
+ */
+function openUpdates(): void {
+  // A window that opens now reads it; one that is open gets the event.
+  lastSettingsSection = 'Updates'
+  windowManager.openSettings()
+  const settings = windowManager.getSettingsWindow()
+  if (settings)
+    typedSend(
+      settings.webContents,
+      'settings-open-section',
+      lastSettingsSection,
+    )
+}
+
 /**
  * Creates the main application window and initializes all core systems.
  *
@@ -689,10 +751,7 @@ async function openMcpOwner(
     windows,
     config,
     menu: () => menuManager,
-    updater: async () => {
-      if (app.isPackaged && !autoUpdater) await updaterStartup
-      return autoUpdater
-    },
+    updater: readyUpdater,
     prepareQuit: prepareForQuit,
     needsMove,
   }
@@ -812,11 +871,12 @@ async function createWindow(background = false): Promise<void> {
       log.info('🔧 [DEFERRED] Loading MenuManager...')
       const MenuManagerCls = await lazyLoadManager.loadComponent('MenuManager')
       menuManager = new MenuManagerCls(
-        () => autoUpdater,
+        readyUpdater,
         () => offlineEditor?.noteFiles ?? null,
         () => offlineEditor?.ipc.openYear(),
         () => applicationsFolder?.offerMove() ?? false,
         () => offlineEditor?.ipc.openDetails(),
+        openUpdates,
       )
 
       // The menu bar is companion chrome after main-window retirement (T18):
@@ -839,18 +899,23 @@ async function createWindow(background = false): Promise<void> {
           const AutoUpdaterCls =
             await lazyLoadManager.loadComponent('AutoUpdater')
           // The download window paints the workspace's theme (#214), read when the window opens.
-          autoUpdater = new AutoUpdaterCls(prepareForQuit, foreground, () =>
-            readUpdateHudThemePreference(
-              offlineEditor?.controller.getSnapshot(),
-            ),
+          autoUpdater = new AutoUpdaterCls(
+            prepareForQuit,
+            foreground,
+            () =>
+              readUpdateHudThemePreference(
+                offlineEditor?.controller.getSnapshot(),
+              ),
+            showUpdate,
+            mayReplaceApp,
           )
-          // No main window to bind dialogs to after T18; the updater surfaces
-          // through its own notifications.
         } catch (autoUpdaterError) {
           log.error('❌ Failed to initialize AutoUpdater:', autoUpdaterError)
+          updaterProblem = 'Error in auto-updater'
         }
       } else {
         log.info('AutoUpdater skipped outside the Applications folder')
+        updaterProblem = 'Update checks are available in the installed app.'
       }
       finishUpdaterStartup()
 
@@ -861,6 +926,7 @@ async function createWindow(background = false): Promise<void> {
     } catch (error) {
       // A failed tray startup must let waiting requests report the refusal.
       finishTrayStartup()
+      if (!autoUpdater) updaterProblem ??= 'Error in auto-updater'
       finishUpdaterStartup()
       log.error('❌ Deferred initialization failed:', error)
       // Continue without non-critical components
@@ -1444,7 +1510,6 @@ function setupIPCHandlers(): void {
   typedHandle('settings:setChromeExtension', async (_event, enabled) =>
     chromeExtension.set(enabled),
   )
-  let lastSettingsSection: string | null = null
   typedHandle('settings:lastSection', (_event, section) => {
     lastSettingsSection = section ?? lastSettingsSection
     return lastSettingsSection
@@ -1528,12 +1593,22 @@ function setupIPCHandlers(): void {
     return false
   })
 
+  typedHandle(
+    'updater-download',
+    (_event, version) => autoUpdater?.startAvailableDownload(version) ?? false,
+  )
+
   typedHandle('updater-quit-and-install', async () => {
     if (autoUpdater) {
       return autoUpdater.quitAndInstall()
     }
     return false
   })
+
+  typedHandle('updater-line', () => autoUpdater?.getLine() ?? null)
+  typedHandle('updater-dismiss-line', (_event, message) =>
+    autoUpdater?.dismissLine(message),
+  )
 
   typedHandle('updater-get-status', () => {
     if (autoUpdater) {
@@ -1544,7 +1619,9 @@ function setupIPCHandlers(): void {
       updateDownloaded: false,
       downloadProgress: null,
       isChecking: false,
-      message: null,
+      // "Check for Updates..." in the menu needs an answer also where there is no updater.
+      message: updaterProblem,
+      update: null,
     }
   })
 }
@@ -1635,8 +1712,9 @@ if (!gotTheLock) {
         // click must always surface something, so surface LiveEditor (or the
         // login window when signed out) via restoreFromTray. The startup pill is
         // retired with the main window (T18), so any visible window counts as real.
-        const isAnyRealWindowVisible = allWindows.some((window) =>
-          window.isVisible(),
+        // The window with the progress of an update cannot be used, so it does not count either.
+        const isAnyRealWindowVisible = allWindows.some(
+          (window) => window.isVisible() && window.isFocusable(),
         )
         if (!isAnyRealWindowVisible) {
           windowManager?.restoreFromTray()

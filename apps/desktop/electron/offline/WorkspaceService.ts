@@ -351,6 +351,14 @@ export class WorkspaceService {
             : structuredClone(current)
         if ('requireActiveCategory' in command && command.requireActiveCategory)
           this.requireActiveCategory(state, command.categoryId)
+        if (command.type === 'undo')
+          this.requireKnownLine(
+            state,
+            command.completionId,
+            state.completions[command.completionId] ??
+              state.retiredCompletions[command.completionId] ??
+              archived,
+          )
         if (late) this.reviveSettled(state, late.completionId, archived)
         this.apply(state, command, archived)
         // Trusted reducers can preserve larger documents; normal saves cannot grant themselves capacity.
@@ -1959,6 +1967,35 @@ export class WorkspaceService {
       completion.lineId = restored.id
       this.anchorNeighbors(state, completion, restored.id)
     }
+  }
+
+  /**
+   * Refuses an Undo that would write a line a second time.
+   *
+   * With "Clear finished lines" off, a finished line stays until the writer takes it out. After a split and a
+   * join, or a cut and a paste, no row has its record any more. A finished row with the same words and without
+   * a record can be that line, also in another note. Nobody can tell, so notes and record stay as they are.
+   * {@link execute} asks before {@link reviveSettled}, which calls every line cleared that no row shows.
+   * @param record - The record as it is stored. One that says that its line was cleared has no row to look for.
+   * @throws {@link WorkspaceCommandError} `invalid-row`
+   * @example this.requireKnownLine(state, command.completionId, record)
+   */
+  private requireKnownLine(
+    state: OfflineWorkspace,
+    completionId: string,
+    record: OfflineCompletion | RetiredCompletion | null,
+  ): void {
+    if (state.preferences.settings.liveEditorClearOnComplete) return
+    // The command itself answers for a record that is open or canceled already.
+    if (!record || record.restored || record.cancelled) return
+    if ('cleared' in record && record.cleared) return
+    const text = checkedText(record.rawText ?? record.title ?? '')
+    const rows = Object.values(state.drafts).flatMap((draft) => draft.rows)
+    if (
+      rows.every((row) => row.completionId !== completionId) &&
+      rows.some((row) => !row.completionId && row.text === text)
+    )
+      throw new WorkspaceCommandError('invalid-row')
   }
 
   /** Applies the undo command inside the account's durable transaction.

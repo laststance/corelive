@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
 } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -46,6 +47,7 @@ import {
   type NextAfterResult,
 } from './NativeFooter'
 import { NativeStateScene } from './NativeStateScene'
+import { UpdateLine } from './UpdateLine'
 import { YourYear } from './year/YourYear'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
@@ -90,6 +92,58 @@ const hasWritingStatus = (
   result: ActionFeedback | null,
   { error, save }: DurableEditorSnapshot,
 ): boolean => view === 'note' || save === 'failed' || !(result || error)
+
+/**
+ * What stands below the note and its views: the save line at the lower edge, and above it news about the app itself.
+ *
+ * The save line so keeps its place under the pointer when news comes. The Tab key still reaches it first: Tab and
+ * Return finish a line, and must never restart CoreLive.
+ * @param result - What an action of a view over the note did. It stands in the place of the save line.
+ * @example <LowerEdge api={api} status={statusProps} result={viewFeedback} />
+ */
+function LowerEdge({
+  api,
+  status,
+  result,
+}: {
+  api: LiveEditorAPI
+  status: ComponentProps<typeof NativeFooter>
+  result: ActionFeedback | null
+}) {
+  const { view, state, hasStatusLine } = status
+  const hasSaveLine = hasStatusLine && hasWritingStatus(view, result, state)
+  /** Puts the focus back to the note, or to the button of the view that covers it. */
+  const goOn = (): void =>
+    ({
+      note: status.field,
+      details: status.detailsButton,
+      year: status.yearButton,
+    })[view].current?.focus()
+  return (
+    <div className="flex shrink-0 flex-col-reverse">
+      {hasSaveLine && <NativeFooter {...status} />}
+      {/* The news would fall down to a result, under the pointer that has just pressed there, so it waits until the
+          save line is back. */}
+      <div hidden={hasStatusLine && !hasSaveLine}>
+        {hasStatusLine && (
+          <MoveToApplicationsLine
+            api={api.place}
+            store={status.store}
+            main={status.main}
+          />
+        )}
+        {/* Neither save nor sync, and without it nobody who turned the status off would hear of an update. */}
+        <UpdateLine
+          api={api}
+          note={status.field}
+          hasStatusLine={hasStatusLine}
+          isUnsaved={state.save === 'failed' || status.retrying}
+          onGoOn={goOn}
+        />
+      </div>
+    </div>
+  )
+}
 
 /** Leaves out the answers of the note above it: they are no news in Details, unless the note had no line to show them in.
  * @example feedbackOverNote(feedback, settings.liveEditorShowStatusBar)
@@ -354,6 +408,7 @@ function PreparedEditor({
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
+    isFinishingAt: (caret) => store.isFinishingAt(caret),
     hasCheckMarks: !isNotesOnly && !settings.liveEditorClearOnComplete,
     onChange: (text, range) => {
       // Whoever writes has read the answer to the last key.
@@ -672,14 +727,7 @@ function PreparedEditor({
       }
       nativeHeader={<NativeHeaderActions {...statusProps} />}
       nativeFooter={
-        settings.liveEditorShowStatusBar ? (
-          <div className="shrink-0">
-            {hasWritingStatus(view, viewFeedback, state) && (
-              <NativeFooter {...statusProps} />
-            )}
-            <MoveToApplicationsLine api={api.place} store={store} main={main} />
-          </div>
-        ) : undefined
+        <LowerEdge api={api} status={statusProps} result={viewFeedback} />
       }
       details={
         view === 'year' ? (

@@ -52,6 +52,7 @@
     "seed:dev": "pnpm --filter @corelive/dashboard seed:dev",
     "db:reset": "pnpm --filter @corelive/dashboard db:reset",
     "db:truncate": "pnpm --filter @corelive/dashboard db:truncate",
+    "test:e2e:mac": "pnpm --filter @corelive/desktop test:e2e:mac",
     "test:electron": "pnpm --filter @corelive/desktop test:electron",
     "test:electron:watch": "pnpm --filter @corelive/desktop test:electron:watch",
     "coverage:unit:electron": "pnpm --filter @corelive/desktop coverage:unit:electron",

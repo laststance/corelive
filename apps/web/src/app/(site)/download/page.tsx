@@ -1,3 +1,8 @@
+import {
+  RELEASE_STAGE,
+  RELEASE_STAGE_NOTE,
+  withStage,
+} from '@corelive/desktop-contract/release-stage'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
@@ -124,7 +129,7 @@ function getAnswers(release: MacRelease | null): readonly AnswerGroup[] {
           answer: (
             <>
               {release
-                ? `${release.version}, released on ${formatReleaseDay(release.releasedAt)}. `
+                ? `${withStage(release.version)}, released on ${formatReleaseDay(release.releasedAt)}. `
                 : 'The newest version could not be looked up just now. '}
               <a href={ALL_RELEASES_URL} className={TEXT_LINK_CLASS}>
                 All versions
@@ -186,6 +191,20 @@ export default async function DownloadPage() {
           <div className="mt-8">
             <DownloadButton release={release} />
           </div>
+          {RELEASE_STAGE ? (
+            <p className="mt-4 max-w-[48ch] type-small text-pretty text-muted-foreground">
+              {RELEASE_STAGE_NOTE}{' '}
+              <Link
+                href="/help/alpha"
+                className={cn(
+                  STANDALONE_LINK_CLASS,
+                  'pointer-coarse:flex pointer-coarse:w-fit',
+                )}
+              >
+                What does {RELEASE_STAGE} mean?
+              </Link>
+            </p>
+          ) : null}
         </div>
         <figure>
           <AppPicture

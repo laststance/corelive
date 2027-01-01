@@ -90,6 +90,7 @@ afterEach(() => {
   queryClient.current = {}
   cleanup()
   window.history.replaceState(null, '', '/')
+  window.localStorage.clear()
   vi.clearAllMocks()
 })
 
@@ -146,6 +147,7 @@ test('sidebar links from EXP+ open all lines of the category that their number c
       <Category onOpenManageAction={vi.fn()} />
     </SidebarProvider>,
   )
+  fireEvent.click(screen.getByRole('button', { name: 'Categories' }))
   const subcategories = screen.getByRole('list', { name: 'Work subcategories' })
   const child = within(subcategories).getByRole('link', {
     name: 'Work / CoreLive',
@@ -157,6 +159,137 @@ test('sidebar links from EXP+ open all lines of the category that their number c
   expect(select).toHaveBeenCalledExactlyOnceWith(2)
   expect(child).toHaveAttribute('href', '/home?category=2#journal')
   expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
+})
+
+// Value: protects=each name stands once on EXP+, and one press brings the list back for good; fails_when=the list is open there at first, the choice is forgotten, or the list folds on another page; no_claim=the message with Undo, which stands outside of this list.
+test('the categories are folded on EXP+ until somebody opens them, and open on every other page', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/exp')
+  const show = () =>
+    render(
+      <SidebarProvider>
+        <Category onOpenManageAction={vi.fn()} />
+      </SidebarProvider>,
+    )
+  show()
+  const heading = screen.getByRole('button', { name: 'Categories' })
+  expect(heading).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.queryByRole('link', { name: 'Work' })).not.toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: 'Manage categories' }),
+  ).not.toBeInTheDocument()
+
+  // Act
+  fireEvent.click(heading)
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Manage categories' }),
+  ).toBeVisible()
+
+  // Act: a visit later, the choice is still there.
+  cleanup()
+  show()
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
+
+  // Act: folded again, it is only folded here.
+  fireEvent.click(screen.getByRole('button', { name: 'Categories all years' }))
+  expect(screen.queryByRole('link', { name: 'Work' })).not.toBeInTheDocument()
+  cleanup()
+  window.history.replaceState(null, '', '/home')
+  show()
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: /^Categories/ }),
+  ).not.toBeInTheDocument()
+})
+
+// Value: protects=a typed name; fails_when=a press beside the small form throws the name away, or Cancel leaves it there for the next time; no_claim=the saving.
+test('a press beside the form of a new category keeps the typed name, and Cancel throws it away', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+      <p>Beside it</p>
+    </SidebarProvider>,
+  )
+  await user.click(screen.getByRole('button', { name: 'Add category' }))
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Garden')
+
+  // Act
+  await user.click(screen.getByText('Beside it'))
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Garden')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
+  await user.click(screen.getByRole('button', { name: 'Add category' }))
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('')
+})
+
+test('the folded categories also open when the storage of the browser is full', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/exp')
+  const full = {
+    getItem: () => null,
+    removeItem: () => undefined,
+    setItem: (): void => {
+      throw new DOMException('full', 'QuotaExceededError')
+    },
+  }
+  const storage = vi
+    .spyOn(window, 'localStorage', 'get')
+    .mockReturnValue(full as unknown as Storage)
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Categories' }))
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: /^Categories/ }))
+  storage.mockRestore()
+})
+
+test('the folded categories also open in a browser that keeps nothing', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/exp')
+  const refuse = vi
+    .spyOn(window, 'localStorage', 'get')
+    .mockImplementation(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+  render(
+    <SidebarProvider>
+      <Category onOpenManageAction={vi.fn()} />
+    </SidebarProvider>,
+  )
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: 'Categories' }))
+
+  // Assert
+  expect(screen.getByRole('link', { name: 'Work' })).toBeVisible()
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: /^Categories/ }))
+
+  // Assert
+  expect(screen.queryByRole('link', { name: 'Work' })).not.toBeInTheDocument()
+  refuse.mockRestore()
 })
 
 test('sidebar highlights the category from the current journal URL and clears the highlight when it is removed', () => {

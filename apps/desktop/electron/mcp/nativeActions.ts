@@ -4,6 +4,10 @@ import {
   SHORTCUT_OPEN_SOUND_CUES,
   isShortcutOpenSoundSelection,
 } from '@corelive/desktop-contract/constants'
+import {
+  RELEASE_STAGE_NOTE,
+  withStage,
+} from '@corelive/desktop-contract/release-stage'
 import { app, Menu, shell } from 'electron'
 import type { BrowserWindow } from 'electron'
 
@@ -376,11 +380,11 @@ export async function runNativeAction(
       // box enters a nested modal runloop on macOS and would freeze the bridge.
       app.setAboutPanelOptions({
         applicationName: app.getName(),
-        applicationVersion: app.getVersion(),
+        applicationVersion: withStage(app.getVersion()),
         version: `Electron ${process.versions.electron}, Node.js ${process.versions.node}`,
         copyright: 'Copyright © 2025 CoreLive',
         credits:
-          'Write tasks in LiveEditor, check them off, and see every finished line on your Activity Heatmap.',
+          `Write tasks in LiveEditor, check them off, and see every finished line on your Activity Heatmap.\n\n${RELEASE_STAGE_NOTE}`.trim(),
       })
       app.showAboutPanel()
       return { status: 'opened' }

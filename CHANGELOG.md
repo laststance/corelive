@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.37.0] - Unreleased
+## [0.37.0] - 2027-01-01
 
 ### Added
 
@@ -11,6 +11,8 @@
 
 ### Changed
 
+- An update does not ask in a window any more. LiveEditor says it in one line above the save status, with **Download** and then **Restart**, when you have not typed for 5 seconds. **Settings ▸ Updates** has the same buttons, and the menus name the new version. **Check for Updates...** opens that page, and also says so when you have the newest version. Updating **to** this version still shows the old windows once more.
+- CoreLive says that it is in alpha, beside its name and behind its version: it changes often, and a new version can work differently. Your notes stay in a file on your Mac. The About window and the help say what it means.
 - Times follow the clock of your Mac, with 12 or 24 hours.
 - **New Task** in the File menu is **New Line**, and **Hide app icon** is **Show in Dock**.
 - AI agents have `open_exp`, which opens EXP+ in the browser. The five tools for Skill Tree are gone, because EXP+ counts each finished line in its category by itself. An agent has 98 tools. Start a running session of your agent again after the update, so that it gets the new list.
@@ -18,6 +20,18 @@
 ### Fixed
 
 - After **Open note** in Details, Escape or **Back to note** no longer leads to the old note for a moment, where the next letter replaced what was selected.
+- Words that you type right after ⌘Return stand on the next line, also when the Mac is slow. Before, they could join the line that was just finished, and its mark went away.
+- ⇧⌘Z and **Finish again** finish the line that Undo opened, with its time and its category. Before, a line with the same words could get them when the keys came fast, and a time that an agent had corrected went back to the old one.
+- **Undo** in Details no longer writes a line a second time after you split and joined it, or cut and pasted it. When CoreLive cannot tell which line it is, it changes nothing and says so.
+- When you write on after a finished line and the note has no room for it, the note stays as it is. Before, an empty line took the last place.
+- The window of an update took the keys of somebody who was writing: letters were lost, and the return key downloaded the update and then restarted CoreLive.
+- On an account that may not change the Applications folder, macOS asked for a password at the end of the download, and the letters of somebody who was writing went into its field. It asks after the click on **Restart** now.
+- **Restart** comes only when macOS has unpacked the new version and checked it. Before, a restart a moment too early closed the note and waited.
+- A list in **Settings ▸ Daily lines** that waits for **Save** is still there after a restart.
+
+### Known fault
+
+- Right after ⌘Return, **Edit ▸ Undo** and **Edit ▸ Redo** do nothing for the finished line. ⌘Z and ⇧⌘Z work ([#341](https://github.com/laststance/corelive/issues/341)).
 
 ## [0.36.0] - 2027-01-01
 

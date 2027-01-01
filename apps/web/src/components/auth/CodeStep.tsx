@@ -21,6 +21,14 @@ const DIGITS = 6
 const readDigits = (text: string): string =>
   text.replace(/\D/g, '').slice(0, DIGITS)
 
+/** Turns the answer to a sending into what {@link CodeStep} is told: when the code left, or why it did not. Both forms
+ * call it, and keep the result with their step.
+ * @param lost - The answer of {@link useAsk}; null when the code left.
+ * @example noteSending(await ask('send', sendCode)) // => 1798784450441
+ */
+export const noteSending = (lost: AuthReason[] | null): number | AuthReason =>
+  lost?.[0] ?? Date.now()
+
 /**
  * The step where somebody types the code from an email. Every code of the sign-in and the sign-up has it, so the
  * words, the keys and the way to a new code are the same each time.
@@ -30,13 +38,15 @@ const readDigits = (text: string): string =>
  * @param action - What the right code does, as the word on the button.
  * @param help - The questions about this code.
  * @param asks - The one way to ask Clerk, shared with the form around it.
- * @param unsent - Why the first code did not leave. Then the step first offers to send one.
+ * @param sent - When the last code left, or why it did not. Then the step first offers to send one. The form around
+ * it keeps this, because Back and Forward draw the step anew.
  * @param onVerify - Checks the code. It goes on by itself when the code is right.
  * @param onSend - Sends a new code.
  * @param backLabel - Where the way back leads.
  * @example
  * <CodeStep address="hana@example.com" purpose="It proves that this address is yours." action="Create account"
- *   help="code-sign-up" asks={asks} onVerify={verify} onSend={send} backLabel="Change the address" onBack={goBack} />
+ *   help="code-sign-up" asks={asks} sent={Date.now()} onVerify={verify} onSend={send} backLabel="Change the address"
+ *   onBack={goBack} />
  */
 export function CodeStep({
   address,
@@ -45,7 +55,7 @@ export function CodeStep({
   action,
   help,
   asks,
-  unsent,
+  sent,
   onVerify,
   onSend,
   backLabel,
@@ -57,7 +67,7 @@ export function CodeStep({
   action: string
   help: HelpTopicName
   asks: ReturnType<typeof useAsk>
-  unsent?: AuthReason
+  sent: number | AuthReason
   onVerify: (code: string) => Promise<AuthReason[] | null>
   onSend: () => Promise<AuthReason[] | null>
   backLabel: string
@@ -66,9 +76,12 @@ export function CodeStep({
   const formRef = useRef<HTMLFormElement>(null)
   const { asking } = asks
   const { reasonFor, show, correct } = useReasons()
-  const [sentAt, setSentAt] = useState(() => (unsent ? null : Date.now()))
   const [isNew, setIsNew] = useState(false)
-  const secondsLeft = useSecondsLeft(sentAt)
+  /** The last code was refused, so the next one can come at once. */
+  const [isUsedUp, setIsUsedUp] = useState(false)
+  const secondsLeft = useSecondsLeft(
+    typeof sent === 'number' && !isUsedUp ? sent : 0,
+  )
 
   const verify = async (): Promise<void> => {
     if (asking !== null) return
@@ -110,7 +123,7 @@ export function CodeStep({
           name === 'code' || reason.startsWith('verification_'),
       )
     )
-      setSentAt(0)
+      setIsUsedUp(true)
   }
   const send = async (): Promise<void> => {
     if (asking !== null || secondsLeft > 0) return
@@ -123,8 +136,8 @@ export function CodeStep({
       )
       return
     }
-    setIsNew(sentAt !== null)
-    setSentAt(Date.now())
+    setIsNew(typeof sent === 'number')
+    setIsUsedUp(false)
     const field = formRef.current?.querySelector('input')
     if (!field) return
     // The code before is of no use any more.
@@ -141,13 +154,13 @@ export function CodeStep({
   )
   const to = <span className="font-medium text-foreground">{address}</span>
 
-  if (sentAt === null)
+  if (typeof sent !== 'number')
     return (
       <AuthStep
         key="unsent"
         // A lost answer says nothing about the email itself.
         title={
-          unsent?.code === NO_ANSWER
+          sent.code === NO_ANSWER
             ? 'We cannot tell whether a code was sent'
             : 'No code was sent yet'
         }
@@ -155,7 +168,7 @@ export function CodeStep({
         help={help}
         sentence={
           <p className="wrap-anywhere">
-            {unsent?.code === NO_ANSWER
+            {sent.code === NO_ANSWER
               ? 'Send a new one to '
               : 'You need a code from an email to '}
             {to}. {purpose}
@@ -169,7 +182,7 @@ export function CodeStep({
         >
           Send a code
         </AuthButton>
-        <AuthMessage reason={reasonFor(null) ?? unsent} asks={asks} />
+        <AuthMessage reason={(reasonFor(null) ?? sent).text} asks={asks} />
         <div className="mt-4">{back}</div>
       </AuthStep>
     )
@@ -221,7 +234,7 @@ export function CodeStep({
           >
             {action}
           </AuthButton>
-          <AuthMessage reason={reasonFor(null)} asks={asks} />
+          <AuthMessage reason={reasonFor(null)?.text} asks={asks} />
         </div>
       </form>
       <div className="mt-4 space-y-2 type-small text-muted-foreground">
@@ -257,18 +270,15 @@ export function CodeStep({
 }
 
 /** Counts down until the next code can be sent.
- * @param sentAt - When the last code left, or null when none did. 0 stands for a code that is of no use any more.
+ * @param sentAt - When the last code left. 0 stands for none, and for one that is of no use any more.
  * @example useSecondsLeft(Date.now()) // => 30, then 29, …
  */
-function useSecondsLeft(sentAt: number | null): number {
+function useSecondsLeft(sentAt: number): number {
   const [now, setNow] = useState(() => Date.now())
-  const left =
-    sentAt === null
-      ? 0
-      : Math.max(
-          0,
-          Math.ceil(NEXT_CODE_AFTER_S - Math.max(0, now - sentAt) / 1_000),
-        )
+  const left = Math.max(
+    0,
+    Math.ceil(NEXT_CODE_AFTER_S - Math.max(0, now - sentAt) / 1_000),
+  )
   useCycleEffect(() => {
     if (left === 0) return
     const timer = setTimeout(() => setNow(Date.now()), 1_000)
