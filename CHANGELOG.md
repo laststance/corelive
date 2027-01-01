@@ -22,6 +22,7 @@
 ### Fixed
 
 - Letters that you type after you close ⋯ or the menu of categories go into the note again, at the same place. Before, they were lost, and a space opened the menu again.
+- The category menu of the note, and **Change category** in Details, take every letter that you type when you close them and open them again at once. Before, the letters went nowhere. Escape and then Enter in **Change category** moves no line any more.
 - Categories that you change without a connection arrive on the website as you left them.
 - A new category with the name of an old one keeps its note when the old one goes inside it.
 - **Undo** in Details says when it had to write your words in a new line, because the note no longer had the line as you finished it.
@@ -31,6 +32,7 @@
 - **Hide when switching apps** brings LiveEditor back also when Settings is open.
 - Website: a wrong address says what to do at once, also on a slow connection, and a link that waits for the connection can be given up with **Cancel**.
 - Website: when you sign in or sign up, the check for a person and the words about a long wait stand at the button that you pressed. Somebody who signs in with Google without an account reads that there is none yet. A password manager saves a new password for the right account.
+- Website: the search of the help, the search of the Journal and the filter of the reference pages keep every letter that you type while something still loads, closes or reaches the address.
 - CoreLive Dashboard: a day opens with the lines of the category that you chose, and one click shows all of them. A category that you click without a connection says that it waits. One that could not be saved says what is left to do, and a link to a category that is gone says so.
 
 ### Known faults
