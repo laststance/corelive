@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderToString } from 'react-dom/server'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { GET as getSearchData } from '@/app/(site)/help/search.json/route'
 
@@ -91,6 +91,30 @@ test('the words of a wrong address can be looked for in the help', async () => {
       name: /^How do I open and save text files\?/,
     }),
   ).toBeVisible()
+})
+
+// Value: protects=what somebody typed is there again; fails_when=the words of the address take the place of a better word as soon as the search is opened once more; no_claim=the next visit.
+test('a word typed in place of the offered ones stays for the next search', async () => {
+  // Arrange
+  address.pathname = '/export-notes'
+  onTestFinished(() => window.sessionStorage.clear())
+  render(<WrongAddress />)
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: 'Search the help for “export notes”',
+    }),
+  )
+  const typing = await screen.findByRole('combobox')
+  await userEvent.clear(typing)
+  await userEvent.type(typing, 'undo{Escape}')
+
+  // Act
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Search the help' }),
+  )
+
+  // Assert
+  expect(await screen.findByRole('combobox')).toHaveValue('undo')
 })
 
 // Value: protects=no button leads to an empty list; fails_when=the field offers words that the help does not have, or only some of them; no_claim=what else a person types there.

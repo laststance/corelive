@@ -634,62 +634,83 @@ test('a website that does not answer is no promise of the failed page while a li
   act(() => setWaitingPress(null))
 })
 
-// Value: protects=whoever gives the link up gets the failed page back, without a press; fails_when=the page has let its moment pass while the link waited, and then waits for good, or loads without asking first; no_claim=that Next.js lets go of its page, which QA covers.
-test('after Cancel the failed page opens by itself, also when the website had answered before', async () => {
-  // Arrange: the website answers, and the page leaves the way free for the pressed link.
+// Value: protects=whoever gives the link up gets the failed page back, without a press; fails_when=the page has let its moment pass while the link waited, and then waits for good; no_claim=that Next.js lets go of its page, which QA covers.
+test.each([
+  [
+    'the connection came back while the link waited',
+    (): void => void fireEvent(window, new Event('online')),
+  ],
+  [
+    '“Trying…” was pressed once more',
+    (): void =>
+      void fireEvent.click(screen.getByRole('button', { name: 'Trying…' })),
+  ],
+  ['the website answered a try while the link waited', (): void => undefined],
+])(
+  'after Cancel the failed page opens by itself: %s',
+  async (_, letMomentPass) => {
+    // Arrange: the website answers, and the page leaves the way free for the pressed link.
+    vi.useFakeTimers()
+    const reload = vi
+      .spyOn(window.location, 'reload')
+      .mockImplementation(() => undefined)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()))
+    nextJs.isOffline = true
+    render(
+      <RouteError
+        error={new Error('Loading chunk 12 failed')}
+        retry={vi.fn()}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    act(() => setWaitingPress('“Help”'))
+    letMomentPass()
+    await act(async () => vi.advanceTimersByTimeAsync(1_000))
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.getByText(/^“Help” opens/)).toBeVisible()
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await act(async () => vi.advanceTimersByTimeAsync(1_000))
+
+    // Assert
+    expect(screen.queryByText(/“Help” opens/)).toBeNull()
+    expect(reload).toHaveBeenCalledTimes(1)
+  },
+)
+
+// Value: protects=no press ends on the error page of the browser; fails_when=Cancel loads the failed page at once, although the website is silent again, or says nothing about it; no_claim=how long it is silent.
+test('after Cancel a silent website is waited for, and the page says so', async () => {
+  // Arrange
+  vi.useFakeTimers()
   const reload = vi
     .spyOn(window.location, 'reload')
     .mockImplementation(() => undefined)
-  const website = vi.fn().mockResolvedValue(new Response())
+  const website = vi.fn().mockRejectedValue(new TypeError('Down'))
   vi.stubGlobal('fetch', website)
   nextJs.isOffline = true
   render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
   act(() => setWaitingPress('“Help”'))
-  fireEvent(window, new Event('online'))
-  await waitFor(() => expect(website).toHaveBeenCalledTimes(1))
-  await act(async () => {
-    await website.mock.results[0]?.value
-  })
-  expect(reload).not.toHaveBeenCalled()
 
-  // Act: the connection has gone again meanwhile.
-  website.mockRejectedValueOnce(new TypeError('Down'))
-  vi.useFakeTimers()
+  // Act
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
   await act(async () => vi.advanceTimersByTimeAsync(1_000))
 
   // Assert
   expect(reload).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'This website does not answer right now.',
+  )
   expect(screen.getByRole('status')).toHaveTextContent(
-    'The page opens in a moment.',
+    /This page opens by itself when the website answers\.$/,
   )
 
   // Act
-  await act(async () => vi.advanceTimersByTimeAsync(5_000))
+  website.mockResolvedValue(new Response())
+  await act(async () => vi.advanceTimersByTimeAsync(20_000))
 
   // Assert
   expect(reload).toHaveBeenCalledTimes(1)
-})
-
-// Value: protects=a page that promised nothing stays as it is; fails_when=Cancel loads a failed page anew that was not about to open; no_claim=why the link waited.
-test('Cancel does not load a page that was not about to open', async () => {
-  // Arrange
-  const reload = vi
-    .spyOn(window.location, 'reload')
-    .mockImplementation(() => undefined)
-  const website = vi.fn().mockResolvedValue(new Response())
-  vi.stubGlobal('fetch', website)
-  nextJs.isOffline = true
-  render(<RouteError error={new Error('Gone')} retry={vi.fn()} />)
-  act(() => setWaitingPress('“Help”'))
-
-  // Act
-  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-
-  // Assert
-  expect(screen.queryByText(/“Help” opens/)).toBeNull()
-  expect(website).not.toHaveBeenCalled()
-  expect(reload).not.toHaveBeenCalled()
 })
 
 // Value: protects=the last press counts; fails_when=the link still opens, or is still named, after "Try again"; no_claim=that Next.js lets go of its page when the address is written anew, which QA covers.

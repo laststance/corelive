@@ -73,16 +73,12 @@ export function usePageFailure(
     () => readWaitingPress() !== null,
     () => false,
   )
-  /** Whether the page was about to open itself while a pressed link waited. */
-  const isDue = useRef(false)
-  /** The website can answer long after somebody has chosen another page. That one is the better page to open. */
-  const leaveWayToLink = (): boolean => {
-    isDue.current = readWaitingPress() !== null
-    return isDue.current
-  }
+  /** "Try again" takes the place of a waiting link, and then the page is being opened already. */
+  const isTryInstead = useRef(false)
   const recovery = useRecovery({
     open: () => {
-      if (leaveWayToLink()) return
+      // The website can answer long after the press, and somebody has chosen another page meanwhile.
+      if (readWaitingPress() !== null) return
       // The browser remembers a script that did not arrive as failed, so only a new document asks for it again.
       if (hasMissingPart) {
         noteTry()
@@ -103,19 +99,19 @@ export function usePageFailure(
       (lastPress?.message === error.message &&
         lastPress.pathname === window.location.pathname &&
         Date.now() - lastPress.at < SAME_FAILURE_MS),
-    // Nothing of this page can have arrived without a connection, so the whole document is fetched again.
+    // Nothing of this page can have arrived without a connection, so the whole document is fetched again. A link
+    // that somebody pressed meanwhile is the better page to open, and Next.js does that.
     reopen: () => {
-      if (leaveWayToLink()) return
+      if (readWaitingPress() !== null) return
       noteTry()
       window.location.reload()
     },
   })
 
-  // Somebody has given the link up. The connection can have gone again since the last answer, so the website is asked.
+  // Somebody has given the link up. While it waited, the page let every answer of the website pass, so it asks anew.
   useUpdateEffect(() => {
-    if (isLinkWaiting || !isDue.current) return
-    isDue.current = false
-    recovery.openWhenThere()
+    if (!isLinkWaiting && !isTryInstead.current) recovery.openWhenThere()
+    isTryInstead.current = false
   }, [isLinkWaiting])
   useCycleEffect(() => {
     log.error('Page boundary caught a client error:', error)
@@ -141,8 +137,10 @@ export function usePageFailure(
     recovery: {
       ...recovery,
       tryAgain: (): void => {
+        // A try that is under way would not begin anew, and the link would be lost for nothing.
+        if (recovery.isTrying) return
         // The last press counts.
-        isDue.current = false
+        isTryInstead.current = isLinkWaiting
         giveUpWaitingPress()
         recovery.tryAgain()
       },

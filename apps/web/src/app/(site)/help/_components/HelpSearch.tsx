@@ -190,7 +190,9 @@ export function HelpSearch({
     const { total, isClose } = findHelp(index.entries, wantedQuery)
     return total > 0 && !isClose ? wantedQuery : ''
   }, [index, wantedQuery])
-  const open = (word = answered || readLastWord()): void => {
+  /** What the field offers, until somebody has typed something better. */
+  const offered = query === '' || query === answered ? answered : ''
+  const open = (word = offered || readLastWord()): void => {
     const { activeElement } = document
     // Safari gives a button no focus when it is clicked.
     opener.current =
@@ -305,10 +307,10 @@ export function HelpSearch({
           <Search aria-hidden="true" />
           <span className="truncate">
             Search the help
-            {answered ? (
+            {offered ? (
               <>
                 {' for '}
-                <span className="text-foreground">“{answered}”</span>
+                <span className="text-foreground">“{offered}”</span>
               </>
             ) : null}
           </span>

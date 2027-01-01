@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { formatClockTime } from '@/lib/formatClockTime'
 import { whenSiteAnswers } from '@/lib/siteAnswers'
@@ -38,7 +38,7 @@ export interface Recovery {
   isTrying: boolean
   lastTry: LastTry | null
   tryAgain: () => void
-  /** Asks the website until it answers, and then opens the page again. The return of the connection does the same. */
+  /** Opens the page again as soon as the website answers, for whoever has given up a link that waited. */
   openWhenThere: () => void
 }
 
@@ -91,17 +91,15 @@ export function useRecovery({
 
   /** Ends the questions to the website that are under way. Every new wait, and the end of the page, does it first. */
   const stopRef = useRef((): void => undefined)
-  const openWhenThere = (): void => {
-    stopRef.current()
-    setIsReturning(true)
-    stopRef.current = whenSiteAnswers(
-      () => reopenRef.current(),
-      () => endTry('silent'),
-    )
-  }
-  const answerReturn = useEffectEvent(openWhenThere)
   useEffect(() => {
-    const comeBack = (): void => answerReturn()
+    const comeBack = (): void => {
+      stopRef.current()
+      setIsReturning(true)
+      stopRef.current = whenSiteAnswers(
+        () => reopenRef.current(),
+        () => endTry('silent'),
+      )
+    }
     const goAway = (): void => {
       stopRef.current()
       clearTimeout(slowTimer.current)
@@ -136,7 +134,16 @@ export function useRecovery({
     state: isOffline ? 'offline' : isReturning ? 'returning' : 'failed',
     isTrying,
     lastTry,
-    openWhenThere,
+    openWhenThere: (): void => {
+      // The return of the network asks by itself.
+      if (isOffline) return
+      stopRef.current()
+      stopRef.current = whenSiteAnswers(
+        () => reopenRef.current(),
+        () => endTry('silent'),
+        1,
+      )
+    },
     tryAgain: (): void => {
       if (isTrying) return
       setIsTrying(true)
