@@ -180,7 +180,8 @@ function findAnswer(
     }
   return isSignedIn
     ? {
-        text: 'Check the address for a typing mistake.',
+        // One line on every phone, so that the button below it fits into the place.
+        text: 'Check it for a typing mistake.',
         button: { href: '/home', label: 'Go to Dashboard' },
       }
     : GENERAL_ANSWER
