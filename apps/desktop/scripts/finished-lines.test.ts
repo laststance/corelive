@@ -35,6 +35,9 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
   /** Whether each row belongs to a record. */
   const tiedRows = async (): Promise<boolean[]> =>
     (await editor.rows()).map(({ completionId }) => Boolean(completionId))
+  /** The record that each row belongs to. */
+  const readRecordIds = async (): Promise<(string | undefined)[]> =>
+    (await editor.rows()).map(({ completionId }) => completionId)
   /** Selects from inside the finished line with these words to the end of the note. */
   const selectFrom = async (words: string): Promise<void> => {
     const text = await editor.text()
@@ -261,6 +264,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       await editor.finish(milk)
       await waitForSave()
       const records = await readRecords()
+      const recordIds = await readRecordIds()
       const end = (await editor.text()).length
       await editor.select(end - 1, end)
       await editor.press('Meta+x')
@@ -277,6 +281,7 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
         `First\n- [x] ${tea}\n- [x] ${milk}\n${redo ? 'B' : 'Bx'}`,
       )
       expect(await tiedRows()).toEqual([false, true, true, false])
+      expect(await readRecordIds()).toEqual(recordIds)
       expect(await readRecords()).toEqual(records)
     })
 
