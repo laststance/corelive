@@ -14,20 +14,46 @@ const { join } = require('node:path')
 
 const electron = require('electron')
 
-const { app, BrowserWindow, dialog, globalShortcut, shell, systemPreferences } =
-  electron
+const {
+  app,
+  BrowserWindow,
+  dialog,
+  globalShortcut,
+  Menu,
+  shell,
+  systemPreferences,
+} = electron
 
-/** What left the app, for the tests to read and to answer. */
+/** The side of the app that the person at the Mac has: the menu bar, the dialogs and the screen. */
 const outside = {
   /** Dialogs that wait for an answer, the oldest first. */
   dialogs: [],
-  /** Addresses and files that the app opened in another app. */
-  opened: [],
   /** Whether macOS shows a window of this app. It has to stay false. */
   isOnScreen: () =>
     BrowserWindow.getAllWindows().some((window) => isVisible.call(window)),
+  /** Lists the items of the menu bar, each with the key that stands beside it, such as `⇧⌘S`. */
+  listMenu: () =>
+    Menu.getApplicationMenu().items.flatMap(({ label: menu, submenu }) =>
+      submenu.items.map((item) => ({
+        menu,
+        label: item.label,
+        shortcut: (item.accelerator ?? '')
+          .split('+')
+          .map((part) => KEY_SIGNS[part] ?? part)
+          .join(''),
+        item,
+      })),
+    ),
+  /** Chooses an item, because a hidden app has no menu bar that a pointer or a key could reach. */
+  choose: ({ role, click }) => {
+    const window = front()
+    // macOS sends these two to the field that has the caret.
+    if (role === 'undo' || role === 'redo') window.webContents[role]()
+    else click(undefined, window, window?.webContents)
+  },
 }
 globalThis.outside = outside
+const KEY_SIGNS = { CmdOrCtrl: '⌘', Command: '⌘', Shift: '⇧', Alt: '⌥' }
 
 // The Dock and the front app
 app.setActivationPolicy('prohibited')
@@ -49,9 +75,9 @@ globalShortcut.unregister = (key) => void shortcuts.delete(key)
 globalShortcut.unregisterAll = () => shortcuts.clear()
 
 // Other apps
-shell.openExternal = async (address) => void outside.opened.push(address)
-shell.openPath = async (path) => (outside.opened.push(path), '')
-shell.showItemInFolder = (path) => void outside.opened.push(path)
+shell.openExternal = async () => {}
+shell.openPath = async () => ''
+shell.showItemInFolder = () => {}
 
 // Windows: the app believes that they are on the screen, and the last one has the focus.
 const window = BrowserWindow.prototype
@@ -106,6 +132,10 @@ app.on('browser-window-created', (_event, created) => {
   // Chromium draws a window that nobody sees only when it may not slow it down.
   created.webContents.setBackgroundThrottling(false)
   created.once('closed', () => shown.delete(created))
+  // A click puts its window on top.
+  created.webContents.on('input-event', (_input, { type }) => {
+    if (type === 'mouseDown') created.focus()
+  })
 })
 
 // Dialogs of macOS wait until the test answers, as they wait for a person.

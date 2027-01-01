@@ -102,7 +102,7 @@ jobs:
       - name: Build the ad-hoc Apple Silicon app for QA
         if: "!(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))"
         # The hosted Mac can cold-start an ad-hoc app without the release certificate.
-        run: pnpm electron:build:unsigned
+        run: pnpm electron:build:dir --config.mac.identity=- --config.mac.timestamp=none --config.mac.notarize=false
         env:
           CSC_FOR_PULL_REQUEST: 'true'
 

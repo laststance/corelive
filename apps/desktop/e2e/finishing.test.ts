@@ -18,5 +18,87 @@ test('Command+Enter finishes a line: it stays in the note with its mark, and Det
     .toBe('- [x] Water the plants')
   await expect
     .poll(async () => app.readFinishedLines())
-    .toEqual(['Water the plants'])
+    .toEqual([{ words: 'Water the plants', category: 'General' }])
+})
+
+test('the same words finished twice are two finished lines', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+
+  // Act
+  await app.type('Drink a glass of water')
+  await app.press('Meta+Enter')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Drink a glass of water')
+  await app.type('Drink a glass of water')
+  await app.press('Meta+Enter')
+
+  // Assert
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Drink a glass of water\n- [x] Drink a glass of water')
+  await expect
+    .poll(async () => app.readFinishedLines())
+    .toEqual([
+      { words: 'Drink a glass of water', category: 'General' },
+      { words: 'Drink a glass of water', category: 'General' },
+    ])
+})
+
+test('Command+Z opens the finished line again, and Shift+Command+Z finishes it again', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  await app.type('Water the plants')
+  await app.press('Meta+Enter')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Water the plants')
+
+  // Act and assert: open again
+  await app.press('Meta+Z')
+  await expect.poll(async () => app.note.inputValue()).toBe('Water the plants')
+  await expect.poll(async () => app.readFinishedLines()).toEqual([])
+
+  // Act and assert: finished again
+  await app.closeDetails()
+  await app.press('Shift+Meta+Z')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Water the plants')
+  await expect
+    .poll(async () => app.readFinishedLines())
+    .toEqual([{ words: 'Water the plants', category: 'General' }])
+})
+
+test('Undo in Details opens the line in its note, once, and leaves the other lines', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  await app.type('Water the plants')
+  await app.press('Meta+Enter')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Water the plants')
+  await app.type('Call the dentist')
+  await app.press('Meta+Enter')
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Water the plants\n- [x] Call the dentist')
+
+  // Act
+  await app.takeBackInDetails('Water the plants')
+
+  // Assert
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('Water the plants\n- [x] Call the dentist')
+  await expect
+    .poll(async () => app.readFinishedLines())
+    .toEqual([{ words: 'Call the dentist', category: 'General' }])
 })

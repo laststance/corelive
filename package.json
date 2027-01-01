@@ -90,7 +90,6 @@
     "electron:build:ts": "pnpm --filter @corelive/desktop electron:build:ts",
     "electron:build:mac": "pnpm --filter @corelive/desktop electron:build:mac",
     "electron:build:dir": "pnpm --filter @corelive/desktop electron:build:dir",
-    "electron:build:unsigned": "pnpm --filter @corelive/desktop electron:build:unsigned",
     "electron:publish": "pnpm --filter @corelive/desktop electron:publish",
     "build:icons": "node scripts/build-assets.mjs",
     "build:assets": "node scripts/build-assets.mjs",
