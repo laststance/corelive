@@ -101,32 +101,6 @@ export function normalizeDownloadProgress(
   }
 }
 
-/** Waits for what Squirrel, the updater of macOS, says about a package.
- * @throws What Squirrel has against it, such as its signature or a password that nobody gave.
- * @example
- * const answer = squirrelAnswer()
- * squirrel.checkForUpdates()
- * await answer
- */
-async function squirrelAnswer(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const stop = (): void => {
-      squirrel.off('update-downloaded', onTaken)
-      squirrel.off('error', onRefused)
-    }
-    const onTaken = (): void => {
-      stop()
-      resolve()
-    }
-    const onRefused = (error: Error): void => {
-      stop()
-      reject(error)
-    }
-    squirrel.on('update-downloaded', onTaken)
-    squirrel.on('error', onRefused)
-  })
-}
-
 // ============================================================================
 // Auto Updater Class
 // ============================================================================
@@ -149,6 +123,12 @@ export class AutoUpdater {
 
   /** The file of the running download is here. */
   private hasArrived = false
+
+  /** Who waits for what Squirrel, the updater of macOS, says about the package. */
+  private squirrelAnswer: {
+    resolve: () => void
+    reject: (error: Error) => void
+  } | null = null
 
   /** One restart for every press, from the first one until CoreLive is gone or stays open. */
   private restart: Promise<boolean> | null = null
@@ -296,6 +276,20 @@ export class AutoUpdater {
         total: this.downloadProgress?.total ?? 0,
       })
     })
+
+    // It refuses a wrong signature, or a password that nobody gave.
+    squirrel.on('update-downloaded', () => this.squirrelAnswer?.resolve())
+    squirrel.on('error', (error) => this.squirrelAnswer?.reject(error))
+  }
+
+  /** Begins to wait for the next answer of Squirrel about a package.
+   * @throws What Squirrel has against the package.
+   * @example const answer = this.waitForSquirrel()
+   */
+  private async waitForSquirrel(): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.squirrelAnswer = { resolve, reject }
+    })
   }
 
   /**
@@ -402,7 +396,9 @@ export class AutoUpdater {
     // Squirrel asks for the password while it takes the package, in a dialog that gets the letters of somebody who
     // writes. Without the right to change the app, the package waits for the press on Restart.
     autoUpdater.autoInstallOnAppQuit = this.mayReplaceApp()
-    const answer = autoUpdater.autoInstallOnAppQuit ? squirrelAnswer() : null
+    const answer = autoUpdater.autoInstallOnAppQuit
+      ? this.waitForSquirrel()
+      : null
     // It can come before the library is done, when nobody waits for it yet.
     answer?.catch(() => undefined)
     // Until this settles, electron-updater would hand out the same download again.
@@ -666,7 +662,7 @@ export class AutoUpdater {
    * @example await this.askForPassword()
    */
   private async askForPassword(): Promise<void> {
-    const answer = squirrelAnswer()
+    const answer = this.waitForSquirrel()
     squirrel.checkForUpdates()
     await answer
     // Squirrel has the package now, so the next press and the next quit need no password.

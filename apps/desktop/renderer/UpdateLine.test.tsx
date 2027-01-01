@@ -201,7 +201,7 @@ test('the place of the line stays for a moment after ×, and for as long as some
   expect(api.dismiss).toHaveBeenCalledExactlyOnceWith(
     'CoreLive 0.38.0 is available',
   )
-  expect(line).toHaveClass('invisible', 'min-h-10')
+  expect(line).toHaveClass('*:invisible', 'min-h-10')
   await user.keyboard('on and on')
   await rest(900)
   expect(line).toHaveClass('min-h-10')
@@ -316,12 +316,13 @@ test('a held key presses once, and does nothing in the note afterwards', async (
   button('Download').focus()
 
   // Act
-  fireEvent.keyDown(button('Download'), { key: 'Enter' })
+  fireEvent.keyDown(button('Download'), { key: 'Enter', code: 'Enter' })
   fireEvent.click(button('Download'), { detail: 0 })
   await send(DOWNLOADING)
   await send({ ...AVAILABLE, message: 'CoreLive 0.38.0 was not downloaded' })
   const isRepeated = fireEvent.keyDown(button('Download'), {
     key: 'Enter',
+    code: 'Enter',
     repeat: true,
   })
 
@@ -334,9 +335,35 @@ test('a held key presses once, and does nothing in the note afterwards', async (
 
   // Assert
   expect(note()).toHaveFocus()
-  expect(fireEvent.keyDown(note(), { key: 'Enter', repeat: true })).toBe(false)
-  fireEvent.keyUp(note(), { key: 'Enter' })
-  expect(fireEvent.keyDown(note(), { key: 'Enter', repeat: true })).toBe(true)
+  const repeatInNote = (): boolean =>
+    fireEvent.keyDown(note(), { key: 'Enter', code: 'Enter', repeat: true })
+  expect(repeatInNote()).toBe(false)
+  fireEvent.keyUp(note(), { key: 'Shift', code: 'ShiftLeft' })
+  expect(repeatInNote()).toBe(false)
+  fireEvent.keyUp(note(), { key: 'Enter', code: 'Enter' })
+  expect(repeatInNote()).toBe(true)
+})
+
+// Value: protects=what is selected in the note when the disk refuses it; fails_when=a Return that is still held on Restart reaches the note once the restart was refused.
+test('a held Return on a refused Restart does not reach the note', async () => {
+  // Arrange
+  const { api } = await mountLine({ update: READY })
+  api.restart.mockResolvedValueOnce(false)
+  await rest(5000)
+  button('Restart').focus()
+
+  // Act
+  fireEvent.keyDown(button('Restart'), { key: 'Enter', code: 'Enter' })
+  await act(async () => {
+    fireEvent.click(button('Restart'), { detail: 0 })
+  })
+
+  // Assert
+  expect(note()).toHaveFocus()
+  expect(
+    fireEvent.keyDown(note(), { key: 'Enter', code: 'Enter', repeat: true }),
+  ).toBe(false)
+  fireEvent.keyUp(note(), { key: 'Enter', code: 'Enter' })
 })
 
 test('Restart asks main once, and a refused restart leads back to the note', async () => {
@@ -368,7 +395,7 @@ test('writing that is not saved puts the update away until it is saved', async (
   // Assert
   expect(
     screen.getByText('CoreLive 0.38.0 is ready').parentElement,
-  ).toHaveClass('invisible')
+  ).toHaveClass('*:invisible')
   expect(note()).toHaveFocus()
 
   // Act
@@ -377,7 +404,7 @@ test('writing that is not saved puts the update away until it is saved', async (
   // Assert
   expect(
     screen.getByText('CoreLive 0.38.0 is ready').parentElement,
-  ).not.toHaveClass('invisible')
+  ).not.toHaveClass('*:invisible')
 })
 
 test('after a refused restart the focus is where it was before the press', async () => {

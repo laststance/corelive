@@ -213,6 +213,8 @@ let ipcHandlersInitialized = false
 let autoUpdater: AutoUpdaterType | null = null
 /** The section of Settings that was open last. An opening window starts there. */
 let lastSettingsSection: string | null = null
+/** Why this CoreLive has no updater, for Settings ▸ Updates. */
+let updaterProblem: string | null = null
 let finishUpdaterStartup = (): void => {}
 const updaterStartup = new Promise<void>((resolve) => {
   finishUpdaterStartup = resolve
@@ -919,9 +921,11 @@ async function createWindow(background = false): Promise<void> {
           )
         } catch (autoUpdaterError) {
           log.error('❌ Failed to initialize AutoUpdater:', autoUpdaterError)
+          updaterProblem = 'Error in auto-updater'
         }
       } else {
         log.info('AutoUpdater skipped outside the Applications folder')
+        updaterProblem = 'Update checks are available in the installed app.'
       }
       finishUpdaterStartup()
 
@@ -1628,10 +1632,7 @@ function setupIPCHandlers(): void {
       downloadProgress: null,
       isChecking: false,
       // "Check for Updates..." in the menu needs an answer also where there is no updater.
-      message:
-        app.isPackaged && app.isInApplicationsFolder()
-          ? null
-          : 'Update checks are available in the installed app.',
+      message: updaterProblem,
       update: null,
     }
   })

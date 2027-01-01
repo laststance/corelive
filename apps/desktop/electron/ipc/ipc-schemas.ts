@@ -157,7 +157,7 @@ export const IPC_ARG_SCHEMAS: Record<IPCChannel, z.ZodTypeAny> = {
   // Auto Updater (all void-arg)
   // ──────────────────────────────────────────────────────────────────────────
   'updater-check-for-updates': z.tuple([]),
-  'updater-download': z.tuple([z.string().max(64)]),
+  'updater-download': z.tuple([z.string().max(200)]),
   'updater-quit-and-install': z.tuple([]),
   'updater-line': z.tuple([]),
   'updater-dismiss-line': z.tuple([z.string().max(200)]),

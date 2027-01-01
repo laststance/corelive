@@ -85,6 +85,10 @@ function usePlaceAtRest(isWanted: boolean): boolean {
  * @example keepCaretInSight(field, 40)
  */
 function keepCaretInSight(note: HTMLTextAreaElement, lostHeight: number): void {
+  const caret =
+    note.selectionDirection === 'backward'
+      ? note.selectionStart
+      : note.selectionEnd
   /** Compares the caret with the end of the row that stands so many pixels above the lower edge. */
   const isCaretBelow = (pixels: number): boolean => {
     const { left, bottom } = note.getBoundingClientRect()
@@ -92,7 +96,7 @@ function keepCaretInSight(note: HTMLTextAreaElement, lostHeight: number): void {
       left + note.clientWidth - 1,
       bottom - pixels,
     )
-    return end?.offsetNode === note && note.selectionEnd > end.offset
+    return end?.offsetNode === note && caret > end.offset
   }
   const rowHeight = parseFloat(getComputedStyle(note).lineHeight)
   // The row of the caret is whole.
@@ -100,22 +104,6 @@ function keepCaretInSight(note: HTMLTextAreaElement, lostHeight: number): void {
   note.scrollBy(0, lostHeight)
   // Not even its upper edge can be seen, and so it was before.
   if (isCaretBelow(1)) note.scrollBy(0, -lostHeight)
-}
-
-/** Keeps a held key away from the field that gets the focus next: it belongs to the button that it pressed.
- * Without this, a Return that is still down would replace what is selected in the note.
- * @example ignoreHeldKey()
- */
-function ignoreHeldKey(): void {
-  const ignore = (event: globalThis.KeyboardEvent): void => {
-    if (event.repeat) event.preventDefault()
-  }
-  window.addEventListener('keydown', ignore, true)
-  window.addEventListener(
-    'keyup',
-    () => window.removeEventListener('keydown', ignore, true),
-    { capture: true, once: true },
-  )
 }
 
 /**
@@ -161,7 +149,6 @@ export function UpdateLine({
   const leaveEmptyLine = useEffectEvent((): void => {
     if (!isEmpty || !hasFocus.current) return
     hasFocus.current = false
-    ignoreHeldKey()
     onGoOn()
   })
   useLayoutEffect(() => leaveEmptyLine(), [isEmpty])
@@ -195,7 +182,10 @@ export function UpdateLine({
       tabIndex={isEmpty ? undefined : 0}
       className={cn(
         'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-        isEmpty && 'invisible',
+        // Two rows at most, so that no step of the update changes the height.
+        '[&>p]:line-clamp-2',
+        // The place itself stays, and takes the second half of a double-click on ×.
+        isEmpty && 'border-transparent *:invisible',
       )}
       onFocus={() => {
         hasFocus.current = true

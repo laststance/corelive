@@ -1,5 +1,26 @@
 import { useRef, type KeyboardEvent, type MouseEvent } from 'react'
 
+/** Lets a held key do nothing more until it comes up. It belongs to the button that it pressed.
+ * Chromium presses a button again and again while Return is held, and after a press the focus can go back to the
+ * note, where the same Return would replace what is selected.
+ * @example holdKey('Enter')
+ */
+function holdKey(code: string): void {
+  const ignore = (event: globalThis.KeyboardEvent): void => {
+    if (event.repeat && event.code === code) event.preventDefault()
+  }
+  const release = (event: Event): void => {
+    // Another app gets the end of the key when the window loses the focus.
+    if (event instanceof window.KeyboardEvent && event.code !== code) return
+    window.removeEventListener('keydown', ignore, true)
+    window.removeEventListener('keyup', release, true)
+    window.removeEventListener('blur', release)
+  }
+  window.addEventListener('keydown', ignore, true)
+  window.addEventListener('keyup', release, true)
+  window.addEventListener('blur', release)
+}
+
 /**
  * Lets a press count only while the button says what it said when the press began.
  *
@@ -20,10 +41,11 @@ export function useSteadyPress(words: string) {
       onPointerDown: (): void => {
         beganAt.current = words
       },
-      onKeyDown: (event: KeyboardEvent): void => {
-        // Chromium presses a button again and again while Return is held.
-        if (event.repeat) event.preventDefault()
-        else beganAt.current = words
+      onKeyDown: ({ code, repeat }: KeyboardEvent): void => {
+        // Tab only passes by.
+        if (repeat || !/Enter|Space/.test(code)) return
+        beganAt.current = words
+        holdKey(code)
       },
     },
     isMeant: ({ detail }: MouseEvent): boolean => {

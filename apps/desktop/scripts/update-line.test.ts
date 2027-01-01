@@ -137,8 +137,11 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
       .getByRole('button', { name: 'Dismiss update message' })
       .dblclick({ delay: 60 })
 
-    // Assert
+    // Assert: the next letter is written where the caret stood.
     expect(await editor.caret()).toEqual([start, end])
+    const before = await editor.text()
+    await editor.page.keyboard.type('!')
+    expect(await editor.text()).toBe(`${before}!`)
     await waitUntilGone()
   }, 20_000)
 
