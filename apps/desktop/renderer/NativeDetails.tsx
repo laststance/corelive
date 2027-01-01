@@ -232,13 +232,12 @@ function MoreRows({
 
 /** Shows what needs a decision first, then every finished line with Undo, and writing that was set aside.
  * Repairs open a focus-trapped dialog above this panel; Escape closes only the topmost surface.
- * @example <NativeDetails store={store} main={main} busy={busy} onClose={close} lineActions={lineActions} onSelect={select} onFeedback={announce} error={error} feedback={feedback} onDismiss={dismiss} />
+ * @example <NativeDetails store={store} main={main} busy={busy} lineActions={lineActions} onSelect={select} onFeedback={announce} error={error} feedback={feedback} onDismiss={dismiss} />
  */
 export function NativeDetails({
   store,
   main,
   busy,
-  onClose,
   lineActions,
   onSelect,
   onFeedback,
@@ -258,7 +257,6 @@ export function NativeDetails({
   /** The result of the last action. */
   feedback: ActionFeedback | null
   onDismiss: () => void
-  onClose: () => void
   lineActions: ViewLineActions
   onSelect: (categoryId: string) => Promise<void>
   onFeedback: (text: string, next?: NextAfterResult) => void
@@ -354,13 +352,6 @@ export function NativeDetails({
         lastFocused.current = event.target
       }}
       className="flex min-h-0 min-w-0 flex-1 flex-col"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.defaultPrevented && !repair) {
-          event.preventDefault()
-          event.stopPropagation()
-          onClose()
-        }
-      }}
     >
       <section
         id="completion-details"

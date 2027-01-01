@@ -692,6 +692,108 @@ test('a menu stays open when it was opened while another one closes', async () =
   expect(screen.getByText('New category…')).toBeVisible()
 })
 
+// Value: protects=each letter that somebody writes after a look into a menu; fails_when=the focus stays on its button, where letters are lost and a space opens the menu again; no_claim=the keys of macOS.
+test.each([
+  {
+    what: 'Escape in "Options and help"',
+    menu: 'Options and help',
+    close: '{Escape}',
+  },
+  {
+    what: 'Escape in the menu of categories',
+    menu: 'Writing category: General',
+    close: '{Escape}',
+  },
+  {
+    what: 'the category that is open already',
+    menu: 'Writing category: General',
+    close: '{Enter}',
+  },
+])(
+  'after $what, letters and spaces go to the caret of the note',
+  async ({ menu, close }) => {
+    // Arrange
+    const { user, note } = await openEditor({ notes: { 1: 'Buy stamps' } })
+    act(() => note.setSelectionRange(4, 4))
+    await user.click(screen.getByLabelText(menu))
+    await waitFor(() => expect(note).not.toHaveFocus())
+
+    // Act: at once, while the menu still fades out.
+    await user.keyboard(`${close}two `)
+
+    // Assert
+    expect(note).toHaveValue('Buy two stamps')
+    expect(note).toHaveFocus()
+  },
+)
+
+// Value: protects=each letter that somebody writes while the focus is on a button; fails_when=it is lost there; no_claim=Space and Return, which press a button that the Tab key reached.
+test('a letter on a button goes into the note, and Space and Return press the button', async () => {
+  // Arrange
+  const { user, note } = await openEditor({ notes: { 1: 'Buy' } })
+  const details = screen.getByRole('button', { name: 'Details' })
+
+  // Act
+  act(() => details.focus())
+  await user.keyboard('s')
+
+  // Assert
+  expect(note).toHaveValue('Buys')
+  expect(note).toHaveFocus()
+
+  // Act
+  act(() => details.focus())
+  await user.keyboard(' ')
+
+  // Assert
+  expect(await screen.findByRole('region', { name: 'Details' })).toBeVisible()
+  expect(note).toHaveValue('Buys')
+})
+
+// Value: protects=the caret of somebody who presses a button with the pointer; fails_when=the button takes the focus, so that the next Space or Return presses it again; no_claim=which button is pressed.
+test('a press of the pointer on a button leaves the caret in the note', async () => {
+  // Arrange
+  const { user, note, line } = await openEditor({ notes: { 1: 'Buy milk' } })
+  act(() => note.setSelectionRange(8, 8))
+
+  // Act: pressed, but let go beside the button.
+  await user.pointer([
+    { keys: '[MouseLeft>]', target: within(line()).getByRole('button') },
+    { target: note },
+    { keys: '[/MouseLeft]' },
+  ])
+  await user.keyboard(' today')
+
+  // Assert
+  expect(note).toHaveValue('Buy milk today')
+})
+
+// Value: protects=Escape in a view; fails_when=it does nothing because the focus is on a button above the view; no_claim=Escape in a dialog or in the search, which have tests of their own.
+test.each(['Details', 'Your year'])(
+  'Escape leaves "%s" also after Escape in the menu above it',
+  async (view) => {
+    // Arrange
+    const { user, note } = await openEditor()
+    await user.click(screen.getByRole('button', { name: view }))
+    await user.click(screen.getByRole('button', { name: 'Options and help' }))
+    await screen.findByRole('dialog', { name: 'Options and help' })
+
+    // Act
+    await user.keyboard('{Escape}')
+
+    // Assert
+    expect(screen.getByRole('region', { name: view })).toBeVisible()
+    expect(screen.getByRole('heading', { name: view })).toHaveFocus()
+
+    // Act
+    await user.keyboard('{Escape}x')
+
+    // Assert
+    expect(screen.queryByRole('region', { name: view })).toBeNull()
+    expect(note).toHaveValue('x')
+  },
+)
+
 // Value: protects=help for somebody who has no idea what a line is for; fails_when=the only way to it is in Settings; no_claim=the page that opens.
 test('"Help" in the window options opens the documentation', async () => {
   // Arrange

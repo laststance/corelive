@@ -16,6 +16,7 @@ import { Ellipsis } from 'lucide-react'
 import { Fragment, useId, useState } from 'react'
 
 import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
+import { useMenuFocus } from '../noteKeyboard'
 
 import { finishKeys } from './isApplePlatform'
 
@@ -56,6 +57,7 @@ export function WindowOptions({
 }) {
   const id = useId()
   const [isOpen, setIsOpen] = useState(false)
+  const closing = useMenuFocus(isOpen)
   /** The window that did not open. */
   const [refused, setRefused] = useState<'Settings' | 'Help' | null>(null)
   const { opacity } = windowSettings
@@ -103,6 +105,7 @@ export function WindowOptions({
         align="end"
         collisionPadding={8}
         aria-label="Options and help"
+        {...closing}
         className="w-72 max-w-[calc(100vw-1rem)] space-y-4 p-4 text-sm"
       >
         <div className="flex items-center justify-between gap-4">

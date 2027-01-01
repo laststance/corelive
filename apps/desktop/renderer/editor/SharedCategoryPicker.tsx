@@ -13,6 +13,8 @@ import {
 import { ChevronDown, ChevronLeft, Plus, Settings2 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 
+import { useMenuFocus } from '../noteKeyboard'
+
 import type { CategoryCommandOutcome } from './categoryCopy'
 import { CategoryList, type PickerCategory } from './CategoryList'
 import {
@@ -75,8 +77,7 @@ export function SharedCategoryPicker({
   }>({ open: false, panel: null })
   /** What became of a deleted category, above the list that it is missing from. */
   const [notice, setNotice] = useState<string | null>(null)
-  /** The menu closes because a new category was made, so the focus is in its note and does not go back to the button. */
-  const isCreated = useRef(false)
+  const closing = useMenuFocus(state.open)
   const hierarchy = useMemo(
     () => createCategoryHierarchy(categories),
     [categories],
@@ -101,8 +102,8 @@ export function SharedCategoryPicker({
         open={state.open}
         onOpenChange={(open) => {
           setNotice(null)
-          isCreated.current = false
-          setState({ open, panel: null })
+          // The form stays while the menu fades out.
+          setState((current) => ({ open, panel: open ? null : current.panel }))
         }}
       >
         <PopoverTrigger asChild>
@@ -138,12 +139,7 @@ export function SharedCategoryPicker({
         <PopoverContent
           align="start"
           collisionPadding={8}
-          onCloseAutoFocus={(event) => {
-            if (!isCreated.current) return
-            isCreated.current = false
-            event.preventDefault()
-            setState((current) => ({ ...current, panel: null }))
-          }}
+          {...closing}
           onEscapeKeyDown={(event) => {
             if (event.isComposing || event.keyCode === 229)
               event.preventDefault()
@@ -221,8 +217,6 @@ export function SharedCategoryPicker({
               onSaved={
                 state.panel.kind === 'create'
                   ? (): void => {
-                      isCreated.current = true
-                      // The form stays while the menu fades out: the list would take the focus from the note.
                       setState((current) => ({ ...current, open: false }))
                       onCreated?.()
                     }

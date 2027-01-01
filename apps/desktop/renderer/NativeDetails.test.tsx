@@ -65,7 +65,6 @@ function openDetails() {
       store={store}
       main={main}
       busy={false}
-      onClose={vi.fn()}
       lineActions={{
         onUndo: async () => null,
         onFinishAgain: async () => true,

@@ -48,6 +48,7 @@ import {
   type NextAfterResult,
 } from './NativeFooter'
 import { NativeStateScene } from './NativeStateScene'
+import { GoBackContext, POPUP, useNoteKeyboard } from './noteKeyboard'
 import type { OpenedLine } from './openedRows'
 import { nameCategory } from './RepairDialog'
 import { UpdateLine } from './UpdateLine'
@@ -56,8 +57,13 @@ import { YourYear } from './year/YourYear'
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
 /** How long an answer without a next step stays below the note. */
 const ANSWER_MS = 5_000
-/** An open dialog, menu or form over the editor. */
-const POPUP = '[role=dialog], [data-slot=popover-content]'
+
+/** The headings of the views, where the keyboard starts and where it goes back to. */
+const VIEW_TITLES: Record<EditorView, string | null> = {
+  note: null,
+  details: 'completion-details-title',
+  year: 'your-year-title',
+}
 
 /** Turns the answer of main into whether a window opened.
  * @example await didOpen(store.host.openSettings()) // => true
@@ -102,26 +108,22 @@ const hasWritingStatus = (
  * The save line so keeps its place under the pointer when news comes. The Tab key still reaches it first: Tab and
  * Return finish a line, and must never restart CoreLive.
  * @param result - What an action of a view over the note did. It stands in the place of the save line.
- * @example <LowerEdge api={api} status={statusProps} result={viewFeedback} />
+ * @example <LowerEdge api={api} status={statusProps} result={viewFeedback} onGoOn={goBack} />
  */
 function LowerEdge({
   api,
   status,
   result,
+  onGoOn,
 }: {
   api: LiveEditorAPI
   status: ComponentProps<typeof NativeFooter>
   result: ActionFeedback | null
+  /** Puts the focus back to the note, or to the view that covers it. */
+  onGoOn: () => void
 }) {
   const { view, state, hasStatusLine } = status
   const hasSaveLine = hasStatusLine && hasWritingStatus(view, result, state)
-  /** Puts the focus back to the note, or to the button of the view that covers it. */
-  const goOn = (): void =>
-    ({
-      note: status.field,
-      details: status.detailsButton,
-      year: status.yearButton,
-    })[view].current?.focus()
   return (
     <div className="flex shrink-0 flex-col-reverse">
       {hasSaveLine && <NativeFooter {...status} />}
@@ -141,7 +143,7 @@ function LowerEdge({
           note={status.field}
           hasStatusLine={hasStatusLine}
           isUnsaved={state.save === 'failed' || status.retrying}
-          onGoOn={goOn}
+          onGoOn={onGoOn}
         />
       </div>
     </div>
@@ -312,10 +314,23 @@ function PreparedEditor({
     refreshWindow,
     reportWindowError,
   )
+  /** Another note is being opened. Until it is there, the field still has the text of the one before, with its selection. */
+  const isLeavingNote = useRef(false)
+  const goBack = useNoteKeyboard(
+    textarea,
+    { title: VIEW_TITLES[view], onLeave: () => showNote() },
+    isLeavingNote,
+  )
+  /** Closes a view. "Back to note" means writing on. */
+  const showNote = (): void => {
+    // The note that comes closes the view itself. The next letters would replace what is selected in the one before.
+    if (isLeavingNote.current) return
+    flushSync(() => onView('note'))
+    goBack()
+  }
   const focusWriting = useEffectEvent(() => {
     // A view over the note owns its focus until the user returns to writing, and so does an open category form.
-    if (view === 'note' && !document.activeElement?.closest(POPUP))
-      textarea.current?.focus({ preventScroll: true })
+    if (view === 'note' && !document.activeElement?.closest(POPUP)) goBack()
   })
   const onNativeShown = useEffectEvent((requestId?: string) => {
     if (requestId !== undefined) return
@@ -331,17 +346,8 @@ function PreparedEditor({
       // Its dialog goes too, and with it the refusal that it showed.
       store.dismissRefusal()
     })
-    textarea.current?.focus()
+    goBack()
   })
-  /** Another note is being opened. Until it is there, the field still has the text of the one before, with its selection. */
-  const isLeavingNote = useRef(false)
-  /** Closes a view. The caret goes to the note, because "Back to note" means writing on: a focus on the button would take the next letters. */
-  const showNote = (): void => {
-    // The note that comes closes the view itself. The next letters would replace what is selected in the one before.
-    if (isLeavingNote.current) return
-    flushSync(() => onView('note'))
-    textarea.current?.focus()
-  }
   const toggleYear = (): void => {
     if (view !== 'year') onView('year')
     else showNote()
@@ -508,10 +514,10 @@ function PreparedEditor({
       isLeavingNote.current = false
       if (isOpen) {
         onView('note')
-        requestAnimationFrame(() => textarea.current?.focus())
+        requestAnimationFrame(goBack)
       }
     },
-    [store, onView, workspace.selectedCategoryId],
+    [store, onView, goBack, workspace.selectedCategoryId],
   )
 
   /** Takes back the lines that were finished together, from the last to the first. */
@@ -528,7 +534,7 @@ function PreparedEditor({
       origin: 'note',
       expiresAt: Date.now() + ANSWER_MS,
     })
-    textarea.current?.focus()
+    goBack()
   }
 
   /** Opens the line of the note that the save line or Command+Z means. */
@@ -556,8 +562,7 @@ function PreparedEditor({
     // The pressed button goes away with its message, and the writer goes on in the note. Someone who went on
     // to another control meanwhile stays there.
     const focused = document.activeElement
-    if (focused === pressedButton || focused === document.body)
-      textarea.current?.focus()
+    if (focused === pressedButton || focused === document.body) goBack()
   }
   /** What Details and Your year do with a line. Its row says what became of it. */
   const lineActions = {
@@ -669,7 +674,7 @@ function PreparedEditor({
     } finally {
       setRetrying(false)
       // The pressed button is gone with its message. Someone in Details keeps the place there.
-      if (view === 'note') textarea.current?.focus()
+      if (view === 'note') goBack()
     }
   }
   const statusProps = {
@@ -725,100 +730,105 @@ function PreparedEditor({
   )?.name
 
   return (
-    <SharedEditorSurface
-      noteMaxLength={getDraftInputLimit(workspace.draft)}
-      windowOptions={
-        <WindowOptions
-          windowSettings={windowSettings}
-          error={feedback?.isProblem ? feedback.text : null}
-          shortcut={windowSettings.shortcut}
-          onOpenSettings={async () => didOpen(store.host.openSettings())}
-          onOpenHelp={async () => didOpen(store.host.openDocumentation())}
-        />
-      }
-      textareaProps={input.textareaProps}
-      // Keep mode ("Clear finished lines" off) leaves finished rows in place, struck through.
-      strikeFinishedLines={!settings.liveEditorClearOnComplete}
-      isNotesOnly={isNotesOnly}
-      isFirstStart={countFinished(main) === 0}
-      settings={settings}
-      categoryCount={workspace.categories.length}
-      categoryPicker={
-        view === 'note' ? (
-          <SharedCategoryPicker
-            categories={pickerCategories}
-            activeCategoryId={workspace.selectedCategoryId}
-            unlistedActiveCategoryName={selectedPlaceholderName}
-            onCategoryValueChange={(value) => void select(value)}
-            onCategoryCommand={async (command) =>
-              store.categoryCommand(command)
-            }
-            onCreated={showNote}
+    <GoBackContext value={goBack}>
+      <SharedEditorSurface
+        noteMaxLength={getDraftInputLimit(workspace.draft)}
+        windowOptions={
+          <WindowOptions
+            windowSettings={windowSettings}
+            error={feedback?.isProblem ? feedback.text : null}
+            shortcut={windowSettings.shortcut}
+            onOpenSettings={async () => didOpen(store.host.openSettings())}
+            onOpenHelp={async () => didOpen(store.host.openDocumentation())}
           />
-        ) : (
-          // The lists have the lines of all categories, so a category here would look like their filter.
-          <BackToNote onBack={showNote} />
-        )
-      }
-      ember={
-        view === 'note' && settings.showTodayEmber ? (
-          <TodayEmber
-            count={today.total}
-            compact
-            contextLabel={emberContext}
-            celebrationKey={state.notice?.id ?? null}
+        }
+        textareaProps={input.textareaProps}
+        // Keep mode ("Clear finished lines" off) leaves finished rows in place, struck through.
+        strikeFinishedLines={!settings.liveEditorClearOnComplete}
+        isNotesOnly={isNotesOnly}
+        isFirstStart={countFinished(main) === 0}
+        settings={settings}
+        categoryCount={workspace.categories.length}
+        categoryPicker={
+          view === 'note' ? (
+            <SharedCategoryPicker
+              categories={pickerCategories}
+              activeCategoryId={workspace.selectedCategoryId}
+              unlistedActiveCategoryName={selectedPlaceholderName}
+              onCategoryValueChange={(value) => void select(value)}
+              onCategoryCommand={async (command) =>
+                store.categoryCommand(command)
+              }
+              onCreated={showNote}
+            />
+          ) : (
+            // The lists have the lines of all categories, so a category here would look like their filter.
+            <BackToNote onBack={showNote} />
+          )
+        }
+        ember={
+          view === 'note' && settings.showTodayEmber ? (
+            <TodayEmber
+              count={today.total}
+              compact
+              contextLabel={emberContext}
+              celebrationKey={state.notice?.id ?? null}
+            />
+          ) : undefined
+        }
+        nativeHeader={<NativeHeaderActions {...statusProps} />}
+        nativeFooter={
+          <LowerEdge
+            api={api}
+            status={statusProps}
+            result={viewFeedback}
+            onGoOn={goBack}
           />
-        ) : undefined
-      }
-      nativeHeader={<NativeHeaderActions {...statusProps} />}
-      nativeFooter={
-        <LowerEdge api={api} status={statusProps} result={viewFeedback} />
-      }
-      details={
-        view === 'year' ? (
-          <YourYear
-            store={store}
-            main={main}
-            busy={state.busy}
-            lineActions={lineActions}
-            onClose={toggleYear}
-            onWrite={writeLine}
-            error={state.error}
-            feedback={viewFeedback}
-            onDismiss={() => setFeedback(null)}
-            onSelect={select}
-          />
-        ) : view === 'details' ? (
-          <NativeDetails
-            key={main.generation}
-            store={store}
-            main={main}
-            busy={state.busy}
-            actions={<NativeStatusActions {...statusProps} />}
-            error={state.error}
-            feedback={viewFeedback}
-            onDismiss={() => setFeedback(null)}
-            onClose={showNote}
-            lineActions={lineActions}
-            onSelect={select}
-            onFeedback={announce}
-            onWrite={writeLine}
-            searchRequest={searchRequest}
-          />
-        ) : undefined
-      }
-      isCategoryListPending={false}
-      isCategoryListError={false}
-      isLiveEditorConfigReady
-      activeCategoryId={workspace.selectedCategoryId}
-      isNoteFieldDisabled={state.exitPending}
-      handleKeepLineClick={input.handleKeepLineClick}
-      closeWindow={() => void run(async () => api.window.close())}
-      closeHint={
-        windowSettings.shortcut
-          ? `Close LiveEditor. ${formatAcceleratorForDisplay(windowSettings.shortcut, 'darwin')} brings it back.`
-          : undefined
-      }
-    />
+        }
+        details={
+          view === 'year' ? (
+            <YourYear
+              store={store}
+              main={main}
+              busy={state.busy}
+              lineActions={lineActions}
+              onWrite={writeLine}
+              error={state.error}
+              feedback={viewFeedback}
+              onDismiss={() => setFeedback(null)}
+              onSelect={select}
+            />
+          ) : view === 'details' ? (
+            <NativeDetails
+              key={main.generation}
+              store={store}
+              main={main}
+              busy={state.busy}
+              actions={<NativeStatusActions {...statusProps} />}
+              error={state.error}
+              feedback={viewFeedback}
+              onDismiss={() => setFeedback(null)}
+              lineActions={lineActions}
+              onSelect={select}
+              onFeedback={announce}
+              onWrite={writeLine}
+              searchRequest={searchRequest}
+            />
+          ) : undefined
+        }
+        isCategoryListPending={false}
+        isCategoryListError={false}
+        isLiveEditorConfigReady
+        activeCategoryId={workspace.selectedCategoryId}
+        isNoteFieldDisabled={state.exitPending}
+        handleKeepLineClick={input.handleKeepLineClick}
+        closeWindow={() => void run(async () => api.window.close())}
+        closeHint={
+          windowSettings.shortcut
+            ? `Close LiveEditor. ${formatAcceleratorForDisplay(windowSettings.shortcut, 'darwin')} brings it back.`
+            : undefined
+        }
+      />
+    </GoBackContext>
   )
 }

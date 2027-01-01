@@ -63,18 +63,16 @@ const LOW_WINDOW_PX = 560
  * {@link NativeEditor} opens it over the note, from the header or from View ▸ Your Year. It reads the
  * finished lines from main only while it is open. Below the grid are the lines of the open day: today
  * at first, and after midnight the new day when today was open.
- * @param onClose - Leaves for the note or for the button that opened the view.
  * @param onWrite - Leaves for the note, to write the first line.
  * @param error - Why the last action failed, such as Undo in the header.
  * @param feedback - The result of the last action.
- * @example <YourYear store={store} main={main} onClose={close} onWrite={write} error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
+ * @example <YourYear store={store} main={main} busy={false} lineActions={lineActions} onWrite={write} error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */
 export function YourYear({
   store,
   main,
   busy,
   lineActions,
-  onClose,
   onWrite,
   error,
   feedback,
@@ -86,7 +84,6 @@ export function YourYear({
   /** A command is running. */
   busy: boolean
   lineActions: ViewLineActions
-  onClose: () => void
   onWrite: () => void
   error: string | null
   feedback: ActionFeedback | null
@@ -187,12 +184,6 @@ export function YourYear({
       className="flex min-h-0 min-w-0 flex-1 flex-col"
       onFocus={(event) => {
         lastFocused.current = event.target
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) return
-        event.preventDefault()
-        event.stopPropagation()
-        onClose()
       }}
     >
       <section
