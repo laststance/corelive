@@ -78,6 +78,7 @@ app.setActivationPolicy = (policy) => {
 app.dock.show = async () => {}
 app.dock.bounce = () => -1
 app.focus = () => {}
+app.isActive = () => front() !== null
 
 // Settings of the Mac
 const loginItem = { openAtLogin: false }
@@ -144,7 +145,8 @@ window.hide = function () {
   }
   this.emit('hide')
 }
-window.moveTop = () => {}
+// For a hidden window, the same as `showInactive()`. The one that has the focus keeps it.
+window.moveTop = window.showInactive
 window.isVisible = function () {
   return shown.has(this)
 }

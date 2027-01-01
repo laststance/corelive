@@ -748,7 +748,8 @@ async function openMcpOwner(
     config,
     menu: () => menuManager,
     updater: readyUpdater,
-    prepareQuit: prepareForQuit,
+    prepareQuit: async () =>
+      prepareForQuit(() => windows.showUnsavedWritingBehind()),
     needsMove,
   }
   return startMcpOwner(
@@ -757,7 +758,8 @@ async function openMcpOwner(
       profileDirectory,
       runtime,
       native: async (call) => runNativeAction(native, runtime, call),
-      signOutDevice,
+      signOutDevice: async (run) =>
+        signOutDevice(run, () => windows.showUnsavedWritingBehind()),
     }),
   )
 }
@@ -767,15 +769,17 @@ async function openMcpOwner(
  * `account.signOut` / `account.notNow` capabilities all run D3 steps 1-4 through here.
  * A failed disk flush cancels the sign-out and keeps the editor up for Retry/Copy (step 1).
  * @param run - The controller operation to run (`signOut` or `notNow`).
+ * @param showEditor - How the editor comes up. For an agent it stays behind.
  * @returns The controller's result; `flush-failed` leaves the active user untouched.
  * @example const result = await signOutDevice(() => controller.signOut())
  */
 async function signOutDevice(
   run: () => Promise<SignOutResult>,
+  showEditor = (): void => windowManager.showLiveEditor(),
 ): Promise<SignOutResult> {
   const result = await run()
   if (result.status === 'flush-failed') {
-    windowManager.showLiveEditor()
+    showEditor()
     return result
   }
   activeUser = null
@@ -1209,7 +1213,7 @@ function setupIPCHandlers(): void {
 
   // Security: path is resolved from ConfigManager only — renderer cannot supply
   // an arbitrary filesystem target.
-  registerNativeSetting('config-open', async () => {
+  typedHandle('config-open', async () => {
     if (!configManager) {
       return false
     }
@@ -1656,11 +1660,19 @@ app.on('window-all-closed', () => {
  * - System resource leaks (tray icons persisting)
  */
 /** Drains acknowledged writing, and a file that is being saved, before either a normal quit or an updater restart.
+ * @param showEditor - How the editor comes up when the writing could not be saved. For an agent it stays behind.
  * @example if (await prepareForQuit()) app.quit()
  */
-async function prepareForQuit(): Promise<boolean> {
+async function prepareForQuit(
+  showEditor = (): void => windowManager.showLiveEditor(),
+): Promise<boolean> {
   if (quitAllowed || !offlineEditor) return true
-  if (quitPreparation) return quitPreparation
+  if (quitPreparation) {
+    // The first caller can have been an agent. Whoever joins sees the editor in their own way.
+    const isSaved = await quitPreparation
+    if (!isSaved) showEditor()
+    return isSaved
+  }
   const { controller, noteFiles } = offlineEditor
   quitPreparation = noteFiles
     .whenWritten()
@@ -1670,7 +1682,7 @@ async function prepareForQuit(): Promise<boolean> {
         quitAllowed = true
         // Native updater shutdown closes windows before before-quit reaches cleanup.
         windowManager.allowWindowCloseForQuit()
-      } else windowManager.showLiveEditor()
+      } else showEditor()
       return saved
     })
     .finally(() => {

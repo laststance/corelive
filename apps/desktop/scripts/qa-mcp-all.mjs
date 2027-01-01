@@ -1039,6 +1039,9 @@ try {
   await ok('hide_other_applications', {}, 'hides other applications')
   await ok('show_all_applications', {}, 'shows all applications')
   await ok('bring_windows_to_front', {}, 'brings windows to front')
+  // Both take the keyboard, so they open only while another app is in front.
+  execFileSync('/usr/bin/open', ['-a', 'Finder'])
+  await delay(1_000)
   await ok('open_about', {}, 'opens About')
   await ok('show_keyboard_shortcuts', {}, 'opens keyboard shortcuts')
 
