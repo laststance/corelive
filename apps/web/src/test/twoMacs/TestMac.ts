@@ -169,6 +169,14 @@ export class TestMac {
     })
   }
 
+  async renameCategory(name: string, to: string): Promise<void> {
+    await this.act({
+      type: 'categoryRename',
+      categoryId: await this.categoryId(name),
+      name: to,
+    })
+  }
+
   async deleteCategory(name: string, into: string): Promise<void> {
     await this.act({
       type: 'categoryDelete',
@@ -196,6 +204,17 @@ export class TestMac {
   /** What "Sync details" lists in Settings. */
   async syncDetails() {
     return buildSyncDetails(await this.read())
+  }
+
+  /** The person gives the subcategory that stops a deletion another name in "Sync details". */
+  async renameBlockingChild(name: string): Promise<void> {
+    const { rows } = await this.syncDetails()
+    await this.act({
+      type: 'syncDetailAction',
+      rowId: rows.find(({ type }) => type === 'delete-blocked')!.id,
+      action: 'choose-another-name',
+      name,
+    })
   }
 
   /** Runs the sync loop until nothing changes on this Mac any more.
