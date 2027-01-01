@@ -1212,8 +1212,7 @@ export class DurableEditorStore {
     reason: string,
     detail?: string,
   ): Promise<boolean> {
-    let { buffer } = pending
-    const { generation, command } = pending
+    const { buffer, generation, command } = pending
     // A definite category refusal is the form's state, never the storage error.
     if (CATEGORY_COMMAND_TYPES.has(command.type) && !this.isUnsettled(reason)) {
       this.uncertain.delete(buffer.ownerId)
@@ -1227,56 +1226,67 @@ export class DurableEditorStore {
       // continues to the save whose ACK clears the failure that lost reply recorded.
       return pending.isRetryAfterLostReply === true
     }
-    // A definite revision conflict can rebase a save; an unknown result must keep its command identity.
-    if (
-      reason === 'revision-conflict' &&
-      command.type === 'save' &&
-      (pending.rebaseAttempts ?? 0) < 3
-    ) {
-      this.uncertain.delete(buffer.ownerId)
-      this.pending = null
-      const fresh = await this.host.draft(generation, buffer.categoryId)
-      this.acceptDraft(buffer, fresh, buffer.acknowledged)
-      return this.saveThrough(
-        buffer,
-        generation,
-        pending.version,
-        (pending.rebaseAttempts ?? 0) + 1,
-      )
-    }
-    // Somebody else has merged the category into another one meanwhile. Its writing is there, and the letters follow.
-    if (reason === 'category-unavailable' && (await this.followMove(pending)))
-      return command.type === 'save'
-        ? this.saveThrough(
+    if (await this.catchUp(pending, reason))
+      return command.type === 'select'
+        ? this.saveChoice(generation)
+        : this.saveThrough(
             buffer,
             generation,
             pending.version,
             (pending.rebaseAttempts ?? 0) + 1,
           )
-        : this.saveChoice(generation)
-    const storageFailure = STORAGE_FAILURES.has(reason)
-    if (!storageFailure) {
+    return this.explainRefusal(pending, reason)
+  }
+
+  /**
+   * Reads a note again after a refusal that only says that somebody else was faster: its rows have changed, or its
+   * category has gone into another one, where the letters follow. An unknown result must keep its command instead.
+   * @returns Whether the save or the choice can be sent anew, with the note as it is now.
+   * @example if (await this.catchUp(pending, reason)) return this.saveChoice(generation)
+   */
+  private async catchUp(
+    { buffer, generation, command, rebaseAttempts = 0 }: PendingCommand,
+    reason: string,
+  ): Promise<boolean> {
+    if (command.type !== 'save' && command.type !== 'select') return false
+    const isGone = reason === 'category-unavailable'
+    if ((!isGone && reason !== 'revision-conflict') || rebaseAttempts >= 3)
+      return false
+    const record = await this.host
+      .draft(generation, command.categoryId)
+      .catch(() => null)
+    // Nobody has taken over a category that is gone without a trace.
+    if (!record || (isGone && record.categoryId === command.categoryId))
+      return false
+    this.uncertain.delete(buffer.ownerId)
+    this.pending = null
+    this.moveBuffer(buffer, record)
+    return true
+  }
+
+  /** Says at the note why a command was refused, and keeps the command when its storage may still have done it.
+   * @example return this.explainRefusal(pending, reason)
+   */
+  private explainRefusal(pending: PendingCommand, reason: string): false {
+    const { buffer, command } = pending
+    const isStorageFailure = STORAGE_FAILURES.has(reason)
+    if (!isStorageFailure) {
       this.uncertain.delete(buffer.ownerId)
       pending.isRefused = true
     }
-    const isAtRisk = storageFailure || command.type === 'save'
-    if (
-      command.type === 'select' &&
-      !storageFailure &&
-      this.opened === buffer
-    ) {
-      // There is no such note. The one before is open again, and says why.
-      this.opened = null
-      this.reconcileCurrent()
-      if (this.current) buffer = this.current
-    }
+    const isAtRisk = isStorageFailure || command.type === 'save'
     if (isAtRisk && reason !== 'account-changed')
       return this.fail(
         buffer,
         'Could not save writing on this Mac. Retry or copy your writing.',
       )
+    if (command.type === 'select' && this.opened === buffer) {
+      // There is no such note. The one before is open again.
+      this.opened = null
+      this.reconcileCurrent()
+    }
     return this.fail(
-      buffer,
+      command.type === 'select' ? (this.current ?? buffer) : buffer,
       // Command+Enter has no dialog.
       (reason === 'revision-conflict' && command.type === 'complete'
         ? 'The line changed before it could be completed. Try again.'
@@ -1302,31 +1312,6 @@ export class DurableEditorStore {
     detail?: string,
   ): void {
     this.categoryRefusal = { commandId, reason, ...(detail ? { detail } : {}) }
-  }
-
-  /** Lets the note of a refused save or choice go on in the one that took over its category.
-   * @returns Whether there is such a note.
-   * @example if (await this.followMove(pending)) return this.saveChoice(generation)
-   */
-  private async followMove({
-    buffer,
-    generation,
-    command,
-    rebaseAttempts = 0,
-  }: PendingCommand): Promise<boolean> {
-    if (command.type !== 'save' && command.type !== 'select') return false
-    const { categoryId } = command
-    const record =
-      rebaseAttempts < 3
-        ? await this.host.draft(generation, categoryId).catch(() => null)
-        : null
-    const isMoved = record !== null && record.categoryId !== categoryId
-    if (isMoved) {
-      this.uncertain.delete(buffer.ownerId)
-      this.pending = null
-      this.moveBuffer(buffer, record)
-    }
-    return isMoved
   }
 
   /** Accepts only the latest same-account workspace projection while preserving fresher sync status.
