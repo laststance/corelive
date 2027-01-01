@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
+import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import { getColorDotClass } from '@/lib/category-colors'
 import { setCategoryNotice } from '@/lib/categoryNotice'
@@ -207,7 +208,7 @@ export function CircleColorNote() {
  * Checks local form input before submitting, leaving spelling and case untouched.
  * @returns A human-readable issue or null when the server can validate the write.
  * @example
- * categoryNameError('Work', null, categories) // 'There is a category called Work at the top level already.'
+ * categoryNameError('work', null, categories) // 'There is a category called Work at the top level already.'
  */
 export function categoryNameError(
   name: string,
@@ -218,18 +219,17 @@ export function categoryNameError(
   const trimmed = name.trim()
   if (!trimmed) return 'Enter a category name.'
   if (trimmed.length > NAME_LENGTH) return 'Use 30 characters or fewer.'
-  if (
-    categories.some(
-      (category) =>
-        category.id !== excludingId &&
-        category.name.toLowerCase() === trimmed.toLowerCase() &&
-        (category.parentId ?? null) === parentId,
-    )
+  const taken = categories.find(
+    (category) =>
+      category.id !== excludingId &&
+      category.name.toLowerCase() === trimmed.toLowerCase() &&
+      (category.parentId ?? null) === parentId,
   )
-    return parentId === null
-      ? `There is a category called ${trimmed} at the top level already.`
-      : `There is a category called ${trimmed} in there already.`
-  return null
+  if (!taken) return null
+  // As it is written there, or nobody finds "work" in a list that has "Work".
+  return parentId === null
+    ? `There is a category called ${taken.name} at the top level already.`
+    : `There is a category called ${taken.name} in there already.`
 }
 
 /**
@@ -250,7 +250,7 @@ export function isNameRefusal(error: unknown): boolean {
  * @param draftRef - Keeps a typed name while the form is closed, for a form that goes away with its popover.
  * @param onCreated - The sidebar closes its popover; management goes back to its button.
  * @param onCancel - Throws the typed name away and closes the form.
- * @param isAskedToFinish - Something else was pressed while a name is typed; the form then says what is missing.
+ * @param askedToFinish - How often something else was pressed while a name is typed; the form then says what is missing.
  * @param isAlone - It stands alone in the window of EXP+, and says what its color is for there.
  * @example
  * <CategoryCreationForm categories={categories} onCreated={closePopover} />
@@ -262,7 +262,7 @@ export function CategoryCreationForm({
   draftRef,
   onCreated,
   onCancel,
-  isAskedToFinish = false,
+  askedToFinish = 0,
   isAlone = false,
 }: {
   categories: CategoryWithCount[]
@@ -271,7 +271,7 @@ export function CategoryCreationForm({
   draftRef?: RefObject<string | null>
   onCreated: (category: CategoryWithCount) => void
   onCancel?: () => void
-  isAskedToFinish?: boolean
+  askedToFinish?: number
   isAlone?: boolean
 }) {
   const formId = useId()
@@ -329,7 +329,23 @@ export function CategoryCreationForm({
         'The category under “Inside” cannot be used any more. Choose another one.',
     )
     .otherwise(() => (form.isNameFine && form.error) || null)
-  const error = nameError ?? failure
+  const canCreate =
+    isParentAvailable &&
+    !createMutation.isPending &&
+    categoryNameError(form.name, form.parentId, categories) === null
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const createRef = useRef<HTMLButtonElement>(null)
+  // The way out stands at the end of the form, and a phone may not show it. A name that cannot be used comes first.
+  // After a failure another try may fail too, so Cancel is the next step.
+  useUpdateEffect(() => {
+    if (askedToFinish === 0) return
+    if (form.error || !isParentAvailable) cancelRef.current?.focus()
+    else if (canCreate) createRef.current?.focus()
+    else
+      formRef.current
+        ?.querySelector<HTMLElement>('[data-new-category-name]')
+        ?.focus()
+  }, [askedToFinish])
   const submit = async (): Promise<void> => {
     const validation = categoryNameError(form.name, form.parentId, categories)
     if (validation || createMutation.isPending || !isParentAvailable) {
@@ -466,14 +482,17 @@ export function CategoryCreationForm({
           {failure}
         </p>
       ) : null}
-      {isAskedToFinish && form.name.trim() && !error ? (
+      {askedToFinish > 0 && form.name.trim() && !createMutation.isPending ? (
         <p role="alert" className="text-sm text-destructive">
-          This category is not created yet. Create or cancel it first.
+          {canCreate
+            ? 'This category is not created yet. Create or cancel it first.'
+            : 'This category cannot be created like this. Change it, or cancel.'}
         </p>
       ) : null}
       <div className="flex gap-2">
         {onCancel ? (
           <Button
+            ref={cancelRef}
             type="button"
             variant="outline"
             className="flex-1"
@@ -486,14 +505,10 @@ export function CategoryCreationForm({
           </Button>
         ) : null}
         <Button
+          ref={createRef}
           type="submit"
           className="flex-1"
-          disabled={
-            !form.name.trim() ||
-            !isParentAvailable ||
-            Boolean(categoryNameError(form.name, form.parentId, categories)) ||
-            createMutation.isPending
-          }
+          disabled={!canCreate}
         >
           {createMutation.isPending ? 'Creating…' : 'Create'}
         </Button>
