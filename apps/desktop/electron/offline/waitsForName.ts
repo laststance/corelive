@@ -13,7 +13,7 @@ import type {
   OfflineWorkspace,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
-import { resolveMove } from './categoryState'
+import { findDestination } from './categoryState'
 
 /** Whether two categories have the same name for a person. */
 function hasSameName(one: { name: string }, other: { name: string }): boolean {
@@ -41,48 +41,71 @@ function findOldNamesake(
 }
 
 /**
- * Finds the category into which one goes that was deleted here.
+ * Finds the change that has to reach the dashboard before a new category: the one that frees its name.
  *
- * The dashboard can have deleted the destination since, while its writing still waits here. Then its lines are
- * in another one there, and the deletion goes to that one too.
- *
- * @returns Null when the moves lead in a circle.
- * @example findDestination(state, binding, oldWork) // => the id of General
+ * @returns
+ * - What this change needs there itself: a destination, a new parent, or null for nothing
+ * - null when the name is free, or when the old one has the same name here too: then the two become one
+ * @example findChange(newWork, state, binding) // => { needs: general } after the old Work was deleted into General
  */
-export function findDestination(
+function findChange(
+  category: LocalCategory,
   state: OfflineWorkspace,
   binding: AccountBinding,
-  localId: string,
-): string | null {
-  const chosen = resolveMove(state.categoryMoves, localId)
-  if (!chosen.ok) return null
+): { needs: string | null } | null {
+  const oldId = findOldNamesake(category, binding)
+  if (oldId === undefined) return null
+  const old = state.categories.find(({ id }) => id === oldId)
+  if (!old) return { needs: findDestination(state, binding, oldId) }
+  const isSame =
+    old.parentId === category.parentId && hasSameName(old, category)
+  return isSame ? null : { needs: old.parentId }
+}
+
+/**
+ * Whether one category can be on the dashboard only after another one: a circle, in which neither could go first.
+ *
+ * @param state - The workspace with its binding.
+ * @param firstId - The category that would have to be there first.
+ * @param laterId - The one that somebody wants there, or null for none.
+ * @example isNeededBy(state, binding, newWork, destinationOfTheOldWork) // => false for General
+ */
+export function isNeededBy(
+  state: OfflineWorkspace,
+  { binding, firstId }: { binding: AccountBinding; firstId: string },
+  laterId: string | null,
+): boolean {
   const visited = new Set<string>()
-  let current = chosen.id
-  for (;;) {
-    const isRemoved = state.categories.some(
-      (category) => category.id === current && category.removed,
-    )
-    const tookOver = isRemoved ? binding.deletionReceipts[current] : undefined
-    if (tookOver === undefined) return current
-    visited.add(current)
-    const next = resolveMove(state.categoryMoves, tookOver)
-    // Each side deleted one into the other. It waits until the person has moved the writing.
-    if (!next.ok || next.id === localId || visited.has(next.id))
-      return chosen.id
-    current = next.id
+  let id = laterId
+  while (
+    id !== null &&
+    binding.serverCategoryIds[id] === undefined &&
+    !visited.has(id)
+  ) {
+    if (id === firstId) return true
+    visited.add(id)
+    const category = state.categories.find((entry) => entry.id === id)
+    if (!category) return false
+    const { parentId } = category
+    const isParentNew =
+      parentId !== null && binding.serverCategoryIds[parentId] === undefined
+    id = isParentNew
+      ? parentId
+      : (findChange(category, state, binding)?.needs ?? null)
   }
+  return false
 }
 
 /**
  * Whether a new category has to wait, because the dashboard still has an old one with its name.
  *
  * It waits also while the dashboard refuses the change of the old one and the person has to decide.
- * `deriveOperations` asks at every merge, and `applyAdopted` when the dashboard has taken a new one for an old one.
+ * `deriveOperations` asks at every merge.
  *
  * @returns
  * - true while the old one has the name there, and here another name, another place or no category
- * - false when the old one has the same name here too: then the two become one
- * - false when the change of the old one waits for this category in turn, so that neither could go first
+ * - false when its own parent is new: nobody can have the name there, and it goes right after its parent
+ * - false when the change of the old one needs this category in turn, so that neither could go first
  * @example waitsForName(newWork, state, binding) // => true until the old Work is deleted there
  */
 export function waitsForName(
@@ -90,29 +113,11 @@ export function waitsForName(
   state: OfflineWorkspace,
   binding: AccountBinding,
 ): boolean {
-  const isNew = (id: string): boolean =>
-    binding.serverCategoryIds[id] === undefined
-  // Its place is not on the dashboard yet, so nobody can have the name there. It goes right after its parent.
-  if (category.parentId !== null && isNew(category.parentId)) return false
-  const visited = new Set<string>()
-  let current: LocalCategory | undefined = category
-  // From a new category to the new one that has to be on the dashboard before it.
-  while (current && isNew(current.id)) {
-    // Only a category of the circle itself goes ahead. Another one waits for them.
-    if (visited.has(current.id)) return current !== category
-    visited.add(current.id)
-    const waiting: LocalCategory = current
-    let neededId: string | null = waiting.parentId
-    if (neededId === null || !isNew(neededId)) {
-      const oldId = findOldNamesake(waiting, binding)
-      const old = state.categories.find(({ id }) => id === oldId)
-      const isSame =
-        old && old.parentId === waiting.parentId && hasSameName(old, waiting)
-      // This one can go at once, and everything that waits for it can go after it.
-      if (oldId === undefined || isSame) return waiting !== category
-      neededId = old ? old.parentId : findDestination(state, binding, oldId)
-    }
-    current = state.categories.find(({ id }) => id === neededId)
-  }
-  return true
+  const { id: firstId, parentId } = category
+  if (parentId !== null && binding.serverCategoryIds[parentId] === undefined)
+    return false
+  const change = findChange(category, state, binding)
+  return (
+    change !== null && !isNeededBy(state, { binding, firstId }, change.needs)
+  )
 }

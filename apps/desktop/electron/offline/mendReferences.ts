@@ -100,7 +100,7 @@ export function mendReferences(state: OfflineWorkspace): OfflineWorkspace {
  * them under "Recovery copies". A row keeps its id when its category goes into another one, so a row that is
  * in no note any more was thrown away.
  *
- * @param state - The file in which the open category is missing.
+ * @param state - A file in which a category is missing.
  * @param previous - The file before it, or null when it cannot be read.
  * @returns The recovery copies of the workspace, with one more for each note that was thrown away.
  * @example withLostNotes(state, previous, { now: Date.now(), nextId: randomUUID }).at(-1)?.text // => 'Call Ada'
@@ -111,12 +111,7 @@ export function withLostNotes(
   { now, nextId }: Pick<CategoryContext, 'now' | 'nextId'>,
 ): OfflineWorkspace['recoveryCopies'] {
   const categoryId = findFallback(state)
-  if (
-    !previous ||
-    categoryId === undefined ||
-    hasNote(state, state.selectedCategoryId)
-  )
-    return state.recoveryCopies
+  if (!previous || categoryId === undefined) return state.recoveryCopies
   const kept = new Set(
     Object.values(state.drafts).flatMap(({ rows }) => rows.map(({ id }) => id)),
   )

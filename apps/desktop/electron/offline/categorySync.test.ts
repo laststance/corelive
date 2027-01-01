@@ -1770,4 +1770,214 @@ describe('a category that is made again with the name of an old one (#370)', () 
       'Plans/Calls': 'blue',
     })
   })
+
+  test('a deletion still goes where it was sent when the website gives the old one the name of the new one', async () => {
+    // Arrange: the deletion waits for Home, and the new Work is on its way when Projects is renamed.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Projects'),
+    ])
+    const projects = (await fx.file.read()).categories.find(
+      (category) => category.name === 'Projects',
+    )!.id
+    const unused = (await fx.file.read()).categories.find(
+      (category) => category.name === 'Work',
+    )!.id
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: unused,
+      destinationId: general,
+    })
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    await write(fx, { id: home, name: 'Home', text: 'Water the plants' })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: projects,
+      destinationId: home,
+    })
+    await write(fx, { id: again, name: 'Work', text: 'Call Ada' })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+
+    // Act
+    fx.dashboard.webRename(2, 'Work')
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(noteOf(state, again)).toBe('Call Ada')
+    expect(fx.dashboard.deletions().at(-1)).toEqual({
+      sourceId: 2,
+      destinationId: state.binding?.serverCategoryIds[home],
+    })
+    expect(Object.keys(dashboardPaths(fx.dashboard)).sort()).toEqual([
+      'General',
+      'Home',
+      'Work',
+    ])
+  })
+
+  test('an Undo in a category that both sides have deleted reaches the website', async () => {
+    // Arrange: Home keeps its writing here. Books has an Undo that was not sent yet.
+    const fx = await createFixture({
+      local: ['General', 'Work', 'Home', 'Books'],
+      remote: [
+        remoteCategory(1, 'General', { isDefault: true }),
+        remoteCategory(2, 'Work'),
+        remoteCategory(3, 'Home'),
+        remoteCategory(4, 'Books'),
+      ],
+      notes: { 3: 'Water the plants' },
+    })
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+    const [toHome, books, lineId] = [
+      categoryUuid(3),
+      categoryUuid(4),
+      categoryUuid(80),
+    ]
+    await fx.file.update((state) => ({
+      ...state,
+      completions: {
+        [lineId]: {
+          id: lineId,
+          categoryId: books,
+          originalCategoryId: books,
+          title: 'Report',
+          rawText: 'Report',
+          lineId: categoryUuid(81),
+          lineIndex: 0,
+          completedAt: 1_700_000_000_000,
+          originalCompletedAt: 1_700_000_000_000,
+          timezone: 'Asia/Tokyo',
+          revision: 2,
+          undoUntil: 0,
+          cancelled: true,
+          restored: true,
+          clearAfter: null,
+          cleared: true,
+          remote: {
+            completionId: lineId,
+            revision: 1,
+            cancelled: false,
+            categoryId: books,
+            title: 'Report',
+            completedAt: 1_700_000_000_000,
+          },
+        },
+      },
+    }))
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: toHome,
+    })
+    fx.dashboard.webDelete(4, 2)
+    fx.dashboard.webDelete(3, 1)
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect((await fx.service.pendingWork(10)).sendable).toBe(1)
+    expect((await fx.file.read()).completions[lineId]?.categoryId).toBe(general)
+  })
+
+  test('keeps its note after exactly 1,000 deletions, each into the next category', async () => {
+    // Arrange
+    const fx = await startSynced()
+    const passed = Array.from({ length: 999 }, (_, index) =>
+      categoryUuid(5000 + index),
+    )
+    await fx.file.update((state) => ({
+      ...state,
+      selectedCategoryId: general,
+      categories: state.categories.filter(({ id }) => id !== work),
+      drafts: { [general]: state.drafts[general]! },
+      categoryMoves: Object.fromEntries(
+        [work, ...passed].map((id, index) => [id, passed[index] ?? general]),
+      ),
+    }))
+    await write(fx, { id: again, name: 'Work', text: 'Call Ada' })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(noteOf(await fx.file.read(), again)).toBe('Call Ada')
+    expect(fx.dashboard.deletions()).toEqual([
+      { sourceId: 2, destinationId: 1 },
+    ])
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Work: 'green',
+    })
+  })
+
+  test('a new subcategory stays apart from an old one of its name whose main category was replaced', async () => {
+    // Arrange: Plans with a new Calls takes the place of Work, and the old Calls gets another name.
+    const fx = await startSynced([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Calls', { parentId: 2 }),
+    ])
+    const oldCalls = (await fx.file.read()).categories.find(
+      (category) => category.name === 'Calls',
+    )!.id
+    await fx.command({
+      type: 'save',
+      categoryId: oldCalls,
+      baseRevision: 0,
+      rows: [{ id: randomUUID(), text: 'Water the plants' }],
+    })
+    // With 15 more, the new name of the old Calls comes with the second request only.
+    for (let number = 1; number <= 15; number++)
+      await fx.command({
+        type: 'categoryCreate',
+        categoryId: categoryUuid(60 + number),
+        name: `Place ${number}`,
+        color: 'blue',
+        parentId: null,
+      })
+    await write(fx, { id: again, name: 'Plans', text: 'Buy tea' })
+    await fx.command({
+      type: 'categoryCreate',
+      categoryId: home,
+      name: 'Calls',
+      color: 'green',
+      parentId: again,
+    })
+    await fx.command({
+      type: 'save',
+      categoryId: home,
+      baseRevision: 0,
+      rows: [{ id: randomUUID(), text: 'Call Ada' }],
+    })
+    await fx.command({
+      type: 'categoryDelete',
+      categoryId: work,
+      destinationId: home,
+    })
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: oldCalls,
+      name: 'Old Calls',
+    })
+    await fx.command({
+      type: 'categoryRename',
+      categoryId: again,
+      name: 'Work',
+    })
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    const state = await fx.file.read()
+    expect(noteOf(state, home)).toBe('Call Ada')
+    expect(noteOf(state, oldCalls)).toBe('Water the plants')
+    expect(localPaths(state)).toEqual(dashboardPaths(fx.dashboard))
+  })
 })

@@ -206,6 +206,34 @@ describe('a file in which something is named that is not there', () => {
     expect(copies.copies.map((copy) => copy.text)).toEqual(['Call Ada'])
   })
 
+  test('keeps the lost note under Recovery copies also when General was open', async () => {
+    // Arrange: a finished line of the lost category is what the file has to be repaired for.
+    const workspace = { ...usedWorkspace(), selectedCategoryId: general }
+    const { client, file } = await openFile(workspace)
+    await file.update(({ drafts, ...state }) => ({
+      ...state,
+      drafts: { [general]: drafts[general]! },
+      categories: state.categories.filter(({ id }) => id !== work),
+      categoryMoves: { [work]: gone, [gone]: general },
+      completions: Object.fromEntries(
+        Object.entries(state.completions).map(([id, line]) => [
+          id,
+          { ...line, categoryId: gone },
+        ]),
+      ),
+    }))
+
+    // Act
+    await client.call('open', null)
+
+    // Assert
+    const { copies } = await client.call('recoveryCopies', {
+      offset: 0,
+      limit: 10,
+    })
+    expect(copies.map((copy) => copy.text)).toEqual(['Call Ada'])
+  })
+
   test('makes no recovery copy of a note that stands in another note now', async () => {
     // Arrange
     const workspace: OfflineWorkspace = {
