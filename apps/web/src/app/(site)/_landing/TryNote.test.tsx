@@ -465,6 +465,35 @@ test('the second click of a double click never takes the finish back, when Undo 
   expect(screen.getByRole('textbox')).toHaveValue(FINISHED_TEXT)
 })
 
+test('the second click of a double click on Undo never finishes the line again, when Redo appears there', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true })
+  await user.click(screen.getByRole('button', { name: /Undo/ }))
+
+  // Act
+  fireEvent.click(screen.getByRole('button', { name: /Redo/ }), { detail: 2 })
+
+  // Assert
+  expect(screen.getByRole('textbox')).toHaveValue(EXAMPLE_TEXT)
+})
+
+test('fast clicks on Undo go back one step each', async () => {
+  // Arrange
+  render(<TryNote />)
+  const field = screen.getByRole('textbox')
+  fireEvent.keyDown(document.body, { key: 'Enter', metaKey: true })
+  fireEvent.change(field, { target: { value: `${FINISHED_TEXT}\nRun` } })
+
+  // Act: a browser counts clicks that follow each other at one place
+  fireEvent.click(screen.getByRole('button', { name: /Undo/ }), { detail: 1 })
+  fireEvent.click(screen.getByRole('button', { name: /Undo/ }), { detail: 2 })
+
+  // Assert
+  expect(field).toHaveValue(EXAMPLE_TEXT)
+})
+
 test('the keys also work while the button of the note has the focus', async () => {
   // Arrange
   const user = userEvent.setup()

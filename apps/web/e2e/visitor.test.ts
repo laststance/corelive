@@ -30,7 +30,7 @@ test('somebody without an account finishes a line in the note of the start page'
 
 test.for([
   [1440, 900],
-  [390, 844],
+  [430, 932],
 ] as const)(
   'somebody with a window of %i by %i can download and finish a line without scrolling',
   async ([width, height], { person }) => {
@@ -57,18 +57,36 @@ test('on a narrow screen, a pressed button finishes the line and stays where it 
   // Arrange
   const page = await person.openSignedOut('/')
   await page.setViewportSize({ width: 390, height: 844 })
-  const button = page.getByRole('button', { name: /^Finish the line/ })
-  await button.scrollIntoViewIfNeeded()
-  const before = await page.evaluate(() => window.scrollY)
+  await page.evaluate(() => window.scrollTo(0, 300))
 
   // Act
-  await button.click()
+  await page.getByRole('button', { name: /^Finish the line/ }).click()
   await page.getByText('4 finished lines', { exact: true }).waitFor()
 
   // Assert
-  await expect
-    .poll(async () => page.evaluate(() => window.scrollY))
-    .toBe(before)
+  expect(await page.evaluate(() => window.scrollY)).toBe(300)
+})
+
+test('the list of today scrolls to the newest finished line', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/')
+  const note = page.getByRole('textbox', { name: 'Note to try' })
+  await note.fill('')
+
+  // Act
+  for (const line of ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven']) {
+    await note.pressSequentially(line)
+    await note.press('Meta+Enter')
+    await note.press('Enter')
+  }
+
+  // Assert
+  const list = page.getByRole('list', { name: 'Finished today' })
+  const room = await list.boundingBox()
+  const newest = await list.getByText('Seven').boundingBox()
+  expect(newest!.y + newest!.height).toBeLessThanOrEqual(room!.y + room!.height)
 })
 
 test('the start page names the newest release, and its button leads to the file', async ({

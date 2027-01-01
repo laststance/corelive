@@ -171,9 +171,6 @@ const goOnBelow = (
   }
 }
 
-/** How long a second click counts as part of the first one and not as a new wish. */
-const DOUBLE_CLICK_MS = 500
-
 /**
  * Scrolls the list of today to the newest line, and nothing else.
  *
@@ -189,6 +186,12 @@ function bringIntoList(list: HTMLUListElement | null): void {
   if (top < room.top) list.scrollTop -= room.top - top
   else if (bottom > room.bottom) list.scrollTop += bottom - room.bottom
 }
+
+/** How long a second click counts as part of the first one and not as a new wish. */
+const DOUBLE_CLICK_MS = 500
+
+/** What a button of the note does. */
+type Press = 'finish' | 'write' | 'undo' | 'redo'
 
 /** Draws the note as text before the scripts run, when no field can follow it yet. */
 function StaticNote({ text }: { text: string }) {
@@ -226,8 +229,8 @@ function StaticNote({ text }: { text: string }) {
  * The top row of the real window. It is a picture: the page has one note, and nothing here to open.
  *
  * It has the names and the order of LiveEditor, so that a visitor finds the same window after the
- * download. They stand in the quiet color, as in the app before the first finished line, because
- * nobody can press them here.
+ * download. All but the category stand in the quiet color, as in the app before the first finished
+ * line, because nobody can press them here.
  */
 function WindowRow() {
   return (
@@ -288,7 +291,7 @@ function TodayRows({
       aria-label="Finished today"
       // A list that scrolls has to be reachable with the keyboard.
       tabIndex={finished.length > 5 ? 0 : undefined}
-      className="mt-3 max-h-[14.25rem] overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="mt-2 max-h-[14.25rem] overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {finished.map((line, index) => (
         <li
@@ -339,6 +342,8 @@ export function TryNote() {
   const [labelCaret, setLabelCaret] = useState(history.present.caret)
   const finishedAtRef = useRef(0)
   const undoneAtRef = useRef(-DOUBLE_CLICK_MS)
+  /** What the last pressed button did, for {@link isStray}. */
+  const pressedRef = useRef<Press | null>(null)
   /** The kind of the letters that follow, while {@link leaveFinishedLine} inserts its line break. */
   const leavingKindRef = useRef<string | null>(null)
   /** A pointer chooses the place of the caret itself. */
@@ -448,9 +453,23 @@ export function TryNote() {
     }
   }
 
+  /**
+   * Tells whether a click is the second one of a double click that began on another button.
+   *
+   * The buttons change and move with each press, so this click meant the button that stood there before.
+   * @param clicks - How many clicks the browser has counted at this place; 0 for a key.
+   * @param press - What the button would do now.
+   */
+  const isStray = (clicks: number, press: Press): boolean => {
+    if (clicks > 1 && pressedRef.current !== press) return true
+    pressedRef.current = press
+    return false
+  }
+
   /** Opens an empty line at the end and puts the caret there. */
   const writeAnother = (): void => {
-    // The button changes under the pointer, so the second click of a double click lands here.
+    // The button changes under the pointer, so the second click of a double click lands here. A finger has no
+    // count of clicks in every browser, so the time decides too.
     if (performance.now() - finishedAtRef.current < DOUBLE_CLICK_MS) return
     // An empty note has its empty line already.
     if (note.text !== '') {
@@ -515,7 +534,7 @@ export function TryNote() {
         >
           <div className="flex flex-col">
             {/* The space stands around the part that scrolls, so a long note is never cut at the frame. */}
-            <div className="pt-5 pb-4 sm:pt-6">
+            <div className="pt-5 pb-4 sm:pt-6 lg:pb-6">
               {isScripted ? (
                 // In forced colors the layers would cover the words, so the text stands there as it is saved.
                 <div className="relative forced-colors:[&>[aria-hidden]]:hidden">
@@ -724,12 +743,13 @@ export function TryNote() {
                 <Button
                   ref={mainButtonRef}
                   variant="outline"
-                  className={cn(!isScripted && 'invisible')}
+                  className={cn('max-sm:px-3', !isScripted && 'invisible')}
                   onClick={({ detail }) => {
                     // After Undo it gets longer, so the second click of a double click on Undo lands here.
                     // A key has no such second click, and `detail` is 0 for it.
                     const sinceUndo = performance.now() - undoneAtRef.current
                     if (detail > 0 && sinceUndo < DOUBLE_CLICK_MS) return
+                    if (isStray(detail, canFinish ? 'finish' : 'write')) return
                     if (!canFinish) return writeAnother()
                     finishedAtRef.current = performance.now()
                     finish()
@@ -750,11 +770,9 @@ export function TryNote() {
                 {history.past.length > 0 && (
                   <Button
                     variant="ghost"
+                    className="max-sm:gap-1.5 max-sm:has-[>svg]:px-2"
                     onClick={({ detail }) => {
-                      // It appears where the pointer has just finished a line, so a double click there ends here.
-                      const sinceFinish =
-                        performance.now() - finishedAtRef.current
-                      if (detail > 1 && sinceFinish < DOUBLE_CLICK_MS) return
+                      if (isStray(detail, 'undo')) return
                       undoneAtRef.current = performance.now()
                       show(undo(history))
                       // The button goes away with the last step, and the focus must not get lost with it.
@@ -769,7 +787,9 @@ export function TryNote() {
                 {history.future.length > 0 && (
                   <Button
                     variant="ghost"
-                    onClick={() => {
+                    className="max-sm:gap-1.5 max-sm:has-[>svg]:px-2"
+                    onClick={({ detail }) => {
+                      if (isStray(detail, 'redo')) return
                       show(redo(history))
                       if (history.future.length === 1)
                         mainButtonRef.current?.focus()
@@ -784,7 +804,7 @@ export function TryNote() {
                 id={hintId}
                 role="status"
                 className={cn(
-                  // Two lines of room on a phone, so that a longer message moves nothing below it.
+                  // On a phone a message can need two lines, so their room is always there.
                   'type-small leading-4 text-pretty max-md:min-h-8',
                   refused ? 'text-foreground' : 'text-muted-foreground',
                   // Without scripts there is nothing to try. It keeps its place.
@@ -812,7 +832,7 @@ export function TryNote() {
               </p>
             </div>
           </div>
-          <div className="border-t px-5 py-5 sm:px-6 lg:border-t-0 lg:border-l">
+          <div className="border-t px-5 py-4 sm:px-6 lg:border-t-0 lg:border-l">
             <TodaySummary count={note.finished.length} />
             <TodayRows finished={note.finished} listRef={listRef} />
           </div>
