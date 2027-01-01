@@ -162,7 +162,7 @@ export const PICTURE_SCENES: Readonly<
       { type: 'Plan the weekend' },
       { click: 'Details' },
     ],
-    marks: { 1: 'Details', 2: 'text:Call the dentist', 3: 'Undo' },
+    marks: { 1: 'Details', 2: 'Search finished lines', 3: 'Undo' },
   },
   'two-finished-lines': {
     window: 'local-only',
