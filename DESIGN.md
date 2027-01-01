@@ -222,7 +222,7 @@ The Dashboard has a sidebar and one column that is at most 1180px wide, with 16p
 
 The Dashboard answers three questions: what I finished today, what my year looks like, and where a line from before is. What a person finished is one record at the left: Today, and the Journal with the days before. Activity stands beside it, 364px wide, and stays while they read on. Under 896px of room, Activity stands between Today and the Journal. The words of a person come before every chart, because they say more than a number. No line stands on the page twice, and a new account sees its first steps and its empty year, nothing else.
 
-Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice.
+Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines.
 
 LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 640 by 560px with its sections at the left. Under 520px, a menu at the top takes their place.
 
@@ -348,7 +348,7 @@ Every change says what it did, with Undo beside it, in the list where it was mad
 
 "Manage categories" is one list. A press on a category opens everything about it in its place, in words: name, color, **Inside**, **Add subcategory**, **Delete**. One form is open at a time, and only Save and Cancel close one with a change in it.
 
-Every change says what it did, with **Undo** beside it: in the window, and in the sidebar after the window is closed. **Delete** asks where the lines go, and its Undo brings the category back with its lines, its place and its subcategories. A failure stands beside its control, once, and says what is safe. Without a connection nothing waits: the change is refused at once.
+Every change says what it did, with **Undo** beside it: in the window, and at the end of the sidebar, outside of what scrolls. After an Undo, the change before it stands there with its own. **Delete** asks where the lines go, and its Undo brings the category back with its lines, its place and its subcategories. A failure stands beside its control, once, and says what is safe. Without a connection nothing waits: the change is refused at once.
 
 ### Charts
 
