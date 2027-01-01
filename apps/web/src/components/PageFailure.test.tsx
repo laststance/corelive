@@ -498,6 +498,7 @@ test('"Try again" gives up the link that waits, and the failed page opens instea
   const reload = vi
     .spyOn(window.location, 'reload')
     .mockImplementation(() => undefined)
+  window.history.replaceState(null, '', 'http://localhost:3000/settings')
   const writeAddress = vi.spyOn(window.history, 'replaceState')
   const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
   render(
@@ -519,7 +520,11 @@ test('"Try again" gives up the link that waits, and the failed page opens instea
   expect(screen.getByRole('alert')).toHaveTextContent(
     'You are offline. This page opens by itself when the connection is back.',
   )
-  expect(writeAddress).toHaveBeenCalledWith(null, '', window.location.href)
+  expect(writeAddress).toHaveBeenCalledExactlyOnceWith(
+    null,
+    '',
+    'http://localhost:3000/settings',
+  )
 
   // Act
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response()))
@@ -535,4 +540,5 @@ test('"Try again" gives up the link that waits, and the failed page opens instea
 
   // Assert
   expect(screen.queryByText(/“What we keep”/)).toBeNull()
+  window.history.replaceState(null, '', '/')
 })
