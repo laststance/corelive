@@ -1448,5 +1448,7 @@ test('a word that is typed and not sent yet shows what to press', async () => {
   // Assert
   expect(await screen.findByText('No finished line matches')).toBeVisible()
   expect(screen.queryByText('Search')).toBeNull()
+  // The keyboard stays where it pressed.
+  expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
   client.clear()
 })

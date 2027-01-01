@@ -28,6 +28,7 @@ import {
   JOURNAL_SEARCH_ELEMENT_ID,
 } from '@/lib/showJournal'
 import { splitSearchWords } from '@/lib/splitSearchWords'
+import { cn } from '@/lib/utils'
 import { resolveCompletedJournalDateRange } from '@/lib/utils/resolveCompletedJournalDateRange'
 import {
   CompletedJournalSearchSchema,
@@ -197,27 +198,22 @@ function JournalSearch({
           if (target.value === '' && !isTyped) onClear()
         }}
       />
-      {isUnsent ? (
-        <Button
-          type="submit"
-          size="sm"
-          title="Enter does it too"
-          className="absolute inset-y-1 right-1 h-auto pointer-coarse:inset-y-0 pointer-coarse:right-0"
-        >
-          Search
-        </Button>
-      ) : (
-        <Button
-          type="submit"
-          variant="ghost"
-          size="icon"
-          title="Search (Enter)"
-          aria-label="Search"
-          className="absolute inset-y-0 right-0 h-full text-muted-foreground"
-        >
-          <Search aria-hidden="true" />
-        </Button>
-      )}
+      {/* One button with two faces, so that the keyboard stays on it after a press. */}
+      <Button
+        type="submit"
+        variant={isUnsent ? 'default' : 'ghost'}
+        size={isUnsent ? 'sm' : 'icon'}
+        title="Search (Enter)"
+        aria-label="Search"
+        className={cn(
+          'absolute',
+          isUnsent
+            ? 'inset-y-1 right-1 h-auto pointer-coarse:inset-y-0 pointer-coarse:right-0'
+            : 'inset-y-0 right-0 h-full text-muted-foreground',
+        )}
+      >
+        {isUnsent ? 'Search' : <Search aria-hidden="true" />}
+      </Button>
     </form>
   )
 }

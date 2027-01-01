@@ -285,9 +285,10 @@ export const ContributionGraph = function ContributionGraph({
                 headingRef={activityHeadingRef}
                 summary={
                   hasData && (total > 0 || !isCurrentDay || isError || isPaused)
-                    ? describeYearCount(shownTotal, searchParams)
+                    ? describeDayCount(shownTotal)
                     : undefined
                 }
+                note={describeJournalScope(searchParams)}
                 categoryName={shownCategory?.name}
                 action={titleAction}
               />
@@ -398,18 +399,17 @@ export const ContributionGraph = function ContributionGraph({
   )
 }
 
-/** Counts the lines of the year, and says that none is left out when a search or a period narrows the Journal below:
- * its number stands on the same page.
- * @example describeYearCount(829, new URLSearchParams('search=bank')) // => '829 finished lines, found or not'
+/** Says behind the number of the year that it leaves no line out, when a search or a period narrows the Journal below:
+ * both numbers stand on the same page.
+ * @example describeJournalScope(new URLSearchParams('search=bank')) // => ', found or not'
  */
-function describeYearCount(
-  count: number,
+function describeJournalScope(
   searchParams: Pick<URLSearchParams, 'get'>,
 ): string {
   const isJournalNarrower =
     readJournalLink(searchParams, []).search !== '' ||
     readJournalPeriod(searchParams).period !== 'all'
-  return `${describeDayCount(count)}${isJournalNarrower ? ', found or not' : ''}`
+  return isJournalNarrower ? ', found or not' : ''
 }
 
 /**

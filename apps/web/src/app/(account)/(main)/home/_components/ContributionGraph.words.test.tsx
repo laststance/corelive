@@ -106,6 +106,24 @@ test.each([['?search=bank'], ['?period=week']])(
   },
 )
 
+test('beside one category, "found or not" stands behind its name', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home?category=1&search=bank')
+
+  // Act
+  render(
+    <ContributionGraph
+      activity={ACTIVITY}
+      categories={[{ id: 1, name: 'Work', color: 'blue', parentId: null }]}
+    />,
+  )
+
+  // Assert
+  expect(screen.getByTitle('Work')).toHaveTextContent(
+    '0 finished lines in Work, found or not',
+  )
+})
+
 test.each([['?period=all'], ['?search=%20']])(
   'an address with %s narrows nothing, and Activity says nothing about it',
   (query) => {
