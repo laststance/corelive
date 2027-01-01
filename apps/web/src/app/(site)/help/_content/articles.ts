@@ -180,7 +180,6 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Bring back a line from earlier',
         notes: [
           `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
-          'If the line is still in the note with the same words, click its check mark.',
           'If a line is only in the wrong category, click **Change category** instead. Its time stays.',
           'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or click **Finish again** in **Details**. The line has its old time.',
           'If **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',

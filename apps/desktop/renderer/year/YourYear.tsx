@@ -22,13 +22,8 @@ import type {
 } from '../editor/DurableEditorStore'
 import { finishKeys } from '../editor/isApplePlatform'
 import { FinishedLineRow } from '../FinishedLineRow'
-import {
-  ActionMessage,
-  type ActionFeedback,
-  type NextAfterResult,
-} from '../NativeFooter'
+import { ActionMessage, type ActionFeedback } from '../NativeFooter'
 import { RepairDialog } from '../RepairDialog'
-import { useSingleClick } from '../useSingleClick'
 
 import { useFinishedDay, useFinishedYear } from './useFinishedLines'
 import { useLocalDay } from './useLocalDay'
@@ -90,7 +85,7 @@ export function YourYear({
   /** A command is running. */
   busy: boolean
   onUndo: (line: UndoneLine) => Promise<void>
-  onFeedback: (text: string, next?: NextAfterResult) => void
+  onFeedback: (text: string) => void
   onClose: () => void
   onWrite: () => void
   error: string | null
@@ -477,7 +472,6 @@ function DayLines({
   lines,
   timezone,
   emptyText,
-  onUndo,
   ...rowProps
 }: {
   lines: DayLine[]
@@ -488,7 +482,6 @@ function DayLines({
   onMove: (line: DayLine) => void
   emptyText: string
 }) {
-  const onlyFirstClick = useSingleClick()
   if (lines.length === 0)
     return (
       <p data-empty className="pb-1 text-muted-foreground">
@@ -497,15 +490,13 @@ function DayLines({
     )
   const clock = lineClock(timezone)
   return (
-    // The next line comes under the pointer when one goes away.
-    <ul onClickCapture={onlyFirstClick}>
+    <ul>
       {lines.map((line) => (
         <FinishedLineRow
           key={line.id}
           line={line}
           clock={clock}
           {...rowProps}
-          onUndo={onUndo}
         />
       ))}
     </ul>

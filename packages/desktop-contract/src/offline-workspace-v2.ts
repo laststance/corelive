@@ -536,8 +536,6 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('moveCompletion'),
     completionId: identity,
     categoryId: identity,
-    /** Where the record has to be for this move. "Undo move" says it, so that it takes back no later move. */
-    expectedCategoryId: identity.optional(),
   }),
   commandIdentity.extend({
     type: z.literal('correctTime'),

@@ -3,8 +3,8 @@
  * @fileoverview Finished lines and their records, with the keys, selections and undo history of a real Chromium.
  *
  * Value: protects=the record of every line that was done, and each character that somebody wrote or selected;
- * fails_when=a change of the note reaches a record, or a selection means other characters than the selected ones;
- * no_claim=other orders of the same steps, which were compared with 0.34.0 by a random test outside this repository.
+ * fails_when=a change of the note or a click on a sign reaches a record, or a key, a text or a selection means other characters
+ * than in 0.35.0; no_claim=other orders of the same steps, which a random test outside this repository compared with 0.35.0.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
@@ -47,8 +47,35 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await page.getByRole('button', { name: 'Back to note' }).click()
     await note.waitFor()
   }
-  const check = (words: string) =>
-    editor.page.getByRole('button', { name: `Open the line again: ${words}` })
+  /** Presses the mouse on the sign that stands left of a row, counted from 0, and does something before it comes up. */
+  const pressSign = async (
+    row: number,
+    meanwhile = async (): Promise<void> => undefined,
+  ): Promise<void> => {
+    const { x, y } = (await editor.note.boundingBox())!
+    const height = await editor.note.evaluate((field) =>
+      Number.parseFloat(getComputedStyle(field).lineHeight),
+    )
+    await editor.page.mouse.move(x + 12, y + 16 + height * (row + 0.5))
+    await editor.page.mouse.down()
+    await meanwhile()
+    await editor.page.mouse.up()
+  }
+  /** What the history says about every line: its words, its time and its category. */
+  const readRecords = async (): Promise<unknown[]> =>
+    editor.page.evaluate(async () => {
+      const { workspace } = window.liveEditorAPI!
+      const { generation } = await workspace!.snapshot()
+      const history = await workspace!.undoHistory(generation, 0, 100, '')
+      return history.completions.map(
+        ({ id, title, completedAt, categoryId }) => [
+          id,
+          title,
+          completedAt,
+          categoryId,
+        ],
+      )
+    })
 
   describe('the record of a finished line keeps its words', () => {
     test('when the whole note is replaced by new writing', async () => {
@@ -182,51 +209,191 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
           await editor.press('Delete')
         },
       ],
-    ])('after %s, and its check mark opens it', async (_what, note, act) => {
+      [
+        'pasting a row at its start',
+        '%',
+        async (): Promise<void> => {
+          await editor.press('Meta+ArrowLeft')
+          await editor.paste('Call\n')
+          await editor.press('ArrowDown')
+        },
+      ],
+    ])(
+      'after %s, and Command+Return there finishes nothing twice',
+      async (_what, note, act) => {
+        // Arrange
+        const words = nextWords('Pay the rent')
+        await editor.write(note.replace('%', words))
+        await editor.finish(words)
+
+        // Act
+        await act()
+        await editor.press('Meta+Enter')
+        await editor.page.getByText('This line is finished already.').waitFor()
+        await waitForSave()
+
+        // Assert
+        expect((await editor.text()).endsWith(`- [x] ${words}`)).toBe(true)
+        expect((await tiedRows()).at(-1)).toBe(true)
+        expect(await countRecords(words)).toBe(1)
+      },
+    )
+  })
+
+  // Value: protects=what was done and when; fails_when=a click on a check mark or a box does more than place the caret, so that it reaches a record; no_claim=where the caret stands then, which the random comparison with 0.35.0 covers.
+  describe('a click on a sign changes no line and no record', () => {
+    test('at a finished line, also when an agent changes the order meanwhile', async () => {
       // Arrange
-      const words = nextWords('Pay the rent')
-      await editor.write(note.replace('%', words))
-      await editor.finish(words)
+      const [above, below] = [nextWords('A'), nextWords('B')]
+      await editor.write(`${above}\n${below}`)
+      await editor.finish(above)
+      await editor.finish(below)
+      const before = await readRecords()
 
       // Act
-      await act()
-      // Two quick clicks at one place are one press, and the check mark of the last test was here.
-      await editor.page.waitForTimeout(500)
-      await check(words).click()
+      await pressSign(0, async () =>
+        editor.changeByAgent(([first, second]) => [second!, first!]),
+      )
+      await editor.page.waitForTimeout(300)
 
       // Assert
-      await expect.poll(editor.text).toBe(words)
-      expect(await countRecords(words)).toBe(0)
+      expect(await editor.text()).toBe(`- [x] ${below}\n- [x] ${above}`)
+      expect(await readRecords()).toEqual(before)
+    })
+
+    test('after an agent corrected the time and the category', async () => {
+      // Arrange
+      const run = nextWords('Run')
+      await editor.write(run)
+      await editor.finish(run)
+      await editor.command(({ completions, categories, commandId }) => ({
+        type: 'moveCompletion',
+        commandId,
+        completionId: completions[0]!.id,
+        categoryId: categories[1]!.id,
+      }))
+      await editor.command(({ completions, commandId }) => ({
+        type: 'correctTime',
+        commandId,
+        completionId: completions[0]!.id,
+        completedAt: completions[0]!.completedAt - 3_600_000,
+      }))
+      const before = await readRecords()
+
+      // Act
+      await pressSign(0)
+      await editor.page.waitForTimeout(300)
+      await editor.press('Meta+Shift+z')
+      await editor.page.waitForTimeout(300)
+
+      // Assert
+      expect(await editor.text()).toBe(`- [x] ${run}`)
+      expect(await readRecords()).toEqual(before)
+    })
+
+    test('with letters that follow before a late answer', async () => {
+      // Arrange
+      const run = nextWords('Run')
+      await editor.write(run)
+      await editor.finish(run)
+      const before = await readRecords()
+      await editor.control({ delay: 300 })
+
+      // Act
+      await pressSign(0)
+      await editor.page.keyboard.type('Re')
+      await editor.page.waitForTimeout(500)
+      await editor.control({ delay: 0 })
+      await waitForSave()
+
+      // Assert
+      expect(await editor.text()).toBe(`- [x] Re${run}`)
+      expect(await readRecords()).toEqual(before)
+    })
+
+    test('at the box of an open line', async () => {
+      // Arrange
+      await editor.write('- [ ] Buy milk')
+      const before = await readRecords()
+
+      // Act
+      await pressSign(0)
+      await editor.page.waitForTimeout(300)
+
+      // Assert
+      expect(await editor.text()).toBe('- [ ] Buy milk')
+      expect(await readRecords()).toEqual(before)
     })
   })
 
-  // Value: protects=the line above, and the record; fails_when=Backspace before the first word leaves a part of the mark or the record, or asks twice and shows an error; no_claim=a key that is held longer than the answer takes, which then joins the rows as in any text.
-  test('Backspace before the first word opens the line as Undo does, also when it comes twice before the answer', async () => {
+  // Value: protects=a line beside the selected one; fails_when=the line below the note offers to open a finished line, whatever is selected; no_claim=Undo for the line that was just finished.
+  test('the line below the note offers nothing for a finished line that is selected', async () => {
+    // Arrange: after more than six finished lines no hint stands there.
+    const words = Array.from({ length: 7 }, () => nextWords('Done'))
+    await editor.write(words.join('\n'))
+    await editor.page.keyboard.press('Meta+a')
+    await editor.press('Meta+Enter')
+    await expect
+      .poll(async () => (await tiedRows()).every(Boolean), { timeout: 5000 })
+      .toBe(true)
+
+    // Act
+    await editor.select(0, `- [x] ${words[0]}\n`.length)
+    await editor.page
+      .getByLabel('Writing status')
+      .getByText('Saved on this Mac')
+      .waitFor({ timeout: 15_000 })
+
+    // Assert
+    expect(
+      await editor.page.locator('footer').getByRole('button').count(),
+    ).toBe(0)
+  }, 30_000)
+
+  // Value: protects=the record of a line from the last start; fails_when=Backspace at the very start of a note opens the line there; no_claim=Backspace behind the mark, which takes one letter as everywhere.
+  test('Backspace at the start of a note does nothing, also after a restart', async () => {
     // Arrange
-    const words = nextWords('Pay the rent')
-    await editor.write(`Above\n${words}`)
-    await editor.finish(words)
-    await editor.select(12)
-    await editor.control({ delay: 300 })
+    const run = nextWords('Run')
+    await editor.write(run)
+    await editor.finish(run)
+    await editor.press('Meta+ArrowLeft')
+    await waitForSave()
+    await editor.page.reload()
+    await editor.note.waitFor()
 
     // Act
-    await editor.press('Backspace', 'Backspace')
-    await editor.page.getByText('The line is open again.').waitFor()
-    await editor.control({ delay: 0 })
+    await editor.press('Meta+ArrowUp', 'Backspace', 'Backspace')
+    await editor.page.waitForTimeout(300)
 
     // Assert
-    expect(await editor.text()).toBe(`Above\n${words}`)
-    expect(await countRecords(words)).toBe(0)
-
-    // Act
-    await editor.press('Meta+Shift+z')
-
-    // Assert
-    await expect.poll(editor.text).toBe(`Above\n- [x] ${words}`)
-    expect(await countRecords(words)).toBe(1)
+    expect(await editor.text()).toBe(`- [x] ${run}`)
+    expect(await countRecords(run)).toBe(1)
   })
 
-  // Value: protects=the record of every line; fails_when=a line that was split, deleted or cut opens another record because its words look right, or its check mark can be pressed and does nothing; no_claim=that it gets its record back, which 0.34.0 did not do either.
+  // Value: protects=words that are selected in the note that somebody leaves; fails_when=the focus goes back to that note before the other one is open, and the next letter replaces them; no_claim=where that letter goes.
+  test('letters that come before another category is open change nothing in the old note', async () => {
+    // Arrange
+    await editor.write('Keep!')
+    await waitForSave()
+    await editor.select(0, 5)
+    await editor.control({ delay: 600 })
+    const { page } = editor
+
+    // Act
+    await page.getByRole('combobox', { name: /Writing category/ }).click()
+    await page.getByRole('option', { name: 'Home' }).click()
+    await page.waitForTimeout(250)
+    await page.keyboard.type('X')
+    await page.waitForTimeout(900)
+    await editor.control({ delay: 0 })
+    await page.getByRole('combobox', { name: 'Writing category: Home' }).click()
+    await page.getByRole('option', { name: 'General' }).click()
+
+    // Assert
+    await expect.poll(editor.text).toBe('Keep!')
+  })
+
+  // Value: protects=the record of every line; fails_when=a line that was split, deleted or cut opens another record because its words look right; no_claim=that it gets its record back, which 0.34.0 did not do either.
   test.each<[what: string, note: string, act: () => Promise<void>]>([
     [
       'Return inside it and Backspace',
@@ -251,21 +418,20 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       },
     ],
   ])(
-    'after %s, the check mark of a line is only a picture, and Details keeps the line',
+    'after %s, a line has no record in the note any more, and Details keeps it',
     async (_what, note, act) => {
       // Arrange
       const words = nextWords('Pay the rent')
       await editor.write(note.replace('%', words))
       await editor.finish(words)
-      expect(await check(words).count()).toBe(1)
+      expect(await tiedRows()).toContain(true)
 
       // Act
       await act()
-      await waitForSave()
 
       // Assert
+      await expect.poll(tiedRows).not.toContain(true)
       expect(await editor.text()).toContain(`- [x] ${words}`)
-      expect(await check(words).count()).toBe(0)
       expect(await countRecords(words)).toBe(1)
     },
   )
@@ -348,20 +514,6 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       // Assert
       expect(await editor.text()).toBe('aXc-abc!')
     })
-
-    // Value: protects=the mark of a line; fails_when=an agent takes the row with the caret away, and the next letter lands before the hidden mark of the row below; no_claim=text that no key writes.
-    test('a caret that an agent leaves before a hidden mark writes behind it', async () => {
-      // Arrange
-      await editor.write('One\n- [x] Two\nLast')
-      await waitForSave()
-
-      // Act
-      await editor.changeByAgent((rows) => rows.slice(0, 2))
-      await editor.page.keyboard.type('X')
-
-      // Assert
-      expect(await editor.text()).toBe('One\n- [x] XTwo')
-    })
   })
 
   // Value: protects=a fast writer; fails_when=letters typed while the finish is being saved go away, or make a note that cannot be saved; no_claim=that they begin a new line, which they do only after the answer.
@@ -388,8 +540,8 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await editor.write('')
   }, 30_000)
 
-  // Value: protects=every space that somebody types; fails_when=a Japanese space behind a finished line goes away or becomes a line break; no_claim=the space bar right after a finish, where the new line stands for the space.
-  test('a Japanese space is a letter', async () => {
+  // Value: protects=every space that somebody types; fails_when=a Japanese space behind a finished line goes away or becomes a line break; no_claim=any space right after a finish, where the new line stands for it.
+  test('a Japanese space behind an older finished line is a letter', async () => {
     // Arrange
     await editor.write('B\n- [x] Tea')
     await editor.select(1)
@@ -401,17 +553,6 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
 
     // Assert
     expect(await editor.text()).toBe('B!\n- [x] Tea\u3000')
-
-    // Arrange
-    const tea = nextWords('Tea')
-    await editor.write(tea)
-    await editor.finish(tea)
-
-    // Act
-    await editor.page.keyboard.insertText('\u3000')
-
-    // Assert
-    expect(await editor.text()).toBe(`- [x] ${tea}\n\u3000`)
   })
 
   describe('Command+Z', () => {

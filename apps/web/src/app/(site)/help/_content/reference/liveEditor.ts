@@ -57,15 +57,9 @@ export const LIVE_EDITOR: ReferencePage = {
           text: 'The place for your writing. [[⌘ Enter]] finishes the line you are in, or all lines that you selected.',
         },
         {
-          name: 'The sign beside a line',
-          covers: ['Open the line again'],
-          text: 'A press on the check mark opens a finished line again, and so does the delete key before its first word. If you changed the words since, the check mark is only a picture: click **Undo** beside the line in **Details**. A line that starts with `- [ ]` has an empty box, and a press on it finishes the line. In a finished line, **Open the line again** below the note does the same as the check mark.',
-          words: 'checkmark checkbox box tick uncheck reopen',
-        },
-        {
           name: 'Finish the line',
           mark: 7,
-          text: 'Does the same as [[⌘ Enter]]. It is below the note while you are in an open line.',
+          text: 'Does the same as [[⌘ Enter]]. It is below the note while you are in an open line. A finished line has a check mark in front of it, and a line that starts with `- [ ]` has an empty box. Both are pictures, and a click on them finishes nothing.',
           words: 'complete done',
         },
         {
@@ -245,10 +239,6 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'Show more',
           text: 'Shows the next lines. The list also grows by itself while you scroll.',
-        },
-        {
-          name: 'Undo move',
-          text: 'Appears after **Change category**. The line goes back to the category it had, unless it was moved again since.',
         },
         {
           name: 'Export writing',

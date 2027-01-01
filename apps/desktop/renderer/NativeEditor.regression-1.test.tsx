@@ -513,8 +513,7 @@ test('two categories with the same name are told apart in Details, in its list a
     within(list)
       .getAllByRole('option')
       .map((option) => option.textContent),
-  ).toEqual(['Choose a category', 'General', 'Reading', 'Work', 'Work / Books'])
-  expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled()
+  ).toEqual(['General', 'Reading', 'Work', 'Work / Books'])
   await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await user.click(screen.getByRole('button', { name: 'Undo' }))
   expect(
@@ -1720,42 +1719,8 @@ test('Details reaches the oldest of 1,001 lines', async () => {
   expect(screen.queryByText('Show more')).toBeNull()
 }, 30_000)
 
-// Value: protects=a line that went into the wrong category; fails_when=there is no way back, or it opens the line instead; no_claim=what the workspace does with the move.
-test('"Undo move" beside the result puts the line back into its category', async () => {
-  // Arrange
-  const user = userEvent.setup()
-  const fixture = mountEditor()
-  await showTwoBooks(fixture)
-  const sent = vi.spyOn(fixture.host, 'command')
-  await user.click(await screen.findByRole('button', { name: 'Details' }))
-  await user.click(
-    await screen.findByRole('button', { name: 'Change category' }),
-  )
-  await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Destination category' }),
-    'Work',
-  )
-  await user.click(screen.getByRole('button', { name: 'Move' }))
-  expect(await screen.findByText(/^“.+” is in Work now\./)).toBeVisible()
-
-  // Act
-  await user.click(screen.getByRole('button', { name: 'Undo move' }))
-
-  // Assert
-  expect(
-    await screen.findByText(/^“.+” is back in Reading \/ Books\.$/),
-  ).toBeVisible()
-  expect(sent.mock.calls.map(([, command]) => command)).toMatchObject([
-    { type: 'moveCompletion' },
-    {
-      type: 'moveCompletion',
-      categoryId: '00000000-0000-4000-8000-0000000000b3',
-    },
-  ])
-})
-
-// Value: protects=what an agent did after the move; fails_when="Undo move" takes that back, or says that it worked; no_claim=how main checks it, see WorkspaceArchive.test.ts.
-test('"Undo move" leaves a line alone that has another category by now, and says so', async () => {
+// Value: protects=a later move of the same line, by an agent or on CoreLive Dashboard; fails_when=the result keeps a button that puts the line back to where it was before; no_claim="Change category", which shows where the line is now.
+test('the result of a move names the line and its category, and offers only to dismiss it', async () => {
   // Arrange
   const user = userEvent.setup()
   const fixture = mountEditor()
@@ -1768,30 +1733,18 @@ test('"Undo move" leaves a line alone that has another category by now, and says
     screen.getByRole('combobox', { name: 'Destination category' }),
     'Work',
   )
-  await user.click(screen.getByRole('button', { name: 'Move' }))
-  const undo = await screen.findByRole('button', { name: 'Undo move' })
-  const sent = vi.fn<OfflineEditorAPI['command']>(async () => ({
-    ok: false,
-    reason: 'record-unavailable',
-  }))
-  fixture.host.command = sent
 
   // Act
-  await user.click(undo)
+  await user.click(screen.getByRole('button', { name: 'Move' }))
 
   // Assert
+  const result = await screen.findByText(/^“.+” is in Work now\./)
+  expect(result).toBeVisible()
   expect(
-    await screen.findByText(
-      /^“.+” has changed since, so it stays where it is\.$/,
-    ),
-  ).toBeVisible()
-  expect(sent.mock.calls.map(([, command]) => command)).toMatchObject([
-    {
-      type: 'moveCompletion',
-      categoryId: '00000000-0000-4000-8000-0000000000b3',
-      expectedCategoryId: '00000000-0000-4000-8000-0000000000b2',
-    },
-  ])
+    within(result.parentElement!.parentElement!)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label')),
+  ).toEqual(['Dismiss message'])
 })
 
 // Value: protects=knowing that nothing is wrong with the writing; fails_when=a refusal says the opposite, or stays over the note after its dialog is closed; no_claim=when main refuses.

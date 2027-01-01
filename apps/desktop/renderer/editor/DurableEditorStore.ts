@@ -587,17 +587,6 @@ export class DurableEditorStore {
     return rows[index]?.completionId ?? null
   }
 
-  /** The rows of the open note that belong to a record, counted from 0. Only their check marks can be pressed: any other
-   * "- [x] " was typed, or its words have changed since.
-   * @example store.finishedRows().has(0)
-   */
-  finishedRows(): ReadonlySet<number> {
-    const rows = this.current?.rows ?? []
-    return new Set(
-      rows.flatMap(({ completionId }, index) => (completionId ? [index] : [])),
-    )
-  }
-
   /** Whether nothing was typed since the last finish in the open note, or since it opened.
    * @example if (store.isAfterFinish()) startNewLine()
    */

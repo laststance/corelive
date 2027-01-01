@@ -24,7 +24,6 @@ import type {
 import { canFinishAt } from './editor/editorInput'
 import { finishKeys } from './editor/isApplePlatform'
 import { formatAcceleratorForDisplay } from './formatAcceleratorForDisplay'
-import { useSingleClick } from './useSingleClick'
 
 export type ActionFeedback = {
   text: string
@@ -34,10 +33,8 @@ export type ActionFeedback = {
   expiresAt?: number
   /** The pressed Undo button. It goes away with its row, so {@link NativeDetails} moves the focus to the message. */
   undoneBy?: Element | null
-  /** Takes back what the message says. */
+  /** Takes back what the message says, when it was more than one line. */
   onUndo?: () => void
-  /** What it takes back, where "Undo" already means to open a finished line. */
-  undoes?: 'move'
   /** Leads to files in Finder: those that did not open, or the one that was just written. */
   onShowFiles?: () => void
   /** Names the button of {@link onShowFiles}. */
@@ -48,10 +45,7 @@ export type ActionFeedback = {
   isProblem?: true
 }
 /** What can be done after a result of Details or Your year. */
-export type NextAfterResult = Pick<
-  ActionFeedback,
-  'onUndo' | 'undoes' | 'onShowFiles' | 'files'
->
+export type NextAfterResult = Pick<ActionFeedback, 'onShowFiles' | 'files'>
 export type ActionOutcome = {
   /** Left out when the writer sees by itself that it worked. */
   success?: string
@@ -79,8 +73,6 @@ type FooterProps = {
   hasSeenYear: boolean
   /** Finishes the line with the caret, like Command+Enter. */
   onFinishLine: () => void
-  /** Opens the finished line with the caret, like a press on its check mark. */
-  onOpenLine: () => void
   detailsButton: RefObject<HTMLButtonElement | null>
   onDetails: () => void
   yearButton: RefObject<HTMLButtonElement | null>
@@ -124,19 +116,6 @@ function useSavingUntilRest(save: DurableEditorSnapshot['save']): boolean {
   return save === 'saving' || (save === 'saved' && !isResting)
 }
 
-/** Keeps what a button depends on while letters arrive, so that the button goes away only at the next rest.
- *
- * Chromium ends a step of Command+Z when an element leaves the page between two letters. The first letter of a word
- * would then stay behind when somebody takes the word back.
- * @param isSaving - From {@link useSavingUntilRest}.
- * @example const canOpen = useHeldWhileSaving(isAtFinishedLine, isSaving)
- */
-function useHeldWhileSaving(value: boolean, isSaving: boolean): boolean {
-  const [held, setHeld] = useState(value)
-  if (!isSaving && held !== value) setHeld(value)
-  return isSaving ? held : value
-}
-
 /**
  * The one line below the note: what happened to the writing, and at most one thing to do about it.
  *
@@ -152,24 +131,12 @@ export function NativeFooter(props: FooterProps) {
       canFinishAt(field.value, field.selectionStart, field.selectionEnd)
     )
   })
-  const isAtFinishedLine = useSyncExternalStore(subscribeToCaret, () => {
-    const field = props.field.current
-    return (
-      field !== null && props.store.completionAt(field.selectionEnd) !== null
-    )
-  })
-  const onlyFirstClick = useSingleClick()
   const canFinish = props.view === 'note' && !props.isNotesOnly && isAtOpenLine
   const isSaving = useSavingUntilRest(props.state.save)
-  const canOpen = useHeldWhileSaving(isAtFinishedLine, isSaving)
   const { text, detail, isStrong, isFailure, isRoutine, actions } =
-    describeStatus({ ...props, canFinish, canOpen, isSaving })
+    describeStatus({ ...props, canFinish, isSaving })
   return (
-    <footer
-      className="type-small flex h-10 shrink-0 items-center gap-2 border-t border-border pl-6 pr-2"
-      // Another button can come to the place of Undo.
-      onClickCapture={onlyFirstClick}
-    >
+    <footer className="type-small flex h-10 shrink-0 items-center gap-2 border-t border-border pl-6 pr-2">
       {isFailure && (
         <AlertCircle
           className="size-4 shrink-0 text-destructive"
@@ -218,7 +185,9 @@ const shortWords = (text: string): string =>
     .replace(/ your finished lines$/, '')
 
 /** Shows a status in words that fit, so that none is cut in the middle in a narrow window.
- * Every text gets the same elements, so that the next status only changes the letters: see {@link useHeldWhileSaving}.
+ *
+ * Every text gets the same elements, so that the next status only changes the letters. Chromium ends a step of
+ * Command+Z when an element leaves the page between two letters, and one letter would stay behind.
  * @example <FittingWords text="Saved on this Mac" /> // => "Saved" beside the button in a narrow window
  */
 function FittingWords({ text }: { text: string }) {
@@ -239,8 +208,6 @@ const HINTS_UNTIL = 6
 type StatusProps = FooterProps & {
   /** The caret is at a line that is not finished yet. */
   canFinish: boolean
-  /** The caret is in a finished line that belongs to a record, or was there before the last letters. */
-  canOpen: boolean
   /** From {@link useSavingUntilRest}. */
   isSaving: boolean
 }
@@ -273,10 +240,8 @@ function describeFinish(props: StatusProps): Status | null {
   const completion = view === 'details' ? undefined : justFinished(props)
   if (!completion) return null
   const isFirstTime = countFinished(main) <= 1
-  // Beside the next line it would read as a word about that one. Command+Z still takes the finish back.
-  // Only somebody who types their second line needs the key at once: see useHeldWhileSaving for the others.
-  const isDue = isFirstTime || !props.isSaving
-  if (isDue && !store.isAfterFinish() && props.canFinish) return null
+  // Somebody who types their second line needs the key again, and Command+Z still takes the first one back.
+  if (isFirstTime && !store.isAfterFinish() && props.canFinish) return null
   return {
     // "Finish again" gives a line of an earlier day its old time.
     text: isToday(completion.completedAt)
@@ -375,9 +340,7 @@ function NextStep({
   canFinish,
   hasSeenYear,
   shortcut,
-  canOpen,
   onFinishLine,
-  onOpenLine,
   onYear,
 }: StatusProps) {
   const finished = countFinished(main)
@@ -405,17 +368,7 @@ function NextStep({
     )
   // Someone with an account has used CoreLive before, and so has whoever finished more than a few lines.
   // The two hints take turns, also for somebody who finishes a whole list at once.
-  if (main.sync.boundEmail !== null || finished > HINTS_UNTIL)
-    return canOpen ? (
-      <Button
-        variant="ghost"
-        size="sm"
-        className="shrink-0 text-[13px]"
-        onClick={onOpenLine}
-      >
-        Open the line again
-      </Button>
-    ) : null
+  if (main.sync.boundEmail !== null || finished > HINTS_UNTIL) return null
   // Whoever closes the window before the first line has to know the way back.
   if (finished === 0 && state.text !== '') return null
   if (!hasSeenYear && finished % 2 === 1)
@@ -784,13 +737,6 @@ function FeedbackActions({
   /** False for a message that goes away by itself a moment later. */
   canDismiss?: boolean
 } & Pick<FooterProps, 'onDismiss' | 'onSelect'>) {
-  const hasAction =
-    feedback.categoryId !== undefined ||
-    feedback.onShowFiles ||
-    feedback.onFinishAgain ||
-    feedback.onUndo
-  // An empty element would go away with the next letter: see useHeldWhileSaving.
-  if (!hasAction && !canDismiss) return null
   return (
     <div className="flex shrink-0 items-center gap-1">
       {feedback.categoryId !== undefined && (
@@ -831,7 +777,7 @@ function FeedbackActions({
           onClick={feedback.onUndo}
         >
           <Undo2 aria-hidden="true" />
-          {feedback.undoes === 'move' ? 'Undo move' : 'Undo'}
+          Undo
         </Button>
       )}
       {canDismiss && <DismissButton onDismiss={onDismiss} />}

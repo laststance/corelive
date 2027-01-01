@@ -18,7 +18,6 @@ import { Fragment, useId, useState } from 'react'
 import { formatAcceleratorForDisplay } from '../formatAcceleratorForDisplay'
 
 import { finishKeys } from './isApplePlatform'
-import { useReturnToNote } from './useReturnToNote'
 
 /** The window settings that LiveEditor can change by itself, from `useEditorWindowSettings`. */
 interface EditorWindowSettings {
@@ -59,7 +58,6 @@ export function WindowOptions({
   const [isOpen, setIsOpen] = useState(false)
   /** The window that did not open. */
   const [refused, setRefused] = useState<'Settings' | 'Help' | null>(null)
-  const returnToNote = useReturnToNote()
   const { opacity } = windowSettings
   const leave = (
     name: 'Settings' | 'Help',
@@ -97,7 +95,6 @@ export function WindowOptions({
           aria-label="Options and help"
           title="Options and help"
           className="data-[state=open]:bg-accent"
-          onPointerDown={returnToNote.onPointerDown}
         >
           <Ellipsis aria-hidden="true" />
         </Button>
@@ -106,7 +103,6 @@ export function WindowOptions({
         align="end"
         collisionPadding={8}
         aria-label="Options and help"
-        onCloseAutoFocus={returnToNote.onCloseAutoFocus}
         className="w-72 max-w-[calc(100vw-1rem)] space-y-4 p-4 text-sm"
       >
         <div className="flex items-center justify-between gap-4">

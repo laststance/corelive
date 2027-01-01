@@ -43,7 +43,6 @@ import {
   type Repair,
 } from './RepairDialog'
 import { SearchLines } from './SearchLines'
-import { useSingleClick } from './useSingleClick'
 import { useLocalDay } from './year/useLocalDay'
 
 type ReadySnapshot = Extract<OfflineEditorSnapshot, { phase: 'ready' }>
@@ -566,7 +565,6 @@ function FinishedLines({
   isAlone: boolean
 } & More) {
   const { today, timezone } = useLocalDay()
-  const onlyFirstClick = useSingleClick()
   const clock = lineClock(timezone)
   const waitingIds = new Set(hasAccount ? page.waitingIds : [])
   const openedCount = hasAccount ? page.openedCount : 0
@@ -578,12 +576,7 @@ function FinishedLines({
     else days.set(day, [completion])
   }
   return (
-    <section
-      aria-labelledby="finished-lines-title"
-      className="space-y-3"
-      // The next line comes under the pointer when one goes away.
-      onClickCapture={onlyFirstClick}
-    >
+    <section aria-labelledby="finished-lines-title" className="space-y-3">
       <h3
         id="finished-lines-title"
         tabIndex={-1}

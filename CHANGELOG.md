@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.37.0] - Unreleased
+
+### Added
+
+- **Settings** is a window of its own beside LiveEditor and stays there, so you see what a setting does. It has a search (⌘F), a sentence for each section, and **Chrome** and **Help** as sections. Each setting that you changed has its own **Reset**.
+- **Details** lists all finished lines in one list that grows while you scroll. ⌘F searches it, and **View ▸ Details** (⌘D) opens it.
+- **System** under **Mode** works with every palette.
+- **Options and help** (⋯) leads to the help.
+
+### Changed
+
+- The words of a line stay where they are when you finish it. The check mark stands in the left margin, and a line that starts with `- [ ]` has an empty box there. The text, your files, and what each key does to them are the same as before. Only the arrow keys go over the hidden `- [x] ` in one step.
+- Times follow the clock of your Mac, with 12 or 24 hours.
+- **New Task** in the File menu is **New Line**, and **Hide app icon** is **Show in Dock**.
+
 ## [0.35.0] - 2027-01-01
 
 ### Added

@@ -1,9 +1,9 @@
 import type { LiveEditorAPI } from '@corelive/desktop-contract/electron-api'
 import type { OfflineEditorSnapshot } from '@corelive/desktop-contract/offline-workspace-v2'
 import { getCategoryPath } from '@corelive/live-editor/categoryHierarchy'
-import { lineStartOffset, rowAt } from '@corelive/live-editor/checkbox-lines'
+import { rowAt } from '@corelive/live-editor/checkbox-lines'
 import { getKeepLineIntent } from '@corelive/live-editor/keep-line'
-import { canHideLineMarks, lineMarkAt } from '@corelive/live-editor/line-marks'
+import { canHideLineMarks } from '@corelive/live-editor/line-marks'
 import { DEFAULT_THEME_PREFERENCE } from '@corelive/live-editor/themes'
 import { Button } from '@corelive/live-editor/ui/button'
 import { ChevronLeft } from 'lucide-react'
@@ -26,7 +26,6 @@ import type {
   UndoneLine,
 } from './editor/DurableEditorStore'
 import { useEditorInput } from './editor/editorInput'
-import { stepOutOfMark } from './editor/markKeys'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
@@ -347,17 +346,14 @@ function PreparedEditor({
       expiresAt: Date.now() + KEY_ANSWER_MS,
       ...(onUndo ? { onUndo } : {}),
     })
-  const hasHiddenMarks =
-    !isNotesOnly &&
-    !settings.liveEditorClearOnComplete &&
-    canHideLineMarks(state.text)
+  const hasCheckMarks = !isNotesOnly && !settings.liveEditorClearOnComplete
   const input = useEditorInput({
     ref: textarea,
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
-    hasCheckMarks: hasHiddenMarks,
-    onOpenAgain: (rowStart) => openLine(rowStart),
+    hasCheckMarks,
+    hasHiddenMarks: hasCheckMarks && canHideLineMarks(state.text),
     onChange: (text, range) => {
       // Whoever writes has read the answer to the last key.
       if (feedback?.expiresAt !== undefined) setFeedback(null)
@@ -425,15 +421,12 @@ function PreparedEditor({
     onComposition: (composing) => store.setComposing(composing),
   })
   // Native commands may mark, clear, restore or switch rows; restore only the store's rebased selection.
-  const restoreSelection = useEffectEvent(() => {
+  useLayoutEffect(() => {
     const field = textarea.current
     if (!field) return
-    const { start, end, direction } = store.getSelection()
-    field.setSelectionRange(start, end, direction)
-    // An agent can take away the row with the caret, and the next row can begin with a hidden mark.
-    if (hasHiddenMarks) stepOutOfMark(field)
-  })
-  useLayoutEffect(() => restoreSelection(), [store, state.selectionRevision])
+    const selection = store.getSelection()
+    field.setSelectionRange(selection.start, selection.end, selection.direction)
+  }, [store, state.selectionRevision])
   useLayoutEffect(() => {
     const field = textarea.current
     // The caret of a list of lines stands at its end, so the end has to be in sight when the note opens.
@@ -565,35 +558,6 @@ function PreparedEditor({
       setFeedback({ text: failure, origin: view })
     }
   }
-  /** The record whose line is being opened. */
-  const opening = useRef<string | null>(null)
-  /** Takes the finish of one line back, as the Undo button does for the line that was finished last.
-   * A press on its check mark asks for it, and Backspace before its first word.
-   * @returns False for a row that has no record in this note: its mark was typed, or its words have changed since.
-   * @example openLine(0)
-   */
-  const openLine = (rowStart: number): boolean => {
-    const id = state.exitPending ? null : store.completionAt(rowStart)
-    // A key that is held down asks again before the answer has come.
-    if (id && opening.current !== id) {
-      opening.current = id
-      void undo({ id, title: null, completedAt: Date.now() }).finally(() => {
-        opening.current = null
-      })
-    }
-    return id !== null
-  }
-  /** Finishes the line beside whose box somebody pressed, or opens the one beside a check mark. */
-  const pressLineSign = (rowIndex: number): void => {
-    const field = textarea.current
-    if (!field || state.exitPending) return
-    const mark = lineMarkAt(field.value, lineStartOffset(field.value, rowIndex))
-    if (mark?.isFinished) openLine(mark.start)
-    else if (mark) {
-      setFeedback(null)
-      void store.completeAt(mark.end)
-    }
-  }
   const retrySave = async (): Promise<void> => {
     if (retrying) return
     setRetrying(true)
@@ -618,10 +582,6 @@ function PreparedEditor({
     field: textarea,
     hasSeenYear,
     onFinishLine: input.handleKeepLineClick,
-    onOpenLine: (): void => {
-      const field = textarea.current
-      if (field) openLine(field.selectionEnd)
-    },
     detailsButton,
     onDetails: toggleDetails,
     yearButton,
@@ -678,8 +638,6 @@ function PreparedEditor({
       strikeFinishedLines={!settings.liveEditorClearOnComplete}
       isNotesOnly={isNotesOnly}
       isFirstStart={countFinished(main) === 0}
-      onLineSign={pressLineSign}
-      finishedRows={store.finishedRows()}
       settings={settings}
       categoryCount={workspace.categories.length}
       categoryPicker={

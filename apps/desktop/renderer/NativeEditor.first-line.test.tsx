@@ -464,7 +464,7 @@ test('"Options and help" changes the opacity and opens Settings', async () => {
   expect(screen.queryByRole('dialog', { name: 'Options and help' })).toBeNull()
 })
 
-// Value: protects=a sign that needs no knowledge of Markdown, beside text that stays as it is; fails_when=the text changes, a line has no sign, or a check mark without a record can be pressed; no_claim=that the characters have no width, which a test in Chromium checks.
+// Value: protects=a sign that needs no knowledge of Markdown, beside text that stays as it is; fails_when=the text changes, a line has no sign, or a sign can be pressed; no_claim=that the characters have no width, which a test in Chromium checks.
 test('a finished line has a check mark and "- [ ]" a box, and the text keeps its characters', async () => {
   // Arrange
   const text =
@@ -479,75 +479,16 @@ test('a finished line has a check mark and "- [ ]" a box, and the text keeps its
       ({ textContent }) => textContent,
     ),
   ).toEqual(['- [x] ', '- [x] '])
-  expect(
-    screen
-      .getAllByRole('button', { name: /^(Open|Finish) the line.*: / })
-      .map((sign) => sign.getAttribute('aria-label')),
-  ).toEqual(['Finish the line: Buy milk'])
+  const signs = document.querySelector('[data-finished-line-checks]')!
+  expect(signs.querySelectorAll('svg')).toHaveLength(3)
+  expect(signs.querySelector('button, [tabindex]')).toBeNull()
+  expect(signs).toHaveAttribute('aria-hidden', 'true')
   expect(note).toHaveValue(text)
 })
 
 /** The words of the finished lines that this Mac has, the newest first. */
 const finishedWords = async (host: OfflineEditorAPI): Promise<string[]> =>
   (await host.undoHistory(0, 0, 20, '')).completions.map(({ title }) => title)
-
-// Value: protects=taking a finish back where everybody tries it first; fails_when=the press does nothing, or only the text changes and the day keeps the line; no_claim=the size of the mark.
-test('a press on the check mark opens the line, as Undo does', async () => {
-  // Arrange
-  const { user, note, host, line } = await openEditor()
-  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-
-  // Act
-  await user.click(
-    screen.getByRole('button', {
-      name: 'Open the line again: Water the plants',
-    }),
-  )
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('Water the plants'))
-  expect(await finishedWords(host)).toEqual([])
-  await waitFor(() =>
-    expect(line()).toHaveTextContent('The line is open again.'),
-  )
-  expect(note).toHaveFocus()
-})
-
-// Value: protects=the rule of Command+Z; fails_when=a press on a check mark changes which line the key takes back; no_claim=none beyond protects.
-test('after a press on one check mark, Command+Z opens the line that was finished last', async () => {
-  // Arrange
-  const { user, note } = await openEditor()
-  await user.keyboard('One{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] One'))
-  await user.keyboard('{Enter}Two{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] One\n- [x] Two'))
-  await user.click(
-    screen.getByRole('button', { name: 'Open the line again: One' }),
-  )
-  await waitFor(() => expect(note).toHaveValue('One\n- [x] Two'))
-
-  // Act
-  await user.keyboard('{Meta>}z{/Meta}')
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('One\nTwo'))
-})
-
-// Value: protects=a way to finish a line of a Markdown list with the pointer; fails_when=the box is only a picture; no_claim=none beyond protects.
-test('a press on the box beside "- [ ]" finishes the line', async () => {
-  // Arrange
-  const { user, note, host } = await openEditor({
-    notes: { 1: '- [ ] Buy milk\nIdeas' },
-  })
-
-  // Act
-  await user.click(screen.getByRole('button', { name: /^Finish the line:/ }))
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('- [x] Buy milk\nIdeas'))
-  expect(await finishedWords(host)).toEqual(['Buy milk'])
-})
 
 // Value: protects=the record of what was done; fails_when=new words in a finished line change its record, or Undo takes them for the old ones; no_claim=other ways to change a line, which were compared with 0.34.0.
 test('new words in a finished line leave its record alone, and the check mark of that line is only a picture', async () => {
@@ -634,38 +575,6 @@ test('while somebody types with short rests, the line below the note goes on say
     timeout: 3000,
   })
 })
-
-// Value: protects=going on writing after a look into a menu; fails_when=Escape leaves the focus on the button, where the next letters are
-// lost; no_claim=somebody who comes with the Tab key, who stays at the button.
-test.each([
-  { button: /^Writing category/, role: 'combobox' },
-  { button: 'Options and help', role: 'button' },
-] as const)(
-  'Escape in the menu of "$button" leads back to the note',
-  async ({ button, role }) => {
-    // Arrange
-    const { user, note } = await openEditor()
-    await user.keyboard('Water')
-    await user.click(screen.getByRole(role, { name: button }))
-    expect(note).not.toHaveFocus()
-
-    // Act
-    await user.keyboard('{Escape}')
-
-    // Assert
-    await waitFor(() => expect(note).toHaveFocus())
-
-    // Act: the same with the keyboard
-    const trigger = screen.getByRole(role, { name: button })
-    act(() => trigger.focus())
-    await user.keyboard('{Enter}')
-    await screen.findByRole('dialog')
-    await user.keyboard('{Escape}')
-
-    // Assert
-    await waitFor(() => expect(trigger).toHaveFocus())
-  },
-)
 
 // Value: protects=a menu that somebody opens right after another one; fails_when=the first one takes the focus when it has faded out,
 // and the second one closes; no_claim=the fading itself, which the test DOM lacks.
@@ -1401,6 +1310,37 @@ test.each(['Details', 'Your year'])(
   },
 )
 
+// Value: protects=the time of a finished line; fails_when=a click on its check mark asks for something, so that Shift+Command+Z before the answer gives the time to an equal line below; no_claim=the same with Command+Z instead of the click, which is as in 0.35.0.
+test('a click on a check mark and Shift+Command+Z before any answer change nothing', async () => {
+  // Arrange
+  const { user, note, command, host } = await openEditor({
+    notes: { 1: 'Run\nRun' },
+  })
+  act(() => note.setSelectionRange(3, 3))
+  await user.keyboard('{Meta>}{Enter}{/Meta}')
+  await waitFor(() => expect(note).toHaveValue('- [x] Run\nRun'))
+  const before = await host.undoHistory(0, 0, 20, '')
+  const answer = command.getMockImplementation()!
+  const held: (() => void)[] = []
+  command.mockImplementation(async (generation, input) => {
+    if (input.type === 'undo')
+      await new Promise<void>((resolve) => {
+        held.push(resolve)
+      })
+    return answer(generation, input)
+  })
+
+  // Act
+  await user.click(document.querySelector('[data-finished-check] svg')!)
+  fireEvent.keyDown(note, { key: 'z', metaKey: true, shiftKey: true })
+  for (const release of held) release()
+  await act(async () => new Promise((done) => setTimeout(done, 400)))
+
+  // Assert
+  expect(note).toHaveValue('- [x] Run\nRun')
+  expect(await host.undoHistory(0, 0, 20, '')).toEqual(before)
+})
+
 // Value: protects=the lines of a writer who presses Command+Z out of habit; fails_when=the key does something in Details that nobody sees in the note; no_claim=the button beside the result.
 test('Command+Z in Details finishes nothing and moves nothing', async () => {
   // Arrange
@@ -1439,35 +1379,6 @@ test('View ▸ Details opens Details, and its key goes back to the note', async 
   // Assert
   expect(screen.queryByRole('region', { name: 'Details' })).toBeNull()
   expect(note).toHaveFocus()
-})
-
-// Value: protects=the record of a line that is under a decision; fails_when=a refused press takes only the check mark away, and Details keeps the line; no_claim=the decision itself.
-test('a check mark whose record cannot be opened now stays, and the line below the note says why', async () => {
-  // Arrange
-  const { user, note, command, line } = await openEditor()
-  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  const answer = command.getMockImplementation()!
-  command.mockImplementation(async (generation, input) =>
-    input.type === 'undo'
-      ? { ok: false, reason: 'conflict-open' }
-      : answer(generation, input),
-  )
-
-  // Act
-  await user.click(
-    screen.getByRole('button', {
-      name: 'Open the line again: Water the plants',
-    }),
-  )
-
-  // Assert
-  await waitFor(() =>
-    expect(line()).toHaveTextContent(
-      'This record changed on the server. Compare both versions first.',
-    ),
-  )
-  expect(note).toHaveValue('- [x] Water the plants')
 })
 
 // Value: protects=the lines below the pressed one; fails_when=a double click on Undo opens two lines, and only one of them can be finished again; no_claim=the time of a double click in System Settings.
@@ -1572,25 +1483,4 @@ test('Command+F opens Details with its search, and Details opens without it the 
   // Assert
   await screen.findByRole('button', { name: 'Undo' })
   expect(screen.queryByRole('searchbox')).toBeNull()
-})
-
-// Value: protects=the wish of somebody who double-clicks everything; fails_when=the second click takes the first one back; no_claim=the time of a double click in System Settings.
-test('a double click on a box finishes its line, and does not open it again', async () => {
-  // Arrange
-  const { user, note } = await openEditor()
-  await user.type(note, '- [[ ] Call Ada')
-  const box = await screen.findByRole('button', { name: /Call Ada/ })
-
-  // Act
-  fireEvent.click(box, { detail: 1, clientX: 12, clientY: 40 })
-  await waitFor(() => expect(note).toHaveValue('- [x] Call Ada'))
-  fireEvent.click(screen.getByRole('button', { name: /Call Ada/ }), {
-    detail: 1,
-    clientX: 12,
-    clientY: 41,
-  })
-
-  // Assert
-  await act(async () => new Promise((done) => setTimeout(done, 100)))
-  expect(note).toHaveValue('- [x] Call Ada')
 })

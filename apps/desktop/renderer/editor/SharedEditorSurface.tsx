@@ -16,8 +16,6 @@ import { X } from 'lucide-react'
 import type * as React from 'react'
 import { useId } from 'react'
 
-import { useSingleClick } from '../useSingleClick'
-
 import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from './dragRegion'
 import { FieldText } from './FieldText'
 import { useCoarsePointer } from './hooks/useCoarsePointer'
@@ -72,10 +70,6 @@ interface SharedEditorSurfaceProps {
   isNotesOnly?: boolean
   /** Nothing was ever finished on this Mac, so the empty note says what belongs there and why. */
   isFirstStart?: boolean
-  /** The sign beside a line was pressed: finishes the line of that row, or opens it again. Without it the signs are pictures. */
-  onLineSign?: (rowIndex: number) => void
-  /** The rows whose check mark can be pressed. */
-  finishedRows?: ReadonlySet<number>
   handleKeepLineClick: () => void
   /** The tooltip of the close button, when a key brings the window back. */
   closeHint?: string | undefined
@@ -106,8 +100,6 @@ export function SharedEditorSurface({
   strikeFinishedLines = false,
   isNotesOnly = false,
   isFirstStart = false,
-  onLineSign,
-  finishedRows,
   handleKeepLineClick,
   closeWindow,
   closeHint,
@@ -158,8 +150,6 @@ export function SharedEditorSurface({
         settings={settings}
         strikeFinishedLines={strikeFinishedLines}
         highlightMarkdown={isNotesOnly}
-        {...(onLineSign ? { onLineSign } : {})}
-        {...(finishedRows ? { finishedRows } : {})}
       />
 
       {/* Touch has no Cmd+Enter (design review DR9): a 44px button under the
@@ -277,15 +267,9 @@ function EditorNoteField({
   settings,
   strikeFinishedLines,
   highlightMarkdown,
-  onLineSign,
-  finishedRows,
 }: Pick<
   SharedEditorSurfaceProps,
-  | 'textareaProps'
-  | 'isNoteFieldDisabled'
-  | 'settings'
-  | 'onLineSign'
-  | 'finishedRows'
+  'textareaProps' | 'isNoteFieldDisabled' | 'settings'
 > & {
   /** The category whose note is open. */
   noteId: string | null
@@ -301,7 +285,6 @@ function EditorNoteField({
   const { value, ...fieldProps } = textareaProps
   const text = typeof value === 'string' ? value : ''
   // A code block in a category for notes has to show its text as it is.
-  const onlyFirstClick = useSingleClick()
   const hasLineSigns = strikeFinishedLines && !highlightMarkdown
   // One source for the field's text metrics: the layers must wrap exactly like the field.
   // The text starts under the name of its category, and the signs of the lines hang in the margin.
@@ -325,8 +308,6 @@ function EditorNoteField({
   return (
     <div
       hidden={isHidden}
-      // A finished line gets the opposite button at the same place.
-      onClickCapture={onlyFirstClick}
       // Every save to a file locks the field for a moment; only a longer wait may dim it. The layers
       // over the field dim with it, so this stands here and not on the field.
       className="relative flex min-h-16 min-w-0 flex-1 flex-col has-[textarea:disabled]:opacity-50 has-[textarea:disabled]:transition-opacity has-[textarea:disabled]:delay-300"
@@ -371,13 +352,7 @@ function EditorNoteField({
       {strikeFinishedLines && (
         <FinishedLineStrikes {...layerProps} isMarkdown={highlightMarkdown} />
       )}
-      {hasLineSigns && (
-        <LineSigns
-          {...layerProps}
-          {...(onLineSign ? { onPress: onLineSign } : {})}
-          {...(finishedRows ? { finishedRows } : {})}
-        />
-      )}
+      {hasLineSigns && <LineSigns {...layerProps} />}
     </div>
   )
 }

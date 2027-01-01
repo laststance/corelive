@@ -681,37 +681,6 @@ describe('A finished task can move to another category', () => {
     }
   }
 
-  // Value: protects=a later move, by an agent or in another window; fails_when="Undo move" takes that one back instead of its own; no_claim=the words that Details shows then, see NativeEditor.regression-1.test.tsx.
-  test('a move back is refused when the task is no longer where that move put it', async () => {
-    // Arrange
-    const { file, service } = await createFixture((workspace) => {
-      workspace.completions[id] = completion({ id, title: 'Send the invoice' })
-    })
-    await service.execute(move(categoryUuid(2)))
-
-    // Act
-    await service.execute({
-      ...move(categoryUuid(1)),
-      expectedCategoryId: categoryUuid(2),
-    })
-
-    // Assert
-    expect((await file.read()).completions[id]?.categoryId).toBe(
-      categoryUuid(1),
-    )
-
-    // Act / Assert
-    await expect(
-      service.execute({
-        ...move(categoryUuid(2)),
-        expectedCategoryId: categoryUuid(2),
-      }),
-    ).rejects.toMatchObject({ reason: 'record-unavailable' })
-    expect((await file.read()).completions[id]?.categoryId).toBe(
-      categoryUuid(1),
-    )
-  })
-
   test('one that was never sent is created in the new category, with its title and time', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {

@@ -77,7 +77,7 @@ describe.skipIf(!isEditorBuilt)(
 
     const NOTE = 'One\n- [x] Water the plants\nLast'
 
-    // Value: protects=the characters around a mark that nobody can see; fails_when=a key takes more or less than the browser does, or only a part of the mark behind which the caret stands; no_claim=the record of the line, see finished-lines.test.ts.
+    // Value: protects=the characters around a mark that nobody can see; fails_when=a key takes more or less than the browser does, as in 0.35.0; no_claim=the record of the line, see finished-lines.test.ts.
     test.each<
       [what: string, start: number, end: number, key: string, result: string]
     >([
@@ -86,14 +86,14 @@ describe.skipIf(!isEditorBuilt)(
         10,
         10,
         'Backspace',
-        'One\nWater the plants\nLast',
+        'One\n- [x]Water the plants\nLast',
       ],
       [
         'option delete there',
         10,
         10,
         'Alt+Backspace',
-        'One\nWater the plants\nLast',
+        'One\n- [xWater the plants\nLast',
       ],
       [
         'command delete there',
@@ -191,24 +191,6 @@ describe.skipIf(!isEditorBuilt)(
 
       // Assert
       expect(await editor.text()).toBe('One\n  - [x] Two')
-    })
-
-    test('a finished line without words goes away with one more Backspace', async () => {
-      // Arrange
-      await editor.write('One\n- [x] Tea')
-
-      // Act
-      for (const key of ['Backspace', 'Backspace', 'Backspace'])
-        await editor.press(key)
-
-      // Assert
-      expect(await editor.text()).toBe('One\n- [x] ')
-
-      // Act
-      await editor.press('Backspace')
-
-      // Assert
-      expect(await editor.text()).toBe('One\n')
     })
 
     // Value: protects=the characters that nobody selected; fails_when=a cut takes the indentation or the mark of the next line along; no_claim=Backspace on the same selection, which goes the same way.
@@ -384,7 +366,8 @@ describe.skipIf(!isEditorBuilt)(
       )
     })
 
-    test('the arrow keys step over a mark', async () => {
+    // Value: protects=a press that does something, and a caret that only its keys move; fails_when=an arrow key stops between letters that nobody sees, or another key moves the caret out of the start of a row; no_claim=up and down, where the browser counts only the letters that have a width.
+    test('the arrow keys step over a mark, and Command+Left still goes before it', async () => {
       // Arrange
       await editor.write(NOTE)
 
@@ -393,13 +376,18 @@ describe.skipIf(!isEditorBuilt)(
       await editor.press('ArrowLeft')
       expect(await editor.caret()).toEqual([3, 3])
       await editor.press('ArrowRight')
-      expect(await editor.caret()).toEqual([10, 10])
-      await editor.select(12)
+      expect(await editor.caret()).toEqual([4, 4])
+      await editor.press('ArrowRight')
+      expect(await editor.caret()).toEqual([11, 11])
+      await editor.press('Control+b', 'Control+b')
+      expect(await editor.caret()).toEqual([3, 3])
+      await editor.select(4)
+      await editor.press('Control+f')
+      expect(await editor.caret()).toEqual([11, 11])
       await editor.press('Meta+ArrowLeft')
-      expect(await editor.caret()).toEqual([10, 10])
-      await editor.select(0)
-      await editor.press('ArrowDown')
-      expect(await editor.caret()).toEqual([10, 10])
+      expect(await editor.caret()).toEqual([4, 4])
+      await editor.press('ArrowUp', 'ArrowDown')
+      expect(await editor.caret()).toEqual([4, 4])
     })
 
     test('Select All takes the characters that the file has', async () => {

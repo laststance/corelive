@@ -2288,16 +2288,17 @@ export class WorkspaceService {
     // An undone completion counts nowhere, so it has no category to correct.
     if (completion.cancelled)
       throw new WorkspaceCommandError('record-unavailable')
-    const current = effectiveCategory(state, completion.categoryId)
-    if (command.expectedCategoryId && command.expectedCategoryId !== current)
-      throw new WorkspaceCommandError('record-unavailable')
     const isRefused = Object.values(state.outbox).some(
       ({ operation, failure }) =>
         operation.completionId === completion.id &&
         failure === 'category-removed',
     )
     // Choosing the category it is in now sends a refused task again.
-    if (current === command.categoryId && !isRefused) return
+    if (
+      effectiveCategory(state, completion.categoryId) === command.categoryId &&
+      !isRefused
+    )
+      return
     this.requireNoConflict(state, completion)
     completion.categoryId = command.categoryId
     completion.revision =

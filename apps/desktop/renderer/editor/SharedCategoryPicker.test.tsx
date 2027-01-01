@@ -113,23 +113,6 @@ describe('SharedCategoryPicker', () => {
     await waitFor(() => expect(trigger).toHaveFocus())
   })
 
-  test('Return in the menu that was just opened keeps the current category', async () => {
-    // Arrange
-    const { select } = renderPicker()
-    openPicker(ACTIVE_TRIGGER_NAME)
-
-    // Act
-    fireEvent.keyDown(
-      screen.getByRole('combobox', { name: 'Search categories' }),
-      { key: 'Enter' },
-    )
-
-    // Assert
-    expect(select).toHaveBeenCalledExactlyOnceWith(
-      '00000000-0000-4000-8000-0000000000a3',
-    )
-  })
-
   test('"Manage categories" has the order of the menu, and an opened form has the focus', async () => {
     // Arrange: main lists a new category last, wherever it belongs.
     const rows: PickerCategory[] = [

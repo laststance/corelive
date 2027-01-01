@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import type {
+  OfflineCompletion,
   OfflineWorkspaceView,
   WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
@@ -46,6 +48,16 @@ export interface NotePage {
   rows: () => Promise<Rows>
   /** Changes the saved note from outside, as the tools of an agent do. */
   changeByAgent: (change: (rows: Rows) => Rows) => Promise<void>
+  /** Pastes a text, from a clipboard that only this browser has. */
+  paste: (text: string) => Promise<void>
+  /** Sends a command as the tools of an agent do. It gets what the workspace knows, the newest line first. */
+  command: (
+    build: (known: {
+      commandId: string
+      completions: OfflineCompletion[]
+      categories: OfflineWorkspaceView['categories']
+    }) => WorkspaceCommand,
+  ) => Promise<void>
   /** Changes the stand-in of the main process, for example how late it answers. */
   control: (input: Record<string, unknown>) => Promise<void>
   close: () => Promise<void>
@@ -89,8 +101,12 @@ export async function openNotePage(): Promise<NotePage> {
   })
   const browser = await chromium.launch({ channel: 'chromium' })
   const page = await browser.newPage({ viewport: { width: 480, height: 640 } })
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: new URL(url).origin,
+  })
   await page.goto(url)
   const note = page.getByRole('textbox', { name: 'Write one thing' })
+  await note.waitFor()
   const session = await page.context().newCDPSession(page)
   const text = async (): Promise<string> => note.inputValue()
   const press = async (...keys: string[]): Promise<void> => {
@@ -112,9 +128,54 @@ export async function openNotePage(): Promise<NotePage> {
       const snapshot = await window.liveEditorAPI!.workspace!.snapshot()
       return snapshot.phase === 'ready' ? snapshot.workspace.draft.rows : []
     })
+  const command: NotePage['command'] = async (build): Promise<void> => {
+    const known = await page.evaluate(async () => {
+      const { workspace } = window.liveEditorAPI!
+      const snapshot = await workspace!.snapshot()
+      if (snapshot.phase !== 'ready') throw new Error('The note is not ready')
+      const { generation } = snapshot
+      const history = await workspace!.undoHistory(generation, 0, 100, '')
+      return {
+        completions: history.completions,
+        categories: snapshot.workspace.categories,
+      }
+    })
+    const reason = await page.evaluate(
+      async (input) => {
+        const { workspace } = window.liveEditorAPI!
+        const { generation } = await workspace!.snapshot()
+        const result = await workspace!.command(generation, input)
+        return result.ok ? null : result.reason
+      },
+      build({ ...known, commandId: randomUUID() }),
+    )
+    if (reason) throw new Error(`The workspace refused: ${reason}`)
+  }
+  // Without a second category there is no other note to go to.
+  await command(({ commandId }) => ({
+    type: 'categoryCreate',
+    commandId,
+    categoryId: randomUUID(),
+    name: 'Home',
+    color: 'blue',
+    parentId: null,
+  }))
+  await command(({ commandId, categories }) => ({
+    type: 'select',
+    commandId,
+    categoryId: categories[0]!.id,
+  }))
   return {
     page,
     note,
+    command,
+    paste: async (pasted): Promise<void> => {
+      await page.evaluate(
+        async (words) => navigator.clipboard.writeText(words),
+        pasted,
+      )
+      await press('Meta+v')
+    },
     session,
     text,
     press,
