@@ -395,7 +395,8 @@ async function readAnswers(
     join(repository, extension),
     'utf8',
   ).matchAll(/<(?:label|button)[^>]*>([^<]+)</g))
-    answers.push({ name, at: extension })
+    // In the file a name can stand on a line of its own; on the screen it has no spaces around it.
+    answers.push({ name: name.trim(), at: extension })
 
   const signIn = 'apps/web/src/app/(account)/login-shell/page.tsx'
   for (const { names, at } of (await reader.read([signIn])).controls)
