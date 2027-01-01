@@ -12,7 +12,7 @@ import { expect, test } from 'vitest'
 import { ElectronSettingsPage } from '../ElectronSettingsPage'
 import { renderWithSettings } from '../settingsTestkit'
 
-import { AgentsSection } from './AgentsSection'
+import { AgentsSettings } from './AgentsSettings'
 
 const claude = (connection: AgentConnection): AgentRow => ({
   id: 'claude',
@@ -57,7 +57,7 @@ test('agents are looked for only when their section opens, and again when the wi
   // Act
   await user.selectOptions(
     screen.getByRole('combobox', { name: 'Current settings section' }),
-    'AI agents',
+    'Connections',
   )
   const row = await screen.findByRole('button', { name: 'Connect Claude Code' })
   fake.api.agents.list.mockResolvedValueOnce({
@@ -109,7 +109,7 @@ test.each<[string, AgentConnection, string, string | null]>([
   'an agent that is %s says so and offers what helps',
   async (_name, connection, text, button) => {
     // Arrange / Act
-    await renderWithSettings(<AgentsSection />, {
+    await renderWithSettings(<AgentsSettings />, {
       agents: { agents: [claude(connection)] },
     })
 
@@ -127,7 +127,7 @@ test.each<[string, AgentConnection, string, string | null]>([
 test('Connect says what comes next, keeps the focus, and copies the question', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [gemini({ state: 'off' })] },
   })
   fake.api.agents.change.mockResolvedValueOnce({
@@ -175,7 +175,7 @@ test('Connect says what comes next, keeps the focus, and copies the question', a
 test('while a command runs the row says so and takes no second press', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'off' })] },
   })
   let answer!: (change: AgentChange) => void
@@ -203,7 +203,7 @@ test('while a command runs the row says so and takes no second press', async () 
 test('Disconnect says that an open session may keep CoreLive', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'on' })] },
   })
   fake.api.agents.change.mockResolvedValueOnce({
@@ -247,7 +247,7 @@ test.each<[AgentChange['failure'], string]>([
   async (failure, text) => {
     // Arrange
     const user = userEvent.setup()
-    const { fake } = await renderWithSettings(<AgentsSection />, {
+    const { fake } = await renderWithSettings(<AgentsSettings />, {
       agents: { agents: [claude({ state: 'off' })] },
     })
     fake.api.agents.change.mockResolvedValueOnce({
@@ -290,7 +290,7 @@ test.each<[AgentChange['failure'], string]>([
 test('a press without an answer from main can be made again', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'off' })] },
   })
   fake.api.agents.change.mockRejectedValueOnce(new Error('IPC'))
@@ -311,7 +311,7 @@ test('a press without an answer from main can be made again', async () => {
 test('a slow look that began before Connect does not hide the new state', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'off' })] },
   })
   const before = await fake.api.agents.list()
@@ -338,7 +338,7 @@ test('a slow look that began before Connect does not hide the new state', async 
 // Value: protects=what "Not connected" means for an agent that also reads the servers of another one; fails_when=the row hides that CoreLive is still reachable; no_claim=none beyond protects.
 test('Devin CLI says that it also uses the connection of Claude Code', async () => {
   // Arrange / Act
-  await renderWithSettings(<AgentsSection />, {
+  await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'on' }), devin({ state: 'off' })] },
   })
 
@@ -354,7 +354,7 @@ test('Devin CLI says that it also uses the connection of Claude Code', async () 
 test('outside of Applications the section offers the move first and connects nothing', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: {
       place: 'outside-applications',
       agents: [claude({ state: 'off' })],
@@ -389,7 +389,13 @@ test('outside of Applications the section offers the move first and connects not
 test('the section says what an agent can do and has the command for other agents', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />)
+  const { fake } = await renderWithSettings(<AgentsSettings />)
+  // What an agent may do stands there before anybody presses a button.
+  expect(
+    screen.getByText(
+      'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step.',
+    ),
+  ).toBeVisible()
 
   // Act
   await user.click(
@@ -397,11 +403,6 @@ test('the section says what an agent can do and has the command for other agents
   )
 
   // Assert
-  expect(
-    screen.getByText(
-      'A connected agent can read and change your notes, finished lines, categories and settings. CoreLive does not ask before each step.',
-    ),
-  ).toBeVisible()
   expect(fake.api.agents.copy).toHaveBeenCalledExactlyOnceWith(
     '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
   )
@@ -411,7 +412,7 @@ test('the section says what an agent can do and has the command for other agents
 test('a command that cannot be copied can be selected by hand', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />)
+  const { fake } = await renderWithSettings(<AgentsSettings />)
   fake.api.agents.copy.mockRejectedValueOnce(new Error('IPC'))
 
   // Act
@@ -429,7 +430,7 @@ test('a command that cannot be copied can be selected by hand', async () => {
 test('Install page opens the page of that agent', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [devin({ state: 'missing' })] },
   })
 
@@ -454,7 +455,7 @@ test('when the agents cannot be looked for, the section says so and tries again 
   // Act
   await user.selectOptions(
     screen.getByRole('combobox', { name: 'Current settings section' }),
-    'AI agents',
+    'Connections',
   )
   const message = await screen.findByText(
     'CoreLive could not look for agents. Come back to this window to try again.',
@@ -480,14 +481,14 @@ test('a failed change is still explained after Settings was hidden', async () =>
   const menu = screen.getByRole('combobox', {
     name: 'Current settings section',
   })
-  await user.selectOptions(menu, 'AI agents')
+  await user.selectOptions(menu, 'Connections')
   await user.click(
     await screen.findByRole('button', { name: 'Connect Claude Code' }),
   )
 
   // Act
   act(() => fake.hideWindow())
-  await user.selectOptions(menu, 'AI agents')
+  await user.selectOptions(menu, 'Connections')
 
   // Assert
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -502,7 +503,7 @@ test('a failed change is still explained after Settings was hidden', async () =>
 test('Disconnect that ends in an unknown state claims nothing and keeps the focus in the row', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'on' })] },
   })
   fake.api.agents.change.mockResolvedValueOnce({
@@ -530,7 +531,7 @@ test('Disconnect that ends in an unknown state claims nothing and keeps the focu
 test('Disconnect without an answer of the shell says that nothing was changed, and shows no command', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'on' })] },
   })
   fake.api.agents.change.mockResolvedValueOnce({
@@ -559,7 +560,7 @@ test('Disconnect without an answer of the shell says that nothing was changed, a
 // Value: protects=the list of someone whose login shell hangs; fails_when=nothing says why an agent may be missing; no_claim=none beyond protects.
 test('the section says when it could look in the usual folders only', async () => {
   // Arrange / Act
-  await renderWithSettings(<AgentsSection />, {
+  await renderWithSettings(<AgentsSettings />, {
     agents: { isShellSilent: true, agents: [claude({ state: 'missing' })] },
   })
 
@@ -575,7 +576,7 @@ test('the section says when it could look in the usual folders only', async () =
 test('a failure is over as soon as the state of the agent changes', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'off' })] },
   })
   fake.api.agents.change.mockResolvedValueOnce({
@@ -606,7 +607,7 @@ test('a failure is over as soon as the state of the agent changes', async () => 
 test('an answer that comes late leaves the focus where it is', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<AgentsSection />, {
+  const { fake } = await renderWithSettings(<AgentsSettings />, {
     agents: { agents: [claude({ state: 'on' }), devin({ state: 'off' })] },
   })
   let answer!: (change: AgentChange) => void
@@ -634,7 +635,7 @@ test('an answer that comes late leaves the focus where it is', async () => {
 // Value: protects=the words of a row without a button; fails_when=it names a button that is not there; no_claim=none beyond protects.
 test('outside of Applications no row speaks of Connect again', async () => {
   // Arrange / Act
-  await renderWithSettings(<AgentsSection />, {
+  await renderWithSettings(<AgentsSettings />, {
     agents: {
       place: 'outside-applications',
       agents: [claude({ state: 'other', app: null })],

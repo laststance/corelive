@@ -13,7 +13,7 @@ import { typedHandle } from '../ipc/typedHandle'
 import { createAgentConnections } from './agentConnections'
 
 /**
- * Connects Settings ▸ AI agents with {@link createAgentConnections}. `main.ts` calls it once.
+ * Connects Settings ▸ Connections with {@link createAgentConnections}. `main.ts` calls it once.
  *
  * These channels start programs of the person, so only the Settings window may use them.
  * @param settingsWindow - Finds the open Settings window.

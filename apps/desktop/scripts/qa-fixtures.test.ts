@@ -229,7 +229,7 @@ describe.skipIf(!existsSync(builtSettings))(
           await page
             .getByRole('combobox', { name: 'Current settings section' })
             .inputValue(),
-        ).toBe('Application')
+        ).toBe('General')
 
         // Act + Assert: each state shows its ready text
         expect(server.first.states).toHaveLength(23)

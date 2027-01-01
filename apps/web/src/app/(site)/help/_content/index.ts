@@ -61,7 +61,7 @@ export function textsOf({
  * The rows of the reference pages link to it. An article names its rows in `explains`.
  * @param row - The address behind `/help/reference/`.
  * @returns The article, or undefined when no article is about the row.
- * @example stepsFor('mac-settings#liveeditor-daily-lines')?.href // => '/help/daily-lines'
+ * @example stepsFor('mac-settings#daily-lines-daily-lines')?.href // => '/help/daily-lines'
  */
 export function stepsFor(
   row: string,

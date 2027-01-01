@@ -1,7 +1,7 @@
 /**
  * A newer CoreLive that was found, in the words that the person reads.
  *
- * Main owns it (`electron/AutoUpdater.ts`). The line above the save line of LiveEditor, Settings ▸ Updates
+ * Main owns it (`electron/AutoUpdater.ts`). The line above the save line of LiveEditor, Settings ▸ General
  * and the menus show it.
  */
 export interface AppUpdate {

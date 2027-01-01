@@ -630,6 +630,29 @@ describe('local category commands (C5, C16, C17, DA8, EA8)', () => {
     )
     expect(afterDelete.categoryMoves[work]).toBe(general)
   })
+
+  // Value: protects=the note that somebody writes in; fails_when=a category that is made in Settings takes its place in LiveEditor; no_claim=the button that opens the new one.
+  test('a category that is made in the background leaves the open note open', async () => {
+    // Arrange
+    const fx = await createFixture({ notes: { 2: 'Work notes' } })
+    const before = await fx.command({ type: 'select', categoryId: work })
+    const created = randomUUID()
+
+    // Act
+    const after = await fx.command({
+      type: 'categoryCreate',
+      categoryId: created,
+      name: 'Ideas',
+      color: 'rose',
+      parentId: null,
+      isInBackground: true,
+    })
+
+    // Assert
+    expect(before.selectedCategoryId).toBe(work)
+    expect(after.selectedCategoryId).toBe(work)
+    expect(after.drafts[created]!.rows.map((row) => row.text)).toEqual([''])
+  })
 })
 
 describe('local delete and its dashboard outcomes (D4, EA8)', () => {
