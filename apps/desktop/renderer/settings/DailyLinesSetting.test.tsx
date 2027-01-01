@@ -273,6 +273,35 @@ test('emptying the field turns the daily lines off', async () => {
   )
 })
 
+// Value: protects=the truth about where the lines go; fails_when=a category that was deleted since is still named beside Save; no_claim=where main puts the lines then.
+test('after the category of the saved lines is deleted, the message names the one that gets them now', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<DailyLinesSetting />, {
+    categories: CATEGORIES,
+  })
+  await user.type(screen.getByRole('textbox', { name: 'Daily lines' }), 'Run')
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Add to' }),
+    'Work / Planning',
+  )
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  expect(
+    await screen.findByText('Saved. Your lines go to Work / Planning.'),
+  ).toBeVisible()
+
+  // Act
+  await act(async () => fake.setCategories([GENERAL_CATEGORY, WORK]))
+
+  // Assert
+  expect(screen.getByText(/^Saved\./)).toHaveTextContent(
+    'Saved. Your lines go to General.',
+  )
+  expect(screen.getByRole('combobox', { name: 'Add to' })).toHaveDisplayValue(
+    'General',
+  )
+})
+
 // Value: protects=saving the list after its category was deleted; fails_when=the form shows one category and sends the deleted one, which is refused; no_claim=where main puts the lines.
 test('a chosen category that is deleted meanwhile gives way to the default one', async () => {
   // Arrange

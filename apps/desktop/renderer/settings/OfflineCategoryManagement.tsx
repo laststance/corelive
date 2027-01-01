@@ -5,7 +5,7 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 
 import {
   categoryRefusalCopy,
@@ -17,6 +17,8 @@ import {
 } from '../editor/CategoryManagementPanel'
 import { ColorDot } from '../editor/ColorDot'
 
+import { describeUnsaved } from './describeUnsaved'
+import { useStayAtEscape } from './hooks/useStayAtEscape'
 import { useSettingsSectionSelected } from './SettingsNavigation'
 import { useSettings } from './SettingsProvider'
 
@@ -124,6 +126,8 @@ export function OfflineCategoryManagement({
     setNotice((current) => (current?.kind === 'made' ? null : current))
   }, [isSelected])
   useCycleEffect(() => api.onHidden(() => void settleDeletion()), [api])
+  const explain = useCallback(() => setIsBlocked(true), [])
+  useStayAtEscape(isSelected && isChanged, explain)
 
   if (snapshot.phase !== 'ready')
     return (
@@ -248,11 +252,12 @@ export function OfflineCategoryManagement({
     <div
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+        // A form with a change stays, see {@link useStayAtEscape}.
+        if (isChanged) return
         // It cancels the form, as in the menu of LiveEditor. Only the next one puts the window away.
         event.preventDefault()
         event.stopPropagation()
-        if (isChanged) setIsBlocked(true)
-        else close()
+        close()
       }}
     >
       <CategoryManagementPanel
@@ -331,8 +336,7 @@ export function OfflineCategoryManagement({
       >
         {isBlocked && (
           <span className="basis-full">
-            This form has a change that is not saved. Press Save or Cancel
-            first.
+            {describeUnsaved(mode?.kind === 'create' ? 'Create' : 'Save')}
           </span>
         )}
         {made && (

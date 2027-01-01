@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { ElectronSettingsPage } from './ElectronSettingsPage'
@@ -700,6 +700,12 @@ test('without a shortcut, Settings names the icon that is left, and then the App
       'CoreLive has no icon and no shortcut now. Open it from the Applications folder.',
     ),
   ).toBeVisible()
+
+  // Act / Assert: the app there is called CoreLive
+  await show('Shortcuts & sound')
+  expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
+    'No shortcut is set. Open CoreLive from the Applications folder.',
+  )
 })
 
 // Value: protects=lines that wait for Save; fails_when=somebody leaves the section and nothing says that the lines are not saved, or the mark stays after Save; no_claim=closing the window, which keeps the text.
@@ -1072,6 +1078,50 @@ test('every setting of the list stands once in its section, and every row is in 
   )
 })
 
+// Value: protects=a change that somebody believes to be saved; fails_when=Escape puts the window away without a word, also when the keyboard is not in the form, or keeps it although nothing waits; no_claim=the forms of a dialog.
+test.each([
+  {
+    place: 'Daily lines',
+    change: async (user: UserEvent): Promise<void> =>
+      user.type(screen.getByRole('textbox', { name: 'Daily lines' }), 'Run'),
+    message:
+      'This form has a change that is not saved. Press Save or Cancel first.',
+  },
+  {
+    place: 'Categories',
+    change: async (user: UserEvent): Promise<void> => {
+      await user.click(screen.getByRole('button', { name: 'New category' }))
+      await user.type(screen.getByLabelText('Name'), 'Reading')
+    },
+    message:
+      'This form has a change that is not saved. Press Create or Cancel first.',
+  },
+])(
+  'Escape anywhere in $place keeps a window with unsaved changes and says why',
+  async ({ place, change, message }) => {
+    // Arrange
+    const user = userEvent.setup()
+    const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+    await user.click(screen.getByRole('button', { name: place }))
+    await change(user)
+    await user.click(screen.getByRole('heading', { name: place }))
+
+    // Act
+    await user.keyboard('{Escape}')
+
+    // Assert
+    expect(screen.getByText(message)).toBeVisible()
+    expect(fake.api.settings.close).not.toHaveBeenCalled()
+
+    // Act: from another section nothing stands in the way, and the change is kept
+    await user.click(screen.getByRole('button', { name: 'General' }))
+    await user.keyboard('{Escape}')
+
+    // Assert
+    expect(fake.api.settings.close).toHaveBeenCalledOnce()
+  },
+)
+
 // Value: protects=the name that somebody just typed; fails_when=Escape throws it away, or puts the window away instead of closing an empty form; no_claim=none beyond protects.
 test('Escape closes an untouched category form, and leaves one with a change open', async () => {
   // Arrange
@@ -1096,7 +1146,7 @@ test('Escape closes an untouched category form, and leaves one with a change ope
   expect(screen.getByLabelText('Name')).toHaveValue('Reading')
   expect(
     screen.getByText(
-      'This form has a change that is not saved. Press Save or Cancel first.',
+      'This form has a change that is not saved. Press Create or Cancel first.',
     ),
   ).toBeVisible()
   expect(
