@@ -190,6 +190,29 @@ test('a line that an agent has just written into the chosen note stays, and so d
   )
 })
 
+// Value: protects=a line of an agent in an empty note; fails_when=the first letter of the writer, typed in the same moment, takes the line away; no_claim=which of the two stands first.
+test('a line that an agent writes into an empty note stays when the writer begins there at the same moment', async () => {
+  // Arrange: this window does not know of the line yet
+  const fixture = await createFixture('First', false, [], [], 3)
+  const { store } = fixture
+  const choosing = choose(store, CATEGORY_THREE)
+  await fixture.worker.call('appendTask', {
+    operationId: randomUUID(),
+    categoryId: CATEGORY_THREE,
+    title: 'Agent line',
+    accountId: null,
+  })
+
+  // Act
+  type(store, 'Pay')
+  await choosing
+  await store.flush()
+
+  // Assert
+  expect(seen(store)).toEqual([CATEGORY_THREE, 'Pay\n- [ ] Agent line'])
+  expect(await fixture.saved(CATEGORY_THREE)).toBe('Pay\n- [ ] Agent line')
+})
+
 // Value: protects=letters for a category that goes away in the same moment; fails_when=the choice is refused, the note before comes back, and the letters cannot be saved anywhere; no_claim=a category that is gone without a trace, see the next test.
 test('when an agent merges the chosen category into another one, its writing and the new letters open there', async () => {
   // Arrange
@@ -237,6 +260,30 @@ test('a chosen category that is nowhere leaves the note before open and says so'
     save: 'saved',
     error: 'This category is not on this Mac any more. Choose another one.',
   })
+})
+
+// Value: protects=the word why a choice did not stay; fails_when=the chosen note closes again without a reason; no_claim=how a category goes without a trace.
+test('a chosen note whose category main does not know gives way to the note before, which says why', async () => {
+  // Arrange: only this window still has the category
+  const fixture = await createFixture('First')
+  const { store } = fixture
+  const gone = randomUUID()
+  fixture.draftNow.mockReturnValueOnce({
+    categoryId: gone,
+    draft: { revision: 0, rows: [{ id: randomUUID(), text: 'Old' }] },
+  })
+
+  // Act
+  const choosing = choose(store, gone)
+  const atOnce = seen(store)
+  await choosing
+
+  // Assert
+  expect(atOnce).toEqual([gone, 'Old'])
+  expect(seen(store)).toEqual([CATEGORY_ONE, 'First'])
+  expect(store.getSnapshot().error).toBe(
+    'This category is not on this Mac any more. Choose another one.',
+  )
 })
 
 // Value: protects=letters while the disk is full; fails_when=a save that fails closes the chosen note under the letters, or Retry forgets the choice; no_claim=the words of the message.
@@ -572,8 +619,8 @@ test('letters typed while the open category is being deleted go with its writing
   expect(store.getSnapshot()).toMatchObject({ save: 'saved', error: null })
 })
 
-// Value: protects=letters typed while an agent, Settings or the sync takes the open category away; fails_when=they cannot be saved any more, because their category is gone; no_claim=where the caret is afterwards.
-test('letters of a note whose category an agent merges into another one are saved there', async () => {
+// Value: protects=the line that somebody is writing while an agent, Settings or the sync takes its category away; fails_when=the last letters go off the screen, or can never be saved because their category is gone; no_claim=the scroll position.
+test('whoever writes in a category that an agent merges into another one writes on in the same line', async () => {
   // Arrange
   const fixture = await createFixture('First')
   const { store } = fixture
@@ -589,17 +636,54 @@ test('letters of a note whose category an agent merges into another one are save
   })
 
   // Assert
-  expect(await store.flush()).toBe(true)
   expect(seen(store)).toEqual([
     CATEGORY_ONE,
     'First\n\nDestination writing Pay',
   ])
+
+  // Act
+  type(store, ' the rent')
+  expect(await store.flush()).toBe(true)
+
+  // Assert
+  expect(seen(store)).toEqual([
+    CATEGORY_ONE,
+    'First\n\nDestination writing Pay the rent',
+  ])
   expect(await fixture.saved(CATEGORY_ONE)).toBe(
-    'First\n\nDestination writing Pay',
+    'First\n\nDestination writing Pay the rent',
   )
   expect(store.getSnapshot()).toMatchObject({
     save: 'saved',
     error: null,
     unsavedCategoryCount: 0,
   })
+})
+
+// Value: protects=letters that are written on in the open note after another note has come into it; fails_when=the window saves one of the two and forgets the other; no_claim=where the writing of the merged note stands.
+test('letters of a note that an agent merges into the open one are saved, and so is what is written on there', async () => {
+  // Arrange: letters in a note that somebody has just left
+  const fixture = await createFixture('First')
+  const { store } = fixture
+  await choose(store, CATEGORY_TWO)
+  fixture.command.mockResolvedValueOnce({ ok: false, reason: 'storage-failed' })
+  type(store, ' Pay')
+  await choose(store, CATEGORY_ONE)
+  await meanwhile(fixture, {
+    type: 'categoryDelete',
+    commandId: randomUUID(),
+    categoryId: CATEGORY_TWO,
+    destinationId: CATEGORY_ONE,
+  })
+
+  // Act
+  await store.retry()
+  type(store, '!')
+  expect(await store.flush()).toBe(true)
+
+  // Assert
+  const text = store.getSnapshot().text
+  expect(text).toContain('!')
+  expect(text).toContain('Destination writing Pay')
+  expect(await fixture.saved(CATEGORY_ONE)).toBe(text)
 })

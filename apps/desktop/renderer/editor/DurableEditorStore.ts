@@ -4,10 +4,10 @@ import type {
   OfflineDraft,
 } from '@corelive/desktop-contract/offline-workspace'
 import type {
-  OfflineCommandResult,
   OfflineCompletion,
   OfflineDraftRecord,
   OfflineEditorSnapshot,
+  OfflineWorkspaceView,
   WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import {
@@ -1187,7 +1187,8 @@ export class DurableEditorStore {
     reason: string,
     detail?: string,
   ): Promise<boolean> {
-    const { buffer, generation, command } = pending
+    let { buffer } = pending
+    const { generation, command } = pending
     // A definite category refusal is the form's state, never the storage error.
     if (CATEGORY_COMMAND_TYPES.has(command.type) && !this.isUnsettled(reason)) {
       this.uncertain.delete(buffer.ownerId)
@@ -1234,6 +1235,16 @@ export class DurableEditorStore {
       pending.isRefused = true
     }
     const isAtRisk = storageFailure || command.type === 'save'
+    if (
+      command.type === 'select' &&
+      !storageFailure &&
+      this.opened === buffer
+    ) {
+      // There is no such note. The one before is open again, and says why.
+      this.opened = null
+      this.reconcileCurrent()
+      if (this.current) buffer = this.current
+    }
     if (isAtRisk && reason !== 'account-changed')
       return this.fail(
         buffer,
@@ -1269,7 +1280,7 @@ export class DurableEditorStore {
   }
 
   /** Lets the note of a refused save or choice go on in the one that took over its category.
-   * @returns Whether there is such a note. A category without a trace closes its note, and its letters stay unsaved.
+   * @returns Whether there is such a note.
    * @example if (await this.followMove(pending)) return this.saveChoice(generation)
    */
   private async followMove({
@@ -1288,7 +1299,7 @@ export class DurableEditorStore {
       this.uncertain.delete(buffer.ownerId)
       this.pending = null
       this.moveBuffer(buffer, record)
-    } else if (this.opened === buffer) this.opened = null
+    }
     return isMoved
   }
 
@@ -1298,9 +1309,7 @@ export class DurableEditorStore {
   private acceptView(
     ownerId: string,
     generation: number,
-    workspaceResult: NonNullable<
-      Extract<OfflineCommandResult, { ok: true }>['workspace']
-    >,
+    workspaceResult: OfflineWorkspaceView,
   ): void {
     const deferred =
       this.deferred?.generation === generation ? this.deferred : null
@@ -1476,6 +1485,8 @@ export class DurableEditorStore {
       categoryId: workspace.selectedCategoryId,
       draft: workspace.draft,
     }
+    if (this.current && this.hasGoneInto(this.current, selected, workspace))
+      this.moveBuffer(this.current, selected)
     const buffer =
       this.opened ??
       this.findBuffer(workspace.ownerId, selected.categoryId) ??
@@ -1507,6 +1518,22 @@ export class DurableEditorStore {
         buffer.saveFailed = true
       }
     }
+  }
+
+  /** Tells whether somebody else has merged the category of a note into the one that main has open now. Then the
+   * writer goes on in the same line, with the letters that are not saved yet.
+   * @example if (this.hasGoneInto(this.current, selected, workspace)) this.moveBuffer(this.current, selected)
+   */
+  private hasGoneInto(
+    { ownerId, categoryId, base, composing }: Buffer,
+    { draft }: OfflineDraftRecord,
+    { categories }: OfflineWorkspaceView,
+  ): boolean {
+    // A command on its way still names the old category, and a word of an input method must not move.
+    if (this.uncertain.has(ownerId) || composing) return false
+    if (categories.some(({ id }) => id === categoryId)) return false
+    const ids = new Set(draft.rows.map(({ id }) => id))
+    return base.rows.some(({ id }) => ids.has(id))
   }
 
   /** Finds the note of a category in this window, the open one first. After a merge, two can stand for one category.
@@ -1556,12 +1583,14 @@ export class DurableEditorStore {
   }
 
   /** Lets a note go on as the one that took over its writing. Letters without an answer stay in their lines.
+   * The open note never goes away here: what is written on there has to be saved too, each of the two by itself.
    * @example this.moveBuffer(buffer, record)
    */
   private moveBuffer(buffer: Buffer, record: OfflineDraftRecord): void {
     for (const other of this.buffers)
       if (
         other !== buffer &&
+        other !== this.current &&
         other.ownerId === buffer.ownerId &&
         other.categoryId === record.categoryId &&
         !other.edits.length

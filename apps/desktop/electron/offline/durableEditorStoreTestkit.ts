@@ -218,6 +218,7 @@ export async function createFixture(
     command,
     commandNow,
     draftNow,
+    known,
     apply,
     hold,
     /** Does a command, and keeps its answer for the moment in which the page stands still for it. */
