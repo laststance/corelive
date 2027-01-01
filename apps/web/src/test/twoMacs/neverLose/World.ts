@@ -216,6 +216,7 @@ export class World {
     side.seen = old.seen
     side.lastUndone = old.lastUndone
     side.hasDeleted = old.hasDeleted
+    for (const mark of old.changedCategories) side.changedCategories.add(mark)
   }
 
   // Lines ---------------------------------------------------------------------------------------
@@ -347,16 +348,19 @@ export class World {
       side.markOf(id)
       return
     }
-    const category = need(side.find(act.category))
-    if (act.do === 'rename') return mac.renameCategory(act.category, act.to)
-    if (act.do === 'place') {
-      if (act.inside !== null) need(side.find(act.inside))
-      return mac.moveCategory(act.category, act.inside)
+    const mark = side.markOf(need(side.find(act.category)).id)
+    if (act.do === 'delete') {
+      const into = need(side.find(act.into))
+      await mac.deleteCategory(act.category, act.into)
+      side.hasDeleted = true
+      return this.noteDeletion(mark, side.markOf(into.id))
     }
-    const into = need(side.find(act.into))
-    await mac.deleteCategory(act.category, act.into)
-    side.hasDeleted = true
-    this.noteDeletion(side.markOf(category.id), side.markOf(into.id))
+    if (act.do === 'rename') await mac.renameCategory(act.category, act.to)
+    else {
+      if (act.inside !== null) need(side.find(act.inside))
+      await mac.moveCategory(act.category, act.inside)
+    }
+    side.changedCategories.add(mark)
   }
 
   /** Remembers where the writing of a deleted category belongs now. */
@@ -461,6 +465,7 @@ export class World {
     side.checkWriting()
     if (isComplete) {
       side.changedHere.clear()
+      side.changedCategories.clear()
       side.hasDeleted = false
       checkAgreement(side, this.website, this.kinship, (id) =>
         this.websiteMark(id),
@@ -530,6 +535,30 @@ export class World {
     }
   }
 
+  /** A sync gives a category on the website another name or place only when the person did that on this Mac. */
+  private checkCategories(
+    before: WebsiteLook,
+    after: WebsiteLook,
+    side: MacSide,
+  ): void {
+    for (const old of before.categories) {
+      const now = after.categories.find(({ id }) => id === old.id)
+      const hasMovedUp =
+        now?.parentId === null &&
+        !after.categories.some(({ id }) => id === old.parentId)
+      const isSame =
+        now?.name === old.name && (now.parentId === old.parentId || hasMovedUp)
+      const isChangedHere = [...side.changedCategories].some((mark) =>
+        this.kinship.isSame(mark, this.websiteMark(old.id)),
+      )
+      if (now && !isSame && !isChangedHere)
+        throw new Violation(
+          'nothing moves by itself',
+          `a sync of the ${side.name} has made "${pathOf(now, after.categories)}" of the category "${pathOf(old, before.categories)}" on the website, and nobody has done that`,
+        )
+    }
+  }
+
   /** Reads the website again, and finds what the device has changed there.
    * @throws {@link Violation} when it has replaced a change that it had not seen.
    */
@@ -539,6 +568,7 @@ export class World {
     this.website = after
     const side = by === 'website' ? null : this.side(by)
     this.lateChanges.note(before, after, this.step, side)
+    if (side) this.checkCategories(before, after, side)
     for (const { look, name } of this.macs.values())
       if (
         look.finished.some(({ id }) =>
@@ -558,6 +588,8 @@ export class World {
       () => `New name ${++this.ids}`,
     )
     if (isDeletionGivenUp) this.met.add('a deletion that was given up')
+    for (const { id } of side.look.categories)
+      side.changedCategories.add(side.markOf(id))
     for (const words of answeredLines) {
       const state = side.written.get(words)?.state
       if (state && state !== 'deleted') await this.expectLine(side, words, {})

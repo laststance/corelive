@@ -97,6 +97,8 @@ export class MacSide {
   seen: WebsiteLook = { categories: [], lines: [] }
   /** What this Mac showed of a finished line before the person changed it here; since the last sync. */
   readonly changedHere = new Map<string, ShownRecord>()
+  /** The marks of the categories that got another name or place here since the last sync, also by an answer. */
+  readonly changedCategories = new Set<number>()
   /** The person has deleted a category here since the last sync. */
   hasDeleted = false
   /** The line that the last Undo opened, for Redo. */
