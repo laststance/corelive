@@ -242,6 +242,8 @@ export class AutoUpdater {
     // The file has arrived. Squirrel, the updater of macOS, unpacks it now and checks its signature.
     autoUpdater.on('update-downloaded', (info: UpdateInfo) => {
       log.info('Update downloaded', info)
+      // The library downloads what its last check found, which can be newer than what was pressed for.
+      if (this.update) this.update = { ...this.update, version: info.version }
       this.sendDownloadProgress({
         percent: UPDATE_PROGRESS_PERCENT_MAX,
         bytesPerSecond: this.downloadProgress?.bytesPerSecond ?? 0,

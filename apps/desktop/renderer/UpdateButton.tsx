@@ -25,6 +25,8 @@ export function UpdateButton({
   onLeave: () => void
 }) {
   const button = useRef<HTMLButtonElement>(null)
+  /** What the button said when the pointer went down on it. */
+  const pressedStep = useRef<AppUpdate['step'] | null>(null)
   const isReady = step === 'ready'
   const isDownloading = step === 'downloading'
   const leave = useEffectEvent((): void => {
@@ -40,9 +42,14 @@ export function UpdateButton({
       className={cn('shrink-0 aria-disabled:opacity-50', className)}
       // Turned off, it would lose the focus to the page.
       aria-disabled={isDownloading}
+      onPointerDown={() => {
+        pressedStep.current = step
+      }}
       onClick={(event) => {
-        // The second half of a double-click was not meant for what the button says by now.
+        // A press that began before the last change was not meant for what the button says by now. Nor was the
+        // second half of a double-click. A key and a screen reader press at once, with a detail of 0.
         if (event.detail > 1 || isDownloading) return
+        if (event.detail === 1 && pressedStep.current !== step) return
         if (isReady) onRestart()
         else onDownload()
       }}

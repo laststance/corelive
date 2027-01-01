@@ -19,6 +19,17 @@ import {
 
 import { isEditorBuilt, openNotePage, type NotePage } from './openNotePage'
 
+type Step = Parameters<NotePage['sendUpdate']>[0]
+
+/** 200 letters with the two keys that press a button, Space and Return. */
+const LETTERS = `Water the plants in the kitchen
+Call Ada about Friday and the trip
+Buy oat milk, rye bread and butter
+Send the bill for December to Lena
+Read two pages before the lamp goes out
+Ask about the key of the cellar
+`.slice(0, 200)
+
 describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
   let editor: NotePage
   beforeAll(async () => {
@@ -93,6 +104,22 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     ).toContain('Finish the line')
   }, 20_000)
 
+  // Value: protects=a letter after Tab, which leaves the note; fails_when=Chromium gives the letter to the element that had the focus when the key went down.
+  test('a letter that is typed in the line of the update lands in the note', async () => {
+    // Arrange
+    await editor.write('Call the dentist')
+    await showLine()
+    const calls = (await editor.updateCalls()).length
+
+    // Act
+    await editor.press('Tab', 'Tab')
+    await editor.page.keyboard.type(' today or tomorrow\n')
+
+    // Assert: the Space right after Tab presses nothing and belongs to nobody.
+    expect(await editor.text()).toBe('Call the dentisttoday or tomorrow\n')
+    expect((await editor.updateCalls()).length).toBe(calls)
+  }, 20_000)
+
   // Value: protects=200 letters with Space and Return, and one step back; fails_when=a step of the update takes a key, moves the note between two letters, or ends a step of Command+Z too early.
   test('200 letters stay in the note while the update goes through all its steps', async () => {
     // Arrange
@@ -100,36 +127,46 @@ describe.skipIf(!isEditorBuilt)('the line of an update in Chromium', () => {
     await showLine()
     await editor.note.click()
     const place = await view()
-    const words = 'Water the plants \nCall Ada \n'.repeat(8).slice(0, 200)
+    const type = async (steps: Record<number, Step>): Promise<void> => {
+      for (const [index, letter] of [...LETTERS].entries()) {
+        const step = steps[index]
+        if (step) await editor.sendUpdate(step)
+        await editor.press(letter === '\n' ? 'Enter' : letter)
+      }
+    }
+    /** Goes back to the empty note, and counts the presses on Command+Z. */
+    const goBack = async (): Promise<number> => {
+      for (let count = 1; count < 100; count++) {
+        await editor.press('Meta+z')
+        if ((await editor.text()) === '') return count
+      }
+      throw new Error('Command+Z does not empty the note')
+    }
+    await type({})
+    const undisturbed = await goBack()
 
     // Act
-    for (const [index, letter] of [...words].entries()) {
-      if (index === 50) await editor.sendUpdate('downloading')
-      if (index === 100) await editor.sendUpdate('failed')
-      if (index === 130) await editor.sendUpdate('downloading')
-      if (index === 170) await editor.sendUpdate('ready')
-      await editor.press(letter === '\n' ? 'Enter' : letter)
-    }
+    await type({
+      50: 'downloading',
+      100: 'failed',
+      130: 'downloading',
+      170: 'ready',
+    })
 
     // Assert
-    expect(await editor.text()).toBe(words)
+    expect(await editor.text()).toBe(LETTERS)
+    expect(LETTERS).toHaveLength(200)
     expect((await view()).height).toBe(place.height)
     expect(await editor.updateCalls()).toEqual([])
     expect(
       await editor.page.evaluate(() => document.activeElement?.tagName),
     ).toBe('TEXTAREA')
 
-    // Act
-    let steps = 0
-    while ((await editor.text()) !== '' && steps++ < 100)
-      await editor.press('Meta+z')
-    expect(await editor.text()).toBe('')
-    while ((await editor.text()) !== words && steps++ < 200)
+    expect(await goBack()).toBe(undisturbed)
+    for (let count = 0; count < undisturbed; count++)
       await editor.press('Shift+Meta+z')
-
-    // Assert
-    expect(await editor.text()).toBe(words)
-  }, 60_000)
+    expect(await editor.text()).toBe(LETTERS)
+  }, 90_000)
 
   test('a Japanese word is finished before the line comes, and keeps every letter', async () => {
     // Arrange

@@ -852,6 +852,28 @@ describe('AutoUpdater steps of an update', () => {
     expect(updater.startAvailableDownload()).toBe(false)
   })
 
+  // Value: protects=the name of what gets installed; fails_when=a newer version was found while an older one was on its way, the older one failed, and the second download says the old name; no_claim=the library, which downloads what its last check found.
+  test('the version that is ready is the one that was downloaded', async () => {
+    // Arrange
+    const updater = new AutoUpdater()
+    onTestFinished(() => updater.cleanup())
+    findUpdate('0.38.0')
+    updater.startAvailableDownload()
+    findUpdate('0.39.0')
+    electronMocks.mockSquirrel.emit('error', new Error('code signature'))
+
+    // Act
+    updater.startAvailableDownload()
+    finishDownload('0.39.0')
+
+    // Assert
+    expect(updater.getUpdateStatus().update).toEqual({
+      version: '0.39.0',
+      step: 'ready',
+      message: 'CoreLive 0.39.0 is ready',
+    })
+  })
+
   // Value: protects=the × of the line in LiveEditor; fails_when=the same sentence comes back before the next start, or the next step stays silent, or the menu and Settings lose the update too.
   test('a sentence that was put away stays away until there is another one', () => {
     // Arrange

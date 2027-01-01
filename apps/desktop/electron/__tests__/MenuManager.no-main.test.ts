@@ -373,6 +373,7 @@ test('the shortcuts window names the keys of the menu and the one chosen for Liv
 // Value: protects=a person without an open LiveEditor who should hear of an update; fails_when=the item still says "Check for Updates..." although a version is known, or it looks again in place of leading to the page with the buttons.
 test('the app menu names a version that was found and leads to its buttons in Settings', () => {
   // Arrange
+  vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
   const openUpdates = vi.fn()
   const manualCheckForUpdates = vi.fn(async () => undefined)
   const menuManager = new MenuManager(

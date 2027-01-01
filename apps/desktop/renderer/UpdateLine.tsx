@@ -130,7 +130,25 @@ export function UpdateLine({
     <Line
       message={update.message}
       ref={line}
-      className={cn(isUnsaved && 'invisible')}
+      role="group"
+      aria-label="Update"
+      // The first stop of the Tab key is no button. Somebody who meant an indent, or the button that finishes a
+      // line, must not restart CoreLive with the next Space or Return.
+      tabIndex={0}
+      className={cn(
+        'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+        isUnsaved && 'invisible',
+      )}
+      onKeyDown={(event) => {
+        // A letter belongs to the note. The field has the focus before the letter is written, so it gets it.
+        if (
+          event.key.length === 1 &&
+          event.key !== ' ' &&
+          !event.metaKey &&
+          !event.ctrlKey
+        )
+          note.current?.focus()
+      }}
       // A press leaves the caret where it is, so the writer goes on typing in the note.
       onMouseDown={(event) => event.preventDefault()}
     >

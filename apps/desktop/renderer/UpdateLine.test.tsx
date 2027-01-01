@@ -190,8 +190,10 @@ test('the second half of a double-click on Download does not restart CoreLive', 
   await rest(5000)
 
   // Act
+  fireEvent.pointerDown(button('Download'))
   fireEvent.click(button('Download'), { detail: 1 })
   await send(READY)
+  fireEvent.pointerDown(button('Restart'))
   fireEvent.click(button('Restart'), { detail: 2 })
 
   // Assert
@@ -199,11 +201,53 @@ test('the second half of a double-click on Download does not restart CoreLive', 
   expect(api.restart).not.toHaveBeenCalled()
 })
 
+// Value: protects=a restart that nobody asked for; fails_when=the update gets ready between the press and the release of the pointer, and the press on Download counts for Restart.
+test('a press that began on Download does not restart CoreLive', async () => {
+  // Arrange
+  const { api, send } = await mountLine({ update: DOWNLOADING })
+  await rest(5000)
+
+  // Act
+  fireEvent.pointerDown(button('Download'))
+  await send(READY)
+  fireEvent.click(button('Restart'), { detail: 1 })
+
+  // Assert
+  expect(api.restart).not.toHaveBeenCalled()
+
+  // Act
+  fireEvent.pointerDown(button('Restart'))
+  fireEvent.click(button('Restart'), { detail: 1 })
+
+  // Assert
+  expect(api.restart).toHaveBeenCalledTimes(1)
+})
+
+// Value: protects=a note where Tab was meant as an indent, or Tab and Return as "Finish the line" when that button is not there; fails_when=the next key after Tab downloads, restarts or dismisses, or the next letters are lost.
+test.each(['{Enter}', ' ', 'word and more'])(
+  'Tab and then "%s" in the note press no button of the line',
+  async (keys) => {
+    // Arrange
+    const { api, user } = await mountLine({ update: READY })
+    await rest(5000)
+
+    // Act
+    await user.tab()
+    await user.keyboard(keys)
+
+    // Assert
+    expect(api.restart).not.toHaveBeenCalled()
+    expect(api.dismiss).not.toHaveBeenCalled()
+    expect(note()).toHaveValue(keys === 'word and more' ? keys : '')
+  },
+)
+
 // Value: protects=somebody who pressed Download with the keyboard and waits; fails_when=the button under the focus turns into Restart, so the next Return restarts CoreLive.
 test('the focus goes back to the note before Download turns into Restart', async () => {
   // Arrange
   const { api, user, send } = await mountLine({ update: AVAILABLE })
   await rest(5000)
+  await user.tab()
   await user.tab()
   expect(button('Download')).toHaveFocus()
   await user.keyboard('{Enter}')
@@ -241,6 +285,7 @@ test('writing that is not saved puts the update away until it is saved', async (
   const { user, setUnsaved } = await mountLine({ update: READY })
   await rest(5000)
   await user.tab()
+  await user.tab()
   expect(button('Restart')).toHaveFocus()
 
   // Act
@@ -265,6 +310,7 @@ test('the × puts the line away with the keyboard too, and the next step brings 
   // Arrange
   const { api, user, send } = await mountLine({ update: AVAILABLE })
   await rest(5000)
+  await user.tab()
   await user.tab()
   await user.tab()
   expect(button('Dismiss update message')).toHaveFocus()
