@@ -32,6 +32,7 @@ class DoesNotFit extends Error {}
 
 /** What was there on the way to a fault, and tells a known one from a new one. */
 export type Sign =
+  /** A new category has the name that an older one still has on the website. */
   | 'a name that is used again'
   | 'the Undo of a deletion on the website'
   /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
@@ -96,8 +97,7 @@ export class World {
 
   get signs(): ReadonlySet<Sign> {
     const signs = new Set(this.met)
-    for (const { look, hasNameUsedAgain } of this.macs.values()) {
-      if (hasNameUsedAgain) signs.add('a name that is used again')
+    for (const { look } of this.macs.values()) {
       if (look.hasThirdLevel) signs.add('a third level')
       if (look.hasRefusedCategory)
         signs.add('a category that was refused in silence')
@@ -406,7 +406,7 @@ export class World {
   ): Promise<void> {
     const { mac } = side
     const before = side.look.categories
-    this.noteSigns(side)
+    if (trouble !== 'offline') this.compareNames(side)
     mac.connection = trouble ?? 'online'
     // The sync loop takes every error for a lost connection, so this one has to wait until it is done.
     let brokenMeanwhile: unknown
@@ -448,12 +448,25 @@ export class World {
     }
   }
 
-  /** Remembers what tells a known fault, before the sync that can show it. */
-  private noteSigns(side: MacSide): void {
+  /** Looks for a new category on the Mac that has the name of another one on the website.
+   *
+   * When the person has given that name elsewhere, the two become one. When the other one has it only because
+   * the website has not heard yet of its new name, its new place or its deletion, they have to stay apart.
+   */
+  private compareNames(side: MacSide): void {
+    const { categories } = this.website
     for (const [here, there] of Object.entries(side.look.websiteIds)) {
-      const old = this.website.categories.find(({ id }) => id === there)
-      const mine = old && side.find(pathOf(old, this.website.categories))
-      if (mine && mine.id !== here) side.hasNameUsedAgain = true
+      const other = categories.find(({ id }) => id === there)
+      const mine = other && side.find(pathOf(other, categories))
+      if (!mine || mine.id === here) continue
+      const mark = side.markOf(here)
+      const isChangedHere =
+        !side.look.categories.some(({ id }) => id === here) ||
+        [...side.changedCategories].some((each) =>
+          this.kinship.isSame(each, mark),
+        )
+      if (isChangedHere) this.met.add('a name that is used again')
+      else this.kinship.join(side.markOf(mine.id), mark)
     }
   }
 
@@ -545,6 +558,7 @@ export class World {
 
   /** Answers all questions of a Mac. What it shows then is what the person wanted. */
   private async answer(side: MacSide, choice: Choice): Promise<void> {
+    const shownBefore = side.look.finished
     const { answeredLines, isDeletionGivenUp } = await answerQuestions(
       side.mac,
       choice,
@@ -554,6 +568,11 @@ export class World {
     for (const { id } of side.look.categories)
       side.changedCategories.add(side.markOf(id))
     for (const words of answeredLines) {
+      const mine = shownBefore.find((record) => record.words === words)
+      const theirs = this.website.lines.find(({ id }) => id === mine?.id)
+      // The question has shown both versions, so the answer is a change that knows the one of the website.
+      if (mine && theirs)
+        side.noteOwnChange({ ...mine, completedAt: theirs.completedAt })
       const state = side.written.get(words)?.state
       if (state && state !== 'deleted') await this.expectLine(side, words, {})
     }

@@ -189,31 +189,35 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
   },
   {
     issue: 420,
-    what: 'two categories trade their name and their place in one sync, and a note lands in the other one',
+    what: 'an old category goes into a new one that has its old name, and the note of the new one lands in the old one',
     promised: ['nothing moves by itself'],
     signs: ['a name that is used again'],
     acts: [
       makeWork,
       syncMacBook,
       { on: 'MacBook', do: 'rename', category: 'Work', to: 'Garden' },
-      { on: 'MacBook', do: 'place', category: 'Garden', inside: 'General' },
       makeWork,
-      {
-        on: 'MacBook',
-        do: 'place',
-        category: 'General / Garden',
-        inside: 'Work',
-      },
-      { on: 'MacBook', do: 'rename', category: 'Work / Garden', to: 'Work' },
-      { on: 'MacBook', do: 'write', words: 'Milk', in: 'Work' },
-      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
-      { on: 'MacBook', do: 'rename', category: 'Work', to: 'Garden' },
+      { on: 'MacBook', do: 'place', category: 'Garden', inside: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Report', in: 'Work' },
+      syncMacBook,
     ],
   },
 ]
 
 /** Every promise is kept in these. Chance alone would bring them too seldom. */
 export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
+  {
+    what: 'two categories become one under a name that is changed right after',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Garden', inside: null },
+      { on: 'website', do: 'rename', category: 'Work', to: 'Garden' },
+      { on: 'MacBook', do: 'write', words: 'Milk', in: 'Garden' },
+      { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
+      { on: 'MacBook', do: 'rename', category: 'Garden', to: 'Books' },
+    ],
+  },
   {
     what: 'a category gets another name, and a new one gets its old name (#370)',
     acts: [
