@@ -22,7 +22,6 @@ import {
   updateCategory,
 } from './category'
 import { describeIfDb } from './describeIfDb'
-import { getMyTree } from './skillTree'
 
 /**
  * Real-database guard for the seven `updatedAt` columns. The previous ORM's `@updatedAt`
@@ -190,9 +189,17 @@ describeIfDb('updatedAt columns advance on write (real PostgreSQL)', () => {
   test('advances User, SkillTree and SkillNode updatedAt on a direct update, covering the tables no procedure edits today', async () => {
     // Arrange
     const clerkId = freshClerkId()
-    const tree = await call(getMyTree, undefined, authContext(clerkId))
+    await call(listCategories, undefined, authContext(clerkId))
     const user = await readUser(clerkId)
-    const nodeId = tree.nodes[0]!.id
+    const [tree] = await db
+      .insert(skillTreeTable)
+      .values({ userId: user.id, name: 'Earlier tree' })
+      .returning({ id: skillTreeTable.id })
+    const [node] = await db
+      .insert(skillNodeTable)
+      .values({ skillTreeId: tree!.id, name: 'Repair', x: 0, y: 0 })
+      .returning({ id: skillNodeTable.id })
+    const nodeId = node!.id
     await db
       .update(userTable)
       .set({ updatedAt: STALE_UPDATED_AT })
@@ -200,7 +207,7 @@ describeIfDb('updatedAt columns advance on write (real PostgreSQL)', () => {
     await db
       .update(skillTreeTable)
       .set({ updatedAt: STALE_UPDATED_AT })
-      .where(eq(skillTreeTable.id, tree.id))
+      .where(eq(skillTreeTable.id, tree!.id))
     await db
       .update(skillNodeTable)
       .set({ updatedAt: STALE_UPDATED_AT })
@@ -214,7 +221,7 @@ describeIfDb('updatedAt columns advance on write (real PostgreSQL)', () => {
     await db
       .update(skillTreeTable)
       .set({ name: 'Renamed tree' })
-      .where(eq(skillTreeTable.id, tree.id))
+      .where(eq(skillTreeTable.id, tree!.id))
     await db
       .update(skillNodeTable)
       .set({ name: 'Renamed node' })
@@ -228,7 +235,7 @@ describeIfDb('updatedAt columns advance on write (real PostgreSQL)', () => {
     const [treeRow] = await db
       .select()
       .from(skillTreeTable)
-      .where(eq(skillTreeTable.id, tree.id))
+      .where(eq(skillTreeTable.id, tree!.id))
     const [nodeRow] = await db
       .select()
       .from(skillNodeTable)

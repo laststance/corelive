@@ -14,12 +14,12 @@ import { orpc } from '@/lib/orpc/client-query'
 export const DASHBOARD_REFRESH_INTERVAL_MS = 15_000
 
 /**
- * Keeps Home fresh while the desktop app writes elsewhere.
+ * Keeps the Dashboard and EXP+ fresh while the desktop app writes elsewhere.
  *
  * Completions are created in the desktop app and reach the web only through
- * sync, so an open Home tab runs {@link refreshDashboardViews} on a timer, when
+ * sync, so an open tab runs {@link refreshDashboardViews} on a timer, when
  * the window regains focus and when the tab becomes visible. Mounted once by
- * {@link Dashboard}.
+ * {@link Dashboard} and by {@link ExpView}.
  *
  * Overlapping dashboard refreshes and triggers from a hidden document are
  * skipped. Open day details refresh independently.
@@ -75,7 +75,8 @@ export function useDashboardFreshness(
  * a journal scrolled deep into history would cost one request per page on
  * every tick. The heatmap and the category list are one request each and
  * change whenever a completion lands, is undone or moves category, so they
- * serve as the change signal. Called by {@link useDashboardFreshness}; local
+ * serve as the change signal. An open day outside of the shown year is its own
+ * signal. Called by {@link useDashboardFreshness}; local
  * mutations and peer-window broadcasts keep using `invalidateCategoryViews`,
  * which always refreshes the journal.
  *
@@ -96,16 +97,39 @@ async function refreshDashboardViews(
     queryClient.invalidateQueries({ queryKey: orpc.home.bootstrap.key() }),
   ])
 
+  const journalKey = orpc.completed.journal.key()
+  const idleDays = {
+    queryKey: orpc.completed.dayDetail.key(),
+    predicate: (query: Query): boolean => query.state.fetchStatus === 'idle',
+  }
+  const openDays = queryClient
+    .getQueryCache()
+    .findAll({ ...idleDays, type: 'active' })
+    .map((day) => ({ day, before: JSON.stringify(day.state.data) }))
+  /** A day outside of the shown year is in no heatmap, so its own lines tell that the journal is old. */
+  const readJournalOfChangedDay = async (): Promise<void> => {
+    await queryClient.invalidateQueries(idleDays)
+    await refresh
+    const hasYearChanged =
+      readDashboardChangeSignature(queryClient) !== journalSignature
+    const hasDayChanged = openDays.some(
+      ({ day, before }) => JSON.stringify(day.state.data) !== before,
+    )
+    if (hasDayChanged && !hasYearChanged)
+      await queryClient.invalidateQueries(
+        { queryKey: journalKey },
+        { cancelRefetch: false },
+      )
+  }
   // An open day dialog may be slow. Skip its pending request and keep polling the dashboard.
-  void queryClient
-    .invalidateQueries({
-      queryKey: orpc.completed.dayDetail.key(),
-      predicate: (query) => query.state.fetchStatus === 'idle',
-    })
-    .catch(() => undefined)
+  void readJournalOfChangedDay().catch(() => undefined)
 
   await refresh
-  const journalKey = orpc.completed.journal.key()
+  // Somebody waits for lines right now. Reading all pages again would throw that away, and an answer that is on its
+  // way can be older than the change, so the next refresh looks again.
+  const isJournalBusy =
+    queryClient.isFetching({ queryKey: journalKey, type: 'active' }) > 0
+  if (isJournalBusy) return journalSignature
   const isOutdated = (queryKey: QueryKey): boolean =>
     queryClient
       .getQueryCache()

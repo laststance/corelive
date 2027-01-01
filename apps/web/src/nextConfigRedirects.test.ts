@@ -43,6 +43,25 @@ describe('next.config redirects', () => {
       'https://corelive.app/login-shell',
     )
   })
+
+  it.each([
+    ['/skill-tree', '/exp'],
+    ['/skill-tree?a=b', '/exp?a=b'],
+    ['/help/skill-tree', '/help/exp'],
+  ])('leads %s to %s for good', async (from, to) => {
+    // Arrange
+    const url = `https://corelive.app${from}`
+
+    // Act
+    const response = await unstable_getResponseFromNextConfig({
+      url,
+      nextConfig,
+    })
+
+    // Assert
+    expect(response.status).toBe(308)
+    expect(response.headers.get('location')).toBe(`https://corelive.app${to}`)
+  })
 })
 
 // Value: protects=an address whose meaning is known opens its page; fails_when=a known name ends on "There is no page at this address", or a part of a foreign address travels along; no_claim=that the pages themselves come first, which QA covers.
@@ -54,6 +73,8 @@ test.each([
   ['/support', '/help'],
   ['/changelog', '/download'],
   ['/journal', '/home#journal'],
+  ['/exp+', '/exp'],
+  ['/skills', '/exp'],
   ['/signin?redirect_url=https://example.com/', '/login'],
 ])('"%s" opens %s', async (address, page) => {
   // Arrange
@@ -90,7 +111,7 @@ test.each([
   expect(answer.headers.get('location')).toBe(page)
 })
 
-test.each(['/skil-tree', '/skills', '/sign-out', '/signups', '/help/docs'])(
+test.each(['/skil-tree', '/expp', '/sign-out', '/signups', '/help/docs'])(
   '"%s" is no certain name, so the page of wrong addresses asks',
   async (address) => {
     // Act

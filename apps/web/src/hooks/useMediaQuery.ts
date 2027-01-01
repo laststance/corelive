@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /**
  * Follows a media query, for behavior that a class cannot change.
- * The Skill Tree uses it, because what its panel covers may not take the focus.
+ * EXP+ uses it, because a narrow window has no room for a list beside a category.
  * @param query - A media query with its parentheses.
  * @returns Whether it matches now; false on the server.
  * @example const isNarrow = useMediaQuery('(max-width: 1023px)')

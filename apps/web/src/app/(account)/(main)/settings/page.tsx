@@ -57,8 +57,9 @@ const SettingsPage = function SettingsPage(): React.ReactNode {
               same account, and press Connect this Mac.
             </HelpTopic>
             <HelpTopic question="What happens when I delete the account?">
-              This website forgets your finished lines, categories and skills at
-              once. Nobody can bring them back. Your Macs keep what is on them.
+              This website forgets your finished lines, your categories and
+              everything else in the account at once. Nobody can bring them
+              back. Your Macs keep what is on them.
             </HelpTopic>
           </>
         }

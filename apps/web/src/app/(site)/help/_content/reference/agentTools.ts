@@ -163,7 +163,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   },
   {
     title: 'Your days and your year',
-    text: 'All of these except the last one need a Mac that is connected with an account.',
+    text: 'These need a Mac that is connected with an account. Only opening CoreLive Dashboard or EXP+ works without one.',
     tools: [
       {
         name: 'read_activity_day',
@@ -211,42 +211,11 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
         text: 'Opens CoreLive Dashboard in your browser.',
         ask: 'Open my Dashboard.',
       },
-    ],
-  },
-  {
-    title: 'Skill Tree',
-    text: 'An agent can read your Skill Tree. You put finished lines into skills yourself, on the page [Skill Tree](/help/skill-tree). The tools for old tasks are only for people who had a to-do list on this website before CoreLive for Mac. This Mac has to be connected with an account.',
-    tools: [
       {
-        name: 'read_skill_tree',
-        title: 'Read the Skill Tree',
-        text: 'Reads your skills and what is in them. If you have no tree yet, it makes one from your categories.',
-        ask: 'Which skills are in my Skill Tree?',
-      },
-      {
-        name: 'list_unassigned_skill_tasks',
-        title: 'List old tasks without a skill',
-        text: 'Reads the old tasks that belong to no skill yet.',
-        ask: 'Which tasks have no skill?',
-        onlyReads: true,
-      },
-      {
-        name: 'assign_task_to_skill',
-        title: 'Give an old task a skill',
-        text: 'Puts an old task under one of your skills.',
-        ask: 'Put ‘Read chapter 3’ under Reading in the Skill Tree.',
-      },
-      {
-        name: 'remove_skill_assignment',
-        title: 'Take an old task out of a skill',
-        text: 'The task stays, and it has no skill again.',
-        ask: 'Take ‘Fix the bike’ out of Cooking.',
-      },
-      {
-        name: 'open_skill_tree',
-        title: 'Open the Skill Tree',
-        text: 'Opens it in your browser.',
-        ask: 'Open my Skill Tree.',
+        name: 'open_exp',
+        title: 'Open EXP+',
+        text: 'Opens [EXP+](/help/exp) in your browser, with your categories and what today added to them.',
+        ask: 'Open EXP+.',
       },
     ],
   },

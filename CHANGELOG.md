@@ -11,8 +11,10 @@
 
 ### Changed
 
+- CoreLive says that it is in alpha, beside its name and behind its version: it changes often, and a new version can work differently. Your notes stay in a file on your Mac. The About window and the help say what it means.
 - Times follow the clock of your Mac, with 12 or 24 hours.
 - **New Task** in the File menu is **New Line**, and **Hide app icon** is **Show in Dock**.
+- AI agents have `open_exp`, which opens EXP+ in the browser. The five tools for Skill Tree are gone, because EXP+ counts each finished line in its category by itself. An agent has 98 tools. Start a running session of your agent again after the update, so that it gets the new list.
 
 ### Fixed
 

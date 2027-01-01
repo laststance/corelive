@@ -9,11 +9,11 @@ export default function robots(): MetadataRoute.Robots {
       disallow: [
         '/api/',
         '/desktop-auth',
+        '/exp',
         '/home',
         '/login-shell',
         '/oauth/',
         '/settings',
-        '/skill-tree',
       ],
     },
     sitemap: 'https://www.corelive.app/sitemap.xml',

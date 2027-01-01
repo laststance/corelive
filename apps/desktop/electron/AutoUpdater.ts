@@ -18,6 +18,7 @@ import type {
   UpdaterStatus,
 } from '@corelive/desktop-contract/ipc'
 import type { OfflinePreferences } from '@corelive/desktop-contract/offline-workspace'
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import {
   readThemeChoice,
   toStoredTheme,
@@ -330,7 +331,7 @@ export class AutoUpdater {
       const result = await this.showUpdaterMessageBox({
         type: 'info',
         title: 'Update Available',
-        message: `A new version (${info.version}) is available!`,
+        message: `A new version (${withStage(info.version)}) is available!`,
         detail:
           'Would you like to download it now? The update will be installed when you restart the application.',
         buttons: ['Download Now', 'Later'],

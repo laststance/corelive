@@ -1,3 +1,4 @@
+import { withStage } from '@corelive/desktop-contract/release-stage'
 import type { Metadata } from 'next'
 
 import { cn } from '@/lib/utils'
@@ -14,7 +15,7 @@ import { CORELIVE_SENTENCE } from './sentence'
 
 export const metadata: Metadata = {
   // The root layout would add the name of the Dashboard to a plain title.
-  title: { absolute: 'CoreLive, the done notepad for Mac' },
+  title: { absolute: `${withStage('CoreLive')}, the done notepad for Mac` },
   alternates: { canonical: '/' },
 }
 

@@ -1,3 +1,4 @@
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import Image from 'next/image'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
@@ -29,7 +30,9 @@ export function AuthFrame({ children }: { children: ReactNode }) {
               height={28}
               className="ring-foreground/10 rounded-[6px] ring-1"
             />
-            CoreLive
+            <span>
+              CoreLive <StageLabel />
+            </span>
           </Link>
           <Link
             href="/help/sign-in"

@@ -9,10 +9,12 @@ import { useCategoryMutations } from '@/hooks/useCategoryMutations'
 import { getCategoryPath } from '@/lib/categoryHierarchy'
 import { setCategoryNotice } from '@/lib/categoryNotice'
 import { isFocusFree } from '@/lib/isFocusFree'
+import { cn } from '@/lib/utils'
 import type { CategoryWithCount } from '@/server/schemas/category'
 
 import {
   CategoryColorPicker,
+  CircleColorNote,
   CategoryNameField,
   CategoryParentSelect,
   categoryNameError,
@@ -61,6 +63,7 @@ function describeChange(
  * {@link CategoryManageDialog} shows one at a time. It marks itself with `data-unsaved` while a change is not
  * saved, and then only Save and Cancel close it.
  * @param isAskedToFinish - Something else was pressed while this change is not saved.
+ * @param isAlone - It stands alone in the window of EXP+. So it needs no frame, and says what its color is for there.
  * @param onAddSubcategory - Opens the form for a new category inside this one. A subcategory has none.
  * @param onDelete - Opens the question of deletion. General has none, because it cannot be deleted.
  * @example
@@ -70,6 +73,7 @@ export function CategoryEditor({
   category,
   categories,
   isAskedToFinish,
+  isAlone = false,
   onClose,
   onAddSubcategory,
   onDelete,
@@ -77,6 +81,7 @@ export function CategoryEditor({
   category: CategoryWithCount
   categories: CategoryWithCount[]
   isAskedToFinish: boolean
+  isAlone?: boolean
   onClose: () => void
   onAddSubcategory?: () => void
   onDelete?: () => void
@@ -187,7 +192,10 @@ export function CategoryEditor({
     <div
       ref={rootRef}
       data-unsaved={isUnsaved ? '' : undefined}
-      className="my-1 w-full scroll-m-1 space-y-3 rounded-lg border p-3"
+      className={cn(
+        'w-full scroll-m-1 space-y-3',
+        !isAlone && 'my-1 rounded-lg border p-3',
+      )}
     >
       {category.isDefault ? (
         <p className="text-sm font-medium">{category.name}</p>
@@ -229,6 +237,7 @@ export function CategoryEditor({
           disabled={updateMutation.isPending}
           onChange={(color) => setForm((current) => ({ ...current, color }))}
         />
+        {isAlone ? <CircleColorNote /> : null}
       </div>
       {category.isDefault ? (
         <p className="type-small text-muted-foreground">

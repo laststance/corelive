@@ -25,7 +25,7 @@ const ADDRESSES: Readonly<Record<AuthFlow, string>> = {
  * the settings of the service ask for one day.
  *
  * {@link AuthPage} shows it below `/login/…` and `/sign-up/…`. `forceRedirectUrl` (not fallback) makes
- * `?redirect_url=/skill-tree` beat the env-level NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL (/home)
+ * `?redirect_url=/exp` beat the env-level NEXT_PUBLIC_CLERK_SIGN_IN_FORCE_REDIRECT_URL (/home)
  * deterministically.
  * @param nextPath - Where somebody goes at the end.
  * @param names - What was typed before a reload. Clerk puts it into its fields.

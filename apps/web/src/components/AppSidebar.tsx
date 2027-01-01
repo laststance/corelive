@@ -1,6 +1,7 @@
 'use client'
 
 import { useUser } from '@clerk/nextjs'
+import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
 import {
   BookOpen,
   ChevronDown,
@@ -46,6 +47,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
+import { useCategorySync } from '@/hooks/useCategorySync'
 import { useIsJournalInView } from '@/hooks/useIsJournalInView'
 import { isPlainLinkClick } from '@/lib/isPlainLinkClick'
 import { showJournal } from '@/lib/showJournal'
@@ -123,6 +125,9 @@ export const AppSidebar = function AppSidebar() {
   const isElectron = useIsElectron()
   const pathname = usePathname()
   const { setOpenMobile, state } = useSidebar()
+  // Here and not in the list of categories, because a closed sidebar of a phone has no list, and the page still
+  // has to hear what another tab changes.
+  useCategorySync()
   const triggerRef = useRef<HTMLButtonElement>(null)
   const [manageDialogOpen, setManageDialogOpen] = useState(false)
   const manageButtonRef = useRef<HTMLButtonElement>(null)
@@ -247,19 +252,14 @@ export const AppSidebar = function AppSidebar() {
                     </Suspense>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={pathname === '/skill-tree'}
-                    >
+                    <SidebarMenuButton asChild isActive={pathname === '/exp'}>
                       <Link
-                        href="/skill-tree"
-                        aria-current={
-                          pathname === '/skill-tree' ? 'page' : undefined
-                        }
+                        href="/exp"
+                        aria-current={pathname === '/exp' ? 'page' : undefined}
                         onClick={closeMobileSidebar}
                       >
                         <Sparkles className="size-4" />
-                        <span>Skill Tree</span>
+                        <span>EXP+</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -292,6 +292,10 @@ export const AppSidebar = function AppSidebar() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
+          {/* The head belongs to the account, so the name has its place here. */}
+          <p className="type-small px-2 pb-1 font-medium text-muted-foreground">
+            CoreLive <StageLabel />
+          </p>
         </SidebarFooter>
       </Sidebar>
       <CategoryManageDialog

@@ -113,7 +113,7 @@ describe('GlobalError (root-layout error boundary)', () => {
       'false',
     )
     // No link of this website is there, because each one would end on the error page of the browser.
-    expect(screen.queryByRole('link', { name: 'CoreLive' })).toBeNull()
+    expect(screen.queryByRole('link', { name: /^CoreLive/ })).toBeNull()
   })
 
   test('reloads a fresh bundle when "Try again" is pressed', async () => {
