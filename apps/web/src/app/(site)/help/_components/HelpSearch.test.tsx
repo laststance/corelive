@@ -234,8 +234,8 @@ test('a person who cannot see the list hears how many results a word has', async
   await user.keyboard('daily lines')
 
   // Assert
-  expect(screen.getAllByRole('option')).toHaveLength(5)
-  expect(screen.getByText('5 results')).toHaveAttribute('role', 'status')
+  expect(screen.getAllByRole('option')).toHaveLength(7)
+  expect(screen.getByText('7 results')).toHaveAttribute('role', 'status')
 })
 
 test('a word without results keeps the text and shows two ways on', async () => {

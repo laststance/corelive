@@ -16,7 +16,6 @@ import { useInitialEffect } from '@corelive/live-editor/hooks/use-initial-effect
 import { useMounted } from '@corelive/live-editor/hooks/use-mounted'
 import { useUnmountEffect } from '@corelive/live-editor/hooks/use-unmount-effect'
 import { Button } from '@corelive/live-editor/ui/button'
-import { Label } from '@corelive/live-editor/ui/label'
 import {
   Select,
   SelectContent,
@@ -31,11 +30,9 @@ import { log } from './lib/log'
 import { SettingRow } from './SettingRow'
 
 /** A stable id connects the Electron-only shortcut cue switch to its label and description. */
-const SHORTCUT_OPEN_SOUND_SWITCH_ID = 'shortcut-opening-sound'
-/** Stable ids connect the exact-cue picker to its label and helper copy. */
-const SHORTCUT_OPEN_SOUND_SELECT_ID = 'shortcut-opening-sound-selection'
-const SHORTCUT_OPEN_SOUND_CURRENT_CUE_DESCRIPTION_ID =
-  'shortcut-opening-sound-current-cue-description'
+const SHORTCUT_OPEN_SOUND_SWITCH_ID = 'sound-when-live-editor-opens'
+/** A stable id connects the exact-cue picker to its label and description. */
+const SHORTCUT_OPEN_SOUND_SELECT_ID = 'which-sound'
 /** Quiet recovery copy keeps failed IPC work visible without implying it succeeded. */
 const SHORTCUT_OPEN_SOUND_LOAD_ERROR =
   'Could not load the saved shortcut sound choice.'
@@ -369,13 +366,12 @@ export const ShortcutOpeningSoundSetting =
           />
         </SettingRow>
 
-        <div className="space-y-1.5">
-          <Label
-            htmlFor={SHORTCUT_OPEN_SOUND_SELECT_ID}
-            className="settings-label"
-          >
-            Which sound
-          </Label>
+        <SettingRow
+          id={SHORTCUT_OPEN_SOUND_SELECT_ID}
+          label="Which sound"
+          description={selectionDescription}
+          isWide
+        >
           <div className="flex items-start gap-2">
             <Select
               value={settingState.selection}
@@ -384,9 +380,7 @@ export const ShortcutOpeningSoundSetting =
             >
               <SelectTrigger
                 id={SHORTCUT_OPEN_SOUND_SELECT_ID}
-                aria-describedby={
-                  SHORTCUT_OPEN_SOUND_CURRENT_CUE_DESCRIPTION_ID
-                }
+                aria-describedby={`${SHORTCUT_OPEN_SOUND_SELECT_ID}-description`}
                 className="min-w-0 flex-1"
               >
                 <SelectValue />
@@ -414,13 +408,7 @@ export const ShortcutOpeningSoundSetting =
               Preview
             </Button>
           </div>
-          <p
-            id={SHORTCUT_OPEN_SOUND_CURRENT_CUE_DESCRIPTION_ID}
-            className="type-small leading-5 text-muted-foreground"
-          >
-            {selectionDescription}
-          </p>
-        </div>
+        </SettingRow>
 
         {settingState.errorMessage ? (
           <p role="status" className="text-xs text-destructive">

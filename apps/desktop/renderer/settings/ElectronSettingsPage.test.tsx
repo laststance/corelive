@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
 import { ElectronSettingsPage } from './ElectronSettingsPage'
+import { findRow, SETTINGS } from './settingsIndex'
 import { renderWithSettings } from './settingsTestkit'
 
 // Global stubs and the document theme must not leak into the next test, even after a failure.
@@ -13,7 +14,7 @@ afterEach(() => {
   delete document.documentElement.dataset.theme
 })
 
-test('opens Settings with Application and the Dock icon switch first, with Account last', async () => {
+test('opens Settings with General and the Dock icon switch first, with Account last', async () => {
   // Arrange / Act
   await renderWithSettings(<ElectronSettingsPage />)
 
@@ -21,32 +22,27 @@ test('opens Settings with Application and the Dock icon switch first, with Accou
   const menu = screen.getByRole('combobox', {
     name: 'Current settings section',
   })
-  expect(menu).toHaveValue('Application')
+  expect(menu).toHaveValue('General')
   expect(
     within(menu)
       .getAllByRole('option')
       .map((option) => option.textContent),
   ).toEqual([
-    'Application',
+    'General',
     'Appearance',
-    'Shortcuts & sound',
     'LiveEditor',
-    'Finished lines',
+    'Shortcuts & sound',
     'Daily lines',
     'Categories',
-    'AI agents',
-    'Chrome',
-    'Updates',
-    'Advanced',
-    'Help',
+    'Connections',
     'Account',
   ])
-  const application = screen.getByRole('region', { name: 'Application' })
-  expect(application).toBeVisible()
-  expect(within(application).getAllByRole('switch')[0]).toHaveAccessibleName(
+  const general = screen.getByRole('region', { name: 'General' })
+  expect(general).toBeVisible()
+  expect(within(general).getAllByRole('switch')[0]).toHaveAccessibleName(
     'Show in Dock',
   )
-  expect(screen.getAllByRole('region')).toEqual([application])
+  expect(screen.getAllByRole('region')).toEqual([general])
 })
 
 test('renders without any network request, so Settings works offline', async () => {
@@ -58,7 +54,7 @@ test('renders without any network request, so Settings works offline', async () 
   await renderWithSettings(<ElectronSettingsPage />)
 
   // Assert
-  expect(screen.getByRole('heading', { name: 'Application' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'General' })).toBeVisible()
   expect(fetchSpy).not.toHaveBeenCalled()
 })
 
@@ -77,17 +73,17 @@ test('shows the three native switches at the values main reports', async () => {
   await renderWithSettings(<ElectronSettingsPage />, { openAtLogin: true })
 
   // Assert
-  const application = screen.getByRole('region', { name: 'Application' })
+  const general = screen.getByRole('region', { name: 'General' })
   await waitFor(() =>
     expect(
-      within(application).getByRole('switch', { name: 'Start at login' }),
+      within(general).getByRole('switch', { name: 'Start at login' }),
     ).toBeChecked(),
   )
   expect(
-    within(application).getByRole('switch', { name: 'Show in Dock' }),
+    within(general).getByRole('switch', { name: 'Show in Dock' }),
   ).toBeChecked()
   expect(
-    within(application).getByRole('switch', { name: 'Show in menu bar' }),
+    within(general).getByRole('switch', { name: 'Show in menu bar' }),
   ).toBeChecked()
 })
 
@@ -239,8 +235,6 @@ test('calls resetPopoverSize through the preload when Reset size is pressed', as
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
-  await user.click(screen.getByRole('button', { name: 'Advanced' }))
-
   // Act
   await user.click(screen.getByRole('button', { name: 'Reset size' }))
 
@@ -254,7 +248,7 @@ test('opens Sync details from Account, hides the Settings sections behind it, an
   // Arrange
   const user = userEvent.setup()
   await renderWithSettings(<ElectronSettingsPage />, {
-    account: { needsALookCount: 2 },
+    account: { state: 'attached', needsALookCount: 2 },
   })
 
   const menu = screen.getByRole('combobox', {
@@ -272,7 +266,7 @@ test('opens Sync details from Account, hides the Settings sections behind it, an
 
   // Assert: the details page replaces the sections
   expect(
-    await screen.findByRole('heading', { name: 'Needs a look' }),
+    await screen.findByRole('heading', { name: 'Nothing needs a look' }),
   ).toBeVisible()
   expect(menu).not.toBeVisible()
   expect(account).not.toBeVisible()
@@ -344,7 +338,7 @@ test('keeps the Dock switch value when returning from another section', async ()
   expect(screen.queryByRole('switch', { name: 'Show in Dock' })).toBeNull()
 
   // Act
-  await user.selectOptions(menu, 'Application')
+  await user.selectOptions(menu, 'General')
 
   // Assert
   expect(screen.getByRole('switch', { name: 'Show in Dock' })).not.toBeChecked()
@@ -393,7 +387,9 @@ test('preserves an upload notice that arrives while Sync details covers Account'
   })
 
   // Assert
-  expect(screen.getByRole('heading', { name: 'Needs a look' })).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'Nothing needs a look' }),
+  ).toBeVisible()
   expect(fake.api.account.acknowledgeFirstUpload).not.toHaveBeenCalled()
 
   // Act
@@ -412,7 +408,7 @@ test('reopens on Account after dismissing Sync details and preserves the Dock pr
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
-    account: { needsALookCount: 2 },
+    account: { state: 'attached', needsALookCount: 2 },
   })
   const menu = screen.getByRole('combobox', {
     name: 'Current settings section',
@@ -423,7 +419,7 @@ test('reopens on Account after dismissing Sync details and preserves the Dock pr
     screen.getByRole('button', { name: '2 changes need a look' }),
   )
   expect(
-    await screen.findByRole('heading', { name: 'Needs a look' }),
+    await screen.findByRole('heading', { name: 'Nothing needs a look' }),
   ).toBeVisible()
 
   // Act
@@ -432,12 +428,12 @@ test('reopens on Account after dismissing Sync details and preserves the Dock pr
   // Assert
   expect(menu).toBeVisible()
   expect(menu).toHaveValue('Account')
-  await user.selectOptions(menu, 'Application')
+  await user.selectOptions(menu, 'General')
   expect(screen.getByRole('switch', { name: 'Show in Dock' })).not.toBeChecked()
 })
 
 // Value: protects=going on where you were, because Settings hides at every click into another app;
-// fails_when=Settings starts at Application again; no_claim=the scroll position, which happy-dom has not.
+// fails_when=Settings starts at General again; no_claim=the scroll position, which happy-dom has not.
 test('opens again at the section that was open when it was hidden', async () => {
   // Arrange
   const user = userEvent.setup()
@@ -548,7 +544,7 @@ test('the Chrome extension switch follows what main saved, and its button shows 
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   const { settings } = fake.api
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Chrome' }))
+  await user.click(screen.getByRole('button', { name: 'Connections' }))
   const toggle = screen.getByRole('switch', { name: 'Chrome extension' })
   vi.mocked(settings.setChromeExtension).mockResolvedValueOnce(false)
 
@@ -582,9 +578,9 @@ test('a section button opens its section, and the menu for a narrow window follo
 
   // Assert
   expect(button).toHaveAttribute('aria-current', 'page')
-  expect(
-    screen.getByRole('button', { name: 'Application' }),
-  ).not.toHaveAttribute('aria-current')
+  expect(screen.getByRole('button', { name: 'General' })).not.toHaveAttribute(
+    'aria-current',
+  )
   expect(screen.getByRole('region', { name: 'Categories' })).toBeVisible()
   expect(
     screen.getByRole('combobox', { name: 'Current settings section' }),
@@ -610,8 +606,8 @@ test('without an icon in the Dock and the menu bar, Settings says how to open Co
   expect(await screen.findByText(words)).toBeVisible()
 })
 
-// Value: protects=finding each window setting of LiveEditor in one place; fails_when="Show on all desktops" stays in Application or goes away; no_claim=what the switches do, see PanelToggle.test.tsx.
-test('the group "Window" of LiveEditor has all four settings of its window', async () => {
+// Value: protects=finding each window setting of LiveEditor in one place; fails_when=one of them stands in another section or goes away; no_claim=what the switches do, see PanelToggle.test.tsx.
+test('the group "Window" of LiveEditor has the three switches of its window', async () => {
   // Arrange
   const user = userEvent.setup()
   await renderWithSettings(<ElectronSettingsPage />)
@@ -621,9 +617,6 @@ test('the group "Window" of LiveEditor has all four settings of its window', asy
 
   // Assert
   const group = screen.getByRole('group', { name: 'Window' })
-  expect(
-    within(group).getByRole('slider', { name: 'LiveEditor window opacity' }),
-  ).toBeVisible()
   for (const name of [
     'Show on all desktops',
     'Keep on top',
@@ -637,7 +630,9 @@ test('the group "Window" of LiveEditor has all four settings of its window', asy
 test('Sync details takes the focus, and Escape goes back to Account', async () => {
   // Arrange
   const user = userEvent.setup()
-  await renderWithSettings(<ElectronSettingsPage />)
+  await renderWithSettings(<ElectronSettingsPage />, {
+    account: { state: 'attached' },
+  })
   await user.click(screen.getByRole('button', { name: 'Account' }))
 
   // Act
@@ -662,7 +657,7 @@ test('"Show extension folder" says so when the folder does not open', async () =
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   fake.api.settings.showChromeExtensionFolder.mockResolvedValueOnce(false)
-  await user.click(screen.getByRole('button', { name: 'Chrome' }))
+  await user.click(screen.getByRole('button', { name: 'Connections' }))
 
   // Act
   await user.click(
@@ -690,7 +685,7 @@ test('without a shortcut, Settings names the icon that is left, and then the App
   )
 
   // Act / Assert
-  await show('Application')
+  await show('General')
   await user.click(screen.getByRole('switch', { name: 'Show in Dock' }))
   await show('Shortcuts & sound')
   expect(screen.getByText(/^No shortcut is set\./)).toHaveTextContent(
@@ -698,7 +693,7 @@ test('without a shortcut, Settings names the icon that is left, and then the App
   )
 
   // Act / Assert
-  await show('Application')
+  await show('General')
   await user.click(screen.getByRole('switch', { name: 'Show in menu bar' }))
   expect(
     await screen.findByText(
@@ -707,7 +702,7 @@ test('without a shortcut, Settings names the icon that is left, and then the App
   ).toBeVisible()
 })
 
-// Value: protects=the one setting that waits for Save; fails_when=somebody leaves the section and nothing says that the lines are not saved, or the mark stays after Save; no_claim=closing the window, which keeps the text.
+// Value: protects=lines that wait for Save; fails_when=somebody leaves the section and nothing says that the lines are not saved, or the mark stays after Save; no_claim=closing the window, which keeps the text.
 test('Daily lines that wait for Save are marked in the list of sections until they are saved', async () => {
   // Arrange
   const user = userEvent.setup()
@@ -719,7 +714,7 @@ test('Daily lines that wait for Save are marked in the list of sections until th
     screen.getByRole('textbox', { name: 'Daily lines' }),
     'Take the vitamins',
   )
-  await user.click(screen.getByRole('button', { name: 'Updates' }))
+  await user.click(screen.getByRole('button', { name: 'General' }))
 
   // Assert
   const marked = screen.getByRole('button', { name: 'Daily lines Not saved' })
@@ -735,12 +730,12 @@ test('Daily lines that wait for Save are marked in the list of sections until th
   ).toBeVisible()
 })
 
-// Value: protects=getting past the list of sections with the keyboard; fails_when=Tab stops at each of the twelve sections, or the arrow keys do nothing; no_claim=the menu of a narrow window, whose keys are the Mac's own.
+// Value: protects=getting past the list of sections with the keyboard; fails_when=Tab stops at each of the eight sections, or the arrow keys do nothing; no_claim=the menu of a narrow window, whose keys are the Mac's own.
 test('the sections are one stop for Tab, and the arrow keys move between them', async () => {
   // Arrange
   const user = userEvent.setup()
   await renderWithSettings(<ElectronSettingsPage />)
-  screen.getByRole('button', { name: 'Application' }).focus()
+  screen.getByRole('button', { name: 'General' }).focus()
 
   // Act
   await user.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}')
@@ -753,7 +748,8 @@ test('the sections are one stop for Tab, and the arrow keys move between them', 
     screen
       .getAllByRole('button')
       .filter((each) => each.closest('nav') && each.tabIndex === 0),
-  ).toEqual([appearance])
+    // Help is a link of its own at the foot of the list.
+  ).toEqual([appearance, screen.getByRole('button', { name: 'Help' })])
 })
 
 // Value: protects=finding help from the app; fails_when=the button does nothing; no_claim=the page it leads to.
@@ -764,17 +760,47 @@ test('Settings leads to the documentation', async () => {
 
   // Act
   await user.click(screen.getByRole('button', { name: 'Help' }))
-  await user.click(screen.getByRole('button', { name: 'Open documentation' }))
 
   // Assert
-  expect(fake.api.settings.openDocumentation).toHaveBeenCalledOnce()
+  expect(fake.api.settings.openDocumentation).toHaveBeenLastCalledWith(null)
+})
+
+// Value: protects=the answer to the question that somebody has right there; fails_when=a section has no link, or leads to the article of another one; no_claim=that the article exists, see check-help.ts.
+test.each([
+  ['General', 'dock-and-menu-bar'],
+  ['Appearance', 'theme-and-text'],
+  ['LiveEditor', 'keep-the-window'],
+  ['Shortcuts & sound', 'open-from-any-app'],
+  ['Daily lines', 'daily-lines'],
+  ['Categories', 'categories'],
+  ['Connections', 'ai-agents'],
+  ['Account', 'account'],
+])('"%s" leads to its own article of the help', async (section, article) => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.click(screen.getByRole('button', { name: section }))
+
+  // Act
+  await user.click(
+    screen.getByRole('button', {
+      name: `Read more about ${section} in the help`,
+    }),
+  )
+
+  // Assert
+  expect(fake.api.settings.openDocumentation).toHaveBeenCalledExactlyOnceWith(
+    article,
+  )
 })
 
 // Value: protects=knowing where you are in Sync details; fails_when=the sections go away with it, or another section cannot be opened from there; no_claim=a narrow window, which has only the way back.
 test('Sync details keeps the list of sections with Account marked, and another section opens from there', async () => {
   // Arrange
   const user = userEvent.setup()
-  await renderWithSettings(<ElectronSettingsPage />)
+  await renderWithSettings(<ElectronSettingsPage />, {
+    account: { state: 'attached' },
+  })
   await user.click(screen.getByRole('button', { name: 'Account' }))
 
   // Act
@@ -790,11 +816,11 @@ test('Sync details keeps the list of sections with Account marked, and another s
   )
 
   // Act
-  await user.click(screen.getByRole('button', { name: 'Updates' }))
+  await user.click(screen.getByRole('button', { name: 'General' }))
 
   // Assert
   expect(screen.queryByRole('heading', { name: 'Sync details' })).toBeNull()
-  expect(screen.getByRole('region', { name: 'Updates' })).toBeVisible()
+  expect(screen.getByRole('region', { name: 'General' })).toBeVisible()
 })
 
 // Value: protects=knowing that a choice did not hold; fails_when=the words stand only in one section while the changed control is in another; no_claim=what makes the disk fail.
@@ -803,7 +829,7 @@ test('a setting that could not be saved says so in the open section', async () =
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   fake.api.preferences.patch.mockRejectedValue(new Error('EACCES'))
-  await user.click(screen.getByRole('button', { name: 'Finished lines' }))
+  await user.click(screen.getByRole('button', { name: 'LiveEditor' }))
 
   // Act
   await user.click(screen.getByRole('switch', { name: 'Clear finished lines' }))
@@ -816,46 +842,56 @@ test('a setting that could not be saved says so in the open section', async () =
   ).toBeVisible()
 })
 
-// Value: protects=coming back to an agent that was just connected; fails_when=a new Settings window starts with Application again; no_claim=how long main remembers: until CoreLive quits.
+// Value: protects=coming back to an agent that was just connected; fails_when=a new Settings window starts with General again; no_claim=how long main remembers: until CoreLive quits.
 test('a new Settings window starts in the section that was open last', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake, unmount } = await renderWithSettings(<ElectronSettingsPage />)
-  await user.click(screen.getByRole('button', { name: 'AI agents' }))
-  expect(fake.api.settings.lastSection).toHaveBeenLastCalledWith('AI agents')
+  await user.click(screen.getByRole('button', { name: 'Connections' }))
+  expect(fake.api.settings.lastSection).toHaveBeenLastCalledWith('Connections')
   unmount()
 
   // Act
   await renderWithSettings(<ElectronSettingsPage />, {
-    lastSection: 'AI agents',
+    lastSection: 'Connections',
   })
 
   // Assert
-  expect(await screen.findByRole('region', { name: 'AI agents' })).toBeVisible()
-  expect(screen.queryByRole('region', { name: 'Application' })).toBeNull()
+  expect(
+    await screen.findByRole('region', { name: 'Connections' }),
+  ).toBeVisible()
+  expect(screen.queryByRole('region', { name: 'General' })).toBeNull()
 })
 
 // Value: protects=the key that closes every small window of a Mac; fails_when=Escape does nothing, or in Sync details closes the window too; no_claim=what main does with the window, see WindowManager.settings-resize.test.ts.
 // Value: protects="Check for Updates..." in the menu while Settings is open; fails_when=the window comes to the front with another page, so nobody sees the answer, or the focus lands on Download or Restart; no_claim=the event of main, which the hidden app shows.
 test('the menu leads to Updates, also while Settings shows another section', async () => {
   // Arrange
-  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  Element.prototype.scrollIntoView = vi.fn()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
+    lastSection: 'Account',
+  })
+  await screen.findByRole('region', { name: 'Account' })
 
   // Act
-  act(() => fake.openSection('Updates'))
+  act(() => fake.openSection('updates'))
 
   // Assert
-  expect(screen.getByRole('heading', { name: 'Updates' })).toBeVisible()
+  const updates = screen.getByRole('group', { name: 'Updates' })
+  expect(updates).toBeVisible()
   expect(
-    screen.getByRole('button', { name: 'Updates', current: 'page' }),
+    screen.getByRole('button', { name: 'General', current: 'page' }),
   ).toBeVisible()
+  await waitFor(() => expect(updates).toHaveAttribute('data-found'))
   expect(document.body).toHaveFocus()
 })
 
 test('Escape puts Settings away, and in Sync details it only goes back', async () => {
   // Arrange
   const user = userEvent.setup()
-  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
+    account: { state: 'attached' },
+  })
   const { close } = fake.api.settings
   await user.click(screen.getByRole('button', { name: 'Account' }))
   await user.click(screen.getByRole('button', { name: 'Sync details' }))
@@ -927,10 +963,13 @@ test('a palette follows the Mac when System is chosen, and stays with it', async
 
 // Value: protects=somebody who has never heard the names in the list; fails_when=a section opens without a word about what it is; no_claim=the words themselves.
 test.each([
-  ['LiveEditor', 'LiveEditor is the window that you write in.'],
-  ['Finished lines', /^⌘ return finishes the line that you wrote\./],
-  ['Appearance', 'System changes with your Mac, for example at sunset.'],
-  ['Appearance', /^The strip in each picture has the colors of your days/],
+  ['LiveEditor', /^LiveEditor is the window that you write in\./],
+  ['Appearance', /^How CoreLive looks on this Mac\./],
+  [
+    'Appearance',
+    'Colors every window. The squares show your days, from empty to full.',
+  ],
+  ['Account', /^For CoreLive Dashboard, the website that shows/],
 ])('"%s" says in a sentence what it is about', async (section, sentence) => {
   // Arrange
   const user = userEvent.setup()
@@ -943,17 +982,13 @@ test.each([
   expect(screen.getByText(sentence)).toBeVisible()
 })
 
-// Value: protects=finding a setting without knowing its section; fails_when=words of a setting lead nowhere, or the search leaves out sections that have them; no_claim=the scrolling, which the test DOM lacks.
-test('the search finds a setting by its words, Return opens its section, and Escape brings all sections back', async () => {
+// Value: protects=finding a setting without knowing its name or its section; fails_when=an everyday word leads nowhere, or a press on a result stops at the section; no_claim=the scrolling, which the test DOM lacks.
+test('the search finds a setting by an everyday word, and Return goes to its control', async () => {
   // Arrange
   const user = userEvent.setup()
   Element.prototype.scrollIntoView = vi.fn()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   const list = screen.getByRole('navigation', { name: 'Settings sections' })
-  const listed = (): (string | null)[] =>
-    within(list)
-      .getAllByRole('button')
-      .map(({ textContent }) => textContent)
 
   // Act
   await user.keyboard('{Meta>}f{/Meta}')
@@ -963,40 +998,87 @@ test('the search finds a setting by its words, Return opens its section, and Esc
   expect(search).toHaveFocus()
 
   // Act
-  await user.keyboard('OPACITY')
+  await user.keyboard('Theme')
 
   // Assert
-  expect(listed()).toEqual(['LiveEditor'])
+  expect(
+    within(list).getByRole('button', { name: 'Mode Appearance' }),
+  ).toBeVisible()
+  expect(
+    within(list).getByRole('button', { name: 'Palette Appearance' }),
+  ).toBeVisible()
+  expect(within(list).queryByRole('button', { name: 'General' })).toBeNull()
 
   // Act
   await user.keyboard('{Enter}')
 
   // Assert
-  expect(screen.getByRole('region', { name: 'LiveEditor' })).toBeVisible()
+  expect(screen.getByRole('region', { name: 'Appearance' })).toBeVisible()
+  await waitFor(() =>
+    expect(screen.getByRole('radio', { name: 'System' })).toHaveFocus(),
+  )
+  expect(search).toHaveValue('')
+  expect(within(list).getByRole('button', { name: 'General' })).toBeVisible()
+  expect(fake.api.settings.close).not.toHaveBeenCalled()
+})
+
+// Value: protects=the way on when the search does not know a word; fails_when=it says nothing, offers nothing, or Escape puts the window away with the words; no_claim=which words it knows, see settingsIndex.test.ts.
+test('a word that no setting has leads to the help, and Escape brings the sections back', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.keyboard('{Meta>}f{/Meta}zebra')
 
   // Act
-  await user.clear(search)
-  await user.keyboard('zebra')
+  await user.click(screen.getByRole('button', { name: 'Look in the help' }))
 
   // Assert
-  expect(screen.getByText('No setting has “zebra” in it.')).toBeVisible()
+  expect(screen.getByText('No setting fits “zebra”.')).toBeVisible()
+  expect(fake.api.settings.openDocumentation).toHaveBeenCalledWith(null)
 
   // Act
   await user.keyboard('{Escape}')
 
   // Assert
-  expect(listed()).toHaveLength(13)
+  expect(screen.getByRole('button', { name: 'General' })).toBeVisible()
+  expect(
+    screen.getByRole('searchbox', { name: 'Search settings' }),
+  ).toHaveFocus()
   expect(fake.api.settings.close).not.toHaveBeenCalled()
 })
 
-// Value: protects=the name that somebody just typed; fails_when=Escape puts the window away instead of the form; no_claim=none beyond protects.
-test('Escape in a category form closes the form, and the next one puts Settings away', async () => {
+// Value: protects=the search from names that lead nowhere; fails_when=a row stands in another section than the list of settings says, or has no entry; no_claim=rows that only some Macs have.
+test('every setting of the list stands once in its section, and every row is in the list', async () => {
+  // Arrange / Act
+  await renderWithSettings(<ElectronSettingsPage />, {
+    account: { state: 'attached' },
+  })
+  // A second shortcut and the sound come with their first answer from main.
+  await waitFor(() => expect(findRow('which-sound')).not.toBeNull())
+
+  // Assert
+  const rows = [
+    ...document.querySelectorAll<HTMLElement>('[data-setting]'),
+  ].map((row) => [
+    row.dataset.setting,
+    row.closest('.settings-section')?.querySelector('h2')?.textContent,
+  ])
+  expect(rows.sort()).toEqual(
+    Object.entries(SETTINGS)
+      // It stands there only outside of the Applications folder.
+      .filter(([id]) => id !== 'applications-folder')
+      .map(([id, { section }]) => [id, section])
+      .sort(),
+  )
+})
+
+// Value: protects=the name that somebody just typed; fails_when=Escape throws it away, or puts the window away instead of closing an empty form; no_claim=none beyond protects.
+test('Escape closes an untouched category form, and leaves one with a change open', async () => {
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<ElectronSettingsPage />)
   await user.click(screen.getByRole('button', { name: 'Categories' }))
   await user.click(screen.getByRole('button', { name: 'New category' }))
-  await user.type(screen.getByLabelText('Name'), 'Reading')
 
   // Act
   await user.keyboard('{Escape}')
@@ -1006,13 +1088,53 @@ test('Escape in a category form closes the form, and the next one puts Settings 
   expect(fake.api.settings.close).not.toHaveBeenCalled()
 
   // Act
+  await user.click(screen.getByRole('button', { name: 'New category' }))
+  await user.type(screen.getByLabelText('Name'), 'Reading')
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.getByLabelText('Name')).toHaveValue('Reading')
+  expect(
+    screen.getByText(
+      'This form has a change that is not saved. Press Save or Cancel first.',
+    ),
+  ).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Categories Not saved' }),
+  ).toBeVisible()
+  expect(fake.api.settings.close).not.toHaveBeenCalled()
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Cancel' }))
   await waitFor(() =>
-    expect(screen.getByRole('list', { name: 'Categories' })).toHaveFocus(),
+    expect(screen.getByRole('button', { name: 'New category' })).toHaveFocus(),
   )
   await user.keyboard('{Escape}')
 
   // Assert
+  expect(screen.getByRole('button', { name: 'Categories' })).toBeVisible()
   expect(fake.api.settings.close).toHaveBeenCalledOnce()
+})
+
+// Value: protects=the decision to let Chrome in; fails_when=who can read the lines from Chrome stands nowhere, below the switch, or only in the closed steps; no_claim=the listing in the store, see store-listing.test.ts.
+test('Settings says above the switch for Chrome that connected AI agents can read these lines', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderWithSettings(<ElectronSettingsPage />)
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Connections' }))
+
+  // Assert
+  const sentence = screen.getByText(
+    'A button in Chrome adds the page that you read to your finished lines. AI agents that you connect to CoreLive can read these lines.',
+  )
+  expect(sentence).toBeVisible()
+  expect(
+    sentence.compareDocumentPosition(
+      screen.getByRole('switch', { name: 'Chrome extension' }),
+    ),
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })
 
 // Value: protects=finishing what the switch only begins; fails_when=somebody turns it on and thinks that Chrome has the button now; no_claim=the steps in Chrome.
@@ -1020,7 +1142,7 @@ test('turning on the Chrome extension opens the steps that are left', async () =
   // Arrange
   const user = userEvent.setup()
   await renderWithSettings(<ElectronSettingsPage />)
-  await user.click(screen.getByRole('button', { name: 'Chrome' }))
+  await user.click(screen.getByRole('button', { name: 'Connections' }))
   const steps = screen
     .getByText('How to add it to Chrome')
     .closest<HTMLDetailsElement>('details')

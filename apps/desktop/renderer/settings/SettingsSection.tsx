@@ -1,11 +1,14 @@
+import { ArrowUpRight } from 'lucide-react'
 import type * as React from 'react'
 
 import { DRAG_REGION_STYLE } from '../editor/dragRegion'
 
 import {
-  useSettingsSectionSelected,
+  SECTIONS,
+  type SettingId,
   type SettingsSectionName,
-} from './SettingsNavigation'
+} from './settingsIndex'
+import { openHelp, useSettingsSectionSelected } from './SettingsNavigation'
 
 /** Gives each section heading a stable accessible name target.
  * @example slugifySectionId('LiveEditor') // 'settings-section-liveeditor'
@@ -21,32 +24,35 @@ function slugifySectionId(label: string): string {
 /**
  * Keeps a Settings pane mounted while the menu shows another section, preserving pending edits.
  * Its heading labels the region and receives focus when returning from Sync details. A
- * narrow window shows the name in the menu only.
+ * narrow window shows the name in the menu only. Its sentence ends with a link to its help article.
  *
  * @example
- * <SettingsSection label="Application" about="How CoreLive starts.">{controls}</SettingsSection>
+ * <SettingsSection label="General" about="How CoreLive starts.">{controls}</SettingsSection>
  */
 export const SettingsSection = function SettingsSection({
   label,
   about,
   children,
-  id,
+  setting,
   headingRef,
 }: {
   label: SettingsSectionName
   /** One plain sentence for somebody who does not know what the name means. */
-  about?: string
+  about: string
   children: React.ReactNode
-  id?: string
+  /** The setting that the whole section is about, for the search. */
+  setting?: SettingId
   /** Lets a caller move focus to the heading (DA14: focus returns to the Account heading). */
   headingRef?: React.Ref<HTMLHeadingElement>
 }): React.ReactNode {
   const selected = useSettingsSectionSelected(label)
-  const headingId = id ?? slugifySectionId(label)
+  const headingId = slugifySectionId(label)
+  const article = SECTIONS.find(({ name }) => name === label)?.article ?? null
   return (
     <section
       hidden={!selected}
       aria-labelledby={headingId}
+      data-setting={setting}
       className="settings-section text-sm"
     >
       <h2
@@ -59,11 +65,20 @@ export const SettingsSection = function SettingsSection({
       >
         {label}
       </h2>
-      {about && (
-        <p className="type-small leading-5 text-muted-foreground min-[520px]:pt-1">
-          {about}
-        </p>
-      )}
+      <p className="type-small leading-5 text-pretty text-muted-foreground min-[520px]:pt-1">
+        {about}{' '}
+        <button
+          type="button"
+          data-inline
+          aria-label={`Read more about ${label} in the help`}
+          title="Opens in your browser"
+          className="inline-flex cursor-pointer items-center gap-0.5 rounded-sm underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => openHelp(article)}
+        >
+          Read more
+          <ArrowUpRight aria-hidden="true" className="size-3" />
+        </button>
+      </p>
       <div className="space-y-6 pt-4">{children}</div>
     </section>
   )

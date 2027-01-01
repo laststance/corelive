@@ -124,7 +124,7 @@ interface SettingsStateSpec {
   signIn?: 'opened' | 'offline'
   /** `signOut` and `clearAgain` result of the stub. */
   signOut?: StubbedSignOut
-  /** What Settings ▸ AI agents finds; the page then opens this section instead of Account. */
+  /** What Settings ▸ Connections finds; the page then opens this section instead of Account. */
   agents?: AgentList
   /** What an agent answers to a press; without it, the press works. */
   agentAnswer?: 'pending' | AgentChange['failure']
@@ -175,7 +175,7 @@ const ON: AgentConnection = { state: 'on' }
 const OFF: AgentConnection = { state: 'off' }
 const MISSING: AgentConnection = { state: 'missing' }
 
-/** What Settings ▸ AI agents finds on a Mac with three of the five agents, where a state says nothing else. */
+/** What Settings ▸ Connections finds on a Mac with three of the five agents, where a state says nothing else. */
 export const USUAL_AGENTS = agentsWith({
   claude: ON,
   codex: OFF,

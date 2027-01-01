@@ -1,25 +1,22 @@
+import type { HelpArticle } from '@corelive/desktop-contract/constants'
 import { useCycleEffect } from '@corelive/live-editor/hooks/use-cycle-effect'
 import { Button } from '@corelive/live-editor/ui/button'
 import {
   AppWindow,
+  ArrowUpRight,
   BellRing,
-  Bot,
   ChevronsUpDown,
-  CircleQuestionMark,
   CircleUserRound,
-  Download,
   Folder,
-  ListChecks,
   ListPlus,
   NotebookPen,
   Palette,
   Puzzle,
   Search,
-  Wrench,
+  type LucideIcon,
 } from 'lucide-react'
 import {
   createContext,
-  Fragment,
   useContext,
   useRef,
   useState,
@@ -30,33 +27,35 @@ import {
 
 import { DRAG_REGION_STYLE, NO_DRAG_REGION_STYLE } from '../editor/dragRegion'
 
-/** The sections, each group with a caption above its first one, so that a new person knows what the names belong to. */
-const sections = [
-  { name: 'Application', icon: AppWindow, caption: 'CoreLive' },
-  { name: 'Appearance', icon: Palette, caption: null },
-  { name: 'Shortcuts & sound', icon: BellRing, caption: null },
-  { name: 'LiveEditor', icon: NotebookPen, caption: 'Writing' },
-  { name: 'Finished lines', icon: ListChecks, caption: null },
-  { name: 'Daily lines', icon: ListPlus, caption: null },
-  { name: 'Categories', icon: Folder, caption: null },
-  { name: 'AI agents', icon: Bot, caption: 'Connections' },
-  { name: 'Chrome', icon: Puzzle, caption: null },
-  { name: 'Updates', icon: Download, caption: 'More' },
-  { name: 'Advanced', icon: Wrench, caption: null },
-  { name: 'Help', icon: CircleQuestionMark, caption: null },
-  { name: 'Account', icon: CircleUserRound, caption: null },
-] as const
+import {
+  findRow,
+  searchSettings,
+  SECTIONS,
+  showSetting,
+  type FoundSetting,
+  type SettingsSectionName,
+} from './settingsIndex'
 
-type Section = (typeof sections)[number]
+const SECTION_ICONS: Record<SettingsSectionName, LucideIcon> = {
+  General: AppWindow,
+  Appearance: Palette,
+  LiveEditor: NotebookPen,
+  'Shortcuts & sound': BellRing,
+  'Daily lines': ListPlus,
+  Categories: Folder,
+  Connections: Puzzle,
+  Account: CircleUserRound,
+}
 
-/** Finds a section by its name, for the one that main remembers.
- * @example findSection('Account') // => 'Account'
+/** Opens the help in the browser.
+ * @param article - One article of it, or null for its first page.
+ * @example openHelp('daily-lines')
  */
-export const findSection = (
-  name: string | null,
-): SettingsSectionName | undefined =>
-  sections.find((section) => section.name === name)?.name
-export type SettingsSectionName = Section['name']
+export const openHelp = (article: HelpArticle | null): void =>
+  void window.settingsAPI?.settings
+    .openDocumentation(article)
+    .catch(() => undefined)
+
 const CurrentSection = createContext<SettingsSectionName | 'standalone' | null>(
   'standalone',
 )
@@ -94,50 +93,15 @@ export function useSettingsSectionVisible(name: SettingsSectionName): boolean {
   return selected && documentVisible
 }
 
-/** Finds the sections whose names, sentences or settings have all words that somebody looks for.
- * All of them are in the page, also the ones that cannot be seen, so no list of words has to be kept.
- * @returns Their names, or null when nothing is looked for.
- * @example searchSections('dock') // => ['Application']
- */
-function searchSections(query: string): SettingsSectionName[] | null {
-  const words = query.toLocaleLowerCase('en').split(/\s+/).filter(Boolean)
-  if (words.length === 0) return null
-  return sections
-    .filter(({ name }) => {
-      const text = `${name} ${readSection(name)?.textContent ?? ''}`
-      return words.every((word) => text.toLocaleLowerCase('en').includes(word))
-    })
-    .map(({ name }) => name)
-}
-
-/** Finds a section in the page by its heading.
- * @example readSection('Account')?.textContent
- */
-const readSection = (name: SettingsSectionName): HTMLElement | undefined =>
-  [...document.querySelectorAll<HTMLElement>('.settings-section')].find(
-    (section) => section.querySelector('h2')?.textContent === name,
-  )
-
-/** Brings the first setting with the words into sight, once its section can be seen.
- * @example showMatch('Application', 'dock')
- */
-function showMatch(name: SettingsSectionName, query: string): void {
-  const [word = ''] = query.trim().toLocaleLowerCase('en').split(/\s+/)
-  requestAnimationFrame(() =>
-    [...(readSection(name)?.querySelectorAll('label, h3, summary') ?? [])]
-      .find((label) =>
-        label.textContent?.toLocaleLowerCase('en').includes(word),
-      )
-      ?.scrollIntoView({ block: 'center' }),
-  )
-}
-
 /**
  * Shows where you are in the bundled Settings window and leads to the other sections.
  *
  * From 520px on, all sections stand at the left. A narrower window has a menu at the top instead.
  * Both change the same section, so nothing is lost when the window changes its size. Children stay
  * mounted. A null section means that {@link cover} stands in the place of those controls.
+ *
+ * The search is above the sections in every width. While it has words, the settings that fit stand in
+ * the place of the sections, and a press goes to the setting itself.
  *
  * @example
  * <SettingsNavigation section={section} onSelect={setSection}>{controls}</SettingsNavigation>
@@ -147,38 +111,44 @@ export function SettingsNavigation({
   cover,
   section,
   onSelect,
-  unsaved = null,
+  unsaved = [],
 }: {
   children: ReactNode
   /** Sync details, which stands in the place of the controls while no section is selected. */
   cover?: ReactNode
   section: SettingsSectionName | null
   onSelect: (section: SettingsSectionName) => void
-  /** A section whose changes still wait for Save. */
-  unsaved?: SettingsSectionName | null
+  /** The sections whose changes still wait for Save. */
+  unsaved?: readonly SettingsSectionName[]
 }) {
   // Sync details belongs to Account and leads back there.
   const current = section ?? 'Account'
-  const selected = sections.find(({ name }) => name === current) ?? sections[0]
-  const Icon = selected.icon
+  const CurrentIcon = SECTION_ICONS[current]
   const [query, setQuery] = useState('')
-  const [found, setFound] = useState<SettingsSectionName[] | null>(null)
+  /** Null while nobody searches. */
+  const [found, setFound] = useState<FoundSetting[] | null>(null)
   const searchField = useRef<HTMLInputElement>(null)
-  const listed = sections.filter(({ name }) => found?.includes(name) ?? true)
   const select = (name: SettingsSectionName): void => {
     onSelect(name)
     window.scrollTo(0, 0)
-    if (found) showMatch(name, query)
   }
   const search = (text: string): void => {
     setQuery(text)
-    setFound(searchSections(text))
+    // A setting that this Mac cannot use now has no row, so nobody is sent to an empty place.
+    setFound(
+      text.trim() === ''
+        ? null
+        : searchSettings(text).filter(({ id }) => findRow(id) !== null),
+    )
+  }
+  const open = ({ id, section: place }: FoundSetting): void => {
+    search('')
+    select(place)
+    showSetting(id, true)
   }
   useCycleEffect(() => {
     const onFind = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'f' || !event.metaKey || event.shiftKey) return
-      // A narrow window has only the menu of the sections.
-      if (searchField.current?.checkVisibility?.() === false) return
       event.preventDefault()
       searchField.current?.select()
       searchField.current?.focus()
@@ -186,22 +156,34 @@ export function SettingsNavigation({
     window.addEventListener('keydown', onFind)
     return (): void => window.removeEventListener('keydown', onFind)
   }, [])
-  /** The sections are one stop of the Tab key; the arrow keys go through them.
-   * @example <nav onKeyDown={moveWithArrows} />
+  /** The sections are one stop of the Tab key; the arrow keys go through them, and through what a search found.
+   * @example <nav onKeyDown={handleKeys} />
    */
-  const moveWithArrows = (event: KeyboardEvent<HTMLElement>): void => {
+  const handleKeys = (event: KeyboardEvent<HTMLElement>): void => {
+    // The first Escape ends the search, also from a setting that was found. Only the next one puts the window away.
+    if (
+      event.key === 'Escape' &&
+      query !== '' &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault()
+      search('')
+      searchField.current?.focus()
+      return
+    }
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
     // The menu of a narrow window has its own arrow keys.
-    if (step === undefined || !(event.target instanceof HTMLButtonElement))
-      return
+    if (step === undefined || event.target instanceof HTMLSelectElement) return
+    const buttons = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>('[data-entry]'),
+    ]
+    // From the search field, the arrow down goes to the first one.
+    const next = buttons[buttons.indexOf(event.target as HTMLElement) + step]
+    if (!next) return
     event.preventDefault()
-    const buttons = [...event.currentTarget.querySelectorAll('button')]
-    const index = buttons.indexOf(event.target) + step
-    const next = listed[index]
-    const button = buttons[index]
-    if (!next || !button) return
-    select(next.name)
-    button.focus()
+    next.focus()
+    // A section opens with the arrow key. A setting that was found waits for Return.
+    if (!found) next.click()
   }
   return (
     <CurrentSection value={section}>
@@ -209,16 +191,46 @@ export function SettingsNavigation({
         <nav
           aria-label="Settings sections"
           data-covered={section === null || undefined}
-          onKeyDown={moveWithArrows}
+          onKeyDown={handleKeys}
           // The window shows no title bar, so everything between the sections moves it. Its buttons stand in the
           // free corner above them, and in a low window the sections scroll away under it.
           style={DRAG_REGION_STYLE}
-          // A narrow window has only the menu here, and Sync details its own way back.
-          className="sticky top-0 z-10 flex items-center gap-2 border-b border-border bg-background py-2 pr-4 pl-[84px] text-sm font-medium data-covered:max-[519px]:hidden min-[520px]:h-dvh min-[520px]:scroll-pt-10 min-[520px]:flex-col min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-r min-[520px]:border-b-0 min-[520px]:p-2 min-[520px]:pt-0 min-[520px]:before:sticky min-[520px]:before:top-0 min-[520px]:before:z-10 min-[520px]:before:-mx-2 min-[520px]:before:h-[38px] min-[520px]:before:shrink-0 min-[520px]:before:bg-background"
+          // A narrow window has the menu and the search here, and Sync details its own way back.
+          className="sticky top-0 z-10 flex flex-wrap items-center gap-2 border-b border-border bg-background px-4 py-2 text-sm font-medium data-covered:max-[519px]:hidden min-[520px]:h-dvh min-[520px]:scroll-pt-10 min-[520px]:flex-col min-[520px]:flex-nowrap min-[520px]:items-stretch min-[520px]:gap-0.5 min-[520px]:self-start min-[520px]:overflow-y-auto min-[520px]:border-r min-[520px]:border-b-0 min-[520px]:p-2 min-[520px]:pt-0 min-[520px]:before:sticky min-[520px]:before:top-0 min-[520px]:before:z-10 min-[520px]:before:-mx-2 min-[520px]:before:h-[38px] min-[520px]:before:shrink-0 min-[520px]:before:bg-background"
         >
-          <h1 className="font-semibold min-[520px]:sr-only">Settings</h1>
+          <h1 className="sr-only">Settings</h1>
+          <label
+            hidden={section === null}
+            style={NO_DRAG_REGION_STYLE}
+            // The buttons of the window stand before it.
+            className="relative ml-[68px] inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden"
+          >
+            <CurrentIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2.5 size-4"
+            />
+            <select
+              aria-label="Current settings section"
+              className="min-h-9 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pr-8 pl-9 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+              value={current}
+              onChange={(event) => {
+                const next = SECTIONS[event.currentTarget.selectedIndex]
+                if (next) select(next.name)
+              }}
+            >
+              {SECTIONS.map(({ name }) => (
+                <option key={name} value={name}>
+                  {unsaved.includes(name) ? `${name} (not saved)` : name}
+                </option>
+              ))}
+            </select>
+            <ChevronsUpDown
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 size-3.5"
+            />
+          </label>
           <div
-            className="relative mb-1 max-[519px]:hidden"
+            className="relative max-[519px]:basis-full min-[520px]:mb-1"
             style={NO_DRAG_REGION_STYLE}
           >
             <Search
@@ -237,91 +249,96 @@ export function SettingsNavigation({
               onChange={(event) => search(event.target.value)}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing) return
-                const [first] = listed
-                if (event.key === 'Enter' && found && first) select(first.name)
-                // The first Escape empties the field; only the next one puts the window away.
-                if (event.key !== 'Escape' || query === '') return
-                event.preventDefault()
-                search('')
+                const first = found?.[0]
+                if (event.key === 'Enter' && first) {
+                  // The same press would go on to the control that gets the focus.
+                  event.preventDefault()
+                  open(first)
+                }
               }}
               className="block h-8 w-full rounded-md border border-control-border bg-background pr-2 pl-8 text-sm font-normal outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
             />
           </div>
-          {listed.length === 0 && (
-            <p
-              role="status"
-              className="px-2.5 pt-1 type-small font-normal text-muted-foreground max-[519px]:hidden"
+          {found && (
+            <div
+              className="flex flex-col gap-0.5 max-[519px]:max-h-[60dvh] max-[519px]:basis-full max-[519px]:overflow-y-auto"
+              style={NO_DRAG_REGION_STYLE}
             >
-              No setting has “{query.trim()}” in it.
-            </p>
-          )}
-          {listed.map(({ name, icon: SectionIcon, caption }) => (
-            <Fragment key={name}>
-              {caption && !found && (
-                <p
-                  // The names of the sections say enough to a screen reader, which reads them in one list.
-                  aria-hidden="true"
-                  className="px-2.5 pt-3 pb-0.5 type-small font-normal text-muted-foreground first-of-type:pt-1 max-[519px]:hidden"
-                >
-                  {caption}
-                </p>
-              )}
-              <Button
-                variant="ghost"
-                aria-current={name === current ? 'page' : undefined}
-                // A search can leave out the section that is open.
-                tabIndex={
-                  name === current ||
-                  (!listed.includes(selected) && name === listed[0]?.name)
-                    ? 0
-                    : -1
+              <p
+                role="status"
+                className={
+                  found.length > 0
+                    ? 'sr-only'
+                    : 'px-2.5 pt-1 type-small font-normal'
                 }
-                className="h-8 justify-start gap-2 px-2.5 aria-[current=page]:bg-accent max-[519px]:hidden pointer-coarse:h-11"
-                style={NO_DRAG_REGION_STYLE}
-                onClick={() => select(name)}
               >
-                <SectionIcon
-                  aria-hidden="true"
-                  className="text-muted-foreground"
-                />
-                {name}
-                {name === unsaved && (
-                  <span className="ml-auto text-xs font-normal text-muted-foreground">
-                    Not saved
-                  </span>
-                )}
-              </Button>
-            </Fragment>
-          ))}
-          <label
-            hidden={section === null}
-            style={NO_DRAG_REGION_STYLE}
-            className="relative inline-flex min-w-0 items-center rounded-lg bg-muted min-[520px]:hidden"
-          >
-            <Icon
-              aria-hidden="true"
-              className="pointer-events-none absolute left-2.5 size-4"
-            />
-            <select
-              aria-label="Current settings section"
-              className="min-h-9 min-w-0 cursor-pointer appearance-none rounded-lg bg-transparent pr-8 pl-9 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
-              value={selected.name}
-              onChange={(event) => {
-                const next = sections[event.currentTarget.selectedIndex]
-                if (next) select(next.name)
-              }}
-            >
-              {sections.map(({ name }) => (
-                <option key={name} value={name}>
-                  {name === unsaved ? `${name} (not saved)` : name}
-                </option>
+                {found.length === 0
+                  ? `No setting fits “${query.trim()}”.`
+                  : `${found.length} ${found.length === 1 ? 'setting' : 'settings'} found`}
+              </p>
+              {found.length === 0 && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  className="h-auto justify-start px-2.5 py-1 font-normal underline"
+                  onClick={() => openHelp(null)}
+                >
+                  Look in the help
+                </Button>
+              )}
+              {found.map((setting, index) => (
+                <Button
+                  key={setting.id}
+                  data-entry
+                  variant="ghost"
+                  tabIndex={index === 0 ? 0 : -1}
+                  className="h-auto shrink-0 flex-col items-start gap-0 px-2.5 py-1.5 text-left font-normal whitespace-normal"
+                  onClick={() => open(setting)}
+                >
+                  {setting.name}
+                  {setting.section !== setting.name && (
+                    <span className="text-xs text-muted-foreground">
+                      {setting.section}
+                    </span>
+                  )}
+                </Button>
               ))}
-            </select>
-            <ChevronsUpDown
-              aria-hidden="true"
-              className="pointer-events-none absolute right-2.5 size-3.5"
-            />
-          </label>
+            </div>
+          )}
+          {!found &&
+            SECTIONS.map(({ name }) => {
+              const SectionIcon = SECTION_ICONS[name]
+              return (
+                <Button
+                  key={name}
+                  data-entry
+                  variant="ghost"
+                  aria-current={name === current ? 'page' : undefined}
+                  tabIndex={name === current ? 0 : -1}
+                  className="h-8 justify-start gap-2 px-2.5 font-normal aria-[current=page]:bg-foreground/10! aria-[current=page]:font-semibold max-[519px]:hidden pointer-coarse:h-11"
+                  style={NO_DRAG_REGION_STYLE}
+                  onClick={() => select(name)}
+                >
+                  <SectionIcon aria-hidden="true" />
+                  {name}
+                  {unsaved.includes(name) && (
+                    <span className="-mr-1 ml-auto text-[11px] font-normal text-muted-foreground">
+                      Not saved
+                    </span>
+                  )}
+                </Button>
+              )
+            })}
+          <Button
+            variant="ghost"
+            className="mt-auto h-8 shrink-0 justify-start gap-1.5 px-2.5 font-normal text-muted-foreground max-[519px]:hidden pointer-coarse:h-11"
+            style={NO_DRAG_REGION_STYLE}
+            title="Opens in your browser"
+            onClick={() => openHelp(null)}
+          >
+            Help
+            <ArrowUpRight aria-hidden="true" className="size-3.5" />
+          </Button>
         </nav>
         {cover && <div className="min-w-0">{cover}</div>}
         <div

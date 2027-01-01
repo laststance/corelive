@@ -1,5 +1,5 @@
 /**
- * What Settings ▸ AI agents shows about an agent on this Mac, and what a press on it answers.
+ * What Settings ▸ Connections shows about an agent on this Mac, and what a press on it answers.
  *
  * The Mac app fills these types in `electron/agents/agentConnections.ts`. The Settings window gets
  * no address, no argument and no text of an agent's settings, because those may hold tokens.
