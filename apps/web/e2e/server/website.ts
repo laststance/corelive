@@ -31,6 +31,12 @@ const SETTINGS = {
 /** Sends the website to the internet of the tests, when Node.js gets it before Next.js. */
 const REROUTE = `--import=${pathToFileURL(join(import.meta.dirname, 'reroute.ts')).href}`
 
+/** Empties what Next.js keeps of the answers of other hosts. A build of `pnpm build` would otherwise name the release
+ * of the tests, and a build of the tests the real one. */
+function forgetReleases(): void {
+  rmSync(join(WEB, '.next/cache/fetch-cache'), { recursive: true, force: true })
+}
+
 /**
  * Builds the website as for people, with the settings of the tests. {@link setup} calls it once for a run.
  * @param internet - Address from {@link startInternet}. The start page gets the newest release from there.
@@ -38,6 +44,7 @@ const REROUTE = `--import=${pathToFileURL(join(import.meta.dirname, 'reroute.ts'
  * @example await buildWebsite(internet.address)
  */
 export async function buildWebsite(internet: string): Promise<void> {
+  forgetReleases()
   const build = spawn('pnpm', ['build'], {
     cwd: WEB,
     env: {
@@ -54,6 +61,7 @@ export async function buildWebsite(internet: string): Promise<void> {
   process.once('exit', () => {
     build.kill()
     rmSync(join(WEB, '.next/BUILD_ID'), { force: true })
+    forgetReleases()
   })
   const [code] = (await once(build, 'exit')) as [number | null]
   if (code !== 0) throw new Error('The website could not be built.')

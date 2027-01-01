@@ -43,8 +43,13 @@ function isRunning(processId: number): boolean {
     // Signal 0 only asks.
     process.kill(processId, 0)
     return true
-  } catch {
-    return false
+  } catch (error) {
+    // Only this answer means that there is no such process. Another one means that it belongs to somebody else.
+    return !(
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'ESRCH'
+    )
   }
 }
 

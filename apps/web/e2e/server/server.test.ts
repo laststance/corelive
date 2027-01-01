@@ -50,7 +50,7 @@ test('the built website has no word of the server for tests', () => {
 test('no public page is wider than its window, in Chromium and WebKit', async () => {
   const { stdout } = await promisify(execFile)(
     'pnpm',
-    ['--silent', 'qa:widths', inject('website')],
+    ['--silent', 'qa:widths', inject('website'), inject('internet')],
     { cwd: REPOSITORY },
     // With a problem it ends with an error, which has the list too.
   ).catch((error: { stdout: string }) => error)
