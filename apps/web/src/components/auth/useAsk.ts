@@ -1,6 +1,7 @@
 import { useClerk, useUser } from '@clerk/nextjs'
 import { isClerkAPIResponseError } from '@clerk/nextjs/errors'
 import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
@@ -94,11 +95,13 @@ async function runInOrder(
  * @returns
  * - `ask`: null when all calls worked, and the reasons when one did not. An empty list means that there is nothing
  * to say: the person stopped it, or pressed while another press was under way, so no code is sent twice
- * - `asking`: the name of the button that waits, `PROOF` while the person is asked and no button may turn, or null
+ * - `asking`: the name of the press that waits, `PROOF` while the person is asked and no button may turn, or null
+ * - `pressed`: the name of the newest press, also after its end, because news about it stand at its button
  * - `isSlow`: the answer takes longer than usual
  * - `hasStopped`: the last press was stopped, and nothing else has happened since
  * - `stop`: gives up waiting. An answer that comes later changes nothing any more
  * - `leave`: the same without a word, for somebody who has gone to another step
+ * - `forgetStop`: takes the words about a stop away, for a press that ends before Clerk is asked
  * @example
  * const { ask, asking } = useAsk()
  * const reasons = await ask('sign-in', answeredSignIn(signIn, async () => signIn.password({ identifier, password })))
@@ -106,10 +109,12 @@ async function runInOrder(
 export function useAsk(): {
   ask: (button: string, ...calls: ClerkCall[]) => Promise<AuthReason[] | null>
   asking: string | null
+  pressed: string | null
   isSlow: boolean
   hasStopped: boolean
   stop: () => void
   leave: () => void
+  forgetStop: () => void
 } {
   const clerk = useClerk()
   const { isLoaded } = useUser()
@@ -118,6 +123,7 @@ export function useAsk(): {
     if (isLoaded) script.arrive()
   }, [isLoaded])
   const [asking, setAsking] = useState<string | null>(null)
+  const [pressed, setPressed] = useState<string | null>(null)
   const [isSlow, setIsSlow] = useState(false)
   const [hasStopped, setHasStopped] = useState(false)
   const isBlocked = useIsScriptBlocked()
@@ -157,22 +163,29 @@ export function useAsk(): {
 
   return {
     asking,
+    pressed,
     isSlow,
     hasStopped,
     stop: (): void => {
       setHasStopped(true)
       giveUp.current([])
     },
-    leave: (): void => giveUp.current([]),
+    leave: (): void => {
+      setHasStopped(false)
+      giveUp.current([])
+    },
+    forgetStop: (): void => setHasStopped(false),
     ask: async (button, ...calls): Promise<AuthReason[] | null> => {
       if (clock.current !== null) return []
+      setPressed(button)
       setHasStopped(false)
       // The page says so already, and a press that turns for half a minute would promise something.
       if (!isLoaded && (isBlocked || clerk.status === 'error'))
         return [STILL_NOT_LOADED]
       // A question that came after somebody stopped belongs to the press before.
       dropProof()
-      setAsking(button)
+      // Clerk looks for the place of its check when it is called, and that place is at the pressed button.
+      flushSync(() => setAsking(button))
       newest.current += 1
       const own = newest.current
       const run = async (): Promise<AuthReason[] | null> =>
