@@ -544,7 +544,8 @@ export function SignInForm({
           <AuthButton
             // Before the scripts run, Enter would send the form as the browser does, and without an answer.
             type={isMounted ? 'submit' : 'button'}
-            isWaiting={asking === 'sign-in' || asking === 'finish'}
+            // A new browser needs a code first, and that is still the same press.
+            isWaiting={['sign-in', 'send', 'finish'].includes(asking ?? '')}
             isBlocked={isBlocked}
           >
             Sign in

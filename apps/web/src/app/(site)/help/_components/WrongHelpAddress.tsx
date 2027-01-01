@@ -3,12 +3,15 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
+import { LinkWait } from '@/components/LinkWait'
 import { Button } from '@/components/ui/button'
-import { WrongAddressExits } from '@/components/WrongAddress'
+import {
+  LONG_BUTTON_CLASS,
+  SearchForWords,
+  WrongAddressExits,
+} from '@/components/WrongAddress'
 
 import { findClosest, readWords } from '../_content/findClosest'
-
-import { openHelpSearch } from './openHelpSearch'
 
 /**
  * Helps a person on with an address of the help that is not there: the page whose address looks most
@@ -31,11 +34,11 @@ export function WrongHelpAddress({
       <div>
         Did you look for this?
         <div className="mt-4 flex flex-wrap gap-2 text-foreground">
-          <Button
-            asChild
-            className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal"
-          >
-            <Link href={closest.href}>{closest.title}</Link>
+          <Button asChild className={LONG_BUTTON_CLASS}>
+            <Link href={closest.href}>
+              <LinkWait />
+              {closest.title}
+            </Link>
           </Button>
           <WrongAddressExits isFirst={false} />
         </div>
@@ -45,17 +48,16 @@ export function WrongHelpAddress({
     <div>
       No page of the help has this name.
       <div className="mt-4 flex flex-wrap gap-2 text-foreground">
-        {wrong.length > 0 ? (
-          <Button
-            type="button"
-            className="h-auto min-h-9 max-w-full shrink py-1.5 text-left whitespace-normal"
-            onClick={() => openHelpSearch(wrong.join(' '))}
-          >
-            Search for “{wrong.join(' ')}”
-          </Button>
-        ) : null}
-        <Button asChild variant={wrong.length > 0 ? 'outline' : 'default'}>
-          <Link href="/help">All questions</Link>
+        <SearchForWords words={wrong} />
+        <Button
+          asChild
+          variant={wrong.length > 0 ? 'outline' : 'default'}
+          className="relative"
+        >
+          <Link href="/help">
+            <LinkWait />
+            All questions
+          </Link>
         </Button>
         <WrongAddressExits isFirst={false} />
       </div>

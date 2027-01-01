@@ -1,0 +1,46 @@
+# More made-up sequences than a pull request has time for. `gh workflow run never-lose.yml -f sequences=2000`
+name: Never lose writing
+on:
+  workflow_dispatch:
+    inputs:
+      sequences:
+        description: How many sequences each of the 8 jobs does
+        required: true
+        default: '1000'
+      first_seed:
+        description: The seed of the first sequence. Another one gives new sequences.
+        required: true
+        default: '1000'
+
+permissions:
+  contents: read
+
+jobs:
+  sequences:
+    timeout-minutes: 90
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # The other runners belong to the pull requests.
+      max-parallel: 3
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      TZ: Asia/Tokyo
+      DATABASE_URL: postgresql://postgres@localhost:5491/corelive
+      # The one of the container in compose.yml, which holds nothing but made-up people.
+      PGPASSWORD: password
+      SEQUENCES: ${{ inputs.sequences }}
+      FIRST_SEED: ${{ inputs.first_seed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare
+      - name: Start PostgreSQL
+        run: docker compose -f compose.yml -p corelive up -d postgres --wait
+      - name: Run database migrations
+        run: pnpm db:migrate
+      - name: Do the sequences
+        run: |
+          NEVER_LOSE_SEQUENCES="$SEQUENCES" \
+          NEVER_LOSE_FIRST_SEED="$((FIRST_SEED + SEQUENCES * ${{ matrix.part }}))" \
+          pnpm test:never-lose

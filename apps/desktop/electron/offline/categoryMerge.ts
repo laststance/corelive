@@ -39,6 +39,7 @@ import {
   dropCategoryOperations,
   entryTouches,
   fieldValue,
+  findDestination,
   getMarker,
   liveCategories,
   operationField,
@@ -46,7 +47,6 @@ import {
   operationSignature,
   pathOf,
   pushHistory,
-  resolveMove,
   retireIntoCategory,
   serverToLocalMap,
   setBaseFieldValue,
@@ -54,6 +54,7 @@ import {
   setMarker,
   type CategoryContext,
 } from './categoryState'
+import { waitsForName } from './waitsForName'
 
 /** What the server told the desktop about one account's categories. */
 export interface CategoryMergeInput {
@@ -315,7 +316,7 @@ function syncFields(
   for (const [localId, serverId] of Object.entries(binding.serverCategoryIds)) {
     const local = state.categories.find((category) => category.id === localId)
     const server = serverById.get(serverId)
-    if (!local || !server) continue
+    if (!server) continue
     const serverState = {
       name: server.name,
       color: server.color,
@@ -323,6 +324,11 @@ function syncFields(
         server.parentId === null
           ? null
           : (serverToLocal.get(server.parentId) ?? null),
+    }
+    if (!local) {
+      // Deleted here, and the deletion waits. A new category asks by this name whether the old one is gone.
+      binding.base[localId] = serverState
+      continue
     }
     const base = (binding.base[localId] ??= { ...serverState })
     for (const field of CATEGORY_FIELDS) {
@@ -477,7 +483,11 @@ function deriveOperations(
   const operationId = (): string => context.nextId()
 
   // Order of id allocation is part of the contract: creates, field edits, deletes, then renames.
-  const creates = deriveCreates(live, binding, operationId)
+  const creates = deriveCreates(
+    live.filter((category) => !waitsForName(category, state, binding)),
+    binding,
+    operationId,
+  )
   const { renames, recolors, reparents } = deriveFieldEdits(
     live,
     binding,
@@ -671,18 +681,22 @@ function deriveDeletes(
 ): CategoryOperation[] {
   const deletes: CategoryOperation[] = []
   for (const localId of pendingDeleted) {
-    const destination = resolveMove(state.categoryMoves, localId)
-    if (!destination.ok || destination.id === localId) continue
+    const destinationLocalId = findDestination(state, binding, localId)
+    if (destinationLocalId === null || destinationLocalId === localId) continue
     const marker = getMarker(binding, localId, 'delete')
     if (marker) {
-      if (marker.localValue === destination.id) continue
+      // The dashboard had no such destination then. One that is bound is there now.
+      const isThereAgain =
+        marker.kind === 'invalid-parent' &&
+        binding.serverCategoryIds[destinationLocalId] !== undefined
+      if (marker.localValue === destinationLocalId && !isThereAgain) continue
       clearMarker(binding, localId, 'delete')
     }
     deletes.push({
       operationId: operationId(),
       type: 'delete',
       localId,
-      destinationLocalId: destination.id,
+      destinationLocalId,
     })
   }
   return deletes

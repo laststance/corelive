@@ -407,7 +407,7 @@ export function SignUpForm({
           <AuthButton
             // Before the scripts run, Enter would send the form as the browser does, and without an answer.
             type={isMounted ? 'submit' : 'button'}
-            isWaiting={asking === 'sign-up' || asking === 'send'}
+            isWaiting={['sign-up', 'send', 'finish'].includes(asking ?? '')}
             isBlocked={asking !== null}
           >
             {isAfterGoogle ? 'Create account' : 'Continue'}

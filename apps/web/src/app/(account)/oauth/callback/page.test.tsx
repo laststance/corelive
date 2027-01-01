@@ -281,3 +281,20 @@ test.each([
   expect(document.title).toBe(title)
   link.query = before
 })
+
+// Value: protects=words that a person can use; fails_when=the raw message of the browser, such as "Failed to fetch", stands below "Could not return to CoreLive"; no_claim=why the request got lost.
+test('a lost request is said in words', async () => {
+  // Arrange
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+
+  // Act
+  render(<OAuthCallbackPage />)
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'There was no answer. Check your connection, then try again.',
+    ),
+  ).toBeVisible()
+  expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+})
