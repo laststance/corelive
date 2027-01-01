@@ -45,25 +45,6 @@ type Transaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
 type CategoryOutcome = z.infer<typeof CategorySyncOutcomeSchema>
 type CategoryRow = typeof categoryTable.$inferSelect
 
-/**
- * How new a category has to be for a `create` with its name to join it.
- *
- * A Mac reads the list right before it sends, and joins equal names itself. So it can miss only a category
- * that another Mac or the website has made since then.
- */
-const JUST_MADE_MS = 10_000
-
-/** Whether two categories have the same name and the same place. */
-function hasSamePath(
-  one: Pick<CategoryRow, 'name' | 'parentId'>,
-  other: Pick<CategoryRow, 'name' | 'parentId'>,
-): boolean {
-  return (
-    one.parentId === other.parentId &&
-    normalizeCategoryName(one.name) === normalizeCategoryName(other.name)
-  )
-}
-
 /** What a single-category mutation needs: the locked transaction and the owner's rows. */
 interface MutationScope {
   tx: Transaction
@@ -239,18 +220,14 @@ async function writeValidatedEdit(
 }
 
 /**
- * Applies a `create`: validates the parent, adopts a same-path twin that is new, or inserts the category.
- *
- * An older twin is one that the person has deleted or renamed on the Mac, and that is still here because the
- * deletion was refused or comes later. The Mac would put the new category into the deleted one, and the note
- * would be gone. With `digest-mismatch` every released Mac keeps the category and offers "Try again".
+ * Applies a `create`: validates the parent, adopts a same-path twin, or inserts the category.
  *
  * @param tx - Transaction that owns the account lock.
  * @param userId - Owner account.
  * @param operation - The create operation.
  * @param rows - The owner's categories read under the lock.
  * @param byId - `rows` indexed by id.
- * @returns `applied`, `adopted` (D4), `digest-mismatch`, `invalid-parent` or `forbidden`.
+ * @returns `applied`, `adopted` (D4), `invalid-parent` or `forbidden`.
  * @example await mutateCreate(tx, user.id, operation, rows, byId)
  */
 async function mutateCreate(
@@ -268,9 +245,11 @@ async function mutateCreate(
   }
   const name = normalizeCategoryName(operation.name)
   // Adopt a same-path category instead of failing the unique index (D4 create).
-  const twin = rows.find((row) => hasSamePath(row, operation))
-  if (twin && Date.now() - twin.createdAt.getTime() > JUST_MADE_MS)
-    return outcome(id, { result: 'digest-mismatch' })
+  const twin = rows.find(
+    (row) =>
+      row.parentId === operation.parentId &&
+      normalizeCategoryName(row.name) === name,
+  )
   if (twin)
     return outcome(id, {
       result: 'adopted',
@@ -510,29 +489,61 @@ async function mutateRenameSet(
   })
 }
 
+/** Whether an operation can take the name or the place away from a category.
+ * @example canFree({ type: 'delete', serverId: 7, ... }, 7) // => true
+ */
+function canFree(operation: CategoryWireOperation, id: number): boolean {
+  switch (operation.type) {
+    case 'rename':
+    case 'reparent':
+    case 'delete':
+      return operation.serverId === id
+    case 'renameSet':
+      return operation.items.some((item) => item.serverId === id)
+    default:
+      return false
+  }
+}
+
 /**
- * Puts each new category whose name is taken behind the other operations of a batch.
+ * Puts a new category right behind the operation that frees its name.
  *
- * Somebody can delete or rename "Work" and make a new "Work" while the Mac is offline, and the Mac sends the
- * new one first. Nothing in the batch can need it: a Mac names a category by the id that the server gave it.
+ * Somebody can delete or rename "Work" and make a new "Work" while the Mac is offline, and released Macs send
+ * the new one first. Taken for the old one, it would go away with it, and its note too. Every other operation
+ * keeps its place: the deletion of another main category can move a subcategory up into the free name.
  *
- * @example await freeNamesFirst(user.id, [createWork, deleteWork]) // => [deleteWork, createWork]
+ * @example await freeNamesFirst(user.id, [createWork, deleteWork, deleteHome]) // => [deleteWork, createWork, deleteHome]
  */
 async function freeNamesFirst(
   userId: number,
   operations: CategoryWireOperation[],
 ): Promise<CategoryWireOperation[]> {
   const categories = await db
-    .select({ name: categoryTable.name, parentId: categoryTable.parentId })
+    .select({
+      id: categoryTable.id,
+      name: categoryTable.name,
+      parentId: categoryTable.parentId,
+    })
     .from(categoryTable)
     .where(eq(categoryTable.userId, userId))
-  const waits = (operation: CategoryWireOperation): boolean =>
-    operation.type === 'create' &&
-    categories.some((category) => hasSamePath(category, operation))
-  return [
-    ...operations.filter((operation) => !waits(operation)),
-    ...operations.filter(waits),
-  ]
+  const ordered = [...operations]
+  for (const create of operations) {
+    if (create.type !== 'create') continue
+    const holder = categories.find(
+      (category) =>
+        category.parentId === create.parentId &&
+        normalizeCategoryName(category.name) ===
+          normalizeCategoryName(create.name),
+    )
+    if (!holder) continue
+    const place = ordered.indexOf(create)
+    const freedAt = ordered.findLastIndex((entry) => canFree(entry, holder.id))
+    if (freedAt < place) continue
+    ordered.splice(place, 1)
+    // The one that frees the name has moved up by one, so this is the place right behind it.
+    ordered.splice(freedAt, 0, create)
+  }
+  return ordered
 }
 
 /**

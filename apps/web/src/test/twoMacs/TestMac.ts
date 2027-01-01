@@ -54,8 +54,6 @@ type Input<Type extends keyof WorkspaceWorkerCalls> =
 
 export class TestMac {
   connection: Connection = 'online'
-  /** How many requests have asked the server to change something. */
-  changeRequests = 0
   readonly service: WorkspaceService
 
   private constructor(
@@ -92,11 +90,6 @@ export class TestMac {
     return mac
   }
 
-  /** Quits CoreLive and opens it again with the same files. */
-  restart(): TestMac {
-    return new TestMac(this.person, this.directory)
-  }
-
   async throwAway(): Promise<void> {
     await rm(this.directory, { recursive: true, force: true })
   }
@@ -109,13 +102,24 @@ export class TestMac {
     return this.service.execute({ ...command, commandId: randomUUID() })
   }
 
-  private async categoryId(name: string): Promise<string> {
+  /** Finds a category by its name, or a subcategory by both names.
+   * @example await this.categoryId('Work / Books')
+   */
+  private async categoryId(path: string): Promise<string> {
     const { categories } = await this.read()
-    const category = categories.find(
-      (entry) => entry.name === name && !entry.removed && !entry.historical,
-    )
-    if (!category) throw new Error(`This Mac has no category ${name}`)
-    return category.id
+    let found: { id: string } | undefined
+    for (const name of path.split(' / ')) {
+      const parentId = found?.id ?? null
+      found = categories.find(
+        (entry) =>
+          entry.name === name &&
+          entry.parentId === parentId &&
+          !entry.removed &&
+          !entry.historical,
+      )
+      if (!found) throw new Error(`This Mac has no category ${path}`)
+    }
+    return found!.id
   }
 
   /** Writes a line at the end of a note.
@@ -202,28 +206,6 @@ export class TestMac {
     return buildSyncDetails(await this.read())
   }
 
-  /** The person presses "Try again" in "Sync details" for each category that the server did not take. */
-  async tryAgain(): Promise<void> {
-    for (const { id, type } of (await this.syncDetails()).rows)
-      if (type === 'digest-mismatch')
-        await this.act({
-          type: 'syncDetailAction',
-          rowId: id,
-          action: 'try-again',
-        })
-  }
-
-  /** The person gives the subcategory that stops a deletion another name in "Sync details". */
-  async renameBlockingChild(name: string): Promise<void> {
-    const { rows } = await this.syncDetails()
-    await this.act({
-      type: 'syncDetailAction',
-      rowId: rows.find(({ type }) => type === 'delete-blocked')!.id,
-      action: 'choose-another-name',
-      name,
-    })
-  }
-
   /** Runs the sync loop until nothing changes on this Mac any more.
    * @returns How each pass ended.
    * @example expect(await mac.sync()).toEqual(['idle', 'idle'])
@@ -297,7 +279,6 @@ export class TestMac {
   private readonly fetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init)
     const isChange = request.url.endsWith('/syncApply')
-    if (isChange) this.changeRequests++
     if (
       this.connection === 'offline' ||
       (isChange && this.connection === 'changes get lost')

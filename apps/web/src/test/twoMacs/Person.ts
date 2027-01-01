@@ -7,13 +7,11 @@
  */
 import { randomUUID } from 'node:crypto'
 
-import { call } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
 import { asc, eq } from 'drizzle-orm'
 
 import { db } from '@/db'
 import { categoryTable, completedTable, userTable } from '@/db/schema'
-import { createCategory } from '@/server/procedures/category'
 import { router } from '@/server/router'
 
 /** What the Journal shows of a finished line. */
@@ -27,11 +25,6 @@ interface WebsiteLine {
 export class Person {
   readonly clerkId = `test_two_macs_${randomUUID()}`
   private readonly handler = new RPCHandler(router)
-  private readonly context = {
-    context: {
-      headers: new Headers({ Authorization: `Bearer ${this.clerkId}` }),
-    },
-  }
 
   /** Answers a request of a Mac as the route of the website does after it has checked the session.
    * @example const answer = await person.answer(request)
@@ -52,10 +45,6 @@ export class Person {
       .where(eq(userTable.clerkId, this.clerkId))
     if (!user) throw new Error('The person has not opened CoreLive yet')
     return user.id
-  }
-
-  async createCategory(name: string): Promise<void> {
-    await call(createCategory, { name }, this.context)
   }
 
   async categories(): Promise<string[]> {

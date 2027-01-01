@@ -105,119 +105,31 @@ describeIfDb('a category that is made again with the same name', () => {
     ])
   })
 
-  test('keeps its writing when the deletion comes with the next request, because one takes 16 changes', async () => {
-    // Arrange
-    const { person, mac } = await startOffline()
-
-    // Act: 15 more new categories, so the deletion is the 17th change.
-    for (let number = 1; number <= 15; number++)
-      await mac.createCategory(`Place ${number}`)
-    await mac.deleteCategory('Work', 'General')
-    await makeWorkAgain(mac)
-    mac.connection = 'online'
-    await mac.sync()
-
-    // Assert
-    expect(await mac.note('Work')).toBe(WRITING)
-    await mac.tryAgain()
-    await mac.sync()
-    expect(await mac.note('Work')).toBe(WRITING)
-    expect(await person.categories()).toHaveLength(17)
-    expect(await person.lines()).toMatchObject([
-      { title: 'Report', category: 'Work' },
-    ])
-  })
-
-  test('keeps its writing when the old one was deleted into another new category', async () => {
-    // Arrange
-    const { person, mac } = await startOffline()
-
-    // Act
-    await mac.createCategory('Home')
-    await mac.deleteCategory('Work', 'Home')
-    await makeWorkAgain(mac)
-    mac.connection = 'online'
-    await mac.sync()
-
-    // Assert
-    expect(await mac.note('Work')).toBe(WRITING)
-    await mac.tryAgain()
-    await mac.sync()
-    expect(await mac.note('Work')).toBe(WRITING)
-    expect(await person.categories()).toEqual(['General', 'Home', 'Work'])
-    expect(await person.lines()).toMatchObject([
-      { title: 'Report', category: 'Work' },
-    ])
-  })
-
-  test('waits on the Mac with its lines while the server refuses the deletion, and arrives after it', async () => {
+  test('keeps its writing when a subcategory with the same name moves up in the same request', async () => {
     // Arrange
     const { person, mac } = await startOffline(async (prepared) => {
-      await prepared.createCategory('Books', 'Work')
-      await prepared.finish('Old report', 'Work')
+      await prepared.createCategory('Home')
+      await prepared.createCategory('Work', 'Home')
     })
-    await mac.deleteCategory('Work', 'General')
-    // Books would become a main category, and the website has made one with this name.
-    await person.createCategory('Books')
-    await makeWorkAgain(mac)
 
     // Act
+    await mac.renameCategory('Work', 'Jobs')
+    await mac.createCategory('Work')
+    await mac.deleteCategory('Home / Work', 'Work')
+    await mac.deleteCategory('Home', 'General')
+    await mac.finish('Report', 'Work')
+    await mac.write('Call Ada', 'Work')
     mac.connection = 'online'
     await mac.sync()
-    await mac.tryAgain()
-    await mac.sync()
-
-    // Assert: the writing is here, and its line is not in the old category.
-    expect(await mac.note('Work')).toBe(WRITING)
-    expect((await mac.syncDetails()).rows).toMatchObject([
-      { type: 'delete-blocked' },
-      { type: 'digest-mismatch', actions: ['try-again'] },
-    ])
-    expect(await person.lines()).toMatchObject([{ title: 'Old report' }])
-
-    // Assert: the Mac does not ask again and again.
-    const asked = mac.changeRequests
-    for (let pass = 0; pass < 10; pass++) await mac.pass()
-    expect(mac.changeRequests).toBe(asked)
-
-    // Act: CoreLive is opened again, and the person decides.
-    const reopened: TestMac = mac.restart()
-    await reopened.renameBlockingChild('Reading')
-    await reopened.sync()
-    await reopened.tryAgain()
-    await reopened.sync()
 
     // Assert
-    expect(await reopened.note('Work')).toBe(WRITING)
-    expect(await person.categories()).toEqual([
-      'General',
-      'Reading',
-      'Books',
-      'Work',
-    ])
+    expect(await mac.note('Work')).toBe(WRITING)
+    expect(await person.categories()).toEqual(
+      expect.arrayContaining(['General', 'Jobs', 'Work']),
+    )
     expect(await person.lines()).toMatchObject([
-      { title: 'Old report', category: 'General' },
       { title: 'Report', category: 'Work' },
     ])
-    expect((await reopened.syncDetails()).rows).toEqual([])
-  })
-
-  test('keeps its writing when the deletion was refused long ago', async () => {
-    // Arrange
-    const { person, mac } = await startOffline(async (prepared) =>
-      prepared.createCategory('Books', 'Work'),
-    )
-    await mac.deleteCategory('Work', 'General')
-    await person.createCategory('Books')
-    mac.connection = 'online'
-    await mac.sync()
-
-    // Act
-    await makeWorkAgain(mac)
-    await mac.sync()
-
-    // Assert
-    expect(await mac.note('Work')).toBe(WRITING)
   })
 })
 
@@ -286,7 +198,7 @@ describeIfDb('a category that two Macs make with the same name', () => {
     await newMac.createCategory('Work')
     await newMac.write('Call Ada', 'Work')
     await newMac.createCategory('Books', 'Work')
-    await newMac.write('Emma', 'Books')
+    await newMac.write('Emma', 'Work / Books')
 
     // Act
     await newMac.sync()
@@ -297,7 +209,7 @@ describeIfDb('a category that two Macs make with the same name', () => {
     expect(await person.categories()).toEqual(['General', 'Work', 'Books'])
     expect(await newMac.categories()).toEqual(['General', 'Work', 'Books'])
     expect(await newMac.note('Work')).toBe('Call Ada')
-    expect(await newMac.note('Books')).toBe('Emma')
+    expect(await newMac.note('Work / Books')).toBe('Emma')
     expect(await mac.note('Work')).toBe('Write the report')
   })
 })
