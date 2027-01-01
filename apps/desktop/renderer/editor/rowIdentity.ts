@@ -88,24 +88,13 @@ export function createLineRemapper(
       offset += line.length + 1
       return start
     })
-    const mapRow = (index: number): number | null =>
+    return (index) =>
       mapExactRow(
         index,
         starts[index] ?? previousText.length,
         (starts[index] ?? previousText.length) + (previous[index]?.length ?? 0),
         splice,
       )
-    if (!splice.range.isHistory) return mapRow
-    const compare = createLineRemapper(previousText, nextText)
-    const seen = new Set<string>()
-    const repeated = new Set<string>()
-    for (const line of previous) (seen.has(line) ? repeated : seen).add(line)
-    return (index) => {
-      const place = mapRow(index)
-      // Only the exact place tells equal lines apart. Without it, one could take the record of the other.
-      if (place !== null || repeated.has(previous[index] ?? '')) return place
-      return compare(index)
-    }
   }
   const occurrences = new Map<string, number>()
   for (const line of next)

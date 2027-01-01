@@ -307,6 +307,8 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       // Act
       await editor.press('Meta+x', 'Meta+z')
       expect(await editor.text()).toBe('- [x] Run\n- [x] Run\nB\nCC\nDD')
+      // So that the rows read below are those after Redo, and not those of the first cut.
+      await waitForSave()
       await editor.press('Meta+Shift+z')
       await waitForSave()
 
@@ -316,23 +318,24 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
       expect((await readRecordIds()).slice(0, 2)).toEqual(recordIds.slice(0, 2))
     })
 
-    // Value: protects=a line that Undo brings back; fails_when=it counts as another line with the same words, and the finish of that one marks it; no_claim=an agent that finishes the other line.
+    // Value: protects=a line that Undo brings back; fails_when=it counts as the line with the same words that it replaces, and the finish of that one marks it; no_claim=an agent that finishes the other line.
     test('and a line that Command+Z brings back gets no mark from another one that is still being finished', async () => {
       // Arrange
       await editor.write('Home\nSwim')
       await editor.press('Meta+a')
-      await editor.paste('Work\nSwim\nOther')
+      await editor.paste('Work\nSwim')
       await waitForSave()
 
       // Act
-      await editor.control({ delay: 400 })
+      await editor.control({ delay: 1500 })
       await editor.press('Meta+a', 'Meta+Enter', 'Meta+a', 'Meta+z')
       await editor.control({ delay: 0 })
       // The answer for "Work" comes, and the finish goes on to the next line that is still there.
-      await editor.page.waitForTimeout(1500)
+      await editor.page.waitForTimeout(2500)
       await waitForSave()
 
       // Assert
+      expect(await countRecords('Work')).toBe(1)
       expect(await editor.text()).toBe('Home\nSwim')
       expect(await countRecords('Swim')).toBe(0)
     }, 15_000)
