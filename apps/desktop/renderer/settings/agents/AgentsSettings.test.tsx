@@ -467,7 +467,7 @@ test('when the agents cannot be looked for, the section says so and tries again 
   expect(screen.getByText('Another agent')).toBeVisible()
 })
 
-// Value: protects=the way to Terminal and back; fails_when=the command or the reason is gone because Settings hides when another app comes to the front; no_claim=none beyond protects.
+// Value: protects=the way to Terminal and back; fails_when=the command or the reason is gone because Settings was closed in between; no_claim=none beyond protects.
 test('a failed change is still explained after Settings was hidden', async () => {
   // Arrange
   const user = userEvent.setup()

@@ -24,11 +24,13 @@ const { page, panel } = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
+  app: { isActive: () => true },
   BrowserWindow: vi.fn(function () {
     return {
       close: vi.fn(),
       focus: vi.fn(),
       hide: panel.hide,
+      moveTop: vi.fn(),
       show: panel.show,
       once: vi.fn(),
       removeListener: vi.fn(),
@@ -382,20 +384,6 @@ test('switching apps while a closed LiveEditor is still saving does not bring it
   expect(didHide).toBe(false)
   expect(didRestore).toBe(false)
   expect(panel.isVisible).toBe(false)
-})
-
-test('opening Settings from the menu bar does not bring LiveEditor back over it', async () => {
-  // Arrange
-  const windowManager = openLoadedEditor()
-  await windowManager.hideLiveEditorOnAppSwitch()
-  windowManager.openSettings()
-  panel.isVisible = true
-
-  // Act
-  const didRestore = windowManager.restoreLiveEditorAfterAppSwitch()
-
-  // Assert
-  expect(didRestore).toBe(false)
 })
 
 // Value: protects=a switch in Settings that went back; fails_when=LiveEditor follows the value that could not be saved; no_claim=none beyond protects.

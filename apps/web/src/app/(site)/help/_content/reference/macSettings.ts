@@ -33,7 +33,7 @@ const seconds = (milliseconds: number): number => milliseconds / 1000
 export const MAC_SETTINGS: ReferencePage = {
   slug: 'mac-settings',
   title: 'Settings',
-  text: 'Press [[⌘,]] in CoreLive for Mac to open Settings. LiveEditor is the name of the window you write in. A change works at once, except where you see a Save button.',
+  text: 'Press [[⌘,]] in CoreLive for Mac to open Settings. LiveEditor is the name of the window you write in. A change works at once, except where you see a Save button. The window stays open until you close it with its red button, [[⌘W]] or [[esc]].',
   unit: ['setting or button', 'settings and buttons'],
   groups: [
     {
