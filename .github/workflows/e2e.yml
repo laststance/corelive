@@ -4,8 +4,9 @@ on:
   pull_request:
     branches: [main]
   push:
-    # What took no Mac on its pull request gets one here.
     branches: [main]
+  # build-and-release.yml calls it for a tag.
+  workflow_call:
   workflow_dispatch:
     inputs:
       runs:
@@ -48,45 +49,10 @@ jobs:
           path: apps/web/e2e/failures
           if-no-files-found: ignore
 
-  needs-mac:
-    name: See whether the change needs a Mac
-    runs-on: ubuntu-latest
-    outputs:
-      needed: ${{ steps.mac.outputs.needed }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-
-      # GitHub gives us 5 Macs at a time.
-      - name: Compare the files
-        id: mac
-        run: |
-          # A pull request is checked out as its merge, so the first parent is main. An error counts as a change.
-          changed() { ! git diff --quiet HEAD^1 HEAD -- "$@"; }
-          # What Linux tests alone. Every other file needs the Mac, also a new one that nobody has named here.
-          without_mac=(
-            ':!*.md' ':!.github' ':!apps/web'
-            ':!apps/desktop/chrome-extension/store' ':!apps/desktop/scripts/store-listing.test.ts'
-            ':!apps/desktop/scripts/check-help*' ':!apps/desktop/scripts/help*'
-          )
-          # What the Mac app talks to, the tests of that way, and this file. No test of the Mac job signs in, so the pages
-          # of the sign-in window are not here.
-          still_mac=(
-            apps/web/drizzle apps/web/e2e apps/web/package.json apps/web/src/app/api apps/web/src/db apps/web/src/server
-            .github/actions .github/workflows/e2e.yml
-          )
-          needed=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] && ! changed . "${without_mac[@]}" && ! changed "${still_mac[@]}"; then
-            needed=false
-          fi
-          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
-
   mac-app:
     name: E2E of the Mac app
-    needs: needs-mac
-    # The rule of main counts a skipped job as passed, so a failed answer must not skip it.
-    if: ${{ !cancelled() && needs.needs-mac.outputs.needed != 'false' }}
+    # GitHub gives us 5 Macs at a time, so a pull request never waits for one.
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

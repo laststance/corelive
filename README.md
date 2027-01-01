@@ -96,7 +96,7 @@ A failure prints what the test expected and what it saw. `apps/web/e2e/failures`
 
 `pnpm test:e2e:mac` starts the built CoreLive with an empty home folder, presses keys, and reads what the windows, the files and the menu show. It builds the app first when the code is newer. Nothing appears on the screen, and your own CoreLive and its notes stay untouched.
 
-CI runs it, and the project `mac`, on each push to `main` and on each pull request that can change the Mac app. GitHub gives us 5 Macs at a time, so a pull request that changes only pages of the website or only texts in Markdown does not take one. The job “See whether the change needs a Mac” in `.github/workflows/e2e.yml` decides it.
+CI runs it, and the project `mac`, for the tag of a release, before anything is published. No pull request waits for it, because GitHub gives us only 5 Macs at a time. So run it here before you merge a change of the Mac app. To run it in CI for a branch, start the workflow `E2E` by hand.
 
 To run one test, name a part of its title: `pnpm test:e2e:mac -t "quit right after typing"`.
 

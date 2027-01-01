@@ -104,6 +104,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  e2e:
+    needs: test
+    uses: ./.github/workflows/e2e.yml
+
   signed-mac-package:
     name: Verify signed Apple Silicon release archive
     needs: build
@@ -130,7 +134,7 @@ jobs:
           pnpm --filter @corelive/desktop qa:mcp-package "$app" --hosted-cold-start
 
   release:
-    needs: [build, signed-mac-package]
+    needs: [build, signed-mac-package, e2e]
     runs-on: ubuntu-latest
     permissions:
       # Needed for creating GitHub Releases via gh CLI.
