@@ -71,18 +71,19 @@ export function openRecoveryCopyCount(state: OfflineWorkspace): number {
     .length
 }
 
-/** Actions each row type offers (DA7). */
+/** Actions each row type offers (DA7). A new category has no name on the dashboard that could stay. */
 function actionsFor(
-  type: SyncDetailRowType,
+  { kind, serverValue }: { kind: string; serverValue: string | null },
   field: string,
 ): SyncDetailAction[] {
-  switch (type) {
+  switch (kind) {
     case 'conflict':
       return ['use-mac-value', 'keep-dashboard-value']
     case 'name-taken':
-      return field === 'name'
-        ? ['choose-another-name', 'keep-dashboard-value']
-        : ['keep-dashboard-value', 'try-again']
+      if (field !== 'name') return ['keep-dashboard-value', 'try-again']
+      return serverValue === null
+        ? ['choose-another-name']
+        : ['choose-another-name', 'keep-dashboard-value']
     case 'delete-blocked':
       return ['choose-another-name', 'keep-dashboard-value']
     case 'digest-mismatch':
@@ -125,7 +126,7 @@ export function buildSyncDetails(state: OfflineWorkspace): SyncDetailsView {
           ...(marker.kind === 'delete-blocked' && marker.serverValue
             ? { childName: marker.serverValue }
             : {}),
-          actions: actionsFor(type, field),
+          actions: actionsFor(marker, field),
         })
       }
     // EA4: three unanswered receipt lookups surface as a waiting row; it blocks only dependents.
@@ -199,7 +200,7 @@ export function applySyncDetailAction(
   if (!binding || !localId || !field || !marker || !ROW_KINDS.has(marker.kind))
     throw new WorkspaceCommandError('record-unavailable')
   // Only an action the page offers for this row may run; a stale or malformed command is refused.
-  const offered = actionsFor(marker.kind, field)
+  const offered = actionsFor(marker, field)
   if (!offered.includes(command.action))
     throw new WorkspaceCommandError('record-unavailable')
   const category = state.categories.find((item) => item.id === localId)

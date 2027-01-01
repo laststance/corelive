@@ -27,7 +27,6 @@ import {
   dropCategoryOperations,
   retireIntoCategory,
   fieldValue,
-  findDestination,
   operationField,
   operationLocalIds,
   operationMarkerId,
@@ -40,7 +39,6 @@ import {
   type CategoryContext,
 } from './categoryState'
 import { selectUploads } from './completionUpload'
-import { isNeededBy } from './waitsForName'
 
 type CategoryReceipt = Extract<SyncOutcome, { kind: 'category' }>
 
@@ -206,9 +204,10 @@ export function freezeCategoryBatch(
     entry.state = 'sent'
     entry.frozenRevisions = frozenRevisions(state, entry.operation)
     frozen.push(id)
-    // Same-category operations in one batch are fine; creates are the only producers of ids.
+    // Only a new category has no id there yet. Its parent has one, and a change of that parent must not be
+    // overtaken by the ones after it (#412).
     if (entry.operation.type === 'create')
-      for (const localId of ids) blockedIds.add(localId)
+      blockedIds.add(entry.operation.localId)
   }
   return frozen
 }
@@ -485,19 +484,10 @@ function applyAdopted(
   if (operation.type !== 'create') return
   const reverse = serverToLocalMap(binding)
   const holder = reverse.get(receipt.serverId)
-  if (holder && !state.categories.some((category) => category.id === holder)) {
-    // The dashboard still has the category that was deleted here, and took the new one for it.
-    const firstId = operation.localId
-    const needed = findDestination(state, binding, holder)
-    // Its deletion can go first. Then a later merge sends the new one again, as one of its own.
-    if (!isNeededBy(state, { binding, firstId }, needed)) return
-    // Neither could go first, so the new one goes on in the place of the old one. What waits for it is asked again.
-    dropCategoryOperations(state, holder)
-    dropCategoryOperations(state, operation.localId)
-    for (const base of Object.values(binding.base))
-      if (base.parentLocalId === holder) base.parentLocalId = operation.localId
-    dropBinding(binding, holder)
-  } else if (holder && holder !== operation.localId) {
+  // The dashboard still has the category that was deleted here, and took the new one for it. Its deletion goes
+  // first now, and then a later merge sends the new one again, as one of its own.
+  if (holder && !state.categories.some(({ id }) => id === holder)) return
+  if (holder && holder !== operation.localId) {
     // The Dashboard category is already bound to another local one: this create was a duplicate.
     dropCategoryOperations(state, operation.localId)
     retireIntoCategory(state, operation.localId, holder, context.nextId)

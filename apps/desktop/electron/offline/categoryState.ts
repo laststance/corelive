@@ -35,6 +35,14 @@ export interface CategoryContext {
   archivedUnsent?: ReadonlyMap<string, OfflineCompletion>
 }
 
+/** Marker kinds that keep a locally-held value declined while both sides stay unchanged (C18, EA8). */
+export const SUPPRESSING_KINDS = new Set([
+  'name-taken',
+  'digest-mismatch',
+  'delete-blocked',
+  'parked',
+])
+
 /** Categories that take part in the sync rules: not server-removed, not migration placeholders. */
 export function liveCategories(state: OfflineWorkspace): LocalCategory[] {
   return state.categories.filter(
@@ -328,7 +336,9 @@ export function operationSignature(operation: CategoryOperation): string {
 }
 
 /** Comparison key of a create: the marker value for a declined create. */
-export function createKey(category: LocalCategory): string {
+export function createKey(
+  category: Pick<LocalCategory, 'name' | 'color' | 'parentId'>,
+): string {
   return `${normalizeCategoryName(category.name)}\u0000${category.color}\u0000${category.parentId ?? ''}`
 }
 
