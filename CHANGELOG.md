@@ -11,6 +11,13 @@
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
 - When another app moves the lines of a file that a note is linked to, every line stays. Before, one of two lines with the same words could go away with the next letter that you typed, and then from the file with ⌘S.
 
+## [0.37.1] - 2027-01-01
+
+### Fixed
+
+- When you deleted a category and made a new one with the same name while your Mac was offline, the new one went away with its note at the next sync. Now it keeps its note and its finished lines. The same is true when you gave the old one another name.
+- After that, CoreLive could not open your notes any more. The same happened when the website deleted the category that was open into one that you had deleted on your Mac. CoreLive opens your notes again now, with General. All other notes and all finished lines are there. The note of the category that went away is only there when you closed CoreLive right after it happened: then the category is back, with its note.
+
 ## [0.37.0] - 2027-01-01
 
 ### Added

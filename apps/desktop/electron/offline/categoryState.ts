@@ -108,13 +108,13 @@ export function setBaseFieldValue(
  * @returns The final id; `ok: false` when the chain loops or exceeds 1,000 hops.
  * @example resolveMove({ a: 'b', b: 'c' }, 'a') // { id: 'c', ok: true }
  */
-export function resolveMove(
+function resolveMove(
   moves: Record<string, string>,
   id: string,
 ): { id: string; ok: boolean } {
   const visited = new Set<string>()
   let current = id
-  for (let hop = 0; hop < 1000; hop++) {
+  for (let hop = 0; hop <= 1000; hop++) {
     const next = moves[current]
     if (next === undefined) return { id: current, ok: true }
     if (visited.has(current)) return { id: current, ok: false }
@@ -122,6 +122,39 @@ export function resolveMove(
     current = next
   }
   return { id: current, ok: false }
+}
+
+/**
+ * Finds the category into which one goes that was deleted here.
+ *
+ * The dashboard can have deleted the destination since, while its writing still waits here. Then its lines are
+ * in another one there, and the deletion goes to that one too.
+ *
+ * @returns Null when the moves lead in a circle.
+ * @example findDestination(state, binding, oldWork) // => the id of General
+ */
+export function findDestination(
+  state: OfflineWorkspace,
+  binding: AccountBinding | null,
+  localId: string,
+): string | null {
+  const chosen = resolveMove(state.categoryMoves, localId)
+  if (!chosen.ok) return null
+  const visited = new Set<string>()
+  let current = chosen.id
+  for (;;) {
+    const isRemoved = state.categories.some(
+      (category) => category.id === current && category.removed,
+    )
+    const tookOver = isRemoved ? binding?.deletionReceipts[current] : undefined
+    if (tookOver === undefined) return current
+    visited.add(current)
+    const next = resolveMove(state.categoryMoves, tookOver)
+    // Each side deleted one into the other. It waits until the person has moved the writing.
+    if (!next.ok || next.id === localId || visited.has(next.id))
+      return chosen.id
+    current = next.id
+  }
 }
 
 /** The server-id to local-id reverse map of the binding. */
@@ -332,16 +365,30 @@ function retargetCompletions(
  *
  * @param state - Workspace being mutated.
  * @param source - The local category to remove.
- * @param destination - The surviving local category.
+ * @param given - The surviving local category, or one that was deleted here: then the one that took it over.
  * @param nextId - Id source for the separator row.
  * @example retireIntoCategory(state, duplicateId, survivorId, nextId)
  */
 export function retireIntoCategory(
   state: OfflineWorkspace,
   source: string,
-  destination: string,
+  given: string,
   nextId: () => string,
 ): void {
+  // The given one can have been deleted on this Mac meanwhile. Its note is gone, so it takes nothing.
+  const followed = findDestination(state, state.binding, given) ?? undefined
+  const destination = [
+    followed,
+    state.categories.find((category) => category.isDefault)?.id,
+  ].find(
+    (id) =>
+      id !== undefined &&
+      id !== source &&
+      state.drafts[id] !== undefined &&
+      state.categories.some((category) => category.id === id),
+  )
+  // Nothing can take the writing, so it stays where it is.
+  if (destination === undefined) return
   const from = state.drafts[source]
   const to = state.drafts[destination]
   if (from && to && from.rows.some((row) => row.text.length > 0)) {
@@ -356,7 +403,8 @@ export function retireIntoCategory(
   for (const child of state.categories)
     if (child.parentId === source)
       child.parentId = survivor?.parentId === null ? destination : null
-  state.categoryMoves[source] = destination
+  // Older lines follow the way that the dashboard went, so the given one stays on it.
+  state.categoryMoves[source] = destination === followed ? given : destination
   delete state.drafts[source]
   state.categories = state.categories.filter((c) => c.id !== source)
   if (state.selectedCategoryId === source)

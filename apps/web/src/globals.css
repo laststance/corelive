@@ -22,3 +22,9 @@
 html:has([data-row]) {
   overflow-anchor: none;
 }
+
+/* The notice at the lower edge lies on the end of the page. With this room, the last links can be scrolled free.
+   Where a page says by itself what the notice would say, the notice is hidden. */
+body:has([data-notice]):not(:has([data-page-failure], [data-page-news])) {
+  padding-bottom: 5rem;
+}

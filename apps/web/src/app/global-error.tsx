@@ -31,11 +31,7 @@ import {
 
 // It imports nothing but React and files that import nothing else, and the picture is only an address.
 import { SITE_FAILURE_TITLE } from '@/components/failureTitles'
-import {
-  describeFailure,
-  describeLastTry,
-  useRecovery,
-} from '@/hooks/useRecovery'
+import { describeFailure, describeNext, useRecovery } from '@/hooks/useRecovery'
 import { isConnectionError } from '@/lib/isConnectionError'
 import { forgetTry, isAfterTry, noteTry } from '@/lib/lastTry'
 
@@ -72,6 +68,10 @@ const STYLES = `
   .ge-main { padding-top: 48px; }
   .ge-title { font-size: 28px; }
   @media (min-width: 640px) { .ge-main { padding-top: 14vh; } .ge-title { font-size: 36px; } }
+  /* A sentence that gets shorter, or a second line below the button, moves nothing. */
+  .ge-reason-connection { min-height: 2lh; }
+  @media (max-width: 639px) { .ge-reason-connection { min-height: 3lh; } .ge-reason-server { min-height: 2lh; } .ge-status { min-height: 40px !important; } }
+  @media (max-width: 389px) { .ge-reason-site { min-height: 2lh; } }
   @media (pointer: coarse) { .ge-button { min-height: 44px !important; } .ge-link { display: inline-flex; align-items: center; min-height: 44px; } }
   @media (prefers-color-scheme: dark) { :root:not([data-mode='light']) { ${DARK_RULES} } }
   :root[data-mode='dark'] { ${DARK_RULES} }
@@ -304,6 +304,11 @@ const GlobalError = function GlobalError({
     reopen: loadAgain,
   })
   const { state, isTrying, lastTry, tryAgain } = recovery
+  const cause = isConnectionError(error)
+    ? 'connection'
+    : error.digest === undefined
+      ? 'site'
+      : 'server'
   const pageRef = useRef<HTMLDivElement>(null)
   /** Without a connection, or an answer, every link of this website leads to the error page of the browser. */
   const hasSite = state === 'failed' && lastTry?.result !== 'silent'
@@ -363,21 +368,17 @@ const GlobalError = function GlobalError({
               {SITE_FAILURE_TITLE}
             </h1>
             <div role="alert">
-              <p style={descriptionStyle} className="ge-text">
-                {describeFailure(
-                  recovery,
-                  isConnectionError(error)
-                    ? 'connection'
-                    : error.digest === undefined
-                      ? 'site'
-                      : 'server',
-                )}
+              <p
+                style={descriptionStyle}
+                className={`ge-text ge-reason-${cause}`}
+              >
+                {describeFailure(recovery, cause)}
               </p>
               <p style={descriptionStyle} className="ge-text">
                 {/* Only the signed-in pages can hold changes of finished lines. */}
                 {/^\/(?:exp|home|settings)\b/.test(pathname)
                   ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
-                  : 'If you use CoreLive on your Mac, it goes on working.'}
+                  : 'CoreLive on your Mac still works.'}
               </p>
             </div>
             <div style={actionsStyle}>
@@ -401,8 +402,8 @@ const GlobalError = function GlobalError({
                 </a>
               ) : null}
             </div>
-            <p role="status" style={statusStyle} className="ge-text">
-              {describeLastTry(
+            <p role="status" style={statusStyle} className="ge-text ge-status">
+              {describeNext(
                 recovery,
                 'Wait a few minutes, then try once more.',
               )}
@@ -411,8 +412,9 @@ const GlobalError = function GlobalError({
             {state === 'failed' ? (
               <div style={noteStyle} className="ge-text ge-note">
                 <p style={lineStyle}>
-                  Does it keep failing? An extension of your browser can stop
-                  the site. A private window shows whether it is one.
+                  Does it keep failing? Open this address in a private window.
+                  If it works there, an extension of your browser can be the
+                  cause.
                 </p>
                 <p style={lineStyle}>
                   <a
@@ -430,7 +432,7 @@ const GlobalError = function GlobalError({
                   You need an account there, and everybody can read the report.
                 </p>
                 <p style={lineStyle}>
-                  CoreLive for Mac is there too, without an account:{' '}
+                  CoreLive for Mac needs no website and no account:{' '}
                   <a
                     href="https://github.com/laststance/corelive/releases/latest"
                     style={linkStyle}

@@ -102,6 +102,30 @@ function listMonthLabels(days: ReturnType<typeof listGridDays>) {
 }
 
 /**
+ * Finds the days that get a ring: the fullest one of each month. One day alone is not the fullest of anything, also when
+ * its month is over.
+ *
+ * {@link HeatmapGrid} draws the rings, and {@link ContributionGraph} explains them only when there are some.
+ * @example findMonthPeaks(dataByDate) // => new Set(['2026-12-30'])
+ */
+export function findMonthPeaks(
+  dataByDate: ReadonlyMap<string, { count: number }>,
+): Set<string> {
+  const peaks = calcMonthlyMaxDates(dataByDate)
+  const daysWithLines = [...dataByDate]
+    .filter(([, { count }]) => count > 0)
+    .map(([day]) => day)
+  for (const peak of peaks)
+    if (
+      !daysWithLines.some(
+        (day) => day !== peak && day.slice(0, 7) === peak.slice(0, 7),
+      )
+    )
+      peaks.delete(peak)
+  return peaks
+}
+
+/**
  * Draws one cell per day of the year as an SVG, with month and weekday names and one tooltip.
  *
  * {@link ContributionGraph} renders it. Which days exist depends on the dates only and never on a
@@ -134,21 +158,10 @@ export function HeatmapGrid({
     return (): void => window.removeEventListener('keydown', hide)
   }, [describedDay])
   const days = listGridDays(firstMonday, firstDay, lastDay)
-  const monthPeaks = calcMonthlyMaxDates(dataByDate)
+  const monthPeaks = findMonthPeaks(dataByDate)
   const described = days.find(({ day }) => day === describedDay)
   const describedCount = dataByDate.get(describedDay ?? '')?.count ?? 0
   const today = useLocalDayKey()
-  // One day alone is not the fullest of anything, also when its month is over.
-  const daysWithLines = [...dataByDate]
-    .filter(([, { count }]) => count > 0)
-    .map(([day]) => day)
-  for (const peak of monthPeaks)
-    if (
-      !daysWithLines.some(
-        (day) => day !== peak && day.slice(0, 7) === peak.slice(0, 7),
-      )
-    )
-      monthPeaks.delete(peak)
   /** Names a day without a line.
    * @example nameEmptyDay('2026-12-31') // => 'rest day'
    */

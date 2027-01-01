@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client'
 import { Copy } from 'lucide-react'
+import Link from 'next/link'
 import { useState } from 'react'
 import { match, P } from 'ts-pattern'
 
@@ -92,10 +93,22 @@ export function CopyLinesButton({
           .with('idle', () => null)
           .with('copying', () => 'Copying…')
           .with(P.number, (count) => `${describeDayCount(count)} copied.`)
-          .with(
-            'refused',
-            () =>
-              'The browser did not allow it. Select the lines and copy them.',
+          .with('refused', () =>
+            // Of the lines that had to be read first, most do not stand on the page.
+            typeof tasks === 'function' ? (
+              <>
+                The browser did not allow it. Download as text in{' '}
+                <Link
+                  href="/settings"
+                  className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Settings
+                </Link>{' '}
+                has all your lines.
+              </>
+            ) : (
+              'The browser did not allow it. Select the lines and copy them.'
+            ),
           )
           .with(
             'unreachable',
