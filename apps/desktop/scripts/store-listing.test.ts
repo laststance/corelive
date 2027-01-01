@@ -122,6 +122,21 @@ test('the listing and the privacy page make the same promise about who reads lin
   expect(page).toContain(promise)
 })
 
+// Value: protects=knowing who gets a finished line; fails_when=one of the two leaves out a company or the AI agents, or says again that nobody else gets lines; no_claim=that the list is complete, which a person has to check when a company is added.
+test('the listing and the privacy page name the same receivers of lines', () => {
+  // Arrange
+  const receivers =
+    'Apart from Vercel and Neon, the companies that run the website and the database, and an AI agent that you connect, nobody gets your lines.'
+  const page = read(
+    join(repository, 'apps/web/src/app/(site)/privacy/page.tsx'),
+  ).replace(/\s+/g, ' ')
+
+  // Assert
+  expect(field('Description')).toContain(receivers)
+  expect(page).toContain(receivers)
+  expect(page).not.toMatch(/to nobody else/)
+})
+
 // Value: protects=the way to help, from the store and from the extension; fails_when=a link leaves www.corelive.app or its page is gone; no_claim=that the website answers.
 test('every link of the listing and of the extension leads to a page of www.corelive.app', () => {
   // Arrange

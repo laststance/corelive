@@ -431,7 +431,7 @@ export function SignUpForm({
           </OtherForm>
         </p>
         <p>
-          Nothing leaves your Mac before you connect it.{' '}
+          Your lines go to the account only after you connect your Mac.{' '}
           <Link href="/privacy" target="_blank" className={AUTH_LINK_CLASS}>
             What CoreLive keeps
             <span className="sr-only"> (opens in a new tab)</span>
