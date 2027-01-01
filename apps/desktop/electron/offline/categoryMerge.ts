@@ -57,6 +57,7 @@ import {
   SUPPRESSING_KINDS,
   type CategoryContext,
 } from './categoryState'
+import { dashboardCategory } from './effectiveCategory'
 
 /** What the server told the desktop about one account's categories. */
 export interface CategoryMergeInput {
@@ -322,12 +323,15 @@ function noteDeletedOnBothSides(
 ): void {
   const chosen = findDestination(state, binding, localId)
   if (chosen !== null && chosen !== destination)
-    for (const [id, completion] of Object.entries(state.completions))
-      if (completion.remote?.categoryId === localId)
+    for (const [id, completion] of Object.entries(state.completions)) {
+      const { remote } = completion
+      // An earlier deletion can have brought the line there.
+      if (remote && dashboardCategory(state, remote.categoryId) === localId)
         state.completions[id] = {
           ...completion,
-          remote: { ...completion.remote, categoryId: chosen },
+          remote: { ...remote, categoryId: chosen },
         }
+    }
   binding.deletionReceipts[localId] = destination
 }
 

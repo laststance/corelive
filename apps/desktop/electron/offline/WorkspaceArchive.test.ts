@@ -1209,68 +1209,82 @@ describe('A finished task can move to another category', () => {
   )
 
   // Value: protects=the question when two Macs delete a category into different ones; fails_when=the move that goes with this deletion passes for refused by the other deletion only, and replaces it unseen; no_claim=the server, whose answers are written by hand here.
-  test('a task whose category two Macs have deleted into different ones is asked about', async () => {
-    // Arrange — "Work" goes into "General" here. Another Mac has deleted it into "Garden" before.
-    const { file, service } = await createFixture((workspace) => {
-      connect(workspace)
-      addGarden(workspace)
-      workspace.completions[id] = completion({
-        id,
-        title: 'Send the invoice',
-        categoryId: categoryUuid(2),
-        remote: {
-          completionId: id,
-          revision: 1,
-          cancelled: false,
+  test.each([
+    { way: 'that stands in it', known: categoryUuid(2) },
+    {
+      way: 'that an earlier deletion has brought there',
+      known: categoryUuid(4),
+    },
+  ])(
+    'a task $way is asked about when two Macs have deleted the category into different ones',
+    async ({ known }) => {
+      // Arrange — "Work" goes into "General" here. Another Mac has deleted it into "Garden" before.
+      const { file, service } = await createFixture((workspace) => {
+        connect(workspace)
+        addGarden(workspace)
+        // "Home" went into "Work" before, and the Dashboard knows that.
+        workspace.categoryMoves = { [categoryUuid(4)]: categoryUuid(2) }
+        workspace.binding!.deletionReceipts = {
+          [categoryUuid(4)]: categoryUuid(2),
+        }
+        workspace.completions[id] = completion({
+          id,
+          title: 'Send the invoice',
           categoryId: categoryUuid(2),
-          title: 'Send the invoice',
-          completedAt: now - 10 * DAY,
-        },
+          remote: {
+            completionId: id,
+            revision: 1,
+            cancelled: false,
+            categoryId: known,
+            title: 'Send the invoice',
+            completedAt: now - 10 * DAY,
+          },
+        })
       })
-    })
-    await service.execute(deleteWork())
-    await service.reconcileCategories({
-      accountId: 'account-a',
-      displayEmail: null,
-      categories: [
-        { id: 1, name: 'General', isDefault: true },
-        { id: 3, name: 'Garden', isDefault: false },
-      ].map((category) => ({
-        ...category,
-        color: 'blue' as const,
-        parentId: null,
-        removed: false,
-      })),
-      deletions: [{ sourceId: 2, destinationId: 3 }],
-    })
-    const [moved] = await service.markSentBatch('account-a', 16)
+      await service.execute(deleteWork())
+      await service.reconcileCategories({
+        accountId: 'account-a',
+        displayEmail: null,
+        categories: [
+          { id: 1, name: 'General', isDefault: true },
+          { id: 3, name: 'Garden', isDefault: false },
+        ].map((category) => ({
+          ...category,
+          color: 'blue' as const,
+          parentId: null,
+          removed: false,
+        })),
+        deletions: [{ sourceId: 2, destinationId: 3 }],
+      })
+      const [moved] = await service.markSentBatch('account-a', 16)
 
-    // Act
-    await service.acceptReceipts('account-a', [
-      {
-        kind: 'completion',
-        operationId: moved!.operation.operationId,
-        completionId: id,
-        revision: moved!.operation.revision,
-        status: 'rejected',
-        reason: 'conflict',
-        projection: {
+      // Act
+      await service.acceptReceipts('account-a', [
+        {
+          kind: 'completion',
+          operationId: moved!.operation.operationId,
           completionId: id,
-          revision: 2,
-          cancelled: false,
-          categoryId: 3,
-          title: 'Send the invoice',
-          completedAt: now - 10 * DAY,
+          revision: moved!.operation.revision,
+          status: 'rejected',
+          reason: 'conflict',
+          projection: {
+            completionId: id,
+            revision: 2,
+            cancelled: false,
+            categoryId: 3,
+            title: 'Send the invoice',
+            completedAt: now - 10 * DAY,
+          },
         },
-      },
-    ])
+      ])
 
-    // Assert
-    expect(await service.markSentBatch('account-a', 16)).toEqual([])
-    expect(Object.values((await file.read()).outbox)).toMatchObject([
-      { state: 'blocked', failure: 'conflict' },
-    ])
-  })
+      // Assert
+      expect(await service.markSentBatch('account-a', 16)).toEqual([])
+      expect(Object.values((await file.read()).outbox)).toMatchObject([
+        { state: 'blocked', failure: 'conflict' },
+      ])
+    },
+  )
 
   // Value: protects=the category that somebody chooses for an older task, two deletions later; fails_when=the Dashboard seems to have it there already; no_claim=the server, whose answers are written by hand here.
   test('a task goes for good where somebody puts it, also when its first category is gone and the next one waits', async () => {
