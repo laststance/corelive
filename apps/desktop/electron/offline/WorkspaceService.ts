@@ -1382,21 +1382,8 @@ export class WorkspaceService {
               isConflict: conflicts.has(completion.id),
             },
           )
-        // 0.40.0 and older asked also when the two versions were the same.
-        if (
-          conflicts.has(completion.id) &&
-          isAlreadySo(state, completion, wireCopy)
-        ) {
-          for (const [id, { operation, failure }] of Object.entries(
-            state.outbox,
-          ))
-            if (
-              operation.completionId === completion.id &&
-              failure === 'conflict'
-            )
-              delete state.outbox[id]
-          completion.revision = wireCopy.revision
-        }
+        if (conflicts.has(completion.id))
+          endEmptyQuestion(state, completion, wireCopy)
         if (
           pending.has(completion.id) ||
           (!completion.restored && completion.undoUntil >= this.now()) ||
@@ -2797,6 +2784,25 @@ function isAlreadySo(
     completion.completedAt === theirs.completedAt &&
     completion.cancelled === theirs.cancelled
   )
+}
+
+/**
+ * Takes back the question about a task when the dashboard has it exactly as this Mac has it now.
+ *
+ * 0.40.0 and older also asked then, and such a question can still be in the file.
+ *
+ * @example endEmptyQuestion(state, completion, checkpoint.identities[completion.id])
+ */
+function endEmptyQuestion(
+  state: OfflineWorkspace,
+  completion: OfflineCompletion,
+  theirs: CompletionProjection | null | undefined,
+): void {
+  if (!isAlreadySo(state, completion, theirs)) return
+  for (const [id, { operation, failure }] of Object.entries(state.outbox))
+    if (operation.completionId === completion.id && failure === 'conflict')
+      delete state.outbox[id]
+  completion.revision = theirs.revision
 }
 
 /** Whether this Mac has a local category for one of the dashboard's.
