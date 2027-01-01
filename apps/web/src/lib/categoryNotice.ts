@@ -1,6 +1,14 @@
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 
 import type { CategoryColor, DeletedCategory } from '@/server/schemas/category'
+
+/** What a person can change about a category. */
+type CategoryValues = Partial<{
+  name: string
+  color: CategoryColor
+  parentId: number | null
+}>
 
 /** What takes the last change of a category back. */
 export type CategoryUndo =
@@ -8,8 +16,10 @@ export type CategoryUndo =
   | {
       kind: 'edit'
       id: number
-      /** How it was before. */
-      data: { name?: string; color: CategoryColor; parentId?: number | null }
+      /** What was changed, as it was before. */
+      before: CategoryValues
+      /** What was changed, as it is now. Undo leaves it alone when somebody else has changed it since. */
+      after: CategoryValues
     }
   | {
       kind: 'delete'
@@ -24,27 +34,37 @@ interface CategoryNotice {
   undo?: CategoryUndo
 }
 
-let notice: CategoryNotice | null = null
+/**
+ * The news of each account. An account has a query client of its own, so the next person in this tab never sees
+ * a name of the one before, also when an answer arrives after the sign-out.
+ */
+const notices = new WeakMap<QueryClient, CategoryNotice>()
 const listeners = new Set<() => void>()
 
 /**
  * Says what became of a change of the categories.
  *
  * The forms call it after the server has answered. The news live outside of them, because each form is gone
- * by then: {@link CategoryNoticeLine} shows them in "Manage categories" and, after that, in the sidebar.
+ * by then: `CategoryNoticeLine` shows them in "Manage categories" and, after that, in the sidebar.
+ * @param queryClient - The one that the change was sent with.
  * @param next - The news, or null to take them away.
- * @example setCategoryNotice({ text: 'Garden is added.', undo: { kind: 'create', id: 9, name: 'Garden' } })
+ * @example setCategoryNotice(queryClient, { text: 'Garden is added.', undo: { kind: 'create', id: 9, name: 'Garden' } })
  */
-export function setCategoryNotice(next: CategoryNotice | null): void {
-  notice = next
+export function setCategoryNotice(
+  queryClient: QueryClient,
+  next: CategoryNotice | null,
+): void {
+  if (next) notices.set(queryClient, next)
+  else notices.delete(queryClient)
   for (const listener of listeners) listener()
 }
 
 /** Takes news away that offer nothing to press, when the place they were said in closes.
- * @example forgetPlainNotice()
+ * @example forgetPlainNotice(queryClient)
  */
-export function forgetPlainNotice(): void {
-  if (notice && !notice.undo) setCategoryNotice(null)
+export function forgetPlainNotice(queryClient: QueryClient): void {
+  const notice = notices.get(queryClient)
+  if (notice && !notice.undo) setCategoryNotice(queryClient, null)
 }
 
 /** Subscribes {@link useCategoryNotice} to {@link setCategoryNotice}. */
@@ -55,14 +75,15 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-/** Reads the news about the last change of a category.
+/** Reads the news about the last change of a category in this account.
  * @returns The news, or null; always null on the server.
  * @example const notice = useCategoryNotice()
  */
 export function useCategoryNotice(): CategoryNotice | null {
+  const queryClient = useQueryClient()
   return useSyncExternalStore(
     subscribe,
-    () => notice,
+    () => notices.get(queryClient) ?? null,
     () => null,
   )
 }

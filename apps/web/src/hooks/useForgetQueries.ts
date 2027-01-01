@@ -23,7 +23,7 @@ export function useForgetQueries(): () => void {
     openStorage()?.removeItem(PERSISTED_QUERY_STORAGE_KEY)
     forgetKeptUndos()
     // The name of a category and its Undo belong to the account too.
-    setCategoryNotice(null)
+    setCategoryNotice(queryClient, null)
     tellTabsToForget()
   }
 }

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
 
@@ -19,6 +20,16 @@ import {
   isNameRefusal,
 } from './CategoryCreationForm'
 import { categoryFormError } from './categoryFormError'
+
+/** The values of some fields of a category.
+ * @example pick(work, ['name']) // => { name: 'Work' }
+ */
+function pick(
+  values: Pick<CategoryWithCount, 'name' | 'color' | 'parentId'>,
+  fields: readonly ('name' | 'color' | 'parentId')[],
+): Partial<Pick<CategoryWithCount, 'name' | 'color' | 'parentId'>> {
+  return Object.fromEntries(fields.map((field) => [field, values[field]]))
+}
 
 /**
  * Everything about one category, opened in the place of its row: name, color, parent, a new subcategory and
@@ -50,6 +61,7 @@ export function CategoryEditor({
   onAddSubcategory?: () => void
   onDelete?: () => void
 }) {
+  const queryClient = useQueryClient()
   const isOpenRef = useRef(true)
   useInitialEffect(() => {
     isOpenRef.current = true
@@ -96,28 +108,22 @@ export function CategoryEditor({
     }
     setForm((current) => ({ ...current, error: '' }))
     const name = form.name.trim()
+    // Only what was changed is sent, so a change that a Mac makes at the same time stays.
+    const changed = (['name', 'color', 'parentId'] as const).filter(
+      (field) => (field === 'name' ? name : form[field]) !== category[field],
+    )
+    const after = pick({ ...form, name }, changed)
     try {
-      await updateMutation.mutateAsync({
-        id: category.id,
-        data: category.isDefault
-          ? { color: form.color }
-          : { name, color: form.color, parentId: form.parentId },
-      })
-      setCategoryNotice({
-        text:
-          name === category.name
-            ? `${name} is saved.`
-            : `${category.name} is called ${name} now.`,
+      await updateMutation.mutateAsync({ id: category.id, data: after })
+      setCategoryNotice(queryClient, {
+        text: changed.includes('name')
+          ? `${category.name} is called ${name} now.`
+          : `${name} is saved.`,
         undo: {
           kind: 'edit',
           id: category.id,
-          data: category.isDefault
-            ? { color: category.color }
-            : {
-                name: category.name,
-                color: category.color,
-                parentId: category.parentId,
-              },
+          before: pick(category, changed),
+          after,
         },
       })
       onClose()
@@ -158,6 +164,8 @@ export function CategoryEditor({
           aria-label="Rename category"
           autoFocus
           value={form.name}
+          // Typed on, it would be lost when the answer closes the form.
+          readOnly={updateMutation.isPending}
           error={form.error || nameProblem}
           isNameWrong={form.error ? form.isNameWrong : nameProblem !== null}
           onNameChange={(name) =>

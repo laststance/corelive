@@ -72,7 +72,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
+const { queryClient } = vi.hoisted(() => ({ queryClient: {} }))
 vi.mock('@tanstack/react-query', () => ({
+  // The message about the last change belongs to the client of the account.
+  useQueryClient: () => queryClient,
   useQuery: () => ({ data: { categories: currentCategories.rows } }),
 }))
 vi.mock('@/lib/orpc/client-query', () => ({

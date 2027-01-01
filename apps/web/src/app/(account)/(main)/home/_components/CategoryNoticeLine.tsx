@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { match } from 'ts-pattern'
 
@@ -8,7 +9,9 @@ import {
   useCategoryNotice,
   type CategoryUndo,
 } from '@/lib/categoryNotice'
+import { orpc } from '@/lib/orpc/client-query'
 import { cn } from '@/lib/utils'
+import type { CategoryWithCount } from '@/server/schemas/category'
 
 import { categoryFormError } from './categoryFormError'
 import { describeDayCount } from './describeDayCount'
@@ -22,6 +25,7 @@ import { followCategory } from './journalLink'
  * @example <CategoryNoticeLine />
  */
 export function CategoryNoticeLine({ className }: { className?: string }) {
+  const queryClient = useQueryClient()
   const notice = useCategoryNotice()
   const textRef = useRef<HTMLParagraphElement>(null)
   const [isUndoing, setIsUndoing] = useState(false)
@@ -37,17 +41,31 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
   const takeBack = async (undo: CategoryUndo): Promise<string> =>
     match(undo)
       .with({ kind: 'create' }, async ({ id, name }) => {
-        await deleteMutation.mutateAsync({ id })
+        const { movedToCategoryId } = await deleteMutation.mutateAsync({ id })
+        followCategory(id, movedToCategoryId)
         return `${name} is gone again.`
       })
-      .with({ kind: 'edit' }, async ({ id, data }) => {
-        await updateMutation.mutateAsync({ id, data })
+      .with({ kind: 'edit' }, async ({ id, before, after }) => {
+        const { categories } = await queryClient.fetchQuery({
+          ...orpc.category.list.queryOptions({}),
+          staleTime: 0,
+          networkMode: 'always',
+          retry: false,
+        })
+        const now = categories.find((category) => category.id === id)
+        // Another tab or a Mac has the last word about what it changed.
+        if (now && !isMatch(now, after))
+          return 'Nothing was undone, because the category was changed again since.'
+        await updateMutation.mutateAsync({ id, data: before })
         return 'The category is as it was before.'
       })
       .with({ kind: 'delete' }, async ({ deleted, wasShown }) => {
-        const { lineCount } = await restoreMutation.mutateAsync(deleted)
+        const { name, lineCount } = await restoreMutation.mutateAsync(deleted)
         if (wasShown) followCategory(deleted.destinationId, deleted.id)
-        return describeReturn(deleted.name, lineCount, deleted.lines.length)
+        return describeReturn(
+          { before: deleted.name, now: name },
+          deleted.lines.length - lineCount,
+        )
       })
       .exhaustive()
 
@@ -58,7 +76,7 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
     setRefusal(null)
     try {
       const text = await takeBack(change)
-      setCategoryNotice({ text })
+      setCategoryNotice(queryClient, { text })
       // The button goes away with its news; the next news stand in the same place.
       textRef.current?.focus()
     } catch (failure) {
@@ -105,16 +123,34 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
   )
 }
 
-/** Says what came back with a category, also when a Mac has changed some of its lines meanwhile.
- * @example describeReturn('Work', 80, 86) // => 'Work is back with 80 of its 86 finished lines. A Mac has changed the others since.'
+/** Whether a category still has the values that a change gave it.
+ * @example isMatch(work, { color: 'rose' }) // => true
+ */
+function isMatch(
+  category: CategoryWithCount,
+  values: Extract<CategoryUndo, { kind: 'edit' }>['after'],
+): boolean {
+  return (
+    (values.name === undefined || values.name === category.name) &&
+    (values.color === undefined || values.color === category.color) &&
+    (values.parentId === undefined || values.parentId === category.parentId)
+  )
+}
+
+/** Says what came back with a category: under which name, and whether a Mac has changed some of its lines meanwhile.
+ * @param name - The name before the deletion, and the one it has now.
+ * @param leftCount - Lines that stay where they are, because somebody has changed them since.
+ * @example describeReturn({ before: 'Work', now: 'Work 2' }, 0) // => 'Work is back as Work 2, because its name is taken by now.'
  */
 function describeReturn(
-  name: string,
-  lineCount: number,
-  oldCount: number,
+  name: { before: string; now: string },
+  leftCount: number,
 ): string {
-  if (oldCount === 0) return `${name} is back.`
-  if (lineCount === oldCount)
-    return `${name} is back with its ${describeDayCount(lineCount)}.`
-  return `${name} is back with ${lineCount} of its ${describeDayCount(oldCount)}. A Mac has changed the others since.`
+  const back =
+    name.now === name.before
+      ? `${name.before} is back with its lines.`
+      : `${name.before} is back as ${name.now}, because its name is taken by now.`
+  return leftCount === 0
+    ? back
+    : `${back} ${describeDayCount(leftCount)} ${leftCount === 1 ? 'was' : 'were'} changed on a Mac since, and ${leftCount === 1 ? 'stays' : 'stay'} where ${leftCount === 1 ? 'it is' : 'they are'}.`
 }

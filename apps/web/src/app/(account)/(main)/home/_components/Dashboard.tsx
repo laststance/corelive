@@ -19,7 +19,8 @@ import { shiftIsoDate } from '@/lib/shiftIsoDate'
 import { cn } from '@/lib/utils'
 
 import { useActivityRange } from './activityRange'
-import { CompletedTodos } from './CompletedTodos'
+import { getJournalRowId } from './CompletedJournalRow'
+import { CompletedTodos, NewJournal } from './CompletedTodos'
 import { ContributionGraph, HeatmapPlaceholder } from './ContributionGraph'
 import { HomeSection } from './HomeSection'
 import { INLINE_BUTTON_CLASS } from './inlineButton'
@@ -80,8 +81,7 @@ function DashboardColumns({
 }: {
   today: React.ReactNode
   activity: React.ReactNode
-  /** A new account has nothing to look up yet. */
-  journal?: React.ReactNode
+  journal: React.ReactNode
 }) {
   return (
     <div className="@container/dashboard min-w-0">
@@ -93,7 +93,7 @@ function DashboardColumns({
             {activity}
           </div>
         </div>
-        {journal ? <div className="min-w-0">{journal}</div> : null}
+        <div className="min-w-0">{journal}</div>
       </div>
     </div>
   )
@@ -127,7 +127,7 @@ function HeadingPlaceholder({
 /**
  * Answers three questions: what the person finished today, what the year looks like, and where a line from
  * before is. {@link DashboardContent} renders it below the page header. Today, the year and the last days
- * share one snapshot. An account without any line has the first steps and the empty year, and nothing else.
+ * share one snapshot. An account without any line has the first steps and the empty year, and nothing to filter.
  *
  * @returns The dashboard or a loading state while Clerk and query restoration settle.
  * @example
@@ -286,13 +286,15 @@ export const Dashboard = function Dashboard() {
         </Suspense>
       }
       journal={
-        isNewAccount ? undefined : (
+        isNewAccount ? (
+          <NewJournal />
+        ) : (
           <CompletedTodos
             categories={categoryData?.categories}
             hasActivityData={activity.hasData}
             firstDay={activity.firstDay}
             isRetriedAbove={isUnreachable}
-            dayAbove={today.lines.length > 0 ? today.day : null}
+            rowsAbove={new Set(today.shownLines.map(getJournalRowId))}
             countByDay={
               activity.isCurrentDay
                 ? (day) => activity.dataByDate.get(day)?.count

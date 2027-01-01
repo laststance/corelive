@@ -581,9 +581,13 @@ export async function removeCategoryInTransaction(
     .from(skillNodeTable)
     .where(eq(skillNodeTable.categoryId, id))
   // The receipt commits with deletion, preserving the chosen destination for other hosts.
-  await tx
-    .insert(categoryDeletionTable)
-    .values({ userId, sourceId: id, destinationId: targetId })
+  const receipt = requireRow(
+    await tx
+      .insert(categoryDeletionTable)
+      .values({ userId, sourceId: id, destinationId: targetId })
+      .returning({ id: categoryDeletionTable.id }),
+    'category.delete.receipt',
+  )
   requireRow(
     await tx
       .delete(categoryTable)
@@ -596,6 +600,7 @@ export async function removeCategoryInTransaction(
     movedToCategoryId: targetId,
     promotedCategoryIds: children.map((child) => child.id),
     deleted: {
+      receiptId: receipt.id,
       id,
       name: existing.name,
       // The column takes any text, so an old row can hold another color. It comes back blue, like the

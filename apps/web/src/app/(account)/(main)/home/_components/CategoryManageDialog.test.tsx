@@ -25,7 +25,6 @@ import {
 } from 'vitest'
 
 import type * as CategorySyncModule from '@/lib/category-sync-channel'
-import { setCategoryNotice } from '@/lib/categoryNotice'
 import { orpc } from '@/lib/orpc/client-query'
 import type { CategoryWithCount } from '@/server/schemas/category'
 import {
@@ -151,7 +150,6 @@ afterAll(() => orpcServer.close())
 
 beforeEach(() => {
   vi.clearAllMocks()
-  setCategoryNotice(null)
   resetOrpcServer()
 })
 
@@ -942,7 +940,7 @@ describe('the way back after a change of the categories', () => {
 
     // Assert
     expect(
-      await screen.findByText('Work is back with its 2 finished lines.'),
+      await screen.findByText('Work is back with its lines.'),
     ).toBeVisible()
     expect(readCategories().map(({ id, parentId }) => [id, parentId])).toEqual([
       [1, null],
@@ -994,7 +992,9 @@ describe('the way back after a change of the categories', () => {
     // Assert
     expect(await screen.findByText(/^Could not confirm/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(await screen.findByText('Work is back.')).toBeVisible()
+    expect(
+      await screen.findByText('Work is back with its lines.'),
+    ).toBeVisible()
     expect(toast.error).not.toHaveBeenCalled()
   })
 })
@@ -1049,5 +1049,78 @@ test('Escape and the cross ask for a changed name first', async () => {
   expect(onOpenChange).not.toHaveBeenCalled()
   expect(screen.getByRole('textbox', { name: 'Rename category' })).toHaveValue(
     'Work and study',
+  )
+})
+
+// Value: protects=a slow answer closes only its own form; fails_when=the name that is typed for another category goes away with it; no_claim=the focus, which stays where the person is.
+test('a change that is saved late does not close the form of another category', async () => {
+  // Arrange: Work is on its way to the server when the person cancels and goes on with Home.
+  const user = userEvent.setup()
+  await renderDialog([
+    defaultCategory,
+    buildCategory(),
+    buildCategory({ id: 13, name: 'Home' }),
+  ])
+  const release = holdRequests()
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  await user.type(
+    screen.getByRole('textbox', { name: 'Rename category' }),
+    ' and study{Enter}',
+  )
+  await user.click(screen.getByRole('button', { name: 'Cancel editing' }))
+  await user.click(screen.getByRole('button', { name: 'Edit Home' }))
+  await user.type(
+    screen.getByRole('textbox', { name: 'Rename category' }),
+    ' and garden',
+  )
+
+  // Act
+  release()
+  await screen.findByText('Work is called Work and study now.')
+
+  // Assert
+  expect(screen.getByRole('textbox', { name: 'Rename category' })).toHaveValue(
+    'Home and garden',
+  )
+})
+
+// Value: protects=Undo never writes over what a Mac has changed since; fails_when=the old color comes back although somebody chose a third one; no_claim=two changes in the same moment, where the last one wins.
+test('Undo leaves a category alone that was changed again since', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  await user.click(screen.getByRole('button', { name: 'Select rose color' }))
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await screen.findByText('Work is saved.')
+  resetOrpcServer([defaultCategory, buildCategory({ color: 'violet' })])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Undo' }))
+
+  // Assert
+  expect(
+    await screen.findByText(
+      'Nothing was undone, because the category was changed again since.',
+    ),
+  ).toBeVisible()
+  expect(readCategories()[1]).toMatchObject({ color: 'violet' })
+})
+
+// Value: protects=a change of one thing sends one thing; fails_when=an old name is written over the new one of a Mac; no_claim=how the server merges.
+test('a new color does not write the name again', async () => {
+  // Arrange: a Mac renames the category while its form is open here.
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  await user.click(screen.getByRole('button', { name: 'Select rose color' }))
+  resetOrpcServer([defaultCategory, buildCategory({ name: 'Jobs' })])
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  // Assert
+  await waitFor(() =>
+    expect(readCategories()[1]).toMatchObject({ name: 'Jobs', color: 'rose' }),
   )
 })

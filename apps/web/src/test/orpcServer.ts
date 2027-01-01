@@ -242,6 +242,7 @@ const remove = os
       movedToCategoryId,
       promotedCategoryIds,
       deleted: {
+        receiptId: existing.id,
         id: existing.id,
         name: existing.name,
         color: existing.color,
@@ -261,7 +262,7 @@ const remove = os
 
 const restore = os
   .input(DeletedCategorySchema)
-  .output(z.object({ lineCount: z.number() }))
+  .output(z.object({ name: z.string(), lineCount: z.number() }))
   .handler(({ input }) => {
     if (categories.some((category) => category.id === input.id))
       throw new ORPCError('CONFLICT', {
@@ -287,7 +288,7 @@ const restore = os
           : category,
       )
       .sort((left, right) => left.id - right.id)
-    return { lineCount: input.lines.length }
+    return { name: input.name, lineCount: input.lines.length }
   })
 
 /** Same keys as `src/server/router.ts`, minus the database-backed and Clerk halves. */

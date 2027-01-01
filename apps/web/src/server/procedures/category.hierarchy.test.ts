@@ -430,6 +430,7 @@ describeIfDb(
         movedToCategoryId: general.id,
         promotedCategoryIds: [corelive.id, client.id],
         deleted: {
+          receiptId: expect.any(Number),
           id: work.id,
           name: 'Work',
           color: 'rose',
@@ -529,6 +530,7 @@ describeIfDb(
           movedToCategoryId: targetId,
           promotedCategoryIds: [corelive.id, client.id, sameNamedChild.id],
           deleted: {
+            receiptId: expect.any(Number),
             id: work.id,
             name: 'Work',
             color: 'rose',

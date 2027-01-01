@@ -68,12 +68,15 @@ interface CompletedTodosProps {
   isRetriedAbove?: boolean
   /** Day of the oldest finished line, or null while it is not known. */
   firstDay?: string | null
-  /** A day whose lines stand right above the journal already; without a filter they are not repeated. */
-  dayAbove?: string | null
+  /** Rows that stand on the page already, in Today; without a filter they are not repeated. See {@link getJournalRowId}. */
+  rowsAbove?: ReadonlySet<string>
 }
 
 /** A field that stays empty this long is a wish to see everything again. */
 const EMPTY_SHOWS_ALL_AFTER_MS = 1_000
+
+/** Stands for a journal that begins with the newest line. */
+const NO_ROWS: ReadonlySet<string> = new Set()
 
 /** Connects the search field with the reason why its text cannot be searched. */
 const SEARCH_ERROR_ID = 'journal-search-error'
@@ -452,32 +455,34 @@ function groupEntriesByDay(
 /**
  * The days of the journal, newest first, and what stands below the last one.
  * {@link CompletedTodosContent} shows it when there are lines.
- * @param dayAbove - The day that stands right above the journal. Without a filter it is not repeated; with one
- *   the journal is an answer of its own, so it has every line.
+ * @param rowsAbove - Rows that Today shows already. Without a filter they are not repeated; with one the
+ *   journal is an answer of its own, so it has every line.
  * @param countByDay - Lines of a whole day. With a filter, that number would not fit the rows.
- * @example <JournalDays entries={entries} isFiltered={false} dayAbove="2026-12-31" pagination={pagination} />
+ * @example <JournalDays entries={entries} isFiltered={false} rowsAbove={rowsAbove} pagination={pagination} />
  */
 function JournalDays({
   entries,
   isFiltered,
-  dayAbove,
+  rowsAbove,
   countByDay,
   pagination,
 }: {
   entries: DayDetailTask[]
   isFiltered: boolean
-  dayAbove: string | null
+  rowsAbove: ReadonlySet<string>
   countByDay: CompletedTodosProps['countByDay']
   pagination: ReturnType<typeof useJournalPagination>
 }) {
-  const days = groupEntriesByDay(entries).filter(
-    ([day]) => isFiltered || day !== dayAbove,
+  const days = groupEntriesByDay(
+    entries.filter(
+      (entry) => isFiltered || !rowsAbove.has(getJournalRowId(entry)),
+    ),
   )
   return (
     <div className="space-y-6">
       {days.length === 0 && !pagination.query.hasNextPage ? (
         <p className="type-body py-2 text-muted-foreground">
-          Every finished line so far is from today.
+          Every finished line so far stands in Today.
         </p>
       ) : null}
       {days.map(([day, dayEntries]) => (
@@ -549,6 +554,33 @@ export function CompletedTodos(props: CompletedTodosProps) {
 }
 
 /**
+ * The journal of a new account: its place, and what will stand there. There is nothing to search yet.
+ * {@link Dashboard} shows it, so that "Journal" and the categories in the sidebar lead somewhere.
+ * @example <NewJournal />
+ */
+export function NewJournal() {
+  return (
+    <div className="border-t">
+      <HomeSection
+        id={JOURNAL_ELEMENT_ID}
+        tabIndex={-1}
+        className="scroll-mt-16 outline-none first:pt-8"
+        aria-labelledby="journal-heading"
+      >
+        <HomeSectionHeader
+          title={
+            <h2 id="journal-heading" className="type-h3">
+              Journal
+            </h2>
+          }
+          description="Every line that you finish is kept here with its day, and you can search all of them."
+        />
+      </HomeSection>
+    </div>
+  )
+}
+
+/**
  * Turns the period in the address into the dates that the server filters by.
  *
  * The Date instances stay the same between unrelated renders, because they are part of the query key.
@@ -613,12 +645,11 @@ function useInitialRetry(
 }
 
 /** Says what the journal begins with.
- * @example describeOrder(false, '2026-12-31') // => 'The days before today, newest first.'
+ * @param isComplete - Nothing of it stands in Today already.
+ * @example describeOrder(false) // => 'Your earlier lines, newest first.'
  */
-function describeOrder(isFiltered: boolean, dayAbove: string | null): string {
-  return isFiltered || dayAbove === null
-    ? 'Newest first.'
-    : 'The days before today, newest first.'
+function describeOrder(isComplete: boolean): string {
+  return isComplete ? 'Newest first.' : 'Your earlier lines, newest first.'
 }
 
 /** Names only the filters that are set, because every other shape would be another query key.
@@ -655,7 +686,7 @@ function CompletedTodosContent({
   hasActivityData = true,
   countByDay,
   firstDay = null,
-  dayAbove = null,
+  rowsAbove = NO_ROWS,
   isRetriedAbove = false,
 }: CompletedTodosProps) {
   const journalRef = useRef<HTMLDivElement>(null)
@@ -844,7 +875,7 @@ function CompletedTodosContent({
         key={viewKey}
         entries={allEntries}
         isFiltered={isFiltered}
-        dayAbove={dayAbove}
+        rowsAbove={rowsAbove}
         countByDay={countByDay}
         pagination={pagination}
       />
@@ -884,8 +915,8 @@ function CompletedTodosContent({
         }
         description={
           <>
-            {describeOrder(isFiltered, dayAbove)} To change or undo a line, open
-            Details in <OpenCoreLive />.
+            {describeOrder(isFiltered || rowsAbove.size === 0)} To change or
+            undo a line, open Details in <OpenCoreLive />.
           </>
         }
       />

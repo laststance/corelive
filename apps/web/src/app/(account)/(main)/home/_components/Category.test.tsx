@@ -64,7 +64,10 @@ vi.mock('next/navigation', () => ({
 const { failure } = vi.hoisted(() => ({
   failure: { current: null as object | null },
 }))
+const { queryClient } = vi.hoisted(() => ({ queryClient: {} }))
 vi.mock('@tanstack/react-query', () => ({
+  // The message about the last change belongs to the client of the account.
+  useQueryClient: () => queryClient,
   useQuery: () => failure.current ?? { data: { categories: CATEGORIES } },
 }))
 vi.mock('@/lib/orpc/client-query', () => ({

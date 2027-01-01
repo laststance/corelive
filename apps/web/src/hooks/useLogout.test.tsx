@@ -63,13 +63,33 @@ test('after logging out the undo of the Skill Tree is not kept', async () => {
 test('after logging out the message about a category is gone', async () => {
   // Arrange
   signOut.mockResolvedValue(undefined)
-  const { result: notice } = renderHook(useCategoryNotice)
-  act(() => setCategoryNotice({ text: 'Work is deleted.' }))
+  const { result, queryClient } = openSignedInPage()
+  const { result: notice } = renderHook(useCategoryNotice, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  })
+  act(() => setCategoryNotice(queryClient, { text: 'Work is deleted.' }))
   expect(notice.current).toEqual({ text: 'Work is deleted.' })
-  const { result } = openSignedInPage()
 
   // Act
   await act(async () => result.current.logOut())
+
+  // Assert
+  expect(notice.current).toBeNull()
+})
+
+test('an answer that comes after the sign-out says nothing to the next account', () => {
+  // Arrange: each account has a query client of its own.
+  const [lastAccount, nextAccount] = [new QueryClient(), new QueryClient()]
+  const { result: notice } = renderHook(useCategoryNotice, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={nextAccount}>{children}</QueryClientProvider>
+    ),
+  })
+
+  // Act
+  act(() => setCategoryNotice(lastAccount, { text: 'Work is deleted.' }))
 
   // Assert
   expect(notice.current).toBeNull()

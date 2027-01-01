@@ -417,6 +417,21 @@ export const syncReceipts = authMiddleware
     }
   })
 
+/** Reads which categories of a person are deleted, and where their lines went.
+ * @example await readDeletions(user.id) // => [{ sourceId: 7, destinationId: 1 }]
+ */
+async function readDeletions(
+  userId: number,
+): Promise<{ sourceId: number; destinationId: number }[]> {
+  return db
+    .select({
+      sourceId: categoryDeletionTable.sourceId,
+      destinationId: categoryDeletionTable.destinationId,
+    })
+    .from(categoryDeletionTable)
+    .where(eq(categoryDeletionTable.userId, userId))
+}
+
 /** Verifies canonical account identity and returns category/deletion data for local preparation.
  * Settings are deliberately absent: their hydrated remote Settings capability owns migration.
  * @example await call(syncBootstrap, undefined, { context })
@@ -424,14 +439,17 @@ export const syncReceipts = authMiddleware
 export const syncBootstrap = authMiddleware
   .output(SyncBootstrapOutputSchema)
   .handler(async ({ context }) => {
+    // A category that is in neither answer would have no destination, and the Mac would put its lines into
+    // General. A deletion can come between two reads, and so can its Undo, which takes the receipt away.
+    // So the receipts are read on both sides of the list.
+    const earlier = await readDeletions(context.user.id)
     const { categories } = await call(listCategories, undefined, { context })
-    const deletions = await db
-      .select({
-        sourceId: categoryDeletionTable.sourceId,
-        destinationId: categoryDeletionTable.destinationId,
-      })
-      .from(categoryDeletionTable)
-      .where(eq(categoryDeletionTable.userId, context.user.id))
+    const later = await readDeletions(context.user.id)
+    const deletions = [
+      ...new Map(
+        [...earlier, ...later].map((deletion) => [deletion.sourceId, deletion]),
+      ).values(),
+    ]
     return {
       accountId: context.user.clerkId,
       categories: categories.map((category) =>

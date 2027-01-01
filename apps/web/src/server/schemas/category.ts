@@ -58,8 +58,6 @@ export const UpdateCategorySchema = z.object({
 })
 
 const IdSchema = z.number().int().positive()
-/** More lines than one person finishes in many years; it only keeps an endless list out. */
-const MAX_RESTORED_ROWS = 200_000
 
 /**
  * What a deletion took apart: the category, and which rows left it.
@@ -69,6 +67,8 @@ const MAX_RESTORED_ROWS = 200_000
  * deletion put it.
  */
 export const DeletedCategorySchema = z.object({
+  /** Names this very deletion. A category can be deleted, come back and be deleted again. */
+  receiptId: IdSchema,
   id: IdSchema,
   name: z.string().trim().min(1).max(30),
   color: CategoryColorSchema,
@@ -76,13 +76,11 @@ export const DeletedCategorySchema = z.object({
   /** Decides the place in the list. */
   createdAt: z.date(),
   destinationId: IdSchema,
-  childIds: z.array(IdSchema).max(MAX_RESTORED_ROWS),
+  childIds: z.array(IdSchema),
   /** Skills that started from the category. */
-  skillIds: z.array(IdSchema).max(MAX_RESTORED_ROWS),
-  todoIds: z.array(IdSchema).max(MAX_RESTORED_ROWS),
+  skillIds: z.array(IdSchema),
+  todoIds: z.array(IdSchema),
   /** Finished lines, each with the revision that the deletion gave it. A line that no Mac sent has none. */
-  lines: z
-    .array(z.tuple([IdSchema, IdSchema.nullable()]))
-    .max(MAX_RESTORED_ROWS),
+  lines: z.array(z.tuple([IdSchema, IdSchema.nullable()])),
 })
 export type DeletedCategory = z.infer<typeof DeletedCategorySchema>

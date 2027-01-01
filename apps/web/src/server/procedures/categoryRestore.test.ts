@@ -124,7 +124,7 @@ describeIfDb('the way back for a deleted category', () => {
     const result = await call(restoreCategory, deleted, options)
 
     // Assert
-    expect(result).toEqual({ lineCount: 2 })
+    expect(result).toEqual({ name: 'Work', lineCount: 2 })
     expect(await readSidebar(options)).toEqual(before)
   })
 
@@ -339,7 +339,7 @@ describeIfDb('the way back for a deleted category', () => {
     const result = await call(restoreCategory, deleted, options)
 
     // Assert
-    expect(result).toEqual({ lineCount: 1 })
+    expect(result).toEqual({ name: 'Work', lineCount: 1 })
     expect(await readSidebar(options)).toEqual([
       expect.objectContaining({ name: 'General', completionCount: 1 }),
       expect.objectContaining({ name: 'Work', completionCount: 1 }),
@@ -364,33 +364,47 @@ describeIfDb('the way back for a deleted category', () => {
     expect(await readSidebar(options)).toHaveLength(2)
   })
 
-  test('a name that another category has taken since is refused, and a later Undo still works', async () => {
+  test('a category whose name is taken by now comes back under the next free one', async () => {
     // Arrange
     const { options } = await createAccount()
     const work = await call(createCategory, { name: 'Work' }, options)
     const { deleted } = await call(deleteCategory, { id: work.id }, options)
-    const other = await call(createCategory, { name: 'Work' }, options)
+    await call(createCategory, { name: 'Work' }, options)
+    await call(createCategory, { name: 'Work 2' }, options)
 
     // Act
-    const refused = call(restoreCategory, deleted, options)
+    const result = await call(restoreCategory, deleted, options)
 
     // Assert
-    await expect(refused).rejects.toMatchObject({
-      code: 'CONFLICT',
-      message:
-        'Another category is called Work by now. Rename it, then press Undo again.',
-    })
-    await call(
-      updateCategory,
-      { id: other.id, data: { name: 'Jobs' } },
-      options,
-    )
-    await call(restoreCategory, deleted, options)
+    expect(result).toEqual({ name: 'Work 3', lineCount: 0 })
     expect((await readSidebar(options)).map(({ name }) => name)).toEqual([
       'General',
+      'Work 3',
       'Work',
-      'Jobs',
+      'Work 2',
     ])
+  })
+
+  // Value: protects=an Undo takes back the deletion that it stands beside; fails_when=an old one, whose answer was lost, brings the category back after a second deletion and takes the way back of that one away; no_claim=the button in the browser.
+  test('an old Undo does not take back a later deletion of the same category', async () => {
+    // Arrange: deleted, back, renamed, and deleted again into the same category.
+    const { options } = await createAccount()
+    const work = await call(createCategory, { name: 'Work' }, options)
+    const first = await call(deleteCategory, { id: work.id }, options)
+    await call(restoreCategory, first.deleted, options)
+    await call(updateCategory, { id: work.id, data: { name: 'Jobs' } }, options)
+    const second = await call(deleteCategory, { id: work.id }, options)
+
+    // Act
+    const oldUndo = call(restoreCategory, first.deleted, options)
+
+    // Assert
+    await expect(oldUndo).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await readSidebar(options)).toHaveLength(1)
+    expect(await call(restoreCategory, second.deleted, options)).toEqual({
+      name: 'Jobs',
+      lineCount: 0,
+    })
   })
 
   test('a person cannot bring back a category of somebody else', async () => {

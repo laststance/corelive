@@ -33,6 +33,8 @@ type Transaction = Parameters<Parameters<typeof runTransaction>[0]>[0]
 
 /** PostgreSQL takes 65,535 values in one statement. */
 const ROWS_PER_STATEMENT = 10_000
+/** The longest name of a category. */
+const NAME_LENGTH = 30
 
 /** Runs a change for a long list of ids in parts that PostgreSQL takes.
  * @returns What all parts answered.
@@ -120,17 +122,54 @@ async function restoreLines(
 }
 
 /**
+ * Finds a name for a category whose own name another one has taken since: "Work 2", like a file on the Mac.
+ * @param categories - What stands there already.
+ * @returns The own name when it is free; 30 characters at most.
+ * @example findFreeName(categories, 'Work', null) // => 'Work 2'
+ */
+function findFreeName(
+  categories: Parameters<typeof validateCategoryAction<number>>[0],
+  ownName: string,
+  parentId: number | null,
+): string {
+  for (let attempt = 1; ; attempt++) {
+    const suffix = attempt === 1 ? '' : ` ${attempt}`
+    let name = ''
+    // Whole characters only, so an emoji is never cut in half.
+    for (const character of ownName) {
+      if (name.length + character.length + suffix.length > NAME_LENGTH) break
+      name += character
+    }
+    name = name.trimEnd() + suffix
+    const verdict = validateCategoryAction(categories, {
+      type: 'create',
+      name,
+      parentId,
+    })
+    if (verdict.ok) return name
+    // Only a name can be changed here; anything else would go on for ever.
+    if (verdict.reason !== 'name-taken-local')
+      throw new ORPCError('CONFLICT', {
+        message: `${ownName} cannot come back here any more.`,
+      })
+  }
+}
+
+/**
  * Takes the deletion of a category back: the category with its old number, place, color and parent, its
  * subcategories, and every line that is still where the deletion put it.
  *
  * The Undo beside "Work is deleted." calls it. The category keeps its number: a Mac that has not asked the
  * server since then finds its category as it was, and a Mac that has asked gets it like a new one.
- * @throws `CONFLICT` when the category is back already, or when another one has its name by now.
- * @example await orpcClient.category.restore(deleted) // => { lineCount: 86 }
+ * @returns The name it has now, and how many lines are in it again.
+ * @throws `CONFLICT` when the category is back already, or was deleted once more since.
+ * @example await orpcClient.category.restore(deleted) // => { name: 'Work', lineCount: 86 }
  */
 export const restoreCategory = authMiddleware
   .input(DeletedCategorySchema)
-  .output(z.object({ lineCount: z.number().int().nonnegative() }))
+  .output(
+    z.object({ name: z.string(), lineCount: z.number().int().nonnegative() }),
+  )
   .handler(async ({ input, context }) => {
     const userId = context.user.id
     try {
@@ -141,6 +180,7 @@ export const restoreCategory = authMiddleware
           .delete(categoryDeletionTable)
           .where(
             and(
+              eq(categoryDeletionTable.id, input.receiptId),
               eq(categoryDeletionTable.userId, userId),
               eq(categoryDeletionTable.sourceId, input.id),
               eq(categoryDeletionTable.destinationId, input.destinationId),
@@ -172,25 +212,20 @@ export const restoreCategory = authMiddleware
             isMain(id) &&
             !categories.some((category) => category.parentId === id),
         )
-        const verdict = validateCategoryAction(
-          // They go back inside, so their names are free again.
+        // They go back inside, so their names are free again.
+        const name = findFreeName(
           categories.filter((category) => !children.includes(category)),
-          { type: 'create', name: input.name, parentId },
+          input.name,
+          parentId,
         )
-        if (!verdict.ok)
-          throw new ORPCError('CONFLICT', {
-            message: `Another category is called ${input.name} by now. Rename it, then press Undo again.`,
-          })
-        const hasNameOfChild = children.some(
-          (child) => child.name === input.name,
-        )
+        const hasNameOfChild = children.some((child) => child.name === name)
         await tx.insert(categoryTable).values({
           id: input.id,
           userId,
           // Until that child is inside, the name is taken at the top level. Nobody can type one this long.
           name: hasNameOfChild
             ? `__corelive_internal_restoring_category_${input.id}__`
-            : input.name,
+            : name,
           color: input.color,
           parentId,
           createdAt: input.createdAt,
@@ -211,7 +246,7 @@ export const restoreCategory = authMiddleware
         if (hasNameOfChild)
           await tx
             .update(categoryTable)
-            .set({ name: input.name })
+            .set({ name })
             .where(
               and(
                 eq(categoryTable.userId, userId),
@@ -252,7 +287,7 @@ export const restoreCategory = authMiddleware
                 ),
               ),
             )
-        return { lineCount }
+        return { name, lineCount }
       })
     } catch (error) {
       if (error instanceof ORPCError) throw error

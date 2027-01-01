@@ -108,7 +108,7 @@ function writeStoredYear(storageKey: string, year: number): void {
 
 /**
  * Year-in-Review modal mounted on the home route. It never opens by itself, because nothing may cover the
- * lines of today. In December it says through `onReady` that there is a year to read, and {@link Dashboard}
+ * lines of today. In December, and in January for the year before, it says through `onReady` that there is a year to read, and {@link Dashboard}
  * puts a sentence beside the button.
  *
  * The `?force=YYYY-MM-DD` URL flag bypasses the December check so QA can
@@ -177,7 +177,8 @@ export const YearInReviewModal = function YearInReviewModal({
     if (dataByDate.size === 0 && !forcedToday) return
     if (!userId) return
 
-    const todayIso = forcedToday ?? getLocalTodayIsoDate()
+    // In January it is still about the year that just ended.
+    const todayIso = forcedToday ?? getReviewDay(getLocalTodayIsoDate())
     const summary = aggregateYearInReview(dataByDate, todayIso)
 
     if (forcedToday) {

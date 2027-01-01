@@ -177,7 +177,7 @@ export function TodaySection({
               />
             ) : null}
             <ul className="divide-y border-t">
-              {lines.slice(0, SHOWN_LINES).map((entry) => (
+              {today.shownLines.map((entry) => (
                 <li key={`${entry.source}-${entry.id}`}>
                   <FinishedLineRow entry={entry} />
                 </li>
@@ -241,6 +241,8 @@ export function useToday(activity: ReturnType<typeof useHeatmapData>) {
     day,
     journal,
     lines,
+    /** The rows that Today has on the page; the journal goes on with the next one. */
+    shownLines: lines.slice(0, SHOWN_LINES),
     // One of the two answers can be a moment older than the other.
     count: Math.max(lines.length, countInYear),
     // Without the year, a page full of today's lines says nothing about the ones after it.

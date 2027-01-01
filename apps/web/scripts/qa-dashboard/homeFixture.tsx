@@ -247,6 +247,7 @@ export function installHomeFixture(parameters: URLSearchParams): {
             movedToCategoryId: destinationId,
             promotedCategoryIds: childIds,
             deleted: {
+              receiptId: source.id,
               id: source.id,
               name: source.name,
               color: source.color,
@@ -282,7 +283,10 @@ export function installHomeFixture(parameters: URLSearchParams): {
               : category.parentId,
           })
         const lineIds = new Set(input.lines.map(([id]) => id))
-        return { lineCount: activity.putLinesInto(input.id, lineIds) }
+        return {
+          name: input.name,
+          lineCount: activity.putLinesInto(input.id, lineIds),
+        }
       }),
     },
     completed: activity.completed,

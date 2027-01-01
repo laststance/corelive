@@ -1,6 +1,6 @@
 'use client'
 
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, Plus } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
 import { getColorDotClass } from '@/lib/category-colors'
@@ -104,6 +105,7 @@ export function CategoryManageDialog({
   openerRef,
 }: CategoryManageDialogProps) {
   const ready = useClerkQueryReady()
+  const queryClient = useQueryClient()
   const { data, isPending, isError, refetch } = useQuery({
     ...orpc.category.list.queryOptions({}),
     enabled: open && ready,
@@ -130,7 +132,9 @@ export function CategoryManageDialog({
     // Our own question says what became of it. Else it was deleted in another tab or on a Mac.
     if (deleting !== null) return
     setForm(null)
-    setCategoryNotice({ text: 'This category is no longer available.' })
+    setCategoryNotice(queryClient, {
+      text: 'This category is no longer available.',
+    })
     requestAnimationFrame(() => newButtonRef.current?.focus())
   }, [isEditedGone])
 
@@ -145,15 +149,23 @@ export function CategoryManageDialog({
     nextRequestId.current += 1
     setForm({ kind: 'create', requestId: nextRequestId.current, parentId })
   }
+  const formRef = useRef(form)
+  useCycleEffect(() => {
+    formRef.current = form
+  }, [form])
+  /** Whether the form of a category is open now. A late answer of the server must not close another one. */
+  const isEditing = (id: number): boolean =>
+    formRef.current?.kind === 'edit' && formRef.current.id === id
   /** Closes the form of a category and goes back to its row. */
   const closeEditor = (id: number): void => {
+    if (!isEditing(id)) return
     setIsAskedToFinish(false)
     flushSync(() => setForm(null))
     document.querySelector<HTMLElement>(`[data-edit-category="${id}"]`)?.focus()
   }
   const close = (): void => {
     setForm(null)
-    forgetPlainNotice()
+    forgetPlainNotice(queryClient)
     onOpenChange(false)
   }
 
@@ -235,7 +247,8 @@ export function CategoryManageDialog({
                       onDelete={
                         category.isDefault
                           ? undefined
-                          : (): void => setDeleting(category)
+                          : (): void =>
+                              unlessUnsaved(() => setDeleting(category))
                       }
                     />
                   ) : (
@@ -301,8 +314,10 @@ export function CategoryManageDialog({
           }
           categories={categories}
           onClose={(isDeleted) => {
-            setDeleting(null)
-            if (isDeleted) setForm(null)
+            setDeleting((current) =>
+              current?.id === deleting.id ? null : current,
+            )
+            if (isDeleted && isEditing(deleting.id)) setForm(null)
           }}
         />
       )}

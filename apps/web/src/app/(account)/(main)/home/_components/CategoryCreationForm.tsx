@@ -1,6 +1,7 @@
 'use client'
 
 import { ORPCError } from '@orpc/client'
+import { useQueryClient } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import type * as React from 'react'
 import {
@@ -251,6 +252,7 @@ export function CategoryCreationForm({
   onCancel?: () => void
 }) {
   const formId = useId()
+  const queryClient = useQueryClient()
   const isOpenRef = useRef(true)
   const { createMutation } = useCategoryMutations({
     // A form that was closed meanwhile cannot say it.
@@ -303,7 +305,7 @@ export function CategoryCreationForm({
       })
       // Server IDs alone can be used as writing destinations. A form that was closed meanwhile has no
       // say any more: a new one may be open in its place.
-      setCategoryNotice({
+      setCategoryNotice(queryClient, {
         text: `${category.name} is added.`,
         undo: { kind: 'create', id: category.id, name: category.name },
       })

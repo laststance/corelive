@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 
 import {
@@ -59,6 +60,7 @@ export function CategoryDeletion({
   onClose: (isDeleted: boolean) => void
 }) {
   const destinationSelectId = useId()
+  const queryClient = useQueryClient()
   const isOpenRef = useRef(true)
   useInitialEffect(() => {
     isOpenRef.current = true
@@ -121,7 +123,7 @@ export function CategoryDeletion({
         targetCategoryId: destination.id,
       })
       const wasShown = followCategory(category.id, destination.id)
-      setCategoryNotice({
+      setCategoryNotice(queryClient, {
         // Records that no journal shows, such as an open task of an old app, move without a word.
         text:
           lineCount > 0
@@ -134,7 +136,9 @@ export function CategoryDeletion({
       const reason = getCategoryDeleteNotFoundReason(failure)
       // Another tab was faster, or the answer to the first try was lost.
       if (reason === CATEGORY_DELETE_NOT_FOUND_REASON.source) {
-        setCategoryNotice({ text: `${category.name} was deleted already.` })
+        setCategoryNotice(queryClient, {
+          text: `${category.name} was deleted already.`,
+        })
         onClose(true)
         return
       }

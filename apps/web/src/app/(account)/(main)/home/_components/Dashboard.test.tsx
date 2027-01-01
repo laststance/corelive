@@ -533,7 +533,7 @@ test('a new account sees the first steps and its empty year, and nothing to filt
 })
 
 // Value: protects=the days before today start right below today; fails_when=the lines of today stand on the page twice; no_claim=a filtered journal, which has every line.
-test('the lines of today stand on the page once, and the journal goes on with the days before', async () => {
+test('the lines of today stand on the page once, and the journal goes on with the ones before', async () => {
   // Arrange
   const today = { ...OLD_LINE, id: 2, title: 'Water the plants' }
   journal.mockResolvedValue({
@@ -559,5 +559,42 @@ test('the lines of today stand on the page once, and the journal goes on with th
     ),
   ).toBeVisible()
   expect(screen.getAllByText('Water the plants')).toHaveLength(1)
+  client.clear()
+})
+
+// Value: protects=every loaded line is on the page, also on a day with many; fails_when=the sixth line of today is in neither part, which a person without a connection could not read; no_claim=the lines that are not loaded yet.
+test('on a day with seven lines, Today has the five newest and the journal the other two', async () => {
+  // Arrange
+  const noon = new Date()
+  noon.setHours(0, 30, 0, 0)
+  const titles = ['one', 'two', 'three', 'four', 'five', 'six', 'seven']
+  journal.mockResolvedValue({
+    entries: titles.map((title, index) => ({
+      ...OLD_LINE,
+      id: 10 + index,
+      title,
+      completedAt: new Date(noon.getTime() - index * 60_000),
+    })),
+    total: 7,
+    hasMore: false,
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  // Act
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+
+  // Assert
+  const inJournal = within(
+    await screen.findByRole('region', { name: 'Journal' }),
+  )
+  expect(await inJournal.findByText('six')).toBeVisible()
+  expect(inJournal.getByText('seven')).toBeVisible()
+  for (const title of titles) expect(screen.getAllByText(title)).toHaveLength(1)
   client.clear()
 })
