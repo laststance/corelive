@@ -3,6 +3,8 @@ import type { IPCChannel } from '@corelive/desktop-contract/ipc'
 import { OFFLINE_IPC_ARGUMENT_SCHEMAS } from '@corelive/desktop-contract/offline-editor-api'
 import { z } from 'zod'
 
+import type { ConfigManager } from '../ConfigManager'
+
 // Electron accelerator strings are short tokens like "CommandOrControl+Shift+B".
 // 64 is generous and bounds memory/log noise from malformed payloads.
 export const ShortcutAcceleratorSchema = z.string().max(64)
@@ -30,10 +32,37 @@ const RENDERER_READABLE_LIVE_EDITOR_CONFIG_PATHS = new Set([
  * @example
  * isRendererReadableConfigPath('liveEditor.notes.1') // => false
  */
-export function isRendererReadableConfigPath(path: string): boolean {
+function isRendererReadableConfigPath(path: string): boolean {
   // Other config sections retain their existing generic getter behavior.
   if (!path.startsWith('liveEditor.')) return true
   return RENDERER_READABLE_LIVE_EDITOR_CONFIG_PATHS.has(path)
+}
+
+/**
+ * Reads a setting for a window, which asks on the channel `config-get`.
+ *
+ * Notes from before the offline workspace still stand in `config.json`, and no window gets them: neither by their
+ * own path nor inside the section `liveEditor`.
+ *
+ * @param config - The settings of this Mac.
+ * @param path - Dot-separated path, such as `behavior.hideAppIcon`.
+ * @param defaultValue - The answer when the path does not exist.
+ * @returns The setting, or the default.
+ * @throws When the path could lead to a note.
+ * @example readConfigForWindow(config, 'liveEditor') // => { opacity: 0.8, … } without `notes`
+ */
+export function readConfigForWindow(
+  config: ConfigManager,
+  path: string,
+  defaultValue?: unknown,
+): unknown {
+  // The schema of the channel refuses these paths already.
+  if (!isRendererReadableConfigPath(path))
+    throw new Error('LiveEditor note content requires its dedicated channel')
+  const value = config.get(path, defaultValue)
+  if (path !== 'liveEditor' || !value || typeof value !== 'object') return value
+  const { notes: _notes, ...settings } = value as Record<string, unknown>
+  return settings
 }
 
 const rendererReadableConfigPathSchema = z

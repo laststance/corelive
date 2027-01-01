@@ -175,6 +175,11 @@ interface AppConfig {
   [key: string]: unknown
 }
 
+/** Configuration file paths */
+interface ConfigPaths {
+  config: string
+}
+
 // ============================================================================
 // Security Constants
 // ============================================================================
@@ -266,7 +271,7 @@ export class ConfigManager {
   private configDir: string
 
   /** Path to main config file */
-  readonly configPath: string
+  private configPath: string
 
   /** Default configuration values */
   private defaultConfig: AppConfig
@@ -782,5 +787,14 @@ export class ConfigManager {
       return { ...sectionValue }
     }
     return sectionValue
+  }
+
+  /**
+   * Get configuration file paths.
+   */
+  getConfigPaths(): ConfigPaths {
+    return {
+      config: this.configPath,
+    }
   }
 }

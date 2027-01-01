@@ -51,7 +51,7 @@ import { ConfigManager } from './ConfigManager'
 import type { DeepLinkManager as DeepLinkManagerType } from './DeepLinkManager'
 import { applyDevUserData } from './devUserData'
 import { readHourCycle } from './hourCycle'
-import { isRendererReadableConfigPath } from './ipc/ipc-schemas'
+import { readConfigForWindow } from './ipc/ipc-schemas'
 import { registerAuthHandlers } from './ipc/registerAuthHandlers'
 import { typedHandle } from './ipc/typedHandle'
 import { typedSend } from './ipc/typedSend'
@@ -1197,18 +1197,7 @@ function setupIPCHandlers(): void {
     if (!configManager) {
       throw new Error('Configuration manager not initialized')
     }
-    // Defense in depth: typedHandle validates this first, but the handler also
-    // refuses unknown LiveEditor subpaths before ConfigManager can read notes.
-    if (!isRendererReadableConfigPath(path)) {
-      throw new Error('LiveEditor note content requires its dedicated channel')
-    }
-    const value = configManager.get(path, defaultValue)
-    if (path === 'liveEditor' && value && typeof value === 'object') {
-      // Notes from before the offline workspace stand here too. A window sees only the settings.
-      const { notes: _notes, ...settings } = value as Record<string, unknown>
-      return settings
-    }
-    return value
+    return readConfigForWindow(configManager, path, defaultValue)
   })
 
   typedHandle('config-set', (_event, path, value) => {
@@ -1224,7 +1213,8 @@ function setupIPCHandlers(): void {
     if (!configManager) {
       return false
     }
-    return openConfigFile(configManager.configPath)
+    const { config: configPath } = configManager.getConfigPaths()
+    return openConfigFile(configPath)
   })
 
   // Authentication IPC handlers; `auth-set-user` from the login window also
