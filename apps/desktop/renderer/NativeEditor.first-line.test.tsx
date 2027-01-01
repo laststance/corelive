@@ -1398,7 +1398,7 @@ test('words that follow Command+Enter stay on the next line when the finish is r
   expect((await host.undoHistory(0, 0, 20, '')).total).toBe(0)
 })
 
-/** Opens a note with one line, and lets the answer to Command+Enter take a moment.
+/** Opens a note with one line, and lets the answer to Command+Enter come after the next letter or paste, however slow the Mac is.
  * @example const { note, command } = await openWithLateFinish('Tea')
  */
 async function openWithLateFinish(
@@ -1407,11 +1407,17 @@ async function openWithLateFinish(
 ) {
   letAppInsert()
   const editor = await openEditor({ notes: { 1: text }, settings })
+  // All letters of one test are typed in one go, so a timer ends after the last one.
+  const typed = new Promise<void>((resolve) => {
+    for (const type of ['textInput', 'paste'])
+      editor.note.addEventListener(type, () => setTimeout(resolve), {
+        once: true,
+      })
+  })
   const answer = editor.command.getMockImplementation()!
   editor.command.mockImplementation(async (generation, input) => {
     const result = await answer(generation, input)
-    if (input.type === 'complete')
-      await new Promise((resolve) => setTimeout(resolve, 50))
+    if (input.type === 'complete') await typed
     return result
   })
   return editor
