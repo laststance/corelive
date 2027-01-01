@@ -16,7 +16,6 @@
     "./dashboard-appearance": "./src/dashboard-appearance.ts",
     "./theme-identity": "./src/theme-identity.ts",
     "./dashboard-completions": "./src/dashboard-completions.ts",
-    "./dashboard-skills": "./src/dashboard-skills.ts",
     "./dashboard-home": "./src/dashboard-home.ts",
     "./constants": "./src/constants.ts",
     "./mac-shortcuts": "./src/mac-shortcuts.ts",

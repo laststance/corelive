@@ -17,13 +17,6 @@ import type {
   HomeBootstrapInput,
   HomeBootstrapResponse,
 } from '@corelive/desktop-contract/dashboard-home'
-import type {
-  AssignTaskInputSchema,
-  NodeAssignmentSchema,
-  SkillTreeSchema,
-  UnassignedPoolPageInputSchema,
-  UnassignedPoolPageSchema,
-} from '@corelive/desktop-contract/dashboard-skills'
 import {
   AccountWasDeletedOutputSchema,
   AccountWhoamiOutputSchema,
@@ -106,21 +99,6 @@ export type McpAccountClient = {
     heatmap: Endpoint<
       z.input<typeof HeatmapInputSchema>,
       z.output<typeof HeatmapResponseSchema>
-    >
-  }
-  skillTree: {
-    getMyTree: Endpoint<undefined, z.output<typeof SkillTreeSchema>>
-    getUnassignedPoolPage: Endpoint<
-      z.input<typeof UnassignedPoolPageInputSchema>,
-      z.output<typeof UnassignedPoolPageSchema>
-    >
-    assignTask: Endpoint<
-      z.input<typeof AssignTaskInputSchema>,
-      z.output<typeof NodeAssignmentSchema>
-    >
-    unassignTask: Endpoint<
-      z.input<typeof AssignTaskInputSchema>,
-      z.output<typeof NodeAssignmentSchema> | null
     >
   }
 }
