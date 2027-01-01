@@ -585,11 +585,13 @@ function saveCopy(
     : `Saved on this Mac. ⌘S writes ${name}`
 }
 
-/** Keeps the state of CoreLive Dashboard apart from the safety of the writing on this Mac.
- * Returns an empty string for a local-only Mac so no sync line is rendered.
+/** Says what CoreLive Dashboard does not have yet, apart from the safety of the writing on this Mac.
+ *
+ * It is silent while nothing waits. Main looks at the Dashboard about once a minute, so words for "synced" and
+ * "syncing" would take turns below the note without any news in them.
  * @param sync - Attachment and sync state published by main.
  * @returns The sync line copy, or '' when nothing should be shown.
- * @example syncCopy({ state: 'synced', waitingCount: 0, lastSyncedAt: null, boundEmail: null })
+ * @example syncCopy({ state: 'synced', waitingCount: 0, lastSyncedAt: null, boundEmail: null }) // => ''
  */
 function syncCopy(sync: OfflineSyncStatus): string {
   const count = sync.waitingCount
@@ -599,12 +601,12 @@ function syncCopy(sync: OfflineSyncStatus): string {
       : `${count} ${count === 1 ? 'change waits' : 'changes wait'} to sync`
   return {
     'local-only': '',
-    waiting: pending ? `Offline. ${pending}` : 'Offline',
-    syncing: 'Syncing with CoreLive Dashboard…',
+    waiting: pending && `Offline. ${pending}`,
+    syncing: pending,
     'sign-in-to-sync': sync.boundEmail
       ? 'Your session ended. Sign in to sync.'
       : 'Sign in to sync your finished lines',
-    synced: pending || 'Synced with CoreLive Dashboard',
+    synced: pending,
   }[sync.state]
 }
 

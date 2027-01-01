@@ -71,7 +71,7 @@ export const EDITOR_FIXTURES: readonly EditorFixtureSpec[] = [
     name: 'attached',
     description:
       'Bound and syncing against the in-process fake, with several categories and drafts',
-    readyText: 'Synced with CoreLive Dashboard',
+    readyText: 'Saved on this Mac',
   },
   {
     name: 'year',

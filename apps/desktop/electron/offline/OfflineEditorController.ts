@@ -1421,7 +1421,8 @@ export class OfflineEditorController {
       case 'sign-in-required':
         return { state: 'sign-in-to-sync', ...base }
       case 'idle':
-        return { state: view.pendingCount > 0 ? 'waiting' : 'synced', ...base }
+        // A line that waits for a decision stays in the count, and the Mac is still connected.
+        return { state: 'synced', ...base }
     }
   }
 
