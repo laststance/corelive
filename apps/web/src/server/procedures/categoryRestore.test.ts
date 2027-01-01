@@ -464,34 +464,37 @@ describeIfDb('the way back for a deleted category', () => {
     )
 
     // Act
-    const undoOfWork = call(
-      deleteCategory,
-      { id: work.id, expected: { name: 'Work' } },
-      options,
-    )
-    const undoOfGarden = call(
-      deleteCategory,
-      { id: garden.id, expected: { name: 'Garden' } },
-      options,
-    )
-    const undoOfOlderName = call(
-      updateCategory,
-      {
-        id: garden.id,
-        data: { name: 'Plants' },
-        expected: { name: 'Garden' },
-      },
-      options,
-    )
+    const undos = await Promise.allSettled([
+      call(
+        deleteCategory,
+        { id: work.id, expected: { name: 'Work' } },
+        options,
+      ),
+      call(
+        deleteCategory,
+        { id: garden.id, expected: { name: 'Garden' } },
+        options,
+      ),
+      call(
+        updateCategory,
+        {
+          id: garden.id,
+          data: { name: 'Plants' },
+          expected: { name: 'Garden' },
+        },
+        options,
+      ),
+    ])
 
     // Assert
     const late = {
-      code: 'CONFLICT',
-      data: { reason: 'CATEGORY_CHANGED_SINCE' },
+      status: 'rejected',
+      reason: {
+        code: 'CONFLICT',
+        data: { reason: 'CATEGORY_CHANGED_SINCE' },
+      },
     }
-    await expect(undoOfWork).rejects.toMatchObject(late)
-    await expect(undoOfGarden).rejects.toMatchObject(late)
-    await expect(undoOfOlderName).rejects.toMatchObject(late)
+    expect(undos).toMatchObject([late, late, late])
     expect(
       (await readSidebar(options)).map(({ name, completionCount }) => [
         name,

@@ -4,6 +4,7 @@ import { startOfDay, subYears } from 'date-fns'
 import { Check, ChevronDown } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import type { DateRange } from 'react-day-picker'
+import { match } from 'ts-pattern'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -289,11 +290,15 @@ export function CompletedTodosFilters({
   )
 }
 
-/** Goes one period up or down with the arrow keys.
+/** Goes one period up or down with the arrow keys, as every menu does, so the help does not list them.
  * @example <div onKeyDown={movePeriodFocus}>…</div>
  */
 function movePeriodFocus(event: React.KeyboardEvent<HTMLElement>): void {
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  const step = match(event.key)
+    .with('ArrowDown', () => 1)
+    .with('ArrowUp', () => -1)
+    .otherwise(() => null)
+  if (step === null) return
   event.preventDefault()
   const periods = [
     ...event.currentTarget.querySelectorAll<HTMLElement>('[data-period]'),
@@ -301,5 +306,5 @@ function movePeriodFocus(event: React.KeyboardEvent<HTMLElement>): void {
   const current = periods.findIndex(
     (period) => period === document.activeElement,
   )
-  periods[current + (event.key === 'ArrowDown' ? 1 : -1)]?.focus()
+  periods[current + step]?.focus()
 }
