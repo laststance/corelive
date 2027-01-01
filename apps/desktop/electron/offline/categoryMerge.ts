@@ -366,7 +366,7 @@ function keepChangedElsewhere(
     const isMoved =
       server.parentId !== mainBefore &&
       !(server.parentId === null && isMainGone)
-    if (server.name === base.name && !isMoved) continue
+    if (isSameName(server.name, base.name) && !isMoved) continue
     binding.base[localId] = {
       name: server.name,
       color: server.color,

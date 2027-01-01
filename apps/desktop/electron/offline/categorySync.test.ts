@@ -4073,6 +4073,66 @@ describe('a category never leaves the lists (#384)', () => {
     expect((await fx.service.syncDetails()).rows).toEqual([])
   })
 
+  test('one that only this Mac has deleted does not come back because of a space in its older name', async () => {
+    // Arrange: the website has an older "Work ", and answers the new Work of this Mac with that one. The Mac deletes it
+    // before it reads the list again.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+    ])
+    const added = categoryUuid(60)
+    await fx.add(added, { name: 'Work', parentId: null, text: 'Milk' })
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webCreate('Work ')
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await deleteInto(fx, [added, fx.localOf(1)])
+
+    // Act
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(dashboardPaths(fx.dashboard)).toEqual({ General: 'blue' })
+    expect(allPaths(await fx.file.read())).toEqual(['General'])
+  })
+
+  test('one that only this Mac has deleted goes, also when the website refuses its main category in the same request', async () => {
+    // Arrange: Books and Work, its main category, are deleted here. Notes in Work would meet a main Notes.
+    const fx = await startWith([
+      remoteCategory(1, 'General', { isDefault: true }),
+      remoteCategory(2, 'Work'),
+      remoteCategory(3, 'Books', { parentId: 2 }),
+      remoteCategory(4, 'Notes', { parentId: 2 }),
+    ])
+    const [general, work, books] = [1, 2, 3].map(fx.localOf) as [
+      string,
+      string,
+      string,
+    ]
+    await deleteInto(fx, [work, general], [books, general])
+    await fx.service.reconcileCategories({
+      ...fx.dashboard.bootstrap(accountId),
+      displayEmail: null,
+    })
+    fx.dashboard.webCreate('Notes')
+
+    // Act
+    await sendPending(fx.service, fx.dashboard, accountId)
+    await runUntilSettled(fx.service, fx.dashboard, accountId)
+
+    // Assert
+    expect(Object.keys(dashboardPaths(fx.dashboard)).sort()).toEqual([
+      'General',
+      'Notes',
+      'Work',
+      'Work/Notes',
+    ])
+    expect((await fx.service.syncDetails()).rows).toMatchObject([
+      { type: 'delete-blocked', childName: 'Notes' },
+    ])
+  })
+
   test('one takes the place of a deleted one whose older name has a space at its end', async () => {
     // Arrange: only the list of the website has the space, and its answers do not. Work goes into the new Work.
     const fx = await startWith([

@@ -104,13 +104,11 @@ function rejected(
  * transaction failure -> rollback all effects; retry the same operation identity
  * ```
  *
- * @param ownRevision - The revision that this Mac has given the line earlier in the same request.
  * @example await applySyncOperation(user.id, operation)
  */
 async function applySyncOperation(
   userId: number,
   operation: CompletionSyncOperation,
-  ownRevision = 0,
 ): Promise<CompletionSyncReceipt> {
   return runTransaction(async (tx) => {
     await lockCategoryOwner(tx, userId)
@@ -134,10 +132,7 @@ async function applySyncOperation(
           : null
       return stored ?? rejected(operation, 'conflict', current)
     }
-    const outcome = await mutateSyncIdentity(tx, userId, operation, {
-      current,
-      ownRevision,
-    })
+    const outcome = await mutateSyncIdentity(tx, userId, operation, current)
     await tx.insert(syncReceiptTable).values({
       userId,
       operationId: operation.operationId,
@@ -149,16 +144,13 @@ async function applySyncOperation(
 }
 
 /** Validates ownership/revision before changing the visible completion or terminal tombstone.
- * @example await mutateSyncIdentity(tx, userId, operation, { current, ownRevision: 0 })
+ * @example await mutateSyncIdentity(tx, userId, operation, current)
  */
 async function mutateSyncIdentity(
   tx: Transaction,
   userId: number,
   operation: CompletionSyncOperation,
-  {
-    current,
-    ownRevision,
-  }: { current: SyncState | undefined; ownRevision: number },
+  current: SyncState | undefined,
 ): Promise<CompletionSyncReceipt> {
   const applied = (state: SyncState): CompletionSyncReceipt => ({
     operationId: operation.operationId,
@@ -168,19 +160,8 @@ async function mutateSyncIdentity(
     projection: projection(state),
   })
   if (current?.cancelled) return applied(current)
-  if (operation.kind === 'cancel') {
-    // A late Undo takes back the line that this Mac knew. When somebody has moved or corrected it since, the
-    // person decides (#364).
-    if (
-      current &&
-      // Nobody has changed a line with the first revision since it was finished.
-      current.revision >
-        Math.max(operation.expectedRemoteRevision, ownRevision, 1) &&
-      !(await isStillTheSame(tx, userId, operation, current))
-    )
-      return rejected(operation, 'conflict', current)
+  if (operation.kind === 'cancel')
     return applied(await cancelSyncIdentity(tx, userId, operation, current))
-  }
   const rejection = rejectedRevision(operation, current)
   // A stale edit asking for exactly the state the dashboard already holds (a category delete moved
   // the record there too) has one possible outcome, so it converges instead of asking for a decision.
@@ -302,41 +283,6 @@ function requestsCurrentState(
   )
 }
 
-/**
- * Whether a line still has the words, the time and the category that a Mac knew.
- *
- * The deletion of a category moves its lines too. That is no choice for one line, so the category that got them
- * counts as the same one.
- *
- * @example await isStillTheSame(tx, userId, operation, current) // => true after only its category was deleted
- */
-async function isStillTheSame(
-  tx: Transaction,
-  userId: number,
-  operation: CompletionSyncOperation,
-  current: SyncState,
-): Promise<boolean> {
-  if (
-    current.title !== operation.title ||
-    current.completedAt.getTime() !== operation.completedAt
-  )
-    return false
-  if (current.categoryId === operation.categoryId) return true
-  // One question to the database, however many deletions follow each other. UNION ends a ring.
-  const { rows } = await tx.execute(sql`
-    WITH RECURSIVE place(id) AS (
-      SELECT ${operation.categoryId}::int
-      UNION
-      SELECT deletion."destinationId"
-      FROM "CategoryDeletion" AS deletion
-      JOIN place ON deletion."sourceId" = place.id
-      WHERE deletion."userId" = ${userId}
-    )
-    SELECT id FROM place WHERE id = ${current.categoryId}
-  `)
-  return rows.length > 0
-}
-
 /** Creates or updates the visible owned record without adopting another import's identity.
  * @example const id = await writeVisibleCompletion(tx, userId, operation, current)
  */
@@ -448,19 +394,9 @@ export const syncApply = authMiddleware
   .output(SyncReceiptsOutputSchema)
   .handler(async ({ input, context }) => {
     const receipts: CompletionSyncReceipt[] = []
-    /** The revision that each line has after an earlier operation of this request. So this Mac has made it itself. */
-    const ownRevisions = new Map<string, number>()
     // Sequential transactions bound pool pressure; a timeout has an unknown outcome and is retried by identity.
-    for (const operation of input.operations) {
-      const receipt = await applySyncOperation(
-        context.user.id,
-        operation,
-        ownRevisions.get(operation.completionId),
-      )
-      if (receipt.status === 'applied' && receipt.projection)
-        ownRevisions.set(operation.completionId, receipt.projection.revision)
-      receipts.push(receipt)
-    }
+    for (const operation of input.operations)
+      receipts.push(await applySyncOperation(context.user.id, operation))
     return { receipts }
   })
 

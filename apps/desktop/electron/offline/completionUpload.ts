@@ -60,9 +60,12 @@ export function uploadKind(
 ): UploadKind | null {
   if (entries.some((entry) => entry.operation.revision === completion.revision))
     return null
-  // The writer decides about a conflict first, also when they changed or undid the line while the refused operation was
-  // under way. What they do after that, as an answer, takes the refused one out.
-  if (entries.some(({ failure }) => failure === 'conflict')) return null
+  // The writer decides about a conflict first, also when an edit was made while the refused one was under way.
+  if (
+    !completion.cancelled &&
+    entries.some((entry) => entry.failure === 'conflict')
+  )
+    return null
   const hasUncertain = entries.some((entry) => entry.state === 'sent')
   if (hasUncertain && !completion.cancelled) return null
   if ((completion.remote?.revision ?? 0) >= completion.revision) return null
