@@ -18,6 +18,8 @@ test('Undo and Redo in the Edit menu do what Command+Z and Shift+Command+Z do wi
   // Act and assert: open again
   await app.chooseMenu('Edit', 'Undo')
   await expect.poll(async () => app.note.inputValue()).toBe('Water the plants')
+  await expect.poll(async () => app.readFinishedLines()).toEqual([])
+  await app.closeDetails()
 
   // Act and assert: finished again
   await app.chooseMenu('Edit', 'Redo')

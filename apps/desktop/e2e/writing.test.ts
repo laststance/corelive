@@ -59,12 +59,22 @@ test.for([0, 10, 30])(
     await app.crashWhileSaving(' on Monday', milliseconds)
 
     // Assert: some of the last words may be gone, and nothing else
-    const again = await mac.openCoreLive()
-    const text = await again.note.inputValue()
+    const second = await mac.openCoreLive()
+    const text = await second.note.inputValue()
     expect(text).toContain('- [x] Water the plants\nCall the dentist')
     expect('- [x] Water the plants\nCall the dentist on Monday').toContain(text)
+
+    // Act: the same again, with the writing that came back
+    await second.press('Meta+ArrowDown')
+    await second.crashWhileSaving('\nBuy stamps', milliseconds)
+
+    // Assert
+    const third = await mac.openCoreLive()
+    expect(await third.note.inputValue()).toContain(
+      '- [x] Water the plants\nCall the dentist',
+    )
     await expect
-      .poll(async () => again.readFinishedLines())
+      .poll(async () => third.readFinishedLines())
       .toEqual([{ words: 'Water the plants', category: 'General' }])
   },
 )

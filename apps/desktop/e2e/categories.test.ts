@@ -21,6 +21,7 @@ test('the writing and the finished lines of a deleted category move to the one t
   // Act and assert: the new name is there, and nothing in the note changed
   await app.renameCategory('Work', 'Office')
   await expect.poll(async () => app.category.innerText()).toBe('Office')
+  expect(await app.readCategories()).toEqual(['General', 'Office'])
   await expect
     .poll(async () => app.note.inputValue())
     .toBe('- [x] Reply to Ada\nWrite the report')
@@ -32,6 +33,7 @@ test('the writing and the finished lines of a deleted category move to the one t
   // Act and assert: General has everything after the deletion, with an empty line between the two notes
   await app.deleteCategory('Office', 'General')
   await expect.poll(async () => app.category.innerText()).toBe('General')
+  expect(await app.readCategories()).toEqual(['General'])
   await expect
     .poll(async () => app.note.inputValue())
     .toBe('Water the plants\n\n- [x] Reply to Ada\nWrite the report')

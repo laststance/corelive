@@ -18,40 +18,52 @@ test.for(versions)(
     // Arrange
     mac.useDataOf(version)
 
-    // Act
-    const app = await mac.openCoreLive()
+    // The first start reads the files of the older version, and the second one what it made of them.
+    for (const start of ['first', 'second']) {
+      // Act
+      const app = await mac.openCoreLive()
 
-    // Assert: the note that was open, then the other one
-    await expect.poll(async () => app.category.innerText()).toBe('Work')
-    await expect
-      .poll(async () => app.note.inputValue())
-      .toBe('- [x] Reply to Ada\nHalf a sent')
-    await app.openCategory('General')
-    await expect
-      .poll(async () => app.note.inputValue())
-      .toBe(
-        [
-          '- [x] Water the plants',
-          '- [x] 請求書を送る 📮',
-          'Call the dentist',
-          '  in the morning',
-          '',
-          'after an empty line  ',
-        ].join('\n'),
-      )
-    await expect
-      .poll(async () => app.readFinishedLines())
-      .toEqual([
-        { words: 'Reply to Ada', category: 'Work' },
-        { words: '請求書を送る 📮', category: 'General' },
-        { words: 'Water the plants', category: 'General' },
-      ])
+      // Assert: the note that was open, then the other one
+      await expect
+        .poll(async () => app.category.innerText(), {
+          message: `${start} start`,
+        })
+        .toBe('Work')
+      await expect
+        .poll(async () => app.note.inputValue())
+        .toBe('- [x] Reply to Ada\nHalf a sent')
+      await app.openCategory('General')
+      await expect
+        .poll(async () => app.note.inputValue())
+        .toBe(
+          [
+            '- [x] Water the plants',
+            '- [x] 請求書を送る 📮',
+            'Call the dentist',
+            '  in the morning',
+            '',
+            'after an empty line  ',
+          ].join('\n'),
+        )
+      expect(await app.readCategories()).toEqual(['General', 'Work'])
+      await expect
+        .poll(async () => app.readFinishedLines())
+        .toEqual([
+          { words: 'Reply to Ada', category: 'Work' },
+          { words: '請求書を送る 📮', category: 'General' },
+          { words: 'Water the plants', category: 'General' },
+        ])
 
-    // Assert: both switches were off before the person turned them on
-    await app.pressMenuKey('⌘,')
-    for (const name of ['Clear finished lines', 'Keep on top']) {
-      const setting = await app.findSwitch(name)
-      await expect.poll(async () => setting.isChecked()).toBe(true)
+      // Assert: both switches were off before the person turned them on
+      await app.pressMenuKey('⌘,')
+      for (const name of ['Clear finished lines', 'Keep on top']) {
+        const setting = await app.findSwitch(name)
+        await expect.poll(async () => setting.isChecked()).toBe(true)
+      }
+      await app.closeDetails()
+      await app.openCategory('Work')
+      await app.pressMenuKey('⌘Q')
+      await app.hasQuit()
     }
   },
 )

@@ -38,7 +38,7 @@ class Mac {
   async openCoreLive(): Promise<CoreLive> {
     this.opening = CoreLive.open(inject('program'), this.home)
     const app = await this.opening
-    await app.note.click()
+    await app.startWriting()
     return app
   }
 

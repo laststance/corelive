@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
 import type { TestProject } from 'vitest/node'
 
@@ -30,13 +30,15 @@ function isBuilt(): boolean {
     ],
     { cwd: root, encoding: 'utf8' },
   )
-  return sources
     .split('\0')
     .filter(Boolean)
-    .every((path) => {
-      const file = statSync(join(root, path), { throwIfNoEntry: false })
-      return file !== undefined && file.mtimeMs < builtAt
-    })
+  // A folder knows when a file in it went away. Tools leave their own files in the folder of the app.
+  const folders = new Set(sources.map((path) => dirname(path)))
+  for (const folder of ['.', 'apps/desktop']) folders.delete(folder)
+  return [...sources, ...folders].every((path) => {
+    const entry = statSync(join(root, path), { throwIfNoEntry: false })
+    return entry !== undefined && entry.mtimeMs < builtAt
+  })
 }
 
 /**

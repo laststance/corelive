@@ -10,7 +10,6 @@ import type {
   MessageBoxOptions,
   MessageBoxReturnValue,
   OpenDialogReturnValue,
-  SaveDialogReturnValue,
 } from 'electron'
 import {
   _electron,
@@ -115,6 +114,25 @@ export class CoreLive {
     }
   }
 
+  /** Waits until the app has shown LiveEditor, and puts the caret in the note.
+   * @example await app.startWriting()
+   */
+  async startWriting(): Promise<void> {
+    await this.isShown(this.liveEditor)
+    await this.note.click()
+  }
+
+  /** Waits until the app shows a window. Playwright also reads and clicks in one that nobody could see.
+   * @example await this.isShown(settings)
+   */
+  private async isShown(page: Page): Promise<void> {
+    const window = await this.electron.browserWindow(page)
+    await waitFor(async () => {
+      if (!(await window.evaluate((shown) => shown.isVisible())))
+        throw new Error(`CoreLive does not show ${page.url()}.`)
+    })
+  }
+
   /** Types into LiveEditor, one key after the other.
    * @example await app.type('Water the plants')
    */
@@ -189,7 +207,7 @@ export class CoreLive {
    * @example await app.readDialog() // => { message: '“list.txt” was changed by another app.', … }
    */
   async readDialog(): Promise<MessageBoxOptions> {
-    return this.findDialog(['message'])
+    return this.findDialog('message')
   }
 
   /** Presses a button of the open dialog.
@@ -208,30 +226,32 @@ export class CoreLive {
     )
   }
 
-  /** Chooses a file in the open dialog for files.
+  /** Chooses a file in the dialog that opens one.
    * @example await app.chooseFile('/Users/me/list.txt')
    */
   async chooseFile(path: string): Promise<void> {
-    await this.findDialog(['open', 'save'])
+    await this.findDialog('open')
     await this.electron.evaluate(
       (_, path) =>
         globalThis.outside.dialogs
           .shift()
-          ?.answer({ canceled: false, filePath: path, filePaths: [path] }),
+          ?.answer({ canceled: false, filePaths: [path] }),
       path,
     )
   }
 
-  private async findDialog(kinds: string[]): Promise<MessageBoxOptions> {
+  private async findDialog(
+    kind: 'message' | 'open',
+  ): Promise<MessageBoxOptions> {
     return waitFor(async () =>
-      this.electron.evaluate((_, kinds) => {
+      this.electron.evaluate((_, kind) => {
         const [dialog] = globalThis.outside.dialogs
-        if (!dialog || !kinds.includes(dialog.kind))
+        if (dialog?.kind !== kind)
           throw new Error(
             `The open dialog is ${dialog ? JSON.stringify(dialog) : 'none'}.`,
           )
         return dialog.options
-      }, kinds),
+      }, kind),
     )
   }
 
@@ -336,6 +356,21 @@ export class CoreLive {
     await this.liveEditor.getByRole('option', { name: option }).click()
   }
 
+  /** Reads the names in the list of categories.
+   * @example await app.readCategories() // => ['General', 'Work']
+   */
+  async readCategories(): Promise<string[]> {
+    await this.category.click()
+    const options = this.liveEditor.getByRole('option')
+    await options.first().waitFor()
+    // "New category…" and "Manage categories…" stand in the same list, without a label.
+    const names = await options.evaluateAll((all) =>
+      all.flatMap(({ ariaLabel }) => ariaLabel ?? []),
+    )
+    await this.press('Escape')
+    return names
+  }
+
   /** Opens the note of a category.
    * @example await app.openCategory('Work')
    */
@@ -354,6 +389,7 @@ export class CoreLive {
       if (!window) throw new Error('Settings did not open.')
       return window
     })
+    await this.isShown(settings)
     const found = settings.getByRole('switch', { name })
     await settings.getByRole('switch').first().waitFor()
     // A wide window lists its sections, and a narrow one has a menu for them. 0.30.0 has none.
@@ -432,34 +468,32 @@ export class CoreLive {
     if (this.hasEnded) return
     if (this.isRunning()) {
       const limit = new AbortController()
-      const unexpected = await Promise.race([
-        this.readLastState(),
-        delay(QUIT_LIMIT_MS, 'CoreLive did not quit.', {
-          signal: limit.signal,
+      await Promise.race([
+        this.quitAfterTest(),
+        delay(QUIT_LIMIT_MS, null, { signal: limit.signal }).then(() => {
+          throw new Error('CoreLive did not quit.')
         }),
       ])
       limit.abort()
-      if (unexpected !== null) throw new Error(unexpected)
     }
     await this.hasQuit()
   }
 
-  /** Quits for {@link end}, and says what a person would have seen and the test did not expect. */
-  private async readLastState(): Promise<string | null> {
+  /** Quits for {@link end}. What a person would have seen and the test did not expect keeps the windows open for a picture. */
+  private async quitAfterTest(): Promise<void> {
     const dialogs = await this.electron.evaluate(() =>
       globalThis.outside.dialogs.map(({ options }) => options),
     )
+    if (dialogs.length > 0)
+      throw new Error(`CoreLive shows a dialog: ${JSON.stringify(dialogs)}`)
     const type = execFileSync(
       '/usr/bin/lsappinfo',
       ['info', '-only', 'ApplicationType', String(this.process.pid)],
       { encoding: 'utf8' },
     )
+    if (!type.includes('"BackgroundOnly"'))
+      throw new Error(`CoreLive has an icon in the Dock. ${type}`)
     await this.electron.close()
-    if (dialogs.length > 0)
-      return `CoreLive shows a dialog: ${JSON.stringify(dialogs)}`
-    return type.includes('"BackgroundOnly"')
-      ? null
-      : `CoreLive was visible on this Mac. ${type}`
   }
 
   /** Ends the process when it still runs, so that a failed test leaves none behind.
@@ -481,11 +515,7 @@ declare global {
     dialogs: {
       kind: 'message' | 'open' | 'save'
       options: MessageBoxOptions
-      answer: (
-        answer:
-          | MessageBoxReturnValue
-          | (OpenDialogReturnValue & SaveDialogReturnValue),
-      ) => void
+      answer: (answer: MessageBoxReturnValue | OpenDialogReturnValue) => void
     }[]
     listMenu: () => {
       menu: string
