@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto'
 
 import type {
   OfflineEditorSnapshot,
+  UnsavedDraft,
   WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { afterEach, expect, test } from 'vitest'
@@ -89,6 +90,7 @@ test.each(HISTORIES)(
     // Main saves, tells everybody, and then answers. The answer can be late, and the disk can refuse the change.
     let refusals = 0
     /** What main keeps of refused saves for a page that starts anew. */
+    let listed: UnsavedDraft[] = []
     const unsaved = new Map<
       string,
       Extract<WorkspaceCommand, { type: 'save' }>
@@ -114,7 +116,7 @@ test.each(HISTORIES)(
     })
     fixture.keepUnsaved.mockImplementation(async (_, drafts) => {
       unsaved.clear()
-      for (const draft of drafts) unsaved.set(draft.categoryId, draft)
+      listed = drafts
     })
     let refusedReads = 0
     const read = host.draft
@@ -439,10 +441,11 @@ test.each(HISTORIES)(
       const isSaved = await store.flush()
       await new Promise((done) => setTimeout(done))
       did.push(
-        `  starts anew, saved: ${isSaved}, main keeps ${JSON.stringify([...unsaved.values()].map(({ rows }) => rows))}`,
+        `  starts anew, saved: ${isSaved}, main keeps ${JSON.stringify([...listed, ...unsaved.values()].map(({ rows }) => rows))}`,
       )
+      const unsavedDrafts = [...listed, ...unsaved.values()]
       // The page has told main that nothing is left.
-      if (isSaved) expect([...unsaved.values()]).toEqual([])
+      if (isSaved) expect(unsavedDrafts).toEqual([])
       refusals = 0
       store.disconnect()
       const { unsavedDrafts: _, ...main } = await snapshot()
@@ -451,7 +454,7 @@ test.each(HISTORIES)(
         if (merged.delete(id)) live.push(id)
       fixture.publish({
         ...main,
-        ...(unsaved.size > 0 ? { unsavedDrafts: [...unsaved.values()] } : {}),
+        ...(unsavedDrafts.length > 0 ? { unsavedDrafts } : {}),
       })
       // eslint-disable-next-line require-atomic-updates -- the steps of one history wait for each other
       store = new DurableEditorStore(host)

@@ -718,16 +718,20 @@ test('the last list of the page is what main keeps, and an empty one lets CoreLi
     rows: [{ id: randomUUID(), text }],
   })
   await controller.command(0, draft(1, 'x'.repeat(51001)))
-  const listed = { ...draft(2, 'Tea'), removedIds: [randomUUID()] }
+  // The note of a merged category can still be one of its own there, beside the one that took over.
+  const listed = [
+    { ...draft(2, 'Tea'), removedIds: [randomUUID()] },
+    draft(2, 'Milk'),
+  ]
 
   // Act / Assert
-  controller.keepUnsaved(0, [listed])
-  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: [listed] })
+  controller.keepUnsaved(0, listed)
+  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: listed })
   expect(controller.canLeaveWithoutRenderer(0)).toBe(false)
 
   // Act / Assert: a page of another session says nothing about this one
   controller.keepUnsaved(1, [])
-  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: [listed] })
+  expect(controller.getSnapshot()).toMatchObject({ unsavedDrafts: listed })
 
   // Act / Assert
   controller.keepUnsaved(0, [])
