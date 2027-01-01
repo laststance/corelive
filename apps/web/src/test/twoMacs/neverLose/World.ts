@@ -32,7 +32,7 @@ class DoesNotFit extends Error {}
 
 /** What was there on the way to a fault, and tells a known one from a new one. */
 export type Sign =
-  /** A category was made while the website still had an older one under that name. */
+  /** A category has the name that another one had on the same Mac. */
   | 'a name that is used again'
   | 'the Undo of a deletion on the website'
   /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
@@ -98,16 +98,14 @@ export class World {
   }
 
   get signs(): ReadonlySet<Sign> {
-    const looks = [...this.macs.values()].map(({ look }) => look)
-    return new Set<Sign>([
-      ...this.met,
-      ...(looks.some(({ hasThirdLevel }) => hasThirdLevel)
-        ? (['a third level'] as const)
-        : []),
-      ...(looks.some(({ hasRefusedCategory }) => hasRefusedCategory)
-        ? (['a category that was refused in silence'] as const)
-        : []),
-    ])
+    const signs = new Set(this.met)
+    for (const { look, hasNameUsedAgain } of this.macs.values()) {
+      if (hasNameUsedAgain) signs.add('a name that is used again')
+      if (look.hasThirdLevel) signs.add('a third level')
+      if (look.hasRefusedCategory)
+        signs.add('a category that was refused in silence')
+    }
+    return signs
   }
 
   /** Deletes the account and the files. */
@@ -421,7 +419,6 @@ export class World {
   ): Promise<void> {
     const { mac } = side
     const before = side.look.categories
-    this.noteSameNames(side)
     const isDeletedElsewhere = side.seen.categories.some(
       ({ id }) => !this.website.categories.some((each) => each.id === id),
     )
@@ -458,8 +455,6 @@ export class World {
         'sync comes to rest',
         `the sync of the ${side.name} ends with "${ends.at(-1)}" although it has a connection. ${mac.serverError ?? 'The website has answered everything'}`,
       )
-    await side.refresh()
-    this.linkCategories(side)
     this.joinSameNames(side, before)
     // A lost word is worse than two lists that differ, so it is looked for first.
     side.checkWriting()
@@ -467,9 +462,7 @@ export class World {
       side.changedHere.clear()
       side.changedCategories.clear()
       side.hasDeleted = false
-      checkAgreement(side, this.website, this.kinship, (id) =>
-        this.websiteMark(id),
-      )
+      checkAgreement(side, this.website)
     }
   }
 
@@ -481,23 +474,6 @@ export class World {
       await this.do(act)
     } catch (error) {
       if (!(error instanceof DoesNotFit) && !isRefusal(error)) throw error
-    }
-  }
-
-  /** Remembers whether a category has a name again that the website still has for an older one. */
-  private noteSameNames(side: MacSide): void {
-    const { categories } = this.website
-    for (const old of categories) {
-      const mine = side.find(pathOf(old, categories))
-      if (!mine || !side.marks.has(mine.id)) continue
-      const isKnownHere = [...side.marks.values()].some((mark) =>
-        this.kinship.isSame(mark, this.websiteMark(old.id)),
-      )
-      if (
-        isKnownHere &&
-        !this.kinship.isSame(side.markOf(mine.id), this.websiteMark(old.id))
-      )
-        this.met.add('a name that is used again')
     }
   }
 
@@ -518,20 +494,13 @@ export class World {
     }
   }
 
-  /** Finds the categories that a sync has brought to the Mac or to the website, by their name. */
+  /** A Mac remembers which of its categories the website has, and under which number. */
   private linkCategories(side: MacSide): void {
-    const { categories } = this.website
-    for (const category of categories) {
-      const mine = side.find(pathOf(category, categories))
-      if (!mine) continue
-      const isNewHere = !side.marks.has(mine.id)
-      const isNewThere = !this.websiteMarks.has(category.id)
-      if (isNewHere) side.marks.set(mine.id, this.websiteMark(category.id))
-      else if (isNewThere)
-        this.websiteMarks.set(category.id, side.markOf(mine.id))
-      // Made in two places with one name: the Mac has taken them for one.
-      else if (side.look.websiteIds[mine.id] === category.id)
-        this.kinship.join(side.markOf(mine.id), this.websiteMark(category.id))
+    for (const [here, there] of Object.entries(side.look.websiteIds)) {
+      const isNewHere = !side.marks.has(here)
+      if (isNewHere) side.marks.set(here, this.websiteMark(there))
+      // Made in two places with one name, they are one for the Mac from now on.
+      else this.kinship.join(side.markOf(here), this.websiteMark(there))
     }
   }
 
@@ -568,7 +537,11 @@ export class World {
     this.website = after
     const side = by === 'website' ? null : this.side(by)
     this.lateChanges.note(before, after, this.step, side)
-    if (side) this.checkCategories(before, after, side)
+    if (side) {
+      await side.refresh()
+      this.linkCategories(side)
+      this.checkCategories(before, after, side)
+    }
     for (const { look, name } of this.macs.values())
       if (
         look.finished.some(({ id }) =>

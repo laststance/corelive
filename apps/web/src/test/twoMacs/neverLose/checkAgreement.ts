@@ -1,6 +1,5 @@
 import type { WebsiteLook } from '../Person'
 
-import type { Kinship } from './Kinship'
 import { pathOf, type MacSide } from './MacSide'
 import { Violation } from './Violation'
 
@@ -17,15 +16,10 @@ function describeLine(
  * Compares a Mac with the website right after a complete sync.
  *
  * A Mac holds only the lines that were finished on it, so the website can have more. While the Mac asks, or a note
- * waits for "Move writing", the two may differ. Categories with the same name on both sides are one from then on.
+ * waits for "Move writing", the two may differ.
  * @throws {@link Violation} at the first difference.
  */
-export function checkAgreement(
-  side: MacSide,
-  website: WebsiteLook,
-  kinship: Kinship,
-  markOnWebsite: (categoryId: number) => number,
-): void {
+export function checkAgreement(side: MacSide, website: WebsiteLook): void {
   const { look, name } = side
   const { categories } = website
   if (look.questions || look.categories.some(({ isDeleted }) => isDeleted))
@@ -41,8 +35,6 @@ export function checkAgreement(
       'all agree',
       `after a complete sync the ${name} has the categories ${list(here)}, and the website has ${list(there)}`,
     )
-  for (const [id, path] of there)
-    kinship.join(side.markOf(side.find(path)!.id), markOnWebsite(id))
 
   const counted = new Map(
     website.lines.map(({ id, title, categoryId, completedAt }) => [

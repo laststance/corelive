@@ -72,7 +72,7 @@ interface Written {
   places: number[]
   times: number[]
   /** Another Mac has the same line, and the person pressed Undo there. */
-  isUndoneElsewhere?: boolean
+  isUndoneElsewhere?: boolean | undefined
 }
 
 const CHECKBOX = /^- \[([ x])\] /
@@ -97,6 +97,9 @@ export class MacSide {
   seen: WebsiteLook = { categories: [], lines: [] }
   /** What this Mac showed of a finished line before the person changed it here; since the last sync. */
   readonly changedHere = new Map<string, ShownRecord>()
+  /** Which category has had each name on this Mac. */
+  private readonly names = new Map<string, string>()
+  hasNameUsedAgain = false
   /** The marks of the categories that got another name or place here since the last sync, also by an answer. */
   readonly changedCategories = new Set<number>()
   /** The person has deleted a category here since the last sync. */
@@ -173,6 +176,10 @@ export class MacSide {
       hasRefusedCategory: Object.values(binding?.declined ?? {}).some(
         (fields) => fields.create?.kind === 'invalid-parent',
       ),
+    }
+    for (const { path, id } of this.look.categories) {
+      this.hasNameUsedAgain ||= (this.names.get(path) ?? id) !== id
+      this.names.set(path, id)
     }
   }
 
