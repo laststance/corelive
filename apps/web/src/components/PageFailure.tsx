@@ -67,6 +67,8 @@ export function usePageFailure(
   const isConnectionLost = isConnectionError(error)
   const recovery = useRecovery({
     open: () => {
+      // The website can answer long after the press, and somebody has chosen another page meanwhile.
+      if (readWaitingPress() !== null) return
       // The browser remembers a script that did not arrive as failed, so only a new document asks for it again.
       if (isConnectionLost) {
         noteTry()
@@ -138,7 +140,7 @@ export function usePageFailure(
 const ROOM = {
   connection: 'min-h-[2lh] max-sm:min-h-[3lh]',
   server: 'max-sm:min-h-[2lh]',
-  unknown: '',
+  unknown: 'max-[359px]:min-h-[2lh]',
 } as const
 
 /** What a failed page says; it promises nothing about a change that was on its way.
@@ -158,7 +160,7 @@ export function PageFailureText({
       <p>
         {hasLines
           ? 'A failed page does not delete finished lines. If you just changed something, check it when the page is back.'
-          : 'CoreLive on your Mac still works.'}
+          : 'CoreLive for Mac works without this website.'}
       </p>
     </div>
   )
@@ -219,8 +221,8 @@ export function PageFailureActions({
       </div>
       <p
         role="status"
-        // On a phone the sentence needs two lines.
-        className="mt-3 min-h-5 type-small text-pretty text-muted-foreground max-sm:min-h-10"
+        // On a phone, and beside the sidebar of a small window, the sentence needs two lines.
+        className="mt-3 min-h-5 type-small text-pretty text-muted-foreground max-lg:min-h-10"
       >
         {describeNext(
           recovery,
@@ -233,26 +235,32 @@ export function PageFailureActions({
 }
 
 /** Where help is, and where to tell somebody, with the code that finds this failure in the log of the server.
- * @param isOffline - A lost connection is nothing to report.
- * @example <PageFailureNote digest="1234567" isOffline={false} />
+ * @param failure - What {@link usePageFailure} found. A lost connection is nothing to report, and has its own help.
+ * @example <PageFailureNote digest="1234567" failure={failure} />
  */
 export function PageFailureNote({
   digest,
-  isOffline,
+  failure: { recovery, cause },
 }: {
   digest?: string
-  isOffline: boolean
+  failure: PageFailure
 }) {
+  const isOffline = recovery.state !== 'failed'
+  const part = isOffline
+    ? 'you-are-offline'
+    : cause === 'connection'
+      ? 'the-page-says-that-the-connection-was-lost'
+      : 'this-page-could-not-open'
   const pathname = usePathname()
   const [failedAt] = useState(() => new Date().toISOString())
 
   return (
     <div className="space-y-1">
-      {/* Without a connection everybody knows why. */}
-      {isOffline ? null : <p>Does it keep failing?</p>}
+      {/* Without a connection everybody knows why. The line stays, so the link below it does not move. */}
+      <p>{isOffline ? '\u00a0' : 'Does it keep failing?'}</p>
       <p className="flex flex-wrap gap-x-4">
         <Link
-          href={`/help/page-does-not-open${isOffline ? '#you-are-offline' : '#this-page-could-not-open'}`}
+          href={`/help/page-does-not-open#${part}`}
           className={`text-foreground ${STANDALONE_LINK_CLASS}`}
         >
           What you can do

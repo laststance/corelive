@@ -60,3 +60,21 @@ test('the search for the words returns to its button', async () => {
   // Assert
   await vi.waitFor(() => expect(button).toHaveFocus())
 })
+
+// Value: protects=the strongest button always leads somewhere; fails_when=the search, which can find nothing, stands before the start page; no_claim=what the search finds.
+test('the start page comes before a search that can find nothing', () => {
+  // Arrange
+  address.pathname = '/2024/roadmap'
+
+  // Act
+  render(<WrongAddress />)
+
+  // Assert
+  const start = screen.getByRole('link', { name: 'Start page' })
+  const search = screen.getByRole('button', {
+    name: 'Search for “2024 roadmap”',
+  })
+  expect(start.compareDocumentPosition(search)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  )
+})

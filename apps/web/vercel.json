@@ -2,5 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "pnpm build",
   "git": { "deploymentEnabled": { "**": false, "main": true } },
+  "ignoreCommand": "git -C ../.. diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ':!.github' ':!scripts' ':!*.md' ':!apps/desktop' ':!apps/web/e2e' ':!*.test.ts' ':!*.test.tsx' || exit 1",
   "regions": ["sin1"]
 }
