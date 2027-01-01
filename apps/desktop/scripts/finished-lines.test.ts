@@ -32,14 +32,10 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
         { timeout: 5000 },
       )
       .toBe(await editor.text())
-  /** Waits until the note says exactly this. It ends with the time of the test and no earlier, because one answer can
-   * take long while others use the Mac. */
-  const waitForText = async (text: string): Promise<void> => {
-    await editor.page.waitForFunction(
-      (awaited) => document.querySelector('textarea')?.value === awaited,
-      text,
-    )
-  }
+  /** Waits until the note says exactly this, nearly for the whole time of a test. One answer can take long while others
+   * use the Mac. */
+  const waitForText = async (text: string): Promise<void> =>
+    expect.poll(editor.text, { timeout: 9000 }).toBe(text)
   /** Whether each row belongs to a record. */
   const tiedRows = async (): Promise<boolean[]> =>
     (await editor.rows()).map(({ completionId }) => Boolean(completionId))
@@ -610,6 +606,12 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     // Act: the disk works again, and CoreLive opens the note that was chosen.
     await editor.control({ fail: false })
     await page.getByRole('button', { name: 'Retry' }).click()
+    // Retry ends with the caret in the note, which closes a menu that is open by then. Until its end, the button at the
+    // top says "Saving".
+    await page
+      .getByRole('button')
+      .filter({ hasText: /^Details$/ })
+      .waitFor()
     await page.getByRole('combobox', { name: 'Writing category: Home' }).click()
     await page.getByRole('option', { name: 'General' }).click()
 
