@@ -48,7 +48,7 @@ test('a file that is read twice gives the separated line the same identity', () 
 })
 
 // Value: protects=the count of finished lines; fails_when=one of two finished lines loses its record, and somebody finishes it once more; no_claim=how two records came to one identity, which only an agent could do.
-test('two finished lines with one identity both keep their records', () => {
+test('two finished lines with one identity both keep their records, and no third line gets one of them', () => {
   // Arrange
   const id = randomUUID()
   const [monday, tuesday] = [randomUUID(), randomUUID()]
@@ -79,6 +79,7 @@ test('two finished lines with one identity both keep their records', () => {
   workspace.drafts[note]!.rows = [
     { id, text: '- [x] Tea', completionId: monday },
     { id, text: '- [x] Tea', completionId: tuesday },
+    { id, text: '- [x] Tea', completionId: tuesday },
   ]
 
   // Act
@@ -89,11 +90,11 @@ test('two finished lines with one identity both keep their records', () => {
   expect(rows.map(({ completionId }) => completionId)).toEqual([
     monday,
     tuesday,
+    undefined,
   ])
-  expect(rows[1]!.id).not.toBe(id)
-  expect([monday, tuesday].map((key) => completions[key]!.lineId)).toEqual(
-    rows.map((row) => row.id),
-  )
+  expect(new Set(rows.map((row) => row.id)).size).toBe(3)
+  expect(completions[monday]!.lineId).toBe(rows[0]!.id)
+  expect(completions[tuesday]!.lineId).toBe(rows[1]!.id)
 })
 
 // Value: protects=a line that was separated before; fails_when=it and a line that is separated now get one identity; no_claim=why the note has two lines with one identity again, which takes an older CoreLive.
