@@ -1,7 +1,7 @@
 // @vitest-environment node
 /**
  * A category that somebody deletes, and makes again with the same name before the Mac has synced, keeps its
- * writing (#370). Released Macs send the new category before the deletion.
+ * writing (#370). The order that 0.37.0 and older send is in `categorySync.test.ts`.
  */
 import { afterEach, expect, test, vi } from 'vitest'
 
@@ -74,12 +74,12 @@ describeIfDb('a category that is made again with the same name', () => {
     // Act
     mac.connection = 'answers get lost'
     await mac.sync()
-    const madeBefore = await person.categories()
+    const halfway = await person.categories()
     mac.connection = 'online'
     await mac.sync()
 
-    // Assert
-    expect(madeBefore).toEqual(['General', 'Work'])
+    // Assert: the deletion had arrived, and the new category waited for its answer.
+    expect(halfway).toEqual(['General'])
     expect(await mac.note('Work')).toBe(WRITING)
     expect(await person.categories()).toEqual(['General', 'Work'])
     expect(await person.lines()).toMatchObject([
@@ -114,6 +114,146 @@ describeIfDb('a category that is made again with the same name', () => {
     ])
   })
 })
+
+describeIfDb(
+  'a new category that waits on the Mac until its name is free',
+  () => {
+    test('stays apart from the old one that got another name', async () => {
+      // Arrange
+      const { person, mac } = await startOffline()
+
+      // Act
+      await mac.renameCategory('Work', 'Jobs')
+      await makeWorkAgain(mac)
+      mac.connection = 'online'
+      await mac.sync()
+
+      // Assert
+      expect(await mac.note('Work')).toBe(WRITING)
+      expect(await person.categories()).toEqual(['General', 'Jobs', 'Work'])
+      expect(await person.lines()).toMatchObject([
+        { title: 'Report', category: 'Work' },
+      ])
+    })
+
+    test('arrives with its note when the deletion comes with the next request, because one takes 16 changes', async () => {
+      // Arrange
+      const { person, mac } = await startOffline()
+
+      // Act
+      for (let number = 1; number <= 16; number++)
+        await mac.createCategory(`Place ${number}`)
+      await mac.deleteCategory('Work', 'General')
+      await makeWorkAgain(mac)
+      mac.connection = 'online'
+      await mac.sync()
+
+      // Assert
+      expect(await mac.note('Work')).toBe(WRITING)
+      expect(await person.categories()).toHaveLength(18)
+      expect(await person.lines()).toMatchObject([
+        { title: 'Report', category: 'Work' },
+      ])
+    })
+
+    test('arrives with its note when the old one was deleted into another new category', async () => {
+      // Arrange
+      const { person, mac } = await startOffline()
+
+      // Act
+      await mac.createCategory('Home')
+      await mac.deleteCategory('Work', 'Home')
+      await makeWorkAgain(mac)
+      mac.connection = 'online'
+      await mac.sync()
+
+      // Assert
+      expect(await mac.note('Work')).toBe(WRITING)
+      expect(await person.categories()).toEqual(['General', 'Home', 'Work'])
+      expect(await person.lines()).toMatchObject([
+        { title: 'Report', category: 'Work' },
+      ])
+    })
+
+    test('arrives with its note after the person has decided about a deletion that the server refused', async () => {
+      // Arrange: Books would become a main category, and the website has made one with this name.
+      const { person, mac } = await startOffline(async (prepared) => {
+        await prepared.createCategory('Books', 'Work')
+        await prepared.finish('Old report', 'Work')
+      })
+      await mac.deleteCategory('Work', 'General')
+      await person.createCategory('Books')
+      await makeWorkAgain(mac)
+
+      // Act
+      mac.connection = 'online'
+      await mac.sync()
+      const before = await person.lines()
+      await mac.renameBlockingChild('Reading')
+      await mac.sync()
+
+      // Assert: no new line went into the old category meanwhile.
+      expect(before).toMatchObject([{ title: 'Old report' }])
+      expect(await mac.note('Work')).toBe(WRITING)
+      expect(await person.categories()).toEqual([
+        'General',
+        'Reading',
+        'Books',
+        'Work',
+      ])
+      expect(await person.lines()).toMatchObject([
+        { title: 'Old report', category: 'General' },
+        { title: 'Report', category: 'Work' },
+      ])
+      expect((await mac.syncDetails()).rows).toEqual([])
+    })
+
+    test('arrives with its note when its predecessor was made, sent without an answer, and deleted again', async () => {
+      // Arrange
+      const { person, mac } = await startOffline()
+      await mac.deleteCategory('Work', 'General')
+      await mac.createCategory('Work')
+      mac.connection = 'answers get lost'
+      await mac.sync()
+      mac.connection = 'offline'
+
+      // Act
+      await mac.createCategory('Archive')
+      await mac.deleteCategory('Work', 'Archive')
+      await makeWorkAgain(mac)
+      mac.connection = 'online'
+      await mac.sync()
+
+      // Assert
+      expect(await mac.note('Work')).toBe(WRITING)
+      expect(await person.categories()).toEqual(['General', 'Archive', 'Work'])
+      expect(await person.lines()).toMatchObject([
+        { title: 'Report', category: 'Work' },
+      ])
+    })
+
+    test('lets two others with a subcategory of the same name go away first', async () => {
+      // Arrange
+      const { person, mac } = await startOffline(async (prepared) => {
+        await prepared.createCategory('Home')
+        await prepared.createCategory('Work', 'Home')
+      })
+
+      // Act
+      await mac.deleteCategory('Work', 'General')
+      await mac.deleteCategory('Home / Work', 'General')
+      await mac.deleteCategory('Home', 'General')
+      await makeWorkAgain(mac)
+      mac.connection = 'online'
+      await mac.sync()
+
+      // Assert
+      expect(await mac.note('Work')).toBe(WRITING)
+      expect(await person.categories()).toEqual(['General', 'Work'])
+      expect((await mac.syncDetails()).rows).toEqual([])
+    })
+  },
+)
 
 describeIfDb('a category that two Macs make with the same name', () => {
   test('is one category when both do it within the same seconds', async () => {
