@@ -24,6 +24,8 @@ import {
 
 import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
 
+import { WorkspaceCommandError } from './WorkspaceCommandError'
+
 type BaseEntry = AccountBinding['base'][string]
 export type DeclinedMarker = AccountBinding['declined'][string][string]
 
@@ -446,4 +448,59 @@ export function dropCategoryOperations(
   for (const [id, entry] of Object.entries(state.categoryOutbox))
     if (entry.state !== 'sent' && entryTouches(entry, localId))
       delete state.categoryOutbox[id]
+}
+
+/**
+ * Re-adds a category that was deleted here, empty, under a new local id, because somebody keeps it.
+ * The local delete's destination move stays for old records.
+ *
+ * @returns The category as it stands here now.
+ * @example keepOnDashboard(state, deletedLocalId, ctx).name // => 'Garden'
+ */
+export function keepOnDashboard(
+  state: OfflineWorkspace,
+  deletedLocalId: string,
+  context: CategoryContext,
+): LocalCategory {
+  const binding = state.binding!
+  const base = binding.base[deletedLocalId]
+  const serverId = binding.serverCategoryIds[deletedLocalId]
+  if (!base || serverId === undefined)
+    throw new WorkspaceCommandError('record-unavailable')
+  const newId = context.nextId()
+  const parentExists = base.parentLocalId
+    ? state.categories.some((category) => category.id === base.parentLocalId)
+    : true
+  const kept: LocalCategory = {
+    id: newId,
+    name: base.name,
+    color: base.color,
+    isDefault: false,
+    parentId: parentExists ? base.parentLocalId : null,
+    removed: false,
+    historical: false,
+    notesOnly: false,
+    file: null,
+    fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
+  }
+  state.categories.push(kept)
+  state.drafts[newId] = {
+    revision: 0,
+    rows: [{ id: context.nextId(), text: '' }],
+  }
+  dropBinding(binding, deletedLocalId)
+  binding.serverCategoryIds[newId] = serverId
+  binding.base[newId] = {
+    ...base,
+    parentLocalId: parentExists ? base.parentLocalId : null,
+  }
+  // Subcategories that the dashboard still has in it come back into it. One that went somewhere else here stays there.
+  for (const [childId, childBase] of Object.entries(binding.base)) {
+    if (childBase.parentLocalId !== deletedLocalId) continue
+    childBase.parentLocalId = newId
+    const child = state.categories.find(({ id }) => id === childId)
+    if (child?.parentId === null || child?.parentId === deletedLocalId)
+      child.parentId = newId
+  }
+  return kept
 }

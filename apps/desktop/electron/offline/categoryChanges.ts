@@ -247,8 +247,8 @@ export function deriveChanges(
   )
   const isNew = (id: string | null): boolean =>
     id !== null && binding.serverCategoryIds[id] === undefined
-  const isDeletedHere = (id: string): boolean =>
-    !state.categories.some((category) => category.id === id)
+  const idsHere = new Set(state.categories.map(({ id }) => id))
+  const isDeletedHere = (id: string): boolean => !idsHere.has(id)
   const entries = liveCategories(state).map(
     ({ id, isDefault, name, color, parentId }) => ({
       id,
@@ -317,27 +317,31 @@ export function deriveChanges(
     )
   }
 
-  /**
-   * Whether the old one has the same name and place on this Mac too. Then the two shall become one, unless the
-   * dashboard gave it that name or place back.
-   */
-  const isWantedTwice = (id: string, value: Entry, oldId?: string): boolean =>
-    entries.some(
-      (old) =>
-        old.id === oldId &&
-        old.entry.parentLocalId === value.parentLocalId &&
-        isSameName(old.entry.name, value.name),
-    ) &&
-    ![
-      getMarker(binding, id, 'name'),
-      getMarker(binding, oldId!, 'name'),
-      getMarker(binding, oldId!, 'parentLocalId'),
-    ].some(Boolean)
+  /** Finds the categories that have the same name and place as a new one on this Mac. */
+  const findNamesakes = (id: string, value: Entry): string[] =>
+    entries
+      .filter(
+        (other) =>
+          other.id !== id &&
+          other.entry.parentLocalId === value.parentLocalId &&
+          isSameName(other.entry.name, value.name),
+      )
+      .map((other) => other.id)
 
   const canGo = (list: List, change: Change): boolean => {
     if (change.field !== 'create') return isAllowedOn(list, change)
-    if (isWantedTwice(change.id, change.value, findHolder(list, change.value)))
-      return true
+    const namesakes = findNamesakes(change.id, change.value)
+    const oldId = findHolder(list, change.value)
+    // Two with the same name and place become one, unless the dashboard gave one of them that name or place. Then the
+    // Mac asks.
+    if (oldId !== undefined && namesakes.includes(oldId))
+      return ![
+        getMarker(binding, change.id, 'name'),
+        getMarker(binding, oldId, 'name'),
+        getMarker(binding, oldId, 'parentLocalId'),
+      ].some(Boolean)
+    // The other one is new too. The one that the Mac asks about lets it go first.
+    if (namesakes.length && getMarker(binding, change.id, 'name')) return false
     // If the change before it is refused, a new category would become one with the old one of its name. So its
     // name and its place have to be free on the dashboard already.
     return (
@@ -414,7 +418,9 @@ export function deriveChanges(
   // New categories that wait, because an old one on the dashboard has their name.
   const waiting = entries.flatMap(({ id, entry }) => {
     const oldId = isNew(id) ? findHolder(last, entry) : undefined
-    if (oldId === undefined && isNew(id)) clearMarker(binding, id, 'name')
+    // Its name is free now, here and there.
+    if (oldId === undefined && isNew(id) && !findNamesakes(id, entry).length)
+      clearMarker(binding, id, 'name')
     return oldId === undefined ? [] : [{ id, name: entry.name, oldId }]
   })
   if (operations.length) return operations
@@ -447,6 +453,16 @@ export function deriveChanges(
     renamed.set(id, { ...entry, name: id })
   }
   const after = collect(renamed).list
+  // The dashboard would undo a move that waits for another stuck change: the new main category has to be one
+  // first, or the subcategories have to leave. The person hears of that other change.
+  const findPlace = (id: string): string | null | undefined =>
+    entries.find((each) => each.id === id)?.entry.parentLocalId
+  const isBehindAnother = (id: string, parentLocalId: string): boolean =>
+    (findPlace(parentLocalId) === null &&
+      after.get(parentLocalId)?.parentLocalId !== null) ||
+    [...after].some(
+      ([child, there]) => there.parentLocalId === id && findPlace(child) !== id,
+    )
   return findWanted(after)
     .filter((change) => {
       const { id, field, value } = change
@@ -454,7 +470,11 @@ export function deriveChanges(
         field === 'create'
           ? isNew(value.parentLocalId) || findHolder(last, value) !== undefined
           : isNew(id) ||
-            ((field === 'parentLocalId' || field === 'delete') && isNew(value))
+            ((field === 'parentLocalId' || field === 'delete') &&
+              isNew(value)) ||
+            (field === 'parentLocalId' &&
+              value !== null &&
+              isBehindAnother(id, value))
       return !isWaiting && !isAllowedOn(after, change) && !isDeclined(change)
     })
     .map((change) => toOperation(change, last))

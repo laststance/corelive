@@ -44,12 +44,16 @@ const syncMacBook: Act = { on: 'MacBook', do: 'sync' }
 export const KNOWN_FAULTS: readonly KnownFault[] = [
   {
     issue: 364,
-    what: 'a late deletion takes a category that was changed elsewhere',
+    what: 'a late deletion takes a category in which another Mac has just finished a line',
     promised: ['a late deletion asks'],
     acts: [
       makeWork,
       syncMacBook,
-      { on: 'website', do: 'rename', category: 'Work', to: 'Home' },
+      { on: 'Mac mini', do: 'set up', as: 'a new Mac' },
+      { on: 'Mac mini', do: 'sync' },
+      { on: 'Mac mini', do: 'write', words: 'Tea', in: 'Work' },
+      { on: 'Mac mini', do: 'finish', words: 'Tea' },
+      { on: 'Mac mini', do: 'sync' },
       { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
       syncMacBook,
     ],
@@ -85,25 +89,6 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       { on: 'Mac mini', do: 'move the line', words: 'Tea', to: 'General' },
       { on: 'Mac mini', do: 'sync' },
       { on: 'website', do: 'delete', category: 'Work', into: 'General' },
-      syncMacBook,
-    ],
-  },
-  {
-    issue: 384,
-    what: 'a new subcategory leaves the list when its main category was moved meanwhile',
-    promised: [
-      'no word is lost',
-      'nothing moves by itself',
-      'all have the same categories',
-      'all have the same finished lines',
-    ],
-    signs: ['a third level'],
-    acts: [
-      makeWork,
-      syncMacBook,
-      { on: 'MacBook', do: 'make', name: 'Books', inside: 'Work' },
-      { on: 'MacBook', do: 'write', words: 'Milk', in: 'Work / Books' },
-      { on: 'website', do: 'place', category: 'Work', inside: 'General' },
       syncMacBook,
     ],
   },
@@ -312,6 +297,27 @@ export const KEPT: readonly { what: string; acts: readonly Act[] }[] = [
       { on: 'MacBook', do: 'write', words: 'Milk', in: 'Work' },
       { on: 'MacBook', do: 'sync', trouble: 'answers get lost' },
       { on: 'MacBook', do: 'rename', category: 'Work', to: 'Garden' },
+    ],
+  },
+  {
+    what: 'a new subcategory loses its main category, because that one went into another one meanwhile (#384)',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'MacBook', do: 'make', name: 'Books', inside: 'Work' },
+      { on: 'MacBook', do: 'write', words: 'Milk', in: 'Work / Books' },
+      { on: 'website', do: 'place', category: 'Work', inside: 'General' },
+      syncMacBook,
+    ],
+  },
+  {
+    what: 'a late deletion meets a category with another name, which comes back (#364)',
+    acts: [
+      makeWork,
+      syncMacBook,
+      { on: 'website', do: 'rename', category: 'Work', to: 'Home' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
     ],
   },
 ]

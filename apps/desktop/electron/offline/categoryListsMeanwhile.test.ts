@@ -2,7 +2,7 @@
  * Made-up lists of a Mac while another Mac changes the website too: before the sync, or between the list that this
  * Mac has read and its request (#412).
  *
- * `CATEGORY_LISTS=700` runs the lists 1 to 700 in place of the first 60. With `--silent=false`, it prints how they
+ * `CATEGORY_LISTS=700` runs the lists 1 to 700 in place of the first 90. With `--silent=false`, it prints how they
  * end.
  */
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -32,7 +32,7 @@ import { createFakeDashboard, type FakeDashboard } from './fakeDashboard'
 import { WorkspaceService } from './WorkspaceService'
 
 const accountId = 'account-a'
-const COUNT = Number(process.env.CATEGORY_LISTS ?? 60)
+const COUNT = Number(process.env.CATEGORY_LISTS ?? 90)
 
 /** One change that another Mac sends: a new category, a name, a place or a deletion. The website can refuse it. */
 function changeFromAnotherMac(
@@ -119,15 +119,27 @@ async function syncWithAnotherMac(seed: number) {
   const indexes = [...lists.wanted.keys()]
   const here = describeList(state.categories.filter(({ removed }) => !removed))
   const there = describeList(website.categories())
+  const live = state.categories.filter(({ removed }) => !removed)
+  const { rows: questions } = await service.syncDetails()
   return {
+    /** No list shows one that stands on a third level, or inside one that is gone. */
+    isHidden: live.some(
+      ({ parentId }) =>
+        parentId !== null &&
+        live.find(({ id }) => id === parentId)?.parentId !== null,
+    ),
+    isDeadQuestion: questions.some(
+      ({ id, type }) =>
+        type !== 'delete-blocked' &&
+        !live.some((category) => id.startsWith(`${category.id}:`)),
+    ),
     isLost: indexes.some((index) => !hasNote(state.drafts, index)),
     isInAnother: indexes.some(
       (index) => !hasNote(state.drafts[categoryUuid(index)], index),
     ),
     isRestless: looks.at(-1) !== looks.at(-2),
     isDifferentWithoutQuestion:
-      JSON.stringify(here) !== JSON.stringify(there) &&
-      (await service.syncDetails()).rows.length === 0,
+      JSON.stringify(here) !== JSON.stringify(there) && questions.length === 0,
   }
 }
 
@@ -152,6 +164,8 @@ test(
             ['a note in another category', 'isInAnother'],
             ['different without a question', 'isDifferentWithoutQuestion'],
             ['never comes to rest', 'isRestless'],
+            ['a category in no list', 'isHidden'],
+            ['a question about a missing category', 'isDeadQuestion'],
           ] as const
         )
           .map(([name, ending]) => {
@@ -164,7 +178,9 @@ test(
     // Assert
     expect(seedsOf('isLost')).toEqual([])
     expect(seedsOf('isRestless')).toEqual([])
-    // In a longer run, both sides give two categories the same name and place, or #384 happens.
+    expect(seedsOf('isHidden')).toEqual([])
+    expect(seedsOf('isDeadQuestion')).toEqual([])
+    // In a longer run, both sides give two categories the same name and place, or delete each one into the other.
     if (process.env.CATEGORY_LISTS) return
     expect(seedsOf('isInAnother')).toEqual([])
     expect(seedsOf('isDifferentWithoutQuestion')).toEqual([])

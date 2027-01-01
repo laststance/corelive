@@ -239,6 +239,11 @@ function isOutdated(
         isOther(localId, 'name', name),
       )
     case 'create':
+      return (
+        !state.categories.some(({ id }) => id === operation.localId) ||
+        isOther(operation.localId, 'name', operation.name) ||
+        isOther(operation.localId, 'parentLocalId', operation.parentLocalId)
+      )
     case 'delete':
       return false
   }
@@ -469,6 +474,18 @@ function applyReceipt(
       return
     case 'invalid-parent':
     case 'forbidden': {
+      // Its new main category is one here, and could not become one there. The next merge decides with the new list.
+      if (
+        receipt.result === 'invalid-parent' &&
+        operation.type === 'reparent' &&
+        operation.parentLocalId !== null &&
+        binding.base[operation.parentLocalId]?.parentLocalId &&
+        state.categories.some(
+          ({ id, parentId }) =>
+            id === operation.parentLocalId && parentId === null,
+        )
+      )
+        return
       revertRefused(
         state,
         binding,
@@ -527,18 +544,24 @@ function applyAdopted(
     for (const base of Object.values(binding.base))
       if (base.parentLocalId === holder) base.parentLocalId = operation.localId
     dropBinding(binding, holder)
-  } else if (holder && holder !== operation.localId) {
-    dropCategoryOperations(state, operation.localId)
-    const local = state.categories.find(({ id }) => id === operation.localId)
-    const isSame =
-      !local ||
-      (local.parentId === operation.parentLocalId &&
-        isSameName(local.name, operation.name))
-    // The Dashboard category is already bound to another local one: this create was a duplicate. But when it got
-    // another name or place while the answer was lost, it is one of its own now.
-    if (isSame)
-      retireIntoCategory(state, operation.localId, holder, context.nextId)
-    return
+  } else {
+    // The other one is the same only while both have that name and place here. It can have got them on the
+    // dashboard just now, and this one can have another name by now, or be gone.
+    const isSame = (localId: string): boolean => {
+      const category = state.categories.find(({ id }) => id === localId)
+      return (
+        category?.parentId === operation.parentLocalId &&
+        isSameName(category.name, operation.name)
+      )
+    }
+    const isDuplicate = holder !== undefined && holder !== operation.localId
+    if (isDuplicate || !isSame(operation.localId)) {
+      dropCategoryOperations(state, operation.localId)
+      if (isDuplicate && isSame(operation.localId) && isSame(holder))
+        retireIntoCategory(state, operation.localId, holder, context.nextId)
+      // Else it is one of its own, and a later merge sends it again.
+      return
+    }
   }
   binding.serverCategoryIds[operation.localId] = receipt.serverId
   binding.base[operation.localId] = {

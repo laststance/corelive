@@ -537,28 +537,35 @@ test('finished lines go where the person sent them, also when the Mac has to ask
   expect(state.binding?.serverCategoryIds[categoryUuid(5)]).toBeUndefined()
 })
 
-test('a chain of 500 names, each the old one of the next category, is ordered long before the files would wait for it', () => {
-  // Arrange: only the last one can go at first. Without an index of the names, this took 20 seconds.
-  const withNames = (shift: number): CategoryLists['website'] =>
-    list(
-      Object.fromEntries(
-        Array.from({ length: 499 }, (_, index) => [
-          index + 2,
-          [`Name ${index + shift}`],
-        ]),
-      ),
+test.for([500, 1_000])(
+  'a chain of %i names, each the old one of the next category, is ordered long before the files would wait for it',
+  { timeout: 60_000 },
+  (size) => {
+    // Arrange: only the last one can go at first. Without an index of the names, 500 took 20 seconds.
+    const withNames = (shift: number): CategoryLists['website'] =>
+      list(
+        Object.fromEntries(
+          Array.from({ length: size - 1 }, (_, index) => [
+            index + 2,
+            [`Name ${index + shift}`],
+          ]),
+        ),
+      )
+    const state = workspaceOf(
+      { website: withNames(0), wanted: withNames(1), deletedInto: new Map() },
+      { accountId, serverId: (index) => index },
     )
-  const state = workspaceOf(
-    { website: withNames(0), wanted: withNames(1), deletedInto: new Map() },
-    { accountId, serverId: (index) => index },
-  )
-  const start = performance.now()
+    const start = performance.now()
 
-  // Act
-  const changes = deriveChanges(state, state.binding!, () => true)
+    // Act
+    const changes = deriveChanges(state, state.binding!, () => true)
 
-  // Assert
-  expect(changes).toHaveLength(499)
-  expect(changes[0]).toMatchObject({ type: 'rename', name: 'Name 499' })
-  expect(performance.now() - start).toBeLessThan(10_000)
-}, 60_000)
+    // Assert
+    expect(changes).toHaveLength(size - 1)
+    expect(changes[0]).toMatchObject({
+      type: 'rename',
+      name: `Name ${size - 1}`,
+    })
+    expect(performance.now() - start).toBeLessThan(10_000)
+  },
+)
