@@ -5,8 +5,6 @@
 ### Added
 
 - When the small window in Chrome cannot add a page, **Help** below the message leads to the page about it. It also says when CoreLive is older than the extension.
-- **Finish the Line** in the Edit menu, and **File ▸ New Line** (⌘N) puts the caret on a new line.
-- The search in **Details** also finds all lines of a category by its name, and it is always there.
 - **Undo** beside a category that you deleted in **Settings ▸ Categories** brings it back with its note, its place and its subcategories. It is there until you make another change, open another section or close Settings. The message says where the writing, the subcategories and **Daily lines** go.
 - The search of Settings knows everyday words, such as "theme", "hotkey", "launch" and "mute". It names the setting, goes to it and marks it for a moment. It is in a narrow window too.
 - Each section of Settings has a link to its article in the help.
@@ -14,13 +12,6 @@
 
 ### Changed
 
-- The line below the note speaks about the line with the caret. In a finished line it says when you finished it, also days later, and **Undo** stays there as long as you do. A click on the check mark brings you there.
-- After **Undo** in **Details** or **Your year**, the row stays in its place. It says where the line is open again, and **Finish again** is in the place of Undo. A double-click no longer opens two lines.
-- **Change category** is a menu on the row, with the current category checked, and its answer has **Undo**.
-- The first finished line leads to **Your year**, where it is.
-- The setting **Show Undo for** is gone, because **Undo** no longer goes away by itself. **Clear delay** works without it.
-- **⋯** and **Help ▸ Keyboard Shortcuts** list the same keys, with ⌘ return first.
-- The menu of categories starts on the category that is open.
 - **Settings** has eight sections in place of thirteen. **General** has what was in Application, Updates and Advanced, **Appearance** has the font, its size, the text color and the opacity of the window too, **LiveEditor** has Finished lines, and **Connections** has the AI agents and Chrome. Help stands at the lower left.
 - In **Appearance** every setting has its name at the left and its control at the right. The palettes stand in a list, and the text color **Muted** is called **Soft**.
 - A category that you make in Settings leaves LiveEditor at your note. **Open it** beside the message goes to the new one.
@@ -36,9 +27,6 @@
 - A click on the name of a setting near the upper edge no longer moves the page ([#383](https://github.com/laststance/corelive/issues/383)).
 - A screen reader says the value of a slider with its unit.
 - ⌘Z and ⇧⌘Z leave a finished line alone that is only selected. Before, **Undo** in Details could not open it any more. A line whose words stand in the note twice can still have this.
-- Letters that you type after you close ⋯ or the menu of categories go into the note again, at the same place. Before, they were lost, and a space opened the menu again.
-- **Undo** in Details says when it had to write your words in a new line, because the note no longer had the line as you finished it.
-- When the page of LiveEditor breaks down while you look at it, it comes back by itself. Before, the window stayed gray.
 - When another app moves the lines of a file that a note is linked to, every line stays. Before, one of two lines with the same words could go away with the next letter that you typed, and then from the file with ⌘S.
 
 ## [0.37.1] - 2027-01-01
