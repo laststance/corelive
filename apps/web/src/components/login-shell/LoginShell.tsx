@@ -6,15 +6,25 @@ import {
   isElectronEnvironment,
 } from '@corelive/desktop-contract/client'
 import { StageLabel } from '@corelive/live-editor/ui/StageLabel'
+import { ChevronLeft } from 'lucide-react'
 import Link from 'next/link'
-import { useState, useTransition, type ReactNode } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react'
+import { flushSync } from 'react-dom'
 
+import { AuthNotice } from '@/components/auth/AuthNotice'
 import {
   ElectronOAuthButtons,
   useShowElectronOAuth,
   type SignInStep,
 } from '@/components/auth/ElectronOAuthButtons'
-import { MessageCard } from '@/components/MessageCard'
+import { HelpAnswers, WINDOW_HELP_TITLE } from '@/components/auth/SignInHelp'
 import { Button } from '@/components/ui/button'
 import { useInitialEffect } from '@/hooks/use-initial-effect'
 import { useMounted } from '@/hooks/use-mounted'
@@ -23,12 +33,10 @@ import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
 import { LOGIN_RIBBON_LEVEL_FILLS } from './constants'
 
 /**
- * Decorative "ribbon" — a theme-following ramp (rest → accent) standing in for
- * the year the returning user is picking back up. Each `level` indexes
- * {@link LOGIN_RIBBON_LEVEL_FILLS}, which mixes `--primary` into `--muted`, so
- * it is neutral on Default, cream → amber on Warm Cathedral and the family
- * accent on colored themes with no `--hm-*` dependency. Stable ids keep it from
- * ever reordering; it is purely decorative, so the row is `aria-hidden`.
+ * The ribbon that runs while the window waits for the browser: a theme-following ramp (rest → accent). Each
+ * `level` indexes {@link LOGIN_RIBBON_LEVEL_FILLS}, which mixes `--primary` into `--muted`, so it is neutral on
+ * Default, cream → amber on Warm Cathedral and the family accent on colored themes with no `--hm-*` dependency.
+ * Stable ids keep it from ever reordering. The words beside it say the same, so the row is `aria-hidden`.
  */
 const HEATMAP_RIBBON_CELLS = [
   { id: 'dawn-a', level: 0 },
@@ -51,12 +59,14 @@ const LOADING_IS_SLOW_AFTER_MS = 3_000
 /** Where the account is in the Mac app. Its parts stay on one line. */
 const ACCOUNT_SETTINGS = 'Settings\u00a0▸\u00a0Account'
 
-/** What the window says in each step. "Your year is waiting" is its voice: an invitation, never a demand. */
+/** What the window says in each step. The first one names what the window is for. */
 const SIGN_IN_TITLES: Record<SignInStep, string> = {
-  idle: 'Your year is waiting',
-  opening: 'Your year is waiting',
+  idle: 'Sign in to CoreLive Dashboard',
+  opening: 'Sign in to CoreLive Dashboard',
   waiting: 'Finish in your browser',
+  'still-open': 'Finish in your browser',
   failed: 'Sign-in did not work',
+  stopped: 'Sign-in stopped',
 }
 
 /**
@@ -112,9 +122,8 @@ export const LoginShell = function LoginShell() {
   if (!isMounted) return <LoadingWindow />
   if (!isLoginWindow) {
     return (
-      <MessageCard
+      <AuthNotice
         title="This page belongs to CoreLive for Mac"
-        product="CoreLive"
         actions={
           <>
             <Button asChild>
@@ -127,7 +136,7 @@ export const LoginShell = function LoginShell() {
         }
       >
         <p>The app opens it to sign you in. In a browser, use the Dashboard.</p>
-      </MessageCard>
+      </AuthNotice>
     )
   }
 
@@ -139,15 +148,15 @@ export const LoginShell = function LoginShell() {
   if (isSignedIn) {
     const email = user?.emailAddresses[0]?.emailAddress
     return (
-      <WindowFrame title="You are signed in">
+      <WindowFrame title="You are signed in" hasHelp={false}>
         <div className="space-y-2 text-pretty text-sm text-muted-foreground">
           {email ? (
             <p className="wrap-anywhere text-foreground">{email}</p>
           ) : null}
           <p>
-            Nothing is sent yet. To see your finished lines on CoreLive
-            Dashboard, open {ACCOUNT_SETTINGS} in CoreLive and press Connect
-            this Mac.
+            To see your finished lines on CoreLive Dashboard, connect this Mac
+            in {ACCOUNT_SETTINGS}. Nothing is sent before that. A Mac that was
+            connected before goes on by itself.
           </p>
           {email ? (
             <p>Not your address? Sign out in {ACCOUNT_SETTINGS}.</p>
@@ -186,7 +195,7 @@ export const LoginShell = function LoginShell() {
 
   if (!canStartOAuth)
     return (
-      <WindowFrame title="Update CoreLive to sign in">
+      <WindowFrame title="Update CoreLive to sign in" hasHelp={false}>
         {/* The preload of an old installation has no way to open the browser. */}
         <div role="alert" className="space-y-3 text-pretty text-sm">
           <p>
@@ -199,60 +208,164 @@ export const LoginShell = function LoginShell() {
             is.
           </p>
         </div>
+        <LeaveButton>Not now</LeaveButton>
       </WindowFrame>
     )
 
+  const isWaiting = step === 'waiting'
   return (
-    <WindowFrame title={SIGN_IN_TITLES[step]}>
-      {/* Later the window says what happens, so nobody has to read past the invitation. */}
-      {step === 'waiting' || step === 'failed' ? null : (
-        <p className="mb-6 text-pretty text-sm text-muted-foreground">
-          Sign in to see your finished lines in the browser too. Your notes and
-          files stay on this Mac, and CoreLive works without an account.
+    // While it waits, Escape cancels the sign-in; see the buttons.
+    <WindowFrame title={SIGN_IN_TITLES[step]} closesOnEscape={!isWaiting}>
+      {/* Later the window says what happens, so nobody has to read past the beginning. */}
+      {step === 'idle' || step === 'opening' ? (
+        <p className="mb-4 text-pretty text-sm text-muted-foreground">
+          See your finished lines in the browser too. CoreLive works without an
+          account.
         </p>
-      )}
-      <ElectronOAuthButtons onStepChange={setStep} />
-      {step === 'idle' ? (
-        // Follows the theme and is no real data, so it does not use the colors of the days.
-        <div className="mt-auto flex gap-1 pt-6" aria-hidden="true">
-          {HEATMAP_RIBBON_CELLS.map((cell) => (
-            <span
-              key={cell.id}
-              className="h-2.5 flex-1 rounded-[3px]"
-              style={{ backgroundColor: LOGIN_RIBBON_LEVEL_FILLS[cell.level] }}
-            />
-          ))}
-        </div>
       ) : null}
+      {isWaiting ? <WaitingRibbon /> : null}
+      <ElectronOAuthButtons onStepChange={setStep} />
+      {isWaiting ? null : <LeaveButton>Not now</LeaveButton>}
     </WindowFrame>
   )
 }
 
+/** Runs while the window listens for the browser, because nothing else in it moves.
+ * @example <WaitingRibbon />
+ */
+function WaitingRibbon() {
+  return (
+    <div className="mb-4 flex gap-1" aria-hidden="true">
+      {HEATMAP_RIBBON_CELLS.map((cell, index) => (
+        <span
+          key={cell.id}
+          className="h-2.5 flex-1 rounded-[3px] motion-safe:animate-pulse"
+          style={{
+            backgroundColor: LOGIN_RIBBON_LEVEL_FILLS[cell.level],
+            animationDelay: `${index * 120}ms`,
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
+/** Closes the window of the Mac app. A browser that opens in this moment cannot sign anybody in any more.
+ * @example leaveWindow()
+ */
+function leaveWindow(): void {
+  void window.electronAPI?.oauth?.cancel?.()
+  window.close()
+}
+
+/** The way out of the window. The account is a choice, so it always stands there.
+ * @example <LeaveButton>Not now</LeaveButton>
+ */
+function LeaveButton({ children }: { children: string }) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="mt-2 w-full shrink-0"
+      onClick={leaveWindow}
+    >
+      {children}
+    </Button>
+  )
+}
+
 /**
- * The frame of every state of the window: its name, a heading, and a strip at the top that moves it.
- * The window has no title bar, and the traffic lights stand in the strip.
+ * The frame of every state of the window: a strip at the top that moves it, a heading, and the way to help.
+ *
+ * The window has no title bar, and the traffic lights stand in the strip, so the strip never scrolls away. The
+ * window is low. So the help takes all of it for a while, and the state behind it stays as it is.
+ * @param hasHelp - Whether the help fits. Its answers are about the button that opens the browser.
+ * @param closesOnEscape - Whether Escape closes the window. It always closes the help first.
  * @example <WindowFrame title="You are signed in">…</WindowFrame>
  */
 function WindowFrame({
   title,
+  hasHelp = true,
+  closesOnEscape = true,
   children,
 }: {
   title: string
+  hasHelp?: boolean
+  closesOnEscape?: boolean
   children: ReactNode
 }) {
+  const [hasOpenedHelp, setHasOpenedHelp] = useState(false)
+  // The window goes on behind the help, and news such as "You are signed in" come before it.
+  const isHelpOpen = hasHelp && hasOpenedHelp
+  const helpRef = useRef<HTMLButtonElement>(null)
+  const closeHelp = (): void => {
+    // The button is hidden until the help is gone.
+    flushSync(() => setHasOpenedHelp(false))
+    helpRef.current?.focus()
+  }
+  const handleEscape = useEffectEvent((event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return
+    if (isHelpOpen) {
+      // The state behind the help hears Escape too, and would cancel.
+      event.stopImmediatePropagation()
+      closeHelp()
+    } else if (closesOnEscape) leaveWindow()
+  })
+  useEffect(() => {
+    const listen = (event: KeyboardEvent): void => {
+      handleEscape(event)
+    }
+    window.addEventListener('keydown', listen, true)
+    return (): void => window.removeEventListener('keydown', listen, true)
+  }, [])
+
   return (
-    <main className="flex min-h-screen w-full flex-col bg-background px-6 pb-6">
-      <div
-        aria-hidden="true"
-        className="h-10 shrink-0 [-webkit-app-region:drag]"
-      />
-      <p className="text-xs font-semibold text-muted-foreground">
-        CoreLive <StageLabel />
+    <main className="flex h-screen w-full flex-col bg-background">
+      {/* The name stands beside the traffic lights, as the title of a window of macOS does. */}
+      <p className="type-small flex h-10 shrink-0 items-center justify-center font-semibold [-webkit-app-region:drag]">
+        <span>
+          CoreLive <StageLabel />
+        </span>
       </p>
-      <h1 className="mb-2 mt-3 text-balance text-2xl font-semibold leading-tight">
-        {title}
-      </h1>
-      {children}
+      {/* Somebody who enlarges the text has to scroll. */}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-4">
+        <div hidden={isHelpOpen}>
+          <h1 className="type-h3 mb-2 text-balance leading-6">{title}</h1>
+          {children}
+          {hasHelp ? (
+            <button
+              ref={helpRef}
+              type="button"
+              onClick={() => setHasOpenedHelp(true)}
+              className="type-small pointer-coarse:min-h-11 mt-4 inline-flex items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {WINDOW_HELP_TITLE}
+            </button>
+          ) : null}
+        </div>
+        {isHelpOpen ? (
+          <div className="type-small text-muted-foreground">
+            {/* It stays in sight while somebody reads on. */}
+            <div className="sticky top-0 bg-background pb-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                autoFocus
+                className="-ml-3 text-foreground"
+                onClick={closeHelp}
+              >
+                <ChevronLeft aria-hidden="true" />
+                Back
+              </Button>
+            </div>
+            <h1 className="type-h3 mb-2 leading-6 text-foreground">
+              {WINDOW_HELP_TITLE}
+            </h1>
+            <HelpAnswers topic="window" />
+          </div>
+        ) : null}
+      </div>
     </main>
   )
 }
@@ -276,7 +389,7 @@ function LoadingWindow() {
   if (stage === 'failed')
     return (
       <WindowFrame title="Sign-in could not load">
-        <div role="alert" className="space-y-6">
+        <div role="alert" className="space-y-4">
           <p className="text-pretty text-sm text-muted-foreground">
             Check your connection, then try again. You can keep writing in
             LiveEditor meanwhile.
@@ -289,11 +402,12 @@ function LoadingWindow() {
           >
             Try again
           </Button>
+          <LeaveButton>Close</LeaveButton>
         </div>
       </WindowFrame>
     )
   return (
-    <WindowFrame title="Loading…">
+    <WindowFrame title="Loading…" hasHelp={false}>
       <p
         role="status"
         className={
@@ -310,6 +424,7 @@ function LoadingWindow() {
         aria-hidden="true"
         className="block size-5 rounded-full border-2 border-border border-t-primary motion-safe:animate-spin"
       />
+      <LeaveButton>Not now</LeaveButton>
     </WindowFrame>
   )
 }

@@ -12,7 +12,6 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { AppSidebar } from '@/components/AppSidebar'
 import { AuthFrame } from '@/components/auth/AuthFrame'
 import { LoginShell } from '@/components/login-shell/LoginShell'
-import { MessageCard } from '@/components/MessageCard'
 import { SidebarProvider } from '@/components/ui/sidebar'
 
 import { DownloadButton } from './(site)/_components/DownloadButton'
@@ -84,18 +83,7 @@ beforeEach(() => {
 test.each<[string, () => ReactNode | Promise<ReactNode>]>([
   ['the header of the website', () => <SiteHeader />],
   ['the header of an error page', () => <SiteHeader isSignedIn />],
-  [
-    'the sign-in and sign-up pages',
-    () => <AuthFrame flow="sign-in">{null}</AuthFrame>,
-  ],
-  [
-    'the browser pages of the Mac app’s sign-in',
-    () => (
-      <MessageCard title="You are signed in" product="CoreLive">
-        {null}
-      </MessageCard>
-    ),
-  ],
+  ['the pages for signing in and up', () => <AuthFrame>{null}</AuthFrame>],
   ['the sign-in window', () => <LoginShell />],
   [
     'the sidebar of the Dashboard',

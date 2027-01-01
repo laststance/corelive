@@ -53,7 +53,7 @@ export function AuthLoading({
   if (isLeaving)
     return (
       <div role="status" className="space-y-3">
-        <h1 className="type-h3">You are signed in</h1>
+        <h1 className="type-h2 font-semibold">You are signed in</h1>
         <p className="type-body text-muted-foreground">Opening your page…</p>
         {progress === 'new' ? null : (
           <p className="type-body text-muted-foreground">
@@ -127,7 +127,7 @@ function AuthUnavailable() {
   return (
     <div role="alert" data-auth-unavailable className="space-y-4">
       <div className="space-y-2">
-        <h1 className="type-h3">The form could not load</h1>
+        <h1 className="type-h2 font-semibold">The form could not load</h1>
         <p className="type-body text-muted-foreground">
           Check your connection. A blocker in the browser can stop it too, so
           allow this site there. Then reload the page.

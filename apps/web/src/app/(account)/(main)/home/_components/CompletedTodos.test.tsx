@@ -1,4 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import {
   act,
   cleanup,
@@ -56,6 +60,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  onlineManager.setOnline(true)
   window.history.replaceState(null, '', '/')
   journal.mockReset()
   vi.clearAllMocks()
@@ -784,6 +789,89 @@ test.each(['successful', 'failed'])(
   },
 )
 
+// Value: protects=a list that stops early does not look like the whole history; fails_when=the loaded lines end without a word, or the older ones do not come with the connection; no_claim=how fast a browser notices a lost connection.
+test('without a connection, the last loaded line is followed by the reason and, later, by older lines', async () => {
+  // Arrange
+  const notices: (() => void)[] = []
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(
+        private readonly notify: (
+          entries: { isIntersecting: boolean; target: Element }[],
+        ) => void,
+      ) {}
+      observe(target: Element): void {
+        notices.push(() => this.notify([{ isIntersecting: true, target }]))
+      }
+      disconnect(): void {}
+    },
+  )
+  const line = (id: number, title: string): DayDetailTask => ({
+    source: 'completed',
+    id,
+    title,
+    completedAt: new Date('2026-10-01T09:00:00Z'),
+    category: null,
+  })
+  journal
+    .mockResolvedValueOnce({
+      entries: [line(1, 'Water the plants')],
+      total: 2,
+      nextOffset: 10,
+    })
+    .mockResolvedValueOnce({ entries: [line(2, 'Plant a tree')], total: 2 })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <CompletedTodos categories={CATEGORIES} />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText('Water the plants')).toBeVisible()
+
+  // Act: the end of the list comes into view.
+  onlineManager.setOnline(false)
+  await act(async () => notices.at(-1)!())
+
+  // Assert
+  expect(
+    await screen.findByText('Older lines load when you are back online.'),
+  ).toBeVisible()
+  expect(journal).toHaveBeenCalledTimes(1)
+
+  // Act
+  await act(async () => onlineManager.setOnline(true))
+
+  // Assert
+  expect(await screen.findByText('Plant a tree')).toBeVisible()
+  expect(screen.queryByText(/^Older lines load/)).toBeNull()
+  client.clear()
+})
+
+test('a retry without a connection names the connection and goes on when it is back', async () => {
+  // Arrange
+  const { client, user, retry } = await openJournalWithFailedPage()
+  onlineManager.setOnline(false)
+
+  // Act
+  await user.click(retry)
+
+  // Assert
+  expect(
+    await screen.findByText('Older lines load when you are back online.'),
+  ).toBeVisible()
+  expect(screen.queryByText('More finished lines could not load.')).toBeNull()
+
+  // Act
+  await act(async () => onlineManager.setOnline(true))
+
+  // Assert
+  expect(await screen.findByText('Release 11')).toBeVisible()
+  client.clear()
+})
+
 test('a failed journal page belongs to its search when navigating away and back', async () => {
   // Arrange
   const { client, user, first } = await openJournalWithFailedPage()
@@ -1267,6 +1355,14 @@ test('the lines of a view are copied as text, also the ones that are not loaded'
 // Value: protects=the sentence about an empty view reads like one; fails_when=names of the filters are put in as they stand on the buttons; no_claim=what the server finds.
 test.each([
   ['?search=zebra&period=year', '“zebra” is not in this year.'],
+  [
+    '?search=prod+drizzle',
+    'No line has all of these words: “prod drizzle”. The search reads the words of the lines, not the names of categories.',
+  ],
+  [
+    '?search=prod+drizzle&category=1',
+    'No line in Work has all of these words: “prod drizzle”.',
+  ],
   [
     '?search=zebra&category=1&period=last-30-days',
     '“zebra” is not in Work in the last 30 days.',

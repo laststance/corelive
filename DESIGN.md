@@ -378,6 +378,18 @@ Every change says what it did, with **Undo** beside it: in the window, and at th
 
 Bars are neutral, so that only the days have warm color. The dot of a category keeps the color that a person chose for it.
 
+### The sign-in and the sign-up
+
+One column of at most 400px, and from 1024px a drawing of an evening beside it. Every step has the same parts from top to bottom: what to do (H2), one sentence, the form, and one folded line of help for this very step. Nothing else stands on the page.
+
+The address and the password stand on one screen. A rule stands below its field from the start and gets a check mark when it is kept. What only the service can check, such as a stolen password, never gets one. The reason for a refusal takes its place. What is said about the whole form stands below the button, and about Google below the button for Google, so no button moves. Nothing is said to be sent before the service has answered. What the service has taken is never asked for again: when only the last answer is lost, a step without a field says what is done, such as "Your new password is saved", and offers the sign-in. A button is never off because of a mistake: a press says what is missing. Every code has the same step, whatever it is for.
+
+The forms are ours (`components/auth/`), on the calls that Clerk documents. Only a step that they do not know shows Clerk's own form (`ClerkSteps.tsx`).
+
+### The sign-in window of the Mac app
+
+300 by 400px. The strip at the top has the name in its middle, like the title bar of macOS. It moves the window and never scrolls away. The window says what it is for, and that CoreLive works without an account. What comes after the sign-in is said after it. **Not now** and Escape close it. Its help takes the whole window, with **Back** at the top. While it waits for the browser, a ribbon in the color of the theme runs, and with reduced motion it stands still.
+
 ### The move to Applications
 
 A CoreLive that runs from the DMG or from Downloads says so in one quiet sentence below the save line, with an outlined **Move to Applications** beside it. It comes after the first finished line and never before it. It takes no focus and covers no text, and the button keeps the focus while the app moves. After the move, one sentence says that CoreLive arrived, and it goes away after 30 seconds. In Settings the same sentence and button stand in place of the settings that need the Applications folder.

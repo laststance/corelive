@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { ComponentProps } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { PageHelp } from '@/app/(account)/(main)/_components/PageHelp'
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 
 import { TodaySection, useToday } from './TodaySection'
@@ -51,7 +52,10 @@ function Today({
 /** Shows the section with a year that says how many lines each day has.
  * @example renderToday({ '2026-12-31': 7 })
  */
-function renderToday(counts: Record<string, number>) {
+function renderToday(
+  counts: Record<string, number>,
+  lastReceivedAt: string | null = null,
+) {
   const onOpenDay = vi.fn()
   const days = Object.entries(counts).map(
     ([date, count]): [string, HeatmapDay] => [
@@ -64,7 +68,7 @@ function renderToday(counts: Record<string, number>) {
     total: days.reduce((sum, [, { count }]) => sum + count, 0),
     hasData: true,
     isCurrentDay: true,
-    lastReceivedAt: null,
+    lastReceivedAt,
     firstDay: null,
   } as unknown as ComponentProps<typeof Today>['activity']
   render(
@@ -73,6 +77,7 @@ function renderToday(counts: Record<string, number>) {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
+      <PageHelp />
       <Today activity={activity} onOpenDay={onOpenDay} />
     </QueryClientProvider>,
   )
@@ -186,4 +191,51 @@ test('a failed read says so and Retry brings today back', async () => {
   // Assert
   expect(await screen.findByText('Back again')).toBeVisible()
   expect(screen.getByText('1 finished line')).toBeVisible()
+})
+
+// Value: protects=a Mac that fell silent is noticed with a next step; fails_when=the page only names the old day, or the step does not show the answer; no_claim=why the Mac is silent.
+test('a Mac that sent nothing for more than 7 days leads to the answer in Help', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  journal.mockResolvedValue({
+    entries: linesOn('2026-12-23', ['Water the plants']),
+    total: 1,
+    nextOffset: null,
+    hasMore: false,
+  })
+  renderToday({ '2026-12-23': 1 }, new Date(2026, 11, 23, 20).toISOString())
+  expect(await screen.findByText('Nothing finished yet today')).toBeVisible()
+
+  // Act
+  await user.click(
+    screen.getByRole('button', { name: 'Why do my lines not arrive?' }),
+  )
+
+  // Assert
+  const help = screen.getByRole('dialog', { name: 'Help' })
+  expect(
+    within(help).getByText(/^Look at Settings ▸ Account in CoreLive/),
+  ).toBeVisible()
+  expect(
+    within(help).getByText('Why do my lines not arrive?').closest('summary'),
+  ).toHaveFocus()
+})
+
+test('a quiet week alone raises no question about the Mac', async () => {
+  // Arrange
+  journal.mockResolvedValue({
+    entries: linesOn('2026-12-24', ['Water the plants']),
+    total: 1,
+    nextOffset: null,
+    hasMore: false,
+  })
+
+  // Act
+  renderToday({ '2026-12-24': 1 }, new Date(2026, 11, 24, 8).toISOString())
+
+  // Assert
+  expect(await screen.findByText(/Your Mac last sent a line on/)).toBeVisible()
+  expect(
+    screen.queryByRole('button', { name: 'Why do my lines not arrive?' }),
+  ).toBeNull()
 })
