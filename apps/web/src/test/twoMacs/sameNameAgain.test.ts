@@ -212,10 +212,13 @@ describeIfDb(
       // Arrange
       const { person, mac } = await startOffline()
       await mac.deleteCategory('Work', 'General')
+      mac.connection = 'online'
+      await mac.sync()
       await mac.createCategory('Work')
       mac.connection = 'answers get lost'
       await mac.sync()
       mac.connection = 'offline'
+      expect(await person.categories()).toEqual(['General', 'Work'])
 
       // Act
       await mac.createCategory('Archive')

@@ -1376,6 +1376,11 @@ describe('a category that is made again with the name of an old one (#370)', () 
     const state = await fx.file.read()
     expect(noteOf(state, again)).toBe('Call Ada')
     expect(noteOf(state, home)).toBe('Water the plants')
+    expect(dashboardPaths(fx.dashboard)).toEqual({
+      General: 'blue',
+      Home: 'green',
+      Work: 'green',
+    })
     expect(localPaths(state)).toEqual(dashboardPaths(fx.dashboard))
     expect(fx.dashboard.requestCount()).toBe(asked)
   })
@@ -1978,6 +1983,11 @@ describe('a category that is made again with the name of an old one (#370)', () 
     const state = await fx.file.read()
     expect(noteOf(state, home)).toBe('Call Ada')
     expect(noteOf(state, oldCalls)).toBe('Water the plants')
+    expect(dashboardPaths(fx.dashboard)).toMatchObject({
+      Work: 'green',
+      'Work/Calls': 'green',
+      'Old Calls': 'blue',
+    })
     expect(localPaths(state)).toEqual(dashboardPaths(fx.dashboard))
   })
 })
