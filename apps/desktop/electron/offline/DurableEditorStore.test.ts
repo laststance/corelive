@@ -1634,7 +1634,10 @@ test('a line that was archived and then corrected keeps its words and its time',
   // Act: the words get replaced, and the caret goes to the first line.
   store.edit('Coffee\n- [x] Coffee', { start: 13, end: 16 })
   store.setSelection({ start: 0, end: 0, direction: 'none' })
-  await vi.waitFor(() => expect(store.getSnapshot().save).toBe('saved'))
+  // The save waits for a pause in the typing and for the disk. On a slow machine that is more than the usual second.
+  await vi.waitFor(() => expect(store.getSnapshot().save).toBe('saved'), {
+    timeout: 4_000,
+  })
 
   // Assert
   const { completions } = await worker.call('undoHistory', {

@@ -21,7 +21,7 @@ const CHANGES = [
   {
     iso: '2027-01-01',
     day: 'January 1, 2027',
-    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores.',
+    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores. It also says when people and AI read your lines.',
   },
 ] as const
 
@@ -154,7 +154,10 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         answer: (
           <>
             You, and the people who run CoreLive at Laststance.io, who can read
-            them in the database. CoreLive gives them to nobody else. You can
+            them in the database. People and AI read your lines only when you
+            ask for it, for security, or when the law requires it. CoreLive does
+            not sell your data, and does not use it for any other purpose or to
+            judge your credit. CoreLive gives your lines to nobody else. You can
             check that in{' '}
             <a href={REPOSITORY_URL} className={TEXT_LINK_CLASS}>
               the source code

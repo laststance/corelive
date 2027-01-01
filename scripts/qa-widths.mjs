@@ -12,10 +12,10 @@ const WIDTHS = [320, 390, 768, 1024, 1440]
 /** Rounding of the browser. */
 const TOLERANCE_PX = 1
 
-const [base] = process.argv.slice(2)
+const [base, proxy] = process.argv.slice(2)
 if (!base || !URL.canParse(base)) {
   process.stderr.write(
-    'Usage: pnpm qa:widths <address of the website>\nExample: pnpm qa:widths http://localhost:4991\n',
+    'Usage: pnpm qa:widths <address of the website> [proxy for all other hosts]\nExample: pnpm qa:widths http://localhost:4991\n',
   )
   process.exit(2)
 }
@@ -72,7 +72,9 @@ function findLooseStrikes() {
 const paths = await readPaths()
 const problems = []
 for (const engine of [chromium, webkit]) {
-  const browser = await engine.launch()
+  const browser = await engine.launch(
+    proxy ? { proxy: { server: proxy, bypass: 'localhost' } } : {},
+  )
   try {
     const page = await browser.newPage()
     for (const path of paths) {

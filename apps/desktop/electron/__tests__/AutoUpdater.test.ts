@@ -340,6 +340,20 @@ describe('AutoUpdater download progress', () => {
     expect(electronMocks.mockShowMessageBox).not.toHaveBeenCalled()
   })
 
+  test('names the newer version for the menus once it is found, and nothing before', () => {
+    // Arrange
+    const updater = new AutoUpdater()
+    onTestFinished(() => updater.cleanup())
+    const before = updater.getNewerVersion()
+
+    // Act
+    findUpdate('99.0.0')
+
+    // Assert
+    expect(before).toBeNull()
+    expect(updater.getNewerVersion()).toBe('99.0.0')
+  })
+
   test('keeps the manual update request pending until checking has finished', async () => {
     // Arrange
     const updater = new AutoUpdater()

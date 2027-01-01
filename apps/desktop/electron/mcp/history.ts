@@ -95,6 +95,20 @@ export class McpHistoryError extends Error {
   }
 }
 
+/** Says where the entries of a read come from, and why the account is or is not part of it.
+ * @example readScope(binding, null) // => { scope: 'device', scopeReason: 'account-unavailable' }
+ */
+function readScope(
+  binding: McpAccountBinding | null,
+  account: object | null,
+): Pick<FrozenRead, 'scope' | 'scopeReason'> {
+  if (account) return { scope: 'device-and-account', scopeReason: 'verified' }
+  return {
+    scope: 'device',
+    scopeReason: binding ? 'account-unavailable' : 'not-connected',
+  }
+}
+
 /**
  * Owns transient frozen reads in the ordinary CoreLive process. Each opaque continuation belongs
  * to one verified connection, and revoked accounts or closed connections release their reads.
@@ -205,12 +219,7 @@ export function createCompletionHistory({ controller }: { controller: Owner }) {
         startDate,
         endDate,
         timezone,
-        scope: account ? 'device-and-account' : 'device',
-        scopeReason: account
-          ? 'verified'
-          : binding
-            ? 'account-unavailable'
-            : 'not-connected',
+        ...readScope(binding, account),
         projection: projectHistory(
           device,
           account?.rows ?? [],

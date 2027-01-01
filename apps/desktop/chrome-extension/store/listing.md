@@ -30,6 +30,8 @@ WHAT YOU NEED
 WHAT IT TAKES
 Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. It reads nothing else on the page, and it does not know which other pages you visit. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one. Chrome itself keeps only the category that you chose last.
 
+People and AI read your lines only when you ask for it, for security, or when the law requires it. CoreLive does not sell your data, and does not use it for any other purpose or to judge your credit.
+
 Everything that CoreLive keeps: https://www.corelive.app/privacy
 Help: https://www.corelive.app/help/chrome
 
@@ -137,7 +139,7 @@ I do not use or transfer user data to determine creditworthiness or for lending 
 
 ### Privacy policy URL
 
-Before the first review, the page has to say that the use of the data follows the [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use). It does not say so yet, because this is a promise of the owner: people who run CoreLive read such a line only when the person asks for it, for security, or for the law.
+The page says when people and AI read lines, in the words of the description above. The store also asks for a sentence that the use of the data follows its [Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use). The page does not have that sentence yet, because only the owner can promise it. Settle it before the first review.
 
 ```text
 https://www.corelive.app/privacy

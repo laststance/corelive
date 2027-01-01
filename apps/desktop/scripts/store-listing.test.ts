@@ -108,6 +108,20 @@ test('the listing and the privacy page say the same about what the extension tak
   ).toContain(paragraph)
 })
 
+// Value: protects=the promise of the owner about who reads lines; fails_when=the listing and the privacy page promise different things; no_claim=that people keep it.
+test('the listing and the privacy page make the same promise about who reads lines', () => {
+  // Arrange
+  const promise =
+    'People and AI read your lines only when you ask for it, for security, or when the law requires it. CoreLive does not sell your data, and does not use it for any other purpose or to judge your credit.'
+  const page = read(
+    join(repository, 'apps/web/src/app/(site)/privacy/page.tsx'),
+  ).replace(/\s+/g, ' ')
+
+  // Assert
+  expect(field('Description')).toContain(promise)
+  expect(page).toContain(promise)
+})
+
 // Value: protects=the way to help, from the store and from the extension; fails_when=a link leaves www.corelive.app or its page is gone; no_claim=that the website answers.
 test('every link of the listing and of the extension leads to a page of www.corelive.app', () => {
   // Arrange
