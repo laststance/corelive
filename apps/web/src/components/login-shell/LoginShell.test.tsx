@@ -379,7 +379,8 @@ describe('LoginShell', () => {
     ).toBeVisible()
   })
 
-  test('paints each cell of the ribbon with the fill for its level while the window waits', async () => {
+  // Value: protects=nobody waits for a bar that never fills; fails_when=the cells of the ribbon get darker to the right, as in a progress bar; no_claim=the color itself, which constants.test.ts covers.
+  test('all cells of the ribbon have one tone while the window waits', async () => {
     // Arrange: signed-out front door with the oauth bridge present.
     exposeElectronAPI({ oauth: {} })
     const { container } = render(<LoginShell />)
@@ -387,22 +388,13 @@ describe('LoginShell', () => {
     // Act
     await userEvent.click(screen.getByTestId('oauth-buttons'))
 
-    // Assert: levels 0,1,1,2,2,3,3,4,4,3 map to the mocked per-level colors.
+    // Assert
     const cells = Array.from(
       container.querySelectorAll<HTMLElement>('div[aria-hidden="true"] > span'),
     )
-    expect(cells.map((cell) => cell.style.backgroundColor)).toEqual([
-      'rgb(0, 0, 0)',
-      'rgb(1, 1, 1)',
-      'rgb(1, 1, 1)',
-      'rgb(2, 2, 2)',
-      'rgb(2, 2, 2)',
-      'rgb(3, 3, 3)',
-      'rgb(3, 3, 3)',
-      'rgb(4, 4, 4)',
-      'rgb(4, 4, 4)',
-      'rgb(3, 3, 3)',
-    ])
+    expect(cells.map((cell) => cell.style.backgroundColor)).toEqual(
+      Array.from({ length: 10 }, () => 'rgb(2, 2, 2)'),
+    )
   })
 
   test('names the account once signed in, for installs whose main process does not close the window', () => {

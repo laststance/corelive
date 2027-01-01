@@ -7,6 +7,13 @@ import { useIsOffline } from './useIsOffline'
 /** After this time a person wonders whether anything happens. */
 const TRY_IS_SLOW_AFTER_MS = 10_000
 
+/** What is known about a failure.
+ * - `connection`: a part of the page got lost on its way
+ * - `server`: the server answered with the failure
+ * - `site`: as little known as `unknown`, but no page is left
+ */
+export type FailureCause = 'connection' | 'server' | 'unknown' | 'site'
+
 /** What the last press of "Try again" has found out. */
 interface LastTry {
   at: number
@@ -140,24 +147,20 @@ export function useRecovery({
   }
 }
 
-/** Says what happens, or why the page could not open.
+/** Says what happened, in one short sentence. What comes next stands below the button, see {@link describeNext}: a
+ * sentence that grows would move the button away from under the pointer.
  * @param cause - What is known about the failure itself. Only an answer of the server proves the connection. `site`
  * is as little known as `unknown`, but no page is left.
- * @param isLinkWaiting - Whether a pressed link waits for the connection. It opens then, and this page does not.
  * @example describeFailure(recovery, 'server') // => 'CoreLive had a problem. It is not your connection.'
  */
 export function describeFailure(
   { state, lastTry }: Pick<Recovery, 'state' | 'lastTry'>,
-  cause: 'connection' | 'server' | 'unknown' | 'site',
-  isLinkWaiting = false,
+  cause: FailureCause,
 ): string {
-  const promise = (text: string): string => (isLinkWaiting ? '' : ` ${text}`)
-  if (state === 'returning')
-    return `The connection is back.${promise('The page opens in a moment.')}`
-  if (state === 'offline')
-    return `You are offline.${promise('This page opens by itself when the connection is back.')}`
+  if (state === 'returning') return 'The connection is back.'
+  if (state === 'offline') return 'You are offline.'
   if (lastTry?.result === 'silent')
-    return `This website does not answer right now.${promise('This page opens by itself when it does.')}`
+    return 'This website does not answer right now.'
   if (cause === 'connection')
     return 'The connection was lost while it loaded. Check your connection, then try again.'
   if (cause === 'server')
@@ -167,27 +170,30 @@ export function describeFailure(
     : 'CoreLive had a problem on this page.'
 }
 
-/** Says what came of the last try, or nothing when that is over.
+/** Says what came of the last try, and what happens by itself, or nothing when neither is known.
  * @param advice - What to do after a second failure; on the page of the whole site it is another thing.
- * @example describeLastTry(recovery, 'The other pages may still work.') // => 'Last try at 10:42:07. It failed again. The other pages may still work.'
+ * @param isLinkWaiting - Whether a pressed link waits for the connection. It opens then, and this page does not.
+ * @example describeNext(recovery, 'The other pages may still work.') // => 'Last try at 10:42:07. It failed again. The other pages may still work.'
  */
-export function describeLastTry(
+export function describeNext(
   {
     state,
     isTrying,
     lastTry,
   }: Pick<Recovery, 'state' | 'isTrying' | 'lastTry'>,
   advice: string,
+  isLinkWaiting = false,
 ): string | null {
-  if (lastTry === null || isTrying || state === 'returning') return null
+  if (isTrying) return null
+  const promise = (text: string): string => (isLinkWaiting ? '' : text)
+  if (state === 'returning') return promise('The page opens in a moment.')
   // With seconds, because two tries can follow each other fast.
-  const time = new Date(lastTry.at).toLocaleTimeString('en-GB')
+  const time = new Date(lastTry?.at ?? 0).toLocaleTimeString('en-GB')
   if (state === 'offline')
-    return lastTry.result === 'offline'
-      ? `Still no connection at ${time}.`
-      : null
-  if (lastTry.result === 'offline') return null
-  if (lastTry.result === 'silent') return `Last try at ${time}.`
+    return `${lastTry?.result === 'offline' ? `Still no connection at ${time}. ` : ''}${promise('This page opens by itself when the connection is back.')}`
+  if (lastTry === null || lastTry.result === 'offline') return null
+  if (lastTry.result === 'silent')
+    return `Last try at ${time}. ${promise('This page opens by itself when the website answers.')}`
   return lastTry.result === 'slow'
     ? `Last try at ${time}. It takes longer than usual.`
     : `Last try at ${time}. It failed again. ${advice}`

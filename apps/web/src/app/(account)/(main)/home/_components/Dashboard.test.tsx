@@ -320,6 +320,8 @@ test('without a connection, Today says so at the same moment as Activity', async
     ),
   ).toBeVisible()
   expect(screen.queryByText('Nothing finished yet today')).toBeNull()
+  // A heading of the same height takes its place, so that the Journal does not jump up.
+  expect(screen.getByText('Today is not up to date')).toBeVisible()
 
   // Act
   await act(async () => {

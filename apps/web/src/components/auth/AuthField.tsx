@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
  * @param label - What to type.
  * @param note - The rule, before anybody breaks it.
  * @param isMet - Whether the rule is kept. It gets a check mark then.
- * @param remark - Stands behind the rule, and never gets the check mark, because this page cannot check it.
+ * @param remark - Stands behind the rule until it is kept. This page cannot check it, so it never stands beside the check mark.
  * @param reason - What is wrong. It marks the field too.
  * @param action - A link at the end of the label, such as "Forgot password?". With the keyboard it comes after the
  * field, because Tab and Enter after an address must never press it.
@@ -114,7 +114,8 @@ export function AuthField({
               </>
             ) : null}
             {note}
-            {remark ? ` ${remark}` : null}
+            {/* Behind the check mark it would read as checked too. */}
+            {remark && !isMet ? ` ${remark}` : null}
           </p>
         ) : null}
       </div>

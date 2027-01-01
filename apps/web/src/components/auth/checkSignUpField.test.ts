@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { checkSignUpField } from './checkSignUpField'
+import { checkSignUpField, keepsRule } from './checkSignUpField'
 
 // Value: protects=a mistake is named before anything is sent, and a good answer never; fails_when=a name that the server takes is refused here, or a short one passes; no_claim=names that somebody else has.
 test.each([
@@ -14,18 +14,18 @@ test.each([
   [
     'identifier',
     'hana@example',
-    'This address is not complete. Example: name@example.com',
+    'Not an email address. Example: name@example.com',
   ],
   [
     'identifier',
     'hana@example..com',
-    'This address is not complete. Example: name@example.com',
+    'Not an email address. Example: name@example.com',
   ],
   ['identifier', 'hana@mail.example.com', null],
   [
     'identifier',
     'hana@@example.com',
-    'This address is not complete. Example: name@example.com',
+    'Not an email address. Example: name@example.com',
   ],
   ['identifier', 'ab', null],
   ['username', '12345', 'Add a letter to the username.'],
@@ -36,7 +36,7 @@ test.each([
   [
     'emailAddress',
     'hana@example',
-    'This address is not complete. Example: name@example.com',
+    'Not an email address. Example: name@example.com',
   ],
   ['password', 'long enough', null],
   ['password', 'short', 'Use at least 8 characters.'],
@@ -48,4 +48,12 @@ test.each([
 
   // Assert
   expect(result).toBe(hint)
+})
+
+// Value: protects=the check mark is true; fails_when=a name of spaces gets one, although spaces around a name are never sent; no_claim=a password, where a space is a character.
+test('a username of spaces keeps no rule', () => {
+  // Act / Assert
+  expect(keepsRule('username', '    ')).toBe(false)
+  expect(keepsRule('username', 'hana_k')).toBe(true)
+  expect(keepsRule('password', '        ')).toBe(true)
 })
