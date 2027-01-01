@@ -1,4 +1,13 @@
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -30,6 +39,28 @@ class Mac {
       join(this.home, 'data'),
       { recursive: true },
     )
+  }
+
+  /**
+   * Leaves the files of this Mac as CoreLive 0.37.0 and older did after the sync had thrown away the
+   * category that was open (#370): the category and its note are gone, and the files still name it.
+   * @example mac.loseOpenCategory()
+   */
+  loseOpenCategory(): void {
+    for (const name of ['device.json', 'device.recovery.json']) {
+      const path = join(this.home, 'data/offline/workspaces', name)
+      const file = JSON.parse(readFileSync(path, 'utf8'))
+      const workspace = JSON.parse(file.payload)
+      const open = workspace.selectedCategoryId
+      workspace.categories = workspace.categories.filter(
+        (category: { id: string }) => category.id !== open,
+      )
+      delete workspace.drafts[open]
+      workspace.categoryMoves[open] = workspace.categories[0].id
+      const payload = JSON.stringify(workspace)
+      const checksum = createHash('sha256').update(payload).digest('hex')
+      writeFileSync(path, JSON.stringify({ ...file, payload, checksum }))
+    }
   }
 
   /** Opens CoreLive with the caret in the note. What was written on this Mac before is there again.

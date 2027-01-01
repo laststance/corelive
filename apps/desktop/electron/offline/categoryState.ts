@@ -332,16 +332,29 @@ function retargetCompletions(
  *
  * @param state - Workspace being mutated.
  * @param source - The local category to remove.
- * @param destination - The surviving local category.
+ * @param given - The surviving local category, or one that was deleted here: then the one that took it over.
  * @param nextId - Id source for the separator row.
  * @example retireIntoCategory(state, duplicateId, survivorId, nextId)
  */
 export function retireIntoCategory(
   state: OfflineWorkspace,
   source: string,
-  destination: string,
+  given: string,
   nextId: () => string,
 ): void {
+  // The given one can have been deleted on this Mac meanwhile. Its note is gone, so it takes nothing.
+  const destination = [
+    resolveMove(state.categoryMoves, given).id,
+    state.categories.find((category) => category.isDefault)?.id,
+  ].find(
+    (id) =>
+      id !== undefined &&
+      id !== source &&
+      state.drafts[id] !== undefined &&
+      state.categories.some((category) => category.id === id),
+  )
+  // Nothing can take the writing, so it stays where it is.
+  if (destination === undefined) return
   const from = state.drafts[source]
   const to = state.drafts[destination]
   if (from && to && from.rows.some((row) => row.text.length > 0)) {

@@ -467,8 +467,9 @@ function applyReceipt(
 }
 
 /**
- * `adopted`: the server already has an equivalent category, so bind the local create to it (or
- * retire it into the existing holder when that server category is already bound locally).
+ * `adopted`: the server already has an equivalent category, so bind the local create to it, or
+ * retire it into the local category that is bound to it already. One that was deleted here has no
+ * note any more, so the new category never goes into it.
  *
  * @example applyAdopted(state, binding, operation, receipt, context)
  */
@@ -482,7 +483,22 @@ function applyAdopted(
   if (operation.type !== 'create') return
   const reverse = serverToLocalMap(binding)
   const holder = reverse.get(receipt.serverId)
-  if (holder && holder !== operation.localId) {
+  if (holder && !state.categories.some((category) => category.id === holder)) {
+    // The dashboard still has the category that was deleted here, and took the new one for it.
+    const isDeletionSent = Object.values(state.categoryOutbox).some(
+      (entry) =>
+        entry.state === 'sent' &&
+        entry.operation.type === 'delete' &&
+        entry.operation.localId === holder,
+    )
+    // It goes away there in a moment. The next merge sends the new one again, as one of its own.
+    if (isDeletionSent) return
+    // Neither could go first, so the new one goes on in the place of the old one.
+    dropCategoryOperations(state, holder)
+    for (const base of Object.values(binding.base))
+      if (base.parentLocalId === holder) base.parentLocalId = operation.localId
+    dropBinding(binding, holder)
+  } else if (holder && holder !== operation.localId) {
     // The Dashboard category is already bound to another local one: this create was a duplicate.
     dropCategoryOperations(state, operation.localId)
     retireIntoCategory(state, operation.localId, holder, context.nextId)
