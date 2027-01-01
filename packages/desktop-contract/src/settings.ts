@@ -27,14 +27,26 @@ import {
   DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS,
 } from './live-editor-constants'
 
+/** The settings that are on or off. */
+const SWITCHES = [
+  'liveEditorShowStatusBar',
+  'showTodayEmber',
+  'liveEditorCompactHeader',
+  'liveEditorClearOnComplete',
+] as const
+
 /**
  * Validates incoming settings for window sync, filling missing preferences and dropping retired keys from older windows.
  */
 export const UserSettingsStateSchema = z.object({
+  // The file with the notes has these settings too. A broken value falls back (`.catch`), because one
+  // that throws would make every note unreadable.
   /** Routine native save/sync footer; older stored preferences retain visible status. */
   liveEditorShowStatusBar: z.boolean().catch(true),
   /** Opt-in Today Ember above both LiveEditor hosts; existing installs keep it hidden. */
-  showTodayEmber: z.boolean().default(false),
+  showTodayEmber: z.boolean().catch(false),
+  /** A lower header in LiveEditor, for more room for the note. Its controls and their order stay. */
+  liveEditorCompactHeader: z.boolean().catch(false),
   /** LiveEditor editor font family. `.catch` (not `.default`) so a MISSING *or*
    * unknown id self-heals to the default rather than rejecting the whole payload. */
   liveEditorFontFamily: z
@@ -63,7 +75,7 @@ export const UserSettingsStateSchema = z.object({
    * dropped once its undo window closes so the scratchpad clears as you go.
    * Default OFF keeps the on-concept behavior (every line stays in place); the
    * clear is the opt-in deviation ("Presets First, Then Options"). */
-  liveEditorClearOnComplete: z.boolean().default(false),
+  liveEditorClearOnComplete: z.boolean().catch(false),
   /** LiveEditor clear-on-complete linger (ms) before the finished line is removed.
    * A finite number is clamped to the slider range; a non-finite or non-number
    * (corrupt blob, bad sync) self-heals to the default via `.catch` — mirroring
@@ -107,14 +119,14 @@ export const UserSettingsPatchSchema = z
   .record(z.string(), z.unknown())
   .transform((input, context): Partial<UserSettingsState> => {
     // Stored-value repair must never turn a malformed command into a valid edit.
-    if (
-      Object.hasOwn(input, 'liveEditorShowStatusBar') &&
-      typeof input.liveEditorShowStatusBar !== 'boolean'
-    ) {
+    const malformed = SWITCHES.find(
+      (key) => Object.hasOwn(input, key) && typeof input[key] !== 'boolean',
+    )
+    if (malformed) {
       context.addIssue({
         code: 'custom',
-        message: 'Invalid status visibility',
-        path: ['liveEditorShowStatusBar'],
+        message: 'A switch is true or false',
+        path: [malformed],
       })
       return z.NEVER
     }

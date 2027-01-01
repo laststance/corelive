@@ -180,6 +180,58 @@ test('saves Show Today Ember to the device workspace', async () => {
   await waitFor(() => expect(fake.stored.settings.showTodayEmber).toBe(true))
 })
 
+// Value: protects=the lower header that a person asks for; fails_when=Compact Header is on from the start, or a press is not saved; no_claim=how LiveEditor draws the header.
+test('Compact Header is off at the start, and a press saves it', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />)
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Current settings section' }),
+    'LiveEditor',
+  )
+  const toggle = screen.getByRole('switch', { name: 'Compact Header' })
+  expect(toggle).not.toBeChecked()
+
+  // Act
+  await user.click(toggle)
+
+  // Assert
+  await waitFor(() =>
+    expect(fake.stored.settings.liveEditorCompactHeader).toBe(true),
+  )
+  expect(toggle).toBeChecked()
+})
+
+// Value: protects=a switch that shows what is saved, and the way to turn it off; fails_when=Settings shows a saved Compact Header as off, cannot turn it off, or moves it from the top of its group; no_claim=how LiveEditor draws the header.
+test('a saved Compact Header stands on and first around the note, and a press turns it off', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const { fake } = await renderWithSettings(<ElectronSettingsPage />, {
+    settings: { liveEditorCompactHeader: true },
+  })
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Current settings section' }),
+    'LiveEditor',
+  )
+  const toggle = within(
+    screen.getByRole('group', { name: 'Around the note' }),
+  ).getAllByRole('switch')[0]!
+  expect(toggle).toHaveAccessibleName('Compact Header')
+  expect(toggle).toHaveAccessibleDescription(
+    'The row of buttons above the note gets lower, and the text keeps its size.',
+  )
+  expect(toggle).toBeChecked()
+
+  // Act
+  await user.click(toggle)
+
+  // Assert
+  await waitFor(() =>
+    expect(fake.stored.settings.liveEditorCompactHeader).toBe(false),
+  )
+  expect(toggle).not.toBeChecked()
+})
+
 test('calls resetPopoverSize through the preload when Reset size is pressed', async () => {
   // Arrange
   const user = userEvent.setup()

@@ -234,11 +234,18 @@ async function installV1(
   directories.push(directory)
   const registry = createV1Registry(directory)
   for (const account of accounts) {
+    const workspace = account.workspace ?? v1Workspace(account.id)
+    // The identifiers come from the bytes of the file, and no version that wrote v1 knew Compact Header.
+    const { liveEditorCompactHeader: _later, ...settings } =
+      workspace.preferences.settings
     await new AtomicWorkspaceFile({
       directory: join(directory, 'workspaces'),
       ownerId: account.id,
-      parse: OfflineWorkspaceV1Schema.parse,
-    }).initialize(account.workspace ?? v1Workspace(account.id))
+      parse: (value) => value as OfflineWorkspaceV1,
+    }).initialize({
+      ...workspace,
+      preferences: { ...workspace.preferences, settings },
+    } as OfflineWorkspaceV1)
     await registry.activateVerified(account.id)
   }
   if (state === 'locked') await registry.lock()

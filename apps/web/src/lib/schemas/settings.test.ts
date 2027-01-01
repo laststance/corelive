@@ -12,6 +12,7 @@ describe('UserSettingsStateSchema', () => {
     expect(result).toEqual({
       liveEditorShowStatusBar: true,
       showTodayEmber: false,
+      liveEditorCompactHeader: false,
       liveEditorFontFamily: 'sans',
       liveEditorFontSize: 16,
       liveEditorTextColor: 'var(--foreground)',
@@ -36,6 +37,7 @@ describe('UserSettingsStateSchema', () => {
     expect(result).toEqual({
       liveEditorShowStatusBar: true,
       showTodayEmber: false,
+      liveEditorCompactHeader: false,
       liveEditorFontFamily: 'sans',
       liveEditorFontSize: 16,
       liveEditorTextColor: 'var(--foreground)',
