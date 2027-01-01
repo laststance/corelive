@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { setWaitingPress } from '@/lib/waitingPress'
+
 import { OfflineNotice } from './OfflineNotice'
 
 const address = vi.hoisted(() => ({ pathname: '/help' }))
@@ -213,4 +215,31 @@ test('a page that is opening already has no Cancel', () => {
     screen.getByText('The connection is back. “EXP+” opens now.'),
   ).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
+})
+
+// Value: protects=the keyboard goes where the last press was; fails_when=Cancel of a search result leads to a link that was given up before; no_claim=how a result is chosen.
+test('Cancel does not lead back to a link that was given up before', async () => {
+  // Arrange: a link is given up. Then the search makes another page wait, without a click on a link.
+  render(
+    <>
+      <main id="content" tabIndex={-1}>
+        <a href="/exp" onClick={(event) => event.preventDefault()}>
+          EXP+
+        </a>
+      </main>
+      <OfflineNotice />
+    </>,
+  )
+  setOnline(false)
+  fireEvent.click(screen.getByRole('link', { name: 'EXP+' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  act(() => setWaitingPress('“How do I undo a line?”'))
+  const cancel = screen.getByRole('button', { name: 'Cancel' })
+  cancel.focus()
+
+  // Act
+  fireEvent.click(cancel)
+
+  // Assert
+  await vi.waitFor(() => expect(screen.getByRole('main')).toHaveFocus())
 })
