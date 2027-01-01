@@ -23,9 +23,10 @@ import { signSession } from './server/internet'
 
 /** CoreLive is for the Mac, so a person uses one, also when the tests run on Linux. */
 const USER_AGENTS = {
+  // Chrome itself writes "Intel" on every Mac. Playwright reads the chip from here, and CoreLive needs one of Apple.
   chromium: devices['Desktop Chrome'].userAgent.replace(
     /\(.*?\)/,
-    '(Macintosh; Intel Mac OS X 10_15_7)',
+    '(Macintosh; ARM Mac OS X 10_15_7)',
   ),
   webkit: devices['Desktop Safari'].userAgent,
 }
