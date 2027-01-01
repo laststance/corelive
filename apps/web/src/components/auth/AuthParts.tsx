@@ -67,21 +67,21 @@ export function AuthStep({
   return (
     <div ref={ref}>
       {count ? (
-        <p className="type-small mb-1 text-muted-foreground">{count}</p>
+        <p className="mb-1 type-small text-muted-foreground">{count}</p>
       ) : null}
       <h1
         tabIndex={-1}
-        className="type-h2 text-balance font-semibold outline-none"
+        className="type-h2 font-semibold text-balance outline-none"
       >
         {title}
       </h1>
       {sentence ? (
-        <div className="type-body mt-2 text-pretty text-muted-foreground">
+        <div className="mt-2 type-body text-pretty text-muted-foreground">
           {sentence}
         </div>
       ) : null}
       <div className="mt-6">{children}</div>
-      <div className="type-small mt-6 border-t pt-4 text-muted-foreground">
+      <div className="mt-6 border-t pt-4 type-small text-muted-foreground">
         <SignInHelp topic={help} />
       </div>
     </div>
@@ -168,7 +168,7 @@ export function GoogleChoice({
         {isWaiting ? null : <GoogleMark className="size-4" />}
         Continue with Google
         {isLast ? (
-          <span className="type-small absolute right-3 font-normal text-muted-foreground">
+          <span className="absolute right-3 type-small font-normal text-muted-foreground">
             Last used
           </span>
         ) : null}
@@ -176,12 +176,12 @@ export function GoogleChoice({
       {reason ? (
         <p
           role="alert"
-          className="type-small mt-1.5 text-pretty text-destructive"
+          className="mt-1.5 type-small text-pretty text-destructive"
         >
           {reason}
         </p>
       ) : null}
-      <div className="type-small my-5 flex items-center gap-3 text-muted-foreground">
+      <div className="my-5 flex items-center gap-3 type-small text-muted-foreground">
         <span className="h-px flex-1 bg-border" />
         or
         <span className="h-px flex-1 bg-border" />
@@ -213,12 +213,12 @@ export function AuthMessage({
     if (isPersonAsked) void ref.current?.scrollIntoView({ block: 'nearest' })
   }, [isPersonAsked])
   return (
-    <div ref={ref} className="type-small mt-2 min-h-5 text-pretty">
+    <div ref={ref} className="mt-2 min-h-5 type-small text-pretty">
       {reason && !isSlow ? (
         // A button in it is as high as a finger needs, and may not make the line higher.
         <div
           role="alert"
-          className="pointer-coarse:[&_button]:-my-3 text-destructive"
+          className="text-destructive pointer-coarse:[&_button]:-my-3"
         >
           {reason}
         </div>
@@ -266,7 +266,7 @@ export function ServiceTrouble() {
   // Later on Clerk loads parts that our forms do not need, such as its own form.
   if (isLoaded) return null
   const words = (
-    <div role="alert" className="type-body mb-6 space-y-3 text-pretty">
+    <div role="alert" className="mb-6 space-y-3 type-body text-pretty">
       <p>{NOT_LOADED.text}</p>
       <Button
         type="button"

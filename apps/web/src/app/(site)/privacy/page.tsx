@@ -296,28 +296,28 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
 /** What CoreLive keeps about a person, in the words of the start page. */
 export default function PrivacyPage() {
   return (
-    <div className={cn(SITE_WIDTH_CLASS, 'pb-12 pt-16 md:pb-16 md:pt-24')}>
+    <div className={cn(SITE_WIDTH_CLASS, 'pt-16 pb-12 md:pt-24 md:pb-16')}>
       <h1 className="type-h1 text-balance">Privacy</h1>
-      <p className="type-lead mt-4 max-w-[50ch] text-pretty text-muted-foreground">
+      <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground">
         Your notes stay on your Mac. Your finished lines go to an account only
         when you connect one, and then the people who run CoreLive can read
         them.
       </p>
-      <p className="type-small mt-4 text-muted-foreground">
+      <p className="mt-4 type-small text-muted-foreground">
         Last changed on <time dateTime={CHANGES[0].iso}>{CHANGES[0].day}</time>.{' '}
         <a href="#changes" className={STANDALONE_LINK_CLASS}>
           What changed
         </a>
       </p>
       <nav aria-label="On this page" className="mt-8">
-        <ul className="type-body flex flex-wrap gap-x-6 gap-y-2">
+        <ul className="flex flex-wrap gap-x-6 gap-y-2 type-body">
           {ANSWER_GROUPS.map(({ id, title }) => (
             <li key={id}>
               <a
                 href={`#${id}`}
                 className={cn(
                   TEXT_LINK_CLASS,
-                  'pointer-coarse:min-h-11 inline-flex items-center',
+                  'inline-flex items-center pointer-coarse:min-h-11',
                 )}
               >
                 {title}
@@ -327,7 +327,7 @@ export default function PrivacyPage() {
         </ul>
       </nav>
       <AnswerGroups groups={ANSWER_GROUPS} heading="h2" />
-      <p className="type-body mt-6">
+      <p className="mt-6 type-body">
         <a href="#top" className={STANDALONE_LINK_CLASS}>
           Back to the top
         </a>

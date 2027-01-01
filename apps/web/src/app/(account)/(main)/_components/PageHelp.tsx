@@ -130,7 +130,7 @@ export function HelpTopic({
     <details className="group border-b">
       <summary
         ref={ref}
-        className="pointer-coarse:min-h-11 -mx-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+        className="-mx-2 flex min-h-10 cursor-pointer list-none items-center justify-between gap-3 rounded-sm px-2 py-2 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden"
       >
         <h4>{question}</h4>
         <ChevronDown
@@ -234,7 +234,7 @@ export function PageHelp({
                     className="size-3.5 rounded-[3px] border"
                     style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
                   />
-                  <span className="w-8 font-mono text-xs tabular-nums text-foreground">
+                  <span className="w-8 font-mono text-xs text-foreground tabular-nums">
                     {count}
                   </span>
                   {name}
@@ -253,7 +253,7 @@ export function PageHelp({
         type="button"
         variant="ghost"
         // A phone has room for the word, a very narrow one has not.
-        className="max-[389px]:pointer-coarse:w-11 max-sm:px-2 max-[389px]:w-9 max-[389px]:px-0"
+        className="max-[389px]:w-9 max-[389px]:px-0 max-sm:px-2 max-[389px]:pointer-coarse:w-11"
         onClick={() => setIsOpen(true)}
       >
         <CircleHelp aria-hidden="true" />
@@ -337,7 +337,7 @@ export function PageHelp({
             ) : null}
             {/* A phone has no keys; a tablet with a keyboard is no touch screen first. */}
             {isTouch ? null : (
-              <section className="space-y-1.5 border-b pb-4 pt-5">
+              <section className="space-y-1.5 border-b pt-5 pb-4">
                 <h3
                   ref={keysRef}
                   tabIndex={-1}

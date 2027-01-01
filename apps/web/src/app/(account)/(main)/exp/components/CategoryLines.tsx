@@ -78,7 +78,7 @@ export function CategoryLines({
   const heading = (
     <h2
       id={headingId}
-      className="wrap-anywhere flex items-baseline gap-2 pr-9 text-base font-medium leading-6"
+      className="flex items-baseline gap-2 pr-9 text-base leading-6 font-medium wrap-anywhere"
     >
       <span
         aria-hidden="true"
@@ -112,7 +112,7 @@ export function CategoryLines({
         type="button"
         variant="ghost"
         size="icon"
-        className="pointer-coarse:size-11 absolute right-2 top-2 size-8 text-muted-foreground"
+        className="absolute top-2 right-2 size-8 text-muted-foreground pointer-coarse:size-11"
         aria-label={`Close ${path}`}
         onClick={() => onOpenChange(false)}
       >
@@ -130,11 +130,11 @@ export function CategoryLines({
           onOpenAutoFocus={startAtLines}
           className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-md"
         >
-          <div className="shrink-0 px-4 pb-3 pt-4">
+          <div className="shrink-0 px-4 pt-4 pb-3">
             <DialogTitle
               asChild
               id={headingId}
-              className="text-base font-medium leading-6"
+              className="text-base leading-6 font-medium"
             >
               {heading}
             </DialogTitle>
@@ -162,7 +162,7 @@ export function CategoryLines({
         collisionPadding={16}
         className="flex max-h-[min(40rem,var(--radix-popover-content-available-height))] w-96 flex-col overflow-hidden p-0"
       >
-        <div className="shrink-0 px-4 pb-3 pt-4">
+        <div className="shrink-0 px-4 pt-4 pb-3">
           {heading}
           {numbers}
         </div>
@@ -250,7 +250,7 @@ function LinesByDay({
       aria-busy={query.data === undefined && query.isFetching}
       // Safari gives the focus to no box that scrolls, and then the arrow keys do nothing.
       tabIndex={0}
-      className="min-h-0 overflow-y-auto overscroll-contain border-t px-4 pb-4 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="min-h-0 overflow-y-auto overscroll-contain border-t px-4 pb-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       {match({
         isKnown: query.data !== undefined,
@@ -302,7 +302,7 @@ function LinesByDay({
           <h3
             id={`exp-day-${day}`}
             // It covers the lines below it, so it has the color of the box or of the dialog.
-            className="type-small in-data-[slot=dialog-content]:bg-background sticky top-0 bg-popover pb-1 pt-3 font-medium text-muted-foreground"
+            className="sticky top-0 bg-popover pt-3 pb-1 type-small font-medium text-muted-foreground in-data-[slot=dialog-content]:bg-background"
           >
             {day === today
               ? 'Today'
@@ -330,7 +330,7 @@ function LinesByDay({
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-3">
           <p
             role={hasMoreFailed ? 'alert' : undefined}
-            className="type-small tabular-nums text-muted-foreground"
+            className="type-small text-muted-foreground tabular-nums"
           >
             {hasMoreFailed
               ? 'Older lines could not load.'

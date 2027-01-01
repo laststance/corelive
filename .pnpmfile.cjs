@@ -11,7 +11,6 @@ const compilerApiConsumers = new Set([
   'eslint-config-ts-prefixer',
   'typescript-eslint',
   'ts-api-utils',
-  'ts-node',
 ])
 
 module.exports = {

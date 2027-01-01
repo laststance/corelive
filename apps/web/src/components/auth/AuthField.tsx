@@ -63,7 +63,7 @@ export function AuthField({
           autoCorrect="off"
           spellCheck={false}
           className={cn(
-            'pointer-coarse:text-base bg-background',
+            'bg-background pointer-coarse:text-base',
             isPassword && 'pr-11',
             className,
           )}
@@ -74,7 +74,7 @@ export function AuthField({
             type="button"
             aria-label={isShown ? 'Hide password' : 'Show password'}
             onClick={() => setIsShown(!isShown)}
-            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
           >
             {isShown ? (
               <EyeOff aria-hidden="true" className="size-4" />
@@ -86,19 +86,19 @@ export function AuthField({
       </div>
       {action ? (
         // As high as the label; a finger gets more room above and below it.
-        <div className="absolute right-0 top-0 flex h-5 items-center">
+        <div className="absolute top-0 right-0 flex h-5 items-center">
           {action}
         </div>
       ) : null}
       <div
         id={`${name}-line`}
-        className="type-small mt-1.5 min-h-5 text-pretty"
+        className="mt-1.5 min-h-5 type-small text-pretty"
       >
         {reason ? (
           // A link in it is as high as a finger needs, and may not make the line higher.
           <p
             role="alert"
-            className="pointer-coarse:[&_a]:-my-3 pointer-coarse:[&_button]:-my-3 text-destructive"
+            className="text-destructive pointer-coarse:[&_a]:-my-3 pointer-coarse:[&_button]:-my-3"
           >
             {reason}
           </p>

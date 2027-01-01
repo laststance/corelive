@@ -110,7 +110,7 @@ export function CategoryNoticeLine({ className }: { className?: string }) {
         data-category-notice
         role="status"
         tabIndex={-1}
-        className="wrap-anywhere min-w-0 flex-1 basis-40 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-w-0 flex-1 basis-40 rounded-sm wrap-anywhere outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {text ? <p>{text}</p> : null}
         {step ? (

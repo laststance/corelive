@@ -16,7 +16,7 @@ export function SiteFooter() {
       <div
         className={cn(
           SITE_WIDTH_CLASS,
-          'type-small flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-8 text-muted-foreground',
+          'flex flex-wrap items-center justify-between gap-x-8 gap-y-3 py-8 type-small text-muted-foreground',
         )}
       >
         <p>

@@ -198,8 +198,8 @@ export const DayDetailDialog = function DayDetailDialog({
           <>
             {/* Close and the days beside this one stay in view at the end of a long day. The box scrolls inside
                 its padding, so the edge that it stands at is as far up as its own margin. */}
-            <DialogHeader className="sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pb-1 pt-6">
-              <DialogTitle className="type-h2 flex items-center gap-3 pr-8 font-semibold first-letter:uppercase">
+            <DialogHeader className="sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pt-6 pb-1">
+              <DialogTitle className="flex items-center gap-3 pr-8 type-h2 font-semibold first-letter:uppercase">
                 <span
                   aria-hidden="true"
                   className="size-6 shrink-0 rounded-[5px] border bg-muted"
@@ -210,7 +210,7 @@ export const DayDetailDialog = function DayDetailDialog({
                 </span>
               </DialogTitle>
               <div className="flex items-center gap-1">
-                <p className="type-body min-w-0 flex-1">
+                <p className="min-w-0 flex-1 type-body">
                   <time dateTime={date}>
                     {formatCalendarDay(date, 'longWithWeekday')}
                   </time>
@@ -236,7 +236,7 @@ export const DayDetailDialog = function DayDetailDialog({
                       size="icon"
                       // Stays focusable, so the keyboard keeps its place on the last day.
                       aria-disabled={!hasNextDay}
-                      className="aria-disabled:text-muted-foreground/60 aria-disabled:cursor-default aria-disabled:hover:bg-background"
+                      className="aria-disabled:cursor-default aria-disabled:text-muted-foreground/60 aria-disabled:hover:bg-background"
                       onClick={handleNextDay}
                       title={
                         hasNextDay
@@ -261,7 +261,7 @@ export const DayDetailDialog = function DayDetailDialog({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="absolute right-2.5 top-2.5"
+                className="absolute top-2.5 right-2.5"
                 aria-label="Close"
                 title="Close (Esc)"
                 onClick={() => onOpenChange(false)}

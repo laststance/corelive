@@ -182,7 +182,7 @@ export function UpdateLine({
       // line, must not restart CoreLive with the next Space or Return.
       tabIndex={isEmpty ? undefined : 0}
       className={cn(
-        'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+        'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
         // Two rows at most, so that no step of the update changes the height.
         '[&>p]:line-clamp-2',
         // The place itself stays, and takes the second half of a double-click on ×.

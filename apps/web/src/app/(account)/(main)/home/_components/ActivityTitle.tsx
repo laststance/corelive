@@ -34,7 +34,7 @@ export function ActivityTitle({
       id={id}
       ref={headingRef}
       tabIndex={-1}
-      className="type-h3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="rounded-sm type-h3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       Activity
     </h2>

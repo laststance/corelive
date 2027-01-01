@@ -27,13 +27,13 @@ export function ReportMissing({
           : 'Is something wrong or missing here?'}{' '}
         <Link
           href="/help/report-a-problem"
-          className={cn(TEXT_LINK_CLASS, 'pointer-coarse:py-3 inline-block')}
+          className={cn(TEXT_LINK_CLASS, 'inline-block pointer-coarse:py-3')}
         >
           Tell us
         </Link>
         .
       </p>
-      <p className="type-small mt-1 text-muted-foreground">
+      <p className="mt-1 type-small text-muted-foreground">
         These pages are for CoreLive {withStage(HELP_VERSION)} and later. In an
         older one, some names are different.{' '}
         <Link

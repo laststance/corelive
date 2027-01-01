@@ -8,7 +8,6 @@
 
 /* Keep all imports contiguous: Turbopack drops imports after comment breaks. */
 @source '../../../packages/live-editor/src';
-@plugin 'tailwindcss-animate';
 
 /* High contrast throws shadows away, and our focus ring is one. */
 @media (forced-colors: active) {
