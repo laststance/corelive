@@ -57,6 +57,8 @@ export class SyncLoop {
   private again = false
   private stopped = false
   private failures = 0
+  /** The last try did not reach the Dashboard. Only an answer proves the connection then, not a new try. */
+  private isUnreached = false
   private abort: AbortController | null = null
   private runPromise: Promise<void> | null = null
   /** Whether this pass sent category operations, so a quick follow-up pass re-derives. */
@@ -158,7 +160,8 @@ export class SyncLoop {
     if (!transport) return
     if (!(await this.recoverOrRefreshCategories(context, transport, signal)))
       return
-    if (this.failures) this.options.onStatus('syncing', context.generation)
+    if (this.isUnreached) this.options.onStatus('syncing', context.generation)
+    this.isUnreached = false
     await this.drainBatches(context, transport, signal)
     if (!this.current(context)) return
     const sendable = await this.countSendable(context)
@@ -279,10 +282,10 @@ export class SyncLoop {
         context.generation,
       )
       if (token.status === 'unavailable') this.failures++
+      this.isUnreached = token.status === 'unavailable'
       return null
     }
-    // After a failed pass only an answer of the Dashboard proves the connection, see `syncPass`.
-    if (!this.failures) this.options.onStatus('syncing', context.generation)
+    if (!this.isUnreached) this.options.onStatus('syncing', context.generation)
     return this.options.transport(token.credential.token)
   }
 
@@ -608,8 +611,9 @@ export class SyncLoop {
    */
   private failedPass(context: SyncAccountContext, error: unknown): void {
     if (!this.current(context)) return
+    this.isUnreached = !isSyncAuthenticationError(error)
     this.options.onStatus(
-      isSyncAuthenticationError(error) ? 'sign-in-required' : 'offline',
+      this.isUnreached ? 'offline' : 'sign-in-required',
       context.generation,
     )
     this.failures++

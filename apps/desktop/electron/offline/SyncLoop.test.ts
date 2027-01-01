@@ -280,6 +280,38 @@ test('after a pass that did not reach the Dashboard, only an answer counts as a 
   ])
 })
 
+// Value: protects=somebody who has just signed in again; fails_when="Your session ended" stays until a slow Dashboard answers; no_claim=the sign-in itself.
+test('after a new sign-in the loop says at once that it syncs', async () => {
+  // Arrange
+  const fixture = await createFixture()
+  const answer = fixture.transport.bootstrap.getMockImplementation()!
+  fixture.transport.bootstrap.mockRejectedValue(
+    Object.assign(new Error('Unauthorized'), { status: 401 }),
+  )
+  const ended = fixture.nextStatus('sign-in-required')
+  fixture.loop.wake()
+  await ended
+  let respond!: () => void
+  const slow = new Promise<void>((resolve) => {
+    respond = resolve
+  })
+  fixture.transport.bootstrap.mockImplementation(async (signal) => {
+    await slow
+    return answer(signal)
+  })
+
+  // Act
+  const syncing = fixture.nextStatus('syncing')
+  fixture.loop.wake()
+  await syncing
+
+  // Assert
+  expect(fixture.onStatus).toHaveBeenLastCalledWith('syncing', 1)
+  const idle = fixture.nextStatus('idle')
+  respond()
+  await idle
+})
+
 test('authentication rejection pauses synchronization while the durable local writing remains openable', async () => {
   // Arrange
   const fixture = await createFixture()
