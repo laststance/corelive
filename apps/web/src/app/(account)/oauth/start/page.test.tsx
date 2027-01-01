@@ -263,6 +263,21 @@ describe('OAuthStartPage', () => {
     expect(screen.queryByLabelText('Password')).toBeNull()
   })
 
+  // Value: protects=the page says what really happens; fails_when=somebody who has not typed anything yet reads that they are being signed in; no_claim=how long the service takes.
+  test('before the service has answered, the page only says that it opens the sign-in', () => {
+    // Arrange
+    clerkState.isLoaded = false
+
+    // Act
+    render(<OAuthStartPage />)
+
+    // Assert
+    expect(
+      screen.getByRole('heading', { name: 'Opening the sign-in…' }),
+    ).toBeVisible()
+    expect(screen.queryByText(/Signing you in/)).toBeNull()
+  })
+
   // Value: protects=a person with a password is not sent to Google; fails_when=the page starts Google by itself, the first time or after Back on Google's page; no_claim=the sign-in itself.
   test.each(['navigate', 'back_forward'])(
     'asks how to sign in when the page opens by %s',
