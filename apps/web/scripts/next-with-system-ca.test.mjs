@@ -78,10 +78,16 @@ describe('next-with-system-ca TLS env sanitization', () => {
       )
 
       // Act
-      const result = spawnSync(process.execPath, [launcherPath, command], {
-        encoding: 'utf8',
-        env: { ...process.env, DATABASE_URL: '' },
-      })
+      const result = spawnSync(
+        process.execPath,
+        // Without the check a server would run on. Port 0 and the time limit end that run as a failure.
+        [launcherPath, command, '-p', '0'],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, DATABASE_URL: '' },
+          timeout: 20_000,
+        },
+      )
 
       // Assert
       expect(result.status).toBe(1)
