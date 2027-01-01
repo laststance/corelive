@@ -174,6 +174,22 @@ const goOnBelow = (
 /** How long a second click counts as part of the first one and not as a new wish. */
 const DOUBLE_CLICK_MS = 500
 
+/**
+ * Scrolls the list of today to the newest line, and nothing else.
+ *
+ * `scrollIntoView` scrolls the page too. On a phone the list stands below the note, so the button
+ * left the finger that had just pressed it.
+ * @example bringIntoList(listRef.current)
+ */
+function bringIntoList(list: HTMLUListElement | null): void {
+  const row = list?.querySelector('[data-newest]')
+  if (!list || !row) return
+  const room = list.getBoundingClientRect()
+  const { top, bottom } = row.getBoundingClientRect()
+  if (top < room.top) list.scrollTop -= room.top - top
+  else if (bottom > room.bottom) list.scrollTop += bottom - room.bottom
+}
+
 /** Draws the note as text before the scripts run, when no field can follow it yet. */
 function StaticNote({ text }: { text: string }) {
   return (
@@ -356,9 +372,7 @@ export function TryNote() {
       moveCaret(caret)
     })
     fieldRef.current?.setSelectionRange(caret, caret)
-    listRef.current
-      ?.querySelector('[data-newest]')
-      ?.scrollIntoView({ block: 'nearest' })
+    bringIntoList(listRef.current)
   }
 
   /** Finishes the line with the caret. An empty or finished line changes nothing, as in the app. */
@@ -733,7 +747,10 @@ export function TryNote() {
                 size="lg"
                 variant="ghost"
                 className="max-sm:gap-1.5 max-sm:px-2"
-                onClick={() => {
+                onClick={({ detail }) => {
+                  // It appears where the pointer has just finished a line, so a double click there ends here.
+                  const sinceFinish = performance.now() - finishedAtRef.current
+                  if (detail > 1 && sinceFinish < DOUBLE_CLICK_MS) return
                   undoneAtRef.current = performance.now()
                   show(undo(history))
                   // The button goes away with the last step, and the focus must not get lost with it.

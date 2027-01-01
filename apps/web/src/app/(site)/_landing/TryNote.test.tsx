@@ -452,6 +452,19 @@ test('a double click finishes one line and does nothing else', async () => {
   expect(screen.getByRole('button', { name: /Undo/ })).toBeVisible()
 })
 
+test('the second click of a double click never takes the finish back, when Undo appears under the pointer', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  render(<TryNote />)
+  await user.click(screen.getByRole('button', { name: /Finish the line/ }))
+
+  // Act: a browser counts both clicks, also when the second one meets another button
+  fireEvent.click(screen.getByRole('button', { name: /Undo/ }), { detail: 2 })
+
+  // Assert
+  expect(screen.getByRole('textbox')).toHaveValue(FINISHED_TEXT)
+})
+
 test('the keys also work while the button of the note has the focus', async () => {
   // Arrange
   const user = userEvent.setup()

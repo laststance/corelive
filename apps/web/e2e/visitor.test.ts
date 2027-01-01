@@ -28,6 +28,26 @@ test('somebody without an account finishes a line in the note of the start page'
     .toEqual([expect.stringMatching(/^\d+:\d\d [AP]M\nBuy stamps$/)])
 })
 
+test('on a narrow screen, a pressed button finishes the line and stays where it was pressed', async ({
+  person,
+}) => {
+  // Arrange
+  const page = await person.openSignedOut('/')
+  await page.setViewportSize({ width: 390, height: 844 })
+  const button = page.getByRole('button', { name: /^Finish the line/ })
+  await button.scrollIntoViewIfNeeded()
+  const before = await page.evaluate(() => window.scrollY)
+
+  // Act
+  await button.click()
+  await page.getByText('4 finished lines', { exact: true }).waitFor()
+
+  // Assert
+  await expect
+    .poll(async () => page.evaluate(() => window.scrollY))
+    .toBe(before)
+})
+
 test('the start page names the newest release, and its button leads to the file', async ({
   person,
 }) => {
