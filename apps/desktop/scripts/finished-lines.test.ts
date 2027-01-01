@@ -68,6 +68,46 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await meanwhile()
     await editor.page.mouse.up()
   }
+  /** Drags one letter to another place in the note, both counted from 0, as a hand with a pointer does. */
+  const dragLetter = async (from: number, to: number): Promise<void> => {
+    const [start, end] = await editor.note.evaluate(
+      (field: HTMLTextAreaElement, places) => {
+        // A text field does not say where its letters are, so a copy of it does.
+        const copy = document.createElement('div')
+        const style = getComputedStyle(field)
+        for (const name of style)
+          copy.style.setProperty(name, style.getPropertyValue(name))
+        copy.style.position = 'fixed'
+        copy.style.whiteSpace = 'pre-wrap'
+        copy.textContent = field.value
+        document.body.append(copy)
+        const { left, top } = field.getBoundingClientRect()
+        const own = copy.getBoundingClientRect()
+        const points = places.map((place) => {
+          const range = document.createRange()
+          range.setStart(copy.firstChild!, place)
+          range.setEnd(copy.firstChild!, place + 1)
+          const letter = range.getBoundingClientRect()
+          return {
+            x: letter.left - own.left + left,
+            y: letter.top - own.top + top + letter.height / 2,
+            width: letter.width,
+          }
+        })
+        copy.remove()
+        return points
+      },
+      [from, to],
+    )
+    await editor.select(from, from + 1)
+    const { mouse } = editor.page
+    await mouse.move(start!.x + start!.width / 2, start!.y)
+    await mouse.down()
+    // On a Mac, a drag begins only when the pointer has rested for a moment.
+    await editor.page.waitForTimeout(300)
+    await mouse.move(end!.x + 1, end!.y, { steps: 10 })
+    await mouse.up()
+  }
   /** What the history says about every line: its words, its time and its category. */
   const readRecords = async (): Promise<unknown[]> =>
     editor.page.evaluate(async () => {
@@ -293,6 +333,149 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
         expect(await readRecords()).toEqual(records)
       },
     )
+
+    // Value: protects=the record of every finished line that an edit does not touch; fails_when=the row beside it goes as a whole, or another line has the same words, and Undo in Details cannot open it any more or opens another line; no_claim=a line that is split, deleted, or cut and pasted elsewhere.
+    test.each<
+      [
+        what: string,
+        words: string,
+        note: string,
+        act: () => Promise<void>,
+        text: string,
+        from: (number | null)[],
+      ]
+    >([
+      [
+        'the whole row above it was cut',
+        'Tea',
+        'Old\nTea\nLast',
+        async (): Promise<void> =>
+          editor.press('Meta+ArrowUp', 'Shift+ArrowDown', 'Meta+x'),
+        '- [x] Tea\nLast',
+        [1, null],
+      ],
+      [
+        'the whole row above it was deleted',
+        'Tea',
+        'Old\nTea\nLast',
+        async (): Promise<void> =>
+          editor.press('Meta+ArrowUp', 'Shift+ArrowDown', 'Backspace'),
+        '- [x] Tea\nLast',
+        [1, null],
+      ],
+      [
+        'the whole row below it was cut',
+        'Tea',
+        'Tea\nOld\nLast',
+        async (): Promise<void> => {
+          await editor.select(9, 13)
+          await editor.press('Meta+x')
+        },
+        '- [x] Tea\nLast',
+        [0, null],
+      ],
+      [
+        'Backspace took a letter below two equal lines',
+        'Run',
+        'Run\nRun\nBx',
+        async (): Promise<void> => editor.press('Meta+ArrowDown', 'Backspace'),
+        '- [x] Run\n- [x] Run\nB',
+        [0, 1, null],
+      ],
+      [
+        'Backspace took the row between two equal lines',
+        'Run',
+        'Run\n\nRun\nLast',
+        async (): Promise<void> => {
+          await editor.select(10)
+          await editor.press('Backspace')
+        },
+        '- [x] Run\n- [x] Run\nLast',
+        [0, 2, null],
+      ],
+      [
+        'Backspace took a letter of the second one of two equal lines',
+        'Run',
+        'Run\nRun\nLast',
+        async (): Promise<void> => {
+          await editor.select(19)
+          await editor.press('Backspace')
+        },
+        '- [x] Run\n- [x] Ru\nLast',
+        [0, null, null],
+      ],
+      [
+        'a row was pasted above two equal lines, and Command+Z took it back',
+        'Run',
+        'Run\nRun\nLast',
+        async (): Promise<void> => {
+          await editor.press('Meta+ArrowUp')
+          await editor.paste('Call\n')
+          await waitForSave()
+          await editor.press('Meta+z')
+        },
+        '- [x] Run\n- [x] Run\nLast',
+        [0, 1, null],
+      ],
+      [
+        'a letter below two equal lines was cut, and Command+Z brought it back while everything was selected',
+        'Run',
+        'Run\nRun\nBx',
+        async (): Promise<void> => {
+          await editor.select(21, 22)
+          await editor.press('Meta+x')
+          await waitForSave()
+          await editor.press('Meta+a', 'Meta+z')
+        },
+        '- [x] Run\n- [x] Run\nBx',
+        [0, 1, null],
+      ],
+      [
+        'the second one of three equal lines was cut and brought back, and the caret was elsewhere',
+        'Run',
+        'Run\nRun\nRun\nLast',
+        async (): Promise<void> => {
+          await editor.select(10, 20)
+          await editor.press('Meta+x')
+          await waitForSave()
+          await editor.press('Meta+ArrowDown', 'Meta+z')
+        },
+        '- [x] Run\n- [x] Run\n- [x] Run\nLast',
+        [0, null, 2, null],
+      ],
+      [
+        'a letter was dragged past two equal lines, and Command+Z took it back while everything was selected',
+        'Run',
+        'abc\nRun\nRun\ndef',
+        async (): Promise<void> => {
+          await dragLetter(1, 26)
+          expect(await editor.text()).toBe('ac\n- [x] Run\n- [x] Run\ndebf')
+          await waitForSave()
+          await editor.press('Meta+a', 'Meta+z')
+        },
+        'abc\n- [x] Run\n- [x] Run\ndef',
+        [null, 1, 2, null],
+      ],
+    ])('after %s', async (_what, words, note, act, text, from) => {
+      // Arrange
+      await editor.write(note)
+      for (const line of note.split('\n'))
+        if (line === words) await editor.finish(words)
+      await waitForSave()
+      const records = await readRecords()
+      const recordIds = await readRecordIds()
+
+      // Act: an act with two steps waits for a save in between, so that the rows read below are the last ones.
+      await act()
+      await waitForSave()
+
+      // Assert
+      expect(await editor.text()).toBe(text)
+      expect(await readRecordIds()).toEqual(
+        from.map((row) => (row === null ? undefined : recordIds[row])),
+      )
+      expect(await readRecords()).toEqual(records)
+    })
 
     // Value: protects=two equal finished lines beside the change; fails_when=Shift+Command+Z comes without its place, which alone tells equal lines apart; no_claim=equal lines that are selected.
     test('after two rows below were cut, brought back with Command+Z and cut again with Shift+Command+Z', async () => {
