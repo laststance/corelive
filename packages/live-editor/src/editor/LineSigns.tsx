@@ -51,13 +51,18 @@ const SIGN_SIZE_CLASS = 'size-[1em] max-h-4 max-w-4'
  * The website cannot use it: Safari and Firefox do not hide the characters, so its note has
  * {@link FinishedLineChecks}, which covers them.
  * @param onPress - Gets the row, counted from 0. Without it the signs are only pictures.
+ * @param finishedRows - The rows whose check mark can be pressed. The other check marks are pictures.
  * @param props - The field's value and text metrics.
  * @example <LineSigns text="- [x] Ship it" paddingClassName="p-6" fontClassName="line-marks font-sans" fontStyle={style} />
  */
 export function LineSigns({
   onPress,
+  finishedRows = new Set(),
   ...props
-}: FieldTextProps & { onPress?: (rowIndex: number) => void }) {
+}: FieldTextProps & {
+  onPress?: (rowIndex: number) => void
+  finishedRows?: ReadonlySet<number>
+}) {
   const runs: ReactNode[] = []
   let plainText = ''
   for (const [index, row] of props.text.split('\n').entries()) {
@@ -69,9 +74,7 @@ export function LineSigns({
     const { start, end, isFinished } = mark
     const words = row.slice(end)
     const name = isFinished ? 'Open the line again' : 'Finish the line'
-    const sign = (
-      <LineSign isFinished={isFinished} className={SIGN_SIZE_CLASS} />
-    )
+    const canPress = onPress && (!isFinished || finishedRows.has(index))
     runs.push(
       <span key={`before-${index}`} aria-hidden="true">
         {plainText + row.slice(0, start)}
@@ -82,26 +85,27 @@ export function LineSigns({
         {...(isFinished ? { 'data-finished-check': true } : {})}
       >
         <span aria-hidden="true">{row.slice(start, end)}</span>
-        {onPress ? (
-          <button
-            type="button"
-            // The keys for it are in the note, so a list of lines is one stop for the Tab key.
-            tabIndex={-1}
-            aria-label={`${name}: ${words}`}
-            title={name}
-            className={cn(
-              SIGN_PLACE_CLASS,
+        {/* One that is only a picture stays a button: Chromium ends a step of Command+Z when an element goes away
+            between two letters, and the first new letter in a finished line makes its check mark a picture. */}
+        <button
+          type="button"
+          // The keys for it are in the note, so a list of lines is one stop for the Tab key.
+          tabIndex={-1}
+          disabled={!canPress}
+          aria-hidden={!canPress}
+          aria-label={`${name}: ${words}`}
+          title={canPress ? name : undefined}
+          className={cn(
+            SIGN_PLACE_CLASS,
+            canPress &&
               'pointer-events-auto rounded hover:bg-accent hover:text-foreground',
-            )}
-            // The caret and the focus stay in the note.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => onPress(index)}
-          >
-            {sign}
-          </button>
-        ) : (
-          <span className={SIGN_PLACE_CLASS}>{sign}</span>
-        )}
+          )}
+          // The caret and the focus stay in the note.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => onPress?.(index)}
+        >
+          <LineSign isFinished={isFinished} className={SIGN_SIZE_CLASS} />
+        </button>
       </span>,
     )
     plainText = `${words}\n`

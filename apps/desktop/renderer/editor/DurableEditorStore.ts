@@ -37,15 +37,6 @@ type Buffer = {
   version: number
   /** The version that the last finish was made of; letters typed since then make a higher one. */
   finishedVersion: number
-  /** Where the caret stood when a line was finished, until it moves or something is typed. */
-  finishedCaret: number | null
-  /** The row where the caret stood after that finish, or when the note opened. */
-  restingRowId: string | null
-  /** The row that the last edit changed, until the caret leaves it. */
-  editedRowId: string | null
-  /** The finished lines whose words the writer corrected and whose records have the old ones: the text that each
-   * row had then, by its completion. With any other text, somebody else has changed it too. */
-  corrected: Map<string, string>
   acknowledged: number
   edits: DraftEdit[]
   selection: EditorSelection
@@ -103,7 +94,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
     'This record changed. Close the dialog and review its latest details.',
 }
 const EMPTY_SELECTION: EditorSelection = { start: 0, end: 0, direction: 'none' }
-const rowsText = (rows: readonly DraftRow[]): string =>
+const rowsText = (rows: DraftRow[]): string =>
   rows.map((row) => row.text).join('\n')
 
 /** The time that a line gets when it is finished again, and the id of its new completion. */
@@ -135,34 +126,19 @@ interface FinishedHere extends UndoneLine {
 /**
  * Finds the open row that Undo gave its words back, for {@link DurableEditorStore.finishAgain}.
  * Its own row comes first, then the exact words, then the title: two rows can have the same title.
- * An agent can have written something else into its own row meanwhile, and that is another line.
  * @example findRow(rows, line)?.id
  */
 function findRow(rows: DraftRow[], line: UndoneLine): DraftRow | undefined {
   const open = rows.filter(({ completionId }) => completionId === undefined)
-  const named = open.filter(
-    ({ text }) =>
-      normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
-      line.title,
-  )
   return (
-    named.find(({ id }) => id === line.lineId) ??
+    open.find(({ id }) => id === line.lineId) ??
     open.find(({ text }) => text === line.rawText) ??
-    named[0]
+    open.find(
+      ({ text }) =>
+        normalizeCompletedTitle(getKeepLineIntent(text, 0)?.title ?? '') ===
+        line.title,
+    )
   )
-}
-
-/** Takes the record away from letters that were typed into a line while main opened it. They are only text now.
- * @example leaveRecord(buffer, command.completionId)
- */
-function leaveRecord(buffer: Buffer, completionId: string): void {
-  buffer.corrected.delete(completionId)
-  buffer.edits = buffer.edits.map((edit) => ({
-    ...edit,
-    inserted: edit.inserted.map((row) =>
-      row.completionId === completionId ? { id: row.id, text: row.text } : row,
-    ),
-  }))
 }
 
 /**
@@ -199,8 +175,6 @@ export class DurableEditorStore {
     null
   private readonly uncertain = new Map<string, PendingCommand>()
   private readonly completing = new Set<string>()
-  /** Why main refused the last command for good, or null when it accepted it or did not answer. */
-  private refusal: string | null = null
   private tail: Promise<unknown> = Promise.resolve()
   private queued = 0
   private timer: ReturnType<typeof setTimeout> | null = null
@@ -213,8 +187,6 @@ export class DurableEditorStore {
   private finishedSinceTyping: FinishedHere[] = []
   /** The lines that were opened again since then, for Shift+Command+Z. */
   private reopened: FinishedHere[] = []
-  /** The corrections that are on their way to their records. */
-  private settling: Promise<unknown> = Promise.resolve()
   private exitRequestId: string | null = null
   /** The note that the last accepted command wrote; {@link undo} reads it. */
   private written: OfflineDraftRecord | null = null
@@ -269,9 +241,7 @@ export class DurableEditorStore {
         const release = (): void => this.releaseFlush(request.requestId)
         const saving = request.keepsWriting
           ? this.saveForFile(request.generation)
-          : this.settleCorrections().then(async () =>
-              this.flush(request.generation),
-            )
+          : this.flush(request.generation)
         void saving
           .then(async (saved) => {
             const accepted = await this.host.replyFlush(request, saved)
@@ -339,21 +309,9 @@ export class DurableEditorStore {
       return
     this.finishedSinceTyping = []
     this.reopened = []
-    const change = editDraftRows(
-      buffer.rows,
-      text,
-      range,
-      ++buffer.version,
-      undefined,
-      // In a category for notes, a checked line is only text.
-      this.isKeepMode() && !this.isForNotes(buffer.categoryId),
-    )
+    const change = editDraftRows(buffer.rows, text, range, ++buffer.version)
     buffer.rows = change.rows
     buffer.edits.push(change.edit)
-    buffer.finishedCaret = null
-    buffer.editedRowId = change.edit.inserted.at(-1)?.id ?? null
-    if (change.corrected?.completionId)
-      buffer.corrected.set(change.corrected.completionId, change.corrected.text)
     this.coalesce(buffer)
     this.publish()
     this.scheduleAutosave()
@@ -367,63 +325,6 @@ export class DurableEditorStore {
     if (!this.sameSelection(this.current.selection, selection))
       this.current.selectionInputVersion++
     this.current.selection = { ...selection }
-    // Also a caret that comes back was elsewhere, and means its place.
-    if (
-      selection.start !== selection.end ||
-      selection.end !== this.current.finishedCaret
-    )
-      this.current.finishedCaret = null
-    const rowId = this.caretRowId(this.current)
-    if (rowId !== this.current.editedRowId) this.current.editedRowId = null
-    // Whoever has been elsewhere comes back to correct the line and not to go on.
-    if (rowId !== this.current.restingRowId) this.current.restingRowId = null
-    if (this.current.corrected.size > 0) void this.settleCorrections(true)
-  }
-
-  /**
-   * Gives the records of corrected lines the words that stand in the note now.
-   *
-   * It waits until the caret has left a line, because its letters are deleted one by one before the
-   * new ones come. {@link NativeEditor} asks for all of them when a view opens over the note or another
-   * category does, and main when the window hides. A line that was deleted meanwhile keeps its record as it was.
-   * @param isWriting - The caret only went to another line, so the one where it stands has to wait.
-   * @example await store.settleCorrections()
-   */
-  async settleCorrections(isWriting = false): Promise<void> {
-    // Whoever reads the records next must find the words that another call is still sending.
-    const settled = this.settling.then(async () =>
-      this.correctRecords(isWriting),
-    )
-    this.settling = settled.catch(() => undefined)
-    return settled
-  }
-
-  /** Sends the words of the corrected lines, one after another, for {@link settleCorrections}.
-   * @example await this.correctRecords(false)
-   */
-  private async correctRecords(isWriting: boolean): Promise<void> {
-    const ownerId = this.current?.ownerId
-    for (const buffer of this.buffers) {
-      if (buffer.ownerId !== ownerId || buffer.composing) continue
-      for (const [completionId, text] of [...buffer.corrected]) {
-        const row = buffer.rows.find(
-          (each) => each.completionId === completionId,
-        )
-        const isOpen =
-          buffer === this.current && row?.id === this.caretRowId(buffer)
-        // The caret can have come here while an earlier line was sent.
-        if (isWriting && row?.text === text && isOpen) continue
-        buffer.corrected.delete(completionId)
-        // The line is gone, or an agent has written into it, so the record keeps the words that it has.
-        if (row?.text !== text) continue
-        await this.command({
-          type: 'correctWords',
-          commandId: crypto.randomUUID(),
-          completionId,
-          text,
-        })
-      }
-    }
   }
 
   /** Returns current selection for Details close/focus restoration, including unrendered caret movement.
@@ -564,9 +465,6 @@ export class DurableEditorStore {
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
     this.completing.add(row.id)
-    // Only the caret in this line goes on below it.
-    const isInLine = this.rowAt(buffer.selection.end) === row
-    buffer.finishedCaret = isInLine ? buffer.selection.end : null
     this.cancelAutosave()
     try {
       return await this.enqueue(async () => {
@@ -684,75 +582,27 @@ export class DurableEditorStore {
    * @example store.completionAt(field.selectionStart)
    */
   completionAt(caret: number): string | null {
-    return this.rowAt(caret)?.completionId ?? null
-  }
-
-  /** Whether main has just said that it has no record of a finished line, so that its mark is only text.
-   * @example if (!isOpen && store.isRecordGone()) deleteMark()
-   */
-  isRecordGone(): boolean {
-    return this.refusal === 'record-unavailable'
-  }
-
-  /** Finds the row of the open note at a place.
-   * @example this.rowAt(field.selectionStart)?.text
-   */
-  private rowAt(caret: number): DraftRow | undefined {
     const rows = this.current?.rows ?? []
-    return rows[rowsText(rows).slice(0, caret).split('\n').length - 1]
+    const index = rowsText(rows).slice(0, caret).split('\n').length - 1
+    return rows[index]?.completionId ?? null
   }
 
-  /** Whether the caret stands behind a line that main is finishing now, so that the next letter begins a new one.
-   * Without it, whoever writes on within a few hundredths of a second would take the finish back.
-   * @example if (store.isFinishing(field.selectionStart)) startNewLine()
+  /** The rows of the open note that belong to a record, counted from 0. Only their check marks can be pressed: any other
+   * "- [x] " was typed, or its words have changed since.
+   * @example store.finishedRows().has(0)
    */
-  isFinishing(caret: number): boolean {
-    const next = rowsText(this.current?.rows ?? [])[caret]
-    const isRowEnd = next === undefined || next === '\n'
-    return isRowEnd && this.completing.has(this.rowAt(caret)?.id ?? '')
-  }
-
-  /** Whether somebody is changing the words of the line at the caret, so that the next letter belongs to them.
-   * @example if (!store.isCorrecting(field.selectionStart)) startNewLine()
-   */
-  isCorrecting(caret: number): boolean {
-    const editedRowId = this.current?.editedRowId ?? null
-    return editedRowId !== null && this.rowAt(caret)?.id === editedRowId
-  }
-
-  /** Whether the caret still stands where it was after the last finish, or when the note opened, and nothing was typed since.
-   * @example if (store.isAfterFinish()) startNewLine()
-   */
-  isAfterFinish(): boolean {
-    const buffer = this.current
-    return (
-      buffer !== null &&
-      buffer.version === buffer.finishedVersion &&
-      this.caretRowId(buffer) === buffer.restingRowId
+  finishedRows(): ReadonlySet<number> {
+    const rows = this.current?.rows ?? []
+    return new Set(
+      rows.flatMap(({ completionId }, index) => (completionId ? [index] : [])),
     )
   }
 
-  /** Whether a line was finished, or is being finished, and nothing else happened, not even a move of the caret. Then the
-   * next letter begins a new line also when the caret stands inside the words.
-   * @example if (store.isJustFinished()) startNewLine()
+  /** Whether nothing was typed since the last finish in the open note, or since it opened.
+   * @example if (store.isAfterFinish()) startNewLine()
    */
-  isJustFinished(): boolean {
-    const { finishedCaret, selection } = this.current ?? {}
-    if (!selection || finishedCaret !== selection.end) return false
-    const isUnderWay = this.completing.has(this.rowAt(selection.end)?.id ?? '')
-    return this.isAfterFinish() || isUnderWay
-  }
-
-  /** Names the row with the caret, which stays the same when main changes other rows.
-   * @example buffer.restingRowId = this.caretRowId(buffer)
-   */
-  private caretRowId(buffer: Buffer): string | null {
-    let offset = 0
-    for (const { id, text } of buffer.rows) {
-      offset += text.length + 1
-      if (buffer.selection.end < offset) return id
-    }
-    return null
+  isAfterFinish(): boolean {
+    return this.current?.version === this.current?.finishedVersion
   }
 
   /** Finds the line that Command+Z takes back, or null when the writer has typed since.
@@ -873,7 +723,6 @@ export class DurableEditorStore {
       .map((item) => ({ buffer: item, version: item.version }))
     this.cancelAutosave()
     return this.enqueue(async () => {
-      this.refusal = null
       for (const capture of captures)
         if (
           !(await this.saveThrough(capture.buffer, generation, capture.version))
@@ -892,14 +741,12 @@ export class DurableEditorStore {
 
   /**
    * Puts the text of a finished task back into its note.
-   * @param isPress - Its check mark was pressed. Command+Z and Shift+Command+Z leave such a line alone.
    * @returns
    * - The id of the note that received the text; it can differ from the task's category after a move
    * - Null when nothing was put back
    * @example const noteId = await store.undo(completion.id)
    */
-  async undo(completionId: string, isPress = false): Promise<string | null> {
-    this.refusal = null
+  async undo(completionId: string): Promise<string | null> {
     // The line leaves the list now, so a second Command+Z before the answer takes the one before it.
     const finish = this.finishedSinceTyping.find(
       ({ id }) => id === completionId,
@@ -908,7 +755,7 @@ export class DurableEditorStore {
       this.finishedSinceTyping = this.finishedSinceTyping.filter(
         (each) => each !== finish,
       )
-      if (!isPress) this.reopened.push(finish)
+      this.reopened.push(finish)
     }
     const accepted = await this.command({
       type: 'undo',
@@ -920,36 +767,6 @@ export class DurableEditorStore {
       this.finishedSinceTyping.push(finish)
     }
     return accepted ? (this.written?.categoryId ?? null) : null
-  }
-
-  /** Finds the row of a finished line in the open note, so that {@link finishOpened} can finish the same one again.
-   * @example const rowId = store.rowOf(completion.id)
-   */
-  rowOf(completionId: string): string | null {
-    const rows = this.current?.rows ?? []
-    return rows.find((row) => row.completionId === completionId)?.id ?? null
-  }
-
-  /** Reads an open row of the open note.
-   * @returns Its text, or null when it is gone or finished.
-   * @example const text = store.openText(rowId)
-   */
-  openText(rowId: string): string | null {
-    const row = this.current?.rows.find(({ id }) => id === rowId)
-    return row && !row.completionId ? row.text : null
-  }
-
-  /** Finishes a line that was just opened, like Command+Enter does: with the words and the time of now.
-   * "Finish again" beside the note asks for it, and only for a row that nobody has changed since.
-   * @param text - What the row said when it was opened.
-   * @returns Whether that line is finished.
-   * @example await store.finishOpened(rowId, text)
-   */
-  async finishOpened(rowId: string, text: string): Promise<boolean> {
-    if (this.openText(rowId) !== text) return false
-    const rows = this.current?.rows ?? []
-    const index = rows.findIndex(({ id }) => id === rowId)
-    return this.completeAt(lineStartOffset(rowsText(rows), index))
   }
 
   /**
@@ -1086,11 +903,8 @@ export class DurableEditorStore {
       !buffer.saveFailed &&
       (version <= buffer.acknowledged ||
         !buffer.edits.some((edit) => edit.version <= version))
-    ) {
-      // Letters that were typed and deleted again leave nothing to save. Their finish is the newest step all the same.
-      buffer.acknowledged = Math.max(buffer.acknowledged, version)
+    )
       return true
-    }
     // Even a reverted failed edit needs an ACK to clear main's retained rescue copy.
     const edits = buffer.edits.filter((edit) => edit.version <= version)
     const rows = applyDraftEdits(buffer.base.rows, edits)
@@ -1195,7 +1009,6 @@ export class DurableEditorStore {
     detail?: string,
   ): Promise<boolean> {
     const { buffer, generation, command } = pending
-    this.refusal = reason
     // C5: a definite category refusal is the form's state, never the storage error.
     if (
       CATEGORY_COMMAND_TYPES.has(command.type) &&
@@ -1221,31 +1034,20 @@ export class DurableEditorStore {
       // continues to the save whose ACK clears the failure that lost reply recorded.
       return pending.isRetryAfterLostReply === true
     }
-    // The words are safe in the note. Their record is gone, or waits for a decision in Details.
-    if (
-      command.type === 'correctWords' &&
-      !['storage-failed', 'worker-unavailable', 'invalid-reply'].includes(
-        reason,
-      )
-    ) {
-      this.uncertain.delete(buffer.ownerId)
-      return false
-    }
     // A definite revision conflict can rebase a save; an unknown result must keep its command identity.
-    // So can a category that was deleted: its lines are in another note, and the new letters go there too.
     if (
-      ['revision-conflict', 'category-unavailable'].includes(reason) &&
+      reason === 'revision-conflict' &&
       command.type === 'save' &&
       (pending.rebaseAttempts ?? 0) < 3
     ) {
       this.uncertain.delete(buffer.ownerId)
       this.pending = null
       const fresh = await this.host.draft(generation, buffer.categoryId)
-      const target = this.moveEdits(buffer, fresh)
+      this.acceptDraft(buffer, fresh, buffer.acknowledged)
       return this.saveThrough(
-        target,
+        buffer,
         generation,
-        target === buffer ? pending.version : target.version,
+        pending.version,
         (pending.rebaseAttempts ?? 0) + 1,
       )
     }
@@ -1273,38 +1075,6 @@ export class DurableEditorStore {
         'That change could not be applied. Your writing is still saved.',
       isAtRisk,
     )
-  }
-
-  /** Puts unsaved letters on top of the newest rows, also when their category was deleted and its lines went to another note.
-   * @returns The buffer that has them now.
-   * @example const target = this.moveEdits(buffer, await this.host.draft(generation, buffer.categoryId))
-   */
-  private moveEdits(buffer: Buffer, fresh: OfflineDraftRecord): Buffer {
-    const target = [...this.buffers].find(
-      (other) =>
-        other !== buffer &&
-        other.ownerId === buffer.ownerId &&
-        other.categoryId === fresh.categoryId,
-    )
-    if (!target) {
-      this.acceptDraft(buffer, fresh, buffer.acknowledged)
-      return buffer
-    }
-    this.acceptDraft(target, fresh, target.acknowledged)
-    const previous = target.rows
-    target.version++
-    target.edits.push(
-      ...buffer.edits.map((edit) => ({ ...edit, version: target.version })),
-    )
-    target.rows = applyDraftEdits(target.base.rows, target.edits)
-    target.selection = remapEditorSelection(
-      previous,
-      target.rows,
-      target.selection,
-    )
-    this.buffers.delete(buffer)
-    if (target === this.current) this.selectionRevision++
-    return target
   }
 
   /** Accepts only the latest same-account workspace projection while preserving fresher sync status.
@@ -1380,13 +1150,7 @@ export class DurableEditorStore {
       buffer.acknowledged !== buffer.version
     )
       return
-    // The next letter behind the line begins a new one.
-    buffer.editedRowId = null
     buffer.finishedVersion = buffer.version
-    // Somebody can have moved it while the line was being finished.
-    if (buffer.finishedCaret !== null)
-      buffer.finishedCaret = buffer.selection.end
-    buffer.restingRowId = this.caretRowId(buffer)
     this.finishedSinceTyping.push({
       id: command.completionId,
       title: noticeTitle ?? null,
@@ -1517,10 +1281,6 @@ export class DurableEditorStore {
         rows: workspace.draft.rows,
         version: 0,
         finishedVersion: 0,
-        finishedCaret: null,
-        restingRowId: null,
-        editedRowId: null,
-        corrected: new Map(),
         acknowledged: 0,
         edits: [],
         selection: { start, end, direction: 'none' },
@@ -1529,7 +1289,6 @@ export class DurableEditorStore {
         error: null,
         saveFailed: false,
       }
-      buffer.restingRowId = this.caretRowId(buffer)
       this.buffers.add(buffer)
     }
     if (this.current !== buffer) this.selectionRevision++
@@ -1571,18 +1330,18 @@ export class DurableEditorStore {
     acknowledged: number,
   ): void {
     const previous = buffer.rows
-    // Its category can be gone, and the writing is in another note then.
     buffer.categoryId = record.categoryId
     buffer.base = record.draft
     buffer.edits = buffer.edits.filter((edit) => edit.version > acknowledged)
     buffer.rows = applyDraftEdits(record.draft.rows, buffer.edits)
-    if (rowsText(previous) === rowsText(buffer.rows)) return
-    buffer.selection = remapEditorSelection(
-      previous,
-      buffer.rows,
-      buffer.selection,
-    )
-    if (this.current === buffer) this.selectionRevision++
+    if (rowsText(previous) !== rowsText(buffer.rows)) {
+      buffer.selection = remapEditorSelection(
+        previous,
+        buffer.rows,
+        buffer.selection,
+      )
+      if (this.current === buffer) this.selectionRevision++
+    }
   }
 
   /** Applies replies to their affected category; selection or cross-category Undo cannot transplant text.
@@ -1593,16 +1352,6 @@ export class DurableEditorStore {
     record: OfflineDraftRecord,
   ): void {
     const { buffer, command } = pending
-    const target =
-      record.categoryId === buffer.categoryId
-        ? buffer
-        : [...this.buffers].find(
-            (item) =>
-              item.ownerId === buffer.ownerId &&
-              item.categoryId === record.categoryId,
-          )
-    if (command.type === 'undo')
-      for (const each of this.buffers) leaveRecord(each, command.completionId)
     const movingCurrent =
       command.type === 'moveCategory' && command.sourceId === buffer.categoryId
     if (
@@ -1623,6 +1372,11 @@ export class DurableEditorStore {
       this.acceptDraft(buffer, record, buffer.acknowledged)
       return
     }
+    const target = [...this.buffers].find(
+      (item) =>
+        item.ownerId === buffer.ownerId &&
+        item.categoryId === record.categoryId,
+    )
     if (target) this.acceptDraft(target, record, target.acknowledged)
   }
 

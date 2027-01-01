@@ -46,7 +46,6 @@ function openField(
       onKeep: keep,
       isNotesOnly,
       isAfterFinish: () => isAfterFinish,
-      isCorrecting: () => !isAfterFinish,
       hasCheckMarks: !isNotesOnly,
     })
     return <textarea aria-label="Note" {...textareaProps} />
@@ -128,13 +127,7 @@ const FINISHED = '- [x] Water the plants'
 
 // Value: protects=the next thing after a finish; fails_when=its letters become a part of the struck line, where nothing can finish them; no_claim=the browser's own insert, which was tried in Chromium.
 test.each([
-  [
-    'a letter',
-    (field: HTMLElement): void => {
-      fireEvent.keyDown(field, { key: 'C' })
-      fireEvent(field, typed('C'))
-    },
-  ],
+  ['a letter', (field: HTMLElement) => fireEvent(field, typed('C'))],
   [
     'a pasted text',
     (field: HTMLElement) =>
@@ -154,23 +147,6 @@ test.each([
 
   // Assert
   expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
-})
-
-// Value: protects=dictated words; fails_when=the line break and the words are two steps, and the caret ends inside the last word; no_claim=the caret itself, see line-marks.test.ts.
-test('a text without a key begins the new line in one step', () => {
-  // Arrange
-  const { field } = openField(false, FINISHED)
-  field.setSelectionRange(FINISHED.length, FINISHED.length)
-
-  // Act
-  fireEvent(field, typed(' Call Ada'))
-
-  // Assert
-  expect(insertText).toHaveBeenCalledExactlyOnceWith(
-    'insertText',
-    false,
-    '\n Call Ada',
-  )
 })
 
 /** The event that Chromium sends just before it inserts typed letters. */
@@ -353,58 +329,4 @@ test('a click between the brackets stays there where no check mark is shown', ()
 
   // Assert
   expect([field.selectionStart, field.selectionEnd]).toEqual([3, 3])
-})
-
-// Value: protects=the place of a pasted text; fails_when=a text that brings its own line break gets a second one, so cutting and pasting back adds an empty line; no_claim=the browser's own paste.
-test.each([
-  ['Next', 1],
-  ['\nNext', 0],
-  ['\r\nNext', 0],
-])('%j pasted behind a finished line gets %i line break', (text, breaks) => {
-  // Arrange
-  const { field } = openField(false, '- [x] Tea')
-  field.setSelectionRange(9, 9)
-
-  // Act
-  fireEvent.paste(field, { clipboardData: { getData: () => text } })
-
-  // Assert
-  expect(insertText).toHaveBeenCalledTimes(breaks)
-})
-
-// Value: protects=the last place of a full note; fails_when=a line break takes it, and the letter is refused; no_claim=the limit itself, which the browser keeps.
-test('in a note with one place left, a letter behind the last finished line goes into that line', () => {
-  // Arrange
-  const { field } = openField(false, '- [x] A')
-  field.maxLength = 8
-  field.setSelectionRange(7, 7)
-
-  // Act
-  fireEvent(field, typed('Z'))
-
-  // Assert
-  expect(insertText).not.toHaveBeenCalled()
-  expect(field.selectionStart).toBe(7)
-})
-
-// Value: protects=every character of a text that no key wrote; fails_when=dictation or a text expansion loses the space it begins with; no_claim=the program that writes it.
-test('a text without a key keeps the space it begins with, on its new line', () => {
-  // Arrange
-  const { field } = openField(false, '- [x] Tea')
-  field.setSelectionRange(9, 9)
-
-  // Act
-  fireEvent(
-    field,
-    Object.assign(new Event('textInput', { bubbles: true, cancelable: true }), {
-      data: '\u3000indented words',
-    }),
-  )
-
-  // Assert
-  expect(insertText).toHaveBeenCalledExactlyOnceWith(
-    'insertText',
-    false,
-    '\n\u3000indented words',
-  )
 })

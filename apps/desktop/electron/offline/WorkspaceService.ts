@@ -30,14 +30,9 @@ import {
   normalizeCompletedTitle,
   parseCheckboxLine,
   uniqueTaskLines,
+  setCheckboxStateAtLine,
 } from '@corelive/live-editor/checkbox-lines'
 import { toLocalDayKey } from '@corelive/live-editor/day'
-import {
-  checkedText,
-  correctedText,
-  openedText,
-} from '@corelive/live-editor/finished-text'
-import { readLineMark } from '@corelive/live-editor/line-marks'
 
 import { diffDraftRows } from '../../renderer/editor/draftEdits'
 import { getDraftInputLimit } from '../../renderer/editor/draftInputLimit'
@@ -329,7 +324,6 @@ export class WorkspaceService {
     const late =
       command.type === 'undo' ||
       command.type === 'moveCompletion' ||
-      command.type === 'correctWords' ||
       command.type === 'clear'
         ? command
         : null
@@ -432,8 +426,7 @@ export class WorkspaceService {
           draft.rows.length === 1 && draft.rows[0]?.text === ''
             ? draft.rows[0]
             : undefined
-        // A row of its own, because somebody can be writing into the empty one now.
-        const row = { id: this.nextId(), text: '- [ ] ' + title }
+        const row = { id: blank?.id ?? this.nextId(), text: '- [ ] ' + title }
         const rows = blank ? [row] : [...draft.rows, row]
         this.saveDraft(state, {
           type: 'save',
@@ -1579,8 +1572,6 @@ export class WorkspaceService {
         return this.moveCompletion(state, command)
       case 'correctTime':
         return this.correctCompletionTime(state, command)
-      case 'correctWords':
-        return this.correctCompletionWords(state, command)
       case 'resolveConflict':
         return this.resolveConflict(state, command)
       case 'retrySync':
@@ -1696,49 +1687,6 @@ export class WorkspaceService {
     if (draft.revision !== command.baseRevision)
       throw new WorkspaceCommandError('revision-conflict')
 
-    this.requireValidRows(state, command)
-
-    const previous = new Map(draft.rows.map((row) => [row.id, row]))
-    // Where finished lines are cleared, new words in one are a new line, which can be finished too.
-    // In a category for notes, "- [x] " is only text, and nothing of a note may leave the Mac.
-    const kept =
-      state.preferences.settings.liveEditorClearOnComplete ||
-      isForNotes(state, command.categoryId)
-        ? new Map<string, string>()
-        : keptRecords(draft.rows, command.rows)
-    this.followReplacedRows(state, draft, command)
-
-    draft.rows = command.rows.map((row) => {
-      const old = previous.get(row.id)
-      return {
-        id: row.id,
-        text: row.text,
-        ...(old?.text === row.text && old.completionId
-          ? { completionId: old.completionId }
-          : kept.has(row.id)
-            ? { completionId: kept.get(row.id)! }
-            : {}),
-      }
-    })
-    for (const [lineId, id] of kept) {
-      const completion = state.completions[id]
-      // An archived one is found by the row, which names it.
-      if (completion) state.completions[id] = { ...completion, lineId }
-    }
-
-    draft.revision++
-
-    return
-  }
-
-  /** Refuses rows that the editor cannot mean: twice the same one, one of another note, or more than fits.
-   * @example this.requireValidRows(state, command)
-   */
-  private requireValidRows(
-    state: OfflineWorkspace,
-    command: Extract<WorkspaceCommand, { type: 'save' }>,
-  ): void {
-    const draft = this.draft(state, command.categoryId)
     const unique = new Set(command.rows.map((row) => row.id))
 
     const length = command.rows.reduce(
@@ -1760,16 +1708,8 @@ export class WorkspaceService {
       )
         throw new WorkspaceCommandError('invalid-row')
     }
-  }
 
-  /** Lets records whose neighbors got new words follow them, so that Undo still finds the place of a line that cleared away.
-   * @example this.followReplacedRows(state, draft, command)
-   */
-  private followReplacedRows(
-    state: OfflineWorkspace,
-    draft: OfflineDraft,
-    command: Extract<WorkspaceCommand, { type: 'save' }>,
-  ): void {
+    const previous = new Map(draft.rows.map((row) => [row.id, row]))
     const replacements = new Map(
       diffDraftRows(draft.rows, command.rows, draft.revision).flatMap((edit) =>
         edit.removedIds.length === 1 && edit.inserted.length === 1
@@ -1798,6 +1738,21 @@ export class WorkspaceService {
       )
         state.completions[id] = { ...completion, nextRowId, previousRowId }
     }
+
+    draft.rows = command.rows.map((row) => {
+      const old = previous.get(row.id)
+      return {
+        id: row.id,
+        text: row.text,
+        ...(old?.text === row.text && old.completionId
+          ? { completionId: old.completionId }
+          : {}),
+      }
+    })
+
+    draft.revision++
+
+    return
   }
 
   /** Applies the complete command inside the account's durable transaction.
@@ -1963,22 +1918,16 @@ export class WorkspaceService {
     draft: OfflineDraft,
     completion: OfflineCompletion,
   ): void {
-    // The row names its completion, also after its words were corrected.
-    const named = draft.rows.findIndex(
-      (item) => item.completionId === completion.id,
+    const occurrence = draft.rows.findIndex(
+      (item) => item.id === completion.lineId,
     )
-    const occurrence =
-      named >= 0
-        ? named
-        : draft.rows.findIndex((item) => item.id === completion.lineId)
     const row = draft.rows[occurrence]
 
-    if (row?.completionId === completion.id) {
-      // Somebody has deleted the words but not the check mark, so the record is the last place that has them.
-      row.text = parseCheckboxLine(row.text, 0)?.title
-        ? openedText(row.text, completion.rawText)
-        : completion.rawText
-      completion.lineId = row.id
+    if (
+      row?.completionId === completion.id &&
+      row.text === checkedText(completion.rawText)
+    ) {
+      row.text = completion.rawText
       delete row.completionId
     } else if (
       // The writer opened it again already, so nothing is missing.
@@ -2339,17 +2288,16 @@ export class WorkspaceService {
     // An undone completion counts nowhere, so it has no category to correct.
     if (completion.cancelled)
       throw new WorkspaceCommandError('record-unavailable')
+    const current = effectiveCategory(state, completion.categoryId)
+    if (command.expectedCategoryId && command.expectedCategoryId !== current)
+      throw new WorkspaceCommandError('record-unavailable')
     const isRefused = Object.values(state.outbox).some(
       ({ operation, failure }) =>
         operation.completionId === completion.id &&
         failure === 'category-removed',
     )
     // Choosing the category it is in now sends a refused task again.
-    if (
-      effectiveCategory(state, completion.categoryId) === command.categoryId &&
-      !isRefused
-    )
-      return
+    if (current === command.categoryId && !isRefused) return
     this.requireNoConflict(state, completion)
     completion.categoryId = command.categoryId
     completion.revision =
@@ -2405,46 +2353,6 @@ export class WorkspaceService {
     this.supersedeUnsent(state, completion)
 
     return
-  }
-
-  /** Gives a record the words that its line has in the note now; its time and its day stay.
-   * LiveEditor asks for it when the caret leaves a corrected line, so no half-typed word gets here.
-   * @example this.correctCompletionWords(state, command)
-   */
-  private correctCompletionWords(
-    state: OfflineWorkspace,
-    command: Extract<WorkspaceCommand, { type: 'correctWords' }>,
-  ): void {
-    const completion = this.completion(state, command.completionId)
-    const [noteId, row] =
-      Object.entries(state.drafts)
-        .flatMap(([id, { rows }]) => rows.map((each) => [id, each] as const))
-        .find(([, { completionId }]) => completionId === completion.id) ?? []
-    const words = row && parseCheckboxLine(row.text, 0)
-    if (
-      !row ||
-      // Somebody else has written into the line since.
-      row.text !== command.text ||
-      !words?.checked ||
-      // Without the box, nobody could tell later whether the line had one.
-      parseCheckboxLine(words.title, 0) !== null ||
-      completion.cancelled ||
-      isForNotes(state, noteId!)
-    )
-      throw new WorkspaceCommandError('record-unavailable')
-    this.requireNoConflict(state, completion)
-    // Letters that were typed and deleted again change nothing, also not a name from CoreLive Dashboard.
-    const known = parseCheckboxLine(completion.rawText, 0)?.title
-    if (words.title.trim() === (known ?? completion.rawText).trim()) return
-    const title = normalizeCompletedTitle(words.title)
-    completion.rawText = correctedText(row.text, completion.rawText)
-    // It waited to be cleared before the writer chose to keep finished lines, and now it has new words.
-    completion.clearAfter = null
-    if (title === completion.title) return
-    completion.title = title
-    completion.revision =
-      Math.max(completion.revision, completion.remote?.revision ?? 0) + 1
-    this.supersedeUnsent(state, completion)
   }
 
   /** Applies the resolveConflict command inside the account's durable transaction.
@@ -2760,37 +2668,13 @@ function localProjectionMapper(
   })
 }
 
-/** Whether nothing is finished in a category; its text then stays on this Mac, also what looks like a finished line.
- * @example isForNotes(state, command.categoryId) // => true for a file or a diary
+/** Reuses the editor's established checkbox grammar for durable completion/Undo.
+ * @example checkedText('Write release notes')
  */
-const isForNotes = (state: OfflineWorkspace, categoryId: string): boolean =>
-  state.categories.some(({ id, notesOnly }) => id === categoryId && notesOnly)
-
-/**
- * Finds the finished lines of a save whose words were corrected, so that they keep their record.
- *
- * The editor names the completion of such a row, which has a new id. The name only counts when the row that had it goes
- * away in the same save, and for one row.
- * @returns The completions by the new id of their row.
- * @example keptRecords(draft.rows, command.rows).get(row.id)
- */
-function keptRecords(
-  before: OfflineDraft['rows'],
-  after: OfflineDraft['rows'],
-): Map<string, string> {
-  const texts = new Map(after.map(({ id, text }) => [id, text]))
-  const replaced = new Set(
-    before.flatMap(({ id, text, completionId }) =>
-      completionId && texts.get(id) !== text ? [completionId] : [],
-    ),
-  )
-  const records = new Map<string, string>()
-  for (const { id, text, completionId } of after) {
-    if (!completionId || !readLineMark(text)?.isFinished) continue
-    // One record belongs to one row.
-    if (replaced.delete(completionId)) records.set(id, completionId)
-  }
-  return records
+function checkedText(raw: string): string {
+  const parsed = parseCheckboxLine(raw, 0)
+  if (parsed) return setCheckboxStateAtLine(raw, 0, true)
+  return markPlainLineCompleted(raw, 0)?.text ?? raw
 }
 
 /** Hashes command bytes and preserved migration inputs without storing credentials.

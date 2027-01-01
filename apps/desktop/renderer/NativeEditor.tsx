@@ -26,6 +26,7 @@ import type {
   UndoneLine,
 } from './editor/DurableEditorStore'
 import { useEditorInput } from './editor/editorInput'
+import { stepOutOfMark } from './editor/markKeys'
 import { SharedCategoryPicker } from './editor/SharedCategoryPicker'
 import { SharedEditorSurface } from './editor/SharedEditorSurface'
 import { TodayEmber } from './editor/TodayEmber'
@@ -177,11 +178,7 @@ export function NativeEditor({
       main={snapshot.main}
       view={opened.generation === generation ? opened.view : 'note'}
       isRecovered={recoveredGeneration === generation}
-      onView={(view) => {
-        // Details and Your year show the words of the records.
-        if (view !== 'note') void store.settleCorrections()
-        setOpened({ view, generation })
-      }}
+      onView={(view) => setOpened({ view, generation })}
     />
   )
 }
@@ -350,25 +347,17 @@ function PreparedEditor({
       expiresAt: Date.now() + KEY_ANSWER_MS,
       ...(onUndo ? { onUndo } : {}),
     })
+  const hasHiddenMarks =
+    !isNotesOnly &&
+    !settings.liveEditorClearOnComplete &&
+    canHideLineMarks(state.text)
   const input = useEditorInput({
     ref: textarea,
     value: state.text,
     isNotesOnly,
     isAfterFinish: () => store.isAfterFinish(),
-    isJustFinished: () => store.isJustFinished(),
-    isCorrecting: (caret) => store.isCorrecting(caret),
-    isFinishing: (caret) => store.isFinishing(caret),
-    hasCheckMarks:
-      !isNotesOnly &&
-      !settings.liveEditorClearOnComplete &&
-      canHideLineMarks(state.text),
-    onOpenAgain: (rowStart) => {
-      const { row } = rowAt(state.text, rowStart)
-      // Without words there is no line to open, only a sign that is left over.
-      if (row.trim() === '- [x]') return false
-      void openLine(rowStart)
-      return true
-    },
+    hasCheckMarks: hasHiddenMarks,
+    onOpenAgain: (rowStart) => openLine(rowStart),
     onChange: (text, range) => {
       // Whoever writes has read the answer to the last key.
       if (feedback?.expiresAt !== undefined) setFeedback(null)
@@ -436,12 +425,15 @@ function PreparedEditor({
     onComposition: (composing) => store.setComposing(composing),
   })
   // Native commands may mark, clear, restore or switch rows; restore only the store's rebased selection.
-  useLayoutEffect(() => {
+  const restoreSelection = useEffectEvent(() => {
     const field = textarea.current
     if (!field) return
-    const selection = store.getSelection()
-    field.setSelectionRange(selection.start, selection.end, selection.direction)
-  }, [store, state.selectionRevision])
+    const { start, end, direction } = store.getSelection()
+    field.setSelectionRange(start, end, direction)
+    // An agent can take away the row with the caret, and the next row can begin with a hidden mark.
+    if (hasHiddenMarks) stepOutOfMark(field)
+  })
+  useLayoutEffect(() => restoreSelection(), [store, state.selectionRevision])
   useLayoutEffect(() => {
     const field = textarea.current
     // The caret of a list of lines stands at its end, so the end has to be in sight when the note opens.
@@ -465,7 +457,6 @@ function PreparedEditor({
 
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
-      await store.settleCorrections()
       if (
         await store.command({
           type: 'select',
@@ -497,15 +488,6 @@ function PreparedEditor({
     })
   }
 
-  /** Finishes the line again that was just opened in the note, as Command+Enter would do it. */
-  const finishOpened = async (rowId: string, text: string): Promise<void> => {
-    // The pressed button goes away with its message.
-    setFeedback(null)
-    textarea.current?.focus()
-    if (!(await store.finishOpened(rowId, text)))
-      answerKey('The line has changed. Press ⌘ return in it to finish it.')
-  }
-
   /** Takes back the lines that were finished together, from the last to the first. */
   const undoTogether = async (finished: string[]): Promise<void> => {
     setFeedback(null)
@@ -523,21 +505,13 @@ function PreparedEditor({
     textarea.current?.focus()
   }
 
-  /** Takes a finish back and says so.
-   * @param isPress - The check mark of the line was pressed, which is no step of Command+Z.
-   * @returns False when nothing was put back.
-   */
-  const undo = async (
-    completion: UndoneLine,
-    isPress = false,
-  ): Promise<boolean> => {
+  const undo = async (completion: UndoneLine): Promise<void> => {
     const pressedButton = document.activeElement
-    const rowId = store.rowOf(completion.id)
-    const noteId = await store.undo(completion.id, isPress)
+    const noteId = await store.undo(completion.id)
     if (noteId === null) {
       // An earlier result beside the error would read as one. A newer one stays.
       setFeedback((current) => (current === feedback ? null : current))
-      return false
+      return
     }
     // A category can get another name while the answer is on its way.
     const answered = store.getSnapshot().main
@@ -546,7 +520,6 @@ function PreparedEditor({
     const note = categories.find((entry) => entry.id === noteId)
     const isInNote = view === 'note'
     const isHere = noteId === selectedCategoryId
-    const opened = rowId === null ? null : store.openText(rowId)
     setFeedback({
       text:
         isInNote && isHere
@@ -556,12 +529,7 @@ function PreparedEditor({
       ...(isHere ? {} : { categoryId: noteId }),
       // Beside the note, a message only stays for a moment: the save status has its place there.
       ...(isInNote
-        ? {
-            expiresAt: Date.now() + settings.liveEditorToastDurationMs,
-            ...(rowId !== null && opened !== null
-              ? { onFinishAgain: () => void finishOpened(rowId, opened) }
-              : {}),
-          }
+        ? { expiresAt: Date.now() + settings.liveEditorToastDurationMs }
         : note && !note.notesOnly
           ? { onFinishAgain: () => void finishAgain(completion, noteId) }
           : {}),
@@ -572,11 +540,6 @@ function PreparedEditor({
     const focused = document.activeElement
     if (isInNote && (focused === pressedButton || focused === document.body))
       textarea.current?.focus()
-    return true
-  }
-  /** The same for the Undo buttons, which have no use for the answer. */
-  const undoLine = async (line: UndoneLine): Promise<void> => {
-    await undo(line)
   }
   /** Shows what an action of a view over the note did, with a way back or to its file when there is one. */
   const announce = (text: string, next: NextAfterResult = {}): void =>
@@ -602,52 +565,30 @@ function PreparedEditor({
       setFeedback({ text: failure, origin: view })
     }
   }
-  /** Takes the finish of one line back: its record leaves the day, and its words stay where they are.
-   * A press on its check mark asks for it, and delete before its first word.
-   * @example await openLine(0)
+  /** The record whose line is being opened. */
+  const opening = useRef<string | null>(null)
+  /** Takes the finish of one line back, as the Undo button does for the line that was finished last.
+   * A press on its check mark asks for it, and Backspace before its first word.
+   * @returns False for a row that has no record in this note: its mark was typed, or its words have changed since.
+   * @example openLine(0)
    */
-  const openLine = async (rowStart: number): Promise<void> => {
-    const pressedText = textarea.current?.value ?? ''
-    const pressedNote = workspace.selectedCategoryId
-    // Without words there is no line to open, only a sign that is left over. Its record keeps the words it had.
-    const hasWords = rowAt(pressedText, rowStart).row.trim() !== '- [x]'
-    const id = hasWords ? store.completionAt(rowStart) : null
-    if (id) {
-      const line = { id, title: null, completedAt: Date.now() }
-      const isOpen = await undo(line, true)
-      // Any other answer than "there is no record" stands below the note, and the line stays finished.
-      if (isOpen || !store.isRecordGone()) return
-      store.dismissRefusal()
+  const openLine = (rowStart: number): boolean => {
+    const id = state.exitPending ? null : store.completionAt(rowStart)
+    // A key that is held down asks again before the answer has come.
+    if (id && opening.current !== id) {
+      opening.current = id
+      void undo({ id, title: null, completedAt: Date.now() }).finally(() => {
+        opening.current = null
+      })
     }
-    // A mark that was typed, came from a file, or lost its record on another Mac is only text.
-    const field = textarea.current
-    const mark = field && lineMarkAt(field.value, rowStart)
-    // Another note, or other words, can be there by the time of the answer.
-    const { main: answered } = store.getSnapshot()
-    const isSameNote =
-      answered.phase === 'ready' &&
-      answered.workspace.selectedCategoryId === pressedNote &&
-      field?.value === pressedText
-    if (!field || !mark?.isFinished || !isSameNote) return
-    field.focus()
-    const { selectionStart: caret } = field
-    field.setSelectionRange(mark.start, mark.end)
-    // The browser deletes it, so that Command+Z brings it back like any typing.
-    document.execCommand('delete')
-    const back = caret < mark.end ? 0 : mark.end - mark.start
-    field.setSelectionRange(caret - back, caret - back)
-    setFeedback({
-      text: 'The line is open again.',
-      origin: 'note',
-      expiresAt: Date.now() + settings.liveEditorToastDurationMs,
-    })
+    return id !== null
   }
   /** Finishes the line beside whose box somebody pressed, or opens the one beside a check mark. */
   const pressLineSign = (rowIndex: number): void => {
     const field = textarea.current
     if (!field || state.exitPending) return
     const mark = lineMarkAt(field.value, lineStartOffset(field.value, rowIndex))
-    if (mark?.isFinished) void openLine(mark.start)
+    if (mark?.isFinished) openLine(mark.start)
     else if (mark) {
       setFeedback(null)
       void store.completeAt(mark.end)
@@ -679,8 +620,7 @@ function PreparedEditor({
     onFinishLine: input.handleKeepLineClick,
     onOpenLine: (): void => {
       const field = textarea.current
-      const mark = field && lineMarkAt(field.value, field.selectionEnd)
-      if (mark) void openLine(mark.start)
+      if (field) openLine(field.selectionEnd)
     },
     detailsButton,
     onDetails: toggleDetails,
@@ -689,7 +629,7 @@ function PreparedEditor({
     feedback,
     onDismiss: (): void => setFeedback(null),
     onSelect: select,
-    onUndo: undoLine,
+    onUndo: undo,
     run,
   }
   const viewFeedback = feedbackOverNote(
@@ -739,6 +679,7 @@ function PreparedEditor({
       isNotesOnly={isNotesOnly}
       isFirstStart={countFinished(main) === 0}
       onLineSign={pressLineSign}
+      finishedRows={store.finishedRows()}
       settings={settings}
       categoryCount={workspace.categories.length}
       categoryPicker={
@@ -785,7 +726,7 @@ function PreparedEditor({
             store={store}
             main={main}
             busy={state.busy}
-            onUndo={undoLine}
+            onUndo={undo}
             onFeedback={announce}
             onClose={toggleYear}
             onWrite={writeLine}
@@ -805,7 +746,7 @@ function PreparedEditor({
             feedback={viewFeedback}
             onDismiss={() => setFeedback(null)}
             onClose={showNote}
-            onUndo={undoLine}
+            onUndo={undo}
             onSelect={select}
             onFeedback={announce}
             onWrite={writeLine}

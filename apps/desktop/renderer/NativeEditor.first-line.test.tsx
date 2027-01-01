@@ -464,8 +464,7 @@ test('"Options and help" changes the opacity and opens Settings', async () => {
   expect(screen.queryByRole('dialog', { name: 'Options and help' })).toBeNull()
 })
 
-// Value: protects=a sign that needs no knowledge of Markdown, beside text that stays as it is; fails_when=the text changes, or
-// a line has no sign; no_claim=that the characters have no width, which a test in Chromium checks.
+// Value: protects=a sign that needs no knowledge of Markdown, beside text that stays as it is; fails_when=the text changes, a line has no sign, or a check mark without a record can be pressed; no_claim=that the characters have no width, which a test in Chromium checks.
 test('a finished line has a check mark and "- [ ]" a box, and the text keeps its characters', async () => {
   // Arrange
   const text =
@@ -484,11 +483,7 @@ test('a finished line has a check mark and "- [ ]" a box, and the text keeps its
     screen
       .getAllByRole('button', { name: /^(Open|Finish) the line.*: / })
       .map((sign) => sign.getAttribute('aria-label')),
-  ).toEqual([
-    'Open the line again: Water the plants',
-    'Open the line again: Call the dentist',
-    'Finish the line: Buy milk',
-  ])
+  ).toEqual(['Finish the line: Buy milk'])
   expect(note).toHaveValue(text)
 })
 
@@ -496,9 +491,8 @@ test('a finished line has a check mark and "- [ ]" a box, and the text keeps its
 const finishedWords = async (host: OfflineEditorAPI): Promise<string[]> =>
   (await host.undoHistory(0, 0, 20, '')).completions.map(({ title }) => title)
 
-// Value: protects=taking a finish back where everybody tries it first; fails_when=the press does nothing, or only the text changes
-// and the day keeps the line; no_claim=the size of the mark.
-test('a press on the check mark opens the line, and the button beside the note finishes it again', async () => {
+// Value: protects=taking a finish back where everybody tries it first; fails_when=the press does nothing, or only the text changes and the day keeps the line; no_claim=the size of the mark.
+test('a press on the check mark opens the line, as Undo does', async () => {
   // Arrange
   const { user, note, host, line } = await openEditor()
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
@@ -518,22 +512,6 @@ test('a press on the check mark opens the line, and the button beside the note f
     expect(line()).toHaveTextContent('The line is open again.'),
   )
   expect(note).toHaveFocus()
-
-  // Act: the press is no step of the keys, so they belong to the browser.
-  const areLeft = [false, true].map((shiftKey) =>
-    fireEvent.keyDown(note, { key: 'z', metaKey: true, shiftKey }),
-  )
-
-  // Assert
-  expect(areLeft).toEqual([true, true])
-  expect(await finishedWords(host)).toEqual([])
-
-  // Act
-  await user.click(within(line()).getByRole('button', { name: 'Finish again' }))
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  expect(await finishedWords(host)).toEqual(['Water the plants'])
 })
 
 // Value: protects=the rule of Command+Z; fails_when=a press on a check mark changes which line the key takes back; no_claim=none beyond protects.
@@ -571,101 +549,25 @@ test('a press on the box beside "- [ ]" finishes the line', async () => {
   expect(await finishedWords(host)).toEqual(['Buy milk'])
 })
 
-// Value: protects=opening a line that came from a file or was typed with its mark; fails_when=the press does nothing or shows an
-// error, because no record belongs to the line; no_claim=Command+Z of the browser, which a test in Chromium checks.
-test('a press on the check mark of a line without a record takes only its mark away', async () => {
-  // Arrange
-  const deleted = vi.fn(() => {
-    const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
-      name: 'Write one thing',
-    })
-    const { value, selectionStart, selectionEnd } = field
-    fireEvent.input(field, {
-      target: {
-        value: value.slice(0, selectionStart) + value.slice(selectionEnd),
-      },
-    })
-    return true
-  })
-  Object.defineProperty(document, 'execCommand', {
-    configurable: true,
-    value: deleted,
-  })
-  cleanups.push(async () => {
-    Reflect.deleteProperty(document, 'execCommand')
-  })
-  const { user, note, line } = await openEditor({
-    notes: { 1: 'Ideas\n- [x] From a file' },
-  })
-
-  // Act
-  await user.click(
-    screen.getByRole('button', { name: 'Open the line again: From a file' }),
-  )
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('Ideas\nFrom a file'))
-  expect(deleted).toHaveBeenCalledExactlyOnceWith('delete')
-  await waitFor(() =>
-    expect(line()).toHaveTextContent('The line is open again.'),
-  )
-})
-
-// Value: protects=one finished line for one thing that was done; fails_when=a corrected typo leaves the old words in Details,
-// or Undo adds a second line; no_claim=what CoreLive Dashboard does with the new words, see WorkspaceService.test.ts.
-test('a corrected word reaches the finished line when the caret leaves it, and Undo opens the corrected line', async () => {
+// Value: protects=the record of what was done; fails_when=new words in a finished line change its record, or Undo takes them for the old ones; no_claim=other ways to change a line, which were compared with 0.34.0.
+test('new words in a finished line leave its record alone, and the check mark of that line is only a picture', async () => {
   // Arrange
   const { user, note, host } = await openEditor()
   await user.keyboard('Pay teh rent{Meta>}{Enter}{/Meta}')
   await waitFor(() => expect(note).toHaveValue('- [x] Pay teh rent'))
-  await user.keyboard('{Enter}Later')
-
-  // Act: "teh" becomes "the", one letter at a time
-  await user.click(note)
-  act(() => note.setSelectionRange(13, 13))
-  await user.keyboard('{Backspace}{Backspace}he')
-  await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent\nLater'))
-  await new Promise((resolve) => setTimeout(resolve, 600))
-
-  // Assert: a word in the making is nobody's record
-  expect(await finishedWords(host)).toEqual(['Pay teh rent'])
 
   // Act
-  act(() => {
-    note.setSelectionRange(24, 24)
-    fireEvent.select(note)
-  })
-
-  // Assert
-  await waitFor(async () =>
-    expect(await finishedWords(host)).toEqual(['Pay the rent']),
-  )
-
-  // Act
-  await user.click(
-    screen.getByRole('button', { name: 'Open the line again: Pay the rent' }),
-  )
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('Pay the rent\nLater'))
-})
-
-test('a corrected word reaches the finished line also when another category opens', async () => {
-  // Arrange
-  const { user, note, host } = await openEditor()
-  await user.keyboard('Pay teh rent{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] Pay teh rent'))
   act(() => note.setSelectionRange(13, 13))
   await user.keyboard('{Backspace}{Backspace}he')
+
+  // Assert
   await waitFor(() => expect(note).toHaveValue('- [x] Pay the rent'))
-
-  // Act
-  await user.click(screen.getByRole('combobox', { name: /Writing category/ }))
-  await user.click(await screen.findByRole('option', { name: /Category 2/ }))
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue(''))
-  expect(await finishedWords(host)).toEqual(['Pay the rent'])
+  expect(
+    screen.queryByRole('button', { name: /^Open the line again/ }),
+  ).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Details' }))
+  await screen.findByText('Pay teh rent')
+  expect(await finishedWords(host)).toEqual(['Pay teh rent'])
 })
 
 // Value: protects=a line of the past from somebody who only tidies the note; fails_when=letters that are deleted one by one shorten
@@ -686,52 +588,6 @@ test('a finished line that is deleted letter by letter keeps its words in Detail
   // Assert
   expect(await screen.findByText('Run')).toBeVisible()
   expect(await finishedWords(host)).toEqual(['Run'])
-})
-
-// Value: protects=correcting an older finished line right after another one was finished; fails_when=the letter starts a new line
-// there; no_claim=the new line behind the line that was just finished, see editorInput.test.tsx.
-test('a letter behind another finished line corrects that line', async () => {
-  // Arrange
-  const insertText = vi.fn()
-  Object.defineProperty(document, 'execCommand', {
-    configurable: true,
-    value: insertText,
-  })
-  cleanups.push(async () => {
-    Reflect.deleteProperty(document, 'execCommand')
-  })
-  const { user, note } = await openEditor()
-  await user.keyboard('One{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] One'))
-  await user.keyboard('{Enter}Two{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] One\n- [x] Two'))
-  const type = (data: string): void => {
-    fireEvent.keyDown(note, { key: data })
-    fireEvent(
-      note,
-      Object.assign(new Event('textInput', { bubbles: true }), { data }),
-    )
-  }
-
-  // Act
-  act(() => {
-    note.setSelectionRange(9, 9)
-    fireEvent.select(note)
-  })
-  type('!')
-
-  // Assert
-  expect(insertText).not.toHaveBeenCalled()
-
-  // Act
-  act(() => {
-    note.setSelectionRange(19, 19)
-    fireEvent.select(note)
-  })
-  type('T')
-
-  // Assert
-  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
 })
 
 // Value: protects=no promise that a key finishes a line where it does not; fails_when=the hint stands in a category for notes; no_claim=the key itself, see editorInput.test.tsx.
@@ -1545,8 +1401,8 @@ test.each(['Details', 'Your year'])(
   },
 )
 
-// Value: protects=Command+Z in Details, where the last thing was an Undo; fails_when=nothing happens, or the letters in the search field go; no_claim=Undo for a move, which has the same button.
-test('Command+Z in Details takes back the Undo that was just pressed', async () => {
+// Value: protects=the lines of a writer who presses Command+Z out of habit; fails_when=the key does something in Details that nobody sees in the note; no_claim=the button beside the result.
+test('Command+Z in Details finishes nothing and moves nothing', async () => {
   // Arrange
   const { user, note, host } = await openEditor()
   await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
@@ -1555,14 +1411,15 @@ test('Command+Z in Details takes back the Undo that was just pressed', async () 
   const details = await screen.findByRole('region', { name: 'Details' })
   await user.click(await within(details).findByRole('button', { name: 'Undo' }))
   await screen.findByText('“Water the plants” is open again in General.')
-  expect(await finishedWords(host)).toEqual([])
+  const before = await host.snapshot()
 
   // Act
-  await user.keyboard('{Meta>}z{/Meta}')
+  await user.keyboard('{Meta>}z{/Meta}{Meta>}{Shift>}z{/Shift}{/Meta}')
+  await act(async () => new Promise((done) => setTimeout(done, 100)))
 
   // Assert
-  await screen.findByText('Finished again, with its old time.')
-  expect(await finishedWords(host)).toEqual(['Water the plants'])
+  expect(await host.snapshot()).toEqual(before)
+  expect(await finishedWords(host)).toEqual([])
 })
 
 // Value: protects=the key of View ▸ Details; fails_when=it does nothing or cannot go back; no_claim=the menu item itself.
@@ -1717,108 +1574,14 @@ test('Command+F opens Details with its search, and Details opens without it the 
   expect(screen.queryByRole('searchbox')).toBeNull()
 })
 
-// Value: protects=the words of a line that was just finished; fails_when=the next thing is typed into the middle of them; no_claim=the browser's own insert, see line-marks.test.ts.
-test('after Command+Return in the middle of a line, the next letters begin a new line, unless the caret moved', async () => {
+// Value: protects=the wish of somebody who double-clicks everything; fails_when=the second click takes the first one back; no_claim=the time of a double click in System Settings.
+test('a double click on a box finishes its line, and does not open it again', async () => {
   // Arrange
-  const insertText = vi.fn()
-  Object.defineProperty(document, 'execCommand', {
-    configurable: true,
-    value: insertText,
-  })
-  cleanups.push(async () => {
-    Reflect.deleteProperty(document, 'execCommand')
-  })
-  const { user, note } = await openEditor({
-    notes: { 1: 'Water the plants\nCall Ada\nLater' },
-  })
-  const finishAt = async (caret: number, text: string): Promise<void> => {
-    act(() => {
-      note.setSelectionRange(caret, caret)
-      fireEvent.select(note)
-    })
-    await user.keyboard('{Meta>}{Enter}{/Meta}')
-    await waitFor(() => expect(note).toHaveValue(text))
-  }
-  const type = (data: string): void => {
-    fireEvent.keyDown(note, { key: data })
-    fireEvent(
-      note,
-      Object.assign(new Event('textInput', { bubbles: true }), { data }),
-    )
-  }
-  await finishAt(5, '- [x] Water the plants\nCall Ada\nLater')
-
-  // Act
-  type('B')
-
-  // Assert: behind the words, whose end is at 22.
-  expect(insertText).toHaveBeenCalledExactlyOnceWith('insertText', false, '\n')
-  expect(note.selectionStart).toBe(22)
-
-  // Act: somebody finishes the next line, and goes back into its words.
-  insertText.mockClear()
-  await finishAt(27, '- [x] Water the plants\n- [x] Call Ada\nLater')
-  act(() => {
-    note.setSelectionRange(31, 31)
-    fireEvent.select(note)
-  })
-  type('B')
-
-  // Assert
-  expect(insertText).not.toHaveBeenCalled()
-})
-
-// Value: protects=writing that changed since; fails_when=the button finishes other words than the ones that were opened; no_claim=what an agent may do, see DurableEditorStore.test.ts.
-test('"Finish again" beside the note finishes the line that was just opened, and goes away with the next letter', async () => {
-  // Arrange
-  const { user, note, line } = await openEditor()
-  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  await user.keyboard('{Meta>}z{/Meta}')
-
-  // Act
-  await user.click(
-    await within(line()).findByRole('button', { name: 'Finish again' }),
-  )
-
-  // Assert
-  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  expect(note).toHaveFocus()
-
-  // Act
-  await user.keyboard('{Meta>}z{/Meta}')
-  await within(line()).findByRole('button', { name: 'Finish again' })
-  await user.keyboard('s')
-
-  // Assert
-  expect(
-    within(line()).queryByRole('button', { name: 'Finish again' }),
-  ).toBeNull()
-})
-
-// Value: protects=the wish of somebody who double-clicks everything; fails_when="Finish again" comes under the pointer after Undo, and the second click takes the first one back; no_claim=the time of a double click in System Settings.
-test('a double click on Undo below the note opens the line, and one on its box finishes it', async () => {
-  // Arrange
-  const { user, note, line } = await openEditor()
-  await user.keyboard('Water the plants{Meta>}{Enter}{/Meta}')
-  await waitFor(() => expect(note).toHaveValue('- [x] Water the plants'))
-  const undo = await within(line()).findByRole('button', { name: /^Undo/ })
-
-  // Act
-  fireEvent.click(undo, { detail: 1, clientX: 400, clientY: 300 })
-  const again = await within(line()).findByRole('button', {
-    name: 'Finish again',
-  })
-  fireEvent.click(again, { detail: 1, clientX: 401, clientY: 300 })
-
-  // Assert
-  await act(async () => new Promise((done) => setTimeout(done, 100)))
-  expect(note).toHaveValue('Water the plants')
-
-  // Act
-  await user.clear(note)
+  const { user, note } = await openEditor()
   await user.type(note, '- [[ ] Call Ada')
   const box = await screen.findByRole('button', { name: /Call Ada/ })
+
+  // Act
   fireEvent.click(box, { detail: 1, clientX: 12, clientY: 40 })
   await waitFor(() => expect(note).toHaveValue('- [x] Call Ada'))
   fireEvent.click(screen.getByRole('button', { name: /Call Ada/ }), {

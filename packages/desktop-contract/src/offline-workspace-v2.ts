@@ -536,18 +536,13 @@ export const WorkspaceCommandSchema = z.discriminatedUnion('type', [
     type: z.literal('moveCompletion'),
     completionId: identity,
     categoryId: identity,
+    /** Where the record has to be for this move. "Undo move" says it, so that it takes back no later move. */
+    expectedCategoryId: identity.optional(),
   }),
   commandIdentity.extend({
     type: z.literal('correctTime'),
     completionId: identity,
     completedAt: timestamp,
-  }),
-  /** The words come from the saved row of the line. `text` is that row as the writer left it: with any other text,
-   * somebody else has changed it, and the record keeps its words. */
-  commandIdentity.extend({
-    type: z.literal('correctWords'),
-    completionId: identity,
-    text: z.string(),
   }),
   commandIdentity.extend({
     type: z.literal('resolveConflict'),

@@ -1,13 +1,7 @@
 import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
-import { parseCheckboxLine } from '@corelive/live-editor/checkbox-lines'
-import { readLineMark } from '@corelive/live-editor/line-marks'
 
 import type { EditorSelection } from './editorInput'
-import {
-  createLineRemapper,
-  isExactEdit,
-  type TextEditRange,
-} from './rowIdentity'
+import { createLineRemapper, type TextEditRange } from './rowIdentity'
 
 export interface DraftEdit {
   version: number
@@ -56,9 +50,6 @@ export function diffDraftRows(
 
 /** Gives unchanged occurrences their existing identities and ambiguous edited rows fresh identities.
  * Uses the same exact browser-splice remapping as the web completion controller.
- * @param keepsRecords - A finished line whose words are corrected keeps its record. Not where finished lines are
- * cleared or nothing is finished: there, such a line is only text.
- * @returns The rows, the edit for the disk, and the finished line whose words it corrected.
  * @example const change = editDraftRows(rows, nextText, selection, version)
  */
 export function editDraftRows(
@@ -67,7 +58,6 @@ export function editDraftRows(
   range: TextEditRange | undefined,
   version: number,
   nextId: () => string = () => crypto.randomUUID(),
-  keepsRecords = false,
 ) {
   const oldText = previous.map((row) => row.text).join('\n')
   const lines = text.split('\n')
@@ -96,49 +86,17 @@ export function editDraftRows(
       rows[rows.length - suffix - 1]!.id
   )
     suffix++
-  const removed = previous.slice(prefix, previous.length - suffix)
-  const [before] = removed
-  const after = rows[prefix]
-  const isOneRow = removed.length === 1 && rows.length - suffix - prefix === 1
-  let corrected: DraftRow | null = null
-  if (keepsRecords && isOneRow && before?.completionId && after) {
-    const rowStart = previous
-      .slice(0, prefix)
-      .reduce((sum, row) => sum + row.text.length + 1, 0)
-    const words = readCorrection(before.text, after.text)
-    // An edit that takes the line break along is no correction, also when it brings another one.
-    const isInWords =
-      range === undefined ||
-      !isExactEdit(oldText, text, range) ||
-      (range.start >= rowStart + after.text.length - (words?.length ?? 0) &&
-        range.end <= rowStart + before.text.length)
-    if (words !== null && isInWords) {
-      const row = { ...after, completionId: before.completionId }
-      rows[prefix] = row
-      // Words that look like a box of their own, or none at all, stay in the note alone.
-      if (words.trim() !== '' && !parseCheckboxLine(words, 0)) corrected = row
-    }
-  }
   const edit: DraftEdit = {
     version,
-    removedIds: removed.map((row) => row.id),
+    removedIds: previous
+      .slice(prefix, previous.length - suffix)
+      .map((row) => row.id),
     inserted: rows.slice(prefix, rows.length - suffix),
     beforeId: previous[prefix - 1]?.id ?? null,
     afterId: previous[previous.length - suffix]?.id ?? null,
     index: prefix,
   }
-  return { rows, edit, corrected }
-}
-
-/** Reads the words of a finished line after a change that left its mark, and the spaces before it, alone.
- * @returns The words, or null when it is not plainly the same finished line any more.
- * @example readCorrection('- [x] Tee', '- [x] Tea') // => 'Tea'
- */
-function readCorrection(before: string, after: string): string | null {
-  const mark = readLineMark(before)
-  if (!mark?.isFinished || !after.startsWith(before.slice(0, mark.end)))
-    return null
-  return after.slice(mark.end)
+  return { rows, edit }
 }
 
 /** Replays unacknowledged local edits over a durable clear/Undo/move without overwriting newer writing.
@@ -203,20 +161,6 @@ export function remapEditorSelection(
     if (found < 0 || !old) return rowStart
     const current = next[found]!.text
     const column = Math.min(Math.max(0, value - start), old.text.length)
-    if (current === old.text) return rowStart + column
-    // A finish and its opposite only change what stands around the words, and the mark comes before them.
-    const words = [old.text, current, old.text.trim(), current.trim()].find(
-      (each) =>
-        each.trim() !== '' && old.text.includes(each) && current.includes(each),
-    )
-    if (words !== undefined) {
-      const place = column - old.text.lastIndexOf(words)
-      return (
-        rowStart +
-        current.lastIndexOf(words) +
-        Math.min(Math.max(0, place), words.length)
-      )
-    }
     let suffix = 0
     while (
       suffix < old.text.length &&

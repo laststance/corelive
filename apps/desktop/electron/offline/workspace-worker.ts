@@ -592,10 +592,7 @@ async function executeCommand(
   const shownIn =
     completion &&
     Object.entries(state.drafts).find(([, draft]) =>
-      draft.rows.some(
-        (row) =>
-          row.id === completion.lineId || row.completionId === completion.id,
-      ),
+      draft.rows.some((row) => row.id === completion.lineId),
     )?.[0]
   const affected =
     'categoryId' in command

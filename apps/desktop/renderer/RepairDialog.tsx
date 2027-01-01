@@ -147,7 +147,13 @@ export function RepairDialog({
           main.sync.state === 'local-only'
             ? result
             : `${result} CoreLive Dashboard gets it with the next sync.`,
-          moveBack(repair, main.workspace.categories, store, onFeedback),
+          moveBack(
+            repair,
+            shownDestination,
+            main.workspace.categories,
+            store,
+            onFeedback,
+          ),
         )
         onClose(true)
       } else {
@@ -245,11 +251,13 @@ export function RepairDialog({
 }
 
 /** Prepares the way back for a line that gets another category.
+ * @param destination - Where this move puts it. Main takes back nothing when the line has moved on since.
  * @returns "Undo move" for the result, or nothing when its old category is no place to go back to.
- * @example onFeedback('“Fix the bike light” is in Work now.', moveBack(repair, categories, store, onFeedback))
+ * @example onFeedback('“Fix the bike light” is in Work now.', moveBack(repair, workId, categories, store, onFeedback))
  */
 function moveBack(
   repair: Repair,
+  destination: string,
   categories: LocalCategory[],
   store: DurableEditorStore,
   onFeedback: (text: string) => void,
@@ -268,6 +276,7 @@ function moveBack(
         commandId: crypto.randomUUID(),
         completionId: id,
         categoryId,
+        expectedCategoryId: destination,
       })
       .then((isBack) => {
         const { main } = store.getSnapshot()
@@ -278,6 +287,13 @@ function moveBack(
           onFeedback(
             `${lineName(title)} is back in ${nameCategory(named, categoryId)}.`,
           )
+        // Another reason, such as a full disk, is told by the writing itself.
+        else if (store.getSnapshot().save !== 'failed') {
+          store.dismissRefusal()
+          onFeedback(
+            `${lineName(title)} has changed since, so it stays where it is.`,
+          )
+        }
       })
   return { onUndo, undoes: 'move' }
 }

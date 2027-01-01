@@ -681,6 +681,37 @@ describe('A finished task can move to another category', () => {
     }
   }
 
+  // Value: protects=a later move, by an agent or in another window; fails_when="Undo move" takes that one back instead of its own; no_claim=the words that Details shows then, see NativeEditor.regression-1.test.tsx.
+  test('a move back is refused when the task is no longer where that move put it', async () => {
+    // Arrange
+    const { file, service } = await createFixture((workspace) => {
+      workspace.completions[id] = completion({ id, title: 'Send the invoice' })
+    })
+    await service.execute(move(categoryUuid(2)))
+
+    // Act
+    await service.execute({
+      ...move(categoryUuid(1)),
+      expectedCategoryId: categoryUuid(2),
+    })
+
+    // Assert
+    expect((await file.read()).completions[id]?.categoryId).toBe(
+      categoryUuid(1),
+    )
+
+    // Act / Assert
+    await expect(
+      service.execute({
+        ...move(categoryUuid(2)),
+        expectedCategoryId: categoryUuid(2),
+      }),
+    ).rejects.toMatchObject({ reason: 'record-unavailable' })
+    expect((await file.read()).completions[id]?.categoryId).toBe(
+      categoryUuid(1),
+    )
+  })
+
   test('one that was never sent is created in the new category, with its title and time', async () => {
     // Arrange
     const { file, service } = await createFixture((workspace) => {
@@ -2480,50 +2511,4 @@ describe('A finished task can move to another category', () => {
     expect(chosen).toEqual(['Buy milk', '- [x] Send the invoice'])
     expect(noteText(await file.read())).toEqual(['Buy milk'])
   })
-})
-
-// Value: protects=a line of last month whose typo is corrected today; fails_when=its record is only in the archive and keeps the
-// old words, or Undo adds a second line; no_claim=a line of this week, see WorkspaceService.test.ts.
-test('corrected words reach a finished line whose record is in the archive', async () => {
-  // Arrange
-  const old = completion({ title: 'Pay teh rent', rawText: 'Pay teh rent' })
-  const { file, service } = await createFixture((workspace) => {
-    workspace.completions[old.id] = old
-    workspace.drafts[categoryUuid(1)]!.rows = [
-      { id: old.lineId, text: '- [x] Pay teh rent', completionId: old.id },
-    ]
-  })
-  await service.archiveSettled()
-  const { revision } = (await file.read()).drafts[categoryUuid(1)]!
-  await service.execute({
-    type: 'save',
-    commandId: randomUUID(),
-    categoryId: categoryUuid(1),
-    baseRevision: revision,
-    rows: [
-      { id: randomUUID(), text: '- [x] Pay the rent', completionId: old.id },
-    ],
-  })
-
-  // Act
-  const corrected = await service.execute({
-    type: 'correctWords',
-    commandId: randomUUID(),
-    completionId: old.id,
-    text: '- [x] Pay the rent',
-  })
-  const opened = await service.execute({
-    type: 'undo',
-    commandId: randomUUID(),
-    completionId: old.id,
-  })
-
-  // Assert
-  expect(corrected.completions[old.id]).toMatchObject({
-    title: 'Pay the rent',
-    completedAt: old.completedAt,
-  })
-  expect(opened.drafts[categoryUuid(1)]!.rows.map(({ text }) => text)).toEqual([
-    'Pay the rent',
-  ])
 })

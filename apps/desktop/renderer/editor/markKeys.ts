@@ -1,66 +1,24 @@
-import { lineMarkAt, type NoteChange } from '@corelive/live-editor/line-marks'
+import { lineMarkAt } from '@corelive/live-editor/line-marks'
 import type { KeyboardEvent } from 'react'
 
-/** How far each delete of the browser reaches when nothing is selected, in the words of `Selection.modify`. */
-export const DELETE_REACH: Readonly<
-  Record<string, readonly [direction: string, granularity: string]>
-> = {
-  deleteContentBackward: ['backward', 'character'],
-  deleteWordBackward: ['backward', 'word'],
-  deleteSoftLineBackward: ['backward', 'lineboundary'],
-  deleteHardLineBackward: ['backward', 'paragraphboundary'],
-  deleteContentForward: ['forward', 'character'],
-  deleteWordForward: ['forward', 'word'],
-  deleteSoftLineForward: ['forward', 'lineboundary'],
-  // At the end of a row it takes the line break, which the names of `modify` cannot say.
-  deleteHardLineForward: ['forward', 'character'],
-}
-
-/** Which rule of {@link keepLineMarks} a change of the browser follows, or null when it has chosen its place already.
- * @example changeOf(event) // => 'insert' for a typed letter
+/** Whether the browser is about to delete what stands before the caret: a letter, a word or the start of the row.
+ * @example isDeleteBackward(event) // => true for Backspace
  */
-export function changeOf({
+export const isDeleteBackward = ({
   inputType,
-  data,
-}: globalThis.InputEvent): NoteChange | null {
-  switch (inputType) {
-    case 'insertLineBreak':
-      return 'lineBreak'
-    case 'insertText':
-    case 'insertTranspose':
-      return 'insert'
-    case 'insertFromPaste':
-    case 'insertFromDrop':
-      return data?.endsWith('\n') ? 'lineBreak' : 'paste'
-    case 'deleteByCut':
-    case 'deleteByDrag':
-      // The clipboard has the text by now, so exactly that text has to go.
-      return null
-    default:
-      // Undo brings its own text back, and an input method is asked with its first key.
-      return inputType.startsWith('delete') ? 'delete' : null
-  }
-}
+}: globalThis.InputEvent): boolean =>
+  inputType.startsWith('delete') && inputType.endsWith('Backward')
 
-/** Moves the caret, or an end of a selection, out of the hidden characters of a mark. Nobody can see that place, and a
- * cut there would leave half of a mark behind. A selection of the whole line keeps its mark.
+/** Moves a caret out of the hidden characters of a mark, because nobody can see that place.
+ * A selection stays exactly as somebody made it.
  * @example stepOutOfMark(field)
  */
 export function stepOutOfMark(field: HTMLTextAreaElement): void {
-  const { value, selectionStart: from, selectionEnd: to } = field
-  const first = lineMarkAt(value, from)
-  if (from === to) {
-    if (first && from >= first.start && from < first.end)
-      field.setSelectionRange(first.end, first.end)
-    return
-  }
-  const last = lineMarkAt(value, to)
-  const isStartInside = first && from > first.start && from < first.end
-  const isEndInside = last && to > last.start && to < last.end
-  if (!isStartInside && !isEndInside) return
-  const start = isStartInside ? first.end : from
-  const end = isEndInside ? last.start : to
-  field.setSelectionRange(start, Math.max(start, end), field.selectionDirection)
+  const { value, selectionStart: caret, selectionEnd } = field
+  const mark = lineMarkAt(value, caret)
+  if (!mark || caret !== selectionEnd) return
+  if (caret >= mark.start && caret < mark.end)
+    field.setSelectionRange(mark.end, mark.end)
 }
 
 /** The keys of every Mac text field that move the caret by one letter. */
@@ -73,37 +31,24 @@ const CONTROL_STEPS: Readonly<Record<string, 'left' | 'right'>> = {
   f: 'right',
 }
 
-/** Moves the caret, or the moving end of a selection, over a mark before the browser takes one step.
- * Without it, six presses of an arrow key would show no change.
+/** Moves the caret over a mark before the browser takes one step. Without it, an arrow key could not leave the line.
+ * With Shift, or with something selected, the browser does what it does in every text field.
  * @example stepOverMark(event) // on each key that goes down
  */
 export function stepOverMark(event: KeyboardEvent<HTMLTextAreaElement>): void {
-  const { key, metaKey, ctrlKey, shiftKey: isExtending } = event
+  const { key, metaKey, ctrlKey, shiftKey } = event
   const step = ARROW_STEPS[key] ?? (ctrlKey ? CONTROL_STEPS[key] : undefined)
   // Command goes to the edge of the row, where the caret is put in front of the words afterwards.
-  if (metaKey || !step) return
+  if (metaKey || shiftKey || !step) return
   const field = event.currentTarget
-  const { value, selectionStart, selectionEnd, selectionDirection } = field
-  // An arrow without Shift only puts a selection away.
-  if (selectionStart !== selectionEnd && !isExtending) return
-  const isBackward = selectionDirection === 'backward'
-  const moving = isBackward ? selectionStart : selectionEnd
-  const mark = lineMarkAt(value, moving)
-  if (!mark) return
+  const { value, selectionStart: caret, selectionEnd } = field
+  const mark = lineMarkAt(value, caret)
+  if (!mark || caret !== selectionEnd) return
   const isLeft = step === 'left'
   const isAtMark = isLeft
-    ? moving === mark.end
-    : moving >= mark.start && moving < mark.end
+    ? caret === mark.end
+    : caret >= mark.start && caret < mark.end
   if (!isAtMark) return
   const next = isLeft ? mark.start : mark.end
-  const resting = isExtending
-    ? isBackward
-      ? selectionEnd
-      : selectionStart
-    : next
-  field.setSelectionRange(
-    Math.min(resting, next),
-    Math.max(resting, next),
-    next < resting ? 'backward' : 'forward',
-  )
+  field.setSelectionRange(next, next)
 }

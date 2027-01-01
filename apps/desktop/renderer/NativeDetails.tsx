@@ -54,8 +54,6 @@ type Pages = {
 }
 /** How many lines a list shows at first, and how many come with each step. */
 const FIRST_COUNT = 50
-/** The most rows in one list. Older finished lines are found by their words, or by their day in Your year. */
-const MOST_ROWS = HISTORY_LIMIT
 /** A search field stands above more lines than fit into a window. */
 const SEARCH_FROM = 20
 /** The headings of the lists. */
@@ -72,6 +70,21 @@ const failureCopy = {
 
 /** How many rows each list of Details shows. */
 type Counts = Record<keyof Pages, number>
+
+/** Reads the first rows of a list in steps that main allows, so that also its oldest row can be reached.
+ * @param count - How many rows; main answers at most {@link HISTORY_LIMIT} at once.
+ * @returns The answers, the newest rows first.
+ * @example const pages = await readSteps(1050, async (offset, limit) => host.details(generation, offset, limit))
+ */
+async function readSteps<Page>(
+  count: number,
+  read: (offset: number, limit: number) => Promise<Page>,
+): Promise<[Page, ...Page[]]> {
+  const rest: Promise<Page>[] = []
+  for (let offset = HISTORY_LIMIT; offset < count; offset += HISTORY_LIMIT)
+    rest.push(read(offset, Math.min(HISTORY_LIMIT, count - offset)))
+  return Promise.all([read(0, Math.min(HISTORY_LIMIT, count)), ...rest])
+}
 
 /** Loads the first rows of each list, keeping the previous ones visible during a refresh and rejecting obsolete replies.
  * No renderer network access or workspace-wide history copy is needed to open Details. Each read starts at the
@@ -107,13 +120,33 @@ function useDetailPages(
   useEffect(() => {
     let stale = false
     void Promise.all([
-      store.host.details(main.generation, 0, detailCount),
-      store.host.undoHistory(main.generation, 0, undoCount, search),
-      store.host.recoveryCopies(main.generation, 0, copyCount),
+      readSteps(detailCount, async (offset, limit) =>
+        store.host.details(main.generation, offset, limit),
+      ),
+      readSteps(undoCount, async (offset, limit) =>
+        store.host.undoHistory(main.generation, offset, limit, search),
+      ),
+      readSteps(copyCount, async (offset, limit) =>
+        store.host.recoveryCopies(main.generation, offset, limit),
+      ),
     ])
       .then(([details, undo, recovery]) => {
         if (stale) return
-        const pages = { details, undo, recovery }
+        const pages = {
+          details: {
+            ...details[0],
+            records: details.flatMap(({ records }) => records),
+          },
+          undo: {
+            ...undo[0],
+            completions: undo.flatMap(({ completions }) => completions),
+            waitingIds: undo.flatMap(({ waitingIds }) => waitingIds),
+          },
+          recovery: {
+            ...recovery[0],
+            copies: recovery.flatMap(({ copies }) => copies),
+          },
+        }
         setState({ pages, search, key: requestKey, error: false })
       })
       .catch(() => {
@@ -258,10 +291,15 @@ export function NativeDetails({
   const id = repair ? JSON.stringify(repair) : undefined
   const [search, setSearch] = useState('')
   const data = useDetailPages(store, main, counts, search)
-  const searchLines = useCallback((text: string): void => {
-    setSearch(text)
-    setCounts((current) => ({ ...current, undo: FIRST_COUNT }))
-  }, [])
+  const searchLines = useCallback(
+    (text: string): void => {
+      // The field also tells its text a moment after it appeared, when the list can be longer already.
+      if (text === search) return
+      setSearch(text)
+      setCounts((current) => ({ ...current, undo: FIRST_COUNT }))
+    },
+    [search],
+  )
   const categories = main.workspace.categories
   const openRepair = (next: Repair): void => {
     // These dialogs open without a Radix Trigger, so retain their actual opener.
@@ -309,7 +347,7 @@ export function NativeDetails({
   const moreOf = (kind: keyof Pages): ReactNode => {
     const total = data.pages?.[kind].total ?? 0
     const shown = counts[kind]
-    if (total <= shown || shown >= MOST_ROWS) return null
+    if (total <= shown) return null
     return (
       <MoreRows
         shown={shown}
@@ -318,7 +356,7 @@ export function NativeDetails({
         onMore={() =>
           setCounts((current) => ({
             ...current,
-            [kind]: Math.min(MOST_ROWS, current[kind] + FIRST_COUNT),
+            [kind]: current[kind] + FIRST_COUNT,
           }))
         }
       />
@@ -535,7 +573,9 @@ function FinishedLines({
   const days = new Map<string, OfflineCompletion[]>()
   for (const completion of page.completions) {
     const day = toLocalDayKey(new Date(completion.completedAt), timezone)
-    days.set(day, [...(days.get(day) ?? []), completion])
+    const lines = days.get(day)
+    if (lines) lines.push(completion)
+    else days.set(day, [completion])
   }
   return (
     <section
@@ -611,13 +651,6 @@ function FinishedLines({
         </div>
       ))}
       {more}
-      {more === null && page.total > page.completions.length && (
-        <p className="type-small text-muted-foreground">
-          These are the newest {page.completions.length.toLocaleString('en-US')}{' '}
-          of {page.total.toLocaleString('en-US')} lines. Search finds older
-          ones, and Your year has them by day.
-        </p>
-      )}
     </section>
   )
 }

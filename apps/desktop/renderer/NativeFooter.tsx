@@ -5,12 +5,10 @@ import type {
 } from '@corelive/desktop-contract/offline-workspace-v2'
 import { cn } from '@corelive/live-editor/cn'
 import { subscribeToCaret } from '@corelive/live-editor/finished-line-checks'
-import { lineMarkAt } from '@corelive/live-editor/line-marks'
 import { Button } from '@corelive/live-editor/ui/button'
 import { AlertCircle, CalendarDays, Undo2, X } from 'lucide-react'
 import {
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -126,6 +124,19 @@ function useSavingUntilRest(save: DurableEditorSnapshot['save']): boolean {
   return save === 'saving' || (save === 'saved' && !isResting)
 }
 
+/** Keeps what a button depends on while letters arrive, so that the button goes away only at the next rest.
+ *
+ * Chromium ends a step of Command+Z when an element leaves the page between two letters. The first letter of a word
+ * would then stay behind when somebody takes the word back.
+ * @param isSaving - From {@link useSavingUntilRest}.
+ * @example const canOpen = useHeldWhileSaving(isAtFinishedLine, isSaving)
+ */
+function useHeldWhileSaving(value: boolean, isSaving: boolean): boolean {
+  const [held, setHeld] = useState(value)
+  if (!isSaving && held !== value) setHeld(value)
+  return isSaving ? held : value
+}
+
 /**
  * The one line below the note: what happened to the writing, and at most one thing to do about it.
  *
@@ -144,19 +155,19 @@ export function NativeFooter(props: FooterProps) {
   const isAtFinishedLine = useSyncExternalStore(subscribeToCaret, () => {
     const field = props.field.current
     return (
-      field !== null &&
-      lineMarkAt(field.value, field.selectionEnd)?.isFinished === true
+      field !== null && props.store.completionAt(field.selectionEnd) !== null
     )
   })
   const onlyFirstClick = useSingleClick()
   const canFinish = props.view === 'note' && !props.isNotesOnly && isAtOpenLine
   const isSaving = useSavingUntilRest(props.state.save)
+  const canOpen = useHeldWhileSaving(isAtFinishedLine, isSaving)
   const { text, detail, isStrong, isFailure, isRoutine, actions } =
-    describeStatus({ ...props, canFinish, isAtFinishedLine, isSaving })
+    describeStatus({ ...props, canFinish, canOpen, isSaving })
   return (
     <footer
       className="type-small flex h-10 shrink-0 items-center gap-2 border-t border-border pl-6 pr-2"
-      // "Finish again" comes to the place of Undo.
+      // Another button can come to the place of Undo.
       onClickCapture={onlyFirstClick}
     >
       {isFailure && (
@@ -207,14 +218,13 @@ const shortWords = (text: string): string =>
     .replace(/ your finished lines$/, '')
 
 /** Shows a status in words that fit, so that none is cut in the middle in a narrow window.
+ * Every text gets the same elements, so that the next status only changes the letters: see {@link useHeldWhileSaving}.
  * @example <FittingWords text="Saved on this Mac" /> // => "Saved" beside the button in a narrow window
  */
 function FittingWords({ text }: { text: string }) {
-  const short = shortWords(text)
-  if (short === text) return text
   return (
     <span
-      data-short={short}
+      data-short={shortWords(text)}
       className="max-[400px]:after:content-[attr(data-short)]"
     >
       <span className="max-[400px]:hidden">{text}</span>
@@ -229,8 +239,8 @@ const HINTS_UNTIL = 6
 type StatusProps = FooterProps & {
   /** The caret is at a line that is not finished yet. */
   canFinish: boolean
-  /** The caret is in a line that is finished. */
-  isAtFinishedLine: boolean
+  /** The caret is in a finished line that belongs to a record, or was there before the last letters. */
+  canOpen: boolean
   /** From {@link useSavingUntilRest}. */
   isSaving: boolean
 }
@@ -264,7 +274,9 @@ function describeFinish(props: StatusProps): Status | null {
   if (!completion) return null
   const isFirstTime = countFinished(main) <= 1
   // Beside the next line it would read as a word about that one. Command+Z still takes the finish back.
-  if (!store.isAfterFinish() && props.canFinish) return null
+  // Only somebody who types their second line needs the key at once: see useHeldWhileSaving for the others.
+  const isDue = isFirstTime || !props.isSaving
+  if (isDue && !store.isAfterFinish() && props.canFinish) return null
   return {
     // "Finish again" gives a line of an earlier day its old time.
     text: isToday(completion.completedAt)
@@ -363,7 +375,7 @@ function NextStep({
   canFinish,
   hasSeenYear,
   shortcut,
-  isAtFinishedLine,
+  canOpen,
   onFinishLine,
   onOpenLine,
   onYear,
@@ -394,7 +406,7 @@ function NextStep({
   // Someone with an account has used CoreLive before, and so has whoever finished more than a few lines.
   // The two hints take turns, also for somebody who finishes a whole list at once.
   if (main.sync.boundEmail !== null || finished > HINTS_UNTIL)
-    return isAtFinishedLine ? (
+    return canOpen ? (
       <Button
         variant="ghost"
         size="sm"
@@ -722,7 +734,6 @@ function syncCopy(sync: OfflineSyncStatus, isBusy: boolean): string {
 /** Announces an actual action result and offers optional navigation after cross-category restoration.
  * {@link NativeDetails} and {@link YourYear} show it below their lists, together with the reason for a failure.
  * Two lines of text in all leave room for the lists in the lowest window; the tooltips have the rest.
- * Command+Z does what the button of the result does, as it does beside the note.
  * @example <ActionMessage error={null} feedback={feedback} onDismiss={dismiss} onSelect={select} />
  */
 export function ActionMessage({
@@ -734,20 +745,6 @@ export function ActionMessage({
   error: string | null
 } & Pick<FooterProps, 'feedback' | 'onDismiss' | 'onSelect'>) {
   const lines = error && feedback ? 'truncate' : 'line-clamp-2'
-  const takeBack = feedback?.onUndo ?? feedback?.onFinishAgain
-  const onUndoKey = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'z' || !event.metaKey || event.shiftKey || !takeBack)
-      return
-    // Words that were typed into the search are what the key means there, and a dialog is above the list.
-    if (event.target instanceof HTMLInputElement) return
-    if (document.querySelector('[role="dialog"]')) return
-    event.preventDefault()
-    takeBack()
-  })
-  useEffect(() => {
-    window.addEventListener('keydown', onUndoKey)
-    return (): void => window.removeEventListener('keydown', onUndoKey)
-  }, [])
   return (
     <div className="flex min-h-10 items-center gap-2 pl-6 pr-2">
       {/* The space above and below stands here: on the text it would show the top of a third line. */}
@@ -787,6 +784,13 @@ function FeedbackActions({
   /** False for a message that goes away by itself a moment later. */
   canDismiss?: boolean
 } & Pick<FooterProps, 'onDismiss' | 'onSelect'>) {
+  const hasAction =
+    feedback.categoryId !== undefined ||
+    feedback.onShowFiles ||
+    feedback.onFinishAgain ||
+    feedback.onUndo
+  // An empty element would go away with the next letter: see useHeldWhileSaving.
+  if (!hasAction && !canDismiss) return null
   return (
     <div className="flex shrink-0 items-center gap-1">
       {feedback.categoryId !== undefined && (

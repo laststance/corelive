@@ -34,7 +34,7 @@ export interface OfflineDetailsPage {
   total: number
   records: { entry: OutboxEntry; completion: OfflineCompletion }[]
 }
-/** The most rows in one list of Details, which reads each list as a whole again after every change. */
+/** The most rows in one answer. Details asks several times for a longer list. */
 export const HISTORY_LIMIT = 1000
 export interface OfflineUndoPage {
   total: number

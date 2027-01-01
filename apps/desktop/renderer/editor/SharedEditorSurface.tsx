@@ -74,6 +74,8 @@ interface SharedEditorSurfaceProps {
   isFirstStart?: boolean
   /** The sign beside a line was pressed: finishes the line of that row, or opens it again. Without it the signs are pictures. */
   onLineSign?: (rowIndex: number) => void
+  /** The rows whose check mark can be pressed. */
+  finishedRows?: ReadonlySet<number>
   handleKeepLineClick: () => void
   /** The tooltip of the close button, when a key brings the window back. */
   closeHint?: string | undefined
@@ -105,6 +107,7 @@ export function SharedEditorSurface({
   isNotesOnly = false,
   isFirstStart = false,
   onLineSign,
+  finishedRows,
   handleKeepLineClick,
   closeWindow,
   closeHint,
@@ -156,6 +159,7 @@ export function SharedEditorSurface({
         strikeFinishedLines={strikeFinishedLines}
         highlightMarkdown={isNotesOnly}
         {...(onLineSign ? { onLineSign } : {})}
+        {...(finishedRows ? { finishedRows } : {})}
       />
 
       {/* Touch has no Cmd+Enter (design review DR9): a 44px button under the
@@ -274,9 +278,14 @@ function EditorNoteField({
   strikeFinishedLines,
   highlightMarkdown,
   onLineSign,
+  finishedRows,
 }: Pick<
   SharedEditorSurfaceProps,
-  'textareaProps' | 'isNoteFieldDisabled' | 'settings' | 'onLineSign'
+  | 'textareaProps'
+  | 'isNoteFieldDisabled'
+  | 'settings'
+  | 'onLineSign'
+  | 'finishedRows'
 > & {
   /** The category whose note is open. */
   noteId: string | null
@@ -366,6 +375,7 @@ function EditorNoteField({
         <LineSigns
           {...layerProps}
           {...(onLineSign ? { onPress: onLineSign } : {})}
+          {...(finishedRows ? { finishedRows } : {})}
         />
       )}
     </div>

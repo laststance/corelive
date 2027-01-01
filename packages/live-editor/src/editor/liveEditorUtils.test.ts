@@ -17,7 +17,6 @@ import {
   markPlainLineCompleted,
   normalizeCompletedTitle,
   parseAllCheckboxes,
-  startsNextLine,
   parseCheckboxLine,
   removeLineAtIndex,
   replaceLineAtIndex,
@@ -421,14 +420,6 @@ describe('normalizeCompletedTitle', () => {
     expect(result.length).toBe(COMPLETED_TITLE_MAX_LENGTH)
     expect(result).toBe('a'.repeat(COMPLETED_TITLE_MAX_LENGTH))
   })
-
-  test('ends a title that is too long at a whole character', () => {
-    // Act
-    const title = normalizeCompletedTitle(`${'a'.repeat(254)}😀`)
-
-    // Assert
-    expect(title).toBe('a'.repeat(254))
-  })
 })
 
 test('a finished line with a pasted line separator (U+2028) is still read as finished', () => {
@@ -445,24 +436,4 @@ test('a finished line with a pasted line separator (U+2028) is still read as fin
       title: 'Call\u2028Ada',
     },
   ])
-})
-
-// Value: protects=going on after a finished line, and correcting one; fails_when=a letter joins the finished line where somebody
-// means the next one, or tears a line apart that they correct; no_claim=who knows where the caret stands, which the callers do.
-test.each([
-  ['behind the line that was just finished', 9, 9, true],
-  ['behind a line in the middle after a click', 9, null, false],
-  ['behind the last line after a click', 19, null, true],
-  ['inside the last line', 17, 17, false],
-  ['behind the last line while another place is known', 19, 9, true],
-])('a letter %s', (_where, caret, knownCaret, isNextLine) => {
-  // Act / Assert
-  expect(startsNextLine('- [x] One\n- [x] Two', caret, knownCaret)).toBe(
-    isNextLine,
-  )
-})
-
-test('a letter behind an open last line stays in it', () => {
-  // Act / Assert
-  expect(startsNextLine('- [x] One\nTwo', 13, 13)).toBe(false)
 })

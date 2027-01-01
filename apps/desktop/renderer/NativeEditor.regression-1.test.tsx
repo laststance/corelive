@@ -1692,6 +1692,34 @@ test('the next lines come by themselves when the end of the list is near', async
   vi.unstubAllGlobals()
 })
 
+// Value: protects=the oldest lines of somebody who finished many; fails_when=the list stops at the most rows that main answers at once; no_claim=how long the list takes to draw.
+test('Details reaches the oldest of 1,001 lines', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await showFinishedLines(fixture, () => 1001)
+  const answer = fixture.host.undoHistory
+  fixture.host.undoHistory = async (generation, offset, limit, search) => {
+    // The bridge to main refuses a longer list.
+    if (limit > 1000) throw new Error('Invalid request')
+    return answer(generation, offset, limit, search)
+  }
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+
+  // Act
+  for (let shown = 50; shown <= 1000; shown += 50) {
+    await screen.findByText(`Task ${shown}`, {}, { timeout: 5000 })
+    fireEvent.click(await screen.findByText('Show more'))
+  }
+
+  // Assert
+  expect(
+    await screen.findByText('Task 1001', {}, { timeout: 5000 }),
+  ).toBeVisible()
+  expect(screen.queryByText('Show more')).toBeNull()
+}, 30_000)
+
 // Value: protects=a line that went into the wrong category; fails_when=there is no way back, or it opens the line instead; no_claim=what the workspace does with the move.
 test('"Undo move" beside the result puts the line back into its category', async () => {
   // Arrange
@@ -1722,6 +1750,46 @@ test('"Undo move" beside the result puts the line back into its category', async
     {
       type: 'moveCompletion',
       categoryId: '00000000-0000-4000-8000-0000000000b3',
+    },
+  ])
+})
+
+// Value: protects=what an agent did after the move; fails_when="Undo move" takes that back, or says that it worked; no_claim=how main checks it, see WorkspaceArchive.test.ts.
+test('"Undo move" leaves a line alone that has another category by now, and says so', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  const fixture = mountEditor()
+  await showTwoBooks(fixture)
+  await user.click(await screen.findByRole('button', { name: 'Details' }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Change category' }),
+  )
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Destination category' }),
+    'Work',
+  )
+  await user.click(screen.getByRole('button', { name: 'Move' }))
+  const undo = await screen.findByRole('button', { name: 'Undo move' })
+  const sent = vi.fn<OfflineEditorAPI['command']>(async () => ({
+    ok: false,
+    reason: 'record-unavailable',
+  }))
+  fixture.host.command = sent
+
+  // Act
+  await user.click(undo)
+
+  // Assert
+  expect(
+    await screen.findByText(
+      /^“.+” has changed since, so it stays where it is\.$/,
+    ),
+  ).toBeVisible()
+  expect(sent.mock.calls.map(([, command]) => command)).toMatchObject([
+    {
+      type: 'moveCompletion',
+      categoryId: '00000000-0000-4000-8000-0000000000b3',
+      expectedCategoryId: '00000000-0000-4000-8000-0000000000b2',
     },
   ])
 })

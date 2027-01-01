@@ -180,7 +180,7 @@ export const TOPICS: readonly Topic[] = [
         stepsTitle: 'Bring back a line from earlier',
         notes: [
           `**Undo** below the note goes away after ${UNDO_SECONDS} seconds. You can change that with **Show Undo for** in **Settings ▸ Finished lines**.`,
-          'If the line is still in the note, click its check mark.',
+          'If the line is still in the note with the same words, click its check mark.',
           'If a line is only in the wrong category, click **Change category** instead. Its time stays.',
           'You want the line finished after all? Press [[⇧⌘Z]] right after [[⌘Z]], or click **Finish again** in **Details**. The line has its old time.',
           'If **Show save and sync status** is off, **Undo** is a small arrow at the top of the window.',
@@ -203,7 +203,7 @@ export const TOPICS: readonly Topic[] = [
         slug: 'change-a-finished-line',
         question: 'Can I change a finished line or its time?',
         answer:
-          'You can change its words in the note, and its category in **Details**. Its time stays, and you can change it only in two special cases.',
+          'You can change its category and its words. You cannot change its time, except in two special cases.',
         ways: [
           {
             title: 'Change its category',
@@ -217,7 +217,13 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title: 'Change its words',
-            text: 'Click in the line, and correct it like any text. When you leave the line, **Details** and **Your year** have the new words too. If the line is not in a note any more, click **Undo** beside it in **Details**, change it, and finish it again.',
+            text: '**Details** and **Your year** keep the words that you finished. So bring the line back, and finish it again. It gets a new time then, and the old one is lost.',
+            steps: [
+              'Click **Details**, and **Undo** beside the line. The line is open again in its note.',
+              'Click **Back to note**. If the line went back into another note, click **Open note** instead.',
+              'Change the words.',
+              'Press [[⌘ Enter]]. The line now has the time of this moment.',
+            ],
           },
           {
             title: 'Change its time, or add a line for yesterday',

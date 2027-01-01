@@ -55,9 +55,14 @@ function mapExactRow(
   end: number,
   splice: ExactSplice,
 ): number | null {
-  // An edit that only touches the edge of a row can join it to another one. Who asks compares the text for that.
-  if (splice.range.end <= start) return index + splice.newlineDelta
-  if (splice.range.start >= end) return index
+  if (splice.range.end < start) return index + splice.newlineDelta
+  if (splice.range.end === start)
+    return !splice.removed.endsWith('\n') || splice.inserted.endsWith('\n')
+      ? index + splice.newlineDelta
+      : null
+  if (splice.range.start > end) return index
+  if (splice.range.start === end)
+    return splice.inserted.startsWith('\n') ? index : null
   return null
 }
 
@@ -114,12 +119,3 @@ export function createLineRemapper(
     return index + next.length - previous.length
   }
 }
-
-/** Tells whether a text came from another one by a change in this place alone.
- * @example isExactEdit('Tea', 'Teas', { start: 3, end: 3 }) // => true
- */
-export const isExactEdit = (
-  previousText: string,
-  nextText: string,
-  range: TextEditRange,
-): boolean => exactSplice(previousText, nextText, range) !== null
