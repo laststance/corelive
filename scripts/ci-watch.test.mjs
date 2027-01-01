@@ -66,6 +66,39 @@ test('runs that wait for a runner for 5 minutes or more are a problem', () => {
   ])
 })
 
+test('a run with a job that works already does not wait for a runner', () => {
+  expect(
+    find({
+      runs: [
+        {
+          event: 'workflow_dispatch',
+          status: 'queued',
+          hasStarted: true,
+          branch: 'fix/x',
+          updatedAt: at(9),
+        },
+      ],
+    }),
+  ).toEqual([])
+})
+
+test('Vercel counts on main and not on a pull request, because it builds only main', () => {
+  // Arrange
+  const vercel = {
+    name: 'Vercel',
+    status: 'COMPLETED',
+    result: 'FAILURE',
+    startedAt: at(9),
+    completedAt: at(9),
+  }
+
+  // Act / Assert
+  expect(find({ pulls: [pull({ checks: [...checks(), vercel] })] })).toEqual([])
+  expect(find({ main: [commit({ checks: [...checks(), vercel] })] })).toEqual([
+    'main is RED at 01234567 (fix: x): Vercel',
+  ])
+})
+
 test.each([
   [
     'a check has failed',
