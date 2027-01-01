@@ -681,6 +681,42 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     expect(await countRecords(`${call} 田中`)).toBe(1)
   })
 
+  // Value: protects=a calm window after a click, and the ring for somebody who uses the keyboard; fails_when=⋯ shows the ring of the keyboard after a click, or not after Return; no_claim=how the ring looks.
+  test('the first switch of ⋯ has the ring of the keyboard after Return, and not after a click', async () => {
+    // Arrange
+    const { page, note } = editor
+    await editor.write('Call Ada')
+    const options = page.getByRole('button', { name: 'Options and help' })
+    const first = page.getByRole('switch', { name: 'Show on all desktops' })
+    const hasRing = async (): Promise<boolean> =>
+      first.evaluate(
+        (element) =>
+          document.activeElement === element &&
+          element.matches(':focus-visible'),
+      )
+    const hasFocus = async (): Promise<boolean> =>
+      first.evaluate((element) => document.activeElement === element)
+
+    // Act
+    await options.click()
+
+    // Assert
+    await expect.poll(hasFocus).toBe(true)
+    expect(await hasRing()).toBe(false)
+
+    // Act
+    await page.keyboard.press('Escape')
+    await first.waitFor({ state: 'detached' })
+    await note.focus()
+    await options.focus()
+    await page.keyboard.press('Enter')
+
+    // Assert
+    await expect.poll(hasRing).toBe(true)
+    await page.keyboard.press('Escape')
+    await first.waitFor({ state: 'detached' })
+  })
+
   // Value: protects=the menu bar right after Escape; fails_when=a menu that only fades out still holds LiveEditor back; no_claim=how long it fades.
   test('Edit ▸ Finish the Line works while the menu before it still fades out', async () => {
     // Arrange

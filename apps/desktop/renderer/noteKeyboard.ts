@@ -24,14 +24,14 @@ const isIn = (target: EventTarget | null, selector: string): boolean =>
 /** Whether somebody pressed a key after the last press of the pointer. */
 const lastInput = { isKey: true }
 
-/** Gives the focus to the heading of a view, where the keyboard starts.
+/** Gives the focus to where the keyboard starts: the heading of a view, or the first control of ⋯.
  *
  * Its ring is for somebody who uses the keyboard. Chromium would also draw it after a click, because the focus was in
  * a field before.
- * @example focusHeading(heading.current)
+ * @example focusStart(heading.current)
  */
-export function focusHeading(heading: HTMLElement | null): void {
-  heading?.focus({ preventScroll: true, focusVisible: lastInput.isKey })
+export function focusStart(start: HTMLElement | null): void {
+  start?.focus({ preventScroll: true, focusVisible: lastInput.isKey })
 }
 
 /**
@@ -63,8 +63,7 @@ export function useNoteKeyboard(
   // The heading is read from the ref, because a view can have closed in this very moment.
   const [goBack] = useState(() => (): void => {
     if (isLeavingNote()) return
-    if (standing.current)
-      focusHeading(document.getElementById(standing.current))
+    if (standing.current) focusStart(document.getElementById(standing.current))
     else note.current?.focus({ preventScroll: true })
   })
 
