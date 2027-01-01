@@ -17,6 +17,7 @@ test('somebody without an account finishes a line in the note of the start page'
 
   // Assert
   await expect.poll(async () => note.inputValue()).toBe('- [x] Buy stamps')
+  await page.getByText('1 finished line', { exact: true }).waitFor()
   await expect
     .poll(async () =>
       page

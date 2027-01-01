@@ -4,19 +4,12 @@ on:
   push:
     branches:
       - main
-  workflow_dispatch:
-    inputs:
-      e2e-runs:
-        description: How many times in a row the E2E tests run
-        type: choice
-        options: ['1', '20']
 
 permissions:
   contents: read
 
 concurrency:
-  # A merge must not end the 20 runs that somebody has started by hand.
-  group: build-${{ github.event_name }}-${{ github.ref }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -42,32 +35,3 @@ jobs:
           } > apps/web/.env
       - name: Build
         run: pnpm build
-
-  e2e:
-    name: Use the website as a person does
-    # On Linux, WebKit needs 100 packages from a server that can take ten minutes. A Mac has everything, like Safari.
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/prepare
-      - name: Start PostgreSQL
-        # As in compose.yml, which needs Docker
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install -q postgresql@17
-          PATH="$(brew --prefix postgresql@17)/bin:$PATH"
-          initdb -D "$RUNNER_TEMP/postgres" -U postgres --pwfile=<(echo password) -A scram-sha-256 -E UTF8
-          pg_ctl -D "$RUNNER_TEMP/postgres" -l "$RUNNER_TEMP/postgres.log" -o '-p 5491' -w start
-      - name: Install the browsers
-        run: pnpm exec playwright-core install --only-shell chromium webkit
-      - name: Use the website
-        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:web; done
-        env:
-          RUNS: ${{ inputs.e2e-runs || '1' }}
-      - name: Keep the pages and the log of a failed test
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-web-failures
-          path: apps/web/e2e/failures
-          if-no-files-found: ignore

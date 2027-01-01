@@ -5,7 +5,7 @@ import { test } from './person'
 test('EXP+, the sidebar and the Journal count the same lines in a category and its subcategory', async ({
   person,
 }) => {
-  // Arrange: Home has two lines, one of them from today, and Kitchen inside Home has one
+  // Arrange: Home has two lines, and Kitchen inside Home has one from today
   const home = await person.api.category.create({
     name: 'Home',
     color: 'green',
@@ -22,17 +22,17 @@ test('EXP+, the sidebar and the Journal count the same lines in a category and i
   })
   await person.finish('Repair the tap', {
     category: 'Kitchen',
-    daysAgo: 2,
+    daysAgo: 0,
     time: '08:00',
   })
   await person.finish('Water the plants', {
     category: 'Home',
-    daysAgo: 1,
+    daysAgo: 2,
     time: '08:00',
   })
   await person.finish('Pay the rent', {
     category: 'Home',
-    daysAgo: 0,
+    daysAgo: 1,
     time: '08:00',
   })
 
@@ -42,7 +42,10 @@ test('EXP+, the sidebar and the Journal count the same lines in a category and i
   // Assert
   await expect
     .poll(async () => dashboard.readCircles())
-    .toEqual(['General 1', 'Home +1 today 3', 'Kitchen 1'])
+    .toEqual(['General 1', 'Home +1 today 3', 'Kitchen +1 today 1'])
+  await dashboard.page
+    .getByRole('button', { name: '1 finished line today' })
+    .waitFor()
 
   // Act and assert: the sidebar, which folds its categories on this page
   await dashboard.page.getByRole('button', { name: 'Categories' }).click()
@@ -54,12 +57,15 @@ test('EXP+, the sidebar and the Journal count the same lines in a category and i
   await dashboard.page.getByRole('link', { name: 'Home', exact: true }).click()
 
   // Assert
-  await dashboard.part('Journal').getByText('3 finished lines found').waitFor()
+  await dashboard
+    .part('Journal')
+    .getByText('3 finished lines found', { exact: true })
+    .waitFor()
   await expect
     .poll(async () => dashboard.readLines('Journal'))
     .toEqual([
+      'Repair the tap · Home / Kitchen · 8:00 AM',
       'Pay the rent · Home · 8:00 AM',
       'Water the plants · Home · 8:00 AM',
-      'Repair the tap · Home / Kitchen · 8:00 AM',
     ])
 })

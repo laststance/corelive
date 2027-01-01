@@ -19,12 +19,12 @@ test('the Journal finds lines by their words, category and period, and keeps the
   })
   await person.finish('Lease: pay the rent', {
     category: 'Home',
-    daysAgo: 5,
+    daysAgo: 29,
     time: '08:00',
   })
   await person.finish('Sign the lease', {
     category: 'Home',
-    daysAgo: 40,
+    daysAgo: 30,
     time: '08:00',
   })
   const dashboard = await person.open('/home')
@@ -56,7 +56,7 @@ test('the Journal finds lines by their words, category and period, and keeps the
       'Sign the lease · Home · 8:00 AM',
     ])
 
-  // Act and assert: the words in a category and a period
+  // Act and assert: the words in a category and a period, which counts today as its first day
   await dashboard.page
     .getByRole('button', { name: /^Filter finished lines by period/ })
     .click()

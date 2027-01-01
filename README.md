@@ -88,9 +88,7 @@ To run one test, name a part of its title: `pnpm test:e2e:web -t "23:59"`. To ru
 
 Each test has an account of its own. No other service gets a request: `apps/web/e2e/server/internet.ts` plays Clerk, which signs people in, and GitHub, which has the releases. Each run makes a database for itself and deletes it afterwards. The tests refuse to start on any other one. One run at a time fits into a checkout, because it writes `.next` like `pnpm build`.
 
-A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. In CI, they are in the artifact `e2e-web-failures` of the run.
-
-To see whether a test fails by chance, start the workflow `Build` by hand with `e2e-runs` set to 20.
+A failure prints what the test expected and what it saw. `apps/web/e2e/failures` then has the log of the website and a picture of each page, in a folder with the title of the test. In CI, they are in the artifact `e2e-failures` of the run.
 
 ### Use the Mac app as a person does
 
@@ -102,7 +100,7 @@ A failure prints what the test expected and what it saw. `apps/desktop/e2e/failu
 
 When a version changes what CoreLive saves, run `pnpm --filter @corelive/desktop e2e:older-version <version>` after its release. It lets the published app write some notes, and keeps the files for the test of an update.
 
-To see whether a test fails by chance, start the workflow `Build and Release Electron App` by hand with `e2e-runs` set to 20.
+To see whether a test of the Mac app or of the website fails by chance, start the workflow `Build and Release Electron App` by hand with `e2e-runs` set to 20.
 
 ### Release the Mac app
 
