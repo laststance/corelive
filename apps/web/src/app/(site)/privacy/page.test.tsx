@@ -104,8 +104,11 @@ test('the answer about the Chrome extension says that it keeps to the Limited Us
     'What CoreLive does with the data that the extension takes follows the Limited Use requirements of the Chrome Web Store. An AI agent that you connect can read these lines too, and may send them to the company that runs its model. That company’s rules apply there.',
   )
   expect(
-    screen.getByText(/also the lines that you added from Chrome/),
-  ).toBeVisible()
+    screen.getByRole('heading', { name: 'What about AI agents?' })
+      .nextElementSibling,
+  ).toHaveTextContent(
+    'An agent that you connect can read and change your writing on your Mac, also the lines that you added from Chrome. Devin CLI also uses the connection of Claude Code. An agent may send what it reads to the company that runs its model. That company’s rules apply there.',
+  )
 })
 
 test('each question is a heading with an address of its own', () => {

@@ -176,9 +176,9 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
             them in the database. People and AI read your lines only when you
             ask for it, for security, or when the law requires it. CoreLive does
             not sell your data, and does not use it for any other purpose or to
-            judge your credit. Apart from Vercel and Neon, the companies that
-            run the website and the database, and an AI agent that you connect,
-            nobody gets your lines. You can check that in{' '}
+            judge your credit. CoreLive gives your lines only to Vercel and
+            Neon, the companies that run the website and the database, and to an
+            AI agent that you connect. You can check that in{' '}
             <a href={REPOSITORY_URL} className={TEXT_LINK_CLASS}>
               the source code
             </a>

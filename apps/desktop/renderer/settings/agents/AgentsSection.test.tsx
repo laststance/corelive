@@ -390,6 +390,12 @@ test('the section says what an agent can do and has the command for other agents
   // Arrange
   const user = userEvent.setup()
   const { fake } = await renderWithSettings(<AgentsSection />)
+  // What an agent may do stands there before anybody presses a button.
+  expect(
+    screen.getByText(
+      'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step.',
+    ),
+  ).toBeVisible()
 
   // Act
   await user.click(
@@ -397,11 +403,6 @@ test('the section says what an agent can do and has the command for other agents
   )
 
   // Assert
-  expect(
-    screen.getByText(
-      'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model. CoreLive does not ask before each step.',
-    ),
-  ).toBeVisible()
   expect(fake.api.agents.copy).toHaveBeenCalledExactlyOnceWith(
     '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp',
   )

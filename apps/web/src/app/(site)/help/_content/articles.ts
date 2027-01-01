@@ -1707,6 +1707,8 @@ export const TOPICS: readonly Topic[] = [
         question: 'How do I add a page from Chrome?',
         answer:
           'Add the CoreLive extension once. Then click its button on a page you read, and the page is in your finished lines of today.',
+        before:
+          'The page is a finished line like every other. An AI agent that you connect to CoreLive can read these lines too, and may send them to the company that runs its model.',
         stepsTitle: 'Add the extension once',
         steps: [
           'In CoreLive, open **Settings ▸ Chrome**. If it asks you to move CoreLive first, click **Move to Applications** in **Settings ▸ Application**. CoreLive opens again, and you open **Settings ▸ Chrome** once more.',

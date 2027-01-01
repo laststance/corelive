@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import sharp from 'sharp'
 import { expect, test } from 'vitest'
 
-import { helpAddresses } from '../../web/src/app/(site)/help/_content'
+import { ARTICLES, helpAddresses } from '../../web/src/app/(site)/help/_content'
 import { CORELIVE_SENTENCE } from '../../web/src/app/(site)/sentence'
 
 const repository = join(__dirname, '../../..')
@@ -126,7 +126,7 @@ test('the listing and the privacy page make the same promise about who reads lin
 test('the listing and the privacy page name the same receivers of lines', () => {
   // Arrange
   const receivers =
-    'Apart from Vercel and Neon, the companies that run the website and the database, and an AI agent that you connect, nobody gets your lines.'
+    'CoreLive gives your lines only to Vercel and Neon, the companies that run the website and the database, and to an AI agent that you connect.'
 
   // Act
   const description = field('Description')
@@ -140,44 +140,42 @@ test('the listing and the privacy page name the same receivers of lines', () => 
   expect(page).not.toMatch(/to nobody else/)
 })
 
-// Value: protects=knowing that AI agents read pages from Chrome, before one is connected and before the extension is added; fails_when=one of the places where a person decides leaves it out; no_claim=that the person reads it.
-test.each([
-  ['the listing', 'apps/desktop/chrome-extension/store/listing.md'],
-  ['the privacy page', 'apps/web/src/app/(site)/privacy/page.tsx'],
-])(
-  '%s says that CoreLive keeps to the Limited Use requirements, and that an agent may send lines on',
-  (_place, file) => {
-    // Act
-    const text = read(join(repository, file))
-      .replace(/<[^>]*>/g, '')
-      .replaceAll("{' '}", ' ')
-      .replace(/\s+/g, ' ')
+// Value: protects=knowing that AI agents read pages from Chrome, before the extension is added; fails_when=the description of the store or the privacy page leaves it out, or the two differ; no_claim=that the person reads it.
+test('the listing and the privacy page say the same about the Limited Use requirements and about AI agents', () => {
+  // Act
+  const description = field('Description')
+  const page = read(
+    join(repository, 'apps/web/src/app/(site)/privacy/page.tsx'),
+  )
+    .replace(/<[^>]*>/g, '')
+    .replaceAll("{' '}", ' ')
+    .replace(/\s+/g, ' ')
 
-    // Assert
+  // Assert
+  for (const text of [description, page]) {
     expect(text).toContain(
       'What CoreLive does with the data that the extension takes follows the Limited Use requirements of the Chrome Web Store',
     )
     expect(text).toContain(
       'An AI agent that you connect can read these lines too, and may send them to the company that runs its model. That company’s rules apply there.',
     )
-  },
-)
+  }
+  expect(field('nativeMessaging justification')).toContain(
+    'An AI agent that the user connects to the app can read the line too, and may send it to the company that runs its model.',
+  )
+})
 
-test.each([
-  [
-    'Settings ▸ AI agents',
-    'apps/desktop/renderer/settings/agents/AgentsSection.tsx',
-  ],
-  ['the help', 'apps/web/src/app/(site)/help/_content/articles.ts'],
-])(
-  '%s says before the connection that an agent reads lines from Chrome, and may send them on',
-  (_place, file) => {
+// Value: protects=the decision to connect an agent or Chrome; fails_when=one of these articles no longer says it before its steps; no_claim=the sentence in Settings, which AgentsSection.test.tsx covers.
+test.each(['ai-agents', 'cursor', 'chrome'])(
+  'the help article %s says before its steps that an agent reads lines from Chrome and may send them on',
+  (slug) => {
     // Act
-    const text = read(join(repository, file))
+    const before = ARTICLES.find((article) => article.slug === slug)?.before
 
     // Assert
-    expect(text).toContain(
-      'A connected agent can read and change your notes, finished lines (also those from Chrome), categories and settings, and may send what it reads to the company that runs its model',
+    expect(before).toMatch(/Chrome|these lines/)
+    expect(before).toMatch(
+      /may send (?:what it reads|them) to the company that runs its model/,
     )
   },
 )

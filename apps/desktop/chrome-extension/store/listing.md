@@ -30,7 +30,7 @@ WHAT YOU NEED
 WHAT IT TAKES
 Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. It reads nothing else on the page, and it does not know which other pages you visit. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one. Chrome itself keeps only the category that you chose last.
 
-People and AI read your lines only when you ask for it, for security, or when the law requires it. CoreLive does not sell your data, and does not use it for any other purpose or to judge your credit. Apart from Vercel and Neon, the companies that run the website and the database, and an AI agent that you connect, nobody gets your lines.
+People and AI read your lines only when you ask for it, for security, or when the law requires it. CoreLive does not sell your data, and does not use it for any other purpose or to judge your credit. CoreLive gives your lines only to Vercel and Neon, the companies that run the website and the database, and to an AI agent that you connect.
 
 What CoreLive does with the data that the extension takes follows the Limited Use requirements of the Chrome Web Store. An AI agent that you connect can read these lines too, and may send them to the company that runs its model. That company’s rules apply there.
 
