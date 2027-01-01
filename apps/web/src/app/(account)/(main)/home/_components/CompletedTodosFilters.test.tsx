@@ -89,3 +89,34 @@ test('the selected history category displays its full path instead of an ambiguo
     screen.getByRole('combobox', { name: 'Filter finished lines by category' }),
   ).toHaveTextContent('Learning / Design')
 })
+
+// Value: protects=the periods work with the keys that the categories beside them use; fails_when=the arrow keys scroll the page instead; no_claim=Tab and Enter, which every button has.
+test('the arrow keys go through the periods', () => {
+  // Arrange
+  render(
+    <CompletedTodosFilters
+      categories={CATEGORIES}
+      period="all"
+      categoryId={null}
+      {...CALLBACKS}
+    />,
+  )
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Filter finished lines by period: All time',
+    }),
+  )
+  screen.getByRole('button', { name: 'This week' }).focus()
+
+  // Act
+  fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'This month' })).toHaveFocus()
+
+  // Act
+  fireEvent.keyDown(document.activeElement!, { key: 'ArrowUp' })
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'This week' })).toHaveFocus()
+})

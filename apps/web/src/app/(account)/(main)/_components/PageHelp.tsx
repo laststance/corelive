@@ -24,7 +24,7 @@ import { useSingleKeysOn } from '@/lib/singleKeys'
 /** What each heatmap color stands for; the ranges are the ones of {@link getDayState}. */
 export const DAY_LEVELS = [
   { count: '0', name: 'rest day' },
-  { count: '1', name: 'started' },
+  { count: '1', name: 'quiet day' },
   { count: '2–3', name: 'good day' },
   { count: '4–6', name: 'full day' },
   { count: '7+', name: 'very full day' },
@@ -200,9 +200,12 @@ function KeyList({ about }: { about: HelpSubject }) {
 export function PageHelp({
   about = 'days',
   children,
+  group,
 }: {
   about?: HelpSubject
   children?: ReactNode
+  /** More questions about the page, under a title of their own. */
+  group?: { title: string; questions: ReactNode }
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -254,11 +257,12 @@ export function PageHelp({
         ref={buttonRef}
         type="button"
         variant="ghost"
-        className="max-sm:pointer-coarse:w-11 max-sm:w-9 max-sm:px-0"
+        // A phone has room for the word, a very narrow one has not.
+        className="max-[389px]:pointer-coarse:w-11 max-sm:px-2 max-[389px]:w-9 max-[389px]:px-0"
         onClick={() => setIsOpen(true)}
       >
         <CircleHelp aria-hidden="true" />
-        <span className="max-sm:sr-only">Help</span>
+        <span className="max-[389px]:sr-only">Help</span>
       </Button>
       <Dialog open={isOpen} onOpenChange={setIsOpen}>
         <DialogContent
@@ -321,6 +325,9 @@ export function PageHelp({
               </HelpTopic>
             </HelpGroup>
             {about === 'settings' ? null : pageQuestions}
+            {group ? (
+              <HelpGroup title={group.title}>{group.questions}</HelpGroup>
+            ) : null}
             {/* A phone has no keys; a tablet with a keyboard is no touch screen first. */}
             {isTouch ? null : (
               <section className="space-y-1.5 border-b pb-4 pt-5">

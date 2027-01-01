@@ -99,7 +99,7 @@ test('a tap opens the day without a tooltip, and a mouse shows its date first', 
 
   // Assert
   expect(await screen.findByRole('tooltip')).toHaveTextContent(
-    'December 2, 20261 finished line, started',
+    'December 2, 20261 finished line, quiet day',
   )
 })
 

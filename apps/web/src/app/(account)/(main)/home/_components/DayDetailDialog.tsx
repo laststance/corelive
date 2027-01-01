@@ -1,12 +1,13 @@
 'use client'
 
 import {
+  CARD_LINES,
   exportDayAsImage,
   getActivityCardInput,
   getDayCategoryTotals,
 } from '@corelive/live-editor/activity-card'
 import { useQuery } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { type RefObject, useRef } from 'react'
 import { match } from 'ts-pattern'
 
@@ -18,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
 import { useKeyboardNav } from '@/hooks/useKeyboardNav'
 import { useLocalDayKey } from '@/hooks/useLocalDayKey'
@@ -26,7 +28,7 @@ import { orpc } from '@/lib/orpc/client-query'
 import { useSingleKeysOn } from '@/lib/singleKeys'
 
 import { CategoryTotals } from './CategoryTotals'
-import { CopyDayButton } from './CopyDayButton'
+import { CopyLinesButton } from './CopyLinesButton'
 import { describeDayCount } from './describeDayCount'
 import { FinishedLineRow } from './FinishedLineRow'
 import { getDayState } from './getDayState'
@@ -77,18 +79,25 @@ export const DayDetailDialog = function DayDetailDialog({
   const previousFocusRef = useRef<HTMLElement | SVGElement | null>(null)
   /** Day of the heatmap cell that opened the dialog, if it was one. */
   const previousDayRef = useRef<string | undefined>(undefined)
-  const { data, isError, isFetching, isPaused, isPlaceholderData, refetch } =
-    useQuery({
-      ...orpc.completed.dayDetail.queryOptions({
-        input: {
-          date: date ?? '1970-01-01',
-          // Bucket the cell's day by the browser's local zone (L3) so the
-          // dialog's entries match the locally-rendered heatmap cell exactly.
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        },
-      }),
-      enabled: isClerkQueryReady && date !== null,
-    })
+  const {
+    data,
+    isError,
+    isFetching,
+    isLoading,
+    isPaused,
+    isPlaceholderData,
+    refetch,
+  } = useQuery({
+    ...orpc.completed.dayDetail.queryOptions({
+      input: {
+        date: date ?? '1970-01-01',
+        // Bucket the cell's day by the browser's local zone (L3) so the
+        // dialog's entries match the locally-rendered heatmap cell exactly.
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+    }),
+    enabled: isClerkQueryReady && date !== null,
+  })
 
   const shareCard =
     date && !isPlaceholderData ? getActivityCardInput(date, data) : null
@@ -98,8 +107,12 @@ export const DayDetailDialog = function DayDetailDialog({
   // It is wrong only for the moment after a line was undone, until the lines are there.
   const shownState =
     state ?? (knownCount ? getDayState(knownCount, date === today) : null)
-  const isBeforeStart =
-    date !== null && startDay !== null && date < startDay && data?.count === 0
+  /** A day without lines that is no rest day: nobody had a line yet, or it is still to come. */
+  const otherDay = describeOtherDay(date, {
+    today,
+    startDay,
+    isEmpty: data?.count === 0,
+  })
   const description = match({ isPaused, isError })
     .with({ isPaused: true }, () =>
       data
@@ -113,7 +126,8 @@ export const DayDetailDialog = function DayDetailDialog({
     )
     .otherwise(
       () =>
-        (isBeforeStart ? 'You had no finished line yet.' : state?.voice) ??
+        otherDay?.voice ??
+        state?.voice ??
         (isClerkQueryReady
           ? 'Loading day details…'
           : 'Waiting for your session…'),
@@ -177,11 +191,14 @@ export const DayDetailDialog = function DayDetailDialog({
           target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
         }}
         // The top edge stays, so the buttons for the days do not move away from the pointer.
+        showCloseButton={false}
         className="top-4 max-h-[calc(100dvh-2rem)] translate-y-0 overflow-y-auto sm:top-[max(1rem,12dvh)] sm:max-h-[calc(100dvh-1rem-max(1rem,12dvh))] sm:max-w-xl"
       >
         {date && (
           <>
-            <DialogHeader>
+            {/* Close and the days beside this one stay in view at the end of a long day. The box scrolls inside
+                its padding, so the edge that it stands at is as far up as its own margin. */}
+            <DialogHeader className="sticky -top-6 z-10 -mx-6 -mt-6 bg-background px-6 pb-1 pt-6">
               <DialogTitle className="type-h2 flex items-center gap-3 pr-8 font-semibold first-letter:uppercase">
                 <span
                   aria-hidden="true"
@@ -189,9 +206,7 @@ export const DayDetailDialog = function DayDetailDialog({
                   style={{ backgroundColor: shownState?.bandToken }}
                 />
                 <span className="first-letter:uppercase">
-                  {isBeforeStart
-                    ? 'before your first line'
-                    : (shownState?.name ?? 'Day details')}
+                  {otherDay?.name ?? shownState?.name ?? 'Day details'}
                 </span>
               </DialogTitle>
               <div className="flex items-center gap-1">
@@ -241,6 +256,18 @@ export const DayDetailDialog = function DayDetailDialog({
               >
                 {description}
               </DialogDescription>
+              {/* Last, so that the keyboard starts at the days. */}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-2.5 top-2.5"
+                aria-label="Close"
+                title="Close (Esc)"
+                onClick={() => onOpenChange(false)}
+              >
+                <X />
+              </Button>
             </DialogHeader>
 
             {isError && !isPaused && (
@@ -254,13 +281,13 @@ export const DayDetailDialog = function DayDetailDialog({
                 {isFetching ? 'Retrying…' : 'Retry day details'}
               </Button>
             )}
-            {data?.count === 0 && (
+            {/* A rest day has said everything above. */}
+            {data?.count === 0 && isToday ? (
               <p className="text-sm text-muted-foreground">
-                {isToday
-                  ? 'Lines from your Mac show up here by themselves.'
-                  : 'Nothing finished on this day.'}
+                Lines from your Mac show up here by themselves.
               </p>
-            )}
+            ) : null}
+            {isLoading ? <ComingLines count={knownCount ?? 0} /> : null}
             {data && data.count > 0 && (
               <div className="space-y-3">
                 {/* With one line each, the rows below say the same. */}
@@ -281,19 +308,17 @@ export const DayDetailDialog = function DayDetailDialog({
                     </li>
                   ))}
                 </ul>
+                <CopyLinesButton
+                  // "Copied." belongs to these lines; a new one can arrive meanwhile.
+                  key={[date, data.count].join()}
+                  tasks={data.tasks}
+                />
               </div>
             )}
-            {data && data.count > 0 ? (
-              <CopyDayButton
-                // "Copied." belongs to these lines; a new one can arrive meanwhile.
-                key={[date, data.count].join()}
-                tasks={data.tasks}
-              />
-            ) : null}
             {data?.count === 0 ? null : (
               <SaveImageButton
                 key={date}
-                detailLabel="Show the lines in the image"
+                detailLabel={nameImageLines(data?.count ?? 0)}
                 filename={`corelive-${date}.png`}
                 createImage={
                   shareCard &&
@@ -313,5 +338,53 @@ export const DayDetailDialog = function DayDetailDialog({
         )}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Names the choice that puts the lines on the picture; it has room for the first ones only.
+ * @example nameImageLines(9) // => 'Show the first 6 lines in the image'
+ */
+function nameImageLines(count: number): string {
+  return count > CARD_LINES
+    ? `Show the first ${CARD_LINES} lines in the image`
+    : 'Show the lines in the image'
+}
+
+/** Names a day without lines that nobody rested on.
+ * @returns Nothing for a real rest day, for today, and for a day with lines.
+ * @example describeOtherDay('2030-01-01', { today: '2027-01-01', startDay: null, isEmpty: true })?.name // => 'still to come'
+ */
+function describeOtherDay(
+  date: string | null,
+  {
+    today,
+    startDay,
+    isEmpty,
+  }: { today: string; startDay: string | null; isEmpty: boolean },
+): { name: string; voice: string } | null {
+  if (date === null || !isEmpty) return null
+  if (date > today)
+    return { name: 'still to come', voice: 'This day is still to come.' }
+  return startDay !== null && date < startDay
+    ? {
+        name: 'before your first line',
+        voice: 'You had no finished line yet.',
+      }
+    : null
+}
+
+/** Keeps the room of the lines while they load, so the window does not grow under the pointer.
+ * @param count - How many lines come; the year knows it already. Nothing shows for 0.
+ * @example <ComingLines count={5} />
+ */
+function ComingLines({ count }: { count: number }) {
+  return (
+    <ul aria-hidden="true" className="divide-y border-t empty:hidden">
+      {Array.from({ length: count }, (_, index) => (
+        <li key={index} className="py-2.5">
+          <Skeleton className="h-[22px] w-2/3" />
+        </li>
+      ))}
+    </ul>
   )
 }

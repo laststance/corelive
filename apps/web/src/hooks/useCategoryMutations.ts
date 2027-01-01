@@ -1,13 +1,19 @@
 'use client'
 
 import { ORPCError } from '@orpc/client'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  onlineManager,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { toast } from 'sonner'
 
 import {
   broadcastCategorySync,
   invalidateCategoryViews,
 } from '@/lib/category-sync-channel'
+import { isAccountForgotten } from '@/lib/categoryNotice'
+import { CATEGORY_OFFLINE } from '@/lib/categoryOffline'
 import { orpc } from '@/lib/orpc/client-query'
 import {
   CATEGORY_DELETE_NOT_FOUND_REASON,
@@ -29,6 +35,18 @@ let nextOptimisticCategoryId = -Date.now()
 const CATEGORY_WRITE_FALLBACK_MESSAGE = "Couldn't save that change — try again."
 
 /**
+ * Refuses a change at once while the browser is offline.
+ *
+ * Without it the request waits for the connection without a word, and is sent when nobody expects it any more.
+ * Every change calls it first, before a row shows something that is not saved.
+ * @throws {@link CATEGORY_OFFLINE}
+ * @example refuseWhenOffline()
+ */
+function refuseWhenOffline(): void {
+  if (!onlineManager.isOnline()) throw CATEGORY_OFFLINE
+}
+
+/**
  * Explains a failed category write in the user's language, so an optimistic row
  * never just appears and vanishes. Called from every mutation's `onError`.
  * @param error - Whatever the mutation rejected with.
@@ -40,11 +58,14 @@ const CATEGORY_WRITE_FALLBACK_MESSAGE = "Couldn't save that change — try again
 const notifyCategoryWriteFailed = (error: unknown): void => {
   // Server messages are written for humans and oRPC transmits them by design;
   // a transport failure ("Failed to fetch") is not, so it gets our own words.
-  toast.error(
-    error instanceof ORPCError
-      ? error.message
-      : CATEGORY_WRITE_FALLBACK_MESSAGE,
-  )
+  if (error === CATEGORY_OFFLINE)
+    toast.error('You are offline. Nothing was changed.')
+  else
+    toast.error(
+      error instanceof ORPCError
+        ? error.message
+        : CATEGORY_WRITE_FALLBACK_MESSAGE,
+    )
 }
 
 /**
@@ -82,7 +103,10 @@ export function getCategoryDeleteNotFoundReason(
  * 3. onSettled: Always invalidate to sync with server + broadcast
  *
  * Delete remains pessimistic: parent removal and child promotion appear together after confirmation.
- * @returns Create/update with guarded optimistic rows and delete with an atomic confirmed cache update.
+ * @param isExplaining - Whether the caller is on screen and says itself why a change failed. Then there is no
+ *   toast, so that one failure has one message. It is asked when the failure arrives.
+ * @returns Create/update with guarded optimistic rows, delete with an atomic confirmed cache update, and
+ *   restore, which takes a deletion back.
  *
  * @example
  * const { createMutation, updateMutation, deleteMutation } = useCategoryMutations()
@@ -90,7 +114,9 @@ export function getCategoryDeleteNotFoundReason(
  * updateMutation.mutate({ id: 1, data: { name: 'Personal' } })
  * deleteMutation.mutate({ id: 1 })
  */
-export function useCategoryMutations() {
+export function useCategoryMutations({
+  isExplaining = () => false,
+}: { isExplaining?: () => boolean } = {}) {
   const queryClient = useQueryClient()
 
   // Query key for category list cache operations
@@ -102,7 +128,9 @@ export function useCategoryMutations() {
   const createMutation = useMutation({
     ...orpc.category.create.mutationOptions({}),
     scope: { id: 'category-writes' },
+    networkMode: 'always',
     onMutate: async (newCategory) => {
+      refuseWhenOffline()
       await queryClient.cancelQueries({ queryKey: categoryKey })
 
       const previousCategories =
@@ -169,10 +197,13 @@ export function useCategoryMutations() {
             : context.previousCategories,
         )
       }
-      notifyCategoryWriteFailed(error)
+      // After a sign-out nobody may read the name that is in the refusal.
+      if (!isExplaining() && !isAccountForgotten(queryClient))
+        notifyCategoryWriteFailed(error)
     },
-    onSettled: async () => {
-      await invalidateCategoryViews(queryClient)
+    onSettled: () => {
+      // In the background: the answer is here, and nobody waits for the other views.
+      void invalidateCategoryViews(queryClient)
       broadcastCategorySync()
     },
   })
@@ -183,7 +214,9 @@ export function useCategoryMutations() {
   const updateMutation = useMutation({
     ...orpc.category.update.mutationOptions({}),
     scope: { id: 'category-writes' },
+    networkMode: 'always',
     onMutate: async ({ id, data }) => {
+      refuseWhenOffline()
       await queryClient.cancelQueries({ queryKey: categoryKey })
 
       const previousCategories =
@@ -217,10 +250,13 @@ export function useCategoryMutations() {
             : old,
         )
       }
-      notifyCategoryWriteFailed(error)
+      // After a sign-out nobody may read the name that is in the refusal.
+      if (!isExplaining() && !isAccountForgotten(queryClient))
+        notifyCategoryWriteFailed(error)
     },
-    onSettled: async () => {
-      await invalidateCategoryViews(queryClient)
+    onSettled: () => {
+      // In the background: the answer is here, and nobody waits for the other views.
+      void invalidateCategoryViews(queryClient)
       broadcastCategorySync()
     },
   })
@@ -231,6 +267,8 @@ export function useCategoryMutations() {
   const deleteMutation = useMutation({
     ...orpc.category.delete.mutationOptions({}),
     scope: { id: 'category-writes' },
+    networkMode: 'always',
+    onMutate: refuseWhenOffline,
     // Keep parent and children together until the server confirms the entire transaction.
     onSuccess: (response, { id }) => {
       queryClient.setQueryData<CategoryListResponse>(categoryKey, (old) => {
@@ -255,12 +293,35 @@ export function useCategoryMutations() {
         CATEGORY_DELETE_NOT_FOUND_REASON.source
       )
         return
-      notifyCategoryWriteFailed(error)
+      // After a sign-out nobody may read the name that is in the refusal.
+      if (!isExplaining() && !isAccountForgotten(queryClient))
+        notifyCategoryWriteFailed(error)
     },
-    onSettled: async () => {
-      await invalidateCategoryViews(queryClient)
+    onSettled: () => {
+      // In the background: the answer is here, and nobody waits for the other views.
+      void invalidateCategoryViews(queryClient)
       // Other windows hold their own category list; the delete reassigns
       // rows to the default category, so their copy is stale until told.
+      broadcastCategorySync()
+    },
+  })
+
+  // ============================================
+  // RESTORE MUTATION - Undo of a deletion
+  // ============================================
+  const restoreMutation = useMutation({
+    ...orpc.category.restore.mutationOptions({}),
+    scope: { id: 'category-writes' },
+    networkMode: 'always',
+    onMutate: refuseWhenOffline,
+    onError: (error) => {
+      // After a sign-out nobody may read the name that is in the refusal.
+      if (!isExplaining() && !isAccountForgotten(queryClient))
+        notifyCategoryWriteFailed(error)
+    },
+    onSettled: () => {
+      // In the background: the answer is here, and nobody waits for the other views.
+      void invalidateCategoryViews(queryClient)
       broadcastCategorySync()
     },
   })
@@ -269,5 +330,6 @@ export function useCategoryMutations() {
     createMutation,
     updateMutation,
     deleteMutation,
+    restoreMutation,
   }
 }

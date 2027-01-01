@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import type * as React from 'react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { match } from 'ts-pattern'
 
 import { DAY_LEVELS } from '@/app/(account)/(main)/_components/PageHelp'
 import { MacDownloadLink } from '@/components/MacDownloadLink'
@@ -13,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useCycleEffect } from '@/hooks/use-cycle-effect'
 import { useUpdateEffect } from '@/hooks/use-update-effect'
-import type { useHeatmapData } from '@/hooks/useHeatmapData'
+import type { HeatmapDay, useHeatmapData } from '@/hooks/useHeatmapData'
 import { useIsCoarsePointer } from '@/hooks/useIsCoarsePointer'
 import { useLocalDayKey } from '@/hooks/useLocalDayKey'
 import {
@@ -28,11 +29,15 @@ import { shiftIsoDate } from '@/lib/shiftIsoDate'
 import { cn } from '@/lib/utils'
 import { DayDetailInputSchema } from '@/server/schemas/completed'
 
+import { ActivityRangeSwitch } from './ActivityRangeSwitch'
+import { ActivityTitle } from './ActivityTitle'
+import type { CompletedFilterCategory } from './CompletedTodosFilters'
 import { DayDetailDialog } from './DayDetailDialog'
 import { describeDayCount } from './describeDayCount'
 import { HeatmapGrid, MONTH_PEAK_STROKE_PX } from './HeatmapGrid'
 import { HomeSection, HomeSectionHeader } from './HomeSection'
 import { closeDay, openDay } from './openDay'
+import { narrowDays, readShownCategory } from './shownCategory'
 
 /** Number of days displayed in a week column. */
 const DAYS_IN_WEEK = 7
@@ -92,20 +97,33 @@ export function getNextHeatmapDay(
  * move by day and week, and Enter opens the day.
  *
  * @param activity - The shared annual heatmap query.
- * @param headerAction - Optional control beside the title, such as the December "Year in review" button.
+ * @param titleAction - Stands beside the number of lines, such as "Year in review" in December.
+ * @param categories - With them, Activity follows the category that the Journal shows.
+ * @param renderRecentDays - Draws the last days in place of the year, when the person has chosen them. An open day stays open.
  * @param years - Steps to the years before; without it there are no step buttons.
  * @param isRetriedAbove - One "Retry all" above stands for this section too.
  * @example
- * <ContributionGraph activity={heatmap} headerAction={<Button>Year in review</Button>} />
+ * <ContributionGraph activity={heatmap} titleAction={<Button variant="link">Year in review</Button>} />
  */
 export const ContributionGraph = function ContributionGraph({
   activity,
-  headerAction,
+  titleAction,
+  categories,
+  renderRecentDays,
   years,
   isRetriedAbove = false,
+  isNewAccount = false,
 }: {
   activity: ReturnType<typeof useHeatmapData>
-  headerAction?: React.ReactNode
+  titleAction?: React.ReactNode
+  /** The categories of the account. One that the address names narrows the days. */
+  categories?: readonly CompletedFilterCategory[]
+  renderRecentDays?: (
+    dataByDate: ReadonlyMap<string, HeatmapDay>,
+    categoryName?: string,
+  ) => React.ReactNode
+  /** An account without any line sees its empty year and what will fill it, and nothing to press. */
+  isNewAccount?: boolean
   years?: {
     /** How many windows of 365 days the grid stands back; 0 ends today. */
     back: number
@@ -114,8 +132,15 @@ export const ContributionGraph = function ContributionGraph({
   }
   isRetriedAbove?: boolean
 }) {
+  const searchParams = useSearchParams()
+  const shownCategory = readShownCategory(searchParams, categories)
+  const dataByDate = shownCategory
+    ? narrowDays(activity.dataByDate, shownCategory)
+    : activity.dataByDate
+  const shownTotal = shownCategory
+    ? [...dataByDate.values()].reduce((sum, { count }) => sum + count, 0)
+    : activity.total
   const {
-    dataByDate,
     total,
     hasData,
     throughDate,
@@ -129,7 +154,10 @@ export const ContributionGraph = function ContributionGraph({
   const activityHeadingRef = useRef<HTMLHeadingElement>(null)
   const today = useLocalDayKey()
   const isPast = (years?.back ?? 0) > 0
-  const showsGrid = throughDate !== undefined && (total > 0 || isCurrentDay)
+  const showsGrid =
+    !renderRecentDays &&
+    throughDate !== undefined &&
+    (total > 0 || isCurrentDay)
   const containerRef = useRef<HTMLDivElement>(null)
   // The same condition draws the box, so the measuring starts exactly when there is something to measure.
   const containerWidth = useObservedElementWidth(containerRef, showsGrid)
@@ -142,7 +170,6 @@ export const ContributionGraph = function ContributionGraph({
   // URL change. The OUTBOUND mirror below now writes day-nav / open / close back
   // to `?date=`, which feeds a fresh `dateParam` here — but setSelectedDate to
   // the same value bails, so the two effects settle in one extra render, no loop.
-  const searchParams = useSearchParams()
   const dateParam = searchParams.get('date')
 
   useCycleEffect(() => {
@@ -178,6 +205,8 @@ export const ContributionGraph = function ContributionGraph({
     else closeDay()
   }, [selectedDate])
 
+  // Nobody has rested before a first line that is still to come.
+  const startDay = isNewAccount ? today : activity.firstDay
   const lastDay = throughDate ?? today
   // The server counts these days, the last one included.
   const firstDay = shiftIsoDate(lastDay, 1 - HOME_HEATMAP_DAYS)
@@ -243,112 +272,125 @@ export const ContributionGraph = function ContributionGraph({
 
   return (
     <>
-      <HomeSection aria-labelledby="activity-heading" aria-busy={isLoading}>
-        <HomeSectionHeader
-          title={
-            <div className="flex flex-wrap items-baseline gap-x-3">
-              <h2
+      {renderRecentDays?.(dataByDate, shownCategory?.name) ?? (
+        <HomeSection aria-labelledby="activity-heading" aria-busy={isLoading}>
+          <HomeSectionHeader
+            title={
+              <ActivityTitle
                 id="activity-heading"
-                ref={activityHeadingRef}
-                tabIndex={-1}
-                className="type-h3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                Activity
-              </h2>
-              {hasData &&
-              (total > 0 || !isCurrentDay || isError || isPaused) ? (
-                <p className="type-small tabular-nums text-muted-foreground">
-                  {describeDayCount(total)}
-                </p>
-              ) : null}
-            </div>
-          }
-          description={
-            isPast ? (
-              `Finished lines from ${formatCalendarDay(firstDay)} to ${formatCalendarDay(lastDay)}`
-            ) : (
-              <>
-                Finished lines in the last 365 days
-                {/* In between, the sentence would push the buttons into a row of their own. */}
-                <span className="sm:hidden xl:inline">
-                  . Choose a day to read them.
-                </span>
-              </>
-            )
-          }
-          actions={
-            <div
-              className={cn(
-                'flex flex-wrap items-center gap-2',
-                // On a phone the buttons stand in a row of their own, so it is there before them.
-                isLoading && 'pointer-coarse:min-h-11 min-h-9 min-w-40',
+                headingRef={activityHeadingRef}
+                summary={
+                  hasData && (total > 0 || !isCurrentDay || isError || isPaused)
+                    ? describeDayCount(shownTotal)
+                    : undefined
+                }
+                categoryName={shownCategory?.name}
+                action={titleAction}
+              />
+            }
+            description={match({
+              isNewAccount,
+              isPast,
+              hasDays: showsGrid || isLoading,
+            })
+              .with(
+                { isNewAccount: true },
+                () => 'A day gets its color when you finish a line.',
+              )
+              .with(
+                { isPast: true },
+                () =>
+                  `${formatCalendarDay(firstDay)} – ${formatCalendarDay(lastDay)}`,
+              )
+              // Without the grid there is no day to choose.
+              .with({ hasDays: false }, () => 'The last 365 days')
+              .otherwise(
+                () =>
+                  `From ${formatCalendarDay(firstDay)} until today. Choose a day.`,
               )}
-            >
-              {years && (years.hasEarlier || isPast) ? (
-                <YearSteps {...years} />
-              ) : null}
-              {headerAction}
+            actions={
+              <div
+                className={cn(
+                  'flex flex-wrap items-center gap-2',
+                  // The buttons stand in a row of their own, so it is there before them.
+                  isLoading &&
+                    'pointer-coarse:min-h-[50px] max-[360px]:pointer-coarse:min-h-[102px] min-h-9 min-w-72',
+                )}
+              >
+                {/* It stays while an earlier year loads, or the arrows would move under the pointer. */}
+                {(hasData || isPast) && !isNewAccount ? (
+                  <ActivityRangeSwitch range="year" />
+                ) : null}
+                {years && (years.hasEarlier || isPast) ? (
+                  <YearSteps {...years} />
+                ) : null}
+              </div>
+            }
+          />
+          {isNewAccount && !isError && !isPaused ? null : (
+            <ActivityStatus
+              activity={activity}
+              isPast={isPast}
+              isRetriedAbove={isRetriedAbove}
+              onRetry={(button) => void retry(button)}
+            />
+          )}
+          {isLoading ? (
+            <>
+              <p role="status" className="sr-only">
+                Loading activity…
+              </p>
+              <HeatmapPlaceholder />
+            </>
+          ) : null}
+          {showsGrid ? (
+            <div className={cn(containerWidth === null && 'invisible')}>
+              <div
+                ref={containerRef}
+                role="group"
+                aria-label="Activity by day. Use the arrow keys to move between days."
+                onKeyDown={handleGridKeyDown}
+                className="space-y-3"
+              >
+                {bands.map(({ firstWeek, weeks }) => {
+                  const bandMonday = shiftIsoDate(
+                    firstMonday,
+                    firstWeek * DAYS_IN_WEEK,
+                  )
+                  const bandSunday = shiftIsoDate(
+                    bandMonday,
+                    weeks * DAYS_IN_WEEK - 1,
+                  )
+                  return (
+                    <HeatmapGrid
+                      key={firstWeek}
+                      firstMonday={bandMonday}
+                      firstDay={firstDay > bandMonday ? firstDay : bandMonday}
+                      lastDay={lastDay < bandSunday ? lastDay : bandSunday}
+                      dataByDate={dataByDate}
+                      startDay={startDay}
+                      categoryName={shownCategory?.name}
+                      layout={heatmapLayout}
+                      tabStopDay={tabStopDay}
+                      onSelectDay={setSelectedDate}
+                      onFocusDay={setFocusedDay}
+                    />
+                  )
+                })}
+              </div>
+              <HeatmapLegend isOneCategory={shownCategory !== null} />
             </div>
-          }
-        />
-        <ActivityStatus
-          activity={activity}
-          isPast={isPast}
-          isRetriedAbove={isRetriedAbove}
-          onRetry={(button) => void retry(button)}
-        />
-        {isLoading ? (
-          <>
-            <p role="status" className="sr-only">
-              Loading activity…
-            </p>
-            <HeatmapPlaceholder />
-          </>
-        ) : null}
-        {showsGrid ? (
-          <div className={cn(containerWidth === null && 'invisible')}>
-            <div
-              ref={containerRef}
-              role="group"
-              aria-label="Activity by day. Use the arrow keys to move between days."
-              onKeyDown={handleGridKeyDown}
-              className="space-y-3"
-            >
-              {bands.map(({ firstWeek, weeks }) => {
-                const bandMonday = shiftIsoDate(
-                  firstMonday,
-                  firstWeek * DAYS_IN_WEEK,
-                )
-                const bandSunday = shiftIsoDate(
-                  bandMonday,
-                  weeks * DAYS_IN_WEEK - 1,
-                )
-                return (
-                  <HeatmapGrid
-                    key={firstWeek}
-                    firstMonday={bandMonday}
-                    firstDay={firstDay > bandMonday ? firstDay : bandMonday}
-                    lastDay={lastDay < bandSunday ? lastDay : bandSunday}
-                    dataByDate={dataByDate}
-                    startDay={activity.firstDay}
-                    layout={heatmapLayout}
-                    tabStopDay={tabStopDay}
-                    onSelectDay={setSelectedDate}
-                    onFocusDay={setFocusedDay}
-                  />
-                )
-              })}
-            </div>
-            <HeatmapLegend />
-          </div>
-        ) : null}
-      </HomeSection>
+          ) : null}
+        </HomeSection>
+      )}
       <DayDetailDialog
         date={selectedDate}
         fallbackFocusRef={activityHeadingRef}
-        startDay={activity.firstDay}
+        startDay={startDay}
         knownCount={
-          selectedDate ? dataByDate.get(selectedDate)?.count : undefined
+          selectedDate
+            ? activity.dataByDate.get(selectedDate)?.count
+            : undefined
         }
         onOpenChange={handleDayDetailOpenChange}
         onNavigate={handleNavigate}
@@ -378,7 +420,7 @@ function ActivityStatus({
     return (
       <p role="status" className="text-sm text-muted-foreground">
         {hasData
-          ? 'Activity refresh paused. Showing the last loaded data.'
+          ? 'You are offline. This is your year as it last loaded.'
           : 'Activity will load when you’re back online.'}
       </p>
     )
@@ -393,7 +435,7 @@ function ActivityStatus({
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p role="status" className="text-sm text-muted-foreground">
           {hasData
-            ? 'Activity could not refresh. Showing the last loaded data.'
+            ? 'Your year could not refresh. This is how it last loaded.'
             : 'Activity could not load.'}
           {hasData ? null : (
             <span className="block">
@@ -415,7 +457,7 @@ function ActivityStatus({
   if (!isCurrentDay)
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Activity is showing the last loaded data.
+        This is your year as it last loaded.
       </p>
     )
   if (total > 0) return null
@@ -490,9 +532,10 @@ function YearSteps({
 /**
  * Names the numbers behind the five colors and the ring of the best day.
  * {@link ContributionGraph} shows it below the grid.
- * @example <HeatmapLegend />
+ * @param isOneCategory - The names are for whole days, so beside one category only the numbers stand there.
+ * @example <HeatmapLegend isOneCategory={false} />
  */
-function HeatmapLegend() {
+function HeatmapLegend({ isOneCategory }: { isOneCategory: boolean }) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted-foreground">
       <span className="flex items-center gap-1.5">
@@ -513,14 +556,18 @@ function HeatmapLegend() {
         className="flex flex-wrap items-center gap-x-3 gap-y-1"
       >
         {DAY_LEVELS.map(({ count, name }, level) => (
-          <li key={name} title={name} className="flex items-center gap-1.5">
+          <li
+            key={name}
+            title={isOneCategory ? undefined : name}
+            className="flex items-center gap-1.5"
+          >
             <span
               aria-hidden="true"
               className="size-3 rounded-[2px] border"
               style={{ backgroundColor: HEATMAP_LEVEL_TOKENS[level] }}
             />
             <span className="tabular-nums">{count}</span>
-            <span>{name}</span>
+            {isOneCategory ? null : <span>{name}</span>}
           </li>
         ))}
       </ul>

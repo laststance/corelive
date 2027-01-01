@@ -148,6 +148,11 @@ describeIfDb('v2 RPC transport with real PostgreSQL', () => {
     const removedCategory = await client.category.delete({
       id: createdCategory.id,
     })
+    // The browser sends the answer back as it came, so a Date must still be one on both ways.
+    const restoredCategory = await client.category.restore(
+      removedCategory.deleted,
+    )
+    const categoriesAfterUndo = await client.category.list()
 
     // Assert
     expect(updatedCategory.name).toBe('Updated transport category')
@@ -176,7 +181,26 @@ describeIfDb('v2 RPC transport with real PostgreSQL', () => {
       success: true,
       movedToCategoryId: defaultCategory.id,
       promotedCategoryIds: [],
+      deleted: expect.objectContaining({
+        id: createdCategory.id,
+        name: 'Updated transport category',
+        color: 'blue',
+        createdAt: createdCategory.createdAt,
+        destinationId: defaultCategory.id,
+        lineCount: 2,
+      }),
     })
+    expect(restoredCategory).toMatchObject({
+      name: 'Updated transport category',
+      lineCount: 2,
+    })
+    expect(categoriesAfterUndo.categories).toContainEqual(
+      expect.objectContaining({
+        id: createdCategory.id,
+        createdAt: createdCategory.createdAt,
+        completionCount: 2,
+      }),
+    )
   })
 
   test('the paged unassigned pool carries bounded pages over RPC for a large account', async () => {

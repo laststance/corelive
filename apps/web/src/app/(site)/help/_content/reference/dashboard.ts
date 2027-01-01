@@ -23,11 +23,11 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Dashboard',
-          text: 'Opens the page with today, your year, your last days and the journal.',
+          text: 'Opens the page with today, the journal and your year.',
         },
         {
           name: 'Journal',
-          text: 'Jumps to the list of all finished lines.',
+          text: 'Jumps to the list of your finished lines.',
         },
         {
           name: 'Skill Tree',
@@ -36,7 +36,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'A category in the list',
           covers: [],
-          text: 'Shows the finished lines of that category, with those of the categories inside it.',
+          text: 'Shows the finished lines of that category, with those of the categories inside it. “Activity” then counts only these.',
           fromData: ['Category.tsx: category.name'],
         },
         {
@@ -87,7 +87,9 @@ export const DASHBOARD: ReferencePage = {
             'More about your account',
             'What do the numbers beside the categories count?',
             'What does the ring in some days mean?',
-            'Where are earlier years?',
+            'How do I rename, move or delete a category?',
+            'What happens to the lines of a deleted category?',
+            'Where are earlier years, and the last days?',
             'What does Search look at?',
             'How do I add a second Mac?',
             'What happens when I delete the account?',
@@ -123,7 +125,7 @@ export const DASHBOARD: ReferencePage = {
       entries: [
         {
           name: 'Write a line in CoreLive',
-          text: 'Opens LiveEditor on this Mac. You write there, and each line that you finish shows up here when the Mac is connected. On a phone or a PC the button says where to write.',
+          text: 'Opens LiveEditor on this Mac. You write there, and each line that you finish shows up here when the Mac is connected. On a PC the button says where to write. A phone does not have it.',
           words: 'new add create',
         },
         {
@@ -154,7 +156,8 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Year in review',
-          text: 'Shows how many lines you finished in the year, on how many days, and your largest categories. The button is there in December, and in January for the year before.',
+          covers: ['Year in review', 'New: Year in review'],
+          text: 'Shows how many lines you finished in the year, on how many days, and your largest categories. It is beside “Activity” in December, and in January for the year before. “New” stands before it until you open it once.',
         },
         {
           name: 'Open that day',
@@ -164,13 +167,19 @@ export const DASHBOARD: ReferencePage = {
     },
     {
       title: 'Your last days',
+      text: 'They take the place of your year when you click **30 days** or **7 days**.',
       entries: [
         {
-          name: '7 days, 30 days',
+          name: 'Year, 30 days, 7 days',
           covers: ['Days to show'],
-          text: 'How many days the chart shows.',
-          choices: ['7 days', '30 days'],
-          starts: '7 days',
+          text: 'What “Activity” shows: the year as days in color, or the last days as bars. This browser keeps your choice.',
+          choices: ['Year', '30 days', '7 days'],
+          starts: 'Year',
+        },
+        {
+          name: 'All categories beside Activity',
+          covers: ['All categories'],
+          text: 'Goes back from one category to all of them. It is there while the page shows one category.',
         },
         {
           name: 'A bar of the chart',
@@ -181,6 +190,7 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'Rest day',
           text: 'A day without a finished line in the chart. Click it to open the day.',
+          fromData: ['DailyCompletionsChart.tsx: name'],
         },
         {
           name: 'The list of days',
@@ -191,8 +201,8 @@ export const DASHBOARD: ReferencePage = {
         { name: 'Open day', text: 'Opens the chosen day.' },
         {
           name: 'A category with its number',
-          covers: [],
-          text: 'Shows how the number is made up from the categories inside it.',
+          covers: ['Show these lines in the Journal'],
+          text: 'Shows the lines of that category from these days in the journal. The small arrow beside the number shows how it is made up from the categories inside.',
           fromData: ['CategoryTotalChip.tsx: category.name'],
         },
         {
@@ -217,7 +227,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Copy as text',
-          text: 'Copies the lines of the day with their times and categories, ready to paste anywhere.',
+          text: 'Copies the lines with their times and categories, ready to paste anywhere. In an open day, it takes the lines of that day. In the journal, it takes all lines that the search and the lists beside it leave.',
           words: 'clipboard report share',
         },
         {
@@ -227,6 +237,10 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Show the lines in the image',
+          covers: [
+            'Show the lines in the image',
+            'Show the first 6 lines in the image',
+          ],
           text: 'Puts the words of your first six lines on the picture. Without it, the picture has the day, the number of lines, and the name of a category that has more than half of them.',
           starts: 'Off',
         },
@@ -238,20 +252,24 @@ export const DASHBOARD: ReferencePage = {
         {
           name: 'The search field',
           covers: ['Search finished lines'],
-          text: 'Finds finished lines by a word in them. Click **Search** to start.',
+          text: 'Finds finished lines by a word in them. Click **Search** to start, or choose a period or a category.',
         },
         {
-          name: 'All, This week, This month',
-          covers: ['Filter finished lines by period'],
-          text: 'Shows only the finished lines of a period.',
-          choices: ['All', 'This week', 'This month'],
-          starts: 'All',
+          name: 'All time',
+          covers: ['All time', 'Filter finished lines by period'],
+          also: [
+            'This week',
+            'This month',
+            'This year',
+            'Last 30 days',
+            'Custom range',
+          ],
+          text: 'Shows only the finished lines of a period. The button then has its name.',
         },
         {
-          name: 'Other period',
-          covers: ['Choose another period, current'],
-          also: ['This year', 'Last 30 days', 'Custom range'],
-          text: 'More periods. The button then shows the chosen one.',
+          name: 'CoreLive for Mac in the text above',
+          covers: [],
+          text: 'Opens LiveEditor on this Mac. In its **Details** you change or undo a finished line.',
         },
         {
           name: 'The arrow in the calendar',
@@ -282,9 +300,12 @@ export const DASHBOARD: ReferencePage = {
           starts: 'On',
         },
         {
-          name: 'Clear',
-          also: ['Clear filters'],
+          name: 'Clear filters',
           text: 'Shows all finished lines again.',
+        },
+        {
+          name: 'Show the category',
+          text: 'Appears when no line has your word, but a category has that name. It shows the lines of that category.',
         },
         {
           name: 'Search everywhere',
@@ -302,14 +323,14 @@ export const DASHBOARD: ReferencePage = {
     },
     {
       title: 'Categories',
+      text: 'Click **Manage categories**, and then a category. Everything about it opens in its place.',
       entries: [
         {
           name: 'New category',
-          text: 'Opens an empty form on a phone. On a computer, the form is there already.',
+          text: 'Opens an empty form.',
         },
         {
           name: 'Name',
-          covers: ['Name', 'Category name'],
           text: 'The name of the category, up to 30 characters.',
         },
         {
@@ -318,10 +339,9 @@ export const DASHBOARD: ReferencePage = {
           text: 'The color of the dot before the name.',
         },
         {
-          name: 'The place of the category',
-          covers: [],
+          name: 'Inside',
           text: 'Puts the category inside another one. There are two levels.',
-          choices: ['None — main category'],
+          choices: ['Top level'],
           isOnlyPrompt: true,
           fromData: ['CategoryCreationForm.tsx: category.name'],
         },
@@ -331,8 +351,7 @@ export const DASHBOARD: ReferencePage = {
           text: 'Makes the category.',
         },
         {
-          name: '+ beside a category',
-          covers: ['Add subcategory to'],
+          name: 'Add subcategory',
           text: 'Makes a category inside this one.',
         },
         {
@@ -342,13 +361,13 @@ export const DASHBOARD: ReferencePage = {
         { name: 'Save', text: 'Saves the name, the color and the place.' },
         {
           name: 'Delete',
-          text: 'Deletes a category. First you choose where its finished lines go.',
+          text: 'Deletes a category. First you choose where its finished lines go. **Undo** brings it back with its lines. A Mac that has synced in between goes on showing its older lines in the other category.',
         },
         {
           name: 'Move finished lines to',
           text: 'The category that gets the finished lines.',
           fromData: [
-            'CategoryManageDialog.tsx: getCategoryPath(candidate, categories)',
+            'CategoryDeletion.tsx: getCategoryPath(candidate, categories)',
           ],
         },
       ],
@@ -371,7 +390,7 @@ export const DASHBOARD: ReferencePage = {
         },
         {
           name: 'Undo',
-          text: 'Brings back the theme that you had before your first choice here.',
+          text: 'Takes back what stands beside it: the last change of a category, or the theme that you chose here. Changes of categories go back one after the other.',
         },
         {
           name: 'Try again',

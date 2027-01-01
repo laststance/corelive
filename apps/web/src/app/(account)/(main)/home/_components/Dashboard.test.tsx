@@ -17,13 +17,17 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { getLocalTodayIsoDate } from '@/lib/getLocalTodayIsoDate'
 import { orpc } from '@/lib/orpc/client-query'
 
+import { setActivityRange } from './activityRange'
 import { Dashboard } from './Dashboard'
 import { DASHBOARD_REFRESH_INTERVAL_MS } from './useDashboardFreshness'
 
-const { heatmap } = vi.hoisted(() => ({ heatmap: vi.fn() }))
+const { heatmap, journal } = vi.hoisted(() => ({
+  heatmap: vi.fn(),
+  journal: vi.fn(),
+}))
 vi.mock('@/lib/orpc/create-client', () => ({
   createClient: () => ({
-    completed: { heatmap, journal: async () => ({ entries: [], total: 0 }) },
+    completed: { heatmap, journal },
     category: { list: async () => ({ categories: [] }) },
   }),
 }))
@@ -42,7 +46,25 @@ const EMPTY_HEATMAP = {
   streaks: { current: 0, longest: 0 },
 }
 
+/** A line from long ago: the account is not new, although its last year can be empty. */
+const OLD_LINE = {
+  id: 1,
+  source: 'completed',
+  title: 'Plant a tree',
+  completedAt: new Date('2020-05-01T12:00:00.000Z'),
+  category: null,
+}
+
+/** Switches Activity, which shows the year or the last days, never both. */
+const showRange = (name: 'Year' | '30 days' | '7 days'): void => {
+  fireEvent.click(screen.getByRole('radio', { name }))
+}
+
 beforeEach(() => {
+  setActivityRange('year')
+  journal
+    .mockReset()
+    .mockResolvedValue({ entries: [OLD_LINE], total: 1, hasMore: false })
   heatmap.mockReset().mockImplementation(async () => ({
     ...EMPTY_HEATMAP,
     throughDate: getLocalTodayIsoDate(),
@@ -120,7 +142,6 @@ test('retrying a failed activity request shows an empty year only after the retr
     await screen.findByText('No finished lines in the last 365 days'),
   ).toBeVisible()
   expect(heatmap).toHaveBeenCalledTimes(2)
-  expect(screen.getByRole('combobox', { name: 'Day to view' })).toBeVisible()
   const activityCard = screen
     .getByRole('heading', { name: 'Activity' })
     .closest<HTMLElement>('section')!
@@ -128,6 +149,12 @@ test('retrying a failed activity request shows an empty year only after the retr
     within(activityCard).getByRole('link', { name: /Get CoreLive for Mac/ }),
   ).toBeVisible()
   expect(screen.getByRole('region', { name: 'Journal' })).toBeVisible()
+
+  // Act
+  showRange('7 days')
+
+  // Assert
+  expect(screen.getByRole('combobox', { name: 'Day to view' })).toBeVisible()
   client.clear()
 })
 
@@ -176,13 +203,12 @@ test.each(['failed', 'paused'])(
     })
 
     // Assert
-    expect(
-      await screen.findByRole('combobox', { name: 'Day to view' }),
-    ).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Last 7 days' })).toBeVisible()
-    expect(screen.getByText('1 finished line')).toBeVisible()
+    expect(await screen.findByText('1 finished line')).toBeVisible()
     expect(screen.getByRole('region', { name: 'Journal' })).toHaveFocus()
     expect(scrollIntoView).toHaveBeenCalledTimes(2)
+    showRange('7 days')
+    expect(screen.getByRole('combobox', { name: 'Day to view' })).toBeVisible()
+    expect(screen.getByText(/^Last 7 days:/)).toBeVisible()
     client.clear()
   },
 )
@@ -208,20 +234,26 @@ test('an offline refresh marks a cached empty year until activity is up to date'
   // Assert
   expect(
     await screen.findByText(
-      'Activity refresh paused. Showing the last loaded data.',
+      'You are offline. This is your year as it last loaded.',
     ),
   ).toBeVisible()
   expect(
     screen.queryByText('No finished lines in the last 365 days'),
   ).toBeNull()
-  expect(screen.queryByText('No finished lines in this period.')).toBeNull()
-  expect(
-    screen.getByText('These days are from the last time they loaded.'),
-  ).toBeVisible()
   expect(
     screen.getByRole('heading', { name: 'Activity' }).parentElement,
   ).toHaveTextContent('0 finished lines')
   expect(heatmap).toHaveBeenCalledTimes(1)
+
+  // Act — the last days say the same.
+  showRange('7 days')
+
+  // Assert
+  expect(screen.queryByText('No finished lines in this period.')).toBeNull()
+  expect(
+    screen.getByText('These days are from the last time they loaded.'),
+  ).toBeVisible()
+  showRange('Year')
 
   // Act — reconnect to resume the paused refresh.
   await act(async () => onlineManager.setOnline(true))
@@ -261,13 +293,15 @@ test('a Sunday recap dismissed without storage stays dismissed after a failed re
   })
   expect(
     await screen.findByText(
-      'Activity could not refresh. Showing the last loaded data.',
+      'Your year could not refresh. This is how it last loaded.',
     ),
   ).toBeVisible()
+  showRange('7 days')
   expect(
     screen.getByText('These days are from the last time they loaded.'),
   ).toBeVisible()
   expect(screen.queryByText('No finished lines in this period.')).toBeNull()
+  showRange('Year')
   fireEvent.click(screen.getByRole('button', { name: 'Retry activity' }))
 
   // Assert
@@ -321,8 +355,9 @@ test('an activity response started before midnight cannot confirm an empty new p
     </QueryClientProvider>,
   )
   await act(async () => vi.advanceTimersByTimeAsync(1))
-  expect(screen.getByText('Finished lines per day')).toBeVisible()
   expect(container.querySelector('rect[data-date="2026/10/1"]')).toBeVisible()
+  showRange('7 days')
+  expect(screen.getByText('Finished lines per day')).toBeVisible()
   fireEvent(window, new Event('focus'))
   expect(heatmap).toHaveBeenCalledTimes(2)
 
@@ -332,12 +367,13 @@ test('an activity response started before midnight cannot confirm an empty new p
   // Assert
   expect(screen.queryByText('October 2, 2026')).toBeNull()
   expect(screen.queryByRole('option', { name: /October 2, 2026/ })).toBeNull()
-  expect(container.querySelector('rect[data-date="2026/10/2"]')).toBeNull()
-  expect(container.querySelector('rect[data-date="2026/10/1"]')).toBeVisible()
   expect(screen.queryByText('No finished lines in this period.')).toBeNull()
   expect(
     screen.getByText('These days are from the last time they loaded.'),
   ).toBeVisible()
+  showRange('Year')
+  expect(container.querySelector('rect[data-date="2026/10/2"]')).toBeNull()
+  expect(container.querySelector('rect[data-date="2026/10/1"]')).toBeVisible()
 
   // Act — receiving it today does not change the day that the response covers.
   await act(async () =>
@@ -353,10 +389,11 @@ test('an activity response started before midnight cannot confirm an empty new p
   expect(
     screen.getByRole('heading', { name: 'Activity' }).parentElement,
   ).toHaveTextContent('0 finished lines')
-  expect(screen.queryByText('No finished lines in this period.')).toBeNull()
   expect(
     screen.queryByText('No finished lines in the last 365 days'),
   ).toBeNull()
+  showRange('7 days')
+  expect(screen.queryByText('No finished lines in this period.')).toBeNull()
   expect(
     screen.getByText('These days are from the last time they loaded.'),
   ).toBeVisible()
@@ -371,14 +408,15 @@ test('an activity response started before midnight cannot confirm an empty new p
   expect(heatmap).toHaveBeenCalledTimes(3)
   expect(screen.getByText('No finished lines in this period.')).toBeVisible()
   expect(
-    screen.getByText('No finished lines in the last 365 days'),
-  ).toBeVisible()
-  expect(
     screen.getByRole('option', { name: 'October 2, 2026 · Still open' }),
   ).toBeVisible()
   expect(
     screen.queryByText('These days are from the last time they loaded.'),
   ).toBeNull()
+  showRange('Year')
+  expect(
+    screen.getByText('No finished lines in the last 365 days'),
+  ).toBeVisible()
   client.clear()
 })
 
@@ -406,20 +444,18 @@ test('a restored activity snapshot without date coverage shows no rest days unti
   )
 
   // Assert
-  expect(
-    screen.getByText('Activity is showing the last loaded data.'),
-  ).toBeVisible()
+  expect(screen.getByText('This is your year as it last loaded.')).toBeVisible()
   expect(screen.getByText('1 finished line')).toBeVisible()
   expect(screen.queryByText('Less')).toBeNull()
   expect(screen.queryByRole('combobox', { name: 'Day to view' })).toBeNull()
 
   // Act
   fireEvent(window, new Event('focus'))
+  await screen.findByText('No finished lines in the last 365 days')
+  showRange('7 days')
 
   // Assert
-  expect(
-    await screen.findByText('No finished lines in this period.'),
-  ).toBeVisible()
+  expect(screen.getByText('No finished lines in this period.')).toBeVisible()
   expect(screen.getByRole('combobox', { name: 'Day to view' })).toBeVisible()
   client.clear()
 })
@@ -463,3 +499,142 @@ test.each([
     client.clear()
   },
 )
+
+// Value: protects=the first visit has one thing to do; fails_when=an account without a line sees zeros, a switch, or filters for nothing; no_claim=the words of the steps, which the test of Today has.
+test('a new account sees the first steps and its empty year, and nothing to filter', async () => {
+  // Arrange
+  journal.mockResolvedValue({ entries: [], total: 0, hasMore: false })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  // Act
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+
+  // Assert
+  expect(
+    await screen.findByText('Your first finished line shows up here.'),
+  ).toBeVisible()
+  expect(
+    await screen.findByText('A day gets its color when you finish a line.'),
+  ).toBeVisible()
+  expect(screen.queryByRole('radio', { name: '7 days' })).toBeNull()
+  expect(screen.queryByRole('search')).toBeNull()
+  expect(
+    screen.queryByText('No finished lines in the last 365 days'),
+  ).toBeNull()
+  client.clear()
+})
+
+// Value: protects=the days before today start right below today; fails_when=the lines of today stand on the page twice; no_claim=a filtered journal, which has every line.
+test('the lines of today stand on the page once, and the journal goes on with the ones before', async () => {
+  // Arrange
+  const today = { ...OLD_LINE, id: 2, title: 'Water the plants' }
+  journal.mockResolvedValue({
+    entries: [{ ...today, completedAt: new Date() }, OLD_LINE],
+    total: 2,
+    hasMore: false,
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  // Act
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+
+  // Assert
+  expect(
+    await within(screen.getByRole('region', { name: 'Journal' })).findByText(
+      'Plant a tree',
+    ),
+  ).toBeVisible()
+  expect(screen.getAllByText('Water the plants')).toHaveLength(1)
+  client.clear()
+})
+
+// Value: protects=every loaded line is on the page, also on a day with many; fails_when=the sixth line of today is in neither part, which a person without a connection could not read; no_claim=the lines that are not loaded yet.
+test('on a day with seven lines, Today has the five newest and the journal the other two', async () => {
+  // Arrange
+  const noon = new Date()
+  noon.setHours(0, 30, 0, 0)
+  const titles = ['one', 'two', 'three', 'four', 'five', 'six', 'seven']
+  journal.mockResolvedValue({
+    entries: titles.map((title, index) => ({
+      ...OLD_LINE,
+      id: 10 + index,
+      title,
+      completedAt: new Date(noon.getTime() - index * 60_000),
+    })),
+    total: 7,
+    hasMore: false,
+  })
+  const today = getLocalTodayIsoDate()
+  heatmap.mockResolvedValue({
+    ...EMPTY_HEATMAP,
+    throughDate: today,
+    total: 7,
+    data: [{ date: today, count: 7, categories: [] }],
+  })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+
+  // Act
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+
+  // Assert
+  const inJournal = within(
+    await screen.findByRole('region', { name: 'Journal' }),
+  )
+  expect(await inJournal.findByText('six')).toBeVisible()
+  expect(inJournal.getByText('seven')).toBeVisible()
+  const inToday = within(screen.getByRole('region', { name: 'Today' }))
+  for (const title of ['one', 'two', 'three', 'four', 'five'])
+    expect(inToday.getByText(title)).toBeVisible()
+  for (const title of titles) expect(screen.getAllByText(title)).toHaveLength(1)
+  // The number beside the day fits the two rows below it.
+  expect(inJournal.getByText('2 more finished lines')).toBeVisible()
+  client.clear()
+})
+
+// Value: protects=the last days are the last days; fails_when=they count from an earlier year that was open before, and show zero; no_claim=the arrows themselves.
+test('after a look at an earlier year, the last 7 days still have their lines', async () => {
+  // Arrange: one line of today, and one of the year before.
+  const today = getLocalTodayIsoDate()
+  heatmap.mockImplementation(async (input: { through?: string }) => ({
+    ...EMPTY_HEATMAP,
+    firstDay: '2020-05-01',
+    throughDate: input.through ?? today,
+    total: 1,
+    data: [{ date: input.through ?? today, count: 1, categories: [] }],
+  }))
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <Dashboard />
+    </QueryClientProvider>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'Earlier year' }))
+
+  // Act
+  showRange('7 days')
+
+  // Assert
+  expect(screen.getAllByText('1', { selector: 'dd' })).toHaveLength(2)
+  expect(screen.queryByText('No finished lines in this period.')).toBeNull()
+  client.clear()
+})

@@ -55,22 +55,14 @@ export function SaveImageButton({
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => void save()}
-        disabled={step === 'saving' || !createImage}
-      >
-        <ImageDown aria-hidden="true" />
-        Save as image
-      </Button>
+      {/* The choice comes first, because the press already makes the picture. */}
       {detailLabel ? (
         <div className="pointer-coarse:min-h-11 flex items-center gap-2">
           <Checkbox
             id={detailId}
             checked={withDetails}
             // The picture that is being made still has the old choice.
-            disabled={step === 'saving'}
+            disabled={step === 'saving' || !createImage}
             onCheckedChange={(checked) => {
               setWithDetails(checked === true)
               // The news below belongs to the picture without this change.
@@ -82,6 +74,15 @@ export function SaveImageButton({
           </Label>
         </div>
       ) : null}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => void save()}
+        disabled={step === 'saving' || !createImage}
+      >
+        <ImageDown aria-hidden="true" />
+        Save as image
+      </Button>
       {/* Always present, so a screen reader hears the text when it arrives. */}
       <p
         ref={newsRef}

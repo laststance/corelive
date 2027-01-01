@@ -63,7 +63,7 @@ export interface ExportYearInput {
 }
 
 /** Lines that fit on the day card in one row each. */
-const CARD_LINES = 6
+export const CARD_LINES = 6
 
 /**
  * Lazy reference to the html-to-image module so it is excluded from the

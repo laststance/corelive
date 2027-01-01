@@ -9,12 +9,14 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest'
 
 import type { HeatmapDay } from '@/hooks/useHeatmapData'
 
+import { setActivityRange } from './activityRange'
 import { RecentActivityCard } from './RecentActivityCard'
 
 // The card loads its chart on demand. Loaded once here, a slow machine cannot use up a test's waiting time.
 beforeAll(async () => import('./DailyCompletionsChart'))
 
 afterEach(() => {
+  setActivityRange('year')
   cleanup()
   window.history.replaceState(null, '', '/')
   vi.restoreAllMocks()
@@ -150,6 +152,27 @@ test('clicking a rest-day marker opens its date even when the day picker points 
 
   // Assert
   expect(window.location.search).toBe('?date=2026-09-29')
+})
+
+// Value: protects=a day that is not over is never called a rest day; fails_when=the chart names today like a day that has passed; no_claim=the list of days, which says the same.
+test('today without a line is still open in the chart', async () => {
+  // Arrange
+  vi.useFakeTimers({ now: new Date(2026, 9, 1, 12), toFake: ['Date'] })
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(480)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(160)
+  const data = new Map<string, HeatmapDay>([
+    ['2026-09-30', { date: '2026-09-30', count: 2, categories: [] }],
+  ])
+
+  // Act
+  render(<RecentActivityCard dataByDate={data} throughDate="2026-10-01" />)
+
+  // Assert
+  expect(
+    await screen.findByLabelText('still open, October 1, 2026'),
+  ).toBeInTheDocument()
+  expect(screen.queryByLabelText('Rest day, October 1, 2026')).toBeNull()
+  vi.useRealTimers()
 })
 
 test('adjacent rest days have separate tap targets in a narrow 30-day chart', async () => {

@@ -23,7 +23,7 @@ import {
 import { shiftIsoDate } from '@/lib/shiftIsoDate'
 
 import { describeDayCount } from './describeDayCount'
-import { getDayState } from './getDayState'
+import { describeActivityDay } from './getDayState'
 
 const DAYS_IN_WEEK = 7
 /** Every second working day has its name; seven names would run into each other. */
@@ -44,6 +44,8 @@ interface HeatmapGridProps {
   dataByDate: Map<string, HeatmapDay>
   /** Day of the first finished line of the account. Nobody rested on the days before it. */
   startDay?: string | null
+  /** The category that the page shows, when it is not all of them. */
+  categoryName?: string
   layout: { height: number; rectSize: number; space: number; width: number }
   /** The one day that Tab reaches; the arrow keys move it. */
   tabStopDay: string
@@ -73,7 +75,8 @@ function listGridDays(firstMonday: string, firstDay: string, lastDay: string) {
 }
 
 /**
- * Names each month above the first column that starts in it, unless the next name has no room after it.
+ * Names each month above the first column that starts in it, unless the next name has no room after it, or the
+ * name itself has none before the edge.
  * @example listMonthLabels(days) // => [{ column: 0, month: 'Jan' }, { column: 5, month: 'Feb' }]
  */
 function listMonthLabels(days: ReturnType<typeof listGridDays>) {
@@ -89,6 +92,12 @@ function listMonthLabels(days: ReturnType<typeof listGridDays>) {
     if (last && column - last.column < MONTH_LABEL_COLUMNS) labels.pop()
     labels.push({ column, month: formatCalendarDay(day, 'short').slice(0, 3) })
   }
+  // A name is wider than one column.
+  if (
+    (labels.at(-1)?.column ?? 0) === (days.at(-1)?.column ?? 0) &&
+    labels.length > 1
+  )
+    labels.pop()
   return labels
 }
 
@@ -106,6 +115,7 @@ export function HeatmapGrid({
   lastDay,
   dataByDate,
   startDay = null,
+  categoryName,
   layout,
   tabStopDay,
   onSelectDay,
@@ -145,7 +155,7 @@ export function HeatmapGrid({
   const nameEmptyDay = (day: string): string =>
     startDay !== null && day < startDay
       ? 'before your first line'
-      : getDayState(0, day === today).name
+      : describeActivityDay(0, { isToday: day === today, categoryName })
 
   return (
     <div className="relative" style={{ width, height }}>
@@ -257,7 +267,7 @@ export function HeatmapGrid({
             <p className="font-medium">{formatCalendarDay(described.day)}</p>
             <p>
               {describedCount
-                ? `${describeDayCount(describedCount)}, ${getDayState(describedCount).name}`
+                ? describeActivityDay(describedCount, { categoryName })
                 : nameEmptyDay(described.day)}
             </p>
           </TooltipContent>

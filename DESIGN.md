@@ -176,7 +176,7 @@ The palette is black, white, and the grays between them, plus one warm ramp for 
 | Finished lines on the day | Level | Name          |
 | ------------------------- | ----- | ------------- |
 | 0                         | 0     | rest day      |
-| 1                         | 1     | started       |
+| 1                         | 1     | quiet day     |
 | 2 to 3                    | 2     | good day      |
 | 4 to 6                    | 3     | full day      |
 | 7 or more                 | 4     | very full day |
@@ -220,7 +220,9 @@ Spacing comes from a 4px scale. The common steps are 8, 12, 16, and 24px. A card
 
 The Dashboard has a sidebar and one column that is at most 1180px wide, with 16px on each side and 24px from `sm`. Titles, text, and lines share one left edge. The layout changes at 640px (`sm`), 768px (`md`), and 1024px (`lg`).
 
-The Dashboard answers three questions from top to bottom: what I finished today, what my year looks like, and where a line from before is. Its sections are Today, Activity, the last 7 or 30 days, and the Journal. The list of lines comes before every chart, because the words of a person say more than a number.
+The Dashboard answers three questions: what I finished today, what my year looks like, and where a line from before is. What a person finished is one record at the left: Today, and the Journal with the days before. Activity stands beside it, 364px wide, and stays while they read on. Under 896px of room, Activity stands between Today and the Journal. The words of a person come before every chart, because they say more than a number. No line stands on the page twice, and a new account sees its first steps and its empty year, nothing else.
+
+Activity shows one thing at a time: the year, the last 30 days, or the last 7. The browser keeps the choice. When the Journal shows one category, Activity counts only its lines.
 
 LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Settings opens at 740 by 680px with its sections at the left, beside LiveEditor when there is room. Under 520px, a menu at the top takes their place.
 
@@ -338,7 +340,7 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 One cell is one day, and the grid shows 365 days in weeks that start on Monday. A cell is a button that opens its day. The arrow keys move by day and by week. The fullest day of each month has a thin ring. The legend gives the numbers of each level.
 
-Where 53 weeks have no room beside each other, they stand in bands below each other: one on a wide screen, two on a tablet, three or four on a phone. No day is ever outside the screen.
+Where 53 weeks have no room beside each other, they stand in bands below each other: three beside the Journal and on a phone, two on a tablet. **Your year** in LiveEditor does the same. No day is ever outside the screen.
 
 **Your year** in LiveEditor draws the same heatmap in a small window. The weeks wrap into bands, so the whole year is there at 320px without sideways scrolling. The legend says how many lines each color stands for, and the lines of the open day stand below the grid. The view shows this Mac only, and says so when an account is connected.
 
@@ -351,6 +353,12 @@ The circle has the color of the heatmap, because it counts the same lines: 0, 1â
 Skills start as a copy of the categories. The page says so in one sentence and invites a person to rename them to what they got better at.
 
 Every change says what it did, with Undo beside it, in the list where it was made, and on the page once that list is closed. The message takes the place of the sentence that stands there, so nothing moves. Adding all lines by category keeps its Undo after later changes. A skill counts the lines of the skills inside it too, like a category does in the sidebar. A line that leaves a skill goes back to the lines without one, and is never deleted.
+
+### Categories
+
+"Manage categories" is one list. A press on a category opens everything about it in its place, in words: name, color, **Inside**, **Add subcategory**, **Delete**. One form is open at a time, and only Save and Cancel close one with a change in it.
+
+Every change says what it did, with **Undo** beside it: in the window, and at the end of the sidebar, outside of what scrolls. After an Undo, the change before it stands there with its own. **Delete** asks where the lines go, and its Undo brings the category back with its lines, its place and its subcategories. A failure stands beside its control, once, and says what is safe. Without a connection nothing waits: the change is refused at once.
 
 ### Charts
 
@@ -392,7 +400,7 @@ Motion shows what changed and then stops. Today Ember, an optional cell above th
 CoreLive speaks like a quiet companion. It uses short, plain sentences and says what happened.
 
 - A line that is done is a **finished line**, on every screen. The app never calls it a task, a keep, a win, or an entry.
-- The heatmap says "2 finished lines, good day". A day without one is a "rest day".
+- The heatmap says "2 finished lines, good day". A day without one is a "rest day". Beside one category it gives only the number ("no finished line in Work"), because the day can have been full with other lines.
 - The first screen says "Write one thing. âŒ˜ return finishes it." In the app, a key has the name that is printed on it.
 - An error says what happened, what is safe, and what to press. It promises only what someone has checked.
 - The year in review gives sums ("Year-in-Review"). It never says what is missing.

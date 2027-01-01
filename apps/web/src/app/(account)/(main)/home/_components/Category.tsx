@@ -1,10 +1,20 @@
 'use client'
 
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import {
+  useQuery,
+  useQueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { Plus, Tags } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Suspense, useRef, useState, type MouseEvent } from 'react'
+import {
+  Suspense,
+  useRef,
+  useState,
+  type MouseEvent,
+  type RefObject,
+} from 'react'
 import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
@@ -35,6 +45,7 @@ import {
 } from '@/hooks/useSelectedCategory'
 import { getColorDotClass } from '@/lib/category-colors'
 import { createCategoryHierarchy } from '@/lib/categoryHierarchy'
+import { forgetPlainNotice, useCategoryDraft } from '@/lib/categoryNotice'
 import { isPlainLinkClick } from '@/lib/isPlainLinkClick'
 import { orpc } from '@/lib/orpc/client-query'
 import { showJournal } from '@/lib/showJournal'
@@ -45,6 +56,8 @@ import { describeDayCount } from './describeDayCount'
 
 interface CategoryProps {
   onOpenManageAction: () => void
+  /** Receives the button "Manage categories", which takes the focus back from the dialog. */
+  manageButtonRef?: RefObject<HTMLButtonElement | null>
 }
 
 /**
@@ -64,7 +77,10 @@ export function Category(props: CategoryProps) {
   )
 }
 
-function CategoryContent({ onOpenManageAction }: CategoryProps) {
+function CategoryContent({
+  onOpenManageAction,
+  manageButtonRef,
+}: CategoryProps) {
   const { setOpenMobile, isMobile } = useSidebar()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -74,8 +90,8 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
   const isClerkQueryReady = useClerkQueryReady()
 
   const [addOpen, setAddOpen] = useState(false)
-  /** A name that was typed and not saved, for the next time the form opens. */
-  const draftName = useRef<string | null>(null)
+  const draftRef = useCategoryDraft()
+  const queryClient = useQueryClient()
   const formRef = useRef<HTMLDivElement>(null)
   const addButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -113,6 +129,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
     if (!isPlainLinkClick(event)) return
 
     setSelectedCategoryId(categoryId)
+    forgetPlainNotice(queryClient)
     // The open mobile menu traps focus, so it has to close before the journal can take it.
     if (isMobile) flushSync(() => setOpenMobile(false))
     if (pathname === '/home') showJournal()
@@ -154,8 +171,12 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
           <CategoryCreationForm
             categories={categories}
             autoFocus
-            draftRef={draftName}
+            draftRef={draftRef}
             onCreated={() => setAddOpen(false)}
+            onCancel={() => {
+              draftRef.current = null
+              setAddOpen(false)
+            }}
           />
         </PopoverContent>
       </Popover>
@@ -214,6 +235,7 @@ function CategoryContent({ onOpenManageAction }: CategoryProps) {
           {categories.length > 0 && (
             <SidebarMenuItem>
               <SidebarMenuButton
+                ref={manageButtonRef}
                 className="text-sidebar-foreground/70"
                 onClick={onOpenManageAction}
               >
@@ -308,8 +330,9 @@ function CategorySidebarRow({
   const params = new URLSearchParams(searchParams)
   params.delete('date')
   params.delete('filter')
-  // The number counts all time, so an old period must not cut the list.
-  for (const name of ['period', 'from', 'to']) params.delete(name)
+  // The link opens the lines that its number counts, so no older choice and no word may cut them.
+  for (const name of ['period', 'from', 'to', 'direct', 'search'])
+    params.delete(name)
   params.set('category', String(category.id))
   const content = (
     <>
