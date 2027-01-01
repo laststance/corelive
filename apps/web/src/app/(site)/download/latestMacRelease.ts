@@ -69,6 +69,7 @@ function parseUpdateFile(text: string): MacRelease | null {
   if (!parsed.success) return null
   const { version, dmgName, dmgSize, zipName, zipSize, releasedAt } =
     parsed.data
+  // eslint-disable-next-line no-restricted-syntax -- an address, not a text
   const folder = `${ALL_RELEASES_URL}/download/v${version}`
   const dmgFile = { name: dmgName, url: `${folder}/${dmgName}`, size: dmgSize }
   return {

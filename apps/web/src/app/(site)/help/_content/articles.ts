@@ -4,7 +4,7 @@ import { DAILY_LINES_MAX } from '@corelive/desktop-contract/offline-workspace-v2
 import { ALL_RELEASES_URL, REPOSITORY_URL } from '../../download/releasesUrl'
 
 import { AGENT_TOOLS } from './reference/agentTools'
-import type { Topic } from './types'
+import type { Step, Topic } from './types'
 
 /** The helper inside the installed app that AI agents start. */
 const AGENT_COMMAND = '/Applications/CoreLive.app/Contents/Helpers/corelive-mcp'
@@ -29,6 +29,27 @@ const NEW_REPORT_URL = `${REPOSITORY_URL}/issues/new?body=${encodeURIComponent(
 const TOOL_COUNT = AGENT_TOOLS.reduce((sum, { tools }) => sum + tools.length, 0)
 
 const UNDO_SECONDS = DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000
+
+/** How to copy all writing. The article about copies and the one about the alpha both have it. */
+const COPY_STEPS: readonly Step[] = [
+  'Quit CoreLive with [[⌘Q]]. If you connected an AI agent, end its sessions first, because it can open CoreLive again.',
+  {
+    text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
+    copy: [
+      {
+        what: 'the folder',
+        text: '~/Library/Application Support/CoreLive/',
+      },
+    ],
+  },
+  'Hold [[⌥]], and drag the folder `offline` to another place, such as another disk.',
+]
+
+/** The folder with the writing is there only after the first start. */
+const FOLDER_IS_MISSING = {
+  sign: 'Finder does not find the folder?',
+  text: 'Open CoreLive once. It makes the folder then.',
+}
 
 /**
  * All articles, in the order of the start page.
@@ -1413,12 +1434,7 @@ export const TOPICS: readonly Topic[] = [
           },
         ],
         worked: 'Finder shows the folder with your writing.',
-        stuck: [
-          {
-            sign: 'Finder does not find the folder?',
-            text: 'Open CoreLive once. It makes the folder then.',
-          },
-        ],
+        stuck: [FOLDER_IS_MISSING],
         notes: [
           '[Make a copy of all your writing](/help/copy-of-my-writing), or [save one note as a file](/help/files).',
           'Time Machine copies this folder with the rest of your Mac. [Bring your writing back from there](/help/bring-writing-back).',
@@ -1437,19 +1453,7 @@ export const TOPICS: readonly Topic[] = [
         ways: [
           {
             title: 'A copy that CoreLive can open again',
-            steps: [
-              'Quit CoreLive with [[⌘Q]]. If you connected an AI agent, end its sessions first, because it can open CoreLive again.',
-              {
-                text: 'In Finder, open the __Go__ menu, choose __Go to Folder…__, paste this, and press [[Enter]].',
-                copy: [
-                  {
-                    what: 'the folder',
-                    text: '~/Library/Application Support/CoreLive/',
-                  },
-                ],
-              },
-              'Hold [[⌥]], and drag the folder `offline` to another place, such as another disk.',
-            ],
+            steps: COPY_STEPS,
             worked:
               'The folder is in the other place, and it is still here too.',
             picture: 'folder',
@@ -1473,12 +1477,7 @@ export const TOPICS: readonly Topic[] = [
             text: 'Turn on Time Machine in __System Settings ▸ General ▸ Time Machine__. It copies the folder `offline` with the rest of your Mac.',
           },
         ],
-        stuck: [
-          {
-            sign: 'Finder does not find the folder?',
-            text: 'Open CoreLive once. It makes the folder then.',
-          },
-        ],
+        stuck: [FOLDER_IS_MISSING],
         notes: [
           '[Bring your writing back from a copy](/help/bring-writing-back).',
         ],
@@ -2188,6 +2187,35 @@ export const TOPICS: readonly Topic[] = [
         related: ['first-line', 'free', 'updates'],
         words:
           'system requirements intel version compatible windows linux iphone ipad android pc language japanese install mobile phone m1 m2 m3 m4 chip',
+      },
+      {
+        slug: 'alpha',
+        question: 'What does Alpha mean?',
+        answer:
+          'CoreLive is not finished. It changes often, and a new version can work differently from the one you know. Your notes stay in a file on your Mac.',
+        stepsTitle: 'Keep a copy of your notes',
+        steps: COPY_STEPS,
+        worked: 'The folder is in the other place, and it is still here too.',
+        stuck: [FOLDER_IS_MISSING],
+        ways: [
+          {
+            title: 'What can change',
+            text: `Names, buttons, keys and settings, and what an AI agent can do in CoreLive. Something that worked before can break. The list of [all versions](${ALL_RELEASES_URL}) says what each one changed.`,
+          },
+          {
+            title: 'If you stay with an older version',
+            text: 'It goes on working on your Mac, but it can stop sending your finished lines to CoreLive Dashboard. [Get the newest version](/help/updates) then.',
+          },
+        ],
+        notes: [
+          'You see the word beside the name of CoreLive and behind its version, such as 0.37.0 Alpha. It is the same app for everybody.',
+          '[More ways to copy your writing](/help/copy-of-my-writing), and [how to open a copy again](/help/bring-writing-back).',
+          'If something broke, [tell us](/help/report-a-problem).',
+        ],
+        picture: 'folder',
+        related: ['updates', 'where-is-my-writing'],
+        words:
+          'alpha, beta stable finished ready early unstable test preview release risk safe change break changelog new',
       },
       {
         slug: 'free',

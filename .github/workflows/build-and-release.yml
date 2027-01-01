@@ -176,7 +176,7 @@ jobs:
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" "${release_files[@]}" --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" "${release_files[@]}" --generate-notes
+            gh release create "${GITHUB_REF_NAME}" "${release_files[@]}" --generate-notes --title "${GITHUB_REF_NAME} $(sed -n "s/^export const RELEASE_STAGE: string = '\(.*\)'$/\1/p" packages/desktop-contract/src/release-stage.ts)"
           fi
 
   security-scan:

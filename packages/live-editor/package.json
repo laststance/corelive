@@ -15,6 +15,7 @@
     "./ui/CodeLine": "./src/ui/CodeLine.tsx",
     "./ui/splitAtBreaks": "./src/ui/splitAtBreaks.ts",
     "./ui/progress": "./src/ui/progress.tsx",
+    "./ui/StageLabel": "./src/ui/StageLabel.tsx",
     "./ui/select": "./src/ui/select.tsx",
     "./ui/label": "./src/ui/label.tsx",
     "./ui/slider": "./src/ui/slider.tsx",

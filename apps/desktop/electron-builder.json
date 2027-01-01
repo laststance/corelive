@@ -122,7 +122,7 @@
         "path": "/Applications"
       }
     ],
-    "title": "${productName} ${version}",
+    "title": "${productName} ${version} Alpha",
     "background": "build/dmg-background.png",
     "window": {
       "width": 540,
