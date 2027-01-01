@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { GET as getSearchData } from '@/app/(site)/help/search.json/route'
@@ -23,6 +24,52 @@ async function readHelp(): Promise<void> {
     await website.mock.results[0]?.value
   })
 }
+
+// Value: protects=somebody on a slow connection, or whose scripts get lost, knows what to do; fails_when=the server sends the title alone, hides the rest until the scripts run, or sends a control that does nothing without them; no_claim=how it looks, which the E2E shows.
+test('the server sends what to do at a wrong address, and it needs no scripts', () => {
+  // Arrange
+  address.pathname = '/setings'
+
+  // Act
+  const prepared = new DOMParser().parseFromString(
+    renderToString(<WrongAddress />),
+    'text/html',
+  )
+
+  // Assert
+  const main = within(within(prepared.body).getByRole('main'))
+  expect(
+    main.getByText(
+      'Check the address for a typing mistake. If a link brought you here, the link may be old.',
+    ),
+  ).toBeVisible()
+  expect(main.getByRole('link', { name: 'Start page' })).toHaveAttribute(
+    'href',
+    '/',
+  )
+  const search = main.getByRole('button', { name: 'Search the help' })
+  expect(search).toHaveAttribute('type', 'submit')
+  expect(search.closest('form')).toHaveAttribute('action', '/help#questions')
+  expect(prepared.querySelector('.invisible')).toBeNull()
+})
+
+// Value: protects=nobody hits a button that has just changed; fails_when=the guess takes the place of the start page; no_claim=the pixels, which the E2E measures.
+test('a guess leaves the start page where the server has put it', () => {
+  // Arrange
+  address.pathname = '/setings'
+
+  // Act
+  render(<WrongAddress />)
+
+  // Assert
+  const main = within(screen.getByRole('main'))
+  expect(main.getByText('Did you mean this page?')).toBeVisible()
+  expect(main.queryByText(/^Check the address/)).toBeNull()
+  expect(main.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'Sign in to open Settings',
+    'Start page',
+  ])
+})
 
 // Value: protects=nobody types the same words twice; fails_when=the words of a wrong address are thrown away, or the search opens without them or without an answer; no_claim=which answer comes first.
 test('the words of a wrong address can be looked for in the help', async () => {

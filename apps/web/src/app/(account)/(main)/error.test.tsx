@@ -55,7 +55,7 @@ test('a broken page of the Dashboard keeps its frame and offers two ways on', as
 })
 
 test.each([
-  [true, 'Go to Dashboard', '/home', 'Search your Journal', '/home#journal'],
+  [true, 'Dashboard', '/home', 'Search your Journal', '/home#journal'],
   // The Dashboard would only ask a visitor to sign in.
   [false, 'Start page', '/', 'Sign in', '/login'],
 ])(

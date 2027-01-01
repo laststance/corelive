@@ -1341,7 +1341,10 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.getByText(/Did you mean/)).toHaveTextContent('Settings')
+  expect(screen.getByText('Did you mean this page?')).toBeVisible()
+  expect(
+    within(screen.getByRole('main')).getByRole('link', { name: /Settings/ }),
+  ).toBeVisible()
   cleanup()
 
   // Act: one word of a longer address says nothing about what a person wanted
