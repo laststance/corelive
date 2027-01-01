@@ -108,6 +108,30 @@ test.each([
   },
 )
 
+// Value: protects=an agent opens the page that the person asked for; fails_when=EXP+ or the Dashboard opens at another address; no_claim=the page itself.
+test.each([
+  ['open_exp', 'https://corelive.app/exp'],
+  ['open_dashboard', 'https://corelive.app/home'],
+] as const)('%s opens %s in the browser', async (name, address) => {
+  // Arrange
+  vi.mocked(shell.openExternal).mockClear()
+  const context = {
+    // The address that the packaged app has. The website leads on to www.
+    windows: { getDashboardOrigin: () => 'https://corelive.app' },
+  } as unknown as NativeActionContext
+
+  // Act
+  const result = await runNativeAction(
+    context,
+    {} as unknown as EditorRuntime,
+    { name, args: {} },
+  )
+
+  // Assert
+  expect(result).toEqual({ status: 'opened' })
+  expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(address)
+})
+
 test.each(['reload_window', 'force_reload_window'] as const)(
   '%s leaves LiveEditor editable when the renderer does not acknowledge a save',
   async (name) => {

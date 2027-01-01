@@ -85,7 +85,7 @@ export const useSearchParams = () =>
 /** The address each fixture view stands for. */
 const VIEW_PATHS = new Map([
   ['appearance', '/settings'],
-  ['skill-tree', '/skill-tree'],
+  ['exp', '/exp'],
 ])
 
 export const usePathname = () =>

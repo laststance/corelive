@@ -1,7 +1,6 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   // These roots are launched by subprocesses, electron-builder, or separate Vitest configs.
-  // The shadcn catalog stays installed even when the app does not import every primitive.
   // Wallaby reads wallaby.conf.js outside the app module graph.
   "entry": [
     ".pnpmfile.cjs",
@@ -29,7 +28,6 @@
     "apps/web/scripts/qa-dashboard/*.{ts,tsx}",
     // Run by .github/workflows/db-migrate.yml around `drizzle-kit migrate`, not by a package script.
     "apps/web/scripts/baseline-drizzle-migrations.mjs",
-    "apps/web/src/components/ui/**/*.tsx",
     "apps/web/wallaby.conf.js",
   ],
   "framework": [
@@ -70,13 +68,6 @@
     "./SystemIntegrationErrorHandler.cjs",
     "./OAuthManager.cjs",
     "./DeepLinkManager.cjs",
-  ],
-  // The documented shadcn component catalog intentionally exposes its composition primitives.
-  "ignoreExports": [
-    {
-      "file": "apps/web/src/components/ui/**",
-      "exports": ["*"],
-    },
   ],
   "duplicates": {
     // Test cases repeat setup and expected values so each scenario remains readable.

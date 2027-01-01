@@ -141,7 +141,7 @@ export type PictureName =
   | 'settings-text'
   | 'settings-window'
   | 'window-options'
-  | 'skill-tree'
+  | 'exp'
   | 'two-finished-lines'
   | 'year'
 

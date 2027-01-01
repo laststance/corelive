@@ -61,7 +61,7 @@ test('a refused account after Google says why, and leads back with the next page
   )
 
   // Act
-  render(<GoogleReturn nextPath="/skill-tree" />)
+  render(<GoogleReturn nextPath="/exp" />)
 
   // Assert
   expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -69,7 +69,7 @@ test('a refused account after Google says why, and leads back with the next page
   )
   expect(
     screen.getByRole('link', { name: 'Back to the sign-in' }),
-  ).toHaveAttribute('href', '/login?redirect_url=%2Fskill-tree')
+  ).toHaveAttribute('href', '/login?redirect_url=%2Fexp')
   expect(screen.queryByText('Words of the server')).toBeNull()
 })
 

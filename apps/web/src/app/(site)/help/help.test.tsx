@@ -33,8 +33,8 @@ import HelpPage from './page'
 import { GET as getSearchData } from './search.json/route'
 
 // Without Next, a picture has no size, and the page decides by it where the list of parts stands.
-vi.mock('./_pictures/skill-tree-light.webp', () => ({
-  default: { src: '/skill-tree-light.webp', width: 2208, height: 1240 },
+vi.mock('./_pictures/exp-light.webp', () => ({
+  default: { src: '/exp-light.webp', width: 2208, height: 1240 },
 }))
 
 vi.mock('../download/latestMacRelease', () => ({
@@ -405,7 +405,7 @@ test('every long article has a list that leads to each of them', async () => {
     remove: 'On this page',
     'report-a-problem': 'On this page',
     'sign-in': 'What fits',
-    'skill-tree': 'On this page',
+    exp: 'On this page',
     'theme-and-text': 'On this page',
     'what-it-leaves-out': 'What fits',
     'window-is-gone': 'What fits',
@@ -709,7 +709,7 @@ test('the tool page has an example request for each tool, and says which ones on
   // Assert
   expect(
     screen.getByText(
-      / 18 of them only read\. CoreLive does not ask before an agent uses one\.$/,
+      / 17 of them only read\. CoreLive does not ask before an agent uses one\.$/,
     ),
   ).toBeVisible()
   const read = document.getElementById('read_draft')!
@@ -721,7 +721,8 @@ test('the tool page has an example request for each tool, and says which ones on
   expect(document.getElementById('edit_draft')).toHaveTextContent(
     'Careful: CoreLive keeps no copy of the old text.',
   )
-  expect(screen.getAllByText('Example:')).toHaveLength(102)
+  expect(screen.getAllByText('Example:')).toHaveLength(98)
+  expect(screen.queryByText('“”')).not.toBeInTheDocument()
 })
 
 test('the page of keys starts with the key that finishes a line', () => {
@@ -842,8 +843,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 48 questions, 6 lists, 282 names of screens and menus, 102 tools and 29 keys.
-  expect(entries).toHaveLength(467)
+  // 48 questions, 6 lists, 264 names of screens and menus, 98 tools and 28 keys.
+  expect(entries).toHaveLength(444)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -889,19 +890,19 @@ test('a link to a page or a row that is gone is found before a visitor finds it'
   )
 })
 
-// Value: protects=finding one of 102 rows; fails_when=the filter hides a row that fits, leaves an empty part, or does
+// Value: protects=finding one of 98 rows; fails_when=the filter hides a row that fits, leaves an empty part, or does
 // not say that nothing fits; no_claim=nothing beyond protects.
 test('the filter of a long page leaves the rows with the word, and Show all brings the rest back', async () => {
   // Arrange
   const user = userEvent.setup()
   show('/help/reference/agent-tools', AgentToolsPage())
-  const field = screen.getByRole('searchbox', { name: 'Filter 102 tools' })
+  const field = screen.getByRole('searchbox', { name: 'Filter 98 tools' })
 
   // Act
-  await user.type(field, 'skill tree')
+  await user.type(field, 'exp+')
 
   // Assert
-  expect(document.getElementById('open_skill_tree')).toBeVisible()
+  expect(document.getElementById('open_exp')).toBeVisible()
   expect(document.getElementById('read_draft')).not.toBeVisible()
   expect(
     screen.queryByRole('heading', { level: 2, name: 'Write in a note' }),

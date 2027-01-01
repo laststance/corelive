@@ -37,7 +37,6 @@ import {
 } from '@/components/ui/sidebar'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMounted } from '@/hooks/use-mounted'
-import { useCategorySync } from '@/hooks/useCategorySync'
 import { useClerkQueryReady } from '@/hooks/useClerkQueryReady'
 import {
   useAutoSelectDefaultCategory,
@@ -117,9 +116,6 @@ function CategoryContent({
     setSelectedCategoryId,
     categories,
   )
-
-  // Cross-tab sync for categories
-  useCategorySync()
 
   const handleSelect = (
     event: MouseEvent<HTMLAnchorElement>,
@@ -374,7 +370,7 @@ function CategorySidebarRow({
       </SidebarMenuButton>
       {completionCount > 0 ? (
         <SidebarMenuBadge className="font-mono">
-          {completionCount}
+          {completionCount.toLocaleString('en-US')}
           <span className="sr-only"> finished lines</span>
         </SidebarMenuBadge>
       ) : null}

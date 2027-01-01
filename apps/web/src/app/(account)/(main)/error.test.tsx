@@ -82,8 +82,8 @@ test.each([
 
 // Value: protects=the button says where it leads; fails_when=a visitor presses the name of a page and meets a sign-in form without a word; no_claim=the sign-in itself.
 test.each([
-  [true, 'Skill Tree'],
-  [false, 'Sign in to open Skill Tree'],
+  [true, 'EXP+'],
+  [false, 'Sign in to open EXP+'],
 ])(
   'a mistyped address offers the page that was meant (signed in: %s)',
   (isSignedIn, name) => {
@@ -94,10 +94,7 @@ test.each([
     render(<NotFound />)
 
     // Assert
-    expect(screen.getByRole('link', { name })).toHaveAttribute(
-      'href',
-      '/skill-tree',
-    )
+    expect(screen.getByRole('link', { name })).toHaveAttribute('href', '/exp')
   },
 )
 

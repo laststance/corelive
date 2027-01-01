@@ -9,7 +9,7 @@ import { createAppearanceFixture } from './qa-dashboard/appearanceFixture'
 /** Views served by `qa-dashboard/main.tsx`; keep in sync with its `VIEWS`. */
 const VIEWS = [
   'home',
-  'skill-tree',
+  'exp',
   'appearance',
   'sign-in-window',
   'error',
@@ -27,9 +27,9 @@ Views (select with ?view=<name> on the printed URL):
                   &activity=long    names at their limits, Japanese, emoji, one word without a space
                   &activity=empty   an empty account
                   &activity=retry   one failed heatmap request
-  skill-tree      The Skill Tree (/skill-tree); every category is a skill
-                  &skills=empty     no task from the old to-do list
-                  &skills=none      tasks and no skill
+  exp             EXP+ (/exp) of the same account
+                  &activity=many    30 categories and 10,000 finished lines
+                  &activity=no-today  what today added cannot load
   appearance      The Settings page (/settings) with a synthetic account shared across browser sessions
   sign-in-window  The sign-in window of CoreLive for Mac (/login-shell), 300 by 400 px
                   &signed=in  &mac=off (a browser tab)  &mac=old  &sign-in=fail  &editor=fail

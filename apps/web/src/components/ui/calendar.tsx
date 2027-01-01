@@ -214,4 +214,4 @@ function CalendarDayButtonBase({
 
 const CalendarDayButton = CalendarDayButtonBase
 
-export { Calendar, CalendarDayButton }
+export { Calendar }

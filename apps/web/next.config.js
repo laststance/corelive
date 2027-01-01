@@ -16,9 +16,9 @@ const codeInspectorInjectTargets = [
   ),
 ]
 const isProductionBuild = process.env.NODE_ENV === 'production'
-/** Names of these pages are no reason to open them at once; `WrongAddress` asks. Skill Tree is being replaced, and
- * whoever wants to sign out does not expect Settings. */
-const PAGES_TO_ASK_ABOUT = ['/skill-tree', '/settings#account']
+/** Names of this page are no reason to open it at once; `WrongAddress` asks. Whoever wants to sign out does not
+ * expect Settings. */
+const PAGE_TO_ASK_ABOUT = '/settings#account'
 
 /**
  * Builds shared code-inspector options for Next.js dev bundlers.
@@ -43,7 +43,7 @@ const nextConfig = {
   transpilePackages: ['@corelive/desktop-contract', '@corelive/live-editor'],
   images: { unoptimized: true },
   /**
-   * Sends earlier Electron clients to the current sign-in window.
+   * Sends earlier Electron clients to the current sign-in window, and old addresses to their new ones.
    * @example (await nextConfig.redirects())[0].destination // '/login-shell'
    */
   async redirects() {
@@ -53,6 +53,9 @@ const nextConfig = {
         destination: '/login-shell',
         permanent: true,
       },
+      // EXP+ has taken the place of Skill Tree. CoreLive for Mac 0.36.0 and older opens the first one.
+      { source: '/skill-tree', destination: '/exp', permanent: true },
+      { source: '/help/skill-tree', destination: '/help/exp', permanent: true },
       {
         // The address above a reference page looks as if it had a page of its own.
         source: '/help/reference',
@@ -69,8 +72,9 @@ const nextConfig = {
    */
   async rewrites() {
     const names = Object.entries(addressNames)
-      .filter(([, page]) => !PAGES_TO_ASK_ABOUT.includes(page))
-      .map(([name]) => name.slice(1))
+      .filter(([, page]) => page !== PAGE_TO_ASK_ABOUT)
+      // In a rule, a plus would repeat the letter before it.
+      .map(([name]) => name.slice(1).replace('+', '\\+'))
     return {
       fallback: [
         {
@@ -103,7 +107,6 @@ const nextConfig = {
     // blocks the first paint; whoever comes back downloads about 22 KB again (measured in #281).
     inlineCss: true,
     optimizePackageImports: [
-      '@radix-ui/react-accordion',
       '@radix-ui/react-alert-dialog',
       '@radix-ui/react-avatar',
       '@radix-ui/react-checkbox',
@@ -111,7 +114,6 @@ const nextConfig = {
       '@radix-ui/react-dropdown-menu',
       '@radix-ui/react-popover',
       '@radix-ui/react-select',
-      '@radix-ui/react-tabs',
       'lucide-react',
     ],
   },

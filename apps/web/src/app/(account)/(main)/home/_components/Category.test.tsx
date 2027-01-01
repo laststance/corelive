@@ -78,7 +78,6 @@ vi.mock('@/hooks/useCategoryMutations', () => ({
     createMutation: { mutateAsync: create, isPending: false },
   }),
 }))
-vi.mock('@/hooks/useCategorySync', () => ({ useCategorySync: (): void => {} }))
 vi.mock('@/hooks/useClerkQueryReady', () => ({
   useClerkQueryReady: () => true,
 }))
@@ -135,12 +134,12 @@ test('choosing a category on Home brings the journal into view and focuses it', 
   expect(scrollIntoView).toHaveBeenCalledTimes(1)
 })
 
-test('sidebar links from Skill Tree open all lines of the category that their number counts', () => {
+test('sidebar links from EXP+ open all lines of the category that their number counts', () => {
   // Arrange
   window.history.replaceState(
     null,
     '',
-    '/skill-tree?date=2026-10-01&filter=pending&search=Release',
+    '/exp?date=2026-10-01&filter=pending&search=Release',
   )
   render(
     <SidebarProvider>

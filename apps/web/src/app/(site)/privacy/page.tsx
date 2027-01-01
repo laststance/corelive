@@ -103,7 +103,7 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       {
         question: 'What else is in my account?',
         answer:
-          'Your email address and the name that you signed up with, the names of your skills in the Skill Tree, and the theme that you chose.',
+          'Your email address and the name that you signed up with, the theme that you chose, and the names of your skills if you have opened Skill Tree, the page before EXP+.',
       },
       {
         question: 'What never goes to my account?',
