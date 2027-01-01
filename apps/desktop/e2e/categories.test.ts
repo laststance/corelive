@@ -49,3 +49,26 @@ test('the writing and the finished lines of a deleted category move to the one t
   await app.openCategory('General')
   await expect.poll(async () => app.note.inputValue()).toBe('Water the plants')
 })
+
+test('the category menu takes every letter when it opens again while it closes', async ({
+  mac,
+}) => {
+  // Arrange: two categories, and the open menu
+  const app = await mac.openCoreLive()
+  await app.createCategory('Work')
+  await expect.poll(async () => app.category.innerText()).toBe('Work')
+  const search = app.category
+    .page()
+    .getByRole('combobox', { name: 'Search categories' })
+  await app.category.click()
+  await search.waitFor()
+
+  // Act: the first press closes it, and the second one comes while it still fades out
+  await app.category.dblclick()
+  await app.type('gen')
+
+  // Assert
+  await expect.poll(async () => search.inputValue()).toBe('gen')
+  await app.press('Enter')
+  await expect.poll(async () => app.category.innerText()).toBe('General')
+})

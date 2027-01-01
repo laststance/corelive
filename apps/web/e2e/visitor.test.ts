@@ -71,8 +71,10 @@ test('a search in the help finds the page with the answer', async ({
 
   // Act
   await page.getByRole('button', { name: 'Search the help' }).click()
+  // Real keys, without a look whether the field is there. `fill` is no person: it changes the field before the page
+  // gets any event, and then WebKit can handle an answer of the network in the middle of that change, which takes it back.
   // Nobody gets this answer offered before the first letter.
-  await page.getByRole('combobox').fill('hide the icon')
+  await page.keyboard.type('hide the icon')
   await page
     .getByRole('option', { name: /^How do I hide the CoreLive icon\?/ })
     .click()
@@ -84,4 +86,31 @@ test('a search in the help finds the page with the answer', async ({
       level: 1,
     })
     .waitFor()
+})
+
+test('the search of the help takes every letter when it opens again while it closes', async ({
+  person,
+}) => {
+  // Arrange: a search with an earlier word
+  const page = await person.openSignedOut('/help')
+  const field = page.getByRole('combobox')
+  await page.getByRole('button', { name: 'Search the help' }).click()
+  await page.keyboard.type('undo')
+
+  // Act: without a pause, so that it still fades out
+  await page.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.press('Meta+k')
+  await page.keyboard.type('hide the icon')
+
+  // Assert: nothing is lost, and the earlier word has made room
+  await expect.poll(async () => field.inputValue()).toBe('hide the icon')
+
+  // Act and assert: it gives the keyboard back to where it was first
+  await page.keyboard.press('Escape')
+  await field.waitFor({ state: 'detached' })
+  await expect
+    .poll(async () =>
+      page.evaluate(() => document.activeElement?.textContent?.trim()),
+    )
+    .toMatch(/^Search the help/)
 })
