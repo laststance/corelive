@@ -73,7 +73,7 @@ test('a visitor learns what the Chrome extension reads, and where the folder is'
   // Assert
   expect(
     screen.getByText(
-      'Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one.',
+      'Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. It reads nothing else on the page, and it does not know which other pages you visit. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one. Chrome itself keeps only the category that you chose last.',
     ),
   ).toBeVisible()
   const folder = container.querySelector('#folder')

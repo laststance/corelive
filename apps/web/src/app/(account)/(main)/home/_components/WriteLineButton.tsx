@@ -79,9 +79,9 @@ export function WriteLineButton({ isQuiet = false }: { isQuiet?: boolean }) {
             connected: Settings ▸ Account in CoreLive.
           </p>
         </div>
-        <p className="type-small border-t pt-3 text-muted-foreground">
+        <p className="border-t pt-3 type-small text-muted-foreground">
           {isOnMac ? 'Nothing opened? ' : 'Not on your Mac yet? '}
-          <MacDownloadLink className="pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <MacDownloadLink className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center" />
         </p>
       </PopoverContent>
     </Popover>

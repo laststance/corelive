@@ -4,11 +4,11 @@
     "packages/live-editor/**": [
       "apps/desktop/renderer/NativeEditor.regression-1.test.tsx",
       "apps/desktop/electron/offline/DurableEditorStore.test.ts",
-      "apps/desktop/renderer/SharedCategoryPicker.test.tsx",
-      "apps/desktop/renderer/TodayEmber.test.tsx",
-      "packages/live-editor/src/liveEditorUtils.test.ts",
-      "packages/live-editor/src/isApplePlatform.test.ts",
-      "apps/desktop/renderer/useEditorWindowSettings.test.tsx",
+      "apps/desktop/renderer/editor/SharedCategoryPicker.test.tsx",
+      "apps/desktop/renderer/editor/TodayEmber.test.tsx",
+      "packages/live-editor/src/editor/liveEditorUtils.test.ts",
+      "apps/desktop/renderer/editor/isApplePlatform.test.ts",
+      "apps/desktop/renderer/editor/useEditorWindowSettings.test.tsx",
       "apps/web/src/lib/categoryHierarchy.test.ts",
       "apps/web/src/lib/heatmap-intensity.test.ts",
       "apps/web/src/lib/toLocalDayKey.test.ts",
@@ -27,11 +27,11 @@
     "pnpm-lock.yaml": [
       "apps/desktop/renderer/NativeEditor.regression-1.test.tsx",
       "apps/desktop/electron/offline/DurableEditorStore.test.ts",
-      "apps/desktop/renderer/SharedCategoryPicker.test.tsx",
-      "apps/desktop/renderer/TodayEmber.test.tsx",
-      "packages/live-editor/src/liveEditorUtils.test.ts",
-      "packages/live-editor/src/isApplePlatform.test.ts",
-      "apps/desktop/renderer/useEditorWindowSettings.test.tsx",
+      "apps/desktop/renderer/editor/SharedCategoryPicker.test.tsx",
+      "apps/desktop/renderer/editor/TodayEmber.test.tsx",
+      "packages/live-editor/src/editor/liveEditorUtils.test.ts",
+      "apps/desktop/renderer/editor/isApplePlatform.test.ts",
+      "apps/desktop/renderer/editor/useEditorWindowSettings.test.tsx",
       "apps/web/src/lib/categoryHierarchy.test.ts",
       "apps/web/src/lib/heatmap-intensity.test.ts",
       "apps/web/src/lib/toLocalDayKey.test.ts",
@@ -43,26 +43,24 @@
       "apps/desktop/electron/offline/TokenBroker.test.ts",
       "apps/desktop/electron/__tests__/ipc-contract.test.ts",
       "apps/web/src/server/procedures/completionSync.test.ts",
-      "apps/web/src/lib/schemas/settings.test.ts",
-      "scripts/security-patches.test.ts"
+      "apps/web/src/lib/schemas/settings.test.ts"
     ],
     ".fallowrc.jsonc": [
       "scripts/typescript-toolchain.test.ts"
     ],
     "scripts/check-workspace.mjs": [],
     "scripts/pregate-tests.mjs": [
-      "scripts/security-patches.test.ts",
       "apps/desktop/electron/offline/TokenBroker.test.ts",
       "apps/desktop/renderer/NativeEditor.regression-1.test.tsx"
     ],
     "pnpm-workspace.yaml": [
       "apps/desktop/renderer/NativeEditor.regression-1.test.tsx",
       "apps/desktop/electron/offline/DurableEditorStore.test.ts",
-      "apps/desktop/renderer/SharedCategoryPicker.test.tsx",
-      "apps/desktop/renderer/TodayEmber.test.tsx",
-      "packages/live-editor/src/liveEditorUtils.test.ts",
-      "packages/live-editor/src/isApplePlatform.test.ts",
-      "apps/desktop/renderer/useEditorWindowSettings.test.tsx",
+      "apps/desktop/renderer/editor/SharedCategoryPicker.test.tsx",
+      "apps/desktop/renderer/editor/TodayEmber.test.tsx",
+      "packages/live-editor/src/editor/liveEditorUtils.test.ts",
+      "apps/desktop/renderer/editor/isApplePlatform.test.ts",
+      "apps/desktop/renderer/editor/useEditorWindowSettings.test.tsx",
       "apps/web/src/lib/categoryHierarchy.test.ts",
       "apps/web/src/lib/heatmap-intensity.test.ts",
       "apps/web/src/lib/toLocalDayKey.test.ts",
@@ -75,7 +73,6 @@
       "apps/desktop/electron/__tests__/ipc-contract.test.ts",
       "apps/web/src/server/procedures/completionSync.test.ts",
       "apps/web/src/lib/schemas/settings.test.ts",
-      "scripts/security-patches.test.ts",
       "scripts/typescript-toolchain.test.ts"
     ],
     ".pnpmfile.cjs": [
@@ -85,8 +82,7 @@
       "scripts/typescript-toolchain.test.ts"
     ],
     "vitest.config.tools.ts": [
-      "scripts/typescript-toolchain.test.ts",
-      "scripts/security-patches.test.ts"
+      "scripts/typescript-toolchain.test.ts"
     ]
   },
   "guards": [

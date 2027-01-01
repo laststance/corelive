@@ -24,8 +24,6 @@ catalog:
   zod: ^4.6.7
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
-  # Matching core for the explicitly permitted React Query update.
-  - '@tanstack/query-core@5.108.0'
   - next
   - react
   - react-dom
@@ -41,16 +39,19 @@ minimumReleaseAgeExclude:
   - '@tanstack/react-query'
   - zod
   - eslint-config-ts-prefixer
-  - '@laststance/redux-storage-middleware'
 nodeLinker: hoisted
 onlyBuiltDependencies:
   - '@clerk/shared'
   - '@tailwindcss/oxide'
-  - core-js-pure
   - electron
   - electron-winstaller
   - esbuild
   - msw
   - sharp
   - unrs-resolver
+overrides:
+  # drizzle-kit brings esbuild 0.18.20 through this package.
+  '@esbuild-kit/core-utils>esbuild': 0.25.12
+  # electron-builder and electron-updater, which ships in the Mac app, ask for semver ~7.7.3.
+  'semver@>=7 <7.8.6': 7.8.6
 verifyStoreIntegrity: true

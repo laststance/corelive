@@ -35,7 +35,7 @@ function NavigationLinks({
       open={links.some(({ href }) => href === pathname)}
       className="group/topic"
     >
-      <summary className="pointer-coarse:min-h-11 flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 py-1 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 py-1 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
         <h2 className="text-balance">{title}</h2>
         <ChevronDown
           aria-hidden="true"
@@ -51,7 +51,7 @@ function NavigationLinks({
                 href={href}
                 aria-current={isCurrent ? 'page' : undefined}
                 className={cn(
-                  'pointer-coarse:min-h-11 flex min-h-8 items-center rounded-md px-3 py-1 text-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                  'flex min-h-8 items-center rounded-md px-3 py-1 text-sm text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset pointer-coarse:min-h-11',
                   isCurrent && 'bg-muted font-medium text-foreground',
                 )}
               >
@@ -130,7 +130,7 @@ export function HelpNavigation({
             currentTarget.scrollTop > 0,
           )
         }
-        className="mt-3 min-h-0 space-y-2 overflow-y-auto pb-12 pt-3 [mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] data-[scrolled]:[mask-image:linear-gradient(to_bottom,transparent,black_40px,black_calc(100%-40px),transparent)] max-lg:hidden"
+        className="mt-3 min-h-0 space-y-2 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_calc(100%-40px),transparent)] pt-3 pb-12 data-[scrolled]:[mask-image:linear-gradient(to_bottom,transparent,black_40px,black_calc(100%-40px),transparent)] max-lg:hidden"
       >
         <NavigationLinks groups={groups} pathname={pathname} />
       </nav>

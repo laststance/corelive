@@ -21,7 +21,7 @@ export function InlineText({ text }: { text: string }) {
     <>
       <Pieces text={main} />
       {hint !== undefined && (
-        <span className="type-small mt-1.5 block leading-6 text-muted-foreground">
+        <span className="mt-1.5 block type-small leading-6 text-muted-foreground">
           <Pieces text={hint} />
         </span>
       )}
@@ -51,7 +51,7 @@ function Pieces({ text }: { text: string }) {
         return (
           <code
             key={key}
-            className="break-words rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.875em] text-foreground"
+            className="rounded-sm bg-muted px-1 py-0.5 font-mono text-[0.875em] break-words text-foreground"
           >
             <BreakablePath path={piece.text} />
           </code>

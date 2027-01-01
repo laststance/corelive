@@ -73,7 +73,7 @@ function FirstSteps() {
           >
             {index + 1}
           </span>
-          <div className="type-body min-w-0 leading-6">{step}</div>
+          <div className="min-w-0 type-body leading-6">{step}</div>
         </li>
       ))}
     </ol>
@@ -119,7 +119,7 @@ export function TodaySection({
             id="today-heading"
             ref={headingRef}
             tabIndex={-1}
-            className="type-h3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-sm type-h3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             Today
           </h2>
@@ -324,10 +324,10 @@ function TodayCount({ count, isExact }: { count: number; isExact: boolean }) {
   return (
     <p
       aria-live="polite"
-      className="type-h2 flex flex-wrap items-baseline gap-x-3 gap-y-1"
+      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 type-h2"
     >
       {isExact ? describeDayCount(count) : `${count} or more finished lines`}
-      <span className="type-body flex items-center gap-2 text-muted-foreground">
+      <span className="flex items-center gap-2 type-body text-muted-foreground">
         <span
           aria-hidden="true"
           className="size-3.5 rounded-[3px] border"

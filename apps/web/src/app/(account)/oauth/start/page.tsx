@@ -157,7 +157,7 @@ function KnownAccount({
       }
     >
       {email ? (
-        <p className="wrap-anywhere font-medium text-foreground">{email}</p>
+        <p className="font-medium wrap-anywhere text-foreground">{email}</p>
       ) : null}
       <p className="text-foreground">
         A Mac belongs to the first account that you connect it with.

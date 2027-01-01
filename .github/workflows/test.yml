@@ -61,7 +61,7 @@ jobs:
       - name: Check schema.ts matches the committed migrations 🧬
         run: bash apps/web/scripts/check-schema-drift.sh
       - name: Generate Icons 🎨
-        run: pnpm build:icons
+        run: pnpm build:assets
       # Coverage lives in the dedicated `coverage.yml` workflow so this gate
       # stays coverage-free and fast.
       - name: Run unit tests

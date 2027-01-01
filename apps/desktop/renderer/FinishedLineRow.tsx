@@ -54,11 +54,11 @@ export function FinishedLineRow<
     <li
       // "Show more" moves the focus here, so that the Tab key goes on with the new rows.
       tabIndex={-1}
-      className="border-t border-border pb-1 pt-3 outline-none first:border-t-0 focus-visible:ring-2 focus-visible:ring-ring"
+      className="border-t border-border pt-3 pb-1 outline-none first:border-t-0 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <p
         id={textId}
-        className="wrap-anywhere data-missing:text-muted-foreground whitespace-pre-wrap leading-5"
+        className="leading-5 wrap-anywhere whitespace-pre-wrap data-missing:text-muted-foreground"
         data-missing={line.title === null || undefined}
       >
         {line.title ?? 'The text of this line is on CoreLive Dashboard.'}

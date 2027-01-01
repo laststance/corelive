@@ -86,7 +86,7 @@ function CategoryRow({
       type="button"
       data-edit-category={category.id}
       aria-label={`Edit ${path}`}
-      className="pointer-coarse:min-h-11 flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
       onClick={onOpen}
     >
       {dot}
@@ -362,7 +362,7 @@ export function CategoryManageDialog({
             {form?.kind === 'create' ? (
               <div className="space-y-3">
                 {only === undefined ? (
-                  <h3 className="wrap-anywhere text-sm font-semibold">
+                  <h3 className="text-sm font-semibold wrap-anywhere">
                     {describeNewCategory(
                       categories.find(({ id }) => id === form.parentId),
                     )}
