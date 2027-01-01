@@ -15,8 +15,8 @@ vi.setConfig({ testTimeout: 30_000 })
 
 /**
  * Contract test for `scripts/reset-local-db.cjs`, the schema wipe behind `pnpm db:reset`
- * and `pnpm db:truncate`. It replaced the previous ORM's `migrate reset --force` and
- * drops every CoreLive schema, so even a bare `node scripts/reset-local-db.cjs`
+ * and `pnpm db:truncate`. It drops every CoreLive schema, so even a bare
+ * `node scripts/reset-local-db.cjs`
  * (skipping the package-script gate) must refuse a non-local URL before it opens a
  * connection. The refusal test never touches a database: the host uses the reserved
  * `.invalid` TLD, so even a broken gate could not reach a real server. The second block

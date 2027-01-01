@@ -1,5 +1,5 @@
 /**
- * Settings schema — the single source of truth (D2) for the core user
+ * Settings schema — the single source of truth for the core user
  * settings shape. `DEFAULT_SETTINGS` is `UserSettingsStateSchema.parse({})`
  * and `UserSettingsState` is `z.infer` of this schema, so the default values, the
  * runtime type, and cross-window validation can never drift apart. Used by the
@@ -7,7 +7,7 @@
  * clamping inbound payloads). Zod is already the project's validation idiom (oRPC
  * inputs), so this stays consistent.
  *
- * @module lib/schemas/settings
+ * @module settings
  */
 import { z } from 'zod'
 

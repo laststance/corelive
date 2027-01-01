@@ -94,7 +94,7 @@ async function seedCompletions(worker: WorkspaceWorkerClient): Promise<void> {
   }
 }
 
-/** Legacy control names of the fixture's `sync` switch, mapped onto the D2 status states. */
+/** Legacy control names of the fixture's `sync` switch, mapped onto the states of the sync status. */
 const SYNC_CONTROLS = [
   'local-only',
   'offline',
@@ -112,7 +112,7 @@ const SYNC_STATE = {
 } as const
 const INITIAL_SYNC: Record<EditorFixtureSpec['name'], SyncControl> = {
   'local-only': 'local-only',
-  // A deliberate sign-out detaches sync, which the controller reports as local-only (DA2).
+  // A deliberate sign-out detaches sync, which the controller reports as local-only.
   'signed-out': 'local-only',
   'session-expired': 'sign-in-required',
   attached: 'idle',
@@ -142,7 +142,7 @@ interface EditorFixtureHandle {
 }
 
 /**
- * Starts one headless editor fixture on a v2 device workspace served by the real worker (DX1).
+ * Starts one headless editor fixture on a v2 device workspace served by the real worker.
  *
  * Seeds the workspace for `name`, opens it through the worker (so a broken build fails here),
  * then serves the built editor with a stubbed `window.liveEditorAPI` bridge. Called by `main`
@@ -251,7 +251,7 @@ async function createEditorFixture(
     // After the snapshot itself, as in main.
     setTimeout(() => broadcast('openYear', false))
   }
-  /** Maps the fixture's legacy control names onto the D2 sync status object. */
+  /** Maps the fixture's legacy control names onto the sync status object. */
   const readySnapshot = async () => {
     const workspace = await worker.call('open', null)
     const state = SYNC_STATE[sync]
@@ -677,7 +677,7 @@ window.__offlineFixture={update,control:async(input)=>{const response=await fetc
 }
 
 /**
- * Entry point: parse, preflight, then serve one fixture or screenshot the chosen ones (DX1, DX3).
+ * Entry point: parse, preflight, then serve one fixture or screenshot the chosen ones.
  *
  * @throws {@link FixtureCliError} for every contract failure; `exitWithFixtureError` prints it.
  * @example await main()

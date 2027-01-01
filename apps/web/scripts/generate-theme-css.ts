@@ -151,7 +151,7 @@ type TokenCategory = 'neutral' | 'accent' | 'computedFg' | 'fixed' | 'heatmap'
  * - neutral — keep cathedral L (+ alpha), apply the family's neutral hue/chroma
  * - accent — the family signature color (cathedral makes `--ring`/sidebar primary === `--primary`)
  * - computedFg — pick AA-readable text for the accent it sits on (see FOREGROUND_OF)
- * - fixed — emit the cathedral value unchanged for ALL themes (warm chart/destructive identity, decision #15)
+ * - fixed — emit the cathedral value of the same mode for every derived theme (charts and destructive actions)
  * - heatmap — keep the cathedral L/C ramp, apply the family's hue path (handled separately)
  */
 const TOKEN_CATEGORY: Record<string, TokenCategory> = {
@@ -251,7 +251,7 @@ function ladderColor(
 /**
  * The OKLCH params the derivation needs — the seed fields of a derived theme,
  * minus identity/metadata. Structural so tests can exercise the derivation
- * without a registered family/id (none exist besides cathedral until T7).
+ * without a registered family/id.
  */
 export type DerivationSeed = Pick<
   DerivedTheme,

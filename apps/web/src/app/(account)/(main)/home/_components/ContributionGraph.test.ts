@@ -10,9 +10,9 @@ import {
 /**
  * The Activity heatmap shows a trailing one year, which lays out as 53 Sunday-
  * aligned week columns. These specs lock the sizing contract that lets the
- * heatmap sit full-content-width without a horizontal scrollbar (the bug Task 5
+ * heatmap sit full-content-width without a horizontal scrollbar (the bug that was
  * fixed by promoting it out of the half-width column) while still honoring the
- * DESIGN.md "Heatmap Cathedral D6" cell-size lock (12px min, 32px max).
+ * cell size of DESIGN.md, "The Heatmap Cathedral Rule" (12px min, 32px max).
  */
 const WEEKS_IN_TRAILING_YEAR = 53
 
@@ -91,7 +91,7 @@ describe('Activity heatmap sizing', () => {
       WEEKS_IN_TRAILING_YEAR,
     )
 
-    // Assert — cells cap at the DESIGN.md D6 maximum.
+    // Assert — cells cap at the maximum of DESIGN.md.
     expect(layout.rectSize).toBe(32)
     expect(layout.height).toBe(258)
   })
@@ -107,7 +107,7 @@ describe('Activity heatmap sizing', () => {
     )
 
     // Assert — the cell holds the floor and the grid stays wider than the card,
-    // so overflow-x-auto scrolls it (the only D6-legal behavior below ~770px).
+    // because no cell may be smaller than the minimum.
     expect(layout.rectSize).toBe(12)
     expect(layout.width).toBe(770)
     expect(layout.width).toBeGreaterThan(containerWidth)

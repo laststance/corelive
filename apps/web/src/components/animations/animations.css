@@ -30,7 +30,7 @@
     --color-danger: oklch(0.577 0.245 27.325);
   }
 
-  /* Match every dark theme — flat `dark` and future `*-dark` families (T7) — so
+  /* Match every dark theme — flat `dark` and every `*-dark` family — so
      colored-dark themes get the dark status palette instead of falling through to
      the light :root values on a dark surface. Mirrors the globals.css dark variant. */
   [data-theme$='dark'] {

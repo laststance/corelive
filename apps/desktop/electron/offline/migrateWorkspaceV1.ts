@@ -34,7 +34,7 @@ import { serverToLocalMap } from './categoryState'
 import { REGISTRY_OWNER_ID, registrySchema } from './OfflineAccountRegistry'
 import { uuidFrom } from './uuidFrom'
 
-/** Points where a test can kill the migration to prove it converges (EA9). */
+/** Points where a test can kill the migration to prove it converges. */
 export type MigrationStage =
   'before-v2-write' | 'after-v2-write' | 'before-registry-write'
 
@@ -44,7 +44,7 @@ interface MigrateWorkspaceV1Options {
   now?: () => number
   /** Pre-offline plaintext notes keyed by server category id (`WorkspaceService` legacy notes). */
   legacyNotes?: Record<string, string>
-  /** Receives the redacted C34 summary and failure lines: account ids and counts only (DX7). */
+  /** Receives the summary and the failure line. Neither holds writing, names of categories or emails. */
   log?: (line: string) => void
   /** Fault injection; a throw simulates a crash at that point. */
   faultPoint?: (stage: MigrationStage) => void | Promise<void>
@@ -59,7 +59,7 @@ type MigrateWorkspaceV1Result =
       workspace: OfflineWorkspace
       registry: DeviceRegistry
       summary: MigrationSummary | null
-      /** Recovery copies imported from a v1 file an older build changed (DX8). */
+      /** Recovery copies imported from a v1 file an older build changed. */
       importedFromOlderVersion: number
     }
   | {
@@ -84,14 +84,14 @@ type V1Registry = z.infer<typeof registrySchema>
 const V1_FILE_PATTERN = /^[a-f0-9]{64}\.json$/
 
 /**
- * Converts the v1 per-account workspaces into the one v2 device workspace (D7).
+ * Converts the v1 per-account workspaces into the one v2 device workspace.
  *
- * Wired nowhere yet: the step that switches the app to v2 calls it once before the first
- * v2 open. It only ever writes `workspaces/device.json` and `registry/device-registry.json`
- * (C32); v1 bytes are never touched. Reruns are idempotent: an existing v2 workspace is
+ * `OfflineEditorController.initialize` calls it at every start, before the workspace opens.
+ * It writes only the v2 workspace and the registry.
+ * It never touches the v1 files, so an older build still opens them. Reruns are idempotent: an existing v2 workspace is
  * kept, a missing registry is rebuilt, and v1 files an older build changed are imported as
- * recovery copies exactly once (DX8, EA13a). A corrupt or partial v1 source returns
- * `WORKSPACE_MIGRATION_FAILED` and never a fresh workspace (EA9, DX7).
+ * recovery copies exactly once. A corrupt or partial v1 source returns
+ * `WORKSPACE_MIGRATION_FAILED` and never a fresh workspace.
  *
  * @param options - Directory, clock, legacy notes, log sink and fault hook.
  * @returns The v2 workspace and registry, or the redacted failure description.
@@ -272,7 +272,7 @@ async function scanV1(directory: string): Promise<{
   }
 }
 
-/** Reads one v1 file; the checksum is of the file bytes, so any edit changes it (DX8). */
+/** Reads one v1 file; the checksum is of its text, so any edit changes it. */
 async function readV1Workspace(
   path: string,
   fileName: string,
@@ -374,7 +374,7 @@ async function ensureRegistry(
   if (current === 'invalid') return 'invalid'
   if (current) return current
   await faultPoint?.('before-registry-write')
-  // Legacy `locked` (no active account) stays detached; a bound active account stays attached (D7.3).
+  // Legacy `locked` (no active account) stays detached; a bound active account stays attached.
   const activeAccountId =
     v1Registry && v1Registry !== 'invalid' ? v1Registry.activeAccountId : null
   return file.initialize({
@@ -421,7 +421,7 @@ function describeWriting(workspace: OfflineWorkspaceV1) {
   return { drafts, completions }
 }
 
-/** Collects every category id a v1 workspace references anywhere (EA9). */
+/** Collects the category ids that the records of a v1 workspace need for their conversion. */
 function collectServerCategoryIds(workspace: OfflineWorkspaceV1): Set<number> {
   const ids = new Set<number>()
   const projection = (value: CompletionProjection | null | undefined): void => {
@@ -560,7 +560,7 @@ function untouchedCategory(
 /**
  * Converts the v1 categories (or seeds the default category on a fresh start).
  *
- * Ids with no live category stay referenced through a historical placeholder (EA9). A v1 file
+ * Ids that the v1 category list does not have stay referenced through a historical placeholder. A v1 file
  * with no live category at all also gets the seeded default, so there is always one to write in.
  *
  * @example const categories = convertCategories(conversion)
@@ -661,7 +661,7 @@ function convertDrafts(
 /**
  * Records one migration receipt per v1 file and collects the recovery copies they imply.
  *
- * C7: another account's writing is kept as recovery copies; nothing is sent to that account.
+ * Another account's unsent writing is kept as recovery copies; nothing is sent to that account.
  *
  * @param addCopy - Appends a recovery copy; the caller owns the deterministic id counter.
  * @returns The receipts, the v1 file checksums and how many unreadable files were preserved.
@@ -712,7 +712,7 @@ function recordV1Files(
 }
 
 /**
- * Keeps another account's unsent writing as recovery copies in the default category (C7).
+ * Keeps another account's unsent writing as recovery copies in `defaultCategoryId`.
  *
  * @example importOtherAccountWriting(otherWorkspace, defaultCategoryId, addCopy)
  */
@@ -773,7 +773,7 @@ function importLegacyNotes(
 /**
  * Offers each v1 draft left on a category that no longer exists as a recovery copy in the default category.
  *
- * The draft stays on its placeholder (EA9), but neither the picker nor the editor opens a
+ * The draft stays on its placeholder, but neither the picker nor the editor opens a
  * placeholder, so Details > Recovery copies is the only place the user can see and restore it.
  * Removed categories are skipped: Details lists them with their own Move writing repair.
  *
@@ -845,7 +845,7 @@ function convertBinding(conversion: Conversion): OfflineWorkspace['binding'] {
  * Converts completions, retired completions, the outbox, category moves and the checkpoint.
  *
  * A queued v1 entry was never offered to the server: it is re-derived from its completion.
- * Anything already offered keeps its exact bytes (EA3, P3).
+ * Anything already offered keeps its exact bytes, because the server may have stored it already.
  *
  * @example const records = convertRecords(conversion)
  */
@@ -916,7 +916,7 @@ function convertRecords(
 }
 
 /**
- * Counts what the migration carried over, for the redacted C34 summary (DX7).
+ * Counts what the migration carried over, for the redacted summary.
  *
  * @example const summary = buildSummary(conversion, 2, 3, 0)
  */
@@ -1073,7 +1073,7 @@ interface OlderImportContext {
 }
 
 /**
- * Imports what an older build wrote into v1 files after the upgrade (DX8, EA13a).
+ * Imports what an older build wrote into v1 files after the upgrade.
  * Changed files are compared by completion identity and line text; each checksum imports
  * once, v2 content is never overwritten and nothing is queued.
  */
@@ -1160,7 +1160,7 @@ function collectKnownLines(workspace: OfflineWorkspace): Set<string> {
   return knownLines
 }
 
-/** True when v2 or the archive already holds the completion identity (EA13a). */
+/** True when v2 or the archive already holds the completion identity. */
 function holdsCompletionIdentity(
   workspace: OfflineWorkspace,
   archivedIds: Set<string>,
@@ -1225,7 +1225,7 @@ function importOlderFile(
       )
   }
   for (const completion of Object.values(workspace.completions)) {
-    // Identity, not send state, decides what v2 lacks (EA13a).
+    // Identity, not send state, decides what v2 lacks.
     if (holdsCompletionIdentity(next, archivedIds, completion.id)) continue
     push(
       reverse.get(completion.categoryId) ?? defaultCategoryId,

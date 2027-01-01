@@ -56,25 +56,25 @@ type ControllerOptions = {
   mcpClient?: (token: string) => McpAccountClient
   /** Asks the server, without a sign-in, whether an account was deleted. */
   wasDeleted: (accountId: string) => Promise<boolean>
-  /** Pre-offline plaintext notes, imported once by the v1 migration (D7). */
+  /** Pre-offline plaintext notes, imported once by the v1 migration. */
   legacyNotes: () => Record<string, string>
   requestFlush: (generation: number) => Promise<boolean>
   /** Releases the editor's exit barrier after a flush that does not close the window (sign-out). */
   releaseEditorBarrier?: () => void
   onSnapshot: (snapshot: OfflineEditorSnapshot) => void
-  /** D3 step 4 against the default session (wraps `endLocalSession`). */
+  /** Removes the sign-in from the default session of this Mac (wraps `endLocalSession`). */
   endLocalSession: () => Promise<SessionEnd>
   registry?: OfflineAccountRegistry
   actor?: () => Actor
-  /** Redacted log sink: codes, ids and counts only (DX7). */
+  /** Redacted log sink: codes, ids, counts and file names, never writing, category names, emails or tokens. */
   log?: (line: string) => void
-  /** Bound on the best-effort remote revoke (D3 step 3). */
+  /** How long sign-out waits for the server to end the session. It goes on without an answer. */
   revokeTimeoutMs?: number
-  /** Bound on awaiting an in-flight sync request at sign-out (C9). */
+  /** Bound on awaiting an in-flight sync request at sign-out. */
   settleTimeoutMs?: number
 }
 
-/** Sign-out's remote revoke bound (D3 step 3). */
+/** How long sign-out waits for the server to end the session. */
 const REMOTE_REVOKE_TIMEOUT_MS = 5000
 
 /** How long the server's "no" about a deleted account is believed while sync does not work. */
@@ -84,10 +84,10 @@ const NOT_DELETED_MS = 60 * 60 * 1000
  * Owns the device workspace, the optional account attachment and background synchronization.
  *
  * Main creates one controller before opening the bundled panel. The editor is always
- * `ready` from local disk (or `recovery`); an account only adds sync (#216 D2). UI IPC must
+ * `ready` from local disk (or `recovery`); an account only adds sync (#216). UI IPC must
  * validate its window/frame before calling these generation-bound methods. A remembered or
  * payload-supplied account id never authenticates a request: `auth-set-user` is a trigger, and
- * the identity comes from an authenticated `account.whoami` call (EA2).
+ * the identity comes from an authenticated `account.whoami` call.
  * @example const controller = new OfflineEditorController(options); await controller.initialize()
  */
 export class OfflineEditorController {
@@ -107,7 +107,7 @@ export class OfflineEditorController {
   private clearTimer: ReturnType<typeof setTimeout> | null = null
   private snapshotSequence = 0
   private loopStatus: LoopStatus = 'syncing'
-  /** The verified identity of the session seen in this process run (EA1, state D). */
+  /** The verified identity of the session seen in this process run; it can be another account than the bound one. */
   private signedIn: { clerkId: string; email: string | null } | null = null
   /** One app-local identity per restored or newly offered connection prompt. */
   private connectPromptId = randomUUID()
@@ -218,7 +218,7 @@ export class OfflineEditorController {
   private pendingEmail: string | null = null
 
   /**
-   * The context the sync loop may use: only an attached account, never a bare session (EA1).
+   * The context the sync loop may use: only an attached account, never a bare session.
    * @example const syncContext = this.syncContext()
    */
   private syncContext(): SyncAccountContext | null {
@@ -340,7 +340,7 @@ export class OfflineEditorController {
 
   /**
    * Runs the v1 migration once, opens the device workspace from disk and, if an account is
-   * attached, starts optional sync. Never waits for the network (D1, D7, EA14).
+   * attached, starts optional sync. Never waits for the network.
    * @example await controller.initialize()
    */
   async initialize(): Promise<void> {
@@ -359,11 +359,11 @@ export class OfflineEditorController {
       }
       this.recovery = context
       if (!migrated.ok && !migrated.fileName.startsWith('device')) {
-        // The v1 source is unreadable: never a fresh workspace; the files stay as they are (EA9).
+        // The v1 source is unreadable: never a fresh workspace; the files stay as they are.
         await this.publishRecovery(migrated.code)
         return
       }
-      // EA1: a sign-out that crashed between detach and the session clear finishes first.
+      // A sign-out that crashed between detach and the session clear finishes first.
       if (this.registryState.signOutPending) await this.finishPendingSignOut()
       const view = await worker.call('open', null)
       this.context = context
@@ -470,11 +470,11 @@ export class OfflineEditorController {
   }
 
   /**
-   * Handles a trusted `auth-set-user` notification. The payload is only a trigger (EA2): main
-   * confirms the account through an authenticated call with the TokenBroker token, then decides
-   * between the Connect prompt (unbound Mac), attach (the bound account) and staying detached
-   * (a different account, C10). Calls are serialized.
-   * @param clerkId - The id the login window reported; never trusted on its own.
+   * Handles a trusted `auth-set-user` notification. The payload is only a trigger. For the attached
+   * account it wakes the sync. Otherwise main confirms the account through an authenticated call with
+   * the TokenBroker token, then decides between the Connect prompt (unbound Mac), attach (the bound
+   * account) and staying detached (a different account). Calls are serialized.
+   * @param clerkId - The id the login window reported; it never attaches an account on its own.
    * @example await controller.authenticated('user_123')
    */
   async authenticated(clerkId: string): Promise<void> {
@@ -545,7 +545,7 @@ export class OfflineEditorController {
     // A Connect that attached before the first sync pass wrote its binding still counts as bound.
     const boundTo = bound?.accountId ?? attached ?? null
     if (!boundTo || this.isDeleted(boundTo)) {
-      // DA4/EA2b: an unbound Mac waits for Connect; nothing is sent to the sync endpoints.
+      // An unbound Mac waits for Connect; nothing is sent to the sync endpoints.
       await this.offerConnect(who)
     } else if (boundTo === who.clerkId) {
       this.pendingEmail = who.email
@@ -556,7 +556,7 @@ export class OfflineEditorController {
       })
       this.loop.wake()
     } else if (attached) {
-      // C10: another account signed in over the bound one; detach and stay detached.
+      // Another account signed in over the bound one; detach and stay detached.
       await this.loop.stop()
       this.registryState = await this.registry.update({
         attachedAccountId: null,
@@ -574,7 +574,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * Shows the Connect prompt for a verified account on an unbound Mac (DA4, EA2b); clears the journal.
+   * Shows the Connect prompt for a verified account on an unbound Mac; clears the journal.
    * @param who - The verified identity from {@link handleSession}.
    * @example await this.offerConnect(who)
    */
@@ -660,7 +660,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * Confirms the signed-in account with an authenticated server call (EA2).
+   * Confirms the signed-in account with an authenticated server call.
    * @returns The server's `{ clerkId, email }`, or null when unverifiable or mismatched
    * (`AUTH_IDENTITY_MISMATCH` is logged without any identity).
    * @example const who = await this.verifyIdentity(payload.clerkId)
@@ -687,7 +687,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * Attaches the pending account after the user pressed Connect this Mac (DA4, EA2b). The binding
+   * Attaches the pending account after the user pressed Connect this Mac. The binding
    * is written by the first sync pass; nothing was sent before this. A Mac that belonged to a deleted
    * account forgets that one first, so all of its finished lines count as never sent.
    * @param promptId - The prompt shown by {@link accountStatus}.
@@ -704,7 +704,7 @@ export class OfflineEditorController {
       bound && this.isDeleted(bound.accountId) ? bound.accountId : null
     if (bound && !deletedId && bound.accountId !== pending.accountId)
       return false
-    // DA4: the progress count is every unsent keep, archived history included.
+    // The progress count is every unsent keep, archived history included.
     let total = await context.worker.call('pendingTotal', null)
     // Commits under the session lock: a session end that began meanwhile wins, and a newer sign-in
     // that replaced the prompt is never attached under the old account.
@@ -744,7 +744,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * Declines the pending Connect (DA4): the prompt is dropped and the session ends locally.
+   * Declines the pending Connect: the prompt is dropped and the session ends locally.
    * @param promptId - The prompt shown by {@link accountStatus}.
    * @returns The sign-out result; offline, the remote revoke is simply skipped.
    * @throws {@link WorkspaceWorkerError} if the prompt has been replaced or answered.
@@ -794,7 +794,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * What Settings ▸ Account renders (DA3, X1): derived from the registry, the binding and the
+   * What Settings ▸ Account renders: derived from the registry, the binding and the
    * session verified in this run.
    * @example const status = controller.accountStatus()
    */
@@ -822,13 +822,13 @@ export class OfflineEditorController {
   }
 
   /**
-   * One implementation behind `account.signOut` and `auth-logout` (C23, D3 steps 1-4).
+   * One implementation behind `account.signOut` and `auth-logout`. It runs these steps:
    * 1. flush the editor to disk (a failure cancels with no side effect, SIGNOUT_FLUSH_FAILED);
-   * 2. journal `signOutPending` (EA1), stop the loop (<= 5 s, C9) and persist the detach;
+   * 2. journal `signOutPending`, so the next start finishes what a crash cut off, stop the loop (<= 5 s) and persist the detach;
    * 3. best-effort remote revoke (<= 5 s; skipped offline, SIGNOUT_REMOTE_REVOKE_SKIPPED);
-   * 4. end the local session (origin-scoped storage + cookie sweep + read-back, DX6).
-   * The editor stays `ready` with identical content; the binding, outbox and `lastSyncedAt`
-   * are untouched (P3), also when a different account was signed in (state D).
+   * 4. end the local session (origin-scoped storage + cookie sweep + read-back).
+   * The editor stays `ready` with identical content. The binding, the outbox and `lastSyncedAt` stay
+   * for the next sign-in, also when a different account was signed in.
    * @returns `signed-out`, `signed-out-residual` (names/domains only) or `flush-failed`.
    * @example const result = await controller.signOut()
    */
@@ -885,7 +885,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * D3 steps 2-4 of {@link signOut}, under the session lock so no attach lands in between.
+   * Steps 2-4 of {@link signOut}, under the session lock so no attach lands in between.
    * @param generation - The controller generation the flush succeeded for.
    * @returns The session-end result, or `flush-failed` when the journal could not be written.
    * @example return this.withSessionLock(async () => this.endSession(generation))
@@ -930,14 +930,14 @@ export class OfflineEditorController {
     return this.finishPendingSignOut()
   }
 
-  /** Logs the cancelled sign-out; no state was changed (DX7). */
+  /** Logs that a sign-out was cancelled, and gives the answer for it. */
   private flushFailed(): SignOutResult {
     this.options.log?.('SIGNOUT_FLUSH_FAILED')
     return { status: 'flush-failed', code: 'SIGNOUT_FLUSH_FAILED' }
   }
 
   /**
-   * Runs D3 step 4 and clears the journal only when nothing survived (EA1, DX6). Called by
+   * Runs step 4 of {@link signOut} and clears the journal only when no sign-in cookie was left. Called by
    * {@link signOut}, by {@link initialize} for a marker left by a crash, and by
    * {@link clearAgain}.
    * @returns The session-end result.
@@ -968,7 +968,7 @@ export class OfflineEditorController {
           attachedAccountId: null,
         })
       } catch {
-        // The journal stays set, so the next launch (or Clear again) finishes the detach (EA1).
+        // The journal stays set, so the next launch (or Clear again) finishes the detach.
         this.options.log?.('SIGNOUT_DETACH_DEFERRED')
       }
     }
@@ -977,7 +977,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * The "Clear again" action after a residual result: reruns only D3 step 4 and its read-back.
+   * The "Clear again" action after a residual result: reruns only step 4 of {@link signOut}.
    * Called by the Settings IPC; serialized with sign-ins and sign-outs by the session lock.
    * @returns
    * - The sweep's result while a sign-out is journaled
@@ -1026,8 +1026,8 @@ export class OfflineEditorController {
   }
 
   /**
-   * Drops the finished first-upload progress once Settings has shown it, so the DA4 line
-   * "<N> keeps are on your Dashboard" appears once.
+   * Drops the finished first-upload progress once Settings has shown it, so the line
+   * that says what is on CoreLive Dashboard appears once.
    * @example controller.acknowledgeFirstUpload()
    */
   acknowledgeFirstUpload(): void {
@@ -1049,7 +1049,7 @@ export class OfflineEditorController {
   }
 
   /**
-   * Retries synchronization and due clearing; editing is never affected (D2). On the recovery
+   * Retries synchronization and due clearing; editing is never affected. On the recovery
    * screen, **Retry** opens the files on disk again instead, which replaces none of them.
    * @example controller.retrySync()
    */
@@ -1161,8 +1161,8 @@ export class OfflineEditorController {
   }
 
   /**
-   * Sync details data for the page reached from Settings ▸ Account (DA7, C31): the only place
-   * conflict and refusal items appear. Actions run as `syncDetailAction` commands.
+   * Conflicts, refusals and history of the category sync, for the page reached from Settings ▸ Account
+   * and for AI agents. Actions run as `syncDetailAction` commands.
    * @example const details = await controller.syncDetails(generation)
    */
   async syncDetails(generation: number) {
@@ -1406,8 +1406,8 @@ export class OfflineEditorController {
   }
 
   /**
-   * Derives the D2/X1 sync status. Detached (never attached, signed out, another account) is
-   * always `local-only`, so the editor shows only its save line (DA2); "sign in to sync" is
+   * Derives the sync status. Detached (never attached, signed out, another account) is
+   * always `local-only`, so the editor shows only its save line; "sign in to sync" is
    * reserved for an attached account whose session expired.
    * @example const sync = this.syncStatus(view)
    */

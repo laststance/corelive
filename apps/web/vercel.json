@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "pnpm build",
+  "git": { "deploymentEnabled": { "**": false, "main": true } },
   "regions": ["sin1"]
 }

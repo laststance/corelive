@@ -104,7 +104,7 @@ export class AtomicWorkspaceFile<T> {
       !/^[a-z0-9-]+$/.test(options.fileName)
     )
       throw new WorkspaceFileError('invalid')
-    // Account IDs are data, never filesystem paths; v2 passes a fixed, non-secret stem (E1).
+    // Account IDs are data, never filesystem paths; v2 passes a fixed, non-secret stem.
     const partition =
       options.fileName ??
       createHash('sha256').update(options.ownerId).digest('hex')
@@ -192,7 +192,7 @@ export class AtomicWorkspaceFile<T> {
   /**
    * Like {@link update}, but starts from `empty` when neither generation exists yet. Used by
    * files that appear lazily (the archive); an existing recovery copy without a primary is
-   * still evidence of a lost file, so it throws instead of starting fresh (EA14).
+   * still evidence of a lost file, so it throws instead of starting fresh.
    * @throws {@link WorkspaceFileError} `exists` when only the recovery copy is present.
    * @example await archive.updateOrInitialize(emptyArchive, (current) => merge(current))
    */

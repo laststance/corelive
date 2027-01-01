@@ -350,7 +350,7 @@ describe('v1 to v2 workspace migration', () => {
     ).toHaveLength(1)
   })
 
-  // Regression: /ship CodeRabbit review on PR #222 2026-11-03 — a v1 selection on a category that no longer exists migrated onto a placeholder that the editor could not open and whose finished lines never sync
+  // Regression: a v1 selection on a category that no longer exists migrated onto a placeholder that the editor could not open and whose finished lines never sync
   test('a v1 selection on a category that no longer exists opens the editor on General with its draft', async () => {
     // Arrange
     const directory = await installV1([
@@ -374,7 +374,7 @@ describe('v1 to v2 workspace migration', () => {
     ])
   })
 
-  // Regression: /ship CodeRabbit review on PR #222 2026-11-03 — a v1 draft on a category that no longer exists stayed on a hidden placeholder that neither the picker nor recovery could open
+  // Regression: a v1 draft on a category that no longer exists stayed on a hidden placeholder that neither the picker nor recovery could open
   test('a v1 draft on a category that no longer exists is offered as a recovery copy for General', async () => {
     // Arrange
     const base = v1Workspace('user_a')
@@ -427,7 +427,7 @@ describe('v1 to v2 workspace migration', () => {
     expect(result.workspace.migration.summary?.recoveryCopies).toBe(1)
   })
 
-  // Regression: /ship CodeRabbit review on PR #222 2026-11-03 — a v1 selection on a removed category migrated onto that category, where finished lines never sync
+  // Regression: a v1 selection on a removed category migrated onto that category, where finished lines never sync
   test('a v1 selection on a removed category opens the editor on General and keeps the removed draft', async () => {
     // Arrange
     const directory = await installV1([
@@ -453,7 +453,7 @@ describe('v1 to v2 workspace migration', () => {
     ])
   })
 
-  // Regression: /ship pass 7 adversarial review on PR #222 2026-11-03 — a v1 file with no live category fell back to a removed default without a draft, so the editor could not open
+  // Regression: a v1 file with no live category fell back to a removed default without a draft, so the editor could not open
   test('a v1 workspace whose categories are all removed migrates with a new General to write into', async () => {
     // Arrange
     const base = v1Workspace('user_a')
@@ -639,7 +639,7 @@ describe('v1 to v2 workspace migration', () => {
     ).toEqual(['backup-preserved', 'source-converted'])
   })
 
-  // Regression: /ship pre-landing review 2026-11-03 — an unreadable v1 path threw out of the migration.
+  // Regression: an unreadable v1 path threw out of the migration.
   test('a v1 entry that cannot be read at all is preserved as a backup instead of failing the migration', async () => {
     // Arrange
     const directory = await installV1([{ id: 'user_a' }])
@@ -902,7 +902,7 @@ describe('downgrade round trip (DX8, EA13a)', () => {
     )
   })
 
-  // Regression: /ship pre-landing review 2026-11-03 — the same line added to two v1 files was preserved twice.
+  // Regression: the same line added to two v1 files was preserved twice.
   test('the same line an older build added to two v1 files is preserved once', async () => {
     // Arrange
     const directory = await installV1([{ id: 'user_a' }, { id: 'user_b' }])

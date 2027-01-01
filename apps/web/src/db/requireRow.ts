@@ -1,8 +1,7 @@
 /**
  * Unwraps the one row an `INSERT`/`UPDATE`/`DELETE … RETURNING` must produce, throwing when the statement matched nothing.
  *
- * The former ORM's `update`, `delete` and `findUniqueOrThrow` raised `P2025` when no row matched;
- * drizzle silently returns `[]`. Call sites that relied on the throw route through this helper
+ * drizzle returns `[]` when no row matched, and throws nothing. Call sites that need the row call this,
  * so a vanished row still aborts the surrounding transaction / reaches the catch clause.
  *
  * @param rows - The array a drizzle `.returning()` (or a limited select) resolved to.

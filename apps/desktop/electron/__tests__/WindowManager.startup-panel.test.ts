@@ -3,7 +3,7 @@
  *
  * Exercises `WindowManager.openStartupPanel`, `restoreFromTray`, the login
  * window (`showLoginWindow` / `completeLogin` / `clearLoginHandoff`) and the
- * shared panel load-failure recovery (DT7 generalized to both the login window
+ * shared panel load-failure recovery (of the login window
  * and LiveEditor, including HTTP 4xx/5xx pages that Chromium reports through
  * `did-navigate`, never `did-fail-load`).
  *

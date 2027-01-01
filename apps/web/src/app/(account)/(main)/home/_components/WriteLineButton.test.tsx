@@ -31,7 +31,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-// Value: protects=the way from the Dashboard to the next line is one press; fails_when=the press opens nothing, or stays silent when CoreLive is not there; no_claim=what the Mac app does with the address (DeepLinkManager.test.ts).
+// Value: protects=the way from the Dashboard to the next line is one press; fails_when=the press opens nothing, or stays silent when CoreLive is not there; no_claim=what the Mac app does with the address (deep-link-manager.test.mjs).
 test('"Write a line in CoreLive" opens LiveEditor on a Mac and says what comes next', async () => {
   // Arrange
   openOn(MAC)

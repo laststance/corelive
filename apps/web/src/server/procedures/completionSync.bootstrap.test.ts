@@ -100,7 +100,7 @@ function findLines(
   ]
 }
 
-// Value: protects=a Mac always learns where the lines of a category are; fails_when=the answer is read in parts, and a category is in neither list or in both, so the Mac puts its lines into General; no_claim=what the Mac does with the answer, which categoryMerge.test.ts has.
+// Value: protects=a Mac always learns where the lines of a category are; fails_when=the answer is read in parts, and a category is in both lists or in neither; no_claim=what the Mac does with the answer, which the Mac app tests in apps/desktop/electron/offline/categorySync.test.ts.
 describeIfDb('the answer to a Mac while the categories change', () => {
   test('whenever Undo comes, Work is there or has its destination', async () => {
     // Arrange

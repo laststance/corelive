@@ -54,7 +54,7 @@ describe('credential-only desktop auth route', () => {
     expect(signOut).toHaveBeenCalledTimes(1)
   })
 
-  // Regression: /ship pre-landing review 2026-11-03 — clerk.signOut() clears the session, which
+  // Regression: clerk.signOut() clears the session, which
   // disposed the effect before the reply, so main waited out its 5 s revoke timeout.
   test('still reports signed-out to main when the session ends before the remote sign-out resolves', async () => {
     // Arrange
@@ -90,7 +90,7 @@ describe('credential-only desktop auth route', () => {
     expect(respond).toHaveBeenCalledWith({ ...revoke, status: 'signed-out' })
   })
 
-  // Regression: /ship pre-landing review 2026-11-03 (pass 2) — a failed remote sign-out after
+  // Regression: a failed remote sign-out after
   // the effect was disposed sent no reply at all.
   test('reports unavailable to main when the remote sign-out fails after the session effect was disposed', async () => {
     // Arrange

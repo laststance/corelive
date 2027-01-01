@@ -321,7 +321,7 @@ describe('ShortcutManager routing of native lone-modifier bindings', () => {
   test('notifies the user only once while the tap stays latch-blocked', () => {
     // Arrange: a latch-blocked engine + a configured lone-modifier binding, so
     // every registerGlobalShortcuts() hits the inactive branch. The OS toast must
-    // fire once, not once per attempt (startup + rebinds would spam) — codex #6.
+    // fire once, not once per attempt (startup + rebinds would spam).
     const { engine, isLatchBlocked } = createAvailableNativeEngineHarness()
     isLatchBlocked.mockReturnValue(true)
     const showNotification = vi.fn()
