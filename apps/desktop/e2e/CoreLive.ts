@@ -94,6 +94,8 @@ export class CoreLive {
         `--user-data-dir=${data}`,
         // The keychain of the Mac would ask the person at it.
         '--use-mock-keychain',
+        // The person at this Mac hears nothing.
+        '--mute-audio',
         // No name has an address, so nothing reaches the network.
         '--host-resolver-rules=MAP * ~NOTFOUND',
       ],

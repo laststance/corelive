@@ -2,12 +2,13 @@
  * Keeps CoreLive inside its own process while a test drives it.
  *
  * {@link makeHiddenCopy} puts this file before the built app in a copy of `CoreLive.app`. It replaces
- * only what leaves the app: the screen, the Dock, the menu bar, login items, global shortcuts, the
- * dialogs of macOS and the browser. Then it starts the unchanged `app.asar`. It is no part of the
+ * only what leaves the app: the screen, the Dock, the menu bar, sounds, login items, global shortcuts,
+ * the dialogs of macOS and the browser. Then it starts the unchanged `app.asar`. It is no part of the
  * app that people get.
  *
  * @module hidden
  */
+const childProcess = require('node:child_process')
 const { EventEmitter } = require('node:events')
 const Module = require('node:module')
 const { join } = require('node:path')
@@ -72,6 +73,12 @@ globalShortcut.register = (key) => Boolean(shortcuts.add(key))
 globalShortcut.isRegistered = (key) => shortcuts.has(key)
 globalShortcut.unregister = (key) => void shortcuts.delete(key)
 globalShortcut.unregisterAll = () => shortcuts.clear()
+
+// Sounds: `--mute-audio` silences the windows, and a program of macOS plays the sound of the shortcut.
+shell.beep = () => {}
+const { spawn } = childProcess
+childProcess.spawn = (program, ...rest) =>
+  spawn(program === '/usr/bin/afplay' ? '/usr/bin/true' : program, ...rest)
 
 // Other apps
 shell.openExternal = async () => {}

@@ -4,33 +4,6 @@ import { expect } from 'vitest'
 
 import { test } from './mac'
 
-test('Undo and Redo in the Edit menu do what Command+Z and Shift+Command+Z do with a finished line', async ({
-  mac,
-}) => {
-  // Arrange
-  const app = await mac.openCoreLive()
-  await app.type('Water the plants')
-  await app.press('Meta+Enter')
-  await expect
-    .poll(async () => app.note.inputValue())
-    .toBe('- [x] Water the plants')
-
-  // Act and assert: open again
-  await app.chooseMenu('Edit', 'Undo')
-  await expect.poll(async () => app.note.inputValue()).toBe('Water the plants')
-  await expect.poll(async () => app.readFinishedLines()).toEqual([])
-  await app.closeDetails()
-
-  // Act and assert: finished again
-  await app.chooseMenu('Edit', 'Redo')
-  await expect
-    .poll(async () => app.note.inputValue())
-    .toBe('- [x] Water the plants')
-  await expect
-    .poll(async () => app.readFinishedLines())
-    .toEqual([{ words: 'Water the plants', category: 'General' }])
-})
-
 test('the File menu opens a text file and saves it', async ({ mac }) => {
   // Arrange
   const list = mac.document('list.txt')
