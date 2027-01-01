@@ -164,7 +164,7 @@ export function createAppActions(options: ActionOptions) {
           )
         return windowAnswer(
           'the sign-in window',
-          'with Sign in in Settings ▸ Account',
+          'and that another window can cover it',
           result,
         )
       },

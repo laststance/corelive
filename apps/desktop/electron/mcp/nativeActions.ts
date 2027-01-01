@@ -341,7 +341,7 @@ export async function runNativeAction(
     open_live_editor: () =>
       windowAnswer(
         'LiveEditor',
-        'with its shortcut',
+        'or to open it with its shortcut',
         windows.openLiveEditorBehind(),
       ),
     hide_live_editor: async () => {
@@ -356,7 +356,7 @@ export async function runNativeAction(
     open_settings: () =>
       windowAnswer(
         'Settings',
-        'with CoreLive ▸ Settings...',
+        'or to open it with CoreLive ▸ Settings...',
         windows.openSettingsBehind(),
       ),
     open_dashboard: async () =>
@@ -405,7 +405,7 @@ export async function runNativeAction(
       app.showAboutPanel()
       return windowAnswer(
         'About CoreLive',
-        'with CoreLive ▸ About CoreLive',
+        'or to open it with CoreLive ▸ About CoreLive',
         'opened',
       )
     },
@@ -419,7 +419,7 @@ export async function runNativeAction(
       menu().showKeyboardShortcuts(host)
       return windowAnswer(
         'The list of keyboard shortcuts',
-        'with Help ▸ Keyboard Shortcuts',
+        'or to open it with Help ▸ Keyboard Shortcuts',
         'opened',
       )
     },

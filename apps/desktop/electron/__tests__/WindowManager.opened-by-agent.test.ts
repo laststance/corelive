@@ -603,6 +603,20 @@ test('the own sign-in of the person still goes when they open LiveEditor', () =>
   expect(mac.order).toEqual([liveEditor])
 })
 
+test('Settings whose first page cannot load opens at the next request', () => {
+  // Arrange
+  const windows = startCoreLive()
+  windows.openSettingsBehind()
+  find('settings.html').failLoading()
+
+  // Act
+  const answer = windows.openSettingsBehind()
+
+  // Assert
+  expect(answer).toBe('opened')
+  expect(find('settings.html').isVisible()).toBe(true)
+})
+
 test('Settings whose page dies before it is drawn opens at the next request', () => {
   // Arrange
   const windows = startCoreLive()

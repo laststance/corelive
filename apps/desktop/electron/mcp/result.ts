@@ -40,8 +40,8 @@ export function mcpSuccess(result: Record<string, unknown>): McpResult {
 
 /** Tells an agent where a window is now, and what to say to the person who did not get it in front.
  * @param name - The name that stands on the window.
- * @param way - How the person opens it themselves, which brings it to the front.
- * @example windowAnswer('Settings', 'with CoreLive ▸ Settings...', 'opened') // => { status: 'opened', place: 'behind', nextAction: '…' }
+ * @param way - How the person gets to it, after "Tell the user to click it".
+ * @example windowAnswer('Settings', 'or to open it with CoreLive ▸ Settings...', 'opened') // => { status: 'opened', place: 'behind', nextAction: '…' }
  */
 export function windowAnswer(
   name: string,
@@ -56,7 +56,7 @@ export function windowAnswer(
   return {
     status,
     place: 'behind',
-    nextAction: `${name} ${status === 'opening' ? 'opens in a moment' : 'is open'} behind the window in front, and the user kept the keyboard. Tell the user to click it, or to open it ${way}.`,
+    nextAction: `${name} ${status === 'opening' ? 'opens in a moment' : 'is open'} behind the window in front, and the user kept the keyboard. Tell the user to click it, ${way}.`,
   }
 }
 

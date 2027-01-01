@@ -1987,6 +1987,7 @@ export class WindowManager {
     const fail = (httpStatus?: number): void => {
       failed = true
       this.settingsNeedsReload = true
+      this.settingsIsLoading = false
       if (background && !settings.isVisible()) return
       this.recoverPanelFromLoadFailure(settings, {
         localEditor: true,
