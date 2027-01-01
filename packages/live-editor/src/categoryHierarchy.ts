@@ -19,7 +19,8 @@ function compareIdentity(left: CategoryIdentity, right: CategoryIdentity) {
 /**
  * Projects a flat category list into deterministic parent-first rows for category controls.
  *
- * @param categories - Current authoritative rows; missing parents remain visible as roots.
+ * @param categories - Current authoritative rows; missing parents remain visible as roots. None is left out, also one
+ * that stands inside a subcategory: nobody could open its note then.
  * @returns Ordered rows, ID lookup, and display paths without parsing user-entered slashes.
  * @example
  * const { ordered, paths } = createCategoryHierarchy(categories)
@@ -61,11 +62,13 @@ export function createCategoryHierarchy<T extends HierarchyCategory>(
       roots.push(category)
     }
   }
+  const withInside = (category: T): T[] => [
+    category,
+    ...(children.get(category.id) ?? []).flatMap(withInside),
+  ]
   return {
-    ordered: roots.flatMap((category) => [
-      category,
-      ...(children.get(category.id) ?? []),
-    ]),
+    // Two that stand in each other have no root, so they come last.
+    ordered: [...new Set([...roots.flatMap(withInside), ...sorted])],
     byId,
     paths,
   }

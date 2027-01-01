@@ -28,6 +28,7 @@ import {
   dropCategoryOperations,
   retireIntoCategory,
   fieldValue,
+  hasMovedUp,
   operationField,
   operationLocalIds,
   operationMarkerId,
@@ -114,11 +115,16 @@ function wireOperation(
       const destinationId = server(operation.destinationLocalId)
       if (typeof own !== 'number' || typeof destinationId !== 'number')
         return null
+      const { expected } = operation
+      const parentId = server(expected?.parentLocalId ?? null)
+      // A category that came back has a new id here. The next merge says again what this Mac knew.
+      if (parentId === undefined) return null
       return {
         operationId: operation.operationId,
         type: 'delete',
         serverId: own,
         destinationId,
+        ...(expected && { expected: { name: expected.name, parentId } }),
       }
     }
     case 'renameSet': {
@@ -239,6 +245,11 @@ function isOutdated(
         isOther(localId, 'name', name),
       )
     case 'create':
+      return (
+        !state.categories.some(({ id }) => id === operation.localId) ||
+        isOther(operation.localId, 'name', operation.name) ||
+        isOther(operation.localId, 'parentLocalId', operation.parentLocalId)
+      )
     case 'delete':
       return false
   }
@@ -469,6 +480,18 @@ function applyReceipt(
       return
     case 'invalid-parent':
     case 'forbidden': {
+      // Its new main category is one here, and could not become one there. The next merge decides with the new list.
+      if (
+        receipt.result === 'invalid-parent' &&
+        operation.type === 'reparent' &&
+        operation.parentLocalId !== null &&
+        binding.base[operation.parentLocalId]?.parentLocalId &&
+        state.categories.some(
+          ({ id, parentId }) =>
+            id === operation.parentLocalId && parentId === null,
+        )
+      )
+        return
       revertRefused(
         state,
         binding,
@@ -516,29 +539,44 @@ function applyAdopted(
   if (operation.type !== 'create') return
   const reverse = serverToLocalMap(binding)
   const holder = reverse.get(receipt.serverId)
+  // Whether a category has that name and place here now. It can have got them on the dashboard just now, and this one
+  // can have another name by now, or be gone.
+  const isSame = (localId: string): boolean => {
+    const category = state.categories.find(({ id }) => id === localId)
+    return (
+      category?.parentId === operation.parentLocalId &&
+      isSameName(category.name, operation.name)
+    )
+  }
   if (holder && !state.categories.some(({ id }) => id === holder)) {
     // The dashboard still has the category that was deleted here, and took the new one for it. When its deletion
     // can go first, a later merge sends the new one again, as one of its own.
+    // When another Mac has just given that one this name or place, the next merge takes the deletion back instead.
     const pair = { oldId: holder, newId: operation.localId }
-    if (!isInRing(state, binding, pair)) return
+    if (
+      isChangedElsewhere(binding, holder, receipt.current) ||
+      !isSame(operation.localId) ||
+      !isInRing(state, binding, pair)
+    )
+      return
     // Neither could go first, so the new one goes on in the place of the old one. What waits for it is asked again.
     dropCategoryOperations(state, holder)
     dropCategoryOperations(state, operation.localId)
     for (const base of Object.values(binding.base))
       if (base.parentLocalId === holder) base.parentLocalId = operation.localId
     dropBinding(binding, holder)
-  } else if (holder && holder !== operation.localId) {
-    dropCategoryOperations(state, operation.localId)
-    const local = state.categories.find(({ id }) => id === operation.localId)
-    const isSame =
-      !local ||
-      (local.parentId === operation.parentLocalId &&
-        isSameName(local.name, operation.name))
-    // The Dashboard category is already bound to another local one: this create was a duplicate. But when it got
-    // another name or place while the answer was lost, it is one of its own now.
-    if (isSame)
-      retireIntoCategory(state, operation.localId, holder, context.nextId)
-    return
+    binding.deletionReceipts[holder] = operation.localId
+  } else {
+    const isDuplicate = holder !== undefined && holder !== operation.localId
+    const isOneOfItsOwn =
+      !isSame(operation.localId) || hasMovedUp(binding, operation.localId)
+    if (isDuplicate || isOneOfItsOwn) {
+      dropCategoryOperations(state, operation.localId)
+      if (isDuplicate && !isOneOfItsOwn && isSame(holder))
+        retireIntoCategory(state, operation.localId, holder, context.nextId)
+      // Else a later merge sends it again, or asks.
+      return
+    }
   }
   binding.serverCategoryIds[operation.localId] = receipt.serverId
   binding.base[operation.localId] = {
@@ -549,6 +587,31 @@ function applyAdopted(
         ? null
         : (reverse.get(receipt.current.parentId) ?? null),
   }
+}
+
+/**
+ * Whether somebody has given a category another name or place since this Mac read the list.
+ *
+ * The deletion of its main category brings it to the top as well, and that is no choice of theirs.
+ *
+ * @example isChangedElsewhere(binding, booksId, receipt.current) // => true after another Mac has moved it
+ */
+function isChangedElsewhere(
+  binding: AccountBinding,
+  localId: string,
+  current: { name: string; parentId: number | null },
+): boolean {
+  const base = binding.base[localId]
+  if (!base) return false
+  const mainBefore =
+    base.parentLocalId === null
+      ? null
+      : binding.serverCategoryIds[base.parentLocalId]
+  const isMainGone = mainBefore === undefined && current.parentId === null
+  return (
+    !isSameName(base.name, current.name) ||
+    (current.parentId !== mainBefore && !isMainGone)
+  )
 }
 
 /**
@@ -579,7 +642,8 @@ function applyConflict(
           : (reverse.get(current.parentId) ?? null)
   const category = state.categories.find((item) => item.id === localId)
   const base = binding.base[localId]
-  if (base) setBaseFieldValue(base, fieldKey, serverValue)
+  // One that was deleted here meanwhile keeps what this Mac knew. So the merge sees that somebody changed it (#364).
+  if (base && category) setBaseFieldValue(base, fieldKey, serverValue)
   // Somebody else made the same change already, so there is nothing to ask. A parent that this Mac does not know
   // yet is another one.
   const isKnown =
@@ -674,6 +738,9 @@ function applyApplied(
       for (const base of Object.values(binding.base))
         if (base.parentLocalId === operation.localId) base.parentLocalId = null
       dropBinding(binding, operation.localId)
+      // Older finished lines went there with it. The category in between, where the person sent them first, can come
+      // back later.
+      binding.deletionReceipts[operation.localId] = operation.destinationLocalId
       return
     }
   }

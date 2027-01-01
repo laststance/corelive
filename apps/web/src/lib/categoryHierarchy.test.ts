@@ -34,6 +34,27 @@ describe('category hierarchy navigation', () => {
     ])
   })
 
+  test('leaves no category out, also one that stands too deep or in a circle, so its note can be opened', () => {
+    // Arrange
+    const deep = [
+      { id: 1, name: 'General', parentId: null },
+      { id: 2, name: 'Garden', parentId: 1 },
+      { id: 3, name: 'Work', parentId: 2 },
+      { id: 4, name: 'Home', parentId: 5 },
+      { id: 5, name: 'Books', parentId: 4 },
+    ]
+    // Act
+    const { ordered } = createCategoryHierarchy(deep)
+    // Assert
+    expect(ordered.map(({ name }) => name)).toEqual([
+      'General',
+      'Garden',
+      'Work',
+      'Home',
+      'Books',
+    ])
+  })
+
   test('distinguishes identical child names by parent without changing their spelling', () => {
     // Arrange / Act
     const paths = createCategoryHierarchy(categories).paths

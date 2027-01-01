@@ -37,6 +37,7 @@ export type Sign =
   | 'the Undo of a deletion on the website'
   /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
   | 'a line that another Mac has changed'
+  | 'a line that went with a deletion which was taken back'
   | 'a category that was deleted in two places'
   /** A category stands inside one that stands inside another. The list of the Mac does not show it. */
   | 'a third level'
@@ -211,6 +212,11 @@ export class World {
     side.seen = old.seen
     side.lastUndone = old.lastUndone
     for (const mark of old.changedCategories) side.changedCategories.add(mark)
+    for (const mark of old.madeMain) side.madeMain.add(mark)
+    for (const id of old.madeHere) side.madeHere.add(id)
+    for (const id of old.deletedHere) side.deletedHere.add(id)
+    for (const id of old.replacedHere) side.replacedHere.add(id)
+    for (const id of old.changedElsewhere) side.changedElsewhere.add(id)
   }
 
   private async changeLine(
@@ -331,23 +337,38 @@ export class World {
   ): Promise<void> {
     const { mac } = side
     if (act.do === 'make') {
-      if (act.inside !== null) need(side.find(act.inside))
+      const main = act.inside === null ? null : need(side.find(act.inside))
       const id = await mac.createCategory(act.name, act.inside ?? undefined)
       side.markOf(id)
+      side.madeHere.add(id)
+      if (main) this.noteNewMain(side, side.markOf(main.id))
       return
     }
-    const mark = side.markOf(need(side.find(act.category)).id)
+    const { id: here } = need(side.find(act.category))
+    const mark = side.markOf(here)
     if (act.do === 'delete') {
       const into = need(side.find(act.into))
+      const there = side.look.websiteIds[here]
       await mac.deleteCategory(act.category, act.into)
+      if (there !== undefined) side.deletedHere.add(there)
       return this.noteDeletion(mark, side.markOf(into.id))
     }
     if (act.do === 'rename') await mac.renameCategory(act.category, act.to)
     else {
-      if (act.inside !== null) need(side.find(act.inside))
+      const main = act.inside === null ? null : need(side.find(act.inside))
       await mac.moveCategory(act.category, act.inside)
+      if (main) this.noteNewMain(side, side.markOf(main.id))
     }
     side.changedCategories.add(mark)
+  }
+
+  /** The person has put a category into another one. When that is a subcategory on the website, it is a main one here
+   * now, and the website has to hear of it. */
+  private noteNewMain(side: MacSide, mark: number): void {
+    const there = this.website.categories.find(({ id }) =>
+      this.kinship.isSame(mark, this.websiteMark(id)),
+    )
+    if (there && there.parentId !== null) side.madeMain.add(mark)
   }
 
   /** Remembers where the writing of a deleted category belongs now. */
@@ -443,7 +464,17 @@ export class World {
     if (isComplete) {
       side.seenStep = this.step
       side.changedHere.clear()
-      side.changedCategories.clear()
+      // What waits for an answer has not been sent yet.
+      if (!side.look.questions) {
+        side.changedCategories.clear()
+        side.replacedHere.clear()
+      }
+      side.changedElsewhere.clear()
+      if (side.look.hasThirdLevel)
+        throw new Violation(
+          'all have the same categories',
+          `after a complete sync the ${side.name} has a category inside a subcategory`,
+        )
       checkAgreement(side, this.website)
     }
   }
@@ -512,18 +543,92 @@ export class World {
   ): void {
     for (const old of before.categories) {
       const now = after.categories.find(({ id }) => id === old.id)
-      const hasMovedUp =
-        now?.parentId === null &&
-        !after.categories.some(({ id }) => id === old.parentId)
+      const isOld = (mark: number): boolean =>
+        this.kinship.isSame(mark, this.websiteMark(old.id))
+      // Its main category is gone, or a new one of the person has taken its place. Or the person has made it a main
+      // one here, by putting another one into it.
+      const isMadeMain =
+        [...side.madeMain].some(isOld) &&
+        after.categories.some(({ parentId }) => parentId === old.id)
+      const isMainGone =
+        !after.categories.some(({ id }) => id === old.parentId) ||
+        side.replacedHere.has(old.parentId ?? -1)
+      const hasMovedUp = now?.parentId === null && (isMadeMain || isMainGone)
       const isSame =
         now?.name === old.name && (now.parentId === old.parentId || hasMovedUp)
-      const isChangedHere = [...side.changedCategories].some((mark) =>
-        this.kinship.isSame(mark, this.websiteMark(old.id)),
-      )
+      const isChangedHere = [...side.changedCategories].some(isOld)
       if (now && !isSame && !isChangedHere)
         throw new Violation(
           'nothing moves by itself',
           `a sync of the ${side.name} has made "${pathOf(now, after.categories)}" of the category "${pathOf(old, before.categories)}" on the website, and nobody has done that`,
+        )
+      if (now?.parentId === null)
+        for (const mark of side.madeMain)
+          if (isOld(mark)) side.madeMain.delete(mark)
+    }
+  }
+
+  /** Remembers for every other Mac which categories have got another name or place now, or are there again. */
+  private noteChangesElsewhere(
+    before: WebsiteLook,
+    after: WebsiteLook,
+    by: Device,
+  ): void {
+    for (const now of after.categories) {
+      const earlier = before.categories.find(({ id }) => id === now.id)
+      // The deletion of its main category brings it to the top, and that is no choice.
+      const hasMovedUp =
+        now.parentId === null &&
+        !after.categories.some(({ id }) => id === earlier?.parentId)
+      const isSame =
+        now.name === earlier?.name &&
+        (now.parentId === earlier.parentId || hasMovedUp)
+      if (isSame) continue
+      for (const side of this.macs.values())
+        if (side.name !== by) side.changedElsewhere.add(now.id)
+    }
+  }
+
+  /** A line that was finished just now goes with the deletion of this Mac, also when its category comes back. Another
+   * Mac with the same line never hears of that (#366). */
+  private noteLinesOfReturned(
+    before: WebsiteLook,
+    after: WebsiteLook,
+    side: MacSide,
+  ): void {
+    for (const { id, categoryId } of before.lines) {
+      const now = after.lines.find((line) => line.id === id)
+      const hasMoved =
+        side.deletedHere.has(categoryId) &&
+        after.categories.some((category) => category.id === categoryId) &&
+        now !== undefined &&
+        now.categoryId !== categoryId
+      const isOnAnother = [...this.macs.values()].some(
+        (other) =>
+          other !== side && other.look.finished.some((line) => line.id === id),
+      )
+      if (hasMoved && isOnAnother)
+        this.met.add('a line that went with a deletion which was taken back')
+    }
+  }
+
+  /** A category that the person has deleted on this Mac comes back only when somebody has changed it elsewhere. */
+  private checkReturns(side: MacSide): void {
+    for (const there of side.deletedHere) {
+      const now = this.website.categories.find(({ id }) => id === there)
+      const here = side.look.categories.find(
+        ({ id, isDeleted }) => !isDeleted && side.look.websiteIds[id] === there,
+      )
+      // Its deletion waits for an answer, or for another category.
+      if (now && !here) continue
+      side.deletedHere.delete(there)
+      // A new category of the person can have taken its place.
+      const isTheirs = here && side.madeHere.has(here.id)
+      if (isTheirs) side.replacedHere.add(there)
+      if (here && !isTheirs && !side.changedElsewhere.has(there))
+        throw new Violation(
+          'nothing comes back by itself',
+          `"${here.path}" was deleted on the ${side.name}, and a sync has brought it back, although nobody has changed it elsewhere`,
         )
     }
   }
@@ -537,9 +642,12 @@ export class World {
     this.website = after
     const side = by === 'website' ? null : this.side(by)
     this.lateChanges.note(before, after, this.step, side)
+    this.noteChangesElsewhere(before, after, by)
     if (side) {
       await side.refresh()
       this.linkCategories(side)
+      this.noteLinesOfReturned(before, after, side)
+      this.checkReturns(side)
       this.checkCategories(before, after, side)
     }
     for (const { look, name } of this.macs.values())
@@ -560,7 +668,13 @@ export class World {
       choice,
       () => `New name ${++this.ids}`,
     )
-    if (isDeletionGivenUp) this.met.add('a deletion that was given up')
+    if (isDeletionGivenUp) {
+      this.met.add('a deletion that was given up')
+      side.deletedHere.clear()
+    }
+    // A category that the person keeps has a new number here.
+    await side.refresh()
+    this.linkCategories(side)
     for (const { id } of side.look.categories)
       side.changedCategories.add(side.markOf(id))
     for (const words of answeredLines) {

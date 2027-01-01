@@ -29,8 +29,8 @@ import {
   displayValue,
   pathOf,
   pushHistory,
+  keepOnDashboard,
   setFieldValue,
-  dropBinding,
   type CategoryContext,
   type DeclinedMarker,
 } from './categoryState'
@@ -225,6 +225,8 @@ export function applySyncDetailAction(
     case 'use-mac-value': {
       if (!category || !syncField)
         throw new WorkspaceCommandError('record-unavailable')
+      if (syncField === 'parentLocalId')
+        assertCanStandIn(state, localId, marker.localValue)
       setFieldValue(category, syncField, marker.localValue)
       category.fieldRevisions[syncField]++
       clearMarker(binding, localId, field)
@@ -286,6 +288,27 @@ export function applySyncDetailAction(
   }
 }
 
+/**
+ * Checks that a category can go to the place that the person wanted for it.
+ *
+ * Its new main category can be a subcategory by now, and no list shows what stands in one.
+ *
+ * @throws {@link WorkspaceCommandError} the reason why it cannot go there.
+ * @example assertCanStandIn(state, booksId, workId)
+ */
+function assertCanStandIn(
+  state: OfflineWorkspace,
+  localId: string,
+  parentId: string | null,
+): void {
+  const verdict = validateCategoryAction(state.categories, {
+    type: 'reparent',
+    id: localId,
+    parentId,
+  })
+  if (!verdict.ok) throw new WorkspaceCommandError(verdict.reason)
+}
+
 /** The bound child whose name blocked the delete. */
 function blockingChild(
   state: OfflineWorkspace,
@@ -299,56 +322,4 @@ function blockingChild(
       binding.base[category.id]?.parentLocalId === deletedLocalId &&
       normalizeCategoryName(category.name) === normalizeCategoryName(childName),
   )
-}
-
-/**
- * Re-adds the category of a blocked delete locally, empty, under a new local id, when somebody keeps it.
- * The local delete's destination move stays for old records.
- *
- * @example keepOnDashboard(state, deletedLocalId, ctx)
- */
-function keepOnDashboard(
-  state: OfflineWorkspace,
-  deletedLocalId: string,
-  context: CategoryContext,
-): void {
-  const binding = state.binding!
-  const base = binding.base[deletedLocalId]
-  const serverId = binding.serverCategoryIds[deletedLocalId]
-  if (!base || serverId === undefined)
-    throw new WorkspaceCommandError('record-unavailable')
-  const newId = context.nextId()
-  const parentExists = base.parentLocalId
-    ? state.categories.some((category) => category.id === base.parentLocalId)
-    : true
-  state.categories.push({
-    id: newId,
-    name: base.name,
-    color: base.color,
-    isDefault: false,
-    parentId: parentExists ? base.parentLocalId : null,
-    removed: false,
-    historical: false,
-    notesOnly: false,
-    file: null,
-    fieldRevisions: { name: 0, color: 0, parentLocalId: 0 },
-  })
-  state.drafts[newId] = {
-    revision: 0,
-    rows: [{ id: context.nextId(), text: '' }],
-  }
-  dropBinding(binding, deletedLocalId)
-  binding.serverCategoryIds[newId] = serverId
-  binding.base[newId] = {
-    ...base,
-    parentLocalId: parentExists ? base.parentLocalId : null,
-  }
-  // Children the Dashboard still keeps under it return under the re-added category.
-  for (const child of state.categories) {
-    const childBase = binding.base[child.id]
-    if (childBase?.parentLocalId === deletedLocalId) {
-      childBase.parentLocalId = newId
-      child.parentId = newId
-    }
-  }
 }

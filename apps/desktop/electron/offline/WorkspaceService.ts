@@ -61,6 +61,7 @@ import {
 import { dailyLinesCategory, missingDailyLines } from './dailyLines'
 import {
   categoryThatTookOver,
+  dashboardCategory,
   effectiveCategory,
   openCategory,
   settledCategory,
@@ -785,6 +786,10 @@ export class WorkspaceService {
         row?.id ?? this.nextId(),
         settledCategory(state, record),
         row !== undefined,
+        dashboardCategory(
+          state,
+          record.categoryId ?? record.originalCategoryId,
+        ),
       )
     } else return
     delete state.retiredCompletions[completionId]
@@ -2396,10 +2401,18 @@ export class WorkspaceService {
         operation.completionId === completion.id &&
         failure === 'category-removed',
     )
+    // It can stand there only because the deletion of its category waits here, and that one can come back. Then this is
+    // a choice, and the dashboard has to hear of it.
+    const { remote } = completion
+    const isThereForNow =
+      remote !== null &&
+      remote.revision === completion.revision &&
+      remote.categoryId !== command.categoryId
     // Choosing the category it is in now sends a refused task again.
     if (
       effectiveCategory(state, completion.categoryId) === command.categoryId &&
-      !isRefused
+      !isRefused &&
+      !isThereForNow
     )
       return
     this.requireNoConflict(state, completion)

@@ -75,9 +75,7 @@ export function reparentRefusalResult(
  * deleteRefusalBody({ ok: false, reason: 'invalid-destination' }) // { result: 'invalid-parent' }
  * ```
  */
-export function deleteRefusalBody(
-  verdict: Extract<CategoryVerdict, { ok: false }>,
-):
+function deleteRefusalBody(verdict: Extract<CategoryVerdict, { ok: false }>):
   | {
       result: 'delete-blocked'
       reason: 'child-name-taken'
@@ -241,4 +239,56 @@ function judgeDelete<Id extends string | number>(
     rootNames.add(childName)
   }
   return { ok: true }
+}
+
+/** What a Mac knew of a category when it deleted it. */
+interface KnownCategory {
+  name: string
+  parentId: number | null
+}
+
+/** Finds what somebody has given a category since a Mac read it: another name, or else another place. */
+function findLaterChange(
+  known: KnownCategory,
+  now: KnownCategory,
+): { name: string } | { parentId: number | null } | null {
+  if (normalizeCategoryName(known.name) !== normalizeCategoryName(now.name))
+    return { name: now.name }
+  return known.parentId === now.parentId ? null : { parentId: now.parentId }
+}
+
+/**
+ * Finds the reason why the website refuses a deletion that a Mac sends, as the body of its receipt.
+ *
+ * The sync procedure of the website calls it, and the fake website of the Mac tests. Somebody who gave the category
+ * another name or place after the Mac had read it wants to keep it, so that is a `conflict` (#364).
+ *
+ * @param categories - Every category of the person on the website.
+ * @param target - The one to delete.
+ * @param operation - Where its lines go, and what the Mac knew. A Mac before 0.40.0 does not send that.
+ * @returns The refusal, or null when the deletion can go.
+ * @example findDeletionRefusal(rows, work, { destinationId: 1 }) // => null
+ */
+export function findDeletionRefusal(
+  categories: readonly ValidatedCategory<number>[],
+  target: ValidatedCategory<number>,
+  operation: { destinationId: number; expected?: KnownCategory },
+):
+  | ReturnType<typeof deleteRefusalBody>
+  | { result: 'forbidden' }
+  | {
+      result: 'conflict'
+      current: NonNullable<ReturnType<typeof findLaterChange>>
+    }
+  | null {
+  if (target.isDefault) return { result: 'forbidden' }
+  const current =
+    operation.expected && findLaterChange(operation.expected, target)
+  if (current) return { result: 'conflict', current }
+  const verdict = validateCategoryAction(categories, {
+    type: 'delete',
+    id: target.id,
+    destinationId: operation.destinationId,
+  })
+  return verdict.ok ? null : deleteRefusalBody(verdict)
 }

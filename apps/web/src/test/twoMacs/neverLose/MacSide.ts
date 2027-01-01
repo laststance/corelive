@@ -100,6 +100,18 @@ export class MacSide {
   readonly changedHere = new Map<string, ShownRecord>()
   /** The marks of the categories that got another name or place here since the last sync, also by an answer. */
   readonly changedCategories = new Set<number>()
+  /** The marks of the subcategories of the website into which the person has put another category here. Only a main
+   * category can have one, so the person has made them main ones on this Mac. */
+  readonly madeMain = new Set<number>()
+  /** The ids here of the categories that the person has made on this Mac. */
+  readonly madeHere = new Set<string>()
+  /** The numbers on the website of the categories that the person has deleted here, as long as the website has them. */
+  readonly deletedHere = new Set<number>()
+  /** The numbers on the website of those whose place a new category of the person has taken. For the person the old one
+   * is deleted, so its subcategories go to the top as with each deletion. */
+  readonly replacedHere = new Set<number>()
+  /** The numbers on the website of the categories that got another name or place elsewhere since the last sync. */
+  readonly changedElsewhere = new Set<number>()
   /** The line that the last Undo opened, for Redo. */
   lastUndone: OfflineCompletion | null = null
   look!: MacLook
@@ -168,7 +180,10 @@ export class MacSide {
         work.sendable +
         work.uncertain.length +
         Object.keys(categoryOutbox).length,
-      hasThirdLevel: shown.length < known.length,
+      hasThirdLevel: known.some(({ parentId }) => {
+        const main = known.find(({ id }) => id === parentId)
+        return main !== undefined && main.parentId !== null
+      }),
       hasRefusedCategory: Object.values(binding?.declined ?? {}).some(
         (fields) => fields.create?.kind === 'invalid-parent',
       ),

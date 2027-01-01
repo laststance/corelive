@@ -390,7 +390,7 @@ export const MAC_SETTINGS: ReferencePage = {
         },
         {
           name: 'Choose another name',
-          text: 'Opens a field for a name that is not used yet.',
+          text: 'Opens a field for a name that is not used yet. When it is the only button, CoreLive Dashboard has the name for another category still, and the new one waits on this Mac.',
           also: ['Rename'],
         },
         { name: 'New name', text: 'The field for that name.' },

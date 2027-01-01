@@ -55,6 +55,10 @@ export const CategoryOperationSchema = z.discriminatedUnion('type', [
   operationIdentity.extend({
     type: z.literal('delete'),
     destinationLocalId: identity,
+    /** What this Mac knew. Somebody who has changed it since wants to keep the category. */
+    expected: z
+      .object({ name: categoryName, parentLocalId: nullableLocalId })
+      .optional(),
   }),
   z.object({
     operationId: identity,
@@ -105,6 +109,10 @@ export const CategoryWireOperationSchema = z.discriminatedUnion('type', [
     type: z.literal('delete'),
     serverId,
     destinationId: serverId,
+    /** CoreLive for Mac sends it since 0.40.0. */
+    expected: z
+      .object({ name: categoryName, parentId: nullableServerId })
+      .optional(),
   }),
   wireIdentity.extend({
     type: z.literal('renameSet'),

@@ -31,7 +31,7 @@ import type {
   OfflineWorkspace,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
-import { deriveChanges } from './categoryChanges'
+import { deriveChanges, isSameName } from './categoryChanges'
 import {
   baseFieldValue,
   clearMarker,
@@ -39,7 +39,10 @@ import {
   dropCategoryOperations,
   entryTouches,
   fieldValue,
+  findDestination,
   getMarker,
+  hasMovedUp,
+  keepOnDashboard,
   liveCategories,
   operationField,
   operationMarkerId,
@@ -54,6 +57,7 @@ import {
   SUPPRESSING_KINDS,
   type CategoryContext,
 } from './categoryState'
+import { dashboardCategory } from './effectiveCategory'
 
 /** What the server told the desktop about one account's categories. */
 export interface CategoryMergeInput {
@@ -115,9 +119,34 @@ export function mergeCategories(
   )
 
   bindServerCategories(state, binding, serverLive, context)
-  mirrorServerDeletions(state, binding, serverById, input.deletions, context)
+  const moved = mirrorServerDeletions(
+    state,
+    binding,
+    serverById,
+    input.deletions,
+    context,
+  )
+  const keptElsewhere = keepChangedElsewhere(
+    state,
+    binding,
+    serverById,
+    context,
+  )
   syncFields(state, binding, serverById)
-  validateMergedSet(state, binding)
+  // All names and places are the ones of now. One that got a main category meanwhile was put there on purpose.
+  for (const category of moved)
+    if (category.parentId === null && liveCategories(state).includes(category))
+      askAboutNamesake(state, binding, category)
+  for (const category of keptElsewhere)
+    askAboutNamesake(state, binding, category)
+  for (const category of liveCategories(state)) {
+    if (!hasMovedUp(binding, category.id)) continue
+    // The dashboard has it now, or somebody has put it somewhere here.
+    if (binding.serverCategoryIds[category.id] || category.parentId !== null)
+      clearMarker(binding, category.id, 'parentLocalId')
+    else askAboutNamesake(state, binding, category)
+  }
+  validateMergedSet(state, binding, context)
   const isListed = (localId: string): boolean =>
     serverById.has(binding.serverCategoryIds[localId] ?? -1)
   replaceQueuedOperations(
@@ -154,6 +183,8 @@ function bindServerCategories(
     const match = liveCategories(state).find(
       (category) =>
         binding.serverCategoryIds[category.id] === undefined &&
+        !(isAskedAbout(binding, category) && hasNamesake(state, category)) &&
+        !hasMovedUp(binding, category.id) &&
         (server.isDefault
           ? category.isDefault
           : !category.isDefault &&
@@ -214,7 +245,8 @@ function mirrorServerDeletions(
   serverById: Map<number, EditorCategory>,
   deletions: { sourceId: number; destinationId: number }[],
   context: CategoryContext,
-): void {
+): LocalCategory[] {
+  const moved: LocalCategory[] = []
   const next = new Map(
     deletions.map((entry) => [entry.sourceId, entry.destinationId] as const),
   )
@@ -222,13 +254,15 @@ function mirrorServerDeletions(
   for (const [localId, serverId] of Object.entries(binding.serverCategoryIds)) {
     if (serverById.has(serverId)) continue
     const local = state.categories.find((category) => category.id === localId)
+    const chain = walkDeletionChain(serverId, next, serverById, serverToLocal)
     if (!local) {
       // Deleted on both sides: the intent is satisfied.
+      if (chain.local)
+        noteDeletedOnBothSides(state, binding, localId, chain.local)
       dropCategoryOperations(state, localId)
       dropBinding(binding, localId)
       continue
     }
-    const chain = walkDeletionChain(serverId, next, serverById, serverToLocal)
     let destination = chain.local
     if (!destination) {
       destination = state.categories.find(
@@ -248,6 +282,8 @@ function mirrorServerDeletions(
     for (const child of state.categories)
       if (child.parentId === localId) {
         child.parentId = null
+        moved.push(child)
+        rememberMovedUp(binding, child)
         const childBase = binding.base[child.id]
         if (childBase?.parentLocalId === localId) childBase.parentLocalId = null
       }
@@ -267,6 +303,36 @@ function mirrorServerDeletions(
     }
     dropBinding(binding, localId)
   }
+  return moved
+}
+
+/**
+ * Remembers where the dashboard has the finished lines of a category that was deleted here and there.
+ *
+ * Older lines went where the dashboard's deletion sent them. A newer one goes with the deletion of this Mac, and is
+ * asked about when the two sent it into different categories.
+ *
+ * @param destination - The category that took the lines on the dashboard.
+ * @example noteDeletedOnBothSides(state, binding, workId, gardenId)
+ */
+function noteDeletedOnBothSides(
+  state: OfflineWorkspace,
+  binding: AccountBinding,
+  localId: string,
+  destination: string,
+): void {
+  const chosen = findDestination(state, binding, localId)
+  if (chosen !== null && chosen !== destination)
+    for (const [id, completion] of Object.entries(state.completions)) {
+      const { remote } = completion
+      // An earlier deletion can have brought the line there.
+      if (remote && dashboardCategory(state, remote.categoryId) === localId)
+        state.completions[id] = {
+          ...completion,
+          remote: { ...remote, categoryId: chosen },
+        }
+    }
+  binding.deletionReceipts[localId] = destination
 }
 
 /**
@@ -294,6 +360,78 @@ function walkDeletionChain(
     current = next.get(current)
   }
   return { cyclic: false }
+}
+
+/**
+ * Takes back the deletion of a category that has got another name or place elsewhere since (#364).
+ *
+ * Somebody wants to keep it then. What was written in it stays where the deletion had put it. Another color alone
+ * is no reason. Neither is the top, when its main category is gone: nobody has chosen that place.
+ *
+ * @returns The categories that came back.
+ * @example keepChangedElsewhere(state, binding, serverById, context)
+ */
+function keepChangedElsewhere(
+  state: OfflineWorkspace,
+  binding: AccountBinding,
+  serverById: Map<number, EditorCategory>,
+  context: CategoryContext,
+): LocalCategory[] {
+  const all: LocalCategory[] = []
+  const serverToLocal = serverToLocalMap(binding)
+  for (const [localId, serverId] of Object.entries(binding.serverCategoryIds)) {
+    const server = serverById.get(serverId)
+    const base = binding.base[localId]
+    if (!server || !base || state.categories.some(({ id }) => id === localId))
+      continue
+    const parentLocalId =
+      server.parentId === null
+        ? null
+        : (serverToLocal.get(server.parentId) ?? null)
+    // Compared by the ids of the website, because a main category that came back just now has a new one here.
+    const mainBefore = base.parentLocalId
+      ? (binding.serverCategoryIds[base.parentLocalId] ?? null)
+      : null
+    const isMainGone =
+      base.parentLocalId !== null && !serverById.has(mainBefore ?? -1)
+    const isMoved =
+      server.parentId !== mainBefore &&
+      !(server.parentId === null && isMainGone)
+    if (isSameName(server.name, base.name) && !isMoved) continue
+    binding.base[localId] = {
+      name: server.name,
+      color: server.color,
+      parentLocalId,
+    }
+    // They go back into it too. One of them can have been moved to the top by hand, so History names each that does.
+    const subcategories = state.categories.filter(
+      ({ id, parentId }) =>
+        parentId === null &&
+        serverById.get(binding.serverCategoryIds[id] ?? -1)?.parentId ===
+          serverId,
+    )
+    const kept = keepOnDashboard(state, localId, context)
+    all.push(kept)
+    for (const { id, parentId } of subcategories)
+      if (parentId === kept.id)
+        pushHistory(state, context, {
+          kind: 'reverted',
+          categoryPath: pathOf(state, id),
+          field: 'parentLocalId',
+          macValue: null,
+          dashboardValue: kept.id,
+          reason: 'changed-elsewhere',
+        })
+    pushHistory(state, context, {
+      kind: 'reverted',
+      categoryPath: pathOf(state, kept.id),
+      field: 'delete',
+      macValue: null,
+      dashboardValue: null,
+      reason: 'changed-elsewhere',
+    })
+  }
+  return all
 }
 
 /**
@@ -382,6 +520,26 @@ function syncField(
 }
 
 /**
+ * Brings each category to the top whose main category is gone. No list would show it inside that one.
+ *
+ * Its main category can be deleted here while that deletion waits, and it brings the subcategories there too. One that
+ * was deleted elsewhere, and still has writing, also comes out of a main category that is none any more. It takes no
+ * part in the rules of the merged set, so nobody is asked about it.
+ *
+ * @example bringToTop(state, binding)
+ */
+function bringToTop(state: OfflineWorkspace, binding: AccountBinding): void {
+  for (const category of state.categories) {
+    const main = state.categories.find(({ id }) => id === category.parentId)
+    const isInPlace = main && (!category.removed || main.parentId === null)
+    if (category.parentId === null || isInPlace) continue
+    category.parentId = null
+    if (!category.removed && !category.historical)
+      askAboutNamesake(state, binding, category)
+  }
+}
+
+/**
  * EA5: after every merge the shared validator runs over the whole set. A desired local value
  * that now collides with an applied server value is not applied locally: the category shows the
  * server (base) value and the desired value becomes a "Choose another name" row.
@@ -391,34 +549,152 @@ function syncField(
 function validateMergedSet(
   state: OfflineWorkspace,
   binding: AccountBinding,
+  context: CategoryContext,
 ): void {
   for (let pass = 0; pass < 8; pass++) {
+    bringToTop(state, binding)
     const set = liveCategories(state)
     const problems = validateCategorySet(set)
     if (!problems.length) return
     let changed = false
     for (const problem of problems) {
+      const target = set.find(({ id }) => id === problem.id)!
+      // The Mac asks about one of the two already, so the other one keeps its name and place.
+      const isAsked =
+        problem.reason === 'name-taken-local' &&
+        set.some(
+          (category) =>
+            isAskedAbout(binding, category) &&
+            category.parentId === target.parentId &&
+            isSameName(category.name, target.name),
+        )
+      if (isAsked) continue
       const culprit = pickCulprit(set, binding, problem)
-      if (!culprit) continue
+      if (!culprit) {
+        // The dashboard moved the main category of a new one into another one. It cannot stay on a third level,
+        // where no list shows it (#384).
+        if (
+          problem.reason === 'invalid-parent' &&
+          binding.serverCategoryIds[target.id] === undefined
+        ) {
+          pushHistory(state, context, {
+            kind: 'reverted',
+            categoryPath: target.name,
+            field: 'parentLocalId',
+            macValue: target.parentId,
+            dashboardValue: null,
+            reason: 'invalid-parent',
+          })
+          target.parentId = null
+          rememberMovedUp(binding, target)
+          askAboutNamesake(state, binding, target)
+          changed = true
+        }
+        continue
+      }
       const base = binding.base[culprit.id]!
       const field: CategoryField =
         problem.reason === 'name-taken-local' && culprit.name !== base.name
           ? 'name'
           : 'parentLocalId'
       const desired = fieldValue(culprit, field)
+      // The Mac asks about the place of its new main category, so this move waits for the same answer.
+      const isBehindQuestion =
+        culprit.parentId !== null &&
+        getMarker(binding, culprit.parentId, 'parentLocalId')?.kind ===
+          'name-taken'
+      const kind =
+        problem.reason === 'name-taken-local'
+          ? 'name-taken'
+          : isBehindQuestion
+            ? 'conflict'
+            : 'invalid-parent'
       setMarker(binding, culprit.id, field, {
-        kind:
-          problem.reason === 'name-taken-local'
-            ? 'name-taken'
-            : 'invalid-parent',
+        kind,
         localValue: desired,
         serverValue: baseFieldValue(base, field),
       })
+      if (kind === 'invalid-parent')
+        pushHistory(state, context, {
+          kind: 'reverted',
+          categoryPath: culprit.name,
+          field,
+          macValue: desired,
+          dashboardValue: baseFieldValue(base, field),
+          reason: kind,
+        })
       setFieldValue(culprit, field, baseFieldValue(base, field))
       changed = true
     }
     if (!changed) return
   }
+}
+
+/**
+ * Lets the Mac ask for another name when a category came to a name or a place that another one has already.
+ *
+ * The question is about the one that the dashboard does not have yet. Without it, the two would become one.
+ *
+ * @example askAboutNamesake(state, binding, books)
+ */
+function askAboutNamesake(
+  state: OfflineWorkspace,
+  binding: AccountBinding,
+  category: LocalCategory,
+): void {
+  for (const other of liveCategories(state)) {
+    if (
+      other.id === category.id ||
+      other.parentId !== category.parentId ||
+      !isSameName(other.name, category.name) ||
+      isAskedAbout(binding, other)
+    )
+      continue
+    const added = [category, other].find(
+      ({ id }) => binding.serverCategoryIds[id] === undefined,
+    )
+    if (added)
+      setMarker(binding, added.id, 'name', {
+        kind: 'name-taken',
+        localValue: added.name,
+        serverValue: null,
+      })
+  }
+}
+
+/**
+ * Remembers that nobody put a new category at the top, until the dashboard has it.
+ *
+ * Another one can get its name there later, when the connection breaks before the new one is sent.
+ */
+function rememberMovedUp(binding: AccountBinding, { id }: LocalCategory): void {
+  if (binding.serverCategoryIds[id] !== undefined) return
+  setMarker(binding, id, 'parentLocalId', {
+    kind: 'invalid-parent',
+    localValue: null,
+    serverValue: null,
+  })
+}
+
+/** Whether another category has the same name and place on this Mac. */
+function hasNamesake(
+  state: OfflineWorkspace,
+  category: LocalCategory,
+): boolean {
+  return liveCategories(state).some(
+    (other) =>
+      other.id !== category.id &&
+      other.parentId === category.parentId &&
+      isSameName(other.name, category.name),
+  )
+}
+
+/** Whether the Mac asks about the name of a category that the dashboard does not have yet. */
+function isAskedAbout(binding: AccountBinding, { id }: LocalCategory): boolean {
+  return (
+    binding.serverCategoryIds[id] === undefined &&
+    getMarker(binding, id, 'name') !== undefined
+  )
 }
 
 /** Picks the bound category with an unsent local change that causes the violation. */
@@ -437,7 +713,7 @@ function pickCulprit(
             normalizeCategoryName(category.name) ===
               normalizeCategoryName(target.name),
         )
-      : [target]
+      : [target, ...set.filter(({ id }) => id === target.parentId)]
   return group.find((category) => {
     const base = binding.base[category.id]
     if (!base || binding.serverCategoryIds[category.id] === undefined)
