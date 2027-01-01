@@ -62,8 +62,8 @@ export class SyncLoop {
   private isUnreached = false
   private abort: AbortController | null = null
   private runPromise: Promise<void> | null = null
-  /** Whether this pass sent category operations, so a quick follow-up pass re-derives. */
-  private sentCategories = false
+  /** Whether the dashboard took a category operation in this pass, so a quick follow-up pass re-derives. */
+  private tookCategories = false
 
   constructor(private readonly options: LoopOptions) {}
 
@@ -201,7 +201,7 @@ export class SyncLoop {
     transport: CompletionSyncTransport,
     signal: AbortSignal,
   ): Promise<void> {
-    this.sentCategories = false
+    this.tookCategories = false
     for (let batch = 0; batch < 8 && this.current(context); batch++) {
       if (!(await this.sendCategoryBatch(context, transport, signal))) break
     }
@@ -262,8 +262,8 @@ export class SyncLoop {
     }
     this.options.onStatus('idle', context.generation)
     this.failures = 0
-    // A receipt can change the merge base (adopt, revert); re-derive on a quick follow-up pass.
-    if (sendable || this.sentCategories) outcome.delay = 20
+    // A receipt can change the merge base (adopt, conflict); re-derive on a quick follow-up pass.
+    if (sendable || this.tookCategories) outcome.delay = 20
   }
 
   /** Acquires a short-lived capability without making local editor availability depend on it.
@@ -398,7 +398,6 @@ export class SyncLoop {
       ...frozen.flatMap((entry) => (entry.wire ? [entry.wire] : [])),
     ]
     if (!operations.length) return false
-    this.sentCategories = true
     const ids = operations.map((operation) => operation.operationId)
     let receipts: SyncOutcome[]
     try {
@@ -414,6 +413,15 @@ export class SyncLoop {
       )
     }
     this.assertCategoryReceipts(receipts, ids)
+    // A change that the dashboard refuses each time would go up again at once, and without an end.
+    // After a repeated request the changes since then are not in the queue yet, so they need the quick sync too.
+    this.tookCategories ||=
+      replay.length > 0 ||
+      receipts.some(
+        (receipt) =>
+          receipt.kind === 'category' &&
+          ['applied', 'adopted', 'conflict'].includes(receipt.result),
+      )
     // A receipt that arrives after detach still retires its own operations.
     await this.commitCategoryReceipts(context, receipts)
     // A short answer means uncertainty; the next pass recovers it instead of hammering.

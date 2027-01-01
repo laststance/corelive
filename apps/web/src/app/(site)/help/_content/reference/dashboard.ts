@@ -147,7 +147,7 @@ export const DASHBOARD: ReferencePage = {
           covers: [],
           text: 'Opens the day with its finished lines. Point at it to see how many there are.',
           fromData: [
-            'HeatmapGrid.tsx: `${formatCalendarDay(day)}, ${count ? describeDayCount(count) : nameEmptyDay(day)}`',
+            'HeatmapGrid.tsx: `${formatCalendarDay(day)}, ${nameDay(day, count)}`',
           ],
         },
         {
@@ -234,13 +234,22 @@ export const DASHBOARD: ReferencePage = {
           text: 'Opens the day after. [[J]] does the same.',
         },
         {
+          name: 'Show all in an open day',
+          covers: ['Show all', 'Show it'],
+          text: 'Appears when the page shows one category and the day has other lines too. The day begins with the lines of that category, and this shows all of them, also when you go on to other days. A day that you open from Today has all of its lines from the start.',
+        },
+        {
+          name: 'Only',
+          text: 'Has the name of the category behind it, and shows only its lines.',
+        },
+        {
           name: 'Copy as text',
-          text: 'Copies the lines with their times and categories, ready to paste anywhere. In an open day, it takes the lines of that day. In the journal, it takes all lines that the search and the lists beside it leave.',
+          text: 'Copies the lines with their times and categories, ready to paste anywhere. In an open day, it takes the lines that the day shows. In the journal, it takes all lines that the search and the lists beside it leave.',
           words: 'clipboard report share',
         },
         {
           name: 'Save as image',
-          text: 'Saves the day as a picture on your computer.',
+          text: 'Saves the day as a picture on your computer. It is there when the day shows all of its lines.',
           words: 'share picture png',
         },
         {

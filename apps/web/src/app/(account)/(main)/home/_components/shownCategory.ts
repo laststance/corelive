@@ -4,7 +4,7 @@ import type { CompletedFilterCategory } from './CompletedTodosFilters'
 import { readJournalLink } from './journalLink'
 
 /** The category that the page shows, with everything inside it. */
-interface ShownCategory {
+export interface ShownCategory {
   name: string
   /** Its own number and the ones of its subcategories. */
   ids: ReadonlySet<number>

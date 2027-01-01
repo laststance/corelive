@@ -18,13 +18,10 @@ import {
   LIVE_EDITOR_FONT_SIZE_MAX_PX,
   LIVE_EDITOR_FONT_SIZE_MIN_PX,
   LIVE_EDITOR_TEXT_COLOR_PATTERN,
-  LIVE_EDITOR_TOAST_DURATION_MAX_MS,
-  LIVE_EDITOR_TOAST_DURATION_MIN_MS,
   DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS,
   DEFAULT_LIVE_EDITOR_FONT_FAMILY,
   DEFAULT_LIVE_EDITOR_FONT_SIZE_PX,
   DEFAULT_LIVE_EDITOR_TEXT_COLOR,
-  DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS,
 } from './live-editor-constants'
 
 /** The settings that are on or off. */
@@ -90,20 +87,6 @@ export const UserSettingsStateSchema = z.object({
       ),
     )
     .catch(DEFAULT_LIVE_EDITOR_CLEAR_DELAY_MS),
-  /** LiveEditor completion-toast display duration (ms) before it auto-dismisses.
-   * A finite number is clamped to the slider range; a non-finite or non-number
-   * (corrupt blob, bad sync) self-heals to the default via `.catch` — mirroring
-   * `liveEditorClearDelayMs`. The toast also gains a close (✕) button (#109). */
-  liveEditorToastDurationMs: z
-    .number()
-    .finite()
-    .transform((value) =>
-      Math.min(
-        LIVE_EDITOR_TOAST_DURATION_MAX_MS,
-        Math.max(LIVE_EDITOR_TOAST_DURATION_MIN_MS, value),
-      ),
-    )
-    .catch(DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS),
 })
 
 /** The validated core user-settings shape (inferred from the schema SSoT). */

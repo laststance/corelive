@@ -490,6 +490,8 @@ export interface OfflineDraftRecord {
   draft: OfflineDraft
   /** The record that an Undo opened. Its `lineId` is the row that has the words now. */
   undone?: OfflineCompletion
+  /** No note had that row before: the finished line was changed, deleted or cleared, so Undo wrote a new one. */
+  isNewLine?: boolean
 }
 
 const commandIdentity = z.object({ commandId: identity })

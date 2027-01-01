@@ -874,7 +874,9 @@ function CompletedTodosContent({
     ))
     .with({ unavailableCategory: true }, () => (
       <JournalMessage role="status">
-        This category is unavailable. Choose another category or clear filters.
+        {categoryId === null
+          ? 'This link has no valid category. Choose one, or clear filters.'
+          : 'This category does not exist any more. Choose another one, or clear filters.'}
       </JournalMessage>
     ))
     .with({ isError: true }, () => (
@@ -1010,6 +1012,7 @@ function CompletedTodosContent({
           categories={availableCategories}
           period={period}
           categoryId={categoryId}
+          isCategoryGone={unavailableCategory}
           includeSubcategories={includeSubcategories}
           onIncludeSubcategoriesChange={(include) =>
             narrow({ direct: include ? '' : '1' })

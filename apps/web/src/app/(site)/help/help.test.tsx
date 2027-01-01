@@ -181,7 +181,7 @@ test('an article gives the answer in one sentence, then the steps, and then the 
     }),
   ).toBeVisible()
   expect(screen.getByText(/There is no time limit\./).textContent).toBe(
-    'Press ⌘command Z right after you finish it, or Undo below the note. Later, Undo is beside the line in Details. There is no time limit.',
+    'Click the line in the note, and Undo below the note. Right after you finish it, ⌘command Z does the same. There is no time limit.',
   )
   const article = screen.getByRole('article')
   expect(within(article).getAllByRole('listitem')[0]).toHaveTextContent(
@@ -800,47 +800,58 @@ test('an address without a page gives the 404 page with a search and a way back'
   )
   cleanup()
 
-  // Act / Assert: another address is no question, and its words are looked for all the same
+  // Act / Assert: another address is no question
   vi.mocked(usePathname).mockReturnValue('/helpful')
   render(<NotFound />)
   expect(screen.queryByRole('link', { name: 'All questions' })).toBeNull()
-  expect(
-    screen.getByRole('button', { name: 'Search for “helpful”' }),
-  ).toBeVisible()
   expect(screen.getByRole('link', { name: 'Start page' })).toBeVisible()
 })
 
-test('an address with a space is a search for its words', () => {
+test('an address with a space is a search for its words', async () => {
   // Arrange
-  vi.mocked(usePathname).mockReturnValue('/help/xyz%20abc')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => getSearchData()),
+  )
+  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.mocked(usePathname).mockReturnValue('/help/export%20notes')
 
   // Act
   render(<NotFound />)
 
   // Assert
   expect(
-    screen.getByRole('button', { name: 'Search for “xyz abc”' }),
+    await screen.findByRole('button', {
+      name: 'Search the help for “export notes”',
+    }),
   ).toBeVisible()
 })
 
-test('the 404 page searches for the words of an address that looks like no page', async () => {
+// Value: protects=a wrong guess has a second way beside it; fails_when=the words of an address of the help are thrown away as soon as a page looks near; no_claim=which page is near.
+test('an address of the help keeps its words for the search, also beside a guess', async () => {
   // Arrange
-  const user = userEvent.setup()
-  const asked = vi.fn()
-  window.addEventListener('corelive-help-search', asked)
-  onTestFinished(() =>
-    window.removeEventListener('corelive-help-search', asked),
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => getSearchData()),
   )
-  vi.mocked(usePathname).mockReturnValue('/help/shortcuts')
+  onTestFinished(() => void vi.unstubAllGlobals())
+  vi.mocked(usePathname).mockReturnValue('/help/where-is-my-window')
   render(<NotFound />)
+  expect(
+    screen.getByRole('link', { name: 'Where is my writing?' }),
+  ).toBeVisible()
 
   // Act
-  await user.click(
-    screen.getByRole('button', { name: 'Search for “shortcuts”' }),
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: 'Search the help for “where is my window”',
+    }),
   )
 
   // Assert
-  expect((asked.mock.calls[0] as [CustomEvent])[0].detail).toBe('shortcuts')
+  expect(
+    await screen.findByRole('option', { name: /^Where did my window go\?/ }),
+  ).toBeVisible()
 })
 
 test('search engines get the question, the answer and one address for each page', async () => {
@@ -887,8 +898,8 @@ test('every result of the search leads to a page or a row that exists', async ()
   }[]
 
   // Assert
-  // 49 questions, 6 lists, 273 names of screens and menus, 98 tools and 28 keys.
-  expect(entries).toHaveLength(454)
+  // 49 questions, 6 lists, 275 names of screens and menus, 98 tools and 27 keys.
+  expect(entries).toHaveLength(455)
   expect(entries).toContainEqual(
     expect.objectContaining({
       href: '/help/reference/mac-settings#liveeditor-keep-on-top',
@@ -1369,7 +1380,10 @@ test('the 404 page offers the page whose address looks most like the wrong one',
   render(<NotFound />)
 
   // Assert
-  expect(screen.getByText(/Did you mean/)).toHaveTextContent('Settings')
+  expect(screen.getByText('Did you mean this page?')).toBeVisible()
+  expect(
+    within(screen.getByRole('main')).getByRole('link', { name: /Settings/ }),
+  ).toBeVisible()
   cleanup()
 
   // Act: one word of a longer address says nothing about what a person wanted

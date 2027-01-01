@@ -56,6 +56,17 @@ export function handOverNames(flow: AuthFlow, form: HTMLElement | null): void {
   leftBehind[flow] = { names, until: Date.now() + KEPT_FOR_MS }
 }
 
+/** Takes the address of an account that is just made along to the sign-in.
+ * @example <Link href="/login" onClick={() => handOverAddress(signUp.emailAddress)}>Go to the sign-in</Link>
+ */
+export function handOverAddress(address: string | null): void {
+  if (address === null) return
+  handedOver = {
+    names: { emailAddress: address },
+    until: Date.now() + HANDED_OVER_FOR_MS,
+  }
+}
+
 /** Forgets every name that waits. Typing into a form calls it, because that can be another person. */
 export function forgetNames(): void {
   handedOver = NOTHING

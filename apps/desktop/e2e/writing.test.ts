@@ -21,6 +21,53 @@ test('every letter is there after CoreLive was quit right after typing', async (
   await expect.poll(async () => again.note.inputValue()).toBe(writing)
 })
 
+test('CoreLive ends when macOS asks it to, and every letter is there', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  const writing = 'Ask Ada for the photos of the garden'
+
+  // Act
+  await app.type(writing)
+  app.askToEnd()
+  await app.hasQuit()
+
+  // Assert
+  const again = await mac.openCoreLive()
+  await expect.poll(async () => again.note.inputValue()).toBe(writing)
+})
+
+test('a second `kill` also waits for the writing, when the first one came while nothing could be saved', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  await app.type('Call the dentist')
+  await expect
+    .poll(async () => app.status.innerText())
+    .toContain('Saved on this Mac')
+  mac.allowSaving(false)
+  await app.type(' on Monday')
+
+  // Act and assert: CoreLive stays open, because the last words are not saved
+  app.askToEnd()
+  await expect
+    .poll(async () => app.status.innerText())
+    .toContain('Not saved on this Mac')
+
+  // Act
+  mac.allowSaving(true)
+  app.askToEnd()
+  await app.hasQuit()
+
+  // Assert
+  const again = await mac.openCoreLive()
+  await expect
+    .poll(async () => again.note.inputValue())
+    .toBe('Call the dentist on Monday')
+})
+
 test('what CoreLive calls “Saved on this Mac” is there after a crash', async ({
   mac,
 }) => {

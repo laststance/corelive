@@ -1,8 +1,5 @@
 import { CATEGORY_COLORS } from '@corelive/desktop-contract/category'
-import {
-  DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS,
-  LIVE_EDITOR_OPACITY_MIN,
-} from '@corelive/desktop-contract/live-editor-constants'
+import { LIVE_EDITOR_OPACITY_MIN } from '@corelive/desktop-contract/live-editor-constants'
 
 import type { ReferencePage } from '../types'
 
@@ -42,7 +39,7 @@ export const LIVE_EDITOR: ReferencePage = {
           covers: ['Options and help'],
           words:
             'menu more dots window options help spaces opacity transparent',
-          text: 'Opens a small menu for the window, with the most important keys.',
+          text: 'Opens a small menu for the window, with the most important keys. **Help ▸ Keyboard Shortcuts** has the same ones, and all others.',
         },
         {
           name: '✕',
@@ -59,22 +56,22 @@ export const LIVE_EDITOR: ReferencePage = {
         {
           name: 'Finish the line',
           mark: 7,
-          text: 'Does the same as [[⌘ Enter]]. It is below the note while you are in an open line. The check mark in front of a finished line is a picture, and a click on it changes nothing.',
+          text: 'Does the same as [[⌘ Enter]]. It is below the note while you are in an open line.',
           words: 'complete done',
         },
         {
           name: 'Undo',
-          covers: ['Undo', 'Undo the last finished line'],
-          text: `Takes the finish away, and the line is open again. Below the note, it stays for ${DEFAULT_LIVE_EDITOR_TOAST_DURATION_MS / 1000} seconds, and Settings can change that. In **Details** and in **Your year**, it is beside every line, without a time limit.`,
+          text: 'Takes the finish away, and the line is open again. It is below the note while you are in a finished line, with the time when you finished it. A click on the check mark brings you there. In **Details** and in **Your year**, it is beside every line. There is no time limit.',
         },
         {
           name: 'Finish again',
-          text: 'Appears after an undo in **Details** or **Your year**. The line is finished again, with its old time. In the note, [[⇧⌘Z]] does the same.',
+          text: 'Takes the place of **Undo** in the row of a line that you opened in **Details** or **Your year**. The line is finished again, with its old time. In the note, [[⇧⌘Z]] does the same.',
           words: 'redo',
         },
         {
-          name: 'See it in Your year',
-          text: 'Opens **Your year**. It appears after your first finished lines.',
+          name: 'It is in Your year, under today',
+          covers: ['Your year'],
+          text: 'Stands below the note after your first finished line. **Your year** in it is a link that opens it.',
         },
         {
           name: 'Move to Applications',
@@ -182,6 +179,7 @@ export const LIVE_EDITOR: ReferencePage = {
           covers: [],
           text: 'Shows the note of that category.',
           fromData: [
+            'CategoryList.tsx: paths.get(category.id)',
             'SharedCategoryPicker.tsx: hierarchy.paths.get(category.id)',
           ],
         },
@@ -239,7 +237,7 @@ export const LIVE_EDITOR: ReferencePage = {
       entries: [
         {
           name: 'Search finished lines',
-          text: 'Finds finished lines by a word in them. It appears when there are more than 20, and when you press [[⌘F]].',
+          text: 'Finds finished lines by a word in them, or by the name of their category. [[⌘F]] leads to it, also from the note.',
           words: 'find look',
         },
         {
@@ -248,7 +246,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Change category',
-          text: 'Moves a finished line to another category. Its time and your notes stay as they are.',
+          text: 'Opens a menu with your categories, and the current one is checked. Another one moves the line there. Its time and your notes stay as they are. Categories for notes are not in the menu.',
         },
         {
           name: 'Show more',
@@ -269,7 +267,7 @@ export const LIVE_EDITOR: ReferencePage = {
         },
         {
           name: 'Open note',
-          text: 'Appears when a line went back into another note. It shows that note.',
+          text: 'Appears when a line is open again in another note than the one you see. It shows that note.',
         },
         {
           name: 'Dismiss',

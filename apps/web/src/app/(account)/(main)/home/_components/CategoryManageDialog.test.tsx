@@ -145,7 +145,10 @@ const openSubcategoryForm = async (
 }
 
 beforeAll(() => orpcServer.listen({ onUnhandledFrame: 'error' }))
-afterEach(() => orpcServer.resetHandlers())
+afterEach(() => {
+  onlineManager.setOnline(true)
+  orpcServer.resetHandlers()
+})
 afterAll(() => orpcServer.close())
 
 beforeEach(() => {
@@ -1416,4 +1419,142 @@ test('lines that go into a subcategory are in it under its new place', async () 
       'Work is deleted. Its 2 finished lines are in Reading now.',
     ),
   ).toBeVisible()
+})
+
+// Value: protects=after a failed "Create" the way out is said and reachable; fails_when=Escape and the cross do nothing and say nothing, because an error stands there already; no_claim=the failure itself.
+test.each([
+  ['Escape', async (user): Promise<void> => user.keyboard('{Escape}')],
+  [
+    'the cross',
+    async (user): Promise<void> =>
+      user.click(screen.getByRole('button', { name: 'Close' })),
+  ],
+] satisfies [
+  string,
+  (user: ReturnType<typeof userEvent.setup>) => Promise<void>,
+][])(
+  'after a failed "Create", %s says what is left to do and leads to Cancel, each time',
+  async (_, leave) => {
+    // Arrange
+    const user = userEvent.setup()
+    const { onOpenChange } = await renderDialog()
+    await user.click(screen.getByRole('button', { name: 'New category' }))
+    await user.type(screen.getByLabelText('Name'), 'Garden')
+    act(() => onlineManager.setOnline(false))
+    await user.click(screen.getByRole('button', { name: 'Create' }))
+    await screen.findByText(
+      'You are offline. Nothing was changed. Try again when you are back online.',
+    )
+
+    // Act
+    await leave(user)
+
+    // Assert
+    expect(
+      screen.getByText(
+        'This category is not created yet. Create or cancel it first.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+    expect(onOpenChange).not.toHaveBeenCalled()
+
+    // Act: the same once more, from the name
+    await user.click(screen.getByLabelText('Name'))
+    await leave(user)
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
+  },
+)
+
+test('after a failed "Save", Escape says what is left to do and leads to Cancel', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'Edit Work' }))
+  await user.type(screen.getByLabelText('Name'), ' and study')
+  act(() => onlineManager.setOnline(false))
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  await screen.findByText(
+    'You are offline. Nothing was changed. Try again when you are back online.',
+  )
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(
+    screen.getByText('This change is not saved. Save or cancel it first.'),
+  ).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Cancel editing' })).toHaveFocus()
+})
+
+// Value: protects=the refusal names the category that is there; fails_when=it repeats the typed letters, and nobody finds "work" in the list; no_claim=what counts as the same name.
+test('a name that is taken is shown as the other category writes it', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await user.click(screen.getByRole('button', { name: 'New category' }))
+
+  // Act
+  await user.type(screen.getByLabelText('Name'), 'work')
+
+  // Assert
+  expect(
+    screen.getByText(
+      'There is a category called Work at the top level already.',
+    ),
+  ).toBeVisible()
+})
+
+// Value: protects=the advice can be followed; fails_when=it says "Create" while that button is off, or the keyboard goes to a button that is off; no_claim=the words beside the name.
+test('with a name that is taken, Escape asks for another one and leads to the name', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog([defaultCategory, buildCategory()])
+  await openNewForm(user)
+  await user.type(screen.getByLabelText('Name'), 'work')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+
+  // Assert
+  expect(
+    screen.getByText(
+      'This category cannot be created like this. Change it, or cancel.',
+    ),
+  ).toBeVisible()
+  expect(screen.getByLabelText('Name')).toHaveFocus()
+})
+
+// Value: protects=the cross is no dead button on a phone, where the form stands below the edge; fails_when=the sentence appears where nobody sees it; no_claim=the scrolling itself, which the browser does with the focus.
+test('with a name that is not created yet, the cross leads to "Create"', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  await renderDialog()
+  await openNewForm(user)
+  await user.type(screen.getByLabelText('Name'), 'Garden')
+
+  // Act
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Create' })).toHaveFocus()
+})
+
+test('after the server has refused a name, Escape leads to Cancel', async () => {
+  // Arrange: another tab has added Garden, and this list does not have it yet.
+  const user = userEvent.setup()
+  await renderDialog()
+  await openNewForm(user)
+  await user.type(screen.getByLabelText('Name'), 'Garden')
+  resetOrpcServer([defaultCategory, buildCategory({ name: 'Garden' })])
+  await user.click(screen.getByRole('button', { name: 'Create' }))
+  await screen.findByRole('alert')
+
+  // Act
+  await user.keyboard('{Escape}')
+
+  // Assert
+  expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
 })

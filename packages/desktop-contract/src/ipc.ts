@@ -421,6 +421,7 @@ export interface IPCEventChannels {
   'offline-editor-revealed': void
   'offline-editor-open-year': boolean
   'offline-editor-open-details': boolean
+  'offline-editor-finish-line': void
   'settings-window-changed': void
   'settings-window-hidden': void
   /** Shows a section of the open Settings window, such as Updates from the menu. */

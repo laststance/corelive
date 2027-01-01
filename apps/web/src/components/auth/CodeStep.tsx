@@ -101,6 +101,8 @@ export function CodeStep({
   onBack: () => void
 }) {
   const formRef = useRef<HTMLFormElement>(null)
+  const verifyRef = useRef<HTMLButtonElement>(null)
+  const sendRef = useRef<HTMLButtonElement>(null)
   const { asking } = asks
   const { reasonFor, show, correct } = useReasons()
   const secondsLeft = useSecondsLeft('at' in sent ? sent.at : 0)
@@ -109,6 +111,7 @@ export function CodeStep({
     if (asking !== null) return
     const field = formRef.current?.querySelector('input')
     let code = readDigits(field?.value ?? '')
+    asks.forgetStop()
     if (code.length !== DIGITS) {
       show(
         [
@@ -165,6 +168,12 @@ export function CodeStep({
     field.focus()
   }
 
+  /** Says what became of a press at the button that was pressed. */
+  const say = (isAboutSending: boolean): string | undefined =>
+    (asks.pressed === 'send') === isAboutSending
+      ? reasonFor(null)?.text
+      : undefined
+
   const back = (
     <p>
       <button type="button" className={AUTH_LINK_CLASS} onClick={onBack}>
@@ -196,13 +205,20 @@ export function CodeStep({
         }
       >
         <AuthButton
+          ref={sendRef}
           type="button"
           isWaiting={asking === 'send'}
           onClick={() => void send()}
         >
           Send a code
         </AuthButton>
-        <AuthMessage reason={(reasonFor(null) ?? sent).text} asks={asks} />
+        <AuthMessage
+          presses={['send']}
+          label="Send a code"
+          buttonRef={sendRef}
+          reason={asks.hasStopped ? undefined : (reasonFor(null) ?? sent).text}
+          asks={asks}
+        />
         <div className="mt-4">{back}</div>
       </AuthStep>
     )
@@ -261,12 +277,19 @@ export function CodeStep({
         />
         <div className="mt-3">
           <AuthButton
+            ref={verifyRef}
             isWaiting={asking === 'code' || asking === 'finish'}
             isBlocked={asking === 'send'}
           >
             {action}
           </AuthButton>
-          <AuthMessage reason={reasonFor(null)?.text} asks={asks} />
+          <AuthMessage
+            presses={['code', 'finish']}
+            label={action}
+            buttonRef={verifyRef}
+            reason={say(false)}
+            asks={asks}
+          />
         </div>
       </form>
       <div className="mt-4 space-y-2 type-small text-muted-foreground">
@@ -275,8 +298,9 @@ export function CodeStep({
             ? 'We sent a new code. Only the newest one works.'
             : 'The code works for ten minutes. No email? Look into the spam folder too.'}
         </p>
-        <p>
+        <div>
           <button
+            ref={sendRef}
             type="button"
             className={AUTH_LINK_CLASS}
             aria-disabled={asking !== null || secondsLeft > 0}
@@ -294,7 +318,16 @@ export function CodeStep({
               </span>
             </>
           ) : null}
-        </p>
+          <AuthMessage
+            presses={['send']}
+            label="Send a new code"
+            stopped="The new code may still arrive."
+            buttonRef={sendRef}
+            reason={say(true)}
+            asks={asks}
+            className=""
+          />
+        </div>
         {back}
       </div>
     </AuthStep>

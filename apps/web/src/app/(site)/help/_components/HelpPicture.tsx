@@ -350,7 +350,7 @@ const PICTURES: Readonly<
   'settings-clear': {
     light: settingsClearLight,
     dark: settingsClearDark,
-    alt: 'LiveEditor in Settings with the switch Clear finished lines, which is on, and the sliders Clear delay and Show Undo for.',
+    alt: 'LiveEditor in Settings with the switch Clear finished lines, which is on, and the slider Clear delay.',
     says: 'Clear delay works when Clear finished lines is on.',
   },
   'settings-daily-lines': {

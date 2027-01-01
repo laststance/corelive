@@ -386,12 +386,12 @@ export class CoreLive {
       .filter({ hasText: words })
       .getByRole('button', { name: 'Change category' })
       .click()
-    const question = this.liveEditor.getByRole('dialog', {
-      name: 'Change category',
+    const place = this.liveEditor.getByRole('option', {
+      name: category,
+      exact: true,
     })
-    await question.getByRole('combobox').selectOption(category)
-    await question.getByRole('button', { name: 'Move' }).click()
-    await question.waitFor({ state: 'hidden' })
+    await place.click()
+    await place.waitFor({ state: 'hidden' })
     await this.closeDetails()
   }
 
@@ -825,6 +825,13 @@ export class CoreLive {
       }),
     ])
     limit.abort()
+  }
+
+  /** Asks CoreLive to end, as `kill` in Terminal and macOS do. It may still save.
+   * @example app.askToEnd()
+   */
+  askToEnd(): void {
+    this.process.kill('SIGTERM')
   }
 
   /** Ends the process when it still runs, so that a failed test leaves none behind.

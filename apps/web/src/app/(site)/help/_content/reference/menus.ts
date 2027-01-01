@@ -72,6 +72,12 @@ export const MENUS: ReferencePage = {
           text: 'Takes back the last change of the text.',
         },
         { name: 'Redo', keys: '⇧⌘Z', text: 'Makes that change again.' },
+        {
+          name: 'Finish the Line',
+          keys: '⌘ Enter',
+          text: 'Finishes the line with the caret, or all lines that you selected.',
+          words: 'complete done check off',
+        },
         { name: 'Cut', keys: '⌘X', text: 'Cuts the selected text.' },
         { name: 'Copy', keys: '⌘C', text: 'Copies the selected text.' },
         { name: 'Paste', keys: '⌘V', text: 'Pastes at the caret.' },

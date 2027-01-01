@@ -33,6 +33,8 @@ const KEY_SIGNS: Readonly<Record<string, string>> = {
   Control: '⌃',
   Ctrl: '⌃',
   Plus: '+',
+  // The help names this key as it is printed on most keyboards, and shows the word of a Mac.
+  Return: 'Enter',
   Shift: '⇧',
 }
 /** The order in which a Mac shows the signs. */
@@ -155,7 +157,8 @@ export function compareMenus(
           { text: `${page.slug}: the help does not have ${menu} > ${name}.` },
         ]
       const keys = macKeys(accelerator)
-      return entry.keys === keys
+      // The help puts a space before a word, as in "⌘ Enter".
+      return entry.keys.replace(' ', '') === keys
         ? []
         : [
             {

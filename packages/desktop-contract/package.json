@@ -22,6 +22,7 @@
     "./mac-shortcuts": "./src/mac-shortcuts.ts",
     "./offline-auth": "./src/offline-auth.ts",
     "./settings": "./src/settings.ts",
+    "./editor-keys": "./src/editor-keys.ts",
     "./live-editor-constants": "./src/live-editor-constants.ts",
     "./category": "./src/category.ts",
     "./offline-workspace": "./src/offline-workspace.ts",
