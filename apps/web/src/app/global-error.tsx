@@ -433,7 +433,7 @@ const GlobalError = function GlobalError({
                   You need an account there, and everybody can read the report.
                 </p>
                 <p style={lineStyle}>
-                  CoreLive for Mac needs no website and no account:{' '}
+                  CoreLive for Mac needs no account either:{' '}
                   <a
                     href="https://github.com/laststance/corelive/releases/latest"
                     style={linkStyle}

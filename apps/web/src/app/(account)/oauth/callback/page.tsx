@@ -75,7 +75,7 @@ async function requestDesktopReturn(
     // An expired browser session needs a new sign-in, not repeated ticket requests.
     if (response.status === 401) {
       throw new Error(
-        'Your browser sign-in expired. Start sign-in again from CoreLive. Or sign in again here, and CoreLive opens by itself.',
+        'This browser is not signed in. Sign in here, and CoreLive opens by itself. Or start the sign-in again from CoreLive.',
         { cause: 401 },
       )
     }
@@ -163,7 +163,8 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
         errorDescription,
       })
       setErrorMessage(
-        `${isStoppedByChoice(error) ? 'The sign-in was stopped' : 'The sign-in was refused'}. You can try it here once more, or go back to CoreLive.`,
+        // A screen reader hears this sentence and not the title, so it has to say what came of it.
+        `${isStoppedByChoice(error) ? 'Nobody was signed in.' : 'The sign-in was refused.'} ${state ? 'You can try it here once more, or go back to CoreLive.' : 'Go back to CoreLive, and start it there once more.'}`,
       )
       return
     }
@@ -283,20 +284,24 @@ const OAuthCallbackContent = function OAuthCallbackContent() {
             <p className="text-foreground">
               {returnRefreshed
                 ? 'It is ready again. Press Open CoreLive.'
-                : 'CoreLive should be open now, and you can close this tab. If it did not open, press the button.'}
+                : 'CoreLive should be open now. If it did not open, press the button.'}
             </p>
             <p>
               Is this Mac new for your account? Then press{' '}
               <span className="font-medium text-foreground">
                 Connect this Mac
               </span>{' '}
-              in CoreLive, in Settings ▸ Account. Nothing is sent before that.
+              in CoreLive, in Settings{'\u00a0'}▸{'\u00a0'}Account. Nothing is
+              sent before that.
             </p>
             {email ? (
               <p className="wrap-anywhere">
-                CoreLive for Mac uses the account{' '}
+                This browser uses the account{' '}
                 <span className="font-medium text-foreground">{email}</span>. If
-                this is not yours, sign out in CoreLive ▸ Settings ▸ Account.
+                it is not yours, press{' '}
+                <span className="font-medium text-foreground">Not now</span> or{' '}
+                <span className="font-medium text-foreground">Sign out</span>{' '}
+                there.
               </p>
             ) : null}
           </AuthNotice>

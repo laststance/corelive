@@ -114,17 +114,6 @@ export interface PendingSignInToken {
   provider: string
 }
 
-/** Config section types */
-export type ConfigSection =
-  | 'window'
-  | 'notifications'
-  | 'shortcuts'
-  | 'general'
-  | 'appearance'
-  | 'behavior'
-  | 'advanced'
-  | 'liveEditor'
-
 /** Updater status (matches AutoUpdater.getUpdateStatus()) */
 export interface UpdaterStatus {
   updateAvailable: boolean
@@ -304,46 +293,6 @@ export interface IPCChannels extends OfflineIPCChannels {
     request: [path: string, value: unknown]
     response: boolean
   }
-  'config-get-all': {
-    request: void
-    response: Record<string, unknown>
-  }
-  'config-get-section': {
-    request: ConfigSection
-    response: Record<string, unknown> | null
-  }
-  'config-update': {
-    request: Record<string, unknown>
-    response: boolean
-  }
-  'config-reset': {
-    request: void
-    response: boolean
-  }
-  'config-reset-section': {
-    request: ConfigSection
-    response: boolean
-  }
-  'config-validate': {
-    request: void
-    response: { isValid: boolean; errors: string[] }
-  }
-  'config-export': {
-    request: void
-    response: boolean
-  }
-  'config-import': {
-    request: void
-    response: boolean
-  }
-  'config-backup': {
-    request: void
-    response: string | null
-  }
-  'config-get-paths': {
-    request: void
-    response: { config: string; windowState: string; directory: string }
-  }
   'config-open': {
     request: void
     response: boolean
@@ -355,10 +304,6 @@ export interface IPCChannels extends OfflineIPCChannels {
   'app-version': {
     request: void
     response: string
-  }
-  'app-quit': {
-    request: void
-    response: void
   }
   /** Where the running app is; see `electron/applicationsFolder.ts`. */
   'app-place': {

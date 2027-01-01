@@ -91,22 +91,24 @@ test('without a connection a new account reads that its empty year is the last o
   ).toBeVisible()
 })
 
-// Value: protects=two numbers on one page do not contradict each other; fails_when=the Journal shows 34 found lines and Activity counts 829 without a word; no_claim=the number of the Journal.
-test.each([['?search=bank'], ['?period=week']])(
-  'beside a Journal that is narrowed by %s, Activity says that it counts every line',
-  (query) => {
-    // Arrange
-    window.history.replaceState(null, '', `/home${query}`)
+// Value: protects=the days of the year stand still while somebody searches; fails_when=a search or a period puts more words into the heading of Activity, which then wraps and pushes the year down; no_claim=what the Journal finds.
+test.each([
+  ['?search=bank'],
+  ['?period=week'],
+  ['?period=all'],
+  ['?search=%20'],
+])('with %s, the heading of Activity stays as it is', (query) => {
+  // Arrange
+  window.history.replaceState(null, '', `/home${query}`)
 
-    // Act
-    render(<ContributionGraph activity={ACTIVITY} />)
+  // Act
+  render(<ContributionGraph activity={ACTIVITY} />)
 
-    // Assert
-    expect(screen.getByText('2 finished lines, found or not')).toBeVisible()
-  },
-)
+  // Assert
+  expect(screen.getByText('2 finished lines')).toBeVisible()
+})
 
-test('beside one category, "found or not" stands behind its name', () => {
+test('beside one category, its name stands behind the number, also during a search', () => {
   // Arrange
   window.history.replaceState(null, '', '/home?category=1&search=bank')
 
@@ -120,23 +122,9 @@ test('beside one category, "found or not" stands behind its name', () => {
 
   // Assert
   expect(screen.getByTitle('Work')).toHaveTextContent(
-    '0 finished lines in Work, found or not',
+    /^0 finished lines in Work$/,
   )
 })
-
-test.each([['?period=all'], ['?search=%20']])(
-  'an address with %s narrows nothing, and Activity says nothing about it',
-  (query) => {
-    // Arrange
-    window.history.replaceState(null, '', `/home${query}`)
-
-    // Act
-    render(<ContributionGraph activity={ACTIVITY} />)
-
-    // Assert
-    expect(screen.getByText('2 finished lines')).toBeVisible()
-  },
-)
 
 // Value: protects=everything in the year has a name; fails_when=the paler days before the first line stand there without a word, or are explained when there are none; no_claim=the color itself.
 test('the legend names the days before the first line only when the year has some', () => {

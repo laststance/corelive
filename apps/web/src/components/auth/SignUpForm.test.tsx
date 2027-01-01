@@ -353,6 +353,25 @@ test('a rule gets its check mark as soon as it is kept', async () => {
   expect(field).toHaveAccessibleDescription('Done: 8 or more characters.')
 })
 
+// Value: protects=a check mark stands only beside what this page knows; fails_when=the form says "Done: You can sign in with it" about a name that somebody else has; no_claim=whether the name is free.
+test('the check mark of a username speaks of its letters, and promises nothing about the name', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  show()
+  const field = screen.getByLabelText('Username')
+  expect(field).toHaveAccessibleDescription(
+    '4 or more letters, digits, - or _. You can sign in with it.',
+  )
+
+  // Act
+  await user.type(field, 'hana_k')
+
+  // Assert
+  expect(field).toHaveAccessibleDescription(
+    'Done: 4 or more letters, digits, - or _.',
+  )
+})
+
 /** Types an address and a password, and presses "Continue". */
 async function enter(): Promise<void> {
   const user = userEvent.setup()

@@ -230,7 +230,7 @@ LiveEditor opens at 480 by 640px, and its screens have to work at 320px too. Set
 
 **The One Page Rule.** The sections of a page stand on the page with 32px and a 1px line between them. They have no box. A card is for something that stands alone: a dialog, an error, or a choice such as a palette.
 
-**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already.
+**The Still Page Rule.** While data loads, its section keeps the height that it will have. Nothing below it moves. What is said about the connection takes the place of a sentence that stands there already. A search says what it found at the number of the Journal ("34 finished lines found"). Activity counts the whole year, and its heading says nothing about a search: more words there wrap, and push the year down.
 
 **The Control height Rule.** A control is 36px high. The small one is 32px, and the large one is 40px. On a touch screen every control is at least 44px high.
 
@@ -400,7 +400,7 @@ Bars are neutral, so that only the days have warm color. The dot of a category k
 
 One column of at most 400px, and from 1024px a drawing of an evening beside it. Every step has the same parts from top to bottom: what to do (H2), one sentence, the form, and one folded line of help for this very step. Nothing else stands on the page.
 
-The address and the password stand on one screen. A rule stands below its field from the start and gets a check mark when it is kept. What only the service can check, such as a stolen password, never gets one. The reason for a refusal takes its place. What is said about the whole form stands below the button, and about Google below the button for Google, so no button moves. Nothing is said to be sent before the service has answered. What the service has taken is never asked for again: when only the last answer is lost, a step without a field says what is done, such as "Your new password is saved", and offers the sign-in. A button is never off because of a mistake: a press says what is missing. Every code has the same step, whatever it is for.
+The address and the password stand on one screen. A rule stands below its field from the start and gets a check mark when it is kept. What only the service can check, such as a stolen password or a name that is free, never gets one. The reason for a refusal takes its place. What is said about the whole form stands below the button, and about Google below the button for Google, so no button moves. Nothing is said to be sent before the service has answered. What the service has taken is never asked for again: when only the last answer is lost, a step without a field says what is done, such as "Your new password is saved", and offers the sign-in. A button is never off because of a mistake: a press says what is missing. Every code has the same step, whatever it is for.
 
 The forms are ours (`components/auth/`), on the calls that Clerk documents. Only a step that they do not know shows Clerk's own form (`ClerkSteps.tsx`).
 

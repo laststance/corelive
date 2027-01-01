@@ -260,7 +260,7 @@ export interface SettingsWindowAPI {
   }
   /** Sync details page data (rows, History, C34 summary); read-only. */
   syncDetails: (generation: number) => Promise<OfflineSyncDetails>
-  config: Pick<ElectronConfigAPI, 'get' | 'set' | 'open'>
+  config: ElectronConfigAPI
   app: { getVersion: () => Promise<string> }
   place: AppPlaceAPI
   updater: ElectronUpdaterAPI
