@@ -1,5 +1,5 @@
 /** What CoreLive promises a person about their writing. */
-export type Promised =
+type Promised =
   /** CoreLive opens with the files as they are on the disk. */
   | 'it opens'
   /** Every word that was written and not deleted stands somewhere. */

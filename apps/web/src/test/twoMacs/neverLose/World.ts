@@ -350,25 +350,25 @@ export class World {
   ): Promise<void> {
     // Before its first sync a person has no account.
     if (!this.website.categories.length) throw new DoesNotFit()
-    const { person } = this
     if (act.do === 'take the deletion back') {
-      await person.undoDeletion(need(this.lastDeletion))
+      await this.person.undoDeletion(need(this.lastDeletion))
       this.met.add('the Undo of a deletion on the website')
       this.lastDeletion = null
     } else if (act.do === 'make') {
       const inside = act.inside === null ? null : this.onWebsite(act.inside).id
-      const id = await person.createCategory(act.name, inside)
+      const id = await this.person.createCategory(act.name, inside)
       this.websiteMarks.set(id, this.kinship.create())
     } else {
       const { id } = this.onWebsite(act.category)
-      if (act.do === 'rename') await person.updateCategory(id, { name: act.to })
+      if (act.do === 'rename')
+        await this.person.updateCategory(id, { name: act.to })
       else if (act.do === 'place')
-        await person.updateCategory(id, {
+        await this.person.updateCategory(id, {
           parentId: act.inside === null ? null : this.onWebsite(act.inside).id,
         })
       else {
         const into = this.onWebsite(act.into).id
-        this.lastDeletion = await person.deleteCategory(id, into)
+        this.lastDeletion = await this.person.deleteCategory(id, into)
         this.noteDeletion(this.websiteMark(id), this.websiteMark(into))
       }
     }

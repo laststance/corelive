@@ -58,7 +58,7 @@ const USUAL: Record<MacKind, number> = {
 const KINDS = Object.keys(USUAL) as MacKind[]
 
 /** What one person likes to do. Somebody who only ever renames and syncs finds other faults than an average. */
-export type Habits = Record<MacKind, number>
+type Habits = Record<MacKind, number>
 
 export function makeHabits(random: Random): Habits {
   const entries = KINDS.map((kind) => [

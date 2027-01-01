@@ -33,7 +33,7 @@ interface ShownLine {
   categoryId: string
 }
 
-export interface ShownRecord {
+interface ShownRecord {
   id: string
   words: string
   categoryId: string
@@ -54,7 +54,7 @@ interface MacLook {
 }
 
 /** What the person knows about the words that they wrote on this Mac. */
-export interface Written {
+interface Written {
   state:
     | 'open'
     | 'finished'

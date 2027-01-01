@@ -61,7 +61,7 @@ export async function repeat(acts: readonly Act[]): Promise<Fault | null> {
 }
 
 /** The person whose sequence a seed makes. */
-export function personOf(seed: number): (typeof PEOPLE)[number] {
+function personOf(seed: number): (typeof PEOPLE)[number] {
   return PEOPLE[seed % PEOPLE.length]!
 }
 
