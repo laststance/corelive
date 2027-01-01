@@ -535,6 +535,39 @@ function setupSecurity(): void {
 // Window Creation
 // ============================================================================
 
+/** Tells LiveEditor and the menus what the updater knows now. Settings asks by itself while it is open.
+ * {@link AutoUpdaterType} calls it at each step of an update.
+ * @example new AutoUpdaterCls(prepareForQuit, foreground, readTheme, showUpdate)
+ */
+function showUpdate(): void {
+  const editor = windowManager?.getLiveEditorWindow()
+  if (editor && !editor.isDestroyed())
+    typedSend(
+      editor.webContents,
+      'updater-line-changed',
+      autoUpdater?.getLine() ?? null,
+    )
+  const version = autoUpdater?.getUpdateStatus().update?.version ?? null
+  menuManager?.showUpdate(version)
+  systemTrayManager?.showUpdate(version, openUpdates)
+}
+
+/** Opens Settings at Updates, for the menus.
+ * @example openUpdates()
+ */
+function openUpdates(): void {
+  // A window that opens now reads it; one that is open gets the event.
+  lastSettingsSection = 'Updates'
+  windowManager.openSettings()
+  const settings = windowManager.getSettingsWindow()
+  if (settings)
+    typedSend(
+      settings.webContents,
+      'settings-open-section',
+      lastSettingsSection,
+    )
+}
+
 /**
  * Creates the main application window and initializes all core systems.
  *
@@ -1729,39 +1762,6 @@ app.on('window-all-closed', () => {
  * - Memory leaks from orphaned processes
  * - System resource leaks (tray icons persisting)
  */
-/** Tells LiveEditor and the menus what the updater knows now. Settings asks by itself while it is open.
- * {@link AutoUpdaterType} calls it at each step of an update.
- * @example new AutoUpdaterCls(prepareForQuit, foreground, readTheme, showUpdate)
- */
-function showUpdate(): void {
-  const editor = windowManager?.getLiveEditorWindow()
-  if (editor && !editor.isDestroyed())
-    typedSend(
-      editor.webContents,
-      'updater-line-changed',
-      autoUpdater?.getLine() ?? null,
-    )
-  const version = autoUpdater?.getUpdateStatus().update?.version ?? null
-  menuManager?.showUpdate(version)
-  systemTrayManager?.showUpdate(version, openUpdates)
-}
-
-/** Opens Settings at Updates, for the menus.
- * @example openUpdates()
- */
-function openUpdates(): void {
-  // A window that opens now reads it; one that is open gets the event.
-  lastSettingsSection = 'Updates'
-  windowManager.openSettings()
-  const settings = windowManager.getSettingsWindow()
-  if (settings)
-    typedSend(
-      settings.webContents,
-      'settings-open-section',
-      lastSettingsSection,
-    )
-}
-
 /** Drains acknowledged writing, and a file that is being saved, before either a normal quit or an updater restart.
  * @example if (await prepareForQuit()) app.quit()
  */
