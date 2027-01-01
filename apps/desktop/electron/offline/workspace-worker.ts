@@ -137,11 +137,12 @@ async function finishDueWork(): Promise<WorkspaceView> {
  * @example const opened = await openWorkspace()
  */
 async function openWorkspace(): Promise<WorkspaceView> {
+  // When this fails, the recovery page with "Retry" is better than notes that the next save could write over.
+  await mendFile()
   try {
-    await mendFile()
     return await finishDueWork()
   } catch {
-    return view(mendReferences(await file.read()))
+    return view(await file.read())
   }
 }
 
@@ -152,7 +153,11 @@ async function mendFile(): Promise<void> {
   const state = await file.update((current) => current, { shared: true })
   if (mendReferences(state) === state) return
   // Read before the write below, which replaces the file that can still have the lost notes.
-  const previous = await file.previewRecoveryInfo().catch(() => null)
+  const previous = await file.previewRecoveryInfo().catch((error: unknown) => {
+    // A file that is not there or is damaged has nothing to save. Any other error is worth another try.
+    if (error instanceof WorkspaceFileError) return null
+    throw error
+  })
   await file.update((current) => ({
     ...mendReferences(current),
     recoveryCopies: withLostNotes(current, previous?.workspace ?? null, {

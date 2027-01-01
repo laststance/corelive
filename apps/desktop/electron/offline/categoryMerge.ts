@@ -39,6 +39,7 @@ import {
   dropCategoryOperations,
   entryTouches,
   fieldValue,
+  findDestination,
   getMarker,
   liveCategories,
   operationField,
@@ -53,7 +54,7 @@ import {
   setMarker,
   type CategoryContext,
 } from './categoryState'
-import { findDestination, waitsForName } from './waitsForName'
+import { waitsForName } from './waitsForName'
 
 /** What the server told the desktop about one account's categories. */
 export interface CategoryMergeInput {

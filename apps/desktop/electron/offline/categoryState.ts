@@ -114,7 +114,7 @@ export function resolveMove(
 ): { id: string; ok: boolean } {
   const visited = new Set<string>()
   let current = id
-  for (let hop = 0; hop < 1000; hop++) {
+  for (let hop = 0; hop <= 1000; hop++) {
     const next = moves[current]
     if (next === undefined) return { id: current, ok: true }
     if (visited.has(current)) return { id: current, ok: false }
@@ -122,6 +122,39 @@ export function resolveMove(
     current = next
   }
   return { id: current, ok: false }
+}
+
+/**
+ * Finds the category into which one goes that was deleted here.
+ *
+ * The dashboard can have deleted the destination since, while its writing still waits here. Then its lines are
+ * in another one there, and the deletion goes to that one too.
+ *
+ * @returns Null when the moves lead in a circle.
+ * @example findDestination(state, binding, oldWork) // => the id of General
+ */
+export function findDestination(
+  state: OfflineWorkspace,
+  binding: AccountBinding | null,
+  localId: string,
+): string | null {
+  const chosen = resolveMove(state.categoryMoves, localId)
+  if (!chosen.ok) return null
+  const visited = new Set<string>()
+  let current = chosen.id
+  for (;;) {
+    const isRemoved = state.categories.some(
+      (category) => category.id === current && category.removed,
+    )
+    const tookOver = isRemoved ? binding?.deletionReceipts[current] : undefined
+    if (tookOver === undefined) return current
+    visited.add(current)
+    const next = resolveMove(state.categoryMoves, tookOver)
+    // Each side deleted one into the other. It waits until the person has moved the writing.
+    if (!next.ok || next.id === localId || visited.has(next.id))
+      return chosen.id
+    current = next.id
+  }
 }
 
 /** The server-id to local-id reverse map of the binding. */
@@ -343,7 +376,7 @@ export function retireIntoCategory(
   nextId: () => string,
 ): void {
   // The given one can have been deleted on this Mac meanwhile. Its note is gone, so it takes nothing.
-  const followed = resolveMove(state.categoryMoves, given).id
+  const followed = findDestination(state, state.binding, given) ?? undefined
   const destination = [
     followed,
     state.categories.find((category) => category.isDefault)?.id,
