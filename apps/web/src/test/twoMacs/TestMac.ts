@@ -7,10 +7,11 @@
  * @module test/twoMacs/TestMac
  */
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import type { DraftRow } from '@corelive/desktop-contract/offline-workspace'
 import {
   DEVICE_ARCHIVE_FILE_NAME,
   DEVICE_OWNER_ID,
@@ -18,11 +19,15 @@ import {
   OfflineWorkspaceSchema,
   validateWorkspaceChange,
   WorkspaceArchiveSchema,
+  type OfflineCompletion,
   type OfflineWorkspace,
   type WorkspaceCommand,
 } from '@corelive/desktop-contract/offline-workspace-v2'
 
-import { AtomicWorkspaceFile } from '../../../../desktop/electron/offline/AtomicWorkspaceFile'
+import {
+  AtomicWorkspaceFile,
+  WorkspaceFileError,
+} from '../../../../desktop/electron/offline/AtomicWorkspaceFile'
 import { createSyncTransport } from '../../../../desktop/electron/offline/createSyncTransport'
 import { buildDeviceWorkspace } from '../../../../desktop/electron/offline/deviceWorkspaceFixture'
 import { buildSyncDetails } from '../../../../desktop/electron/offline/syncDetails'
@@ -30,7 +35,10 @@ import {
   SyncLoop,
   type SyncAccountContext,
 } from '../../../../desktop/electron/offline/SyncLoop'
-import type { WorkspaceWorkerCalls } from '../../../../desktop/electron/offline/workspace-worker-protocol'
+import {
+  workspaceView,
+  type WorkspaceWorkerCalls,
+} from '../../../../desktop/electron/offline/workspace-worker-protocol'
 import { checkpointIdentities } from '../../../../desktop/electron/offline/workspaceCounts'
 import { WorkspaceService } from '../../../../desktop/electron/offline/WorkspaceService'
 
@@ -45,6 +53,8 @@ type Connection =
   | 'answers get lost'
   /** The Mac can read, and its changes never arrive. */
   | 'changes get lost'
+  /** The Mac hears of the categories, and the connection ends before its finished lines are sent. */
+  | 'breaks before the lines'
 
 /** Without the ids that a command always gets: tests name what a person does. */
 type Act<Command> = Command extends unknown ? Omit<Command, 'commandId'> : never
@@ -52,42 +62,115 @@ type Act<Command> = Command extends unknown ? Omit<Command, 'commandId'> : never
 type Input<Type extends keyof WorkspaceWorkerCalls> =
   WorkspaceWorkerCalls[Type]['input']
 
+/** Where a Mac gets its time and its new ids from. A test that has to run the same way twice gives its own. */
+export interface ClockAndIds {
+  now: () => number
+  nextId: () => string
+}
+
+const REAL_CLOCK_AND_IDS: ClockAndIds = { now: Date.now, nextId: randomUUID }
+
+/** The files of a Mac with the readers of the app.
+ * @example const { workspace } = openFiles(directory)
+ */
+function openFiles(directory: string) {
+  const files = { directory, ownerId: DEVICE_OWNER_ID }
+  return {
+    workspace: new AtomicWorkspaceFile({
+      ...files,
+      fileName: DEVICE_WORKSPACE_FILE_NAME,
+      parse: OfflineWorkspaceSchema.parse,
+      validateChange: validateWorkspaceChange,
+    }),
+    archive: new AtomicWorkspaceFile({
+      ...files,
+      fileName: DEVICE_ARCHIVE_FILE_NAME,
+      parse: WorkspaceArchiveSchema.parse,
+    }),
+  }
+}
+
 export class TestMac {
   connection: Connection = 'online'
-  readonly service: WorkspaceService
+  /** Runs when the server has answered a change, and this Mac has not heard of it yet. */
+  whileAnswerIsOnItsWay: (() => Promise<void>) | null = null
+  /** What the server said when it broke. The app only shows that it is offline. */
+  serverError: string | null = null
+  service: WorkspaceService
 
   private constructor(
     private readonly person: Person,
     private readonly directory: string,
+    private readonly source: ClockAndIds,
   ) {
-    const files = { directory, ownerId: DEVICE_OWNER_ID }
-    this.service = new WorkspaceService(
-      new AtomicWorkspaceFile({
-        ...files,
-        fileName: DEVICE_WORKSPACE_FILE_NAME,
-        parse: OfflineWorkspaceSchema.parse,
-        validateChange: validateWorkspaceChange,
-      }),
-      Date.now,
-      randomUUID,
-      new AtomicWorkspaceFile({
-        ...files,
-        fileName: DEVICE_ARCHIVE_FILE_NAME,
-        parse: WorkspaceArchiveSchema.parse,
-      }),
+    this.service = this.openService()
+  }
+
+  private openService(): WorkspaceService {
+    const { workspace, archive } = openFiles(this.directory)
+    return new WorkspaceService(
+      workspace,
+      this.source.now,
+      this.source.nextId,
+      archive,
     )
   }
 
   /** A new Mac of this person, with one empty note.
    * @example const mac = await TestMac.unpack(person)
    */
-  static async unpack(person: Person): Promise<TestMac> {
+  static async unpack(
+    person: Person,
+    source: ClockAndIds = REAL_CLOCK_AND_IDS,
+  ): Promise<TestMac> {
     const mac = new TestMac(
       person,
       await mkdtemp(join(tmpdir(), 'corelive-two-macs-')),
+      source,
     )
     await mac.service.file.initialize(buildDeviceWorkspace())
     return mac
+  }
+
+  /** A second Mac that got the files of this one, as Migration Assistant or a backup brings them.
+   * @example const newMac = await oldMac.copy()
+   */
+  async copy(): Promise<TestMac> {
+    const directory = await mkdtemp(join(tmpdir(), 'corelive-two-macs-'))
+    await cp(this.directory, directory, { recursive: true })
+    return new TestMac(this.person, directory, this.source)
+  }
+
+  /** Quits CoreLive and opens it again, with the work that the storage thread does then.
+   * See `openWorkspace` and `scheduleArchive` in workspace-worker.ts.
+   */
+  async reopen(): Promise<void> {
+    this.service = this.openService()
+    await this.service.dropDerivableEntries()
+    await this.doDueWork()
+    await this.service.archiveSettled()
+  }
+
+  /** What the storage thread does at least once a minute: finished lines whose time has come leave the note. */
+  async doDueWork(): Promise<void> {
+    await this.service.clearDue()
+    await this.service.addDailyLines()
+  }
+
+  /** Reads both files from the disk as CoreLive does at its start, without what this Mac still knows.
+   * @throws When CoreLive could not show them.
+   * @example const workspace = await mac.readAfterStart()
+   */
+  async readAfterStart(): Promise<OfflineWorkspace> {
+    const { workspace, archive } = openFiles(this.directory)
+    const state = await workspace.read()
+    workspaceView(state)
+    await archive.read().catch((error: unknown) => {
+      // A Mac that has put no line away yet has no archive.
+      if (!(error instanceof WorkspaceFileError && error.reason === 'missing'))
+        throw error
+    })
+    return state
   }
 
   async throwAway(): Promise<void> {
@@ -99,7 +182,7 @@ export class TestMac {
   }
 
   async act(command: Act<WorkspaceCommand>): Promise<OfflineWorkspace> {
-    return this.service.execute({ ...command, commandId: randomUUID() })
+    return this.service.execute({ ...command, commandId: this.source.nextId() })
   }
 
   /** Finds a category by its name, or a subcategory by both names.
@@ -128,7 +211,7 @@ export class TestMac {
   async write(text: string, category = 'General'): Promise<string> {
     const categoryId = await this.categoryId(category)
     const before = (await this.read()).drafts[categoryId]!
-    const rowId = randomUUID()
+    const rowId = this.source.nextId()
     const isEmpty = before.rows.length === 1 && before.rows[0]!.text === ''
     await this.act({
       type: 'save',
@@ -144,29 +227,111 @@ export class TestMac {
    * @example const tea = await mac.finish('Tea', 'Home')
    */
   async finish(title: string, category = 'General'): Promise<string> {
-    const rowId = await this.write(title, category)
-    const categoryId = await this.categoryId(category)
-    const completionId = randomUUID()
+    return this.finishRow(await this.write(title, category))
+  }
+
+  /** Presses Command+Return on a line that stands in a note.
+   * @param completedAt - Redo gives the time at which the line was finished first.
+   * @returns The id of the finished line.
+   * @example const tea = await mac.finishRow(rowId)
+   */
+  async finishRow(
+    rowId: string,
+    completedAt = this.source.now() - 1,
+  ): Promise<string> {
+    const [categoryId, note] = await this.noteWith(({ id }) => id === rowId)
+    const completionId = this.source.nextId()
     await this.act({
       type: 'complete',
       categoryId,
-      baseRevision: (await this.read()).drafts[categoryId]!.revision,
+      baseRevision: note.revision,
       rowId,
       completionId,
-      completedAt: Date.now() - 1,
+      completedAt,
       timezone: 'Asia/Tokyo',
     })
     return completionId
   }
 
-  async createCategory(name: string, inside?: string): Promise<void> {
+  /** Finds the note with a line, also in a category that the website has deleted. */
+  private async noteWith(isLine: (row: DraftRow) => boolean) {
+    const { drafts } = await this.read()
+    const found = Object.entries(drafts).find(([, { rows }]) =>
+      rows.some(isLine),
+    )
+    if (!found) throw new Error('No note of this Mac has the line')
+    return found
+  }
+
+  /** Writes other words into a line, or takes the line out of its note.
+   * @example await mac.rewrite(rowId, null) // the line is gone
+   */
+  async rewrite(rowId: string, text: string | null): Promise<void> {
+    const [categoryId, note] = await this.noteWith(({ id }) => id === rowId)
+    const rows = note.rows.flatMap((row) => {
+      if (row.id !== rowId) return [row]
+      return text === null ? [] : [{ ...row, text }]
+    })
+    // The editor keeps an empty note as one empty line.
+    if (!rows.length) rows.push({ id: this.source.nextId(), text: '' })
+    await this.act({
+      type: 'save',
+      categoryId,
+      baseRevision: note.revision,
+      rows,
+    })
+  }
+
+  /** @returns The opened line, which the editor keeps for Redo. */
+  async undo(completionId: string): Promise<OfflineCompletion> {
+    const { completions } = await this.act({ type: 'undo', completionId })
+    return completions[completionId]!
+  }
+
+  /** Finishes a line again after Undo, with its old time and category, as `finishAgain` in DurableEditorStore.ts does.
+   * @param undone - What {@link undo} has returned.
+   * @returns The id of the new finished line.
+   */
+  async redo(undone: OfflineCompletion): Promise<string> {
+    const completionId = await this.finishRow(undone.lineId, undone.completedAt)
+    const [noteId] = await this.noteWith(({ id }) => id === undone.lineId)
+    if (undone.categoryId !== noteId)
+      await this.act({
+        type: 'moveCompletion',
+        completionId,
+        categoryId: undone.categoryId,
+      })
+    return completionId
+  }
+
+  /** Gives a finished line another category, as "Change category" in Details does. */
+  async move(completionId: string, category: string): Promise<void> {
+    await this.act({
+      type: 'moveCompletion',
+      completionId,
+      categoryId: await this.categoryId(category),
+    })
+  }
+
+  async correctTime(completionId: string, completedAt: number): Promise<void> {
+    await this.act({ type: 'correctTime', completionId, completedAt })
+  }
+
+  /** @returns The id that the category has on this Mac. */
+  async createCategory(name: string, inside?: string): Promise<string> {
+    const categoryId = this.source.nextId()
     await this.act({
       type: 'categoryCreate',
-      categoryId: randomUUID(),
+      categoryId,
       name,
       color: 'green',
       parentId: inside === undefined ? null : await this.categoryId(inside),
     })
+    return categoryId
+  }
+
+  async openCategory(name: string): Promise<void> {
+    await this.act({ type: 'select', categoryId: await this.categoryId(name) })
   }
 
   async renameCategory(name: string, to: string): Promise<void> {
@@ -177,12 +342,21 @@ export class TestMac {
     })
   }
 
-  /** Puts a main category into another one. */
-  async moveCategory(name: string, inside: string): Promise<void> {
+  /** Puts a category into another one, or makes it a main category with null. */
+  async moveCategory(name: string, inside: string | null): Promise<void> {
     await this.act({
       type: 'categoryReparent',
       categoryId: await this.categoryId(name),
-      parentId: await this.categoryId(inside),
+      parentId: inside === null ? null : await this.categoryId(inside),
+    })
+  }
+
+  /** The person presses "Move writing" for a category that the website has deleted. */
+  async moveWriting(deletedId: string, into: string): Promise<void> {
+    await this.act({
+      type: 'moveCategory',
+      sourceId: deletedId,
+      destinationId: await this.categoryId(into),
     })
   }
 
@@ -208,6 +382,15 @@ export class TestMac {
     return drafts[await this.categoryId(category)]!.rows.map(
       (row) => row.text,
     ).join('\n')
+  }
+
+  /** The finished lines that Details lists, newest first, also those of the archive. */
+  async details(): Promise<OfflineCompletion[]> {
+    const { completions } = await this.service.undoable({
+      offset: 0,
+      limit: 1000,
+    })
+    return completions
   }
 
   /** What "Sync details" lists in Settings. */
@@ -288,14 +471,22 @@ export class TestMac {
   private readonly fetch: typeof fetch = async (input, init) => {
     const request = new Request(input, init)
     const isChange = request.url.endsWith('/syncApply')
-    if (
+    const isLost =
       this.connection === 'offline' ||
-      (isChange && this.connection === 'changes get lost')
-    )
-      throw new TypeError('Failed to fetch')
+      (isChange && this.connection === 'changes get lost') ||
+      (this.connection === 'breaks before the lines' &&
+        request.url.endsWith('/completed/syncApply'))
+    if (isLost) throw new TypeError('Failed to fetch')
     const response = await this.person.answer(request)
-    if (isChange && this.connection === 'answers get lost')
+    if (response.status >= 500)
+      this.serverError = `${response.status} from ${request.url}: ${await response.clone().text()}`
+    if (!isChange) return response
+    if (this.connection === 'answers get lost')
       throw new TypeError('Failed to fetch')
+    const meanwhile = this.whileAnswerIsOnItsWay
+    // Once: what happens then can take a whole sync of another Mac.
+    this.whileAnswerIsOnItsWay = null
+    await meanwhile?.()
     return response
   }
 
@@ -315,7 +506,8 @@ export class TestMac {
         input.expectedRevision,
         input.checkpoint,
       ),
-    tracked: async () => checkpointIdentities(await this.read(), Date.now()),
+    tracked: async () =>
+      checkpointIdentities(await this.read(), this.source.now()),
     reconcile: async (input: Input<'reconcile'>) =>
       this.service.reconcileCategories(input),
     categoryPending: async ({ limit }: Input<'categoryPending'>) =>

@@ -7,12 +7,21 @@
  */
 import { randomUUID } from 'node:crypto'
 
+import { call } from '@orpc/server'
 import { RPCHandler } from '@orpc/server/fetch'
-import { asc, eq } from 'drizzle-orm'
+import { asc, eq, sql } from 'drizzle-orm'
 
 import { db } from '@/db'
+import { requireRow } from '@/db/requireRow'
 import { categoryTable, completedTable, userTable } from '@/db/schema'
+import {
+  createCategory,
+  deleteCategory,
+  updateCategory,
+} from '@/server/procedures/category'
+import { restoreCategory } from '@/server/procedures/categoryRestore'
 import { router } from '@/server/router'
+import type { DeletedCategory } from '@/server/schemas/category'
 
 /** What the Journal shows of a finished line. */
 interface WebsiteLine {
@@ -22,9 +31,32 @@ interface WebsiteLine {
   completedAt: number | undefined
 }
 
+/** Everything that the website has of a person, read at one moment. */
+export interface WebsiteLook {
+  categories: {
+    id: number
+    name: string
+    parentId: number | null
+    isDefault: boolean
+  }[]
+  /** The finished lines. `id` is the one that the Mac gave. */
+  lines: {
+    id: string
+    title: string
+    categoryId: number
+    completedAt: number
+  }[]
+}
+
 export class Person {
   readonly clerkId = `test_two_macs_${randomUUID()}`
   private readonly handler = new RPCHandler(router)
+  /** What the route of the website gives a procedure after it has checked the session. */
+  private readonly context = {
+    context: {
+      headers: new Headers({ Authorization: `Bearer ${this.clerkId}` }),
+    },
+  }
 
   /** Answers a request of a Mac as the route of the website does after it has checked the session.
    * @example const answer = await person.answer(request)
@@ -72,6 +104,52 @@ export class Person {
       ...row,
       completedAt: row.completedAt?.getTime(),
     }))
+  }
+
+  /** Reads categories and finished lines in one statement, because every question to the database takes time.
+   * @returns Nothing at all before the first Mac of this person has synced.
+   */
+  async look(): Promise<WebsiteLook> {
+    const { rows } = await db.execute<Record<keyof WebsiteLook, never>>(sql`
+      SELECT
+        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+            'id', c.id, 'name', c.name, 'parentId', c."parentId", 'isDefault', c."isDefault"
+          ) ORDER BY c.id), '[]'::jsonb)
+          FROM "Category" c JOIN "User" u ON u.id = c."userId" WHERE u."clerkId" = ${this.clerkId}) AS categories,
+        (SELECT COALESCE(jsonb_agg(jsonb_build_object(
+            'id', l."localCompletionId", 'title', l.title, 'categoryId', l."categoryId",
+            'completedAt', (extract(epoch FROM l."completedAt") * 1000)::bigint
+          ) ORDER BY l.id), '[]'::jsonb)
+          FROM "Completed" l JOIN "User" u ON u.id = l."userId" WHERE u."clerkId" = ${this.clerkId}) AS lines
+    `)
+    return requireRow(rows, 'the website of a person')
+  }
+
+  async createCategory(name: string, parentId: number | null): Promise<number> {
+    const { id } = await call(createCategory, { name, parentId }, this.context)
+    return id
+  }
+
+  /** Gives a category another name, or another place with `parentId`. */
+  async updateCategory(
+    id: number,
+    data: { name?: string; parentId?: number | null },
+  ): Promise<void> {
+    await call(updateCategory, { id, data }, this.context)
+  }
+
+  /** @returns What the Undo beside "Work is deleted." sends. */
+  async deleteCategory(id: number, into: number): Promise<DeletedCategory> {
+    const { deleted } = await call(
+      deleteCategory,
+      { id, targetCategoryId: into },
+      this.context,
+    )
+    return deleted
+  }
+
+  async undoDeletion(deleted: DeletedCategory): Promise<void> {
+    await call(restoreCategory, deleted, this.context)
   }
 
   /** Lets the categories be an hour old. */
