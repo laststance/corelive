@@ -111,6 +111,45 @@ test('the start page has a link to every question and to every list of names', a
   expect(links).toEqual(expect.arrayContaining(pages))
 })
 
+test('each block at the top of the help says how much it holds, and leads to its part of the page', async () => {
+  // Act
+  render(<SiteLayout>{await HelpPage()}</SiteLayout>)
+
+  // Assert
+  const blocks = within(
+    screen.getByRole('navigation', { name: 'Topics' }),
+  ).getAllByRole('link')
+  expect(
+    blocks.map((block) =>
+      [...block.children].map(({ textContent }) => textContent).join(' | '),
+    ),
+  ).toEqual([
+    'Write and finish | 8 questions',
+    'Fix a problem | 12 questions',
+    'Categories and notes | 3 questions',
+    'Window and look | 5 questions',
+    'Files and safety | 6 questions',
+    'Account and connections | 9 questions',
+    'About CoreLive | 6 questions',
+    'Reference | 6 lists',
+  ])
+  expect(
+    blocks.map(
+      (block) =>
+        document.querySelector(block.getAttribute('href')!)?.textContent,
+    ),
+  ).toEqual([
+    'Write and finish',
+    'Fix a problem',
+    'Categories and notes',
+    'Window and look',
+    'Files and safety',
+    'Account and connections',
+    'About CoreLive',
+    'Reference',
+  ])
+})
+
 test('a visitor of any public page finds the help in the header and in the footer', () => {
   // Act
   render(

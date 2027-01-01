@@ -14,13 +14,7 @@ import { HelpSearch } from './_components/HelpSearch'
 import { InlineText } from './_components/InlineText'
 import { ReportMissing } from './_components/ReportMissing'
 import { StepNumber } from './_components/Steps'
-import {
-  LOOK_IT_UP,
-  nameOfPage,
-  PROBLEM_TOPIC,
-  REFERENCE_SUMMARIES,
-  TOPICS,
-} from './_content'
+import { LOOK_IT_UP, nameOfPage, REFERENCE_SUMMARIES, TOPICS } from './_content'
 import { anchorFor } from './_content/anchors'
 
 export const metadata: Metadata = {
@@ -45,6 +39,15 @@ const READ_FIRST = [
   'account',
 ]
 
+/** The parts of this page, each with how much is in it: what a person sees of the help first. */
+const BLOCKS = [
+  ...TOPICS.map(({ title, articles }) => ({
+    title,
+    count: `${articles.length} questions`,
+  })),
+  { title: LOOK_IT_UP, count: `${REFERENCE_SUMMARIES.length} lists` },
+]
+
 /**
  * Thirty links with a strong line below them would be a wall, so the line is as quiet as a border. With the
  * keyboard, a link stays below the search and the title of its part, which stay at the top.
@@ -63,36 +66,30 @@ export default async function HelpPage() {
   const release = await getReleaseForPage()
   return (
     <div className={cn(SITE_WIDTH_CLASS, 'pt-10 pb-16 md:pt-14')}>
-      <h1 className="type-h1 leading-tight tracking-tight">Help</h1>
-      <p className="mt-3 max-w-[36rem] type-lead text-pretty text-muted-foreground">
+      <h1 className="type-hero">Help</h1>
+      <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground sm:text-xl">
         {CORELIVE_SENTENCE}
       </p>
-      <p className="mt-2 max-w-[36rem] text-pretty text-muted-foreground">
-        A done notepad is a place to write freely. A line that you finish stays
-        there, and it is kept with its day.
-      </p>
       {/* It stays in view on a phone, as on every other page of the help. */}
-      <div className="mt-6 max-w-xl bg-background max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:max-w-none max-lg:px-4 max-lg:py-2">
-        <HelpSearch className="h-12 text-base" />
+      <div className="mt-8 max-w-3xl bg-background max-lg:sticky max-lg:top-0 max-lg:z-20 max-lg:-mx-4 max-lg:max-w-none max-lg:px-4 max-lg:py-2">
+        {/* While it stays in view it has the height of the other pages, which the titles below it count on. */}
+        <HelpSearch className="h-12 text-base lg:h-16 lg:px-5 lg:text-lg lg:[&_svg:not([class*='size-'])]:size-5" />
       </div>
-      <p className="mt-4">
-        Something does not work?{' '}
-        <a href={`#${anchorFor(PROBLEM_TOPIC)}`} className={TEXT_LINK_CLASS}>
-          {PROBLEM_TOPIC}
-        </a>
-      </p>
 
-      <nav aria-label="Topics" className="mt-2 type-body">
-        <ul className="flex flex-wrap gap-x-6">
-          {[
-            ...TOPICS.map(({ title }) => title).filter(
-              (title) => title !== PROBLEM_TOPIC,
-            ),
-            LOOK_IT_UP,
-          ].map((title) => (
+      <nav aria-label="Topics" className="mt-6 lg:mt-8">
+        <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          {BLOCKS.map(({ title, count }) => (
             <li key={title}>
-              <a href={`#${anchorFor(title)}`} className={QUESTION_LINK_CLASS}>
-                {title}
+              <a
+                href={`#${anchorFor(title)}`}
+                className="group/block flex h-full flex-col justify-between gap-1 rounded-xl border bg-card p-4 shadow-sm outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+              >
+                <span className="type-h3 leading-snug text-balance max-sm:text-base">
+                  {title}
+                </span>{' '}
+                <span className="type-small text-muted-foreground group-hover/block:text-foreground">
+                  {count}
+                </span>
               </a>
             </li>
           ))}
@@ -101,12 +98,16 @@ export default async function HelpPage() {
 
       <section
         aria-labelledby="your-first-line"
-        className="mt-10 grid gap-x-12 gap-y-8 border-t pt-10 md:grid-cols-2"
+        className="mt-14 grid gap-x-12 gap-y-8 border-t pt-10 md:grid-cols-2"
       >
         <div>
           <h2 id="your-first-line" className="type-h2">
             Your first line
           </h2>
+          <p className="mt-2 max-w-[45ch] text-pretty text-muted-foreground">
+            A done notepad is a place to write freely. A line that you finish
+            stays there, and it is kept with its day.
+          </p>
           <ol className="mt-6 max-w-[45ch] space-y-5">
             {FIRST_STEPS.map((step, index) => (
               <li key={step} className="grid grid-cols-[2.25rem_minmax(0,1fr)]">
@@ -124,7 +125,7 @@ export default async function HelpPage() {
             </Link>
           </p>
         </div>
-        <HelpPicture name="first-line" />
+        <HelpPicture name="first-line" isInFirstView />
       </section>
 
       <section
