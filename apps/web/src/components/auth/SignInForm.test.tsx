@@ -1683,34 +1683,6 @@ test('Back stays back while the last step is under way', async () => {
   expect(window.location.hash).toBe('')
 })
 
-// Value: protects=a code is typed once; fails_when=the field is emptied after the new code stands in it already; no_claim=how fast an email is.
-test('a code that is typed while the new one is being sent stays', async () => {
-  // Arrange
-  signIn.emailCode.verifyCode.mockResolvedValue(
-    refuse('form_code_incorrect', 'code'),
-  )
-  show()
-  await askForCode()
-  const field = screen.getByLabelText('Code with 6 digits')
-  await userEvent.type(field, '111111')
-  const late = Promise.withResolvers<undefined>()
-  signIn.emailCode.sendCode.mockImplementation(async () => {
-    await late.promise
-    return work()
-  })
-  await userEvent.click(screen.getByRole('button', { name: 'Send a new code' }))
-
-  // Act
-  fireEvent.input(field, { target: { value: '424242' } })
-  await act(async () => Promise.resolve(late.resolve(undefined)))
-
-  // Assert
-  expect(
-    await screen.findByText('We sent a new code. Only the newest one works.'),
-  ).toBeVisible()
-  expect(field).toHaveValue('424242')
-})
-
 // Value: protects=the code that somebody reads in the mail is the one that works; fails_when=after "Stop waiting" one more code can be sent at once, and the one that is on its way stops working; no_claim=which code the service takes.
 test('after “Stop waiting” the next code can come half a minute after the press', async () => {
   // Arrange: a refused code lets the next one come at once.

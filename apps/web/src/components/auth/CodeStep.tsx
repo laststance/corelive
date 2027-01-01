@@ -22,19 +22,6 @@ const DIGITS = 6
 const readDigits = (text: string): string =>
   text.replace(/\D/g, '').slice(0, DIGITS)
 
-/** Reads the code out of a field in which a refused one can still stand. Who clicks behind that one and types on means
- * the next one.
- * @param refused - The code that was refused last, or '' for none.
- * @example readNext('1111114', '111111') // => '4'
- */
-const readNext = (text: string, refused: string): string => {
-  const isBehind =
-    refused !== '' && text.length > DIGITS && text.startsWith(refused)
-  const rest = isBehind ? text.slice(DIGITS) : ''
-  // Words behind it come from a pasted mail, which has the code once more.
-  return readDigits(/^\d+$/.test(rest) ? rest : text)
-}
-
 /** What became of the last code: when it left, and whether it took the place of another one; or why it did not. */
 export type SentCode = { at: number; isNew: boolean } | AuthReason
 
@@ -116,7 +103,6 @@ export function CodeStep({
   const formRef = useRef<HTMLFormElement>(null)
   const { asking } = asks
   const { reasonFor, show, correct } = useReasons()
-  const refused = useRef('')
   const secondsLeft = useSecondsLeft('at' in sent ? sent.at : 0)
 
   const verify = async (): Promise<void> => {
@@ -155,14 +141,12 @@ export function CodeStep({
           name === 'code' || reason.startsWith('verification_'),
       )
     ) {
-      refused.current = code
       if ('at' in sent) onSentChange({ ...sent, at: 0 })
     }
   }
   const send = async (): Promise<void> => {
     if (asking !== null || secondsLeft > 0) return
     show([], null)
-    const before = formRef.current?.querySelector('input')?.value ?? ''
     const pressedAt = Date.now()
     const reasons = await onSend()
     // Also for somebody who has gone back. Forward leads here again.
@@ -176,9 +160,6 @@ export function CodeStep({
     }
     const field = formRef.current?.querySelector('input')
     if (!field) return
-    refused.current = ''
-    // The email can be faster than this answer. Then the new code stands there already.
-    if (field.value !== before) return
     // The code before is of no use any more.
     field.value = ''
     field.focus()
@@ -247,14 +228,14 @@ export function CodeStep({
           correct(event)
           const { target } = event
           if (!(target instanceof HTMLInputElement)) return
-          if (!target.value.startsWith(refused.current)) refused.current = ''
-          const digits = readNext(target.value, refused.current)
-          const isWhole = digits.length === DIGITS
-          // A pasted sentence becomes its code, and the next code begins without the refused one.
-          if (isWhole || digits !== readDigits(target.value))
-            target.value = digits
-          // The last digit is the press on the button.
-          if (isWhole) void verify()
+          // Who types on behind a refused code means the next one.
+          if (reasonFor('code') && /^\d{7}$/.test(target.value))
+            target.value = target.value.slice(DIGITS)
+          const digits = readDigits(target.value)
+          if (digits.length < DIGITS) return
+          // The last digit is the press on the button, and a pasted sentence becomes its code.
+          target.value = digits
+          void verify()
         }}
         onSubmit={(event: FormEvent) => {
           event.preventDefault()

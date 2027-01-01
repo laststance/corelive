@@ -615,45 +615,6 @@ test('a late refusal keeps what is said about the address that stands there now'
   expect(screen.queryByText(/already has an account/)).toBeNull()
 })
 
-// Value: protects=an account that is made can be entered; fails_when=a reload after the step for the username leads to an empty form for another account, or "Start again" asks for the username of a finished one; no_claim=why the session did not come.
-test.each(['/sign-up/continue#next', '/sign-up/continue'])(
-  'a reload after Google, when the account is made, offers only the sign-in (%s)',
-  async (address) => {
-    // Arrange: without the sign of a later step the last one was still under way.
-    signUp.status = 'complete'
-    window.history.replaceState(null, '', address)
-
-    // Act
-    show({ isAfterGoogle: true })
-
-    // Assert
-    expect(
-      screen.getByRole('heading', { name: 'Your account is ready' }),
-    ).toBeVisible()
-    expect(onLeave).not.toHaveBeenCalled()
-
-    // Act
-    await userEvent.click(screen.getByRole('button', { name: 'Start again' }))
-
-    // Assert
-    expect(onLeave).toHaveBeenCalledExactlyOnceWith('/sign-up')
-  },
-)
-
-// Value: protects=the address can be corrected; fails_when=a sign-up by email from another tab gets the step that only asks for a username; no_claim=two tabs at once.
-test('the page after Google leaves a sign-up that was not made with Google', () => {
-  // Arrange
-  signUp.emailAddress = 'hana.k@example.com'
-  signUp.verifications.emailAddress.status = 'unverified'
-  window.history.replaceState(null, '', '/sign-up/continue#next')
-
-  // Act
-  show({ isAfterGoogle: true })
-
-  // Assert
-  expect(onLeave).toHaveBeenCalledExactlyOnceWith('/sign-up')
-})
-
 // Value: protects=a username is not called taken before it is tried; fails_when=the address is corrected, the page writes another username, and the refusal of the one before stays at it; no_claim=whether the next one is free.
 test('another suggested username loses the refusal of the one before', async () => {
   // Arrange

@@ -119,11 +119,6 @@ export function SignUpForm({
     const error = signUp.verifications.externalAccount.error
     if (error) setGoogleReason(describeGoogleError(error))
     if (!isAfterGoogle) return
-    // The account is made, and only the last step got lost.
-    if (signUp.status === 'complete') {
-      goTo({ name: 'finish' })
-      return
-    }
     // Somebody who opens this address without having been at Google has nothing to finish here.
     if (!signUp.missingFields.includes('username'))
       onLeave(
@@ -281,8 +276,7 @@ export function SignUpForm({
         reason={step.reason}
         asks={asks}
         onFinish={() => void finishUp()}
-        // The username is taken by now, by this very account.
-        onBack={isAfterGoogle ? (): void => onLeave('/sign-up') : goBack}
+        onBack={goBack}
       />
     )
 
