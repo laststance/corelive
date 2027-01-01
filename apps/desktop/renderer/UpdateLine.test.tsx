@@ -75,7 +75,6 @@ async function mountLine({
       note,
       { title: null, onLeave: () => undefined },
       () => false,
-      () => undefined,
     )
     return (
       <>

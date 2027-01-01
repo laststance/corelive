@@ -150,12 +150,6 @@ function LowerEdge({
   )
 }
 
-/** What the keys without a letter do to a text that is typed before its note is open. */
-const EARLY_EDITS: Record<string, ((text: string) => string) | undefined> = {
-  Backspace: (text) => text.slice(0, -1),
-  Enter: (text) => `${text}\n`,
-}
-
 /** Leaves out the answers of the note above it: they are no news in Details, unless the note had no line to show them in.
  * @example feedbackOverNote(feedback, settings.liveEditorShowStatusBar)
  */
@@ -320,16 +314,10 @@ function PreparedEditor({
     refreshWindow,
     reportWindowError,
   )
-  /** What was typed while another note was on its way. */
-  const early = useRef('')
   const goBack = useNoteKeyboard(
     textarea,
     { title: VIEW_TITLES[view], onLeave: () => showNote() },
     () => store.getSnapshot().isLeavingNote,
-    (key) => {
-      const edit = EARLY_EDITS[key]
-      early.current = edit ? edit(early.current) : early.current + key
-    },
   )
   /** Closes a view. "Back to note" means writing on. */
   const showNote = (): void => {
@@ -401,8 +389,7 @@ function PreparedEditor({
   useEffect(() => store.host.onFileOpened(onFileOpened), [store])
   useLayoutEffect(() => {
     // Focus after the first render, and after a matching flush release or the next note re-enables the DOM field.
-    // While another note is on its way, this takes the focus away from the one before.
-    if (!state.exitPending) focusWriting()
+    if (!state.exitPending && !state.isLeavingNote) focusWriting()
   }, [state.exitPending, state.isLeavingNote])
   const { workspace } = main
   const { settings } = workspace.preferences
@@ -524,22 +511,6 @@ function PreparedEditor({
       field.focus()
     }
   }, [workspace.selectedCategoryId])
-  const writeEarly = useEffectEvent(() => {
-    if (early.current === '') return
-    // It has to be seen, also when the other note did not open and the letters go into the one before.
-    if (view !== 'note') {
-      onView('note')
-      return
-    }
-    const text = early.current
-    early.current = ''
-    goBack()
-    input.writeEarlyLetters(text)
-  })
-  useLayoutEffect(() => {
-    // By now the field has the text and the caret of its note, and no key came in between.
-    if (!state.isLeavingNote && !state.exitPending) writeEarly()
-  }, [state.isLeavingNote, state.exitPending, view])
   const select = useCallback(
     async (categoryId: string): Promise<void> => {
       const isOpen = await store.command({

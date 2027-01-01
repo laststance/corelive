@@ -2133,16 +2133,15 @@ test('View ▸ Details opens Details, and its key goes back to the note', async 
   expect(note).toHaveFocus()
 })
 
-// Value: protects=words that are selected in the note that somebody leaves; fails_when=a key that closes Details gives the keyboard back to that note before the other one is open, and the next letter replaces them, or the letter is lost; no_claim=none beyond protects.
+// Value: protects=words that are selected in the note that somebody leaves; fails_when=a key that closes Details gives the keyboard back to that note before the other one is open, and the next letter replaces them; no_claim=where that letter goes.
 test.each([
   ['the key of View ▸ Details', 'menu'],
   ['Escape', 'escape'],
   ['"Back to note"', 'button'],
 ])(
-  'after "Open note" and %s, a letter stands in the note that opens, and the old one stays',
+  'after "Open note", %s and a letter change nothing in the old note',
   async (_name, way) => {
     // Arrange: a line of another category is open again, and the words of this note are selected.
-    letAppInsert()
     const { user, note, command, openDetails } = await openEditor({
       notes: { 1: 'Keep!', 2: 'Tea' },
     })
@@ -2183,7 +2182,7 @@ test.each([
     release()
 
     // Assert
-    await waitFor(() => expect(note).toHaveValue('TeaX'))
+    await waitFor(() => expect(note).toHaveValue('Tea'))
     await user.click(picker())
     await user.click(await screen.findByRole('option', { name: /General/ }))
     await waitFor(() => expect(note).toHaveValue('Keep!'))

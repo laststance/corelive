@@ -551,51 +551,8 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await expect.poll(editor.text).toBe('Keep!')
   })
 
-  // Value: protects=every letter of somebody who types at once after choosing another category; fails_when=letters that come before its note is open are lost, stand in the wrong order, or become a part of a finished line; no_claim=how long it takes, which was measured in the real app.
-  test('words that come before another category is open stand in its note, on a line of their own', async () => {
-    // Arrange: the note of Home ends with a finished line.
-    const { page } = editor
-    const tea = nextWords('Tea')
-    const choose = async (name: string): Promise<void> => {
-      await page.getByRole('combobox', { name: /Writing category/ }).click()
-      await page.getByRole('option', { name }).click()
-    }
-    await editor.write('Keep!')
-    await choose('Home')
-    await page
-      .getByRole('combobox', { name: 'Writing category: Home' })
-      .waitFor()
-    await editor.write(tea)
-    await editor.finish(tea)
-    await choose('General')
-    await expect.poll(editor.text).toBe('Keep!')
-    await editor.control({ delay: 600 })
-
-    // Act
-    await choose('Home')
-    await page.keyboard.type('Milkk')
-    await page.keyboard.press('Backspace')
-    await page.keyboard.type(' and bread')
-    await page
-      .getByRole('combobox', { name: 'Writing category: Home' })
-      .waitFor()
-    await page.keyboard.type('!')
-
-    // Assert
-    await expect.poll(editor.text).toBe(`- [x] ${tea}\nMilk and bread!`)
-    await editor.control({ delay: 0 })
-    await waitForSave()
-    expect(await tiedRows()).toEqual([true, false])
-
-    // Act
-    await choose('General')
-
-    // Assert
-    await expect.poll(editor.text).toBe('Keep!')
-  })
-
-  // Value: protects=words that are selected in a note, while another category is being made; fails_when=Escape leads back to that note before the new one is open, and the next letter replaces them or is lost; no_claim=none beyond protects.
-  test('letters that come while a new category is being made stand in its note, and the old one stays', async () => {
+  // Value: protects=words that are selected in a note, while another category is being made; fails_when=Escape leads back to that note before the new one is open, and the next letter replaces them; no_claim=where that letter goes.
+  test('letters that come while a new category is being made change nothing in the old note', async () => {
     // Arrange
     await editor.write('Keep!')
     await waitForSave()
@@ -614,7 +571,6 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await page
       .getByRole('combobox', { name: 'Writing category: Garden' })
       .waitFor()
-    await expect.poll(editor.text).toBe('X')
     await editor.control({ delay: 0 })
     await page
       .getByRole('combobox', { name: 'Writing category: Garden' })
@@ -625,50 +581,40 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
     await expect.poll(editor.text).toBe('Keep!')
   })
 
-  // Value: protects=every letter when the other note does not open; fails_when=letters that were meant for it are lost, or replace what is selected in the note before; no_claim=why it did not open.
-  test.each([
-    ['before', 600],
-    ['after', 0],
-  ])(
-    'words that come %s the answer that a note does not open stand in the note before, behind what is selected',
-    async (when, delay) => {
-      // Arrange
-      const { page } = editor
-      await editor.write('Keep')
-      await waitForSave()
-      await editor.select(0, 4)
-      await page.getByRole('combobox', { name: /Writing category/ }).click()
-      await editor.control({ delay, fail: true })
+  // Value: protects=words that are selected in a note, when another one does not open; fails_when=the next letters, which are meant for the other note, replace them; no_claim=letters that come before the answer.
+  test('letters that come after another note did not open stand behind what was selected', async () => {
+    // Arrange
+    const { page } = editor
+    await editor.write('Keep')
+    await waitForSave()
+    await editor.select(0, 4)
+    await page.getByRole('combobox', { name: /Writing category/ }).click()
+    await editor.control({ fail: true })
 
-      // Act
-      await page.getByRole('option', { name: 'Home' }).click()
-      if (when === 'after')
-        await page.getByRole('button', { name: 'Retry' }).waitFor()
-      await page.keyboard.type(' it')
+    // Act
+    await page.getByRole('option', { name: 'Home' }).click()
+    await page.getByRole('button', { name: 'Retry' }).waitFor()
+    await page.keyboard.type(' it')
 
-      // Assert
-      await expect.poll(editor.text).toBe('Keep it')
+    // Assert
+    await expect.poll(editor.text).toBe('Keep it')
 
-      // Act: the disk works again, and CoreLive opens the note that was chosen.
-      await editor.control({ delay: 0, fail: false })
-      await page.getByRole('button', { name: 'Retry' }).click()
-      await page
-        .getByRole('combobox', { name: 'Writing category: Home' })
-        .click()
-      await page.getByRole('option', { name: 'General' }).click()
+    // Act: the disk works again, and CoreLive opens the note that was chosen.
+    await editor.control({ fail: false })
+    await page.getByRole('button', { name: 'Retry' }).click()
+    await page.getByRole('combobox', { name: 'Writing category: Home' }).click()
+    await page.getByRole('option', { name: 'General' }).click()
 
-      // Assert
-      await expect.poll(editor.text).toBe('Keep it')
-    },
-  )
+    // Assert
+    await expect.poll(editor.text).toBe('Keep it')
+  })
 
-  // Value: protects=words that are selected in a note, while the note of another line is being opened; fails_when=the press leaves the focus in the old note, and the next letter replaces them or is lost; no_claim=none beyond protects.
+  // Value: protects=words that are selected in a note, while the note of another line is being opened; fails_when=the press leaves the focus in the old note, and the next letter replaces them; no_claim=where that letter goes.
   test.each(['below the note', 'in Details'])(
-    'letters that come right after "Open note" %s stand in that note, and the old one stays',
+    'letters that come right after "Open note" %s change nothing in the old note',
     async (place) => {
       // Arrange: a line that an agent moved to Home after it had left the note.
       const tea = nextWords('Tea')
-      const jam = nextWords('Jam')
       const { page } = editor
       await editor.control({
         settings: {
@@ -695,11 +641,10 @@ describe.skipIf(!isEditorBuilt)('finished lines in Chromium', () => {
 
       // Act
       await openNote.click()
-      await page.keyboard.type(jam)
+      await page.keyboard.type('X')
       await page
         .getByRole('combobox', { name: 'Writing category: Home' })
         .waitFor()
-      await expect.poll(editor.text).toContain(jam)
       await editor.control({
         delay: 0,
         settings: {

@@ -296,7 +296,7 @@ Command+Z right after a finish opens the line again, and Shift+Command+Z finishe
 
 ### The keyboard
 
-It belongs to the note, or to the view over it, and one place in the code decides about it (`noteKeyboard.ts`). When a menu, a dialog or a view closes, or Settings opens from ⋯, the focus goes back to the note at the same caret, at the moment of closing and not after the fade. A press of the pointer on a button leaves the focus in the note. While a word is not confirmed, such as a Japanese one, the press ends it first. A letter that is typed while a button has the focus goes into the note behind what is selected there, and only Space and Return press the button, which somebody reached with the Tab key. From the choice of another note until it is open, what is typed waits, and then it stands in that note. When the note does not open, it stands in the one before. Escape leaves a view from every place in the window.
+It belongs to the note, or to the view over it, and one place in the code decides about it (`noteKeyboard.ts`). When a menu, a dialog or a view closes, or Settings opens from ⋯, the focus goes back to the note at the same caret, at the moment of closing and not after the fade. A press of the pointer on a button leaves the focus in the note. While a word is not confirmed, such as a Japanese one, the press ends it first. A letter that is typed while a button has the focus goes into the note behind what is selected there, and only Space and Return press the button, which somebody reached with the Tab key. From the choice of another note until it is open, the note before takes no letter and no finish. Escape leaves a view from every place in the window.
 
 ### Settings
 
