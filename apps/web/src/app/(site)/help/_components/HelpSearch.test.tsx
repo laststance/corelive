@@ -538,6 +538,32 @@ test('the words of a wrong address come into an open search with the data, and t
   expect(field).toHaveValue('undo')
 })
 
+// Value: protects=a word that somebody has typed at a wrong address; fails_when=the words of the address take its place
+// once the page was loaded anew, which can happen by itself; no_claim=the reload itself.
+test('a word that was typed at a wrong address stays for the next search after the page was loaded anew', async () => {
+  // Arrange
+  const user = userEvent.setup()
+  serve(Response.json(listSearchEntries()))
+  vi.mocked(usePathname).mockReturnValue('/export-notes')
+  onTestFinished(() => void vi.mocked(usePathname).mockReturnValue('/help'))
+  const page = render(<HelpSearch words={['export', 'notes']} />)
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Search the help for “export notes”',
+    }),
+  )
+  await user.keyboard('undo')
+
+  // Act
+  page.unmount()
+  render(<HelpSearch words={['export', 'notes']} />)
+  await user.click(screen.getByRole('button', { name: 'Search the help' }))
+  await screen.findAllByRole('option')
+
+  // Assert
+  expect(screen.getByRole('combobox')).toHaveValue('undo')
+})
+
 // Value: protects=people who use the keyboard on the links below the field; fails_when=Enter there opens a result or
 // does nothing; no_claim=nothing beyond protects.
 test('Enter on a button of the search presses that button and opens no result', async () => {

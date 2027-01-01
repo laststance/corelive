@@ -74,19 +74,21 @@ type Index =
   | { state: 'ready'; entries: SearchEntry[] }
 
 const LAST_WORD_KEY = 'corelive-help-search'
+/** The address of the page where somebody typed it, which then has no better words to offer. */
+const TYPED_AT_KEY = 'corelive-help-search-typed-at'
 
-/** The word of the last search in this tab; empty when the browser keeps nothing. */
-function readLastWord(): string {
+/** Reads what this tab keeps about the last search; empty when the browser keeps nothing. */
+function readKept(key: string): string {
   try {
-    return sessionStorage.getItem(LAST_WORD_KEY) ?? ''
+    return sessionStorage.getItem(key) ?? ''
   } catch {
     return ''
   }
 }
 
-function keepLastWord(word: string): void {
+function keep(key: string, value: string): void {
   try {
-    sessionStorage.setItem(LAST_WORD_KEY, word)
+    sessionStorage.setItem(key, value)
   } catch {
     // Without a storage, the next search starts empty.
   }
@@ -195,12 +197,13 @@ export function HelpSearch({
   /** The wanted words, when the search has an answer to all of them. */
   const answered = useMemo((): string => {
     if (index.state !== 'ready' || wantedQuery === '') return ''
+    if (readKept(TYPED_AT_KEY) === pathname) return ''
     const { total, isClose } = findHelp(index.entries, wantedQuery)
     return total > 0 && !isClose ? wantedQuery : ''
-  }, [index, wantedQuery])
+  }, [index, wantedQuery, pathname])
   /** What the field offers, until somebody has typed something better. */
   const offered = hasTyped ? '' : answered
-  const open = (word = offered || readLastWord()): void => {
+  const open = (word = offered || readKept(LAST_WORD_KEY)): void => {
     const { activeElement } = document
     // A search that still fades out has the focus itself, and gives it back to what had it before.
     if (!panel.current)
@@ -235,7 +238,7 @@ export function HelpSearch({
 
   /** The next search starts with the same word. */
   const close = (): void => {
-    keepLastWord(query)
+    keep(LAST_WORD_KEY, query)
     setIsOpen(false)
     setChosen('')
   }
@@ -414,7 +417,8 @@ export function HelpSearch({
                   giveUpWaitingPress()
                   setQuery(next)
                   // Not only when it closes, because a page can also load itself again.
-                  keepLastWord(next)
+                  keep(LAST_WORD_KEY, next)
+                  keep(TYPED_AT_KEY, pathname)
                   setHasTyped(true)
                   setChosen('')
                 }}

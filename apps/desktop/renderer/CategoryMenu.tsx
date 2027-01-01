@@ -5,9 +5,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@corelive/live-editor/ui/popover'
-import { useState, type ComponentProps } from 'react'
+import { useRef, useState, type ComponentProps } from 'react'
 
 import { CategoryList } from './editor/CategoryList'
+import { useMenuFocus } from './noteKeyboard'
 
 /**
  * The button "Change category" of a finished line, with the categories below it and the current one checked.
@@ -31,6 +32,12 @@ export function CategoryMenu({
   const [isOpen, setIsOpen] = useState(false)
   /** How often the menu was opened. Each time has a new list, see {@link CategoryList}. */
   const [opening, setOpening] = useState(0)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const closing = useMenuFocus(isOpen, () => {
+    // Whoever has left the menu with Tab goes on there.
+    if (menu.current?.contains(document.activeElement)) trigger.current?.focus()
+  })
   /** A list can have a thousand rows, so a menu is only made for the row that somebody asks. */
   const [isNeeded, setIsNeeded] = useState(false)
   // A category that only holds old lines is no place to go to, but a line can leave it.
@@ -62,11 +69,15 @@ export function CategoryMenu({
       }}
     >
       <PopoverTrigger asChild>
-        <Button {...button}>Change category</Button>
+        <Button ref={trigger} {...button}>
+          Change category
+        </Button>
       </PopoverTrigger>
       <PopoverContent
+        ref={menu}
         align="end"
         collisionPadding={8}
+        {...closing}
         className="max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-1rem)] p-0"
       >
         <CategoryList

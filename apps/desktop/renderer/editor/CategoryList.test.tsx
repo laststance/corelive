@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 
 import { CategoryMenu } from '../CategoryMenu'
@@ -107,3 +107,67 @@ test.each([
     expect(search).toHaveValue('')
   },
 )
+
+// Value: protects=the category of a finished line; fails_when=a key after Escape still chooses in the menu that fades out;
+// no_claim=the menu of the note, which gives the keyboard back to the note.
+test('Enter right after Escape moves no finished line, because the button has the focus again', () => {
+  // Arrange: another category is highlighted
+  const move = vi.fn()
+  render(
+    <CategoryMenu
+      categories={CATEGORIES}
+      currentId="general"
+      onChoose={move}
+    />,
+  )
+  const openMenu = (): void =>
+    void fireEvent.click(
+      screen.getByRole('button', { name: 'Change category' }),
+    )
+  openMenu()
+  const search = screen.getByRole('combobox', { name: 'Search categories' })
+  fireEvent.keyDown(search, { key: 'ArrowDown' })
+  expect(screen.getByRole('option', { name: 'Work' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+
+  // Act
+  fireEvent.keyDown(search, { key: 'Escape' })
+  expect(search).toBeVisible()
+  fireEvent.keyDown(document.activeElement!, { key: 'Enter' })
+
+  // Assert
+  expect(move).not.toHaveBeenCalled()
+  expect(screen.getByRole('button', { name: 'Change category' })).toHaveFocus()
+})
+
+// Value: protects=the first letters in a menu that opens again at once; fails_when=the one before it, which gives the
+// focus back a moment after it is gone, takes it from the new one; no_claim=nothing beyond protects.
+test('the menu of a finished line keeps the focus when it opens again right after it is gone', async () => {
+  // Arrange: a menu that goes without fading
+  vi.mocked(window.getComputedStyle).mockRestore()
+  render(
+    <CategoryMenu
+      categories={CATEGORIES}
+      currentId="general"
+      onChoose={vi.fn()}
+    />,
+  )
+  const press = (): void =>
+    void fireEvent.click(
+      screen.getByRole('button', { name: 'Change category' }),
+    )
+  press()
+
+  // Act
+  press()
+  expect(screen.queryByRole('combobox')).toBeNull()
+  press()
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+
+  // Assert
+  expect(
+    screen.getByRole('combobox', { name: 'Search categories' }),
+  ).toHaveFocus()
+})
