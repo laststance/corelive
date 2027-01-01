@@ -819,8 +819,12 @@ export const TOPICS: readonly Topic[] = [
           },
           {
             title:
-              '“Turn on “Chrome extension” in CoreLive → Settings → Chrome.”',
-            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Chrome**. Turn it on, close the small window, and click the CoreLive button in the toolbar again.',
+              '“Turn on “Chrome extension” in the settings of CoreLive for Mac.”',
+            text: 'The switch **Chrome extension** is off. It is in **Settings ▸ Chrome**, and up to version 0.36.0 in **Settings ▸ Application**. Turn it on, close the small window, and click the CoreLive button in the toolbar again. If you do not have CoreLive yet, [download it](/download).',
+          },
+          {
+            title: '“Update CoreLive for Mac, then try again.”',
+            text: 'Your CoreLive is older than the extension. Open **Settings ▸ Updates**, and click **Check for updates**. After the update, click the CoreLive button in the toolbar again.',
           },
           {
             title: '“Open a web page first.”',
