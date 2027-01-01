@@ -1,3 +1,4 @@
+// fallow-ignore-file unused-class-member -- the tests reach the methods through the fixture `person`
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -69,16 +70,18 @@ async function openWindow(
 const EMAIL = 'ada@example.com'
 
 /** Somebody with a new account, who uses the website and finishes lines on a Mac. */
-class Person {
+export class Person {
   /** As Clerk names an account. */
   readonly id = `user_${randomUUID().replaceAll('-', '')}`
   readonly calendar = Calendar.aroundNoon()
   /** Calls the server as this person, for what a test needs before it begins. */
   readonly api: RouterClient<AppRouter>
-  private readonly token = signSession(inject('sessionKey'), {
-    id: this.id,
-    email: EMAIL,
-  })
+  /** The cookies of somebody who is signed in, for a browser or for the window of CoreLive for Mac. */
+  readonly session = {
+    __session: signSession(inject('sessionKey'), { id: this.id, email: EMAIL }),
+    // Since when somebody is signed in
+    __client_uat: '1',
+  }
   private readonly windows: BrowserContext[] = []
 
   constructor(private readonly browser: Browser) {
@@ -86,7 +89,7 @@ class Person {
       new RPCLink({
         origin: inject('website'),
         url: '/api/orpc',
-        headers: { Authorization: `Bearer ${this.token}` },
+        headers: { Authorization: `Bearer ${this.session.__session}` },
       }),
     )
   }
@@ -129,11 +132,7 @@ class Person {
    * @example const dashboard = await person.open('/home')
    */
   async open(path: string): Promise<Dashboard> {
-    const page = await this.openPage(path, {
-      __session: this.token,
-      // Since when somebody is signed in
-      __client_uat: '1',
-    })
+    const page = await this.openPage(path, this.session)
     // Until the page knows who is there, it keeps nothing for the account.
     await page.getByRole('button', { name: EMAIL }).waitFor()
     return new Dashboard(page)

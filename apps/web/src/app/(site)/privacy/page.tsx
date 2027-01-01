@@ -21,12 +21,16 @@ const CHANGES = [
   {
     iso: '2027-01-01',
     day: 'January 1, 2027',
-    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores. It also says when people and AI read your lines. The names of skills are gone from it, because CoreLive has deleted them: EXP+ took the place of Skill Tree.',
+    what: 'The first version of this page. Later that day it got the answer about the Chrome extension, and it says more exactly what the sign-in page stores. It also says when people and AI read your lines, who gets them, and which requirements the use of the data from the Chrome extension follows. The names of skills are gone from it, because CoreLive has deleted them: EXP+ took the place of Skill Tree.',
   },
 ] as const
 
 /** Every change of this page, for whoever wants to know what is different. */
 const HISTORY_URL = `${REPOSITORY_URL}/commits/main/apps/web/src/app/(site)/privacy/page.tsx`
+
+/** The rules of the Chrome Web Store for whoever takes data from a browser. */
+const STORE_POLICY_URL =
+  'https://developer.chrome.com/docs/webstore/program-policies/limited-use'
 
 /** The companies that see something, each with what it does and what it knows. */
 const COMPANIES = [
@@ -63,11 +67,11 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
         question: 'What stays on the Mac?',
         answer: (
           <>
-            Your notes, your files and your settings, always. Your finished
-            lines and categories stay too, and when you connect an account, a
-            copy of them goes there. All of it is in the folder below, but a
-            file that you open or save stays where you put it. To see the
-            folder, choose Go ▸ Go to Folder… in Finder, and paste it.
+            Your notes, your files and your settings. Your finished lines and
+            categories stay too, and when you connect an account, a copy of them
+            goes there. All of it is in the folder below, but a file that you
+            open or save stays where you put it. To see the folder, choose Go ▸
+            Go to Folder… in Finder, and paste it.
             <CodeLine label="Copy the folder">
               ~/Library/Application Support/CoreLive
             </CodeLine>
@@ -81,13 +85,28 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
       },
       {
         question: 'What does the Chrome extension take?',
-        answer:
-          'Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. It reads nothing else on the page, and it does not know which other pages you visit. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one. Chrome itself keeps only the category that you chose last.',
+        answer: (
+          <>
+            {
+              'Nothing, until you open it with its button or with ⌥⇧K. Then it shows you the title and the address of the page, and Add to finished makes a finished line of both. It reads nothing else on the page, and it does not know which other pages you visit. Look at the address first, because some hold a private link. It leaves out a name and a password in front of the address, what stands behind #, and codes such as utm_source. When the address is still longer than 200 characters, it also leaves out what stands behind “?”, or the whole address. Like every finished line, it goes to your account when you connect one. Chrome itself keeps only the category that you chose last.'
+            }
+            <p className="mt-1.5">
+              What CoreLive does with the data that the extension takes follows
+              the{' '}
+              <a href={STORE_POLICY_URL} className={TEXT_LINK_CLASS}>
+                Limited Use requirements of the Chrome Web Store
+              </a>
+              . An AI agent that you connect can read these lines too, and may
+              send them to the company that runs its model. That company’s rules
+              apply there.
+            </p>
+          </>
+        ),
       },
       {
         question: 'What about AI agents?',
         answer:
-          'An agent that you connect can read and change your writing on your Mac. It may send what it reads to the company that runs its model. That company’s rules apply there.',
+          'An agent that you connect can read and change your writing on your Mac, also the lines that you added from Chrome. Devin CLI also uses the connection of Claude Code. An agent may send what it reads to the company that runs its model. That company’s rules apply there.',
       },
     ],
   },
@@ -157,8 +176,9 @@ const ANSWER_GROUPS: readonly AnswerGroup[] = [
             them in the database. People and AI read your lines only when you
             ask for it, for security, or when the law requires it. CoreLive does
             not sell your data, and does not use it for any other purpose or to
-            judge your credit. CoreLive gives your lines to nobody else. You can
-            check that in{' '}
+            judge your credit. CoreLive gives your lines only to Vercel and
+            Neon, the companies that run the website and the database, and to an
+            AI agent that you connect. You can check that in{' '}
             <a href={REPOSITORY_URL} className={TEXT_LINK_CLASS}>
               the source code
             </a>
@@ -302,9 +322,9 @@ export default function PrivacyPage() {
     <div className={cn(SITE_WIDTH_CLASS, 'pt-16 pb-12 md:pt-24 md:pb-16')}>
       <h1 className="type-h1 text-balance">Privacy</h1>
       <p className="mt-4 max-w-[50ch] type-lead text-pretty text-muted-foreground">
-        Your notes stay on your Mac. Your finished lines go to an account only
-        when you connect one, and then the people who run CoreLive can read
-        them.
+        Your notes stay on your Mac, unless you connect an AI agent that reads
+        them. Your finished lines go to an account only when you connect one,
+        and then the people who run CoreLive can read them.
       </p>
       <p className="mt-4 type-small text-muted-foreground">
         Last changed on <time dateTime={CHANGES[0].iso}>{CHANGES[0].day}</time>.{' '}

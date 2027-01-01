@@ -32,6 +32,31 @@ export class Dashboard {
     )
   }
 
+  /** Stops the refresh that a visible page does by itself every 15 seconds. What an action forgets to refresh then
+   * stays old, and the test does not pass by chance.
+   * @example await dashboard.stopRefreshing()
+   */
+  async stopRefreshing(): Promise<void> {
+    await this.page.evaluate(() =>
+      Object.defineProperty(document, 'visibilityState', { value: 'hidden' }),
+    )
+  }
+
+  /** Comes back to the page from another app. The page then asks for news.
+   * @example await dashboard.comeBack()
+   */
+  async comeBack(): Promise<void> {
+    await this.page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  }
+
+  /** Comes back to the page, and reads the finished lines in a part of it.
+   * @example await expect.poll(async () => dashboard.readNews('Today')).toEqual([])
+   */
+  async readNews(part: string): Promise<string[]> {
+    await this.comeBack()
+    return this.readLines(part)
+  }
+
   /** Reads the days that the Journal shows, the newest first.
    * @example await dashboard.readDays() // => ['Thursday, December 31, 2026']
    */
@@ -111,11 +136,41 @@ export class Dashboard {
     await this.page.keyboard.press('Escape')
   }
 
+  /** Deletes a category that has finished lines, and goes back to the page.
+   * @param destination - Where its lines go.
+   * @example await dashboard.deleteCategory('Home', 'Garden')
+   */
+  async deleteCategory(path: string, destination: string): Promise<void> {
+    await this.editCategory(path)
+    await this.page
+      .getByRole('button', { name: `Delete ${path}`, exact: true })
+      .click()
+    await this.choose('Move finished lines to', destination)
+    const question = this.page.getByRole('alertdialog')
+    await question.getByRole('button', { name: 'Delete' }).click()
+    await question.waitFor({ state: 'hidden' })
+    await this.page.keyboard.press('Escape')
+  }
+
   /** Presses Undo beside the news about the last change of a category, and waits for the news that it is done.
    * @example await dashboard.undo('Flat is called Home again.')
    */
   async undo(news: string): Promise<void> {
     await this.page.getByRole('button', { name: 'Undo' }).click()
     await this.page.getByText(news, { exact: true }).waitFor()
+  }
+
+  /** Deletes the account in Settings, and waits for the start page.
+   * @example await dashboard.deleteAccount()
+   */
+  async deleteAccount(): Promise<void> {
+    await this.page.goto('/settings')
+    await this.page.getByRole('button', { name: 'Delete account' }).click()
+    const question = this.page.getByRole('alertdialog')
+    await question.getByRole('textbox').fill('delete')
+    await question.getByRole('button', { name: 'Delete account' }).click()
+    await this.page
+      .getByRole('heading', { name: 'What you finish stays.' })
+      .waitFor()
   }
 }

@@ -28,6 +28,7 @@ import {
   JOURNAL_SEARCH_ELEMENT_ID,
 } from '@/lib/showJournal'
 import { splitSearchWords } from '@/lib/splitSearchWords'
+import { cn } from '@/lib/utils'
 import { resolveCompletedJournalDateRange } from '@/lib/utils/resolveCompletedJournalDateRange'
 import {
   CompletedJournalSearchSchema,
@@ -134,14 +135,17 @@ function JournalHeading({
 }
 
 /** The search of the journal; it asks the server only when it is submitted.
+ *
+ * The old lines stand there until then. So its button says "Search" as soon as the field holds another word.
+ * @param applied - The search that hides lines right now, or nothing. The field can show something else already.
  * @param errorId - Element that says why the text cannot be searched.
- * @example <JournalSearch value="milk" isInvalid={false} isApplied onChange={setText} onClear={showAll} onSubmit={applySearch} />
+ * @example <JournalSearch value="milk" applied="" isInvalid={false} onChange={setText} onClear={showAll} onSubmit={applySearch} />
  */
 function JournalSearch({
   ref,
   value,
+  applied,
   isInvalid,
-  isApplied,
   errorId,
   onChange,
   onClear,
@@ -149,9 +153,8 @@ function JournalSearch({
 }: {
   ref: React.Ref<HTMLInputElement>
   value: string
+  applied: string
   isInvalid: boolean
-  /** Whether a search hides lines right now, also one that the field does not show any more. */
-  isApplied: boolean
   errorId?: string
   onChange: (value: string) => void
   onClear: () => void
@@ -159,10 +162,11 @@ function JournalSearch({
 }) {
   useCycleEffect(() => {
     // An empty field that still hides lines would lie. Who types another word does it before the time is up.
-    if (value !== '' || !isApplied) return
+    if (value.trim() !== '' || applied === '') return
     const timer = setTimeout(onClear, EMPTY_SHOWS_ALL_AFTER_MS)
     return (): void => clearTimeout(timer)
-  }, [value, isApplied, onClear])
+  }, [value, applied, onClear])
+  const isUnsent = value.trim() !== '' && value.trim() !== applied
   return (
     <form
       role="search"
@@ -177,7 +181,7 @@ function JournalSearch({
         ref={ref}
         id={JOURNAL_SEARCH_ELEMENT_ID}
         type="search"
-        className="pr-10 pointer-coarse:pr-12"
+        className={isUnsent ? 'pr-22' : 'pr-10 pointer-coarse:pr-12'}
         aria-label="Search finished lines"
         aria-invalid={isInvalid || undefined}
         aria-describedby={errorId}
@@ -194,15 +198,21 @@ function JournalSearch({
           if (target.value === '' && !isTyped) onClear()
         }}
       />
+      {/* One button with two faces, so that the keyboard stays on it after a press. */}
       <Button
         type="submit"
-        variant="ghost"
-        size="icon"
+        variant={isUnsent ? 'default' : 'ghost'}
+        size={isUnsent ? 'sm' : 'icon'}
         title="Search (Enter)"
         aria-label="Search"
-        className="absolute inset-y-0 right-0 h-full text-muted-foreground"
+        className={cn(
+          'absolute',
+          isUnsent
+            ? 'inset-y-1 right-1 h-auto pointer-coarse:inset-y-0 pointer-coarse:right-0'
+            : 'inset-y-0 right-0 h-full text-muted-foreground',
+        )}
       >
-        <Search aria-hidden="true" />
+        {isUnsent ? 'Search' : <Search aria-hidden="true" />}
       </Button>
     </form>
   )
@@ -990,8 +1000,8 @@ function CompletedTodosContent({
           errorId={
             invalidSearch && !unsupportedFilter ? SEARCH_ERROR_ID : undefined
           }
+          applied={search}
           isInvalid={invalidSearch}
-          isApplied={search !== ''}
           onChange={(value) => setDraft({ search, value })}
           onClear={() => applySearch('')}
           onSubmit={applySearch}
