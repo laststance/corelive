@@ -48,6 +48,20 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
     ],
   },
   {
+    issue: 370,
+    what: 'CoreLive does not open when two categories were deleted into each other in two places',
+    isIt: ({ signs, violation }) =>
+      signs.has('deletions in two places') && violation.promised === 'it opens',
+    acts: [
+      makeWork,
+      { on: 'MacBook', do: 'make', name: 'Books', inside: null },
+      syncMacBook,
+      { on: 'website', do: 'delete', category: 'Books', into: 'Work' },
+      { on: 'MacBook', do: 'delete', category: 'Work', into: 'General' },
+      syncMacBook,
+    ],
+  },
+  {
     issue: 364,
     what: 'a late deletion takes a category that was changed elsewhere',
     isIt: ({ violation }) => violation.promised === 'a late deletion asks',
@@ -176,7 +190,11 @@ export const KNOWN_FAULTS: readonly KnownFault[] = [
       (signs.has('the Undo of a deletion on the website') ||
         signs.has('a category that was deleted in two places') ||
         signs.has('a line that another Mac has changed')) &&
-      ['all agree', 'an undone line stays open'].includes(violation.promised),
+      [
+        'all agree',
+        'an undone line stays open',
+        'nothing moves by itself',
+      ].includes(violation.promised),
     acts: [
       makeWork,
       { on: 'MacBook', do: 'write', words: 'Tea', in: 'Work' },

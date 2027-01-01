@@ -38,6 +38,8 @@ export type Sign =
   /** Two Macs hold it after a copy of the files, and a Mac does not ask about a line that it has settled. */
   | 'a line that another Mac has changed'
   | 'a category that was deleted in two places'
+  /** Two categories, the one on a Mac and the other elsewhere, before the Mac has heard of it. */
+  | 'deletions in two places'
   /** A category stands inside one that stands inside another. The list of the Mac does not show it. */
   | 'a third level'
   /** The website has refused a new category, and the Mac does not say so. */
@@ -139,6 +141,7 @@ export class World {
 
   private async check(): Promise<void> {
     for (const side of this.macs.values()) {
+      await side.mac.doDueWork()
       await side.refresh()
       side.checkWriting()
     }
@@ -150,7 +153,10 @@ export class World {
 
   private async do(act: Act): Promise<void> {
     if (act.on === 'website') return this.doOnWebsite(act)
-    if (act.do === 'wait') return this.wait(act.days)
+    if (act.do === 'wait') {
+      this.time += act.days * DAY
+      return
+    }
     if (act.do === 'set up') return this.setUp(act.as)
     const side = this.side(act.on)
     switch (act.do) {
@@ -171,6 +177,8 @@ export class World {
       }
       case 'quit and open':
         return side.mac.reopen()
+      case 'clear finished lines':
+        return side.mac.clearFinishedLines(act.isOn)
       case 'sync':
         return this.sync(side, act.trouble, act.meanwhile)
       case 'answer':
@@ -179,11 +187,6 @@ export class World {
       default:
         return this.changeLine(side, act)
     }
-  }
-
-  private async wait(days: number): Promise<void> {
-    this.time += days * DAY
-    for (const { mac } of this.macs.values()) await mac.doDueWork()
   }
 
   private async setUp(
@@ -212,6 +215,7 @@ export class World {
     side.seenStep = old.seenStep
     side.seen = old.seen
     side.lastUndone = old.lastUndone
+    side.hasDeleted = old.hasDeleted
   }
 
   // Lines ---------------------------------------------------------------------------------------
@@ -308,6 +312,7 @@ export class World {
     for (const other of this.macs.values()) {
       const theirs = other === side ? undefined : other.written.get(words)
       if (!theirs || theirs.recordId !== mine.recordId) continue
+      theirs.isUndoneElsewhere ||= mine.state === 'open'
       theirs.places.push(...mine.places)
       theirs.times.push(...mine.times)
       mine.places.push(...theirs.places)
@@ -336,6 +341,7 @@ export class World {
     }
     const into = need(side.find(act.into))
     await mac.deleteCategory(act.category, act.into)
+    side.hasDeleted = true
     this.noteDeletion(side.markOf(category.id), side.markOf(into.id))
   }
 
@@ -398,6 +404,11 @@ export class World {
     const { mac } = side
     const before = side.look.categories
     this.noteSameNames(side)
+    const isDeletedElsewhere = side.seen.categories.some(
+      ({ id }) => !this.website.categories.some((each) => each.id === id),
+    )
+    if (side.hasDeleted && isDeletedElsewhere)
+      this.met.add('deletions in two places')
     mac.connection = trouble ?? 'online'
     // The sync loop takes every error for a lost connection, so this one has to wait until it is done.
     let brokenMeanwhile: unknown
@@ -436,6 +447,7 @@ export class World {
     side.checkWriting()
     if (isComplete) {
       side.changedHere.clear()
+      side.hasDeleted = false
       checkAgreement(side, this.website, this.kinship, (id) =>
         this.websiteMark(id),
       )

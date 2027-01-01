@@ -385,6 +385,15 @@ export class TestMac {
     ).join('\n')
   }
 
+  /** Turns "Clear finished lines" on or off in Settings. */
+  async clearFinishedLines(isOn: boolean): Promise<void> {
+    await this.act({
+      type: 'preferences',
+      expectedRevision: (await this.read()).preferences.revision,
+      patch: { liveEditorClearOnComplete: isOn },
+    })
+  }
+
   /** The finished lines that Details lists, newest first, also those of the archive. */
   async details(): Promise<OfflineCompletion[]> {
     const { completions } = await this.service.undoable({

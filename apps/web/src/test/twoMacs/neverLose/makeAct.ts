@@ -52,6 +52,7 @@ const USUAL: Record<MacKind, number> = {
   open: 0.5,
   'move the writing': 2,
   'quit and open': 0.5,
+  'clear finished lines': 0.5,
   answer: 3,
   sync: 7,
 }
@@ -215,6 +216,8 @@ function makeMacAct(
     }
     case 'quit and open':
       return { on, do: 'quit and open' }
+    case 'clear finished lines':
+      return { on, do: 'clear finished lines', isOn: random.chance(0.7) }
     case 'answer':
       return look.questions
         ? { on, do: 'answer', with: random.pick(['the website', 'this Mac']) }

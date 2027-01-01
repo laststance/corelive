@@ -69,6 +69,8 @@ interface Written {
   /** The marks of the categories in which the finished line may count. */
   places: number[]
   times: number[]
+  /** Another Mac has the same line, and the person pressed Undo there. */
+  isUndoneElsewhere?: boolean
 }
 
 const CHECKBOX = /^- \[([ x])\] /
@@ -93,6 +95,8 @@ export class MacSide {
   seen: WebsiteLook = { categories: [], lines: [] }
   /** What this Mac showed of a finished line before the person changed it here; since the last sync. */
   readonly changedHere = new Map<string, ShownRecord>()
+  /** The person has deleted a category here since the last sync. */
+  hasDeleted = false
   /** The line that the last Undo opened, for Redo. */
   lastUndone: OfflineCompletion | null = null
   look!: MacLook
@@ -243,12 +247,15 @@ export class MacSide {
     )
     const [line] = lines
     const [record] = records
-    if (!line && !record && !isKept)
+    if (!line && !record && !isKept && !written.isUndoneElsewhere)
       throw new Violation(
         'no word is lost',
         `${has} stands in no note, no finished line and no recovery copy`,
       )
-    if (written.state === 'finished') {
+    if (
+      written.state === 'finished' &&
+      !(written.isUndoneElsewhere && !record)
+    ) {
       if (!record)
         throw new Violation(
           'no word is lost',

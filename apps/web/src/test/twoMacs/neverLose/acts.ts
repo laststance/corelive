@@ -45,6 +45,8 @@ type MacAct =
   /** For a category that was deleted elsewhere, and whose note is still here. */
   | { do: 'move the writing'; category: Path; into: Path }
   | { do: 'quit and open' }
+  /** The setting "Clear finished lines". It is off at first. */
+  | { do: 'clear finished lines'; isOn: boolean }
   | { do: 'sync'; trouble?: Trouble; meanwhile?: Act }
   /** All questions that this Mac asks at the moment. */
   | { do: 'answer'; with: Choice }
@@ -84,6 +86,8 @@ const SENTENCES: {
   'move the writing': (act) =>
     `"Move writing" from "${act.category}", which was deleted elsewhere, into "${act.into}"`,
   'quit and open': () => 'quit CoreLive and open it again',
+  'clear finished lines': ({ isOn }) =>
+    `turn "Clear finished lines" ${isOn ? 'on' : 'off'}`,
   sync: ({ trouble, meanwhile }) =>
     [
       'sync',
