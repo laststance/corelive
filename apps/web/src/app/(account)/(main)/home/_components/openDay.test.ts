@@ -48,3 +48,14 @@ test('closing a day from a direct link stays on the page', () => {
   expect(back).not.toHaveBeenCalled()
   expect(window.location.search).toBe('')
 })
+
+test('a whole day is no part of the address when the page shows all categories', () => {
+  // Arrange
+  window.history.replaceState(null, '', '/home')
+
+  // Act
+  openDay('2026-12-30', { isWhole: true })
+
+  // Assert
+  expect(window.location.search).toBe('?date=2026-12-30')
+})
