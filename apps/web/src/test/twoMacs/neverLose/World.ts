@@ -450,8 +450,8 @@ export class World {
 
   /** Looks for a new category on the Mac that has the name of another one on the website.
    *
-   * When the person has given that name elsewhere, the two become one. When the other one has it only because
-   * the website has not heard yet of its new name, its new place or its deletion, they have to stay apart.
+   * When the person has given that name elsewhere since the last sync, the two become one. When this Mac knew the
+   * other one under that name, the person has renamed, moved or deleted it here, and the two have to stay apart.
    */
   private compareNames(side: MacSide): void {
     const { categories } = this.website
@@ -459,14 +459,10 @@ export class World {
       const other = categories.find(({ id }) => id === there)
       const mine = other && side.find(pathOf(other, categories))
       if (!mine || mine.id === here) continue
-      const mark = side.markOf(here)
-      const isChangedHere =
-        !side.look.categories.some(({ id }) => id === here) ||
-        [...side.changedCategories].some((each) =>
-          this.kinship.isSame(each, mark),
-        )
-      if (isChangedHere) this.met.add('a name that is used again')
-      else this.kinship.join(side.markOf(mine.id), mark)
+      const known = side.seen.categories.find(({ id }) => id === there)
+      if (known && pathOf(known, side.seen.categories) === mine.path)
+        this.met.add('a name that is used again')
+      else this.kinship.join(side.markOf(mine.id), side.markOf(here))
     }
   }
 
