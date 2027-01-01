@@ -46,38 +46,48 @@ describe('where a window of the Mac app may go', () => {
   )
 
   test.each([
-    ['the website', 'https://corelive.app/login-shell', true, true],
     [
-      'the session refresh of Clerk',
+      'opens the website in the sign-in window',
+      'https://corelive.app/login-shell',
+      true,
+      true,
+    ],
+    [
+      'lets Clerk refresh the session in the sign-in window',
       'https://clerk.corelive.app/v1/client/handshake?redirect_url=https%3A%2F%2Fcorelive.app%2Fhome',
       true,
       true,
     ],
-    ['another website', 'https://untrusted.example/', true, false],
     [
-      'another website when Electron does not name the frame',
+      'blocks another website in the sign-in window',
+      'https://untrusted.example/',
+      true,
+      false,
+    ],
+    [
+      'blocks another website when Electron does not name the frame',
       'https://untrusted.example/',
       undefined,
       false,
     ],
     [
-      'another website inside a frame',
+      'lets a frame inside the sign-in window load another website',
       'https://untrusted.example/',
       false,
       true,
     ],
-  ])(
-    'the sign-in window and %s',
-    (_destination, address, isMainFrame, allowed) => {
-      // Act
-      const permitted = isNavigationAllowed(address, {
-        isOwnDocument: null,
-        isMainFrame,
-        dashboardOrigin: 'https://corelive.app',
-      })
+  ])('%s', (_behavior, address, isMainFrame, allowed) => {
+    // Arrange
+    const signInWindow = {
+      isOwnDocument: null,
+      isMainFrame,
+      dashboardOrigin: 'https://corelive.app',
+    }
 
-      // Assert
-      expect(permitted).toBe(allowed)
-    },
-  )
+    // Act
+    const permitted = isNavigationAllowed(address, signInWindow)
+
+    // Assert
+    expect(permitted).toBe(allowed)
+  })
 })

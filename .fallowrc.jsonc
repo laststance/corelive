@@ -1,14 +1,20 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  // fallow cannot see who starts these files.
+  // fallow cannot see who starts these files. Without an entry it takes some of them for files of a test.
   "entry": [
     // The signed Mac launcher starts this separately bundled stdio entry.
     "apps/desktop/electron/mcp/stdio.ts",
+    // The same launcher starts this one when Chrome names the extension.
+    "apps/desktop/electron/mcp/chromeHost.ts",
     // Bundled by scripts/build-offline-preloads.mjs and named only by their built files.
     "apps/desktop/electron/preload-offline-editor.ts",
+    "apps/desktop/electron/preload-settings.ts",
     "apps/desktop/electron/preload-activity.ts",
+    // electron-builder.json names it.
+    "apps/desktop/scripts/after-build.js",
     // Invoked through the Apple-secret launcher in package scripts.
     "scripts/electron-builder.mjs",
+    "apps/desktop/scripts/finalize-mac-release-artifacts.js",
     // Loaded by the isolated Vite harness through HTML and explicit aliases.
     "apps/web/scripts/qa-dashboard/*.{ts,tsx}",
     // Wallaby reads it outside the module graph of the app.
