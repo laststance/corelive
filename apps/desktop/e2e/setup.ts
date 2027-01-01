@@ -52,6 +52,11 @@ export default function setup(project: TestProject): () => void {
       stdio: 'inherit',
     })
   }
+  // Pictures of an earlier run would pass for those of this one.
+  rmSync(join(import.meta.dirname, 'failures'), {
+    recursive: true,
+    force: true,
+  })
   const folder = mkdtempSync(join(tmpdir(), 'corelive-e2e-'))
   project.provide('program', makeHiddenCopy(app, folder))
   return (): void => {

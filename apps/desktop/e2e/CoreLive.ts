@@ -1,8 +1,9 @@
 // fallow-ignore-file unused-class-member -- the tests reach the methods through the fixture `mac`
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
-import { appendFileSync, mkdirSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 
 import type {
   MenuItem,
@@ -17,12 +18,41 @@ import {
   type Locator,
   type Page,
 } from 'playwright-core'
-import { vi } from 'vitest'
 
 /** How long CoreLive may take to quit, with everything that it still has to save. */
 const QUIT_LIMIT_MS = 20_000
 /** How long something may take to appear. */
 const APPEAR_LIMIT_MS = 10_000
+
+/** Asks again until there is an answer. The script for the data of older versions runs without Vitest.
+ * @throws What the last question threw, after {@link APPEAR_LIMIT_MS}.
+ * @example const settings = await waitFor(async () => findWindow('settings.html'))
+ */
+export async function waitFor<Answer>(
+  ask: () => Promise<Answer>,
+): Promise<Answer> {
+  const limit = Date.now() + APPEAR_LIMIT_MS
+  for (;;)
+    try {
+      return await ask()
+    } catch (error) {
+      if (Date.now() > limit) throw error
+      await delay(50)
+    }
+}
+
+/** Describes the files with the notes, so that two answers differ when one file changed.
+ * @example listFiles(data) === listFiles(data) // => true while nothing is saved
+ */
+function listFiles(data: string): string {
+  const folder = join(data, 'offline')
+  return readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .map((name) => {
+      const file = statSync(join(folder, name), { throwIfNoEntry: false })
+      return `${name} ${file?.ino} ${file?.size} ${file?.mtimeMs}`
+    })
+    .join()
+}
 
 /** A running CoreLive, used the way a person uses it: keys, buttons, the menu bar, and what the windows show. */
 export class CoreLive {
@@ -36,6 +66,7 @@ export class CoreLive {
   private constructor(
     private readonly electron: ElectronApplication,
     private readonly liveEditor: Page,
+    private readonly data: string,
   ) {
     this.note = liveEditor.getByRole('textbox', { name: 'Write one thing' })
     this.status = liveEditor.getByRole('status', { name: 'Writing status' })
@@ -75,7 +106,7 @@ export class CoreLive {
     process.stdout?.on('data', log)
     process.stderr?.on('data', log)
     try {
-      return new CoreLive(electron, await electron.firstWindow())
+      return new CoreLive(electron, await electron.firstWindow(), data)
     } catch (error) {
       process.kill('SIGKILL')
       throw error
@@ -136,21 +167,19 @@ export class CoreLive {
     wanted: { shortcut: string } | { menu: string; label: string },
   ): Promise<void> {
     // The menu bar is ready a moment after the window.
-    await vi.waitFor(
-      async () =>
-        this.electron.evaluate((_, wanted) => {
-          const found = globalThis.outside
-            .listMenu()
-            .find((entry) =>
-              'shortcut' in wanted
-                ? entry.shortcut === wanted.shortcut
-                : entry.menu === wanted.menu && entry.label === wanted.label,
-            )
-          if (!found) throw new Error(`No menu item ${JSON.stringify(wanted)}`)
-          // After the answer, because Quit ends the connection.
-          setImmediate(() => globalThis.outside.choose(found.item))
-        }, wanted),
-      APPEAR_LIMIT_MS,
+    await waitFor(async () =>
+      this.electron.evaluate((_, wanted) => {
+        const found = globalThis.outside
+          .listMenu()
+          .find((entry) =>
+            'shortcut' in wanted
+              ? entry.shortcut === wanted.shortcut
+              : entry.menu === wanted.menu && entry.label === wanted.label,
+          )
+        if (!found) throw new Error(`No menu item ${JSON.stringify(wanted)}`)
+        // After the answer, because Quit ends the connection.
+        setImmediate(() => globalThis.outside.choose(found.item))
+      }, wanted),
     )
   }
 
@@ -158,14 +187,12 @@ export class CoreLive {
    * @example await app.readDialog() // => { message: '“list.txt” was changed by another app.', … }
    */
   async readDialog(): Promise<MessageBoxOptions> {
-    return vi.waitFor(
-      async () =>
-        this.electron.evaluate(() => {
-          const [dialog] = globalThis.outside.dialogs
-          if (!dialog) throw new Error('No dialog is open.')
-          return dialog.options
-        }),
-      APPEAR_LIMIT_MS,
+    return waitFor(async () =>
+      this.electron.evaluate(() => {
+        const [dialog] = globalThis.outside.dialogs
+        if (!dialog) throw new Error('No dialog is open.')
+        return dialog.options
+      }),
     )
   }
 
@@ -203,7 +230,7 @@ export class CoreLive {
    * @example await app.readFinishedLines() // => [{ words: 'Water the plants', category: 'General' }]
    */
   async readFinishedLines(): Promise<{ words: string; category: string }[]> {
-    const rows = await (await this.openFinishedLines()).all()
+    const rows = await (await this.findInDetails('Finished lines')).all()
     return Promise.all(
       rows.map(async (row) => {
         const [words = '', place = ''] = await row
@@ -215,12 +242,20 @@ export class CoreLive {
     )
   }
 
+  /** Opens Details, and reads the writing under "Recovery copies", each with its category and its buttons.
+   * @example await app.readRecoveryCopies()
+   */
+  async readRecoveryCopies(): Promise<string[]> {
+    return (await this.findInDetails('Recovery copies')).allInnerTexts()
+  }
+
   /** Presses Undo beside a finished line in Details, and goes back to the note.
    * @example await app.takeBackInDetails('Water the plants')
    */
   async takeBackInDetails(words: string): Promise<void> {
-    const rows = await this.openFinishedLines()
-    await rows
+    await (
+      await this.findInDetails('Finished lines')
+    )
       .filter({ hasText: words })
       .getByRole('button', { name: 'Undo' })
       .click()
@@ -234,26 +269,102 @@ export class CoreLive {
     await this.liveEditor.getByRole('button', { name: 'Back to note' }).click()
   }
 
-  private async openFinishedLines(): Promise<Locator> {
+  private async findInDetails(list: string): Promise<Locator> {
     const details = this.liveEditor.getByRole('region', { name: 'Details' })
     if (!(await details.isVisible()))
       await this.liveEditor.getByRole('button', { name: 'Details' }).click()
-    const list = details.getByRole('region', { name: 'Finished lines' })
-    await list.waitFor()
-    return list.getByRole('listitem')
+    const section = details.getByRole('region', { name: list })
+    await section.waitFor()
+    return section.getByRole('listitem')
   }
 
-  /** Waits for the window Settings, after something has opened it.
-   * @example const settings = await app.findSettings()
+  /** Makes a category. LiveEditor opens its note.
+   * @param options.isForNotes - Turn "For notes" on, so that no line is finished there.
+   * @example await app.createCategory('Work')
    */
-  async findSettings(): Promise<Page> {
-    return vi.waitFor(() => {
-      const settings = this.electron
+  async createCategory(
+    name: string,
+    { isForNotes = false } = {},
+  ): Promise<void> {
+    // 0.33.0 and older say "Create category".
+    await this.chooseInCategories(/^(?:New|Create) category…$/)
+    const form = this.liveEditor.getByRole('form', {
+      name: /^(?:New|Create) category$/,
+    })
+    await form.getByRole('textbox', { name: 'Name' }).fill(name)
+    if (isForNotes)
+      await form.getByRole('checkbox', { name: 'For notes' }).check()
+    await form.getByRole('button', { name: 'Create' }).click()
+    await form.waitFor({ state: 'hidden' })
+  }
+
+  /** Gives a category another name.
+   * @example await app.renameCategory('Work', 'Office')
+   */
+  async renameCategory(from: string, to: string): Promise<void> {
+    const form = await this.editCategory(from)
+    await form.getByRole('textbox', { name: 'Name' }).fill(to)
+    await form.getByRole('button', { name: 'Save' }).click()
+    await form.waitFor({ state: 'hidden' })
+    await this.press('Escape')
+  }
+
+  /** Deletes a category after its writing got another place.
+   * @example await app.deleteCategory('Office', 'General')
+   */
+  async deleteCategory(name: string, destination: string): Promise<void> {
+    const form = await this.editCategory(name)
+    await form
+      .getByRole('combobox', { name: 'Move its writing to, then delete' })
+      .selectOption(destination)
+    await form.getByRole('button', { name: 'Delete category' }).click()
+    await form.waitFor({ state: 'hidden' })
+    await this.press('Escape')
+  }
+
+  private async editCategory(name: string): Promise<Locator> {
+    await this.chooseInCategories('Manage categories…')
+    await this.liveEditor.getByRole('button', { name, exact: true }).click()
+    return this.liveEditor.getByRole('form', { name: 'Edit category' })
+  }
+
+  private async chooseInCategories(option: string | RegExp): Promise<void> {
+    await this.category.click()
+    await this.liveEditor.getByRole('option', { name: option }).click()
+  }
+
+  /** Opens the note of a category.
+   * @example await app.openCategory('Work')
+   */
+  async openCategory(name: string): Promise<void> {
+    await this.chooseInCategories(name)
+  }
+
+  /** Waits for the window Settings, and goes through its sections to a switch.
+   * @example await (await app.findSwitch('Clear finished lines')).click()
+   */
+  async findSwitch(name: string): Promise<Locator> {
+    const settings = await waitFor(async () => {
+      const window = this.electron
         .windows()
         .find((window) => window.url().endsWith('/settings.html'))
-      if (!settings) throw new Error('Settings did not open.')
-      return settings
-    }, APPEAR_LIMIT_MS)
+      if (!window) throw new Error('Settings did not open.')
+      return window
+    })
+    const found = settings.getByRole('switch', { name })
+    await settings.getByRole('switch').first().waitFor()
+    // A wide window lists its sections, and a narrow one has a menu for them. 0.30.0 has none.
+    const list = settings
+      .getByRole('navigation', { name: 'Settings sections' })
+      .getByRole('button')
+    for (const section of await list.all())
+      if (!(await found.isVisible())) await section.click()
+    const menu = settings.getByRole('combobox', {
+      name: 'Current settings section',
+    })
+    for (const section of await menu.locator('option').allInnerTexts())
+      if (!(await found.isVisible())) await menu.selectOption(section)
+    return found
   }
 
   /** Waits until CoreLive has ended by itself, after Quit.
@@ -264,11 +375,16 @@ export class CoreLive {
     if (process.exitCode === null) await once(process, 'exit')
   }
 
-  /** Ends the process without a warning, as a crash or an empty battery does.
-   * @example await app.kill()
+  /** Ends the process without a warning in the middle of the next save, as an empty battery does.
+   * @example await app.crashWhileSaving()
    */
-  async kill(): Promise<void> {
+  async crashWhileSaving(): Promise<void> {
     const process = this.electron.process()
+    const before = listFiles(this.data)
+    const limit = Date.now() + APPEAR_LIMIT_MS
+    // A save takes some milliseconds, so nothing else may run between its first change and the end.
+    while (listFiles(this.data) === before)
+      if (Date.now() > limit) throw new Error('CoreLive did not save.')
     process.kill('SIGKILL')
     await once(process, 'exit')
   }

@@ -7,6 +7,10 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      e2e-runs:
+        description: How many times in a row the E2E tests run
+        default: '1'
 
 permissions:
   contents: read
@@ -107,7 +111,9 @@ jobs:
           CSC_FOR_PULL_REQUEST: 'true'
 
       - name: Use the built app as a person does
-        run: pnpm test:e2e:mac
+        run: for _ in $(seq "$RUNS"); do pnpm test:e2e:mac; done
+        env:
+          RUNS: ${{ inputs.e2e-runs || '1' }}
 
       - name: Keep the windows and the log of a failed test
         if: failure()

@@ -73,6 +73,18 @@ The start page of the website shows pictures of the real app. After a change of 
 
 `pnpm dmg:picture` draws the picture in the window of the DMG. Run it after a change of the places of the icons in `apps/desktop/electron-builder.json`.
 
+### Use the Mac app as a person does
+
+`pnpm test:e2e:mac` starts the built CoreLive with an empty home folder, presses keys, and reads what the windows, the files and the menu show. It builds the app first when the code is newer. Nothing appears on the screen, and your own CoreLive and its notes stay untouched. CI runs it on every pull request.
+
+To run one test, name a part of its title: `pnpm test:e2e:mac -t "quit right after typing"`.
+
+A failure prints what the test expected and what it saw. `apps/desktop/e2e/failures` then has a picture of each window and the log of the app, in a folder with the title of the test. In CI, they are in the artifact `e2e-failures` of the run.
+
+When a version changes what CoreLive saves, run `pnpm --filter @corelive/desktop e2e:older-version <version>` after its release. It lets the published app write some notes, and keeps the files for the test of an update.
+
+To see whether a test fails by chance, start the workflow `Build and Release Electron App` by hand with `e2e-runs` set to 20.
+
 ### Release the Mac app
 
 1. Set the version in `apps/desktop/package.json`, and add the changes to `CHANGELOG.md`.

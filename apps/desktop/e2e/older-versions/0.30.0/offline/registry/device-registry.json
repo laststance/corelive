@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "ownerId": "corelive-device-registry",
+  "checksum": "c0c88873cc1b5efcd243ce37cdf7fc6a2bc3d543cd1a51c7769d4e4594c1cd0e",
+  "payload": "{\"version\":2,\"deviceId\":\"2511cfe2-2872-481a-b3d0-0f1e2e412ab8\",\"attachedAccountId\":null,\"signOutPending\":false,\"pendingConnect\":null}"
+}

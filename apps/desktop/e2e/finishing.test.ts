@@ -102,3 +102,23 @@ test('Undo in Details opens the line in its note, once, and leaves the other lin
     .poll(async () => app.readFinishedLines())
     .toEqual([{ words: 'Call the dentist', category: 'General' }])
 })
+
+test('words that follow Command+Enter at once stand on the next line', async ({
+  mac,
+}) => {
+  // Arrange
+  const app = await mac.openCoreLive()
+  await app.type('Water the plants')
+
+  // Act: dictation and quick keys do not wait for the mark
+  await app.press('Meta+Enter')
+  await app.type('Call the dentist')
+
+  // Assert
+  await expect
+    .poll(async () => app.note.inputValue())
+    .toBe('- [x] Water the plants\nCall the dentist')
+  await expect
+    .poll(async () => app.readFinishedLines())
+    .toEqual([{ words: 'Water the plants', category: 'General' }])
+})

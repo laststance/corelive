@@ -58,6 +58,7 @@
     "qa:mcp-activity": "electron ./qa-activity.mjs",
     "benchmark:offline": "tsx scripts/benchmark-offline-workspace.ts",
     "test:e2e:mac": "vitest run --config vitest.config.e2e.ts",
+    "e2e:older-version": "tsx e2e/older-versions/make.ts",
     "test:electron": "vitest run --config vitest.config.electron.ts",
     "test:electron:watch": "vitest --watch --config vitest.config.electron.ts",
     "coverage:unit:electron": "vitest run --config vitest.config.electron.ts --coverage",
