@@ -15,7 +15,7 @@ function checkAddress(value: string): string | null {
   if (/^[^\s@]+@(?:[^\s@.]+\.)+[^\s@.]{2,}$/.test(value)) return null
   return /^[^\s@]+@$/.test(value)
     ? 'The part after @ is missing. Example: name@example.com'
-    : 'This address is not complete. Example: name@example.com'
+    : 'Not complete yet. Example: name@example.com'
 }
 
 /**

@@ -32,24 +32,8 @@ import { MAC_DOWNLOAD_URL } from '@/lib/constants/macDownload'
 
 import { LOGIN_RIBBON_LEVEL_FILLS } from './constants'
 
-/**
- * The ribbon that runs while the window waits for the browser: a theme-following ramp (rest → accent). Each
- * `level` indexes {@link LOGIN_RIBBON_LEVEL_FILLS}, which mixes `--primary` into `--muted`, so it is neutral on
- * Default, cream → amber on Warm Cathedral and the family accent on colored themes with no `--hm-*` dependency.
- * Stable ids keep it from ever reordering. The words beside it say the same, so the row is `aria-hidden`.
- */
-const HEATMAP_RIBBON_CELLS = [
-  { id: 'dawn-a', level: 0 },
-  { id: 'dawn-b', level: 1 },
-  { id: 'morning-a', level: 1 },
-  { id: 'morning-b', level: 2 },
-  { id: 'midday-a', level: 2 },
-  { id: 'midday-b', level: 3 },
-  { id: 'afternoon-a', level: 3 },
-  { id: 'afternoon-b', level: 4 },
-  { id: 'dusk-a', level: 4 },
-  { id: 'dusk-b', level: 3 },
-] as const
+/** The cells of the ribbon, which {@link WaitingRibbon} draws. */
+const RIBBON_CELLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 
 /** After this time Clerk does not come any more. */
 const LOADING_ENDS_AFTER_MS = 10_000
@@ -230,20 +214,22 @@ export const LoginShell = function LoginShell() {
   )
 }
 
-/** Runs while the window listens for the browser, because nothing else in it moves.
+/** Pulses while the window listens for the browser, because nothing else in it moves. All cells have the same tone: one
+ * that gets darker to the right would look like a progress bar. The words beside it say the same, so it is hidden from
+ * a screen reader.
  * @example <WaitingRibbon />
  */
 function WaitingRibbon() {
   return (
-    <div className="mb-4 flex gap-1" aria-hidden="true">
-      {HEATMAP_RIBBON_CELLS.map((cell, index) => (
+    <div
+      className="mb-4 flex gap-1 motion-safe:animate-pulse"
+      aria-hidden="true"
+    >
+      {RIBBON_CELLS.map((cell) => (
         <span
-          key={cell.id}
-          className="h-2.5 flex-1 rounded-[3px] motion-safe:animate-pulse"
-          style={{
-            backgroundColor: LOGIN_RIBBON_LEVEL_FILLS[cell.level],
-            animationDelay: `${index * 120}ms`,
-          }}
+          key={cell}
+          className="h-2.5 flex-1 rounded-[3px]"
+          style={{ backgroundColor: LOGIN_RIBBON_LEVEL_FILLS[2] }}
         />
       ))}
     </div>

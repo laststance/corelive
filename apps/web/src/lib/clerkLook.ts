@@ -106,8 +106,7 @@ export const CLERK_APPEARANCE: ClerkProviderProps['appearance'] = {
 }
 
 /** One sentence for a mistyped name, whichever field it was typed into. */
-const NOT_AN_ADDRESS =
-  'This is not an email address or a username. Check it for a typing mistake.'
+const NOT_AN_ADDRESS = 'No email address and no username. Check the spelling.'
 
 /** Says what CoreLive Dashboard is for and what to do after a mistake, in place of Clerk's own words.
  * The layout of `(account)` passes it to `ClerkProvider`. */
@@ -191,7 +190,7 @@ export const CLERK_TEXTS: ClerkProviderProps['localization'] = {
     form_param_nil__code: 'Type all digits of the code.',
     form_param_format_invalid: NOT_AN_ADDRESS,
     form_param_format_invalid__email_address:
-      'This address is not complete. Example: name@example.com',
+      'Not complete yet. Example: name@example.com',
     form_password_incorrect:
       'This is not the password of the account. Try again, or press “Forgot password?”.',
     form_code_incorrect: 'This is not the code. Check it, or send a new one.',

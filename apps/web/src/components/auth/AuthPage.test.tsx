@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { lazy, Suspense } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { FormTrouble } from '@/hooks/useFormCare'
@@ -118,6 +119,31 @@ test.each([
 
   // Assert
   expect(screen.getByLabelText(label)).toHaveValue(name)
+})
+
+// Value: protects=an address typed once is not typed twice, also on the first change between the forms; fails_when=React throws the first drawing of the other form away, because a part of the page is still on its way, and the name is gone with it; no_claim=how long the page takes.
+test('a name survives a first drawing of the sign-up form that is thrown away', async () => {
+  // Arrange
+  leaveSignIn('hana@example.com', { byLink: true })
+  const arrival = Promise.withResolvers<{ default: () => null }>()
+  const Late = lazy(async () => arrival.promise)
+  address.pathname = '/sign-up'
+  render(
+    <Suspense fallback="Loading">
+      <AuthPage flow="sign-up" />
+      <Late />
+    </Suspense>,
+  )
+  expect(screen.getByText('Loading')).toBeVisible()
+
+  // Act
+  await act(async () => {
+    arrival.resolve({ default: () => null })
+    await arrival.promise
+  })
+
+  // Assert
+  expect(screen.getByLabelText('Email address')).toHaveValue('hana@example.com')
 })
 
 // Value: protects=the next person at a shared computer never sees the address of the last one; fails_when=a name outlives the change from one form to the other; no_claim=what the browser itself fills in.

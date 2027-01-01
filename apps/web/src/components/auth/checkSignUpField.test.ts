@@ -11,21 +11,17 @@ test.each([
     'hana@',
     'The part after @ is missing. Example: name@example.com',
   ],
-  [
-    'identifier',
-    'hana@example',
-    'This address is not complete. Example: name@example.com',
-  ],
+  ['identifier', 'hana@example', 'Not complete yet. Example: name@example.com'],
   [
     'identifier',
     'hana@example..com',
-    'This address is not complete. Example: name@example.com',
+    'Not complete yet. Example: name@example.com',
   ],
   ['identifier', 'hana@mail.example.com', null],
   [
     'identifier',
     'hana@@example.com',
-    'This address is not complete. Example: name@example.com',
+    'Not complete yet. Example: name@example.com',
   ],
   ['identifier', 'ab', null],
   ['username', '12345', 'Add a letter to the username.'],
@@ -36,7 +32,7 @@ test.each([
   [
     'emailAddress',
     'hana@example',
-    'This address is not complete. Example: name@example.com',
+    'Not complete yet. Example: name@example.com',
   ],
   ['password', 'long enough', null],
   ['password', 'short', 'Use at least 8 characters.'],

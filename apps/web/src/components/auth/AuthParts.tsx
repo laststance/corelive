@@ -227,7 +227,7 @@ export function AuthMessage({
         {isPersonAsked || isSlow ? (
           <>
             {isPersonAsked
-              ? 'Answer the question above, and it goes on by itself.'
+              ? 'Tick the box above, and it goes on by itself.'
               : 'This takes longer than usual.'}{' '}
             {/* The last step signs somebody in, also after they have given up. */}
             {canStop && asking !== 'finish' ? (

@@ -350,9 +350,7 @@ test('a rule gets its check mark as soon as it is kept', async () => {
   await user.type(field, 'long enough')
 
   // Assert
-  expect(field).toHaveAccessibleDescription(
-    'Done: 8 or more characters. Known stolen ones are refused.',
-  )
+  expect(field).toHaveAccessibleDescription('Done: 8 or more characters.')
 })
 
 /** Types an address and a password, and presses "Continue". */
@@ -466,7 +464,7 @@ test.each(['Continue', 'Continue with Google'])(
 
     // Assert
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Answer the question above, and it goes on by itself. Stop',
+      'Tick the box above, and it goes on by itself. Stop',
     )
     expect(button).toHaveAttribute('aria-busy', 'false')
     expect(button).toHaveAttribute('aria-disabled', 'true')
@@ -498,7 +496,7 @@ test('a question that is answered goes on, and the button turns again', async ()
   const { button, place, ask } = pressAndWait('Continue')
   ask()
   await act(async () => vi.advanceTimersByTimeAsync(2_000))
-  expect(screen.getByText(/Answer the question above/)).toBeVisible()
+  expect(screen.getByText(/Tick the box above/)).toBeVisible()
 
   // Act
   place.replaceChildren()
@@ -506,7 +504,7 @@ test('a question that is answered goes on, and the button turns again', async ()
 
   // Assert
   expect(button).toHaveAttribute('aria-busy', 'true')
-  expect(screen.queryByText(/Answer the question above/)).toBeNull()
+  expect(screen.queryByText(/Tick the box above/)).toBeNull()
   vi.unstubAllGlobals()
 })
 
