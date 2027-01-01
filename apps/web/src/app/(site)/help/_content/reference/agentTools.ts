@@ -208,13 +208,13 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'open_dashboard',
         title: 'Open CoreLive Dashboard',
-        text: 'Opens CoreLive Dashboard in your browser.',
+        text: 'Opens CoreLive Dashboard in your browser, behind the window you use. If that is the browser, the agent gives you the address.',
         ask: 'Open my Dashboard.',
       },
       {
         name: 'open_exp',
         title: 'Open EXP+',
-        text: 'Opens [EXP+](/help/exp) in your browser, with your categories and what today added to them.',
+        text: 'Opens [EXP+](/help/exp) in your browser, with your categories and what today added to them. It opens behind the window you use. If that is the browser, the agent gives you the address.',
         ask: 'Open EXP+.',
       },
     ],
@@ -317,7 +317,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'open_config_file',
         title: 'Open the file with the window settings',
-        text: 'Opens `config.json` in your text editor.',
+        text: 'Opens `config.json` in your text editor, behind the window you use. If that is the editor, the agent gives you the path.',
         ask: 'Open the config file of CoreLive.',
       },
     ],
@@ -336,7 +336,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'open_sign_in',
         title: 'Open the sign-in window',
-        text: 'You sign in there yourself.',
+        text: 'It appears behind the window you use. Click it, and sign in there yourself.',
         ask: 'Open the sign-in for CoreLive.',
       },
       {
@@ -472,11 +472,12 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
   {
     title: 'Windows',
     isRare: true,
+    text: 'What an agent opens appears behind the window you use, so you can type on.',
     tools: [
       {
         name: 'open_live_editor',
         title: 'Open LiveEditor',
-        text: 'Shows the window you write in.',
+        text: 'Shows the window you write in, behind the one you use. Click it, or click CoreLive in the Dock. If it is open already, nothing moves.',
         ask: 'Open CoreLive.',
       },
       {
@@ -488,7 +489,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'open_settings',
         title: 'Open Settings',
-        text: 'Shows the Settings window.',
+        text: 'Shows the Settings window behind the one you use. Click it, or click CoreLive in the Dock. If it is open already, nothing moves.',
         ask: 'Open the settings of CoreLive.',
       },
       {
@@ -542,7 +543,7 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'toggle_developer_tools',
         title: 'Open or close the developer tools',
-        text: 'For people who work on CoreLive. In the app that you download, nothing opens.',
+        text: 'For people who work on CoreLive. In the app that you download, nothing opens. They do not open while you use CoreLive.',
         ask: 'Open the developer tools of LiveEditor.',
       },
       {
@@ -647,31 +648,31 @@ export const AGENT_TOOLS: readonly AgentToolGroup[] = [
       {
         name: 'open_about',
         title: 'Show the version window',
-        text: 'Opens **About CoreLive**.',
+        text: 'Opens **About CoreLive** behind the window you use. While you use CoreLive, the agent tells you the menu item, because this window would take your keys.',
         ask: 'Show About CoreLive.',
       },
       {
         name: 'show_keyboard_shortcuts',
         title: 'Show the shortcuts',
-        text: 'Opens the list of the keys you chose and those of the menus.',
+        text: 'Opens the list of the keys you chose and those of the menus, behind the window you use. While you use CoreLive, the agent tells you the menu item, because this list would take your keys.',
         ask: 'Show me the CoreLive shortcuts.',
       },
       {
         name: 'open_documentation',
         title: 'Open this help',
-        text: 'Opens it in your browser.',
+        text: 'Opens it in your browser, behind the window you use. If that is the browser, the agent gives you the address.',
         ask: 'Open the CoreLive help.',
       },
       {
         name: 'open_project_page',
         title: 'Open corelive.app',
-        text: 'Opens the website in your browser.',
+        text: 'Opens the website in your browser, behind the window you use. If that is the browser, the agent gives you the address.',
         ask: 'Open the CoreLive website.',
       },
       {
         name: 'open_issue_tracker',
         title: 'Open the list of known problems',
-        text: 'Opens it on GitHub, where you can report a problem.',
+        text: 'Opens it on GitHub, where you can report a problem, behind the window you use. If that is the browser, the agent gives you the address.',
         ask: 'I want to report a problem with CoreLive.',
       },
       {

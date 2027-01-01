@@ -52,6 +52,8 @@ vi.mock('electron', () => ({
     getVersion: () => '0.37.0',
     setAboutPanelOptions: vi.fn(),
     showAboutPanel: vi.fn(),
+    // Somebody uses another app.
+    isActive: () => false,
   },
   BrowserWindow: ProgressWindow,
   screen: {

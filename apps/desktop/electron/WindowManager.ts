@@ -33,9 +33,10 @@ import {
   SETTINGS_POPOVER_MIN_WIDTH_PX,
   SETTINGS_POPOVER_RESIZE_DEBOUNCE_MS,
 } from '@corelive/desktop-contract/constants'
-import { BrowserWindow, dialog, nativeTheme, screen } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, screen } from 'electron'
 import type { WebContents } from 'electron'
 
+import { showBehind, type WindowForAgent } from './behind'
 import type { ConfigManager } from './ConfigManager'
 import {
   LOGIN_WINDOW_BACKGROUND_DARK,
@@ -138,6 +139,12 @@ export class WindowManager {
   /** Settings window */
   private settingsWindow: BrowserWindow | null
   private settingsNeedsReload = false
+
+  /**
+   * Windows that an AI agent opened and nobody has come to yet. They stay behind, do not float above other
+   * apps, and ask nothing when they cannot load. {@link comeToFront} takes one out.
+   */
+  private readonly openedBehind = new WeakSet<BrowserWindow>()
 
   /** Whether running in development mode */
   private isDev: boolean
@@ -266,6 +273,39 @@ export class WindowManager {
     // menus) is the right one for these utility panels.
     browserWindow.setAlwaysOnTop(enabled)
     return true
+  }
+
+  /**
+   * Gives a window of an agent to the person: from now on it floats as it always does.
+   *
+   * Each way of the person to open a window calls it before the window shows, and the first focus calls it
+   * for a click. A window that no agent opened stays as it is.
+   * @example this.comeToFront(settings)
+   */
+  private comeToFront(window: BrowserWindow): void {
+    if (!this.openedBehind.delete(window)) return
+    this.applyAlwaysOnTop(
+      window,
+      window === this.settingsWindow ||
+        (window === this.liveEditorWindow && this.getLiveEditorAlwaysOnTop()),
+    )
+  }
+
+  /**
+   * Shows a window for an agent, right behind the one in use. The person keeps the keyboard.
+   * @example this.showForAgent(settings)
+   */
+  private showForAgent(window: BrowserWindow): void {
+    // One window of a hidden CoreLive brings back all of them, so the two that can float step back too.
+    const shown = app.isHidden()
+      ? [window, this.liveEditorWindow, this.settingsWindow]
+      : [window]
+    for (const each of shown)
+      if (each && !each.isDestroyed()) {
+        this.openedBehind.add(each)
+        each.setAlwaysOnTop(false)
+      }
+    showBehind(window, this.liveEditorWindow)
   }
 
   /**
@@ -467,13 +507,14 @@ export class WindowManager {
    * Puts Settings away when another app is clicked while LiveEditor has the keyboard.
    *
    * Settings itself gets no `blur` then, see {@link createSettingsWindow}. It stays while the writer
-   * follows steps in another app.
+   * follows steps in another app, and while it waits behind for somebody who has not seen it yet.
    * @example windowManager.hideSettingsOnAppSwitch()
    */
   private hideSettingsOnAppSwitch(): void {
     const settings = this.settingsWindow
     if (this.settingsStaysOpen || !settings || settings.isDestroyed()) return
-    if (settings.isVisible()) settings.hide()
+    if (settings.isVisible() && !this.openedBehind.has(settings))
+      settings.hide()
   }
 
   /**
@@ -722,6 +763,8 @@ export class WindowManager {
       log.debug('Login window ready-to-show event')
     })
 
+    loginWindow.on('focus', () => this.comeToFront(loginWindow))
+
     loginWindow.webContents.on('did-finish-load', () => {
       // Chromium fires did-finish-load for the ERROR PAGE too, not only for a
       // real app load. Consume the marker instead of latching (the bug T20
@@ -798,8 +841,22 @@ export class WindowManager {
       this.loginWindow && !this.loginWindow.isDestroyed()
         ? this.loginWindow
         : this.createLoginWindow()
+    this.comeToFront(loginWindow)
     loginWindow.show()
     loginWindow.focus()
+  }
+
+  /**
+   * Opens the sign-in window for an agent, behind the window in use. Settings stays, because somebody can be
+   * typing in it.
+   * @returns What happened. It has no `opening`, because this window also shows while its page loads.
+   * @example windowManager.openLoginWindowBehind() // => 'opened'
+   */
+  openLoginWindowBehind(): WindowForAgent {
+    const loginWindow = this.createLoginWindow()
+    if (loginWindow.isVisible()) return 'already-open'
+    this.showForAgent(loginWindow)
+    return 'opened'
   }
 
   /** Whether a login window currently exists (used to decide if a load timer is needed).
@@ -835,12 +892,17 @@ export class WindowManager {
     if (this.loginHandoffPending) return
 
     this.loginHandoffPending = true
-    this.showLiveEditor()
+    // An agent opened the sign-in, a session was still there, and nobody came to that window.
+    const editor = this.openedBehind.has(loginWindow)
+      ? this.openLiveEditorBehind()
+      : this.showLiveEditor()
     // A cached reveal already ran synchronously (latch cleared, login window
     // closed by revealLiveEditorNow); otherwise close the login window here.
     if (this.loginHandoffPending && !loginWindow.isDestroyed()) {
       loginWindow.close()
     }
+    // Nothing reveals an editor that is open already, so the handoff ends here.
+    if (editor === 'already-open') this.clearLoginHandoff()
   }
 
   /**
@@ -898,6 +960,13 @@ export class WindowManager {
         state.pending = false
         options.retry()
       }, PANEL_LOAD_RETRY_BASE_MS * state.attempts)
+      return
+    }
+
+    // Somebody else has the keyboard, and a dialog would take it. The agent can ask again.
+    if (this.openedBehind.has(target)) {
+      this.loadRecovery.delete(target)
+      options.dismiss()
       return
     }
 
@@ -1081,7 +1150,9 @@ export class WindowManager {
       // It could cover the question of the sheet.
       this.hideSettings()
     })
-    this.liveEditorWindow.on('focus', () => {
+    const liveEditor = this.liveEditorWindow
+    liveEditor.on('focus', () => {
+      this.comeToFront(liveEditor)
       // Someone who writes again is done with the steps in the other app.
       this.settingsStaysOpen = false
     })
@@ -1152,7 +1223,11 @@ export class WindowManager {
       return false
     }
 
-    if (this.liveEditorRevealPending) {
+    // While it loads for an agent, nobody has asked for it yet, so this press opens it.
+    if (
+      this.liveEditorRevealPending &&
+      !this.openedBehind.has(this.liveEditorWindow)
+    ) {
       this.cancelPendingLiveEditorReveal()
       return false
     }
@@ -1165,6 +1240,44 @@ export class WindowManager {
    * @example windowManager.showLiveEditor(() => playOpeningCue())
    */
   showLiveEditor(onShown?: () => void): void {
+    const panel = this.liveEditorWindow
+    if (panel && this.openedBehind.has(panel)) {
+      // It may still load for an agent. The person gets a load of their own, with their sound and their view.
+      this.cancelPendingLiveEditorReveal()
+      this.comeToFront(panel)
+    }
+    this.requestLiveEditor(onShown)
+  }
+
+  /**
+   * Opens LiveEditor for an agent, behind the window in use. An open one stays as it is, with its caret and
+   * the view that it shows. One that loads for the person still comes to the front.
+   * @returns What happened to the window.
+   * @example windowManager.openLiveEditorBehind() // => 'opening'
+   */
+  openLiveEditorBehind(): WindowForAgent {
+    const panel = this.createLiveEditorWindow()
+    if (panel.isVisible()) return 'already-open'
+    if (!this.liveEditorRevealPending) {
+      this.openedBehind.add(panel)
+      this.requestLiveEditor()
+    }
+    return this.liveEditorRevealPending ? 'opening' : 'opened'
+  }
+
+  /**
+   * Shows LiveEditor after an agent wanted to quit or to sign out, and the writing could not be saved.
+   * Typing stopped for that save. It goes on here, also in an editor that is already open.
+   * @example windowManager.showUnsavedWritingBehind()
+   */
+  showUnsavedWritingBehind(): void {
+    if (this.openLiveEditorBehind() === 'already-open') this.onEditorShown()
+  }
+
+  /** Shows LiveEditor now, or once its page has loaded.
+   * @example this.requestLiveEditor(() => playOpeningCue())
+   */
+  private requestLiveEditor(onShown?: () => void): void {
     this.hideRequest++
     this.hidePending = false
     this.hiddenByAppSwitch = false
@@ -1193,13 +1306,19 @@ export class WindowManager {
     panel: BrowserWindow,
     onShown?: () => void,
   ): void {
+    const isForAgent = this.openedBehind.has(panel)
+    // Somebody can be typing in the sign-in window while an agent opens LiveEditor.
+    const signInIsDone = !isForAgent || this.loginHandoffPending
     this.liveEditorHasLoadedOnce = true
     this.liveEditorNeedsReloadBeforeReveal = false
     this.loginHandoffPending = false
-    if (this.loginWindow && !this.loginWindow.isDestroyed())
+    if (signInIsDone && this.loginWindow && !this.loginWindow.isDestroyed())
       this.loginWindow.close()
-    panel.show()
-    panel.focus()
+    if (isForAgent) this.showForAgent(panel)
+    else {
+      panel.show()
+      panel.focus()
+    }
     this.onEditorShown()
     onShown?.()
   }
@@ -1656,6 +1775,7 @@ export class WindowManager {
     })
     // Someone who came back from another app is done there, so the next click outside hides it again.
     this.settingsWindow.on('focus', () => {
+      this.comeToFront(settings)
       this.settingsStaysOpen = false
     })
 
@@ -1713,18 +1833,48 @@ export class WindowManager {
    */
   openSettings(): void {
     if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
+      this.comeToFront(this.settingsWindow)
       // Whoever moved it meant that place, as long as it is open.
-      if (!this.settingsWindow.isVisible()) {
-        const { width, height } = this.settingsWindow.getBounds()
-        const { x, y } = this.calculateSettingsPopoverPosition(width, height)
-        this.settingsWindow.setPosition(x, y)
-      }
+      if (!this.settingsWindow.isVisible())
+        this.placeSettings(this.settingsWindow)
       this.settingsWindow.show()
       this.settingsWindow.focus()
       if (this.settingsNeedsReload) this.reloadSettings(this.settingsWindow)
     } else {
       this.createSettingsWindow()
     }
+  }
+
+  /**
+   * Opens Settings for an agent, behind the window in use. An open one stays as it is. One that the person
+   * opens while it still loads comes to the front for them.
+   * @returns What happened to the window.
+   * @example windowManager.openSettingsBehind() // => 'opened'
+   */
+  openSettingsBehind(): WindowForAgent {
+    const settings = this.settingsWindow
+    if (!settings || settings.isDestroyed()) {
+      const created = this.createSettingsWindow(true)
+      this.openedBehind.add(created)
+      created.once('ready-to-show', () => {
+        if (this.openedBehind.has(created)) this.showForAgent(created)
+      })
+      return 'opening'
+    }
+    if (settings.isVisible()) return 'already-open'
+    this.placeSettings(settings)
+    this.showForAgent(settings)
+    if (this.settingsNeedsReload) this.reloadSettings(settings)
+    return 'opened'
+  }
+
+  /** Puts Settings beside the icon in the menu bar again, before it opens.
+   * @example this.placeSettings(settings)
+   */
+  private placeSettings(settings: BrowserWindow): void {
+    const { width, height } = settings.getBounds()
+    const { x, y } = this.calculateSettingsPopoverPosition(width, height)
+    settings.setPosition(x, y)
   }
 
   /** Reloads the bundled Settings document after a load failure or explicit retry.
