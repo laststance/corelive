@@ -352,7 +352,7 @@ A command or a folder stands in `CodeLine`: monospace on `muted/40`, 1px border,
 
 ### The small window in Chrome
 
-One filled button, and the message below it in one sentence. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
+One filled button, and the message below it in one sentence. A quiet line above the button says from the start where the page goes, and that connected AI agents can read it, because a person has to know that before they press. The button names this line for a screen reader. **Help** stands last, underlined and in ink, and only while something keeps the page from being added. It is not there while nobody knows whether the page was added, because its new tab closes the window, and the next one would add the page again.
 
 The pictures in the Chrome Web Store show the real windows at twice their size on the quiet fill, each with one sentence. The two promo pictures have the icon of the app, one finished line, and days of a year on dark paper.
 

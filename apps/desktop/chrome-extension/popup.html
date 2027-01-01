@@ -15,7 +15,13 @@
       <select id="category" disabled>
         <option>Loading categories…</option>
       </select>
-      <button id="submit" type="submit" disabled>Add to finished</button>
+      <p id="note">
+        Goes to your finished lines in CoreLive. AI agents that you connect
+        there can read it.
+      </p>
+      <button id="submit" type="submit" aria-describedby="note" disabled>
+        Add to finished
+      </button>
       <p id="message" role="status"></p>
       <a
         id="help"

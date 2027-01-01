@@ -307,7 +307,7 @@ export const PICTURE_SCENES: Readonly<
   chrome: {
     window: 'chrome',
     width: 340,
-    height: 330,
+    height: 380,
     steps: [],
   },
   dashboard: {

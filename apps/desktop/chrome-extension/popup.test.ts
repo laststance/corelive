@@ -101,6 +101,45 @@ test('Enter adds the page to the chosen category, and the popup closes', async (
   await waitFor(() => expect(close).toHaveBeenCalledOnce(), { timeout: 3000 })
 })
 
+// Value: protects=knowing where the page goes and who can read it, before it is sent; fails_when=the line is missing or comes later in one of the states, or a screen reader says nothing of it at the button, which has the focus; no_claim=that the person reads it.
+test.each([
+  { state: 'the page can be added', answers: [CATEGORIES], url: undefined },
+  {
+    state: 'the switch in CoreLive is off',
+    answers: [new Error('Specified native messaging host not found.')],
+    url: undefined,
+  },
+  {
+    state: 'the page is no web page',
+    answers: [],
+    url: 'chrome://extensions/',
+  },
+])(
+  'when $state, the popup says where the page goes and that AI agents can read it',
+  async ({ answers, url }) => {
+    // Arrange / Act
+    const { send } = await openPopup(answers, {
+      url: url ?? 'https://example.com/trees',
+    })
+
+    // Assert
+    expect(
+      screen.getByText(
+        'Goes to your finished lines in CoreLive. AI agents that you connect there can read it.',
+      ),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Add to finished' }),
+    ).toHaveAccessibleDescription(
+      'Goes to your finished lines in CoreLive. AI agents that you connect there can read it.',
+    )
+    expect(send).not.toHaveBeenCalledWith(
+      'com.corelive.app',
+      expect.objectContaining({ type: 'add' }),
+    )
+  },
+)
+
 // Value: protects=the category that is chosen first; fails_when=the last one is forgotten, or one that is gone stays chosen; no_claim=Chrome's storage.
 test.each([
   { last: READING, chosen: 'Work / Reading' },
