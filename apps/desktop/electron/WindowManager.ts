@@ -1391,8 +1391,10 @@ export class WindowManager {
     if (this.openedBehind.has(panel)) this.showForAgent(panel)
     else {
       this.loginHandoffPending = false
-      if (this.loginWindow && !this.loginWindow.isDestroyed())
-        this.loginWindow.close()
+      const login = this.loginWindow
+      // One that an agent opened waits on behind, because nobody has seen it yet.
+      if (login && !login.isDestroyed() && !this.openedBehind.has(login))
+        login.close()
       panel.show()
       panel.focus()
     }
@@ -2017,6 +2019,8 @@ export class WindowManager {
     })
     settings.webContents.on('render-process-gone', () => {
       this.settingsNeedsReload = true
+      // Its first page is never drawn now, so the next opening must not wait for it.
+      this.settingsIsLoading = false
     })
   }
 

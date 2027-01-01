@@ -572,6 +572,56 @@ test('Settings does not stand over the sign-in window once the person comes to i
   expect(settings.isVisible()).toBe(false)
 })
 
+test('the sign-in window of an agent is still there when the person opens LiveEditor before they have seen it', () => {
+  // Arrange
+  const windows = startCoreLive()
+  writeInLiveEditor(windows)
+  clickOtherApp()
+  windows.openLoginWindowBehind()
+  const signIn = find('/login-shell')
+
+  // Act
+  windows.showLiveEditor()
+
+  // Assert
+  expect(mac.order).toEqual([find('index.html'), signIn])
+  expect(find('index.html').isFocused()).toBe(true)
+})
+
+test('the own sign-in of the person still goes when they open LiveEditor', () => {
+  // Arrange
+  const windows = startCoreLive()
+  const liveEditor = writeInLiveEditor(windows)
+  windows.openLoginWindowBehind()
+  const signIn = find('/login-shell')
+  signIn.focus()
+
+  // Act
+  windows.showLiveEditor()
+
+  // Assert
+  expect(mac.order).toEqual([liveEditor])
+})
+
+test('Settings whose page dies before it is drawn opens at the next request', () => {
+  // Arrange
+  const windows = startCoreLive()
+  windows.openSettingsBehind()
+  const settings = find('settings.html')
+  ;(settings as unknown as Electron.BrowserWindow).webContents.emit(
+    'render-process-gone',
+    {},
+    { reason: 'crashed' },
+  )
+
+  // Act
+  const answer = windows.openSettingsBehind()
+
+  // Assert
+  expect(answer).toBe('opened')
+  expect(settings.isVisible()).toBe(true)
+})
+
 test('a sign-in window of an agent that finds a session leaves the keyboard to the person', () => {
   // Arrange
   const windows = startCoreLive()
