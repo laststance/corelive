@@ -103,7 +103,10 @@ function everyNote(length: number): string[][] {
 function everyOrder(lines: string[]): string[][] {
   if (lines.length < 2) return [lines]
   return lines.flatMap((line, index) =>
-    everyOrder(lines.toSpliced(index, 1)).map((rest) => [line, ...rest]),
+    everyOrder(lines.filter((_, place) => place !== index)).map((rest) => [
+      line,
+      ...rest,
+    ]),
   )
 }
 
@@ -117,8 +120,7 @@ test('each line of a note with five lines is there once, in whatever order anoth
 
   // Act
   const wrong = orders.filter(
-    ({ before, after }) =>
-      trace(before, after).toSorted().join() !== '0,1,2,3,4',
+    ({ before, after }) => trace(before, after).sort().join() !== '0,1,2,3,4',
   )
 
   // Assert
@@ -146,7 +148,7 @@ test('no line of a made-up note becomes two, when another app moves lines and wr
         text: pick(`note ${note}, new ${line}`, 8) === 0 ? 'new' : text,
         place: pick(`note ${note}, place ${line}`, 1_000_000),
       }))
-      .toSorted((one, other) => one.place - other.place)
+      .sort((one, other) => one.place - other.place)
       .map(({ text }) => text)
     return { before, after }
   })
