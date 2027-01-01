@@ -55,6 +55,11 @@ const isFailed = ({ result }) =>
   ].includes(result)
 const isPassed = ({ result }) =>
   ['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(result)
+/** The slowest check takes 10 minutes. One of 2027-01-01 hung for 25, and nobody saw it. */
+const isStuck = ({ status, startedAt }, now) =>
+  status === 'IN_PROGRESS' && now - Date.parse(startedAt) > 20 * MINUTE
+const STUCK =
+  'has checks that run for more than 20 minutes, look whether they hang'
 const names = (checks) => checks.map(({ name }) => name).join(', ')
 
 /** Finds what is wrong with one open pull request. */
@@ -82,16 +87,8 @@ function findPullProblems(pull, required, now) {
   const missing = needed.filter(({ status }) => !status)
   if (missing.length > 0 && age > 10)
     add('missing', `waits for checks that never came: ${names(missing)}`)
-  // The slowest one takes 10 minutes, so this one hangs.
-  const stuck = needed.filter(
-    ({ status, startedAt }) =>
-      status === 'IN_PROGRESS' && now - Date.parse(startedAt) > 20 * MINUTE,
-  )
-  if (stuck.length > 0)
-    add(
-      'stuck',
-      `has checks that run for more than 20 minutes, cancel them and start them again: ${names(stuck)}`,
-    )
+  const stuck = needed.filter((check) => isStuck(check, now))
+  if (stuck.length > 0) add('stuck', `${STUCK}: ${names(stuck)}`)
   if (pull.mergeable === 'CONFLICTING')
     add('conflict', 'has a conflict with main')
   const last = Math.max(
@@ -123,6 +120,14 @@ function findMainProblems(commits, now) {
         },
       ]
     const needed = checks.filter(({ name }) => REQUIRED.includes(name))
+    const stuck = needed.filter((check) => isStuck(check, now))
+    if (stuck.length > 0)
+      return [
+        {
+          id: `main stuck ${commit.oid}`,
+          text: `main at ${commit.oid.slice(0, 8)} ${STUCK}: ${names(stuck)}`,
+        },
+      ]
     if (needed.some(({ name }) => name === 'build') && needed.every(isPassed)) {
       const waiting = commits.indexOf(commit)
       const since = Date.parse(commits[Math.max(waiting - 1, 0)].committedAt)
